@@ -1,6 +1,7 @@
 import type {
   Context,
   InferTypeOf,
+  Logger,
   ModulesSdkTypes,
 } from "@medusajs/framework/types"
 import type { SqlEntityManager } from "@medusajs/framework/mikro-orm/postgresql"
@@ -27,13 +28,26 @@ import {
   toDraft,
   toDraftSummary,
   toEntry,
+  toVersion,
+  toVersionSummary,
   type Draft,
   type DraftSummary,
   type EntryRow,
   type EntryWith,
+  type Version,
   type VersionRow,
+  type VersionSummary,
 } from "./entries"
 import { InvalidContentError, RevisionConflictError } from "./errors"
+import {
+  liveModels,
+  NOT_LIVE,
+  toLiveRows,
+  type LiveRow,
+  type LiveRows,
+  type LiveState,
+  type PreviousLive,
+} from "./live"
 import * as models from "./models"
 
 /** What a save replaced, so that the save can be undone. */
@@ -49,10 +63,16 @@ type InternalService<Row extends object = object> =
   ModulesSdkTypes.IMedusaInternalService<Row>
 
 type Dependencies = {
+  logger: Logger
+  baseRepository: { serialize<Result>(data: unknown): Promise<Result> }
+  storefrontStudioEntryService: InternalService<EntryRow>
   storefrontStudioEntryVersionService: InternalService<
     InferTypeOf<typeof models.StorefrontStudioEntryVersion>
   >
 }
+
+/** The largest number that the column can hold. */
+const MAX_INTEGER = 2 ** 31 - 1
 
 /** The names of the models whose rows belong to an entry. */
 const ownedModels = Object.values(models)
@@ -65,20 +85,41 @@ const idPrefixes = new Map(
   ).map(([prefix, model]) => [model, prefix])
 )
 
+/*
+ * Inside a transaction, rows are written with the internal services. A
+ * generated method emits all events collected so far when it returns, which is
+ * before the commit; the public method's `@EmitEvents()` emits them after it.
+ */
 export default class StorefrontStudioService extends MedusaService({
   ...models,
 }) {
+  protected readonly logger_: Logger
+  protected readonly repository_: Dependencies["baseRepository"]
+  protected readonly entries_: Dependencies["storefrontStudioEntryService"]
+
   /** Its `upsert` replaces `content` whole; a generated update merges it. */
   protected readonly versions_: Dependencies["storefrontStudioEntryVersionService"]
 
   /** The services of every table that carries `entry_id`. */
   protected readonly owned_: InternalService[]
 
+  /** The services of the tables with live fields, by the name of the model. */
+  protected readonly live_: Map<string, InternalService<LiveRow>>
+
   constructor(container: Dependencies & Record<string, unknown>) {
     super(...arguments)
+    this.logger_ = container.logger
+    this.repository_ = container.baseRepository
+    this.entries_ = container.storefrontStudioEntryService
     this.versions_ = container.storefrontStudioEntryVersionService
-    this.owned_ = ownedModels.map(
-      (name) => container[`${lowerCaseFirst(name)}Service`] as InternalService
+    const serviceOf = (model: string) =>
+      container[`${lowerCaseFirst(model)}Service`]
+    this.owned_ = ownedModels.map((name) => serviceOf(name) as InternalService)
+    this.live_ = new Map(
+      liveModels.map((name) => [
+        name,
+        serviceOf(name) as InternalService<LiveRow>,
+      ])
     )
   }
 
@@ -101,7 +142,7 @@ export default class StorefrontStudioService extends MedusaService({
     // There is no earlier draft that an id could come from.
     refuseBlockIds(input.content.blocks, () => true)
     const content = withBlockIds(input.content)
-    const entry = await this.createStorefrontStudioEntries(
+    const entry = await this.entries_.create(
       { type: input.type },
       sharedContext
     )
@@ -131,21 +172,273 @@ export default class StorefrontStudioService extends MedusaService({
     await this.deleteEntryRows_(id, sharedContext)
   }
 
-  /** Deletes the entry and its rows in every table, under the entry's lock. */
+  /**
+   * Deletes an entry for good, with its history. `slug` is the address it had
+   * when it was live.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async deleteEntry(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ type: string; slug: string | null }> {
+    const deleted = await this.deleteEntryRows_(id, sharedContext)
+    if (!deleted) {
+      throw notFound(id)
+    }
+    return { type: deleted.type, slug: deleted.slug }
+  }
+
+  /**
+   * Deletes the entry and its rows in every table, under the locks of the entry
+   * and its live address. Returns the entry's row, if there was one.
+   */
   @InjectTransactionManager()
   protected async deleteEntryRows_(
     id: string,
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<void> {
-    await read(
-      "select id from storefront_studio_entry where id = ? for update",
-      [id],
-      sharedContext
-    )
+  ): Promise<EntryRow | undefined> {
+    const entry = await this.lockEntry_(id, sharedContext)
+    if (!entry) {
+      return undefined
+    }
+    await lockSlugs(entry.type, [entry.slug], sharedContext)
     for (const service of this.owned_) {
       await service.delete({ entry_id: id }, sharedContext)
     }
-    await this.deleteStorefrontStudioEntries(id, sharedContext)
+    await this.entries_.delete(id, sharedContext)
+    return entry
+  }
+
+  /**
+   * Makes the draft live and adds it to the history, if `revision` is still its
+   * revision. `content` must be the draft's, checked for publishing.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async publishEntry(
+    input: {
+      id: string
+      revision: number
+      content: DraftContent
+      user_id: string | null
+    },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive }> {
+    return await this.publishEntry_(input, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async publishEntry_(
+    input: {
+      id: string
+      revision: number
+      content: DraftContent
+      user_id: string | null
+    },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive }> {
+    const { id, revision, content, user_id } = input
+    const entry = await this.lockEntry_(id, sharedContext)
+    const draft = entry && (await this.lockDraft_(id, sharedContext))
+    if (!entry || !draft) {
+      throw notFound(id)
+    }
+    if (draft.revision !== revision) {
+      throw new RevisionConflictError(toDraftSummary(draft), "published")
+    }
+
+    await lockSlugs(entry.type, [entry.slug, content.slug], sharedContext)
+    const errors = await this.checkSlug(
+      { id, type: entry.type, slug: content.slug },
+      sharedContext
+    )
+    if (errors.length > 0) {
+      throw new InvalidContentError(errors)
+    }
+
+    const live = await this.readLive_(entry, sharedContext)
+    const last = await lastVersion(id, sharedContext)
+    const publishedAt = new Date()
+    const version = await this.versions_.upsert(
+      {
+        entry_id: id,
+        status: "published",
+        number: (last?.number ?? 0) + 1,
+        revision,
+        title: content.title,
+        slug: content.slug,
+        content,
+        created_by: user_id,
+        updated_by: user_id,
+        created_at: publishedAt,
+      },
+      sharedContext
+    )
+    const published = await this.writeLive_(
+      id,
+      live.rows,
+      {
+        title: content.title,
+        slug: content.slug,
+        published_at: publishedAt,
+        rows: toLiveRows(entry, content, live.rows),
+      },
+      sharedContext
+    )
+    return {
+      entry: toEntry(published, toDraft(draft), revision),
+      previous: {
+        entry_id: id,
+        change: "published",
+        last_version_id: version.id,
+        live,
+      },
+    }
+  }
+
+  /**
+   * Takes an entry offline and frees its address. The draft and the history
+   * stay. `previous` is `null` when the entry was not live.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async unpublishEntry(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive | null }> {
+    const previous = await this.unpublishEntry_(id, sharedContext)
+    return { entry: await this.retrieveEntry(id, sharedContext), previous }
+  }
+
+  @InjectTransactionManager()
+  protected async unpublishEntry_(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<PreviousLive | null> {
+    const entry = await this.lockEntry_(id, sharedContext)
+    if (!entry) {
+      throw notFound(id)
+    }
+    if (entry.published_at === null) {
+      return null
+    }
+    await lockSlugs(entry.type, [entry.slug], sharedContext)
+    const live = await this.readLive_(entry, sharedContext)
+    const last = await lastVersion(id, sharedContext)
+    await this.writeLive_(id, live.rows, NOT_LIVE, sharedContext)
+    return {
+      entry_id: id,
+      change: "unpublished",
+      last_version_id: last?.id ?? null,
+      live,
+    }
+  }
+
+  /**
+   * Undoes `publishEntry` or `unpublishEntry`, unless the entry was published,
+   * unpublished or deleted since. When another entry took the old address in
+   * between, this one ends up offline: two live entries never share an address.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async undoLiveChange(
+    previous: PreviousLive,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<void> {
+    await this.undoLiveChange_(previous, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async undoLiveChange_(
+    { entry_id: id, change, last_version_id, live }: PreviousLive,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<void> {
+    const entry = await this.lockEntry_(id, sharedContext)
+    const last = await lastVersion(id, sharedContext)
+    const wasPublished = change === "published"
+    if (
+      !entry ||
+      (entry.published_at !== null) !== wasPublished ||
+      (last?.id ?? null) !== last_version_id
+    ) {
+      return
+    }
+
+    await lockSlugs(entry.type, [entry.slug, live.slug], sharedContext)
+    const taken = await this.checkSlug(
+      { id, type: entry.type, slug: live.slug ?? "" },
+      sharedContext
+    )
+    if (taken.length > 0) {
+      this.logger_.warn(
+        `The entry "${id}" is offline: undoing a change needed its address "${live.slug}", which another entry has now.`
+      )
+    }
+    const current = await this.readLive_(entry, sharedContext)
+    await this.writeLive_(
+      id,
+      current.rows,
+      taken.length > 0 ? NOT_LIVE : live,
+      sharedContext
+    )
+    if (wasPublished && last_version_id !== null) {
+      await this.versions_.delete(last_version_id, sharedContext)
+    }
+  }
+
+  /** What is live of a locked entry. */
+  @InjectTransactionManager()
+  protected async readLive_(
+    entry: EntryRow,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LiveState> {
+    const rows: LiveRows = {}
+    for (const [model, service] of this.live_) {
+      const found = await service.list(
+        { entry_id: entry.id },
+        {},
+        sharedContext
+      )
+      // A copy, because the write that follows changes the rows it finds.
+      const copies = await this.repository_.serialize<LiveRow[]>(found)
+      rows[model] = copies.map(
+        ({ updated_at: _updated, deleted_at: _deleted, ...row }) => row
+      )
+    }
+    const { title, slug, published_at } = entry
+    return { title, slug, published_at, rows }
+  }
+
+  /**
+   * Replaces what is live of a locked entry: updates the rows whose ids stay,
+   * adds the new ones and deletes the rest.
+   */
+  @InjectTransactionManager()
+  protected async writeLive_(
+    id: string,
+    current: LiveRows,
+    next: LiveState,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<EntryRow> {
+    for (const [model, service] of this.live_) {
+      const rows = (next.rows[model] ?? []).map((row) => toRowData(row))
+      const kept = new Set(rows.map((row) => row.id))
+      const removed = (current[model] ?? []).flatMap((row) =>
+        row.id !== undefined && !kept.has(row.id) ? [row.id] : []
+      )
+      await service.delete(removed, sharedContext)
+      await service.upsert(rows, sharedContext)
+    }
+    return await this.entries_.update(
+      {
+        id,
+        title: next.title,
+        slug: next.slug,
+        published_at: next.published_at && new Date(next.published_at),
+      },
+      sharedContext
+    )
   }
 
   /**
@@ -266,25 +559,81 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<EntryWith<Draft>> {
-    // PostgreSQL would fail on it, and no entry can have it.
-    if (!isStorableText(id)) {
+    const entry = await findEntry(this, id, sharedContext)
+    if (!entry) {
       throw notFound(id)
     }
-    const [entry] = await this.listStorefrontStudioEntries(
-      { id },
-      {},
-      sharedContext
-    )
     const [version] = await this.listStorefrontStudioEntryVersions(
       { entry_id: id, status: "draft" },
       {},
       sharedContext
     )
-    if (!entry || !version) {
+    if (!version) {
       throw notFound(id)
     }
     const published = await publishedRevisions([id], sharedContext)
     return toEntry(entry, toDraft(version), published.get(id))
+  }
+
+  /**
+   * A page of an entry's published versions without their content, the newest
+   * first, and the number of versions on all pages.
+   */
+  @InjectManager()
+  async listVersions(
+    entryId: string,
+    page: { offset: number; limit: number },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ versions: VersionSummary[]; count: number }> {
+    if (!(await findEntry(this, entryId, sharedContext))) {
+      throw notFound(entryId)
+    }
+    const [versions, count] =
+      await this.listAndCountStorefrontStudioEntryVersions(
+        { entry_id: entryId, status: "published" },
+        {
+          select: [
+            "number",
+            "revision",
+            "title",
+            "slug",
+            "created_at",
+            "created_by",
+          ],
+          order: { number: "DESC" },
+          skip: page.offset,
+          take: page.limit,
+        },
+        sharedContext
+      )
+    return { versions: versions.map(toVersionSummary), count }
+  }
+
+  /** A published version with its content, as it was when it was published. */
+  @InjectManager()
+  async retrieveVersion(
+    entryId: string,
+    number: number,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Version> {
+    if (!(await findEntry(this, entryId, sharedContext))) {
+      throw notFound(entryId)
+    }
+    const [version] =
+      Number.isInteger(number) && number > 0 && number <= MAX_INTEGER
+        ? await this.listStorefrontStudioEntryVersions(
+            { entry_id: entryId, status: "published", number },
+            {},
+            sharedContext
+          )
+        : []
+    if (!version) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_FOUND,
+        `The entry "${entryId}" has no version with this number.`
+      )
+    }
+    return toVersion(version)
   }
 
   /**
@@ -422,6 +771,26 @@ export default class StorefrontStudioService extends MedusaService({
       : []
   }
 
+  /**
+   * The entry, which nobody else can publish, unpublish or delete until the
+   * transaction ends. Always taken before the draft's lock and the slugs'.
+   */
+  @InjectTransactionManager()
+  protected async lockEntry_(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<EntryRow | undefined> {
+    if (isStorableText(id)) {
+      await read(
+        "select id from storefront_studio_entry where id = ? and deleted_at is null for update",
+        [id],
+        sharedContext
+      )
+    }
+    // Read after the lock, so this is what the last change left.
+    return await findEntry(this, id, sharedContext)
+  }
+
   /** The draft, which nobody else can change until the transaction ends. */
   @InjectTransactionManager()
   protected async lockDraft_(
@@ -459,21 +828,18 @@ export default class StorefrontStudioService extends MedusaService({
     refuseBlockIds(blocks, (id, type) => !id.startsWith(`${idPrefixOf(type)}_`))
 
     const known = new Set(stored.map(({ id }) => id))
-    const added = blocks
-      .flatMap(({ id }) => (id === undefined || known.has(id) ? [] : [id]))
-      .sort()
+    const added = blocks.flatMap(({ id }) =>
+      id === undefined || known.has(id) ? [] : [id]
+    )
     if (added.length === 0) {
       return
     }
-    const places = added.map(() => "?").join(", ")
     // Two entries that add one id at once must not both find it free.
-    await read(
-      `select pg_advisory_xact_lock(
-         hashtextextended('storefront_studio_block:' || id, 0)
-       ) from unnest(array[${places}]::text[]) as added(id)`,
-      added,
+    await lockKeys(
+      added.map((id) => `storefront_studio_block:${id}`),
       sharedContext
     )
+    const places = added.map(() => "?").join(", ")
     const taken = await read<{ id: string }>(
       `select distinct block->>'id' as id
        from storefront_studio_entry_version v,
@@ -559,7 +925,79 @@ async function publishedRevisions(
   return new Map(rows.map(({ entry_id, revision }) => [entry_id, revision]))
 }
 
-/** For reading and locking only: rows are written with generated methods. */
+async function findEntry(
+  service: StorefrontStudioService,
+  id: string,
+  sharedContext: Context
+): Promise<EntryRow | undefined> {
+  // PostgreSQL would fail on it, and no entry can have it.
+  if (!isStorableText(id)) {
+    return undefined
+  }
+  const [entry] = await service.listStorefrontStudioEntries(
+    { id },
+    {},
+    sharedContext
+  )
+  return entry
+}
+
+/** The newest version in an entry's history. */
+async function lastVersion(
+  entryId: string,
+  sharedContext: Context
+): Promise<{ id: string; number: number } | undefined> {
+  const [version] = await read<{ id: string; number: number }>(
+    `select id, number from storefront_studio_entry_version
+     where entry_id = ? and status = 'published' and deleted_at is null
+     order by number desc limit 1`,
+    [entryId],
+    sharedContext
+  )
+  return version
+}
+
+/** Makes others wait who are about to take or free one of these addresses. */
+async function lockSlugs(
+  type: string,
+  slugs: (string | null)[],
+  sharedContext: Context
+): Promise<void> {
+  await lockKeys(
+    slugs.flatMap((slug) =>
+      slug ? [`storefront_studio_slug:${type}:${slug}`] : []
+    ),
+    sharedContext
+  )
+}
+
+/**
+ * Locks the keys until the transaction ends, on all servers. They are taken in
+ * sorted order, so that two transactions never wait for each other.
+ */
+async function lockKeys(
+  keys: string[],
+  sharedContext: Context
+): Promise<void> {
+  const sorted = [...new Set(keys)].sort()
+  if (sorted.length > 0) {
+    await read(
+      `select pg_advisory_xact_lock(hashtextextended(key, 0))
+       from unnest(array[${sorted.map(() => "?").join(", ")}]::text[]) as keys(key)`,
+      sorted,
+      sharedContext
+    )
+  }
+}
+
+/** A workflow turns the dates of what it undoes into texts. */
+function toRowData({ created_at, ...row }: LiveRow): LiveRow {
+  return created_at === undefined
+    ? row
+    : { ...row, created_at: new Date(created_at as string | Date) }
+}
+
+/** For reading and locking only: raw SQL would not emit Medusa's events. */
 async function read<Row>(
   sql: string,
   values: (string | number)[],

@@ -1,0 +1,85 @@
+import { MedusaError } from "@medusajs/framework/utils"
+import {
+  blockTypes,
+  contentTypes,
+  type Definition,
+  type DraftContent,
+} from "../../definitions"
+
+/** A row of a type's or a block's table. One without an id gets a new one. */
+export type LiveRow = { id?: string } & Record<string, unknown>
+
+/** Rows by the name of their model. */
+export type LiveRows = Record<string, LiveRow[]>
+
+/** What visitors see of an entry: columns of its own row, and its other rows. */
+export type LiveState = {
+  title: string
+  slug: string | null
+  published_at: Date | string | null
+  rows: LiveRows
+}
+
+/** What a publish or an unpublish replaced, so that it can be undone. */
+export type PreviousLive = {
+  entry_id: string
+  change: "published" | "unpublished"
+  /** The last version in the history after the change. */
+  last_version_id: string | null
+  live: LiveState
+}
+
+export const NOT_LIVE: LiveState = {
+  title: "",
+  slug: null,
+  published_at: null,
+  rows: {},
+}
+
+/** The names of the models that hold the live fields of a type or a block. */
+export const liveModels = [
+  ...new Set(
+    [...contentTypes.values(), ...blockTypes.values()].map(({ model }) => model)
+  ),
+]
+
+/**
+ * The live rows of checked content. A block has the id that its draft has, and
+ * the row of the type's own fields keeps its id while the entry is live.
+ */
+export function toLiveRows(
+  entry: { id: string; type: string },
+  content: DraftContent,
+  current: LiveRows
+): LiveRows {
+  const typeModel = modelOf(contentTypes, entry.type)
+  const rows: LiveRows = {
+    [typeModel]: [
+      {
+        ...content.fields,
+        id: current[typeModel]?.[0]?.id,
+        entry_id: entry.id,
+      },
+    ],
+  }
+  content.blocks.forEach(({ id, type, locales, fields }, rank) => {
+    const model = modelOf(blockTypes, type)
+    rows[model] ??= []
+    rows[model].push({ ...fields, id, entry_id: entry.id, rank, locales })
+  })
+  return rows
+}
+
+function modelOf(
+  definitions: ReadonlyMap<string, Definition>,
+  type: string
+): string {
+  const definition = definitions.get(type)
+  if (!definition) {
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      `The type "${type}" has no definition.`
+    )
+  }
+  return definition.model
+}

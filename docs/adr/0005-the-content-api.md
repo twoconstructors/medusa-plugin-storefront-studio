@@ -45,6 +45,10 @@ A save sends `{ revision, title, slug, fields, blocks }`. Saving, publishing and
 
 The list is `{ entries, count, offset, limit }`. Its drafts leave out `fields` and `blocks`, the last saved comes first, and `limit` is 20 unless given and at most 100. The body of a create or a save can be up to 5 MB. Medusa reads it before it checks the login. Amended 2026-12-22 (D1.3).
 
+Publishing and unpublishing return `{ entry }`, and restoring returns `{ entry, warnings }`, like a save. `published_at` is when the live version was published, not the first one. Unpublishing an entry that is not live changes nothing, sends no event and returns the entry. Deleting returns `{ id, object: "entry", deleted: true }`. Amended 2026-12-22 (D1.4).
+
+The history is `{ versions, count, offset, limit }`, the last published first, with the same limits as the list. A version has `number`, `revision`, `title`, `slug`, `published_at` and `published_by`, which has the form of `saved_by`. One version is `{ version }`, with its `fields` and `blocks` as well. Amended 2026-12-22 (D1.4).
+
 **Two answers of our own,** sent by the route, because Medusa replaces the text of its conflict errors:
 
 - `409` with `{ type: "conflict", code: "revision_conflict", message, revision, saved_at, saved_by }`, where `saved_by` is `{ id, name }` or `null`, here and in a draft. `name` is the user's first and last name, or the email address of a user without one. Amended 2026-12-22 (D1.3).
@@ -54,7 +58,7 @@ Other errors are Medusa's own.
 
 **Events** are `storefront_studio.entry.published`, `.unpublished` and `.deleted`, with `{ id, type, slug }`. A publish that changed the slug adds `previous_slug`. Deleting a live entry sends its slug; deleting one that is not live sends `null`. They are emitted after the change is committed.
 
-**Extension points** are the workflows, exported from `medusa-plugin-storefront-studio/workflows`, and the publish workflow's `validate` hook, which gets the entry's id, type and content and can stop the publish by throwing a `MedusaError`.
+**Extension points** are the workflows, exported from `medusa-plugin-storefront-studio/workflows`, and the publish workflow's `validate` hook, which gets the entry's id, type and content and can stop the publish by throwing a `MedusaError`. The names of the events are exported there too, as `EntryEvents`. Amended 2026-12-22 (D1.4).
 
 ## Consequences
 

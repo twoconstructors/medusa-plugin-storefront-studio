@@ -3,7 +3,13 @@ import {
   validateAndTransformQuery,
   type MiddlewareRoute,
 } from "@medusajs/framework/http"
-import { AdminCreateEntry, AdminListEntries, AdminSaveDraft } from "./validators"
+import {
+  AdminChangeRevision,
+  AdminCreateEntry,
+  AdminListEntries,
+  AdminListVersions,
+  AdminSaveDraft,
+} from "./validators"
 
 /**
  * A save sends the whole draft. Medusa's own limit is 100 KB. Medusa reads the
@@ -28,5 +34,20 @@ export const adminEntriesMiddlewares: MiddlewareRoute[] = [
     matcher: "/admin/content/entries/:id",
     bodyParser,
     middlewares: [validateAndTransformBody(AdminSaveDraft)],
+  },
+  {
+    method: ["POST"],
+    matcher: "/admin/content/entries/:id/publish",
+    middlewares: [validateAndTransformBody(AdminChangeRevision)],
+  },
+  {
+    method: ["GET"],
+    matcher: "/admin/content/entries/:id/versions",
+    middlewares: [validateAndTransformQuery(AdminListVersions, {})],
+  },
+  {
+    method: ["POST"],
+    matcher: "/admin/content/entries/:id/versions/:number/restore",
+    middlewares: [validateAndTransformBody(AdminChangeRevision)],
   },
 ]

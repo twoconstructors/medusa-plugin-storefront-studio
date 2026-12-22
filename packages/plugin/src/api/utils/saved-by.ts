@@ -6,6 +6,7 @@ import { Modules } from "@medusajs/framework/utils"
 import type {
   DraftSummary,
   EntryWith,
+  VersionSummary,
 } from "../../modules/storefront-studio/entries"
 
 export type SavedBy = { id: string; name: string } | null
@@ -43,6 +44,21 @@ export async function findSavers(
     ])
   )
   return (userId) => (userId !== null && savers.get(userId)) || null
+}
+
+/** Versions as the admin routes return them, with who published each. */
+export async function withPublishers<VersionForm extends VersionSummary>(
+  scope: MedusaRequest["scope"],
+  versions: VersionForm[]
+) {
+  const publisherOf = await findSavers(
+    scope,
+    versions.map(({ published_by }) => published_by)
+  )
+  return versions.map((version) => ({
+    ...version,
+    published_by: publisherOf(version.published_by),
+  }))
 }
 
 /** Entries as the admin routes return them, with who saved each draft. */

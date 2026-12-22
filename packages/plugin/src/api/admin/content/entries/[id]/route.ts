@@ -6,6 +6,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../../../../modules/storefront-studio"
+import { deleteEntryWorkflow } from "../../../../../workflows/delete-entry"
 import { saveDraftWorkflow } from "../../../../../workflows/save-draft"
 import { sendOwnErrors } from "../../../../utils/own-errors"
 import { userIdOf, withSavers } from "../../../../utils/saved-by"
@@ -39,4 +40,14 @@ export async function POST(
     const [entry] = await withSavers(req.scope, [result.entry])
     res.json({ entry, warnings: result.warnings })
   })
+}
+
+export async function DELETE(
+  req: AuthenticatedMedusaRequest,
+  res: MedusaResponse
+): Promise<void> {
+  const { result } = await deleteEntryWorkflow(req.scope).run({
+    input: { id: req.params.id },
+  })
+  res.json({ id: result.id, object: "entry", deleted: true })
 }

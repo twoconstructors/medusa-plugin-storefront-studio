@@ -31,14 +31,19 @@ export class RevisionConflictError extends MedusaError {
   /** A user's id. */
   readonly saved_by: string | null
 
-  constructor(current: {
-    revision: number
-    saved_at: string
-    saved_by: string | null
-  }) {
+  constructor(
+    current: {
+      revision: number
+      saved_at: string
+      saved_by: string | null
+    },
+    refused: "saved" | "published" = "saved"
+  ) {
     super(
       MedusaError.Types.CONFLICT,
-      "This was saved again after you opened it, so your change was not saved.",
+      refused === "saved"
+        ? "This was saved again after you opened it, so your change was not saved."
+        : "This was saved again after you opened it, so it was not published.",
       REVISION_CONFLICT
     )
     this.revision = current.revision

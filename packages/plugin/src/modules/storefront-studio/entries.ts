@@ -30,6 +30,23 @@ export type EntryWith<DraftForm> = {
   draft: DraftForm
 }
 
+/** A version that was published. */
+export type VersionSummary = {
+  number: number
+  /** The draft's revision that was published. */
+  revision: number
+  title: string
+  slug: string
+  published_at: string
+  /** A user's id. `null` when an API key or other code published it. */
+  published_by: string | null
+}
+
+export type Version = VersionSummary & {
+  fields: FieldValues
+  blocks: DraftBlock[]
+}
+
 export type EntryRow = InferTypeOf<typeof StorefrontStudioEntry>
 export type VersionRow = InferTypeOf<typeof StorefrontStudioEntryVersion>
 
@@ -48,6 +65,25 @@ export function toDraftSummary(
 export function toDraft(version: VersionRow): Draft {
   const { fields, blocks } = version.content
   return { ...toDraftSummary(version), fields, blocks }
+}
+
+export function toVersionSummary(
+  version: Omit<VersionRow, "content">
+): VersionSummary {
+  return {
+    // Only a draft has none.
+    number: version.number ?? 0,
+    revision: version.revision,
+    title: version.title,
+    slug: version.slug,
+    published_at: new Date(version.created_at).toISOString(),
+    published_by: version.created_by,
+  }
+}
+
+export function toVersion(version: VersionRow): Version {
+  const { fields, blocks } = version.content
+  return { ...toVersionSummary(version), fields, blocks }
 }
 
 /** `publishedRevision` is the draft revision that the live version came from. */

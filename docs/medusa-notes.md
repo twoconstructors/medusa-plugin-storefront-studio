@@ -5,9 +5,10 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 ## Data and translations
 
 - **Ids:** give each model its own id prefix. With a shared one, caching tags the wrong entity.
-- **Writes:** use the generated service methods with `@EmitEvents()`. Raw SQL does not invalidate the cache.
+- **Writes:** use the module's services with `@EmitEvents()`. Raw SQL does not invalidate the cache.
 - **Names of generated methods:** Medusa's types and its code form some plurals differently. The Hero's methods end in `Heroes`, but the types only know `Heros`, which compiles and then fails.
 - **JSON columns:** a generated `update…` method merges a JSON object into the stored one, so a key that is left out stays. To replace a draft's `content` whole, call `upsert({ id, content, … }, sharedContext)` on the module's internal service, `storefrontStudioEntryVersionService`, inside a method of our own service. `content-tables.spec.ts` tests both.
+- **Any generated method inside an open transaction,** also a `list…`, emits the model events collected so far when it returns: before the commit, and also when the transaction is rolled back after it. A cache could then keep the old row. Inside a transaction, write with the module's internal services, such as `storefrontStudioEntryService`, and read with generated methods only before the first write. The `@EmitEvents()` on the public method around it emits the events after the commit.
 - **A generated `create…` inside an open transaction** returns the row before it is written, so a nullable column that was not given is missing, not `null`.
 - **Translation references** are `toSnakeCase(model.name)`, and `model.name` is PascalCase. Put the `StorefrontStudio` prefix in model names too.
 - **Index names:** the table prefix is long, so check that generated names stay under PostgreSQL's 63 bytes. A unique index over `entry_id` and `sales_channel_id` on the entry channel table gets a 68-character name: give it a `name` of its own.
