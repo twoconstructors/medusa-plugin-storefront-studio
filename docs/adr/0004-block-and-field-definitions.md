@@ -26,7 +26,9 @@ A block or a content type is a Medusa model plus a description of its form. The 
 
 **Links are stored as readable text:** an `https://` or `http://` address, a path that starts with one `/`, `mailto:` or `tel:`. Anything else is refused. The Store API returns an object, `{ "url": "…" }`, or `null`. A link to a chosen entry or product can later get a scheme of its own in the same column and more keys in the same object.
 
-**Rich text is Tiptap's JSON document,** in a text column. The server accepts only the parts it knows: paragraphs, headings of level 2 and 3, bulleted and numbered lists, line breaks, bold, italic and links. Attributes it does not know are removed, unknown nodes and marks are refused, and link addresses follow the rule above. A document without visible text counts as empty. The server checks the JSON itself, without Tiptap.
+**Rich text is Tiptap's JSON document,** in a text column. The server accepts only the parts it knows: paragraphs, headings of level 2 and 3, bulleted and numbered lists, line breaks, bold, italic and links. Attributes it does not know are removed, unknown nodes and marks are refused, and link addresses follow the rule above. A document without visible text counts as empty. The server checks the JSON itself, without Tiptap. The Store API returns the JSON document as an object, or `null` when it is empty. Amended 2026-12-22 (D1.1).
+
+**A live value that does not pass its field's check** is returned by the Store API in its empty form: `null` for a link or rich text, `""` for a text. This can happen because Medusa's translation screen writes to live content without the plugin's checks. From D3, a translation that does not pass gives the original text instead, and the empty form only when the original does not pass either. Amended 2026-12-22 (D1.1).
 
 **Images are stored as the id of an image** in the media library, which comes with D8. Until then the field is accepted as an optional text, and the Store API leaves it out, so a storefront never sees a bare id.
 
@@ -52,6 +54,7 @@ A block or a content type is a Medusa model plus a description of its form. The 
 
 - **Definitions.** A block's or type's checks and its Store API form come from its definition. Do not write checks for one block by hand, and read what is translatable from the model.
 - **Links.** Store a link as text: `http(s)://`, a path with one leading `/`, `mailto:` or `tel:`; refuse the rest, also in rich text. Return it as `{ url }` or `null`.
-- **Rich text.** Store Tiptap JSON as text and accept only the allowed nodes, marks and attributes, checked on the server. Never store or return HTML.
+- **Rich text.** Store Tiptap JSON as text and accept only the allowed nodes, marks and attributes, checked on the server. Return it as a JSON document, or `null` when empty. Never store or return HTML.
+- **Broken live values.** Check a live value again before the Store API returns it, and return one that does not pass in its empty form; from D3, a broken translation gives the original.
 - **Images.** Store the image's id, and never return a bare id from the Store API.
 - **Zod.** Import it from `@medusajs/framework/zod`.

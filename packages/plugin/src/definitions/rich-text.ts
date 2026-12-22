@@ -1,5 +1,6 @@
 import { isRecord } from "./is-record"
 import { parseLink } from "./links"
+import { isStorableText } from "./storable-text"
 
 export type RichTextMark =
   | { type: "bold" }
@@ -103,6 +104,9 @@ function cleanNode(
     if (typeof node.text !== "string") {
       throw new RichTextError('A "text" part must have a text.')
     }
+    if (!isStorableText(node.text)) {
+      throw new RichTextError("Rich text has characters that cannot be saved.")
+    }
     return { type, text: node.text, ...cleanMarks(node.marks) }
   }
   if (type === "hardBreak") {
@@ -144,8 +148,11 @@ function cleanMark(mark: unknown): RichTextMark {
   if (type === "bold" || type === "italic") {
     return { type }
   }
-  if (!isRecord(mark) || type !== "link") {
-    throw new RichTextError(`The mark "${String(type)}" is not allowed.`)
+  if (!isRecord(mark) || typeof type !== "string") {
+    throw new RichTextError("Every mark must have a type.")
+  }
+  if (type !== "link") {
+    throw new RichTextError(`The mark "${type}" is not allowed.`)
   }
   const address = isRecord(mark.attrs) ? mark.attrs.href : undefined
   const href = typeof address === "string" ? parseLink(address) : null

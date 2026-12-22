@@ -82,7 +82,12 @@ describe("parseRichText", () => {
     ["content that is no list", { type: "paragraph", content: "a" }],
     ["text that is no text", paragraph({ type: "text", text: 1 })],
     ["an unknown mark", paragraph(text("a", [{ type: "underline" }]))],
-    ["marks that are no list", paragraph({ ...text("a"), marks: "bold" })],
+    [
+      "a mark whose type cannot be turned into a text",
+      paragraph(text("a", [{ type: { toString: null } }])),
+    ],
+    ["a mark without a type", paragraph(text("a", [{}]))],
+    ["marks that are no list",paragraph({ ...text("a"), marks: "bold" })],
     ["a link without an address", paragraph(text("a", [{ type: "link" }]))],
     ...["javascript:alert(1)", "//host"].map((href): [string, unknown] => [
       `a link to ${href}`,
@@ -107,6 +112,15 @@ describe("parseRichText", () => {
     expect(
       parseRichText(`{"type":"doc","content":[${stringifyDeep(node)}]}`)
     ).toEqual(refused)
+  })
+
+  it("refuses a mark whose type is a very deep list", () => {
+    const type = "[".repeat(50_000) + "]".repeat(50_000)
+    const input = JSON.stringify({
+      type: "doc",
+      content: [paragraph(text("a", [{ type: "TYPE" }]))],
+    }).replace('"TYPE"', type)
+    expect(parseRichText(input)).toEqual(refused)
   })
 
   it.each([

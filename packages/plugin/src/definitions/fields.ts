@@ -1,5 +1,6 @@
 import { parseLink } from "./links"
 import { parseRichText, type RichTextDocument } from "./rich-text"
+import { isStorableText } from "./storable-text"
 
 export type FieldKind =
   | "text"
@@ -21,7 +22,7 @@ export type StoreFieldValue =
   | null
 
 export type FieldProblem = {
-  code: "invalid_type" | "invalid_link" | "invalid_rich_text"
+  code: "invalid_type" | "invalid_text" | "invalid_link" | "invalid_rich_text"
   message: string
 }
 
@@ -59,7 +60,18 @@ function textField(
 }
 
 /** A text of only spaces is an empty one. */
-const plainText = (text: string) => ({ value: text.trim() === "" ? "" : text })
+export function plainText(
+  text: string
+): { value: string } | { problem: FieldProblem } {
+  return isStorableText(text)
+    ? { value: text.trim() === "" ? "" : text }
+    : {
+        problem: {
+          code: "invalid_text",
+          message: "This text has characters that cannot be saved.",
+        },
+      }
+}
 
 /** The helpers that describe a field in a definition. */
 export const field = {

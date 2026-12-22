@@ -126,13 +126,73 @@ describe("checkDraft", () => {
       "fields.hide_from_search invalid_type",
       "blocks.0 invalid_type",
       "blocks.1.type unknown_block",
-      "blocks.2.id invalid_type",
+      "blocks.2.id invalid_id",
       "blocks.2.heading unknown_field",
       "blocks.a.fields.button_link invalid_link",
       "blocks.a.id duplicate_id",
       "blocks.a.fields.content invalid_rich_text",
       "blocks.b.locales invalid_type",
       "blocks.b.fields invalid_type",
+    ])
+  })
+
+  it("refuses keys it does not know beside the title", () => {
+    expect(problems(checkDraft, { revision: 3, block: [], seo_title: "x" }))
+      .toEqual([
+        "revision unknown_field",
+        "block unknown_field",
+        "seo_title unknown_field",
+      ])
+  })
+
+  it.each([
+    ["NUL", "a\u0000"],
+    ["half of a surrogate pair", "a\ud800"],
+  ])("refuses %s in every text, as PostgreSQL would", (_name, text) => {
+    const content = JSON.stringify({
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+    })
+    expect(
+      problems(checkDraft, {
+        title: text,
+        slug: text,
+        fields: { seo_title: text, seo_image: text, [text]: "x" },
+        blocks: [
+          { id: text, type: "hero", fields: { button_link: `/${text}` } },
+          { id: "b", type: "rich_text", locales: [text], fields: { content } },
+        ],
+      })
+    ).toEqual([
+      "title invalid_text",
+      "slug invalid_slug",
+      `fields.${text} unknown_field`,
+      "fields.seo_title invalid_text",
+      "fields.seo_image invalid_text",
+      "blocks.0.id invalid_id",
+      "blocks.0.fields.button_link invalid_link",
+      "blocks.b.locales invalid_type",
+      "blocks.b.fields.content invalid_rich_text",
+    ])
+  })
+
+  it("accepts emoji, which are whole surrogate pairs", () => {
+    expect(problems(checkDraft, { title: "Hello 👋" })).toEqual([])
+  })
+
+  it("limits a block's id and keeps a refused one out of the paths", () => {
+    const block = { type: "hero", fields: { nope: 1 } }
+    expect(
+      problems(checkDraft, {
+        blocks: [
+          { ...block, id: "a".repeat(100) },
+          { ...block, id: "a".repeat(101) },
+        ],
+      })
+    ).toEqual([
+      `blocks.${"a".repeat(100)}.fields.nope unknown_field`,
+      "blocks.1.id invalid_id",
+      "blocks.1.fields.nope unknown_field",
     ])
   })
 
@@ -258,8 +318,12 @@ describe("toStoreFields", () => {
     expect(
       toStoreFields(hero, { button_link: "javascript:alert(1)" })
     ).toMatchObject({ button_link: null })
-    expect(toStoreFields(richText, { content: "{broken" })).toEqual({
-      content: null,
-    })
+    const badMark = JSON.stringify(document).replace(
+      '"text":"Hi"',
+      '"text":"Hi","marks":[{"type":{"toString":null}}]'
+    )
+    for (const content of ["{broken", badMark]) {
+      expect(toStoreFields(richText, { content })).toEqual({ content: null })
+    }
   })
 })

@@ -1,5 +1,8 @@
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
+/** Well under the 2,704 bytes that fit in a PostgreSQL index entry. */
+export const MAX_SLUG_LENGTH = 255
+
 /** Letters that Unicode does not split into a base letter and an accent. */
 const LETTERS: Record<string, string> = {
   æ: "ae",
@@ -16,7 +19,7 @@ const LETTERS: Record<string, string> = {
 
 /** The only limit on a slug's form: the database stores plain text. */
 export function isValidSlug(slug: string): boolean {
-  return SLUG.test(slug)
+  return slug.length <= MAX_SLUG_LENGTH && SLUG.test(slug)
 }
 
 /**
@@ -30,5 +33,7 @@ export function suggestSlug(title: string): string {
     .replace(/[\u0300-\u036f'’]/g, "")
     .replace(/[^a-z0-9]/g, (character) => LETTERS[character] ?? "-")
     .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "")
+    .replace(/^-/, "")
+    .slice(0, MAX_SLUG_LENGTH)
+    .replace(/-$/, "")
 }

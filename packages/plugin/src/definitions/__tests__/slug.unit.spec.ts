@@ -16,6 +16,7 @@ describe("isValidSlug", () => {
     "about--us",
     "par-mūms",
     "about\n",
+    "a".repeat(256),
   ])("refuses %j", (slug) => {
     expect(isValidSlug(slug)).toBe(false)
   })
@@ -32,6 +33,12 @@ describe("suggestSlug", () => {
     ["Hello 👋 world", "hello-world"],
   ])("makes a valid slug from %j", (title, slug) => {
     expect(suggestSlug(title)).toBe(slug)
+    expect(isValidSlug(slug)).toBe(true)
+  })
+
+  it("shortens a long title to a valid slug", () => {
+    const slug = suggestSlug(`${"a".repeat(254)} b`)
+    expect(slug).toBe("a".repeat(254))
     expect(isValidSlug(slug)).toBe(true)
   })
 
