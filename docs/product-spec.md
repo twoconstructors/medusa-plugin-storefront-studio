@@ -302,22 +302,22 @@ The editor sends the frame a new token before the old one expires. In Medusa’s
 
 ### Navigation in the admin
 
-Medusa’s left menu gets one item, Storefront. Opening it replaces the whole left menu with the plugin’s own, the way Medusa’s Settings does.
+Medusa’s left menu gets one item, Storefront. Opening it shows the plugin’s own menu inside the page, to the left of the content. Medusa’s menu stays where it is. Decided on 22 December 2026, for stability.
 
 | Group | Items |
 | --- | --- |
-| Website | Pages, Menus |
+| Website | Pages, Menus, Form messages (proposed) |
 | Blog | Posts, Categories |
 | Store | Product descriptions |
 | Your content | Content types added by the store’s developer; hidden if there are none |
 | Configuration | Site settings |
 
 - **Address:** `/app/storefront` goes to `/app/storefront/pages` (proposed), and the open item is highlighted. Every section has its own address.
-- **Way back:** an arrow at the top returns to Medusa’s main menu.
-- **How it works:** Medusa has no official way for a plugin to replace the left menu. The plugin places its menu beside Medusa’s in the same column and hides Medusa’s while a Storefront page is open.
-- **If Medusa changes its menu** and the plugin cannot find it, the plugin shows its own menu inside the page, next to the list. Nothing becomes unreachable.
+- **Phones:** the menu becomes a selector above the content (proposed).
+- **Why not replace Medusa’s menu:** Medusa has no official way for a plugin to do it. A workaround passed its tests, but a Medusa update could break it.
+- **Releases:** the Blog and Your content groups appear with the second release.
 
-This was tested in Medusa 2.25.1 on desktop and phone sizes, with 22 browser checks passed. Medusa’s user menu at the bottom of the column is not repeated in the plugin’s menu. Medusa’s layout customisation was not tested together with it.
+The menu inside the page was shown working in Medusa 2.25.1 on desktop. All screens are drawn in [Storefront Studio screens](https://claude.ai/artifact/HPEPjJ4Tjkma6XvvsmRors).
 
 ### Admin components
 
@@ -405,7 +405,7 @@ The shared entry design holds for all six types and one custom type. It was test
 
 - Every table that belongs to an entry carries `entry_id`, list items included. One routine can then write, undo and clean up any type.
 - The products list in the Storefront section needs a name other than “Products”, because Medusa’s own menu item has that name.
-- Test the replaced left menu against each new Medusa release, because it relies on how Medusa builds its own.
+- The plugin’s menu is part of its own pages and does not touch Medusa’s left menu.
 
 **Not tested yet:** real hosting over HTTPS, renewing the preview token, the `extraLocales` option itself, the product and image pickers, the menu tree editor, the category picker on posts, “out of date” translation marks, notification emails, and the storefront React package. The contact form, restoring a version and the detection of edits made in Medusa’s translation screen were tested on the earlier page-only tables, not on the shared ones.
 
