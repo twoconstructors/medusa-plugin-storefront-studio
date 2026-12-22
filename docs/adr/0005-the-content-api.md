@@ -1,0 +1,77 @@
+# 0005. The content API
+
+- Status: proposed
+- Date: 2026-12-22
+- Supersedes: none
+
+## Context
+
+Storefronts, the admin screens and other code in a store will rely on the plugin's routes and events. Their shapes have to hold for every content type, including those a store defines, whose field names the plugin cannot know.
+
+## Decision
+
+**Store routes** live under `/store/content` and use Medusa's publishable key as other store routes do.
+
+`GET /store/content/entries/:type/:slug` returns one live entry:
+
+```json
+{
+  "entry": {
+    "id": "…", "type": "page", "title": "About us", "slug": "about-us",
+    "published_at": "2026-12-22T10:00:00.000Z",
+    "fields": { "seo_title": "", "hide_from_search": false },
+    "blocks": [
+      { "id": "…", "type": "hero", "fields": { "heading": "Hello", "button_link": { "url": "/contact" } } }
+    ]
+  }
+}
+```
+
+`GET /store/content/entries/:type` returns `{ entries, count, offset, limit }`, with the same entries but without `blocks`, for sitemaps and static builds. An unknown type, an unknown slug and an entry that is not live all give the same 404.
+
+A type's own fields are always under `fields`, on the entry and on each block, so they cannot clash with the plugin's keys. `slug` is the page's whole address and may one day contain a slash; the documentation tells storefronts not to assume one part.
+
+**Admin routes** are one set for all types, under `/admin/content/entries`, for any signed-in admin user:
+
+| Route | Does |
+| --- | --- |
+| `GET /`, `POST /` | List with `type`, `q`, `offset`, `limit`; create |
+| `GET /:id`, `POST /:id`, `DELETE /:id` | Read with the draft; save the whole draft; delete |
+| `POST /:id/publish`, `/unpublish`, `/duplicate` | As named |
+| `GET /:id/versions`, `GET /:id/versions/:number` | History; one version with its content |
+| `POST /:id/versions/:number/restore` | Copy a version into the draft |
+
+A save sends `{ revision, title, slug, fields, blocks }`. Saving, publishing and restoring require `revision`. A response with an entry holds its `id`, `type`, `status` (`draft`, `published` or `changed`), `published_at` and `draft`, and a save adds `warnings` in the form of the errors below.
+
+**Two answers of our own,** sent by the route, because Medusa replaces the text of its conflict errors:
+
+- `409` with `{ type: "conflict", code: "revision_conflict", message, revision, saved_at, saved_by }`, where `saved_by` is `{ id, name }` or `null`.
+- `400` with `{ type: "invalid_data", code: "invalid_content", message, errors }`, where each error is `{ path, code, message }` and `path` leads to the field: `slug`, `fields.seo_title`, `blocks.<block id>.fields.heading`. For a block without an id yet, its position stands in for the id.
+
+Other errors are Medusa's own.
+
+**Events** are `storefront_studio.entry.published`, `.unpublished` and `.deleted`, with `{ id, type, slug }`. A publish that changed the slug adds `previous_slug`. Deleting a live entry sends its slug; deleting one that is not live sends `null`. They are emitted after the change is committed.
+
+**Extension points** are the workflows, exported from `medusa-plugin-storefront-studio/workflows`, and the publish workflow's `validate` hook, which gets the entry's id, type and content and can stop the publish by throwing a `MedusaError`.
+
+## Consequences
+
+- One client, one renderer and one set of screens serve every content type.
+- Adding keys is safe; renaming or removing one breaks storefronts and needs a major version after the first release.
+- Sales channels, languages, menus and the preview add routes, parameters and keys to these shapes and do not change them.
+- Saving a whole draft sends more data than a patch, and in return a save is either complete or refused.
+
+## Alternatives
+
+- Fields directly on the entry and the block: declined by the owner, because a custom field named `type` or `id` would clash.
+- Admin routes per content type: declined by the owner; custom types would need generated routes.
+- Saving only the changed fields: declined by the owner; order, undo and conflicts get harder to reason about.
+- Events with only an id and a type: declined by the owner; a storefront needs both addresses to refresh its cache.
+
+## Rules
+
+- **Response shape.** Return a type's or block's own fields under `fields`, never beside the plugin's keys. Add keys to a published shape; do not rename or remove them.
+- **Routes.** Store routes are under `/store/content`, admin routes under `/admin/content`, one set for every content type, with GET, POST and DELETE only. Every change runs a workflow.
+- **Not live.** Answer an unknown type, an unknown slug and an entry that is not live with the same 404.
+- **Own errors.** Send `revision_conflict` as 409 and `invalid_content` as 400 with every error's `path`, `code` and `message`, from the route itself.
+- **Events.** Emit `storefront_studio.entry.*` after the commit, with the id, type and slug, and `previous_slug` when a publish changed it.

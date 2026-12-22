@@ -160,6 +160,7 @@ Second release:
 - Custom content types defined in code
 - Content attached to Medusa's categories and collections
 - Redirects from old slugs
+- Nested pages: addresses with slashes, or a page tree with parents; after redirects
 
 Later:
 

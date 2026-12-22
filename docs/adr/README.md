@@ -5,3 +5,7 @@ Decisions that would be expensive to reverse, one file each, named `<number>-<sl
 | Record | Title | Status |
 | --- | --- | --- |
 | [0001](0001-the-process.md) | The process | accepted |
+| [0002](0002-entries-drafts-and-versions.md) | Entries, drafts and versions | proposed |
+| [0003](0003-publishing.md) | Publishing | proposed |
+| [0004](0004-block-and-field-definitions.md) | Block and field definitions | proposed |
+| [0005](0005-the-content-api.md) | The content API | proposed |
