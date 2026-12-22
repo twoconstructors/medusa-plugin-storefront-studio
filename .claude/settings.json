@@ -5,9 +5,16 @@
         "source": "github",
         "repo": "machxi-dev/slipway"
       }
+    },
+    "medusa": {
+      "source": {
+        "source": "github",
+        "repo": "medusajs/medusa-agent-skills"
+      }
     }
   },
   "enabledPlugins": {
-    "slipway@slipway": true
+    "slipway@slipway": true,
+    "medusa-dev@medusa": true
   }
 }
