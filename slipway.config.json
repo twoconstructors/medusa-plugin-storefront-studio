@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "defaultBranch": "main",
+  "forge": "github",
+  "tagPrefix": "storefront-studio",
+  "docs": {
+    "records": "docs/adr",
+    "plans": "docs/plan",
+    "digests": "docs/rules",
+    "specs": "docs/specs"
+  },
+  "lane": {
+    "branch": "lane/D{n}",
+    "worktree": "../{repo}-D{n}",
+    "copy": [
+      "apps/store/.env"
+    ],
+    "setup": "pnpm install"
+  },
+  "commands": {
+    "check": "pnpm check",
+    "step-check": "pnpm check",
+    "gate": "pnpm gate"
+  },
+  "ci": {
+    "default": "on",
+    "workflow": "ci.yml"
+  },
+  "release": null,
+  "merge": "merge-commit"
+}
