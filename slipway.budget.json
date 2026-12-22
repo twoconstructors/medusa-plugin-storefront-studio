@@ -4,6 +4,7 @@
   "docs/plan/ROADMAP.md": 32768,
   "docs/plan/D*.md": 16384,
   "docs/plan/D*.decisions.md": 4096,
+  "docs/plan/D1.decisions.md": 8192,
   "docs/rules/general.md": 8192,
   "docs/rules/*.md": 12288,
   ".claude/rules/slipway.md": 1024,
