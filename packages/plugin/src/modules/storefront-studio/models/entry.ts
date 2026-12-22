@@ -1,6 +1,6 @@
 import { model } from "@medusajs/framework/utils"
 
-/** What is live. Without `published_at` the entry has no title and no slug. */
+/** What is live. Otherwise `title` is `""`, and `slug` and `published_at` are `null`. */
 export const StorefrontStudioEntry = model
   .define("storefront_studio_entry", {
     id: model.id({ prefix: "sfentry" }).primaryKey(),

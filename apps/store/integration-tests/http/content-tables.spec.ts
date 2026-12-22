@@ -116,6 +116,59 @@ medusaIntegrationTestRunner({
           service().createStorefrontStudioEntryVersions(published)
         ).rejects.toThrow(/already exists/)
       })
+
+      // Medusa's behaviour, not ours: docs/medusa-notes.md relies on it.
+      it("merges content on a generated update and replaces it on an upsert", async () => {
+        const block = (id: string, fields: Record<string, string>) => ({
+          id,
+          type: "hero",
+          locales: null,
+          fields,
+        })
+        const before = {
+          ...version.content,
+          fields: { seo_title: "Old", dropped: "x" },
+          blocks: [block("a", { heading: "A", dropped: "x" }), block("b", {})],
+        }
+        const after = {
+          ...version.content,
+          fields: { seo_title: "New" },
+          blocks: [block("a", { heading: "A" })],
+        }
+        const stored = async (id: string) => {
+          const { rows } = await dbConnection.raw(
+            "select revision, content from storefront_studio_entry_version where id = ?",
+            [id]
+          )
+          return rows[0]
+        }
+        const { id } = await service().createStorefrontStudioEntryVersions({
+          ...version,
+          status: "draft",
+          content: before,
+        })
+
+        await service().updateStorefrontStudioEntryVersions({
+          id,
+          content: after,
+        })
+        expect(await stored(id)).toEqual({
+          revision: 1,
+          content: { ...after, fields: { seo_title: "New", dropped: "x" } },
+        })
+
+        const { storefrontStudioEntryVersionService: versions } = (
+          service() as unknown as {
+            __container__: {
+              storefrontStudioEntryVersionService: {
+                upsert(data: Record<string, unknown>): Promise<unknown>
+              }
+            }
+          }
+        ).__container__
+        await versions.upsert({ id, revision: 2, content: after })
+        expect(await stored(id)).toEqual({ revision: 2, content: after })
+      })
     })
 
     describe("models", () => {

@@ -7,6 +7,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Ids:** give each model its own id prefix. With a shared one, caching tags the wrong entity.
 - **Writes:** use the generated service methods with `@EmitEvents()`. Raw SQL does not invalidate the cache.
 - **Names of generated methods:** Medusa's types and its code form some plurals differently. The Hero's methods end in `Heroes`, but the types only know `Heros`, which compiles and then fails.
+- **JSON columns:** a generated `update…` method merges a JSON object into the stored one, so a key that is left out stays. To replace a draft's `content` whole, call `upsert({ id, content, … }, sharedContext)` on the module's internal service, `storefrontStudioEntryVersionService`, inside a method of our own service. `content-tables.spec.ts` tests both.
 - **Translation references** are `toSnakeCase(model.name)`, and `model.name` is PascalCase. Put the `StorefrontStudio` prefix in model names too.
 - **Index names:** the table prefix is long, so check that generated names stay under PostgreSQL's 63 bytes. A unique index over `entry_id` and `sales_channel_id` on the entry channel table gets a 68-character name: give it a `name` of its own.
 - **`deleted_at`** gets an index of its own on every table. Ours are deleted for good, so each model ends with `.skipDeletedAtIndex()`.

@@ -24,7 +24,7 @@ Each block type has a table too: `entry_id`, `rank`, `locales` and its own field
 
 **The draft is one JSON snapshot.** `content` holds the entry's settings, its type's fields and its blocks in order, and later its translations. An entry always has exactly one version row with status `draft`; a partial unique index holds that. Published versions are rows with status `published` and a `number` that counts up within the entry. All are kept, without a limit.
 
-**The live tables hold published content only.** Before the first publish and after an unpublish, the entry row has no slug, no title and no `published_at`, and there are no rows for its fields or blocks. A public route reads live tables and never `content`.
+**The live tables hold published content only.** Before the first publish and after an unpublish, the entry row's title is `""`, its slug and `published_at` are `null`, and there are no rows for its fields or blocks. A public route reads live tables and never `content`. Amended 2026-12-22 (D1.2).
 
 **Revisions.** Each save raises the draft's `revision` by one. A published version keeps the revision it was made from, so "has unpublished changes" is a comparison of two numbers.
 
@@ -32,7 +32,7 @@ Each block type has a table too: `entry_id`, `rank`, `locales` and its own field
 
 **Empty texts.** Optional translatable columns are `""`, not `null`, because Medusa never translates a `null` original. Every field that a visitor reads as text, and every image and link, is marked `translatable()` from the first migration, because Medusa saves that list once.
 
-**Deleting is permanent.** It removes the entry and every row that carries its `entry_id`; nothing is soft-deleted.
+**Deleting is permanent.** It removes the entry and every row that carries its `entry_id`; nothing is soft-deleted. `entry_id` has no foreign key, so the code clears every table itself. Amended 2026-12-22 (D1.2).
 
 ## Consequences
 
