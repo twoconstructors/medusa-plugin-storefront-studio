@@ -8,4 +8,4 @@ Decisions that would be expensive to reverse, one file each, named `<number>-<sl
 | [0002](0002-entries-drafts-and-versions.md) | Entries, drafts and versions | accepted |
 | [0003](0003-publishing.md) | Publishing | accepted |
 | [0004](0004-block-and-field-definitions.md) | Block and field definitions | accepted |
-| [0005](0005-the-content-api.md) | The content API | proposed |
+| [0005](0005-the-content-api.md) | The content API | accepted |

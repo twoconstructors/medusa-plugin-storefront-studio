@@ -23,6 +23,26 @@ export function isValidSlug(slug: string): boolean {
 }
 
 /**
+ * The slug for a copy of an entry: `about` gives `about-copy`, then
+ * `about-copy-2`. An entry without a slug gives a copy without one.
+ */
+export function copySlug(slug: string, taken: ReadonlySet<string>): string {
+  if (slug === "") {
+    return ""
+  }
+  const stem = slug.replace(/-copy(-\d+)?$/, "")
+  for (let number = 1; ; number++) {
+    const suffix = number === 1 ? "-copy" : `-copy-${number}`
+    const start = stem
+      .slice(0, MAX_SLUG_LENGTH - suffix.length)
+      .replace(/-$/, "")
+    if (!taken.has(start + suffix)) {
+      return start + suffix
+    }
+  }
+}
+
+/**
  * A slug made from a title, or `""` when the title has no letter or digit that
  * can be converted, such as one in Chinese.
  */

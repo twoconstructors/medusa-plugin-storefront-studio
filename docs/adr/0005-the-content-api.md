@@ -1,6 +1,6 @@
 # 0005. The content API
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-22
 - Supersedes: none
 

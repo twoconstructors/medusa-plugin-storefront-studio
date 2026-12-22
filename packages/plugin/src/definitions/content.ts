@@ -41,6 +41,7 @@ export type ContentError = {
     | "invalid_id"
     | "invalid_slug"
     | "required"
+    | "slug_in_use"
     | "unknown_block"
     | "unknown_field"
   message: string

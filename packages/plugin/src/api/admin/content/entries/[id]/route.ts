@@ -1,0 +1,42 @@
+import type {
+  AuthenticatedMedusaRequest,
+  MedusaResponse,
+} from "@medusajs/framework/http"
+import {
+  STOREFRONT_STUDIO_MODULE,
+  type StorefrontStudioService,
+} from "../../../../../modules/storefront-studio"
+import { saveDraftWorkflow } from "../../../../../workflows/save-draft"
+import { sendOwnErrors } from "../../../../utils/own-errors"
+import { userIdOf, withSavers } from "../../../../utils/saved-by"
+import type { AdminSaveDraft } from "../validators"
+
+export async function GET(
+  req: AuthenticatedMedusaRequest,
+  res: MedusaResponse
+): Promise<void> {
+  const service = req.scope.resolve<StorefrontStudioService>(
+    STOREFRONT_STUDIO_MODULE
+  )
+  const [entry] = await withSavers(req.scope, [
+    await service.retrieveEntry(req.params.id),
+  ])
+  res.json({ entry })
+}
+
+export async function POST(
+  req: AuthenticatedMedusaRequest<AdminSaveDraft>,
+  res: MedusaResponse
+): Promise<void> {
+  await sendOwnErrors(req, res, async () => {
+    const { result } = await saveDraftWorkflow(req.scope).run({
+      input: {
+        ...req.validatedBody,
+        id: req.params.id,
+        user_id: userIdOf(req),
+      },
+    })
+    const [entry] = await withSavers(req.scope, [result.entry])
+    res.json({ entry, warnings: result.warnings })
+  })
+}

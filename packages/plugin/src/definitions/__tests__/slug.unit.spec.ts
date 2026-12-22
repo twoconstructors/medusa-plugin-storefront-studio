@@ -1,4 +1,4 @@
-import { isValidSlug, suggestSlug } from "../slug"
+import { copySlug, isValidSlug, suggestSlug } from "../slug"
 
 describe("isValidSlug", () => {
   it.each(["about", "about-us", "2026", "a-1-b"])("accepts %j", (slug) => {
@@ -19,6 +19,26 @@ describe("isValidSlug", () => {
     "a".repeat(256),
   ])("refuses %j", (slug) => {
     expect(isValidSlug(slug)).toBe(false)
+  })
+})
+
+describe("copySlug", () => {
+  it.each([
+    ["about", [], "about-copy"],
+    ["about", ["about-copy"], "about-copy-2"],
+    ["about", ["about-copy", "about-copy-2"], "about-copy-3"],
+    ["about-copy", ["about-copy"], "about-copy-2"],
+    ["about-copy-2", ["about-copy", "about-copy-2"], "about-copy-3"],
+    ["", [], ""],
+  ])("copies %j when %j are taken", (slug, taken, copy) => {
+    expect(copySlug(slug, new Set(taken))).toBe(copy)
+  })
+
+  it("shortens a long slug to a valid one", () => {
+    const slug = `${"a".repeat(249)}-${"b".repeat(5)}`
+    const copy = copySlug(slug, new Set())
+    expect(copy).toBe(`${"a".repeat(249)}-copy`)
+    expect(isValidSlug(copy)).toBe(true)
   })
 })
 

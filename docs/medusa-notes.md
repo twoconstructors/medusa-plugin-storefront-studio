@@ -8,6 +8,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Writes:** use the generated service methods with `@EmitEvents()`. Raw SQL does not invalidate the cache.
 - **Names of generated methods:** Medusa's types and its code form some plurals differently. The Hero's methods end in `Heroes`, but the types only know `Heros`, which compiles and then fails.
 - **JSON columns:** a generated `update…` method merges a JSON object into the stored one, so a key that is left out stays. To replace a draft's `content` whole, call `upsert({ id, content, … }, sharedContext)` on the module's internal service, `storefrontStudioEntryVersionService`, inside a method of our own service. `content-tables.spec.ts` tests both.
+- **A generated `create…` inside an open transaction** returns the row before it is written, so a nullable column that was not given is missing, not `null`.
 - **Translation references** are `toSnakeCase(model.name)`, and `model.name` is PascalCase. Put the `StorefrontStudio` prefix in model names too.
 - **Index names:** the table prefix is long, so check that generated names stay under PostgreSQL's 63 bytes. A unique index over `entry_id` and `sales_channel_id` on the entry channel table gets a 68-character name: give it a `name` of its own.
 - **`deleted_at`** gets an index of its own on every table. Ours are deleted for good, so each model ends with `.skipDeletedAtIndex()`.
@@ -27,6 +28,10 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 
 - **Locks:** the default lock covers one process only. Use `pg_advisory_xact_lock` for slugs.
 - **Conflicts:** Medusa replaces the message of `MedusaError.Types.CONFLICT` with a general one, so send our own 409 response.
+
+- **An error thrown in a workflow step** reaches the caller as a plain object with the same properties. `instanceof` fails, so compare its `code`.
+- **`validateAndTransformBody`** makes an object schema strict, also a `looseObject`. Behind a `.transform()` it stays loose.
+- **Request bodies** are limited to 100 KB. A route that takes a whole draft sets `bodyParser: { sizeLimit }` in `middlewares.ts`.
 
 ## Admin
 
