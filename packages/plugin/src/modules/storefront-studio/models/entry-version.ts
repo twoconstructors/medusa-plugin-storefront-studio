@@ -1,5 +1,5 @@
 import { model } from "@medusajs/framework/utils"
-import type { DraftContent } from "../../../definitions/content"
+import type { StoredContent } from "../../../definitions/content"
 import { entryColumns } from "../columns"
 
 /** The draft of an entry, and every version that was published. */
@@ -14,7 +14,7 @@ export const StorefrontStudioEntryVersion = model
     /** The same as in `content`, for lists to search and sort. */
     title: model.text(),
     slug: model.text(),
-    content: model.json<DraftContent>(),
+    content: model.json<StoredContent>(),
     created_by: model.text().nullable(),
     updated_by: model.text().nullable(),
   })

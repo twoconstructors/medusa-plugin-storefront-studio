@@ -170,6 +170,7 @@ medusaIntegrationTestRunner({
               revision: 1,
               title: "About us",
               slug: "about-us",
+              sales_channel_ids: null,
               fields: {
                 seo_title: "About",
                 seo_description: "",
@@ -732,6 +733,11 @@ medusaIntegrationTestRunner({
             entry_id,
             sales_channel_id: "sc_1",
           })
+          await service().createStorefrontStudioPlacements({
+            entry_id,
+            role: "homepage",
+            sales_channel_id: entry_id === id ? "sc_1" : null,
+          })
           await dbConnection.raw(
             `insert into storefront_studio_hero (id, entry_id, rank, heading)
              values (?, ?, 1, '')`,
@@ -746,7 +752,7 @@ medusaIntegrationTestRunner({
            where table_schema = 'public' and column_name = 'entry_id'
              and starts_with(table_name, 'storefront_studio_')`
         )
-        expect(tables).toHaveLength(6)
+        expect(tables).toHaveLength(7)
         for (const { name } of tables) {
           const { rows } = await dbConnection.raw(
             "select entry_id from ??",

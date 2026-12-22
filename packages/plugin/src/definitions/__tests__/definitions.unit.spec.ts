@@ -14,6 +14,7 @@ const document = {
 const complete = {
   title: "About us",
   slug: "about-us",
+  sales_channel_ids: ["sc_1", "sc_2"],
   fields: {
     seo_title: "About",
     seo_description: "",
@@ -74,6 +75,7 @@ describe("checkDraft", () => {
       content: {
         title: "",
         slug: "",
+        sales_channel_ids: null,
         fields: {
           seo_title: "",
           seo_description: "",
@@ -97,6 +99,26 @@ describe("checkDraft", () => {
       errors: [],
     })
   })
+
+  it.each([
+    [null, null],
+    [[], []],
+    [["sc_2", "sc_1", "sc_2"], ["sc_2", "sc_1"]],
+  ])("takes %j as the sales channels", (sales_channel_ids, expected) => {
+    expect(checkDraft(page, { sales_channel_ids })).toMatchObject({
+      content: { sales_channel_ids: expected },
+      errors: [],
+    })
+  })
+
+  it.each(["sc_1", {}, false, [1], [""], [null], ["a\u0000"]])(
+    "refuses %j as the sales channels",
+    (sales_channel_ids) => {
+      expect(problems(checkDraft, { sales_channel_ids })).toEqual([
+        "sales_channel_ids invalid_type",
+      ])
+    }
+  )
 
   it("accepts a Hero with half a button", () => {
     const blocks = [{ type: "hero", fields: { button_label: "Contact" } }]
@@ -217,6 +239,7 @@ describe("checkForPublish", () => {
       problems(checkForPublish, {
         title: " ",
         slug: "",
+        sales_channel_ids: [],
         blocks: [
           { id: "a", type: "hero", fields: { heading: " " } },
           { type: "rich_text" },
@@ -226,6 +249,7 @@ describe("checkForPublish", () => {
     ).toEqual([
       "title required",
       "slug required",
+      "sales_channel_ids required",
       "blocks.a.fields.heading required",
       "blocks.1.fields.content required",
       "blocks.2.type unknown_block",

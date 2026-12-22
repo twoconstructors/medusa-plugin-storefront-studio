@@ -23,6 +23,7 @@ import {
   type ContentError,
   type DraftBlock,
   type DraftContent,
+  type StoredContent,
 } from "../../definitions"
 import { isStorableText } from "../../definitions/storable-text"
 import {
@@ -43,6 +44,7 @@ import { InvalidContentError, RevisionConflictError } from "./errors"
 import {
   liveModels,
   NOT_LIVE,
+  toChannelIds,
   toLiveEntry,
   toLiveRows,
   type LiveEntry,
@@ -58,7 +60,7 @@ export type PreviousDraft = {
   entry_id: string
   /** The revision the save made. */
   saved_revision: number
-  content: DraftContent
+  content: StoredContent
   updated_by: string | null
 }
 
@@ -106,7 +108,7 @@ export default class StorefrontStudioService extends MedusaService({
   /** The services of every table that carries `entry_id`. */
   protected readonly owned_: InternalService[]
 
-  /** The services of the tables with live fields, by the name of the model. */
+  /** The services of the live tables but the entry's own, by the model's name. */
   protected readonly live_: Map<string, InternalService<LiveRow>>
 
   constructor(container: Dependencies & Record<string, unknown>) {
@@ -270,8 +272,9 @@ export default class StorefrontStudioService extends MedusaService({
     }
 
     await lockSlugs(entry.type, [entry.slug, content.slug], sharedContext)
+    const { slug, sales_channel_ids } = content
     const errors = await this.checkSlug(
-      { id, type: entry.type, slug: content.slug },
+      { id, type: entry.type, slug, sales_channel_ids },
       sharedContext
     )
     if (errors.length > 0) {
@@ -303,6 +306,7 @@ export default class StorefrontStudioService extends MedusaService({
         title: content.title,
         slug: content.slug,
         published_at: publishedAt,
+        all_channels: sales_channel_ids === null,
         rows: toLiveRows(entry, content, live.rows),
       },
       sharedContext
@@ -361,7 +365,8 @@ export default class StorefrontStudioService extends MedusaService({
   /**
    * Undoes `publishEntry` or `unpublishEntry`, unless the entry was published,
    * unpublished or deleted since. When another entry took the old address in
-   * between, this one ends up offline: two live entries never share an address.
+   * between, in one of the old channels, this one ends up offline: two live
+   * entries that share a channel never share an address.
    * What it puts back is what the change found, also when that was itself the
    * work of a publish that has failed since.
    */
@@ -390,12 +395,17 @@ export default class StorefrontStudioService extends MedusaService({
 
     await lockSlugs(entry.type, [entry.slug, live.slug], sharedContext)
     const taken = await this.checkSlug(
-      { id, type: entry.type, slug: live.slug ?? "" },
+      {
+        id,
+        type: entry.type,
+        slug: live.slug ?? "",
+        sales_channel_ids: toChannelIds(live),
+      },
       sharedContext
     )
     if (taken.length > 0) {
       this.logger_.warn(
-        `The entry "${id}" is offline: undoing a change needed its address "${live.slug}", which another entry has now.`
+        `The entry "${id}" is offline: undoing a change needed its address "${live.slug}", which another entry has now in one of its sales channels.`
       )
     }
     const current = await this.readLive_(entry, sharedContext)
@@ -432,8 +442,8 @@ export default class StorefrontStudioService extends MedusaService({
         ({ updated_at: _updated, deleted_at: _deleted, ...row }) => row
       )
     }
-    const { title, slug, published_at } = entry
-    return { title, slug, published_at, rows }
+    const { title, slug, published_at, all_channels } = entry
+    return { title, slug, published_at, all_channels, rows }
   }
 
   /**
@@ -462,6 +472,7 @@ export default class StorefrontStudioService extends MedusaService({
         title: next.title,
         slug: next.slug,
         published_at: next.published_at && new Date(next.published_at),
+        all_channels: next.all_channels,
       },
       sharedContext
     )
@@ -847,6 +858,7 @@ export default class StorefrontStudioService extends MedusaService({
             ? draft.title
             : `${draft.title} (copy)`,
         slug: copySlug(draft.slug, new Set(taken.map(({ slug }) => slug))),
+        sales_channel_ids: draft.sales_channel_ids,
         fields: draft.fields,
         blocks: draft.blocks.map(({ type, locales, fields }) => ({
           type,
@@ -857,21 +869,40 @@ export default class StorefrontStudioService extends MedusaService({
     }
   }
 
-  /** Whether publishing would be refused because another live entry has the slug. */
+  /**
+   * Whether publishing would be refused because another live entry has the slug
+   * in one of the channels. One in all channels shares every channel, so it
+   * counts also for a draft that has none yet.
+   */
   @InjectManager()
   async checkSlug(
-    entry: { id: string; type: string; slug: string },
+    entry: { id: string; type: string } & Pick<
+      DraftContent,
+      "slug" | "sales_channel_ids"
+    >,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<ContentError[]> {
-    if (entry.slug === "") {
+    const { id, type, slug, sales_channel_ids: channels } = entry
+    if (slug === "") {
       return []
     }
-    const [other] = await this.listStorefrontStudioEntries(
-      { type: entry.type, slug: entry.slug, id: { $ne: entry.id } },
-      { select: ["id"], take: 1 },
+    const others = await read<{ id: string }>(
+      `select e.id from storefront_studio_entry e
+       where e.type = ? and e.slug = ? and e.id <> ? and e.deleted_at is null
+       ${
+         channels
+           ? `and (e.all_channels or exists (
+                select 1 from storefront_studio_entry_channel c
+                where c.entry_id = e.id and c.deleted_at is null
+                  and c.sales_channel_id = any(${textArray(channels)})
+              ))`
+           : ""
+       }
+       limit 1`,
+      [type, slug, id, ...(channels ?? [])],
       sharedContext
     )
-    return other
+    return others.length > 0
       ? [
           {
             path: "slug",
@@ -1103,11 +1134,16 @@ async function lockKeys(
   if (sorted.length > 0) {
     await read(
       `select pg_advisory_xact_lock(hashtextextended(key, 0))
-       from unnest(array[${sorted.map(() => "?").join(", ")}]::text[]) as keys(key)`,
+       from unnest(${textArray(sorted)}) as keys(key)`,
       sorted,
       sharedContext
     )
   }
+}
+
+/** A list in SQL, also an empty one, with a place for each of its texts. */
+function textArray(texts: string[]): string {
+  return `array[${texts.map(() => "?").join(", ")}]::text[]`
 }
 
 /** A workflow turns the dates of what it undoes into texts. */

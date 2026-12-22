@@ -1,0 +1,27 @@
+import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
+import { NO_CHANNEL } from "../../definitions"
+import {
+  STOREFRONT_STUDIO_MODULE,
+  type StorefrontStudioService,
+} from "../../modules/storefront-studio"
+import type { Draft, EntryWith } from "../../modules/storefront-studio/entries"
+import { unknownChannels } from "./unknown-channels"
+
+/**
+ * Warns about what a draft may have and a publish refuses: a slug that is in
+ * use, and channels that are missing or do not exist.
+ */
+export const findWarningsStep = createStep(
+  "find-warnings",
+  async ({ id, type, draft }: EntryWith<Draft>, { container }) => {
+    const { slug, sales_channel_ids } = draft
+    const service = container.resolve<StorefrontStudioService>(
+      STOREFRONT_STUDIO_MODULE
+    )
+    return new StepResponse([
+      ...(await service.checkSlug({ id, type, slug, sales_channel_ids })),
+      ...(sales_channel_ids?.length === 0 ? [NO_CHANNEL] : []),
+      ...(await unknownChannels(container, sales_channel_ids)),
+    ])
+  }
+)

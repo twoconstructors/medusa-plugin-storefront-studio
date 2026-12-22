@@ -14,5 +14,7 @@ export const StorefrontStudioEntryChannel = model
       on: ["entry_id", "sales_channel_id"],
       unique: true,
     },
+    // For the entries of a storefront's channels.
+    { on: ["sales_channel_id"] },
   ])
   .skipDeletedAtIndex()

@@ -13,6 +13,7 @@ import {
   RevisionConflictError,
 } from "../../modules/storefront-studio/errors"
 import { contentTypeOf } from "./content-type-of"
+import { unknownChannels } from "./unknown-channels"
 
 /**
  * Checks everything a live entry needs and reports all problems at once. The
@@ -29,18 +30,22 @@ export const checkPublishStep = createStep(
     if (draft.revision !== revision) {
       throw new RevisionConflictError(draft, "published")
     }
-    const { title, slug, fields, blocks } = draft
+    const { title, slug, sales_channel_ids, fields, blocks } = draft
     const { content, errors } = checkForPublish(contentTypeOf(type), {
       title,
       slug,
+      sales_channel_ids,
       fields,
       blocks,
     })
-    const slugErrors = await container
-      .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-      .checkSlug({ id, type, slug })
-    if (!content || slugErrors.length > 0) {
-      throw new InvalidContentError([...slugErrors, ...errors])
+    const storeErrors = [
+      ...(await container
+        .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
+        .checkSlug({ id, type, slug, sales_channel_ids })),
+      ...(await unknownChannels(container, sales_channel_ids)),
+    ]
+    if (!content || storeErrors.length > 0) {
+      throw new InvalidContentError([...storeErrors, ...errors])
     }
     return new StepResponse(content)
   }

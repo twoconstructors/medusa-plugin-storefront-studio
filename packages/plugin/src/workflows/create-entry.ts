@@ -3,13 +3,16 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import { checkDraftStep } from "./steps/check-draft"
-import { checkSlugStep } from "./steps/check-slug"
 import { createEntryStep } from "./steps/create-entry"
+import { findWarningsStep } from "./steps/find-warnings"
 
 export type CreateEntryWorkflowInput = {
   /** Such as `page`. */
   type: string
-  /** `{ title, slug, fields, blocks }`. What is left out is stored empty. */
+  /**
+   * `{ title, slug, sales_channel_ids, fields, blocks }`. What is left out is
+   * stored empty, and without `sales_channel_ids` it is for all channels.
+   */
   content: unknown
   user_id: string | null
 }
@@ -24,11 +27,7 @@ export const storefrontStudioCreateEntryWorkflow = createWorkflow(
       content,
       user_id: input.user_id,
     })
-    const warnings = checkSlugStep({
-      id: entry.id,
-      type: entry.type,
-      slug: entry.draft.slug,
-    })
+    const warnings = findWarningsStep(entry)
     return new WorkflowResponse({ entry, warnings })
   }
 )
