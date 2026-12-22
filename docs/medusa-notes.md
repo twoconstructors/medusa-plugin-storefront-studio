@@ -25,7 +25,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Tailwind:** the store's admin build can skip classes that only the plugin uses. Use inline styles or our own stylesheet for layout.
 - **`RouteFocusModal.Title`** ignores `className`; use `asChild`.
 - **Routes:** use `[[section]]` and `[section]/[id]`. The splat folder `[[*]]` is not a legal name on Windows.
-- **Left menu:** Medusa has no official way to replace it. Place ours beside its `<aside>` and hide that one with `aside:has(~ …)`; if there is no `<aside>`, show ours inside the page.
+- **Left menu:** Medusa has no official way to replace it, so we don't. The plugin's menu sits inside the page (see [Navigation in the admin](product-spec.md#navigation-in-the-admin)).
 - **Sidebar sub-items** need an explicit `rank`.
 
 ## Tools
