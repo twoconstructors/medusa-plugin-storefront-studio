@@ -6,10 +6,13 @@
     "node": ">=22.23.4"
   },
   "scripts": {
+    "dev:setup": "node scripts/copy-env.mjs && pnpm db:up && pnpm --filter medusa-plugin-storefront-studio build && pnpm db:migrate && pnpm db:seed",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter store db:migrate",
-    "dev": "pnpm --filter medusa-plugin-storefront-studio build && pnpm --parallel -r dev",
+    "db:seed": "pnpm --filter store seed",
+    "db:reset": "docker compose down --volumes && pnpm dev:setup",
+    "dev": "pnpm db:up && pnpm --filter medusa-plugin-storefront-studio build && pnpm --parallel -r dev",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",

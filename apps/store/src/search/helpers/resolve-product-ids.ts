@@ -32,8 +32,10 @@ async function relatedProductIds(
     withDeleted,
   });
 
-  return (data as Record<string, any>[])
-    .flatMap(pick)
+  // An option shared between products has no product of its own, and comes back
+  // as an undefined row.
+  return (data as (Record<string, any> | undefined)[])
+    .flatMap((row) => (row ? pick(row) : []))
     .filter((id): id is string => Boolean(id));
 }
 

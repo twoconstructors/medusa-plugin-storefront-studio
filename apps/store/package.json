@@ -9,6 +9,7 @@
     "start": "medusa start",
     "dev": "nodemon --watch ../../packages/plugin/.medusa --ext js,json --delay 1 --exec \"medusa develop\"",
     "db:migrate": "medusa db:migrate",
+    "seed": "medusa exec ./src/scripts/seed-dev.ts",
     "user": "medusa user",
     "lint": "medusa lint",
     "typecheck": "tsc --noEmit",

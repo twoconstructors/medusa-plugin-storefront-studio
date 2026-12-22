@@ -3,7 +3,7 @@
  * pagination and option facets have something to work with. Safe to delete
  * along with the products it creates; nothing in the app depends on it.
  *
- *   npx medusa exec ./src/scripts/seed-demo-products.ts
+ * Run by `pnpm db:seed`, through seed-dev.ts.
  *
  * Re-running it is a no-op for anything it already created: every product uses
  * a deterministic handle, and existing handles are skipped.
