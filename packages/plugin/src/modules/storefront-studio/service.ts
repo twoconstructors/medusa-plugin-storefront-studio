@@ -410,7 +410,10 @@ export default class StorefrontStudioService extends MedusaService({
     }
   }
 
-  /** What is live of a locked entry. */
+  /**
+   * What is live of an entry. Before a write, the entry must be locked; to only
+   * read it, one snapshot is enough.
+   */
   @InjectTransactionManager()
   protected async readLive_(
     entry: EntryRow,

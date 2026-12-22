@@ -91,7 +91,7 @@ The published entries of a type, for sitemaps and static builds. They have the f
 { "entries": [], "count": 0, "offset": 0, "limit": 20 }
 ```
 
-`limit` is 20 unless you give another, and at most 100. Use `offset` to get the next page. `count` is the number of entries on all pages. An unknown type gives the same `404`.
+`limit` is 20 unless you give another, and at most 100. Use `offset` to get the next page. `count` is the number of entries on all pages. A publish, an unpublish or a delete between two requests moves the entries, so one can appear twice or be missed. An unknown type gives the same `404`.
 
 The list includes pages that are hidden from search engines. Leave those with `fields.hide_from_search` out of a sitemap.
 
