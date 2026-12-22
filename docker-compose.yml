@@ -1,6 +1,11 @@
+# Local development only. The fixed name keeps one database for every clone and
+# Slipway worktree, whatever its folder is called.
+name: medusa-plugin-storefront-studio
+
 services:
   postgres:
     image: postgres:17
+    container_name: medusa-plugin-storefront-studio-postgres
     ports:
       - "5432:5432"
     environment:

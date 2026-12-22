@@ -20,14 +20,23 @@ You need Node.js 22.23.4 or later, [pnpm](https://pnpm.io) 10 and Docker.
 
 ```sh
 pnpm install
-cp apps/store/.env.template apps/store/.env
-pnpm db:up
-pnpm db:migrate
-pnpm --filter store user -e admin@example.com -p supersecret
+pnpm dev:setup
 pnpm dev
 ```
 
-The admin is at <http://localhost:9000/app>. `pnpm dev` rebuilds the plugin on each change: the store restarts for server code, and admin screens update in place.
+The admin is at <http://localhost:9000/app>. Sign in with `admin@example.com` and `supersecret`.
+
+`pnpm dev:setup` is for the first run, and is safe to repeat. It creates `apps/store/.env` if there is none, starts PostgreSQL in Docker, builds the plugin, creates the tables and adds the demo products and the admin user. `pnpm dev` starts the database if it is not running, then rebuilds the plugin on each change: the store restarts for server code, and admin screens update in place.
+
+| Command | What it does |
+| --- | --- |
+| `pnpm db:up` | Starts the database container, `medusa-plugin-storefront-studio-postgres` |
+| `pnpm db:down` | Stops it and keeps the data |
+| `pnpm db:migrate` | Applies new migrations |
+| `pnpm db:seed` | Adds the demo products and the admin user, if they are missing |
+| `pnpm db:reset` | **Deletes all local data**, then runs `pnpm dev:setup` again |
+
+The database uses port 5432. If Docker says the port is taken, stop the other PostgreSQL first.
 
 ## Check it
 
