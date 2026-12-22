@@ -96,6 +96,32 @@ medusaIntegrationTestRunner({
       fields,
     })
 
+    /**
+     * Holds the drafts of these entries until two requests wait for them, so
+     * that both have started before either can write.
+     */
+    const atOnce = async <T>(ids: string[], requests: () => Promise<T>[]) => {
+      const holder = await dbConnection.transaction()
+      await holder.raw(
+        "select id from storefront_studio_entry_version where entry_id = any(?) for update",
+        [ids]
+      )
+      const answers = Promise.all(requests())
+      let waiting = 0
+      for (let tries = 0; waiting < 2 && tries < 100; tries++) {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        const { rows } = await dbConnection.raw(
+          `select count(*)::int as count from pg_stat_activity
+           where datname = current_database() and wait_event_type = 'Lock'`
+        )
+        waiting = rows[0].count
+      }
+      await holder.commit()
+      const result = await answers
+      expect(waiting).toBe(2)
+      return result
+    }
+
     beforeEach(async () => {
       anna = await signIn("Anna", "Berg")
       ben = await signIn("Ben")
@@ -182,6 +208,20 @@ medusaIntegrationTestRunner({
         const entry = await create()
 
         expect(entry.draft).toMatchObject({ title: "", slug: "", blocks: [] })
+      })
+
+      it("refuses every block id, because the server gives them", async () => {
+        const { status, data } = await post("", {
+          type: "page",
+          blocks: [hero(), hero({}, "sfhero_1")],
+        })
+
+        expect(status).toBe(400)
+        expect(data).toMatchObject({
+          code: "invalid_content",
+          errors: [{ path: "blocks.1.id", code: "invalid_id" }],
+        })
+        expect(await service().listStorefrontStudioEntries()).toEqual([])
       })
 
       it("refuses an unknown type", async () => {
@@ -272,27 +312,57 @@ medusaIntegrationTestRunner({
         const other = await create({ blocks: [hero()] })
         const [{ id: taken }] = other.draft.blocks
         const entry = await create({ title: "Mine" })
-        const refusal = {
-          type: "invalid_data",
-          code: "invalid_content",
-          errors: [{ path: `blocks.${taken}.id`, code: "duplicate_id" }],
-        }
 
         const save = await post(`/${entry.id}`, {
           revision: 1,
           blocks: [hero({}, taken)],
         })
-        expect(save.status).toBe(400)
-        expect(save.data).toMatchObject(refusal)
-        expect((await get(`/${entry.id}`)).data.entry).toEqual(entry)
 
-        const creation = await post("", {
-          type: "page",
-          blocks: [hero({}, taken)],
+        expect(save.status).toBe(400)
+        expect(save.data).toMatchObject({
+          type: "invalid_data",
+          code: "invalid_content",
+          errors: [{ path: `blocks.${taken}.id`, code: "duplicate_id" }],
         })
-        expect(creation.status).toBe(400)
-        expect(creation.data).toMatchObject(refusal)
-        expect((await get("")).data.count).toBe(2)
+        expect((await get(`/${entry.id}`)).data.entry).toEqual(entry)
+      })
+
+      it("gives an id that two entries add at once to one of them", async () => {
+        const first = await create()
+        const second = await create()
+        const save = { revision: 1, blocks: [hero({}, "sfhero_undone")] }
+
+        const answers = await atOnce([first.id, second.id], () => [
+          post(`/${first.id}`, save),
+          post(`/${second.id}`, save),
+        ])
+
+        expect(answers.map(({ status }) => status).sort()).toEqual([200, 400])
+        const refused = answers.find(({ status }) => status === 400)!
+        expect(refused.data.errors).toMatchObject([{ code: "duplicate_id" }])
+      })
+
+      it("refuses an id that the block's own table could not have", async () => {
+        const entry = await create({ blocks: [hero()] })
+        const [stored] = entry.draft.blocks
+
+        const { status, data } = await post(`/${entry.id}`, {
+          revision: 1,
+          blocks: [
+            hero({}, "x"),
+            { id: "sfhero_1", type: "rich_text" },
+            // A stored block that becomes another type.
+            { id: stored.id, type: "rich_text" },
+          ],
+        })
+
+        expect(status).toBe(400)
+        expect(data.errors).toMatchObject([
+          { path: "blocks.0.id", code: "invalid_id" },
+          { path: "blocks.1.id", code: "invalid_id" },
+          { path: "blocks.2.id", code: "invalid_id" },
+        ])
+        expect((await get(`/${entry.id}`)).data.entry).toEqual(entry)
       })
 
       it("accepts a draft without its required fields", async () => {
@@ -362,9 +432,12 @@ medusaIntegrationTestRunner({
       })
 
       it("answers 404 for an unknown entry", async () => {
-        expect((await get("/nope")).status).toBe(404)
-        expect((await post("/nope", { revision: 1 })).status).toBe(404)
-        expect((await post("/nope/duplicate", {})).status).toBe(404)
+        // PostgreSQL cannot take the second one.
+        for (const id of ["nope", "%00"]) {
+          expect((await get(`/${id}`)).status).toBe(404)
+          expect((await post(`/${id}`, { revision: 1 })).status).toBe(404)
+          expect((await post(`/${id}/duplicate`, {})).status).toBe(404)
+        }
       })
     })
 
@@ -392,30 +465,11 @@ medusaIntegrationTestRunner({
       it("who save at once have one winner", async () => {
         const { id } = await create({ title: "First" })
 
-        // Holds the draft until both requests wait for it, so that both have
-        // started before either can write.
-        const holder = await dbConnection.transaction()
-        await holder.raw(
-          "select id from storefront_studio_entry_version where entry_id = ? for update",
-          [id]
-        )
-        const saves = Promise.all([
+        const answers = await atOnce([id], () => [
           post(`/${id}`, { revision: 1, title: "Anna's" }, anna),
           post(`/${id}`, { revision: 1, title: "Ben's" }, ben),
         ])
-        let waiting = 0
-        for (let tries = 0; waiting < 2 && tries < 100; tries++) {
-          await new Promise((resolve) => setTimeout(resolve, 50))
-          const { rows } = await dbConnection.raw(
-            `select count(*)::int as count from pg_stat_activity
-             where datname = current_database() and wait_event_type = 'Lock'`
-          )
-          waiting = rows[0].count
-        }
-        await holder.commit()
-        const answers = await saves
 
-        expect(waiting).toBe(2)
         expect(answers.map(({ status }) => status).sort()).toEqual([200, 409])
         const winner = answers.find(({ status }) => status === 200)!
         const loser = answers.find(({ status }) => status === 409)!
@@ -622,16 +676,88 @@ medusaIntegrationTestRunner({
           })
         ).rejects.toMatchObject({ message: "A later step" })
 
-        const { entries, count } = (await get("")).data
-        expect([count, entries[0].id]).toEqual([1, id])
-        const after = (await get(`/${id}`)).data.entry
-        expect(after).toEqual({
-          ...before,
-          draft: { ...before.draft, saved_at: expect.any(String) },
-        })
+        expect(await service().listStorefrontStudioEntries()).toMatchObject([
+          { id },
+        ])
         expect(
           await service().listStorefrontStudioEntryVersions()
         ).toHaveLength(1)
+        // The undone save was revision 2. Someone who read it must not be able
+        // to save over what comes later, so the number is not used again.
+        const after = (await get(`/${id}`)).data.entry
+        expect(after).toEqual({
+          ...before,
+          draft: { ...before.draft, revision: 3, saved_at: expect.any(String) },
+        })
+        const late = await post(`/${id}`, { revision: 2, title: "Late" }, ben)
+        expect(late.status).toBe(409)
+      })
+
+      it("leaves a draft alone that was saved again or deleted", async () => {
+        const { id } = await create({ title: "Newer" })
+        const undo = (entry_id: string) =>
+          service().undoSaveDraft({
+            entry_id,
+            saved_revision: 7,
+            content: { title: "Older", slug: "", fields: {}, blocks: [] },
+            updated_by: null,
+          })
+
+        await undo("deleted")
+        await undo(id)
+
+        expect((await get(`/${id}`)).data.entry.draft).toMatchObject({
+          revision: 1,
+          title: "Newer",
+        })
+      })
+
+      it("undoes a creation in every table, also after a publish", async () => {
+        const { id } = await create({ title: "Published in between" })
+        const other = await create({ title: "Other" })
+        for (const entry_id of [id, other.id]) {
+          await service().createStorefrontStudioPages({ entry_id })
+          await service().createStorefrontStudioRichTexts({
+            entry_id,
+            rank: 0,
+            content: "",
+          })
+          await service().createStorefrontStudioEntryLocales({
+            entry_id,
+            locale: "lv-LV",
+          })
+          await service().createStorefrontStudioEntryChannels({
+            entry_id,
+            sales_channel_id: "sc_1",
+          })
+          await dbConnection.raw(
+            `insert into storefront_studio_hero (id, entry_id, rank, heading)
+             values (?, ?, 1, '')`,
+            [`sfhero_${entry_id}`, entry_id]
+          )
+        }
+
+        await service().removeCreatedEntry(id)
+
+        const { rows: tables } = await dbConnection.raw(
+          `select table_name as name from information_schema.columns
+           where table_schema = 'public' and column_name = 'entry_id'
+             and starts_with(table_name, 'storefront_studio_')`
+        )
+        expect(tables).toHaveLength(6)
+        for (const { name } of tables) {
+          const { rows } = await dbConnection.raw(
+            "select entry_id from ??",
+            [name]
+          )
+          expect({ name, rows }).toEqual({
+            name,
+            rows: [{ entry_id: other.id }],
+          })
+        }
+        expect(await service().listStorefrontStudioEntries()).toMatchObject([
+          { id: other.id },
+        ])
       })
     })
   },

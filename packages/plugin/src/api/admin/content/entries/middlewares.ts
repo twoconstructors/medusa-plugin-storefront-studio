@@ -5,7 +5,10 @@ import {
 } from "@medusajs/framework/http"
 import { AdminCreateEntry, AdminListEntries, AdminSaveDraft } from "./validators"
 
-/** A save sends the whole draft. Medusa's own limit is 100 KB. */
+/**
+ * A save sends the whole draft. Medusa's own limit is 100 KB. Medusa reads the
+ * body before it checks the login, so this limit is open to anyone.
+ */
 const bodyParser = { sizeLimit: "5mb" }
 
 export const adminEntriesMiddlewares: MiddlewareRoute[] = [

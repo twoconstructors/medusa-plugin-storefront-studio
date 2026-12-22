@@ -31,7 +31,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 
 - **An error thrown in a workflow step** reaches the caller as a plain object with the same properties. `instanceof` fails, so compare its `code`.
 - **`validateAndTransformBody`** makes an object schema strict, also a `looseObject`. Behind a `.transform()` it stays loose.
-- **Request bodies** are limited to 100 KB. A route that takes a whole draft sets `bodyParser: { sizeLimit }` in `middlewares.ts`.
+- **Request bodies** are limited to 100 KB. A route that takes a whole draft sets `bodyParser: { sizeLimit }` in `middlewares.ts`. The body is read before the login is checked, also under `/admin`, and Medusa does not export its parser for use after it.
 
 ## Admin
 

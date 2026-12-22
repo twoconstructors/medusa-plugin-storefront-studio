@@ -10,6 +10,7 @@ import {
   generateEntityId,
   InjectManager,
   InjectTransactionManager,
+  lowerCaseFirst,
   MedusaContext,
   MedusaError,
   MedusaService,
@@ -21,6 +22,7 @@ import {
   type DraftBlock,
   type DraftContent,
 } from "../../definitions"
+import { isStorableText } from "../../definitions/storable-text"
 import {
   toDraft,
   toDraftSummary,
@@ -39,16 +41,23 @@ export type PreviousDraft = {
   entry_id: string
   /** The revision the save made. */
   saved_revision: number
-  revision: number
   content: DraftContent
   updated_by: string | null
 }
 
+type InternalService<Row extends object = object> =
+  ModulesSdkTypes.IMedusaInternalService<Row>
+
 type Dependencies = {
-  storefrontStudioEntryVersionService: ModulesSdkTypes.IMedusaInternalService<
+  storefrontStudioEntryVersionService: InternalService<
     InferTypeOf<typeof models.StorefrontStudioEntryVersion>
   >
 }
+
+/** The names of the models whose rows belong to an entry. */
+const ownedModels = Object.values(models)
+  .filter((model) => "entry_id" in model.parse().schema)
+  .map((model) => model.name)
 
 const idPrefixes = new Map(
   Object.entries(
@@ -62,9 +71,15 @@ export default class StorefrontStudioService extends MedusaService({
   /** Its `upsert` replaces `content` whole; a generated update merges it. */
   protected readonly versions_: Dependencies["storefrontStudioEntryVersionService"]
 
-  constructor({ storefrontStudioEntryVersionService }: Dependencies) {
+  /** The services of every table that carries `entry_id`. */
+  protected readonly owned_: InternalService[]
+
+  constructor(container: Dependencies & Record<string, unknown>) {
     super(...arguments)
-    this.versions_ = storefrontStudioEntryVersionService
+    this.versions_ = container.storefrontStudioEntryVersionService
+    this.owned_ = ownedModels.map(
+      (name) => container[`${lowerCaseFirst(name)}Service`] as InternalService
+    )
   }
 
   /** Creates an entry that is not live. Its content must have been checked. */
@@ -83,14 +98,11 @@ export default class StorefrontStudioService extends MedusaService({
     input: { type: string; content: DraftContent; user_id: string | null },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryRow; version: VersionRow }> {
+    // There is no earlier draft that an id could come from.
+    refuseBlockIds(input.content.blocks, () => true)
+    const content = withBlockIds(input.content)
     const entry = await this.createStorefrontStudioEntries(
       { type: input.type },
-      sharedContext
-    )
-    const content = await this.withBlockIds_(
-      entry.id,
-      input.content,
-      [],
       sharedContext
     )
     const version = await this.versions_.upsert(
@@ -116,18 +128,23 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
-    await this.removeCreatedEntry_(id, sharedContext)
+    await this.deleteEntryRows_(id, sharedContext)
   }
 
+  /** Deletes the entry and its rows in every table, under the entry's lock. */
   @InjectTransactionManager()
-  protected async removeCreatedEntry_(
+  protected async deleteEntryRows_(
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
-    await this.deleteStorefrontStudioEntryVersions(
-      { entry_id: id },
+    await read(
+      "select id from storefront_studio_entry where id = ? for update",
+      [id],
       sharedContext
     )
+    for (const service of this.owned_) {
+      await service.delete({ entry_id: id }, sharedContext)
+    }
     await this.deleteStorefrontStudioEntries(id, sharedContext)
   }
 
@@ -170,16 +187,20 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ version: VersionRow; previous: PreviousDraft }> {
     const draft = await this.lockDraft_(input.id, sharedContext)
+    if (!draft) {
+      throw notFound(input.id)
+    }
     if (draft.revision !== input.revision) {
       throw new RevisionConflictError(toDraftSummary(draft))
     }
 
-    const content = await this.withBlockIds_(
+    await this.checkBlockIds_(
       input.id,
-      input.content,
+      input.content.blocks,
       draft.content.blocks,
       sharedContext
     )
+    const content = withBlockIds(input.content)
     const revision = draft.revision + 1
     const version = await this.versions_.upsert(
       {
@@ -197,14 +218,17 @@ export default class StorefrontStudioService extends MedusaService({
       previous: {
         entry_id: input.id,
         saved_revision: revision,
-        revision: draft.revision,
         content: draft.content,
         updated_by: draft.updated_by,
       },
     }
   }
 
-  /** Undoes `saveDraft`, unless the draft was saved again since. */
+  /**
+   * Undoes `saveDraft`, unless the draft was saved again or deleted since. The
+   * old content gets a new revision: someone may have read the undone one, and
+   * a number that came back would let them overwrite a later save.
+   */
   @InjectManager()
   @EmitEvents()
   async undoSaveDraft(
@@ -220,13 +244,13 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
     const draft = await this.lockDraft_(previous.entry_id, sharedContext)
-    if (draft.revision !== previous.saved_revision) {
+    if (draft?.revision !== previous.saved_revision) {
       return
     }
     await this.versions_.upsert(
       {
         id: draft.id,
-        revision: previous.revision,
+        revision: previous.saved_revision + 1,
         title: previous.content.title,
         slug: previous.content.slug,
         content: previous.content,
@@ -242,6 +266,10 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<EntryWith<Draft>> {
+    // PostgreSQL would fail on it, and no entry can have it.
+    if (!isStorableText(id)) {
+      throw notFound(id)
+    }
     const [entry] = await this.listStorefrontStudioEntries(
       { id },
       {},
@@ -399,7 +427,7 @@ export default class StorefrontStudioService extends MedusaService({
   protected async lockDraft_(
     entryId: string,
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<VersionRow> {
+  ): Promise<VersionRow | undefined> {
     await read(
       `select id from storefront_studio_entry_version
        where entry_id = ? and status = 'draft' and deleted_at is null
@@ -413,56 +441,102 @@ export default class StorefrontStudioService extends MedusaService({
       {},
       sharedContext
     )
-    if (!draft) {
-      throw notFound(entryId)
-    }
     return draft
   }
 
   /**
-   * Gives each new block an id. An id that is not in the stored draft may be one
-   * that an undo brings back, but not one of another entry's block: a block's id
-   * is that of its live row.
+   * Refuses an id that cannot be the id of the block's live row: one without the
+   * prefix of its type's table, or one of another entry's block. An id that is
+   * not in the stored draft may be one that an undo brings back.
    */
   @InjectTransactionManager()
-  protected async withBlockIds_(
+  protected async checkBlockIds_(
     entryId: string,
-    content: DraftContent,
+    blocks: DraftBlock[],
     stored: DraftBlock[],
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<DraftContent> {
+  ): Promise<void> {
+    refuseBlockIds(blocks, (id, type) => !id.startsWith(`${idPrefixOf(type)}_`))
+
     const known = new Set(stored.map(({ id }) => id))
-    const added = content.blocks.flatMap(({ id }) =>
-      id === undefined || known.has(id) ? [] : [id]
-    )
-    if (added.length > 0) {
-      const taken = await read<{ id: string }>(
-        `select distinct block->>'id' as id
-         from storefront_studio_entry_version v,
-           jsonb_array_elements(v.content->'blocks') block
-         where v.entry_id <> ? and v.deleted_at is null
-           and block->>'id' in (${added.map(() => "?").join(", ")})`,
-        [entryId, ...added],
-        sharedContext
-      )
-      if (taken.length > 0) {
-        throw new InvalidContentError(
-          taken.map(({ id }) => ({
-            path: `blocks.${id}.id`,
-            code: "duplicate_id",
-            message: "A block of another entry has this id.",
-          }))
-        )
-      }
+    const added = blocks
+      .flatMap(({ id }) => (id === undefined || known.has(id) ? [] : [id]))
+      .sort()
+    if (added.length === 0) {
+      return
     }
-    return {
-      ...content,
-      blocks: content.blocks.map((block) => ({
-        ...block,
-        id: block.id ?? newBlockId(block.type),
-      })),
+    const places = added.map(() => "?").join(", ")
+    // Two entries that add one id at once must not both find it free.
+    await read(
+      `select pg_advisory_xact_lock(
+         hashtextextended('storefront_studio_block:' || id, 0)
+       ) from unnest(array[${places}]::text[]) as added(id)`,
+      added,
+      sharedContext
+    )
+    const taken = await read<{ id: string }>(
+      `select distinct block->>'id' as id
+       from storefront_studio_entry_version v,
+         jsonb_array_elements(v.content->'blocks') block
+       where v.entry_id <> ? and v.deleted_at is null
+         and block->>'id' in (${places})`,
+      [entryId, ...added],
+      sharedContext
+    )
+    if (taken.length > 0) {
+      throw new InvalidContentError(
+        taken.map(({ id }) => ({
+          path: `blocks.${id}.id`,
+          code: "duplicate_id",
+          message: "A block of another entry has this id.",
+        }))
+      )
     }
   }
+}
+
+/** As in the content check, a refused id is not in the path: its position is. */
+function refuseBlockIds(
+  blocks: DraftBlock[],
+  isRefused: (id: string, type: string) => boolean
+): void {
+  const errors = blocks.flatMap(({ id, type }, index): ContentError[] =>
+    id !== undefined && isRefused(id, type)
+      ? [
+          {
+            path: `blocks.${index}.id`,
+            code: "invalid_id",
+            message:
+              "This block cannot have this id. Leave the id out to add a block.",
+          },
+        ]
+      : []
+  )
+  if (errors.length > 0) {
+    throw new InvalidContentError(errors)
+  }
+}
+
+/** Gives each new block an id with its table's prefix, for its live row. */
+function withBlockIds(content: DraftContent): DraftContent {
+  return {
+    ...content,
+    blocks: content.blocks.map((block) => ({
+      ...block,
+      id: block.id ?? generateEntityId(undefined, idPrefixOf(block.type)),
+    })),
+  }
+}
+
+function idPrefixOf(type: string): string {
+  const prefix = idPrefixes.get(blockTypes.get(type)?.model ?? "")
+  if (!prefix) {
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      `The block type "${type}" has no table with an id prefix.`
+    )
+  }
+  return prefix
 }
 
 /** The draft revision that each entry's last published version came from. */
@@ -494,12 +568,6 @@ async function read<Row>(
   const manager = (sharedContext.transactionManager ??
     sharedContext.manager) as SqlEntityManager
   return await manager.execute(sql, values)
-}
-
-/** With the prefix of the block's own table, because its live row gets this id. */
-function newBlockId(type: string): string {
-  const model = blockTypes.get(type)?.model
-  return generateEntityId(undefined, model && idPrefixes.get(model))
 }
 
 function notFound(id: string): MedusaError {

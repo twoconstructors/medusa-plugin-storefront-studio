@@ -41,11 +41,13 @@ A type's own fields are always under `fields`, on the entry and on each block, s
 | `GET /:id/versions`, `GET /:id/versions/:number` | History; one version with its content |
 | `POST /:id/versions/:number/restore` | Copy a version into the draft |
 
-A save sends `{ revision, title, slug, fields, blocks }`. Saving, publishing and restoring require `revision`. A response with an entry holds its `id`, `type`, `status` (`draft`, `published` or `changed`), `published_at` and `draft`, and a save adds `warnings` in the form of the errors below.
+A save sends `{ revision, title, slug, fields, blocks }`. Saving, publishing and restoring require `revision`. A response with an entry is `{ entry }`, with its `id`, `type`, `status` (`draft`, `published` or `changed`), `published_at` and `draft`. The draft holds `revision`, `title`, `slug`, `fields`, `blocks`, `saved_at` and `saved_by`. A create and a save add `warnings` beside `entry`, in the form of the errors below. Amended 2026-12-22 (D1.3).
+
+The list is `{ entries, count, offset, limit }`. Its drafts leave out `fields` and `blocks`, the last saved comes first, and `limit` is 20 unless given and at most 100. The body of a create or a save can be up to 5 MB. Medusa reads it before it checks the login. Amended 2026-12-22 (D1.3).
 
 **Two answers of our own,** sent by the route, because Medusa replaces the text of its conflict errors:
 
-- `409` with `{ type: "conflict", code: "revision_conflict", message, revision, saved_at, saved_by }`, where `saved_by` is `{ id, name }` or `null`.
+- `409` with `{ type: "conflict", code: "revision_conflict", message, revision, saved_at, saved_by }`, where `saved_by` is `{ id, name }` or `null`, here and in a draft. `name` is the user's first and last name, or the email address of a user without one. Amended 2026-12-22 (D1.3).
 - `400` with `{ type: "invalid_data", code: "invalid_content", message, errors }`, where each error is `{ path, code, message }` and `path` leads to the field: `slug`, `fields.seo_title`, `blocks.<block id>.fields.heading`. For a block without an id yet, its position stands in for the id.
 
 Other errors are Medusa's own.
@@ -72,6 +74,6 @@ Other errors are Medusa's own.
 
 - **Response shape.** Return a type's or block's own fields under `fields`, never beside the plugin's keys. Add keys to a published shape; do not rename or remove them.
 - **Routes.** Store routes are under `/store/content`, admin routes under `/admin/content`, one set for every content type, with GET, POST and DELETE only. Every change runs a workflow.
-- **Not live.** Answer an unknown type, an unknown slug and an entry that is not live with the same 404.
+- **Not live.** On store routes, answer an unknown type, an unknown slug and an entry that is not live with the same 404.
 - **Own errors.** Send `revision_conflict` as 409 and `invalid_content` as 400 with every error's `path`, `code` and `message`, from the route itself.
 - **Events.** Emit `storefront_studio.entry.*` after the commit, with the id, type and slug, and `previous_slug` when a publish changed it.
