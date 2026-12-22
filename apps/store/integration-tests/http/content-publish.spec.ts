@@ -173,10 +173,11 @@ medusaIntegrationTestRunner({
     }
 
     /**
-     * Holds the locks on these pages' addresses until all requests wait for
-     * them, so that all have started before any can write.
+     * Holds the locks on these pages' addresses, starts the requests one by one,
+     * each when those before it wait for a lock, and then lets them go. So all
+     * have started before any can write, and the first in line goes first.
      */
-    const atOnce = async <T>(slugs: string[], requests: () => Promise<T>[]) => {
+    const atOnce = async <T>(slugs: string[], requests: (() => Promise<T>)[]) => {
       const holder = await dbConnection.transaction()
       for (const slug of slugs) {
         await holder.raw(
@@ -184,20 +185,22 @@ medusaIntegrationTestRunner({
           [`storefront_studio_slug:page:${slug}`]
         )
       }
-      const started = requests()
+      const started: Promise<T>[] = []
       let waiting = 0
-      await until(async () => {
-        const { rows } = await dbConnection.raw(
-          `select count(*)::int as count from pg_locks
-           where locktype = 'advisory' and not granted
-             and database = (select oid from pg_database where datname = current_database())`
-        )
-        waiting = rows[0].count
-        return waiting === started.length
-      })
+      for (const request of requests) {
+        started.push(request())
+        await until(async () => {
+          const { rows } = await dbConnection.raw(
+            `select count(*)::int as count from pg_stat_activity
+             where datname = current_database() and wait_event_type = 'Lock'`
+          )
+          waiting = rows[0].count
+          return waiting === started.length
+        })
+      }
       await holder.commit()
       const answers = await Promise.all(started)
-      expect(waiting).toBe(started.length)
+      expect(waiting).toBe(requests.length)
       return answers
     }
 
@@ -383,6 +386,33 @@ medusaIntegrationTestRunner({
         })
       })
 
+      it("publishes a revision again that is already live", async () => {
+        const first = await createLive("About", "about", {
+          blocks: [hero("A")],
+        })
+
+        const again = await publish(first.id)
+
+        expect(again).toEqual({
+          ...first,
+          published_at: expect.any(String),
+        })
+        expect(Date.parse(again.published_at)).toBeGreaterThan(
+          Date.parse(first.published_at)
+        )
+        expect(
+          (await get(`/${first.id}/versions`)).data.versions
+        ).toMatchObject([
+          { number: 2, revision: 1, published_at: again.published_at },
+          { number: 1, revision: 1, published_at: first.published_at },
+        ])
+        const event = {
+          name: "storefront_studio.entry.published",
+          data: { id: first.id, type: "page", slug: "about" },
+        }
+        expect(await eventsSoFar()).toEqual([event, event])
+      })
+
       it("reports every problem at once and writes nothing", async () => {
         await createLive("About", "about")
         const { id, draft } = await create({
@@ -464,10 +494,13 @@ medusaIntegrationTestRunner({
           blocks: [hero("Second")],
         })
 
-        const answers = await atOnce(["about"], () => [
-          post(`/${first.id}/publish`, { revision: 1 }),
-          post(`/${second.id}/publish`, { revision: 1 }),
-        ])
+        const answers = await atOnce(
+          ["about"],
+          [
+            () => post(`/${first.id}/publish`, { revision: 1 }),
+            () => post(`/${second.id}/publish`, { revision: 1 }),
+          ]
+        )
 
         expect(answers.map(({ status }) => status).sort()).toEqual([200, 400])
         const refused = answers.find(({ status }) => status === 400)!
@@ -589,6 +622,20 @@ medusaIntegrationTestRunner({
         expect(await rows("storefront_studio_hero")).toEqual([])
       })
 
+      it("leaves a page offline that someone else unpublished too", async () => {
+        const id = await createChanged()
+        meanwhile = async () => {
+          expect((await post(`/${id}/unpublish`, {})).status).toBe(200)
+        }
+
+        await expect(
+          failingUnpublishWorkflow(getContainer()).run({ input: { id } })
+        ).rejects.toMatchObject({ message: "A later step" })
+
+        expect((await get(`/${id}`)).data.entry.status).toBe("draft")
+        expect(await rows("storefront_studio_hero")).toEqual([])
+      })
+
       it("never gives two pages one address", async () => {
         const id = await createChanged()
         const other = await create({ title: "Other", slug: "old" })
@@ -646,6 +693,39 @@ medusaIntegrationTestRunner({
         ])
       })
 
+      it("answers and sends its event also when a delete follows at once", async () => {
+        const live = await createLive("About", "about", {
+          blocks: [hero("A")],
+        })
+        // Waits for the whole table, so nothing gets to read it between the
+        // unpublish's commit and this delete.
+        const deleteNext = async () =>
+          await dbConnection.transaction(async (transaction) => {
+            await transaction.raw(
+              "lock table storefront_studio_entry in access exclusive mode"
+            )
+            await transaction.raw(
+              "delete from storefront_studio_entry where id = ?",
+              [live.id]
+            )
+          })
+
+        const [answer] = await atOnce<any>(
+          ["about"],
+          [() => post(`/${live.id}/unpublish`, {}), deleteNext]
+        )
+
+        expect((await get(`/${live.id}`)).status).toBe(404)
+        expect(answer.status).toBe(200)
+        expect(answer.data).toEqual({
+          entry: { ...live, status: "draft", published_at: null },
+        })
+        expect((await eventsSoFar())[1]).toEqual({
+          name: "storefront_studio.entry.unpublished",
+          data: { id: live.id, type: "page", slug: "about" },
+        })
+      })
+
       it("frees the slug for another page", async () => {
         const { id } = await createLive("First", "about", {
           blocks: [hero("A")],
@@ -681,10 +761,13 @@ medusaIntegrationTestRunner({
       const first = await createLive("First", "first")
       const second = await createLive("Second", "second")
 
-      const answers = await atOnce(["first", "second"], () => [
-        post(`/${first.id}/unpublish`, {}),
-        remove(`/${second.id}`),
-      ])
+      const answers = await atOnce(
+        ["first", "second"],
+        [
+          () => post(`/${first.id}/unpublish`, {}),
+          () => remove(`/${second.id}`),
+        ]
+      )
 
       expect(answers.map(({ status }) => status)).toEqual([200, 200])
     })

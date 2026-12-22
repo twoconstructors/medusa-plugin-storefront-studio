@@ -225,7 +225,20 @@ export default class StorefrontStudioService extends MedusaService({
     },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive }> {
-    return await this.publishEntry_(input, sharedContext)
+    const { row, draft, version, live } = await this.publishEntry_(
+      input,
+      sharedContext
+    )
+    return {
+      entry: toEntry(row, toDraft(draft), draft.revision),
+      previous: {
+        entry_id: input.id,
+        // Set by the commit.
+        changed_at: row.updated_at,
+        version_id: version.id,
+        live,
+      },
+    }
   }
 
   @InjectTransactionManager()
@@ -237,7 +250,12 @@ export default class StorefrontStudioService extends MedusaService({
       user_id: string | null
     },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive }> {
+  ): Promise<{
+    row: EntryRow
+    draft: VersionRow
+    version: VersionRow
+    live: LiveState
+  }> {
     const { id, revision, content, user_id } = input
     const entry = await this.lockEntry_(id, sharedContext)
     const draft = entry && (await this.lockDraft_(id, sharedContext))
@@ -275,7 +293,7 @@ export default class StorefrontStudioService extends MedusaService({
       },
       sharedContext
     )
-    const published = await this.writeLive_(
+    const row = await this.writeLive_(
       id,
       live.rows,
       {
@@ -286,15 +304,7 @@ export default class StorefrontStudioService extends MedusaService({
       },
       sharedContext
     )
-    return {
-      entry: toEntry(published, toDraft(draft), revision),
-      previous: {
-        entry_id: id,
-        change: "published",
-        last_version_id: version.id,
-        live,
-      },
-    }
+    return { row, draft, version, live }
   }
 
   /**
@@ -307,38 +317,50 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive | null }> {
-    const previous = await this.unpublishEntry_(id, sharedContext)
-    return { entry: await this.retrieveEntry(id, sharedContext), previous }
+    const { row, draft, live } = await this.unpublishEntry_(id, sharedContext)
+    return {
+      // Nothing is read after the commit: a failure there could not be undone.
+      entry: toEntry(row, toDraft(draft), undefined),
+      previous: live && {
+        entry_id: id,
+        changed_at: row.updated_at,
+        version_id: null,
+        live,
+      },
+    }
   }
 
   @InjectTransactionManager()
   protected async unpublishEntry_(
     id: string,
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<PreviousLive | null> {
+  ): Promise<{ row: EntryRow; draft: VersionRow; live: LiveState | null }> {
     const entry = await this.lockEntry_(id, sharedContext)
-    if (!entry) {
+    const draft = entry && (await this.lockDraft_(id, sharedContext))
+    if (!entry || !draft) {
       throw notFound(id)
     }
     if (entry.published_at === null) {
-      return null
+      // Marks the row, so that the undo of an earlier unpublish sees that
+      // someone else wants the entry offline too.
+      const row = await this.entries_.update(
+        { id, updated_at: new Date() },
+        sharedContext
+      )
+      return { row, draft, live: null }
     }
     await lockSlugs(entry.type, [entry.slug], sharedContext)
     const live = await this.readLive_(entry, sharedContext)
-    const last = await lastVersion(id, sharedContext)
-    await this.writeLive_(id, live.rows, NOT_LIVE, sharedContext)
-    return {
-      entry_id: id,
-      change: "unpublished",
-      last_version_id: last?.id ?? null,
-      live,
-    }
+    const row = await this.writeLive_(id, live.rows, NOT_LIVE, sharedContext)
+    return { row, draft, live }
   }
 
   /**
    * Undoes `publishEntry` or `unpublishEntry`, unless the entry was published,
    * unpublished or deleted since. When another entry took the old address in
    * between, this one ends up offline: two live entries never share an address.
+   * What it puts back is what the change found, also when that was itself the
+   * work of a publish that has failed since.
    */
   @InjectManager()
   @EmitEvents()
@@ -351,16 +373,14 @@ export default class StorefrontStudioService extends MedusaService({
 
   @InjectTransactionManager()
   protected async undoLiveChange_(
-    { entry_id: id, change, last_version_id, live }: PreviousLive,
+    { entry_id: id, changed_at, version_id, live }: PreviousLive,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
     const entry = await this.lockEntry_(id, sharedContext)
-    const last = await lastVersion(id, sharedContext)
-    const wasPublished = change === "published"
+    // Every publish, unpublish and undo writes the entry's row.
     if (
       !entry ||
-      (entry.published_at !== null) !== wasPublished ||
-      (last?.id ?? null) !== last_version_id
+      new Date(entry.updated_at).getTime() !== new Date(changed_at).getTime()
     ) {
       return
     }
@@ -382,8 +402,8 @@ export default class StorefrontStudioService extends MedusaService({
       taken.length > 0 ? NOT_LIVE : live,
       sharedContext
     )
-    if (wasPublished && last_version_id !== null) {
-      await this.versions_.delete(last_version_id, sharedContext)
+    if (version_id !== null) {
+      await this.versions_.delete(version_id, sharedContext)
     }
   }
 
@@ -456,15 +476,11 @@ export default class StorefrontStudioService extends MedusaService({
     },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousDraft }> {
-    const { version, previous } = await this.saveDraft_(input, sharedContext)
-    const entry = await this.retrieveStorefrontStudioEntry(
-      input.id,
-      {},
-      sharedContext
-    )
-    const published = await publishedRevisions([input.id], sharedContext)
+    const { entry, publishedRevision, version, previous } =
+      await this.saveDraft_(input, sharedContext)
+    // Nothing is read after the commit: a failure there could not be undone.
     return {
-      entry: toEntry(entry, toDraft(version), published.get(input.id)),
+      entry: toEntry(entry, toDraft(version), publishedRevision),
       previous,
     }
   }
@@ -478,9 +494,15 @@ export default class StorefrontStudioService extends MedusaService({
       user_id: string | null
     },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ version: VersionRow; previous: PreviousDraft }> {
+  ): Promise<{
+    entry: EntryRow
+    publishedRevision: number | undefined
+    version: VersionRow
+    previous: PreviousDraft
+  }> {
     const draft = await this.lockDraft_(input.id, sharedContext)
-    if (!draft) {
+    const entry = await findEntry(this, input.id, sharedContext)
+    if (!draft || !entry) {
       throw notFound(input.id)
     }
     if (draft.revision !== input.revision) {
@@ -493,6 +515,7 @@ export default class StorefrontStudioService extends MedusaService({
       draft.content.blocks,
       sharedContext
     )
+    const published = await publishedRevisions([input.id], sharedContext)
     const content = withBlockIds(input.content)
     const revision = draft.revision + 1
     const version = await this.versions_.upsert(
@@ -507,6 +530,8 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     return {
+      entry,
+      publishedRevision: published.get(input.id),
       version,
       previous: {
         entry_id: input.id,

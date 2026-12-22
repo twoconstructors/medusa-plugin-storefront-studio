@@ -24,7 +24,7 @@ Unpublishing, deleting and undoing run under the same locks. When an operation n
 
 **A workflow around it.** `publishEntryWorkflow` checks the content, runs the hook `validate`, calls that transaction and emits the event last. The transaction's step returns the previous live state, and its compensation puts that back and removes the new version. Writes to other modules are later steps of the same workflow, each with a compensation of its own.
 
-**When something changed in between,** the compensation does less. An entry that was published, unpublished or deleted since is left as it is. When another entry has taken the old address, the entry goes offline with its draft and earlier history intact, and the log says so, because two live pages must not share an address. Amended 2026-12-22 (D1.4).
+**When something changed in between,** the compensation does less. An entry that was published, unpublished or deleted since is left as it is. When another entry has taken the old address, the entry goes offline with its draft and earlier history intact, and the log says so, because two live pages must not share an address. The `updated_at` of the entry's row tells whether something changed: every publish, unpublish and undo moves it, and so does unpublishing an entry that is already offline, which has no other effect. One case is not covered. When two publishes overlap and both fail later, the first is left alone because of the second, and undoing the second puts back what it found: the first one's version, which is then live although its publish reported an error. Amended 2026-12-22 (D1.4).
 
 **Blocks keep their ids.** The server gives a block its id when it is first saved in a draft. Publishing updates the rows whose ids are still there, inserts new ones and deletes the rest, because translations and form submissions point to those ids. A draft may bring back an id that an undo removed; an id that belongs to another entry is refused. So is an id without the prefix of its block type's table, also when a stored block changes its type, and every id sent when an entry is created. Duplicating gives every block a new id. Amended 2026-12-22 (D1.3).
 
@@ -38,7 +38,8 @@ Unpublishing, deleting and undoing run under the same locks. When an operation n
 
 ## Consequences
 
-- A failed publish leaves the live page as it was, and concurrent publishes of one slug have one winner, on any number of servers.
+- A failed publish leaves the live page as it was, unless something changed in between: when another entry has taken the old address, the page goes offline. Amended 2026-12-22 (D1.4).
+- Concurrent publishes of one slug have one winner, on any number of servers.
 - Every new kind of write to a live table has to go through the same service path and its locks.
 - The compensation is code that runs rarely, so it needs a test that makes a later step fail.
 - Sales channels (D2) widen the check in step 3 and languages (D3) add slugs to lock; the order of steps stays.

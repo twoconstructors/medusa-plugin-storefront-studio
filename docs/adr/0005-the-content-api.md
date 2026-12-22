@@ -45,7 +45,7 @@ A save sends `{ revision, title, slug, fields, blocks }`. Saving, publishing and
 
 The list is `{ entries, count, offset, limit }`. Its drafts leave out `fields` and `blocks`, the last saved comes first, and `limit` is 20 unless given and at most 100. The body of a create or a save can be up to 5 MB. Medusa reads it before it checks the login. Amended 2026-12-22 (D1.3).
 
-Publishing and unpublishing return `{ entry }`, and restoring returns `{ entry, warnings }`, like a save. `published_at` is when the live version was published, not the first one. Unpublishing an entry that is not live changes nothing, sends no event and returns the entry. Deleting returns `{ id, object: "entry", deleted: true }`. Amended 2026-12-22 (D1.4).
+Publishing and unpublishing return `{ entry }`, and restoring returns `{ entry, warnings }`, like a save. `published_at` is when the live version was published, not the first one. Publishing a revision that is already live publishes it again: it adds a version, moves `published_at` and sends the event. Unpublishing an entry that is not live changes nothing, sends no event and returns the entry. Deleting returns `{ id, object: "entry", deleted: true }`. Amended 2026-12-22 (D1.4).
 
 The history is `{ versions, count, offset, limit }`, the last published first, with the same limits as the list. A version has `number`, `revision`, `title`, `slug`, `published_at` and `published_by`, which has the form of `saved_by`. One version is `{ version }`, with its `fields` and `blocks` as well. Amended 2026-12-22 (D1.4).
 

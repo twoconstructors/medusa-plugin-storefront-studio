@@ -23,9 +23,10 @@ export type LiveState = {
 /** What a publish or an unpublish replaced, so that it can be undone. */
 export type PreviousLive = {
   entry_id: string
-  change: "published" | "unpublished"
-  /** The last version in the history after the change. */
-  last_version_id: string | null
+  /** The `updated_at` of the entry's row, which every later change moves. */
+  changed_at: Date | string
+  /** The version that a publish added. */
+  version_id: string | null
   live: LiveState
 }
 
