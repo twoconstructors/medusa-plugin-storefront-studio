@@ -15,15 +15,6 @@ Rows are built in number order. What each delivers is described in the [product 
 
 <!-- One entry per planned row: "### D<n> — <title>", its one-line scope, what it needs, the records it will likely write or touch. -->
 
-### D1 — Pages: draft, publish, read
-
-The shared entry tables, the page type and the Hero and Rich text blocks: an admin API to save, publish, unpublish, restore, duplicate and delete a page, and a Store API route that serves the published one.
-
-- Track: Content core
-- Needs: nothing
-- Records: entry tables and the draft snapshot; publishing; block definitions; the content API
-- Note: It also creates the channel and language tables, so D2 and D3 add behaviour without reshaping them. Hero's image field exists from here; its picker comes with D8.
-
 ### D2 — Sales channels and homepage
 
 Pages in all channels or chosen ones, slugs that may repeat between channels that no page shares, and a homepage per channel with a default, in the admin and Store APIs.
@@ -39,6 +30,7 @@ Translations held in the draft and published with the page, a slug per language,
 - Track: Content core
 - Needs: D1, D2
 - Records: translations
+- Note: Carried from D1: when a translation fails its field's check, the Store API returns the original text, not an empty value (`toStoreFields`).
 
 ### D4 — Storefront section and Pages list
 
