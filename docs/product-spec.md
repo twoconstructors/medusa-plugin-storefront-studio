@@ -14,6 +14,7 @@ A store owner installs one Medusa plugin, runs migrations, and builds a homepage
 - Several storefronts on one Medusa backend, each with its own homepage and pages
 - Seven built-in blocks, plus custom blocks defined in code
 - Live preview of the real storefront next to the editor
+- A media library for the images used in content
 - Contact form submissions, stored in Medusa
 - Translations for every page, with a slug per language
 - A history of published versions, any of which can be restored as a draft
@@ -71,8 +72,11 @@ Everything an editor creates is an entry. One shared table holds what all entrie
 | `storefront_studio_entry_channel` | `entry_id`, `sales_channel_id` | The sales channels of an entry that is not in all channels |
 | `storefront_studio_placement` | `role`, `sales_channel_id`, `entry_id` | Which entry a channel uses as its homepage, its settings, or a menu such as `menu:header` |
 | `storefront_studio_post_category` | `entry_id`, `category_id` | The categories of a post |
-| `storefront_studio_entry_version` | `entry_id`, `number`, `status`, `content`, `created_by` | The current draft and every published version |
-| `storefront_studio_form_submission` | `entry_id`, `block_id`, `locale`, `sales_channel_id`, `data` | Messages sent through a contact form |
+| `storefront_studio_entry_version` | `entry_id`, `number`, `status`, `content`, `created_by` | The current draft and every published version, with the title, the address and who last edited it, so lists can search and sort |
+| `storefront_studio_form_submission` | `entry_id`, `block_id`, `locale`, `sales_channel_id`, `data` | Messages sent through a contact form, with the page’s title, so a message still makes sense after the page is deleted |
+| `storefront_studio_entry_translation` | `entry_id`, `locale`, how many texts are missing or out of date, and whether the language is on in the draft | The Translations column and filter in the lists, updated on every save |
+| `storefront_studio_image` | `file_id`, `url`, `name`, `type`, `size`, `width`, `height`, `alt`, `created_by` | The media library, one row per image |
+| `storefront_studio_image_usage` | `image_id`, `entry_id`, `version_id` | Which draft and published versions use an image |
 
 Drafts, publishing, version history, languages and sales channels are therefore built once and work the same for every type. A draft is one snapshot in `storefront_studio_entry_version`, holding the entry, its fields, its blocks and all translations. No public route reads it, except the preview with its token.
 
@@ -82,6 +86,9 @@ Drafts, publishing, version history, languages and sales channels are therefore 
 - **Sales channels** of a page also change on publish.
 - **Unpublishing** takes a page offline in every language and channel, but keeps its draft, translations and version history. Its slug becomes free for other pages, so publishing it again repeats the slug check.
 - **The homepage** changes at once, without a publish step, and only to a published page that is available in that channel. A page that is a homepage cannot be unpublished or deleted until another is chosen.
+- **A homepage’s address:** it keeps one of its own, such as `/home` or `/wholesale`, and the storefront also opens it at `/`. The Store API marks it as a homepage, so the storefront can send visitors from one address to the other.
+- **Duplicating** a page makes a new draft with the same blocks, translations and settings. It gets a free address and is never a homepage.
+- **Deleting** a page asks the editor to type its title first.
 - **Simultaneous edits:** a save based on an outdated copy is refused, so two editors cannot silently overwrite each other.
 
 ### Decision: several storefronts through sales channels
@@ -92,7 +99,7 @@ Decided on 22 December 2026: the first version supports several storefronts on o
 - **Homepage, site settings and menus:** one default each, which any channel can override with its own.
 - **Slugs** can repeat between channels, so two storefronts can each have an `/about-us` page. A page in all channels shares every channel, so its slug cannot repeat.
 - **Keys with several channels:** the storefront names the channel it wants with a `sales_channel_id` parameter. Without it, the API returns the default homepage, and refuses a slug that matches more than one page.
-- **Stores with one channel** see no channel settings in the editor.
+- **Stores with one channel** see no channel settings in the editor, and no channel column or filter in the lists.
 
 The slug rule spans several tables, so publishing enforces it under a lock, not a database index alone. Saving a draft only warns about a slug that is already in use.
 
@@ -100,11 +107,14 @@ The slug rule spans several tables, so publishing enforces it under a lock, not 
 
 Translations are part of the first version. An editor picks a language in the page editor and translates the text fields in place, next to the preview in that language.
 
-- **Layout is shared:** adding, moving or removing a block applies to every language. A block can also be limited to chosen languages.
-- **Block models** decide which fields are translatable, through Medusa’s own translatable() setting. The editor reads it from the model. In the built-in blocks, text, rich text, images and links are translatable; numbers, products and layout settings are not.
+- **Layout is shared:** adding, moving or removing a block applies to every language, and is done in the original language only. Translators change texts.
+- **Show in languages:** a block can be limited to chosen languages, the original included. By default it shows in all of them, also ones added later. Once languages are chosen by hand, a new one is left out until it is ticked. A hidden block keeps its translations, and its original text is still required.
+- **Block models** decide which fields are translatable, through Medusa’s own translatable() setting. The editor reads it from the model. In the built-in blocks, text, rich text, images and links are translatable; numbers, products and layout settings are not. An image or a link stays the same as in the original unless the editor changes it for one language, and never counts as missing.
 - **Missing translations** fall back field by field to the default language, and the editor shows how many are missing.
 - **Drafts cover translations too:** publishing makes all languages live together, and a language that isn’t ready can be switched off for that page.
+- **A language that is switched off** gives “page not found” for that page. The original language is always live. A homepage never disappears: it shows the original text instead (proposed). Settings and menus do the same, and a product falls back to Medusa’s plain description.
 - **Slugs** are set per language, such as `/about-us` and `/par-mums`.
+- **No slug in a language** means the page uses the original one there.
 - **Language links:** the Store API returns a page’s slug in every live language, for language switchers and search engine tags.
 
 ### Languages come from Medusa
@@ -124,7 +134,8 @@ Medusa has no setting for which language the original text is written in. Its ow
 Decided on 22 December 2026: page translations are edited in the plugin’s own screens. Medusa’s Settings → Translations stays available and unchanged.
 
 - **Page editor:** a language switcher shows the original text beside each field being translated, with the live preview in that language.
-- **Page list:** each language shows what is translated, missing or out of date. Out of date means the original changed after it was translated, which the plugin tracks itself.
+- **Page list:** one Translations column sums up all languages as “All ready”, “1 of 2 ready” or “Not started”. A language with missing or outdated texts is not ready, and one that is switched off is not counted. A tooltip names only the languages that need work; the status of each language is in the editor.
+- **Out of date** means the original changed after it was translated. The draft keeps the original text that each translation was made from, so the editor can show the old wording. “Still correct” clears the mark without changing the translation.
 - **Drafts:** translations edited in the plugin stay in the page’s draft until it is published.
 - **Medusa’s screen:** published page and block texts also appear there, and edits made there go live at once. Medusa’s code suggests that turning them off there would also stop them from being served, so the plugin does not hide them.
 - **Conflicts:** if a text was changed in Medusa’s screen, the page editor shows the difference and asks which version to keep. Publishing never overwrites such a change silently. Fields switched off in Medusa’s translation settings are left out of this check.
@@ -168,7 +179,7 @@ The shared tables are designed for all six from the start, so the second release
 
 ### Site settings
 
-Site settings hold what every page of a storefront shares. They have drafts, versions and translations like a page, so a half-finished change never goes live. A storefront with its own settings uses that whole set, not a mix with the default. Settings are always served, even if the visitor’s language is switched off for them.
+Site settings hold what every page of a storefront shares. They have drafts, versions and translations like a page, so a half-finished change never goes live. A storefront with its own settings uses that whole set, not a mix with the default. A new set starts as a copy of the default or empty, and takes over when it is first published. Settings are always served, even if the visitor’s language is switched off for them.
 
 ### Navigation menus
 
@@ -176,9 +187,11 @@ The storefront asks for a menu by its role, such as `header` or `footer`, and ge
 
 - **Items** point to a page, a post, a post category, a product, a Medusa collection or category, or a web address. An item can also be a heading with no link.
 - **Labels** default to the target’s own translated title, and an editor can write a different one.
-- **Addresses** are looked up on each request. Changing a page’s slug never breaks a menu, and the menu needs no new publish.
-- **Hidden targets:** an item whose target is unpublished, deleted or not sold in that channel is left out, together with the items under it.
+- **Addresses** are looked up on each request. Changing a page’s slug never breaks a menu, and the menu needs no new publish. The address patterns in the plugin’s options turn a target into a full path.
+- **Hidden targets:** an item whose target is unpublished, deleted, switched off in that language or not available in that channel is left out, together with the items under it. The menu editor shows the reason.
 - **Depth** is three levels at most, checked on the server.
+- **Places:** the roles that editors can choose from are listed in the plugin’s options, with `header` and `footer` as the default.
+- **A new menu** starts empty or as a copy of another. It is for one sales channel, or for all channels without their own, and takes over when it is first published.
 
 ### Blog posts and categories
 
@@ -188,6 +201,7 @@ A post is a page with an excerpt, a cover, an author, a date and any number of c
 - **Date** is filled in on the first publish and can be changed. A future date does not delay publishing; that comes with scheduled publishing.
 - **Deleting a category** removes it from its posts at once. A draft that still names it publishes without it.
 - **Unpublishing a category** hides it on posts and as a filter, but the posts stay live.
+- **Still to design:** the category form shows a name, address and description, but not its languages, sales channels, SEO fields or history. That is settled when the second release is planned.
 
 ### Decision: product descriptions are edited on the product
 
@@ -209,8 +223,9 @@ The plugin ships no other types, but a developer can add one, such as shop locat
 // src/modules/locations/models/location.ts
 export const ShopLocation = model.define("shop_location", {
   ...entryColumns("sloc"),
-  city: model.text().translatable(),
-  phone: model.text().nullable(),
+  opening_hours: model.text().translatable(),
+  street: model.text().nullable(),
+  photo: model.text().nullable(),
 })
 
 // medusa-config.ts, in the plugin's options
@@ -221,8 +236,9 @@ contentTypes: [
     module: "locations",
     model: ShopLocation,
     fields: {
-      city: field.text({ required: true }),
-      phone: field.plain(),
+      opening_hours: field.textarea({ required: true }),
+      street: field.plain(),
+      photo: field.image(),
     },
   }),
 ],
@@ -232,15 +248,15 @@ contentTypes: [
 
 A block is a Medusa model plus a definition that describes its form. Built-in blocks ship with both. The definition also produces the server-side checks, so a custom block needs no admin code.
 
-| Built-in block | Fields |
-| --- | --- |
-| Hero | Heading, text, image, button |
-| Rich text | Formatted text |
-| Image with text | Image, heading, text, image side, button |
-| FAQ | Heading, list of questions and answers |
-| Product grid | Heading, chosen products or one collection, limit |
-| Contact form | Heading, intro, success message |
-| Call to action | Heading, text, button |
+| Built-in block | Required to publish | Optional |
+| --- | --- | --- |
+| Hero | Heading | Text, image, button |
+| Rich text | Formatted text: two heading levels, bold, italic, lists and links |  |
+| Image with text | Image, heading, text, image side | Button |
+| FAQ | Questions with plain-text answers | Heading |
+| Product grid | Chosen products in order, or one collection; limit | Heading |
+| Contact form | Heading, message after sending | Intro |
+| Call to action | Heading, button | Text |
 
 A store adds a custom block in four steps: write the model, add it to a module in the store’s project, generate the migration with `medusa db:generate`, and register it in the plugin’s options. `blockColumns()` adds the columns every block needs. Its argument is the id prefix, which must be different for each block type: with a shared prefix, Medusa’s cache confuses one type with another.
 
@@ -265,11 +281,12 @@ blocks: [
   defineBlock({
     type: "testimonial",
     label: "Testimonial",
+    description: "A quote with a name and photo",
     module: "blocks",
     model: Testimonial,
     fields: {
       quote: field.textarea({ required: true }),
-      author: field.text(),
+      author: field.text({ label: "Name" }),
       photo: field.image(),
     },
   }),
@@ -277,11 +294,23 @@ blocks: [
 disabledBlocks: ["call_to_action"],
 ```
 
-- **Field types:** text, textarea, rich text, number, boolean, select, image, link, product, collection, and a repeatable list, which needs a table of its own.
-- **Images** go through Medusa’s own file storage.
+- **Field types:** text, textarea, rich text, number, boolean, select, image, link, one product or an ordered list of them, collection, and a repeatable list, which needs a table of its own.
+- **Images** come from the media library. A block stores the image’s id, and the Store API returns its address, alt text and size.
 - **Products and collections** are stored as ids. The storefront loads them through Medusa’s normal product API, so prices and regions stay correct.
 - **Rich text** is stored as structured JSON in a text column, not as HTML, which avoids injecting raw markup into the storefront.
 - **Changed or removed blocks:** existing data is kept, and the editor flags blocks that no longer match their definition. Required fields are checked on publish, not on each draft save.
+- **In the editor**, a closed block shows its first text field as a summary. A custom block can set a description for the “Add block” drawer and its own field labels.
+
+## Media library
+
+The first release has a library for every image used in content. The files stay in Medusa’s file storage. Medusa 2.25.1 can store and delete files but cannot list them, and its admin has no library, so the plugin keeps its own table.
+
+- **Adding images:** from the Media page or from the image picker, several at once. JPG, PNG, WebP, GIF and SVG are accepted, up to 20 MB each. The server reads the type from the file itself and refuses an SVG that contains scripts.
+- **Alt text** belongs to the image and is written once for every place that uses it. It is translated in the library, falls back to the original, and is never required to publish.
+- **No draft:** a change to alt text goes live as soon as it is saved, wherever the image is used.
+- **Used in:** each image lists the pages, products and settings that use it, in live content or a draft, in any language and also in custom blocks.
+- **Deleting** removes the file for good. The server refuses it while live content or a draft uses the image. If only earlier versions do, the editor is warned that restoring one will leave a gap.
+- **Left out:** folders, videos and other files. Product photos stay with their products in Medusa.
 
 ## Editing and live preview
 
@@ -296,9 +325,35 @@ The preview works like this:
 
 The preview therefore lags typing by about 0.8 seconds in the test app, 0.5 of them the autosave pause, but it works with server-rendered storefronts and shows exactly what visitors will see. Sending every keystroke to the frame would be faster, but every block would then need to render in the browser.
 
-The storefront needs two things: a preview route, and a security header that lets the admin’s address show it in a frame. The plugin’s options set one storefront address, or one for each sales channel, and the editor can switch between them. Without an address, the editor works with no preview.
+The storefront needs two things: a preview route, and a security header that lets the admin’s address show it in a frame. The plugin’s options set one storefront address, or one for each sales channel. Without an address, the editor works with no preview.
 
-The editor sends the frame a new token before the old one expires. In Medusa’s starter storefront, every address begins with a country code, so its preview route sits under that code.
+The editor sends the frame a new token before the old one expires, and keeps trying if the connection is lost. The preview then comes back by itself, for example after a laptop has slept. In Medusa’s starter storefront, every address begins with a country code, so its preview route sits under that code.
+
+- **Choosing a storefront:** the selector in the top bar changes only the preview, not the page. It lists the storefronts whose channels show the page, and is hidden when there is only one or no preview.
+- **Earlier versions:** History shows them in the same preview, so a token can name a version as well as the draft.
+- **In a new tab,** the preview works until its token runs out, because the editor cannot renew it there.
+- **Address patterns (proposed):** the options also hold a path for each type, such as `/blog/:slug`. The defaults follow Medusa’s starter storefront. “Open live page”, the menu editor and the menu API all use them.
+
+### The editor
+
+Pages, posts, product descriptions and custom types share one full-screen editor with three tabs: Content, Settings and History. Product descriptions have no Settings tab.
+
+- **Content** starts with the title, which menus and search results also use, and then the blocks. A page that has never been published shows its address here too.
+- **Settings** holds the address in each language, the languages that are on, the sales channels and the SEO fields.
+- **Adding a block** always opens the same drawer on the right, also on an empty page.
+- **Undo and Redo** sit above the preview. They cover changes made since the page was opened, and each one saves the draft again. History covers older versions. The phone editor leaves them out.
+- **Publishing** opens a summary first: what changed since the live version, block by block, and the state of each language. Errors are listed with links to the fields.
+- **Saving:** full pages save the draft by themselves. Drawers, such as a menu item or an image, save with their own button.
+- **When someone else saved first,** the editor names them, lists the changes that were not saved so they can be copied, and loads the newer version.
+- **On a phone,** editing and preview are two tabs.
+
+### Lists
+
+Every list works like Medusa’s Products and Orders: “Add filter” on the left, search and the sort button on the right. There are no tabs or select boxes above a list.
+
+- **Pages** can be filtered by status, translations, sales channel, created and edited date, and sorted by title, created or edited date.
+- **Homepages** carry a house icon with a tooltip that names the sales channel. On phones, where there is no tooltip, it is a text badge.
+- **Product descriptions** can be filtered by their status. The products belong to Medusa and the status to the plugin, so this filter spans two modules and needs an early test.
 
 ### Navigation in the admin
 
@@ -306,14 +361,14 @@ Medusa’s left menu gets one item, Storefront. Opening it shows the plugin’s 
 
 | Group | Items |
 | --- | --- |
-| Website | Pages, Menus, Form messages (proposed) |
+| Website | Pages, Menus, Media, Form messages |
 | Blog | Posts, Categories |
 | Store | Product descriptions |
 | Your content | Content types added by the store’s developer; hidden if there are none |
 | Configuration | Site settings |
 
 - **Address:** `/app/storefront` goes to `/app/storefront/pages` (proposed), and the open item is highlighted. Every section has its own address.
-- **Phones:** the menu becomes a selector above the content (proposed).
+- **Phones:** the menu becomes a selector above the content.
 - **Why not replace Medusa’s menu:** Medusa has no official way for a plugin to do it. A workaround passed its tests, but a Medusa update could break it.
 - **Releases:** the Blog and Your content groups appear with the second release.
 
@@ -326,17 +381,18 @@ The screens use Medusa’s own components, so the plugin looks like the rest of 
 | Need | Built with |
 | --- | --- |
 | Buttons, inputs, selects, tables, badges, messages | `@medusajs/ui` |
+| Search, filter and sort bar above lists | A small component of our own from `@medusajs/ui` parts. Medusa’s own bar is internal and cannot be imported, and the public `DataTable` places its filter button differently. |
 | Full-screen editor and action menus | `@medusajs/dashboard/components` |
 | Icons | `@medusajs/icons` |
 | Drag and keyboard reordering | dnd-kit, which Medusa’s admin also uses |
 | Rich text editor | Tiptap, styled to match |
-| Image upload | A small component of our own over Medusa’s upload API |
+| Image upload | A small component and an upload route of our own, which store the file through Medusa’s File Module. Medusa’s own route does not check what a file is, and its client reports no progress. |
 
 The plugin sets its own layout sizes with inline styles or its own stylesheet. In the test store, Medusa’s admin build skipped the plugin’s Tailwind classes that the admin does not already use.
 
 ## APIs and storefront
 
-The storefront reads content through the public routes below. Admin routes cover creating, editing, publishing, unpublishing and deleting entries of any type, choosing the homepage, settings and menus of each channel, listing definitions, and reading submissions.
+The storefront reads content through the public routes below. Admin routes cover creating, editing, publishing, unpublishing, duplicating and deleting entries of any type, choosing the homepage, settings and menus of each channel, listing definitions, managing the media library, and reading submissions.
 
 | Store route | Returns |
 | --- | --- |
@@ -346,10 +402,10 @@ The storefront reads content through the public routes below. Admin routes cover
 | `GET /store/content/products/:product_id` | The rich description and blocks of one product |
 | `GET /store/content/entries/:type` | A list without blocks, for sitemaps, static builds and the blog; posts can be filtered by category |
 | `GET /store/content/entries/:type/:slug` | One published page, post, category or custom entry |
-| `GET /store/content/preview/:id` | A draft, only with a valid preview token and never cached |
+| `GET /store/content/preview/:id` | A draft or an earlier version, only with a valid preview token and never cached |
 | `POST /store/content/forms/:entry_id/:block_id` | Accepts a contact form submission |
 
-**Contact form.** A submission is validated, stored and announced as a Medusa event, and appears in the admin. If an email provider is set up in Medusa, the plugin can also notify an address set in its options. A hidden trap field catches simple bots. Submissions contain personal data, so admins can delete them.
+**Contact form.** Visitors fill in a name, an email address and a message. A submission is validated, stored and announced as a Medusa event, and appears in the admin. If an email provider is set up in Medusa, the plugin can also notify an address set in its options. A hidden trap field catches simple bots. Submissions contain personal data, so admins can delete them.
 
 **Storefront package.** A small React package maps each block type to a component you own:
 
@@ -362,7 +418,7 @@ The storefront reads content through the public routes below. Admin routes cover
 
 It also includes types, a rich text renderer and example components for Next.js. Storefronts on other frameworks can use the Store API directly.
 
-**Caching.** Publishing and unpublishing emit an event with the entry’s type, and an example subscriber shows how to refresh the storefront’s cached pages. Menus must be refreshed after any of these events and after product changes, because they show other entries’ titles and addresses.
+**Caching.** Publishing and unpublishing emit an event with the entry’s type, and an example subscriber shows how to refresh the storefront’s cached pages. Menus must be refreshed after any of these events and after product changes, because they show other entries’ titles and addresses. A change to an image’s alt text emits an event too.
 
 ## Validation
 
@@ -406,16 +462,42 @@ The shared entry design holds for all six types and one custom type. It was test
 - Every table that belongs to an entry carries `entry_id`, list items included. One routine can then write, undo and clean up any type.
 - The products list in the Storefront section needs a name other than “Products”, because Medusa’s own menu item has that name.
 - The plugin’s menu is part of its own pages and does not touch Medusa’s left menu.
+- “Show in languages” needs its own value for the original language, because `defaultLocale` is optional. In the test version, a block limited to chosen languages never showed in the original.
 
-**Not tested yet:** real hosting over HTTPS, renewing the preview token, the `extraLocales` option itself, the product and image pickers, the menu tree editor, the category picker on posts, “out of date” translation marks, notification emails, and the storefront React package. The contact form, restoring a version and the detection of edits made in Medusa’s translation screen were tested on the earlier page-only tables, not on the shared ones.
+### Screens and the rules behind them
+
+The rules that came from the screen designs hold too. They were tested on 22 December 2026 in a third new Medusa 2.25.1 store, on a production build with two servers: 124 API checks and 91 browser checks passed. The earlier content type checks and the older items below were repeated on the shared tables.
+
+| Area | What was confirmed |
+| --- | --- |
+| Media library | Five image formats, refused files, progress, cancelling, drag and drop, translated alt text, where an image is used, and the delete rules, also when one server deletes an image while the other starts using it |
+| Lists | Filters, search and sorting that survive a reload and going back; typing the title to delete |
+| Speed | With 5,000 pages and 20,000 products, lists answer in about 0.1 seconds or less |
+| Editor | Undo and redo across text, rich text, order, blocks and translations; image, product and category pickers; “out of date” and “Still correct” |
+| Publishing | The summary, all errors at once with links to the fields, previewing and restoring an earlier version |
+| Two people editing | The second is told who saved, can copy their own unsaved text, and overwrites nothing |
+| Menu tree | Mouse and keyboard, three levels, items that move with everything under them, and the reasons for hidden items |
+| Languages and addresses | `extraLocales`, `defaultLocale`, a homepage in a language that is switched off, edits made in Medusa, and address patterns |
+| Preview | Admin and storefront on two different HTTPS sites, tokens renewed without a reload, and recovery after a lost connection |
+| Contact form | Validation, messages, and the notification passed to Medusa’s email channel |
+
+**Rules this adds for the build**
+
+- A translated text that is removed must be sent to Medusa as an empty text. Medusa merges translations, so a text that is only left out stays live. Undoing a failed publish must do the same.
+- Alt text starts as an empty text, not as nothing, because Medusa never translates a field with no value.
+- List queries written in SQL must leave out deleted rows, or PostgreSQL ignores Medusa’s indexes. The list of 5,000 pages took over 5 seconds without this.
+- A drawer opened from code must hand the keyboard focus back when it closes. Medusa’s drawer only does so when it has its own trigger button.
+- With Medusa’s local file storage, a new production build can remove uploaded images, because they lie inside the build folder. The plugin’s setup guide must recommend separate file storage for live stores.
+
+**Not tested yet:** a store on real public hosting, delivery by a real email provider, file storage other than Medusa’s local one, and the storefront React package, which does not exist yet.
 
 ## Build order
 
 The preview works in the test app but has not run on real hosting, so a rough version of it still comes early.
 
 1. **Foundation:** the repository and development setup, the shared entry tables, the page type, admin and store routes, sales channel rules, publishing, unpublishing and version history.
-2. **First full path:** hero and rich text blocks, a basic editor with a language switcher, and live preview in a Next.js storefront.
-3. **All blocks:** the remaining built-in blocks, custom blocks, drag reordering, and product and image pickers.
+2. **First full path:** hero and rich text blocks, the Pages list with search and filters, a basic editor with a language switcher, and live preview in a Next.js storefront.
+3. **All blocks:** the remaining built-in blocks, custom blocks, drag reordering, undo and redo, the summary before publishing, the media library, and product and image pickers.
 4. **Product descriptions:** the section on the product page, the products list, and preview on the storefront’s product page.
 5. **Site settings and menus:** the settings form, the menu tree editor, and a choice of set per channel.
 6. **Contact form:** submissions, notification and spam trap.
