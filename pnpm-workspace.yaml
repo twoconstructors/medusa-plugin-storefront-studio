@@ -1,0 +1,11 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+
+# pnpm 11 and later
+allowBuilds:
+  "@medusajs/telemetry": true
+
+# pnpm 10
+onlyBuiltDependencies:
+  - "@medusajs/telemetry"

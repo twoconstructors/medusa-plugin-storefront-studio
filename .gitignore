@@ -1,0 +1,21 @@
+node_modules/
+.medusa/
+.next/
+dist/
+build/
+coverage/
+uploads/
+.cache/
+.yalc/
+yalc.lock
+*.tsbuildinfo
+*.log
+
+# Local settings and secrets
+.env
+.env.*
+!.env.template
+
+.DS_Store
+.idea/
+.vscode/
