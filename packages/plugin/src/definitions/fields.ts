@@ -1,0 +1,139 @@
+import { parseLink } from "./links"
+import { parseRichText, type RichTextDocument } from "./rich-text"
+import { isStorableText } from "./storable-text"
+
+export type FieldKind =
+  | "text"
+  | "textarea"
+  | "rich_text"
+  | "boolean"
+  | "image"
+  | "link"
+
+/** A value as a draft and a column hold it. An empty text is `""`. */
+export type FieldValue = string | boolean
+
+/** A value as the Store API returns it. */
+export type StoreFieldValue =
+  | string
+  | boolean
+  | RichTextDocument
+  | { url: string }
+  | null
+
+export type FieldProblem = {
+  code: "invalid_type" | "invalid_text" | "invalid_link" | "invalid_rich_text"
+  message: string
+}
+
+export type FieldDefinition = {
+  kind: FieldKind
+  label?: string
+  /** Must have a value to publish. A draft may leave it empty. */
+  required: boolean
+  empty: FieldValue
+  /** Checks a value that is not `null` and returns it as it is stored. */
+  parse(value: unknown): { value: FieldValue } | { problem: FieldProblem }
+  /** Without it, the Store API leaves the field out. */
+  toStore?(value: FieldValue): StoreFieldValue
+}
+
+type TextOptions = { label?: string; required?: boolean }
+
+function textField(
+  kind: FieldKind,
+  { label, required = false }: TextOptions,
+  parseText: (text: string) => ReturnType<FieldDefinition["parse"]>,
+  toStore?: FieldDefinition["toStore"]
+): FieldDefinition {
+  return {
+    kind,
+    label,
+    required,
+    empty: "",
+    parse: (value) =>
+      typeof value === "string"
+        ? parseText(value)
+        : { problem: { code: "invalid_type", message: "This must be a text." } },
+    toStore,
+  }
+}
+
+/** A text of only spaces is an empty one. */
+export function plainText(
+  text: string
+): { value: string } | { problem: FieldProblem } {
+  return isStorableText(text)
+    ? { value: text.trim() === "" ? "" : text }
+    : {
+        problem: {
+          code: "invalid_text",
+          message: "This text has characters that cannot be saved.",
+        },
+      }
+}
+
+/** The helpers that describe a field in a definition. */
+export const field = {
+  text: (options: TextOptions = {}) =>
+    textField("text", options, plainText, (value) => value),
+
+  textarea: (options: TextOptions = {}) =>
+    textField("textarea", options, plainText, (value) => value),
+
+  richText: (options: TextOptions = {}) =>
+    textField(
+      "rich_text",
+      options,
+      (text) => {
+        const result = parseRichText(text)
+        return "value" in result
+          ? result
+          : { problem: { code: "invalid_rich_text", ...result } }
+      },
+      (value) =>
+        value === "" ? null : (JSON.parse(String(value)) as RichTextDocument)
+    ),
+
+  link: (options: TextOptions = {}) =>
+    textField(
+      "link",
+      options,
+      (text) => {
+        const link = text.trim() === "" ? "" : parseLink(text)
+        return link !== null
+          ? { value: link }
+          : {
+              problem: {
+                code: "invalid_link",
+                message:
+                  "A link must start with https://, http://, a single /, mailto: or tel:.",
+              },
+            }
+      },
+      (value) => (value === "" ? null : { url: String(value) })
+    ),
+
+  /**
+   * The id of an image. The Store API leaves it out until the media library can
+   * turn it into an address, so a storefront never sees a bare id.
+   */
+  image: (options: TextOptions = {}) => textField("image", options, plainText),
+
+  boolean: (options: { label?: string } = {}): FieldDefinition => ({
+    kind: "boolean",
+    label: options.label,
+    required: false,
+    empty: false,
+    parse: (value) =>
+      typeof value === "boolean"
+        ? { value }
+        : {
+            problem: {
+              code: "invalid_type",
+              message: "This must be true or false.",
+            },
+          },
+    toStore: (value) => value,
+  }),
+}

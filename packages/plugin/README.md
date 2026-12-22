@@ -1,0 +1,197 @@
+# medusa-plugin-storefront-studio
+
+Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history and a Store API to read them from a storefront.
+
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks, through its APIs only: there are no admin screens. Every page is in all sales channels, and only the original language is served.
+
+## Set up
+
+Add the plugin to `medusa-config.ts`, then create its tables with `npx medusa db:migrate`:
+
+```ts
+plugins: [
+  { resolve: "medusa-plugin-storefront-studio", options: {} },
+]
+```
+
+It needs Medusa 2.25.1 or later.
+
+## Read content in a storefront
+
+Both routes need the publishable API key, in the header `x-publishable-api-key`, as Medusa's other store routes do. They return published content only. A change to a draft is not visible until it is published.
+
+### `GET /store/content/entries/:type/:slug`
+
+One entry with its blocks, in the order of the page. The only type so far is `page`.
+
+```json
+{
+  "entry": {
+    "id": "sfentry_01…",
+    "type": "page",
+    "title": "About us",
+    "slug": "about-us",
+    "published_at": "2026-12-22T10:00:00.000Z",
+    "fields": {
+      "seo_title": "",
+      "seo_description": "",
+      "hide_from_search": false
+    },
+    "blocks": [
+      {
+        "id": "sfhero_01…",
+        "type": "hero",
+        "fields": {
+          "heading": "Hello",
+          "text": "",
+          "button_label": "Contact",
+          "button_link": { "url": "/contact" }
+        }
+      },
+      {
+        "id": "sfrich_01…",
+        "type": "rich_text",
+        "fields": {
+          "content": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [{ "type": "text", "text": "Since 1990." }]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}
+```
+
+- **`slug` is the page's whole address,** without the leading slash. Today it is one part, such as `about-us`, but a later version may allow `about/team`. Do not build a storefront route that takes only one part: in Next.js, use `[...slug]` and join the parts with `/`. Pass the slug through `encodeURIComponent` when you put it in the request's address.
+- **`published_at`** is when the version that is live was published, so it changes with every publish.
+- **A link** is `{ "url": "…" }`, or `null` when there is none. The address starts with `https://`, `http://`, a single `/`, `mailto:` or `tel:`.
+- **Rich text** is a [Tiptap](https://tiptap.dev) JSON document, or `null` when it is empty. It has only paragraphs, headings of level 2 and 3, bulleted and numbered lists, line breaks, bold, italic and links.
+- **An empty text** is `""`.
+- **Images** are left out until the media library is there.
+- **A block that is limited to some languages** is left out, because only the original language is served.
+- **New keys can appear** in an entry, a block or a link. Ignore those you do not know, and skip a block whose `type` you have no component for.
+
+A type that does not exist, an address that does not exist and a page that is not published all give the same answer, `404`:
+
+```json
+{ "type": "not_found", "message": "There is no published content at this address." }
+```
+
+### `GET /store/content/entries/:type`
+
+The published entries of a type, for sitemaps and static builds. They have the form above, without `blocks`. The last published comes first.
+
+```json
+{ "entries": [], "count": 0, "offset": 0, "limit": 20 }
+```
+
+`limit` is 20 unless you give another, and at most 100. Use `offset` to get the next page. `count` is the number of entries on all pages. A publish, an unpublish or a delete between two requests moves the entries, so one can appear twice or be missed. An unknown type gives the same `404`.
+
+The list includes pages that are hidden from search engines. Leave those with `fields.hide_from_search` out of a sitemap.
+
+## Manage content
+
+These routes are for a signed-in admin user, and are the same for every content type.
+
+| Route | Does |
+| --- | --- |
+| `GET /admin/content/entries` | Lists entries, with `type`, `q`, `offset` and `limit` |
+| `POST /admin/content/entries` | Creates one, from its `type` and any of the draft's content |
+| `GET /admin/content/entries/:id` | Returns the entry with its draft |
+| `POST /admin/content/entries/:id` | Saves the whole draft |
+| `DELETE /admin/content/entries/:id` | Deletes the entry and its history for good |
+| `POST /admin/content/entries/:id/publish` | Makes the draft live |
+| `POST /admin/content/entries/:id/unpublish` | Takes the entry offline; the draft and the history stay |
+| `POST /admin/content/entries/:id/duplicate` | Creates a new draft from this one |
+| `GET /admin/content/entries/:id/versions` | Lists the published versions, with `offset` and `limit` |
+| `GET /admin/content/entries/:id/versions/:number` | Returns one version with its content |
+| `POST /admin/content/entries/:id/versions/:number/restore` | Copies a version into the draft |
+
+A save sends everything, and what is left out becomes empty. Send a block's `id` back to keep the block, and leave the `id` out to add one. Rich text is sent as a JSON text:
+
+```json
+{
+  "revision": 1,
+  "title": "About us",
+  "slug": "about-us",
+  "fields": { "seo_title": "About" },
+  "blocks": [
+    { "type": "hero", "fields": { "heading": "Hello" } },
+    {
+      "type": "rich_text",
+      "fields": {
+        "content": "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Since 1990.\"}]}]}"
+      }
+    }
+  ]
+}
+```
+
+Saving, publishing and restoring need the draft's current `revision`, which is in `entry.draft` of every answer with an entry. Two answers have details of their own:
+
+- **`409`, `code: "revision_conflict"`:** someone saved the draft in the meantime. `revision`, `saved_at` and `saved_by` say which revision is current, and who saved it and when. Nothing was changed.
+- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`.
+
+## React to changes
+
+| Event | Sent when |
+| --- | --- |
+| `storefront_studio.entry.published` | An entry was published, also when it was live already |
+| `storefront_studio.entry.unpublished` | A live entry was taken offline |
+| `storefront_studio.entry.deleted` | An entry was deleted |
+
+Each has `{ id, type, slug }`. A publish that changed the address adds `previous_slug`, so that a storefront can refresh both. The `slug` of a deleted entry is `null` when it was not live. `EntryEvents` has the names:
+
+```ts
+// src/subscribers/refresh-storefront.ts
+import type { SubscriberArgs, SubscriberConfig } from "@medusajs/framework"
+import { EntryEvents } from "medusa-plugin-storefront-studio/workflows"
+
+type EntryEvent = {
+  id: string
+  type: string
+  slug: string | null
+  previous_slug?: string
+}
+
+export default async function refreshStorefront({
+  event: { data },
+}: SubscriberArgs<EntryEvent>) {
+  for (const slug of [data.slug, data.previous_slug]) {
+    if (slug) {
+      // Tell your storefront to fetch this address again.
+    }
+  }
+}
+
+export const config: SubscriberConfig = {
+  event: Object.values(EntryEvents),
+}
+```
+
+## Check a page before it is published
+
+The publish workflow has a hook, `validate`. It gets the entry's `id` and `type` and the `content` that is about to go live: `title`, `slug`, `fields` and `blocks`, as a save sends them. Throw a `MedusaError` to stop the publish; nothing is changed then. Medusa allows one handler for each hook.
+
+```ts
+// src/workflows/hooks/validate-entry.ts
+import { MedusaError } from "@medusajs/framework/utils"
+import { storefrontStudioPublishEntryWorkflow } from "medusa-plugin-storefront-studio/workflows"
+
+storefrontStudioPublishEntryWorkflow.hooks.validate(async ({ type, content }) => {
+  if (type === "page" && content.fields.seo_title === "") {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "Add an SEO title before you publish."
+    )
+  }
+})
+```
+
+The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow` and `storefrontStudioDeleteEntryWorkflow`. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.

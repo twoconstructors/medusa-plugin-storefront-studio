@@ -1,0 +1,60 @@
+# 0002. Entries, drafts and versions
+
+- Status: accepted
+- Date: 2026-12-22
+- Supersedes: none
+
+## Context
+
+Pages come first, but settings, menus, product descriptions, posts and types a store defines follow, and all of them need drafts, history, languages and sales channels. Medusa's Translation Module has no drafts: what it stores is live. Tables are expensive to reshape once stores have run the migration, so their shape is fixed now for all of these types.
+
+## Decision
+
+**Everything an editor creates is an entry.** One module, `storefrontStudio`, owns the shared tables:
+
+| Table | Holds |
+| --- | --- |
+| `storefront_studio_entry` | `type`, `title`, `slug`, `record_id`, `all_channels`, `published_at`: what is live |
+| `storefront_studio_entry_version` | `entry_id`, `number`, `status`, `revision`, `title`, `slug`, `content`, `created_by`, `updated_by`: the draft and every published version |
+| `storefront_studio_entry_locale` | `entry_id`, `locale`, `slug`, `is_enabled` |
+| `storefront_studio_entry_channel` | `entry_id`, `sales_channel_id` |
+| `storefront_studio_page` | `entry_id`, `seo_title`, `seo_description`, `seo_image`, `hide_from_search` |
+
+Each block type has a table too: `entry_id`, `rank`, `locales` and its own fields. The locale and channel tables exist from the first migration; until D2 and D3 give them behaviour, every entry is in all channels and has the original language only.
+
+**The draft is one JSON snapshot.** `content` holds the entry's settings, its type's fields and its blocks in order, and later its translations. An entry always has exactly one version row with status `draft`; a partial unique index holds that. Published versions are rows with status `published` and a `number` that counts up within the entry. All are kept, without a limit.
+
+**The live tables hold published content only.** Before the first publish and after an unpublish, the entry row's title is `""`, its slug and `published_at` are `null`, and there are no rows for its fields or blocks. A public route reads live tables and never `content`. Amended 2026-12-22 (D1.2).
+
+**Revisions.** Each save raises the draft's `revision` by one. A published version keeps the revision it was made from, so "has unpublished changes" is a comparison of two numbers.
+
+**Slugs.** `slug` is the whole address of the page, without the leading slash. In this version the server's check allows one part: lower-case a–z, digits and single hyphens between them. The database stores plain text and does not enforce that, so addresses such as `about/team` can be allowed later without a migration.
+
+**Empty texts.** Optional translatable columns are `""`, not `null`, because Medusa never translates a `null` original. Every field that a visitor reads as text, and every image and link, is marked `translatable()` from the first migration, because Medusa saves that list once.
+
+**Deleting is permanent.** It removes the entry and every row that carries its `entry_id`; nothing is soft-deleted. `entry_id` has no foreign key, so the code clears every table itself. Amended 2026-12-22 (D1.2).
+
+## Consequences
+
+- Drafts, history, languages and channels are built once and work for every type; a new type adds a table.
+- A published version is kept after a block's definition has changed, but its content may no longer match. Restoring is a normal save, so a version with a block or a field that no longer exists is refused, until D10 decides what happens to such content. Amended 2026-12-22 (D1.1).
+- Lists search and sort drafts by the title and slug columns on the version row, which each save must keep equal to `content`.
+- A deleted page cannot be recovered, except from a database backup. The admin asks for the title first.
+- History grows without a limit. A clean-up can be added later without a schema change.
+
+## Alternatives
+
+- Draft rows in the live tables with a status column: declined, because translations have no drafts and a forgotten filter would make a draft public.
+- One JSON column for published content as well: declined, because Medusa could not translate or query its fields.
+- One table for all blocks: declined for the same reason.
+- Medusa's soft delete: declined by the owner; it keeps hidden rows that only a developer can reach.
+- Nested addresses now: declined by the owner for this version; the column leaves room for them.
+
+## Rules
+
+- **Entry tables.** Every table that belongs to an entry carries `entry_id`, list items included. Model names start with `StorefrontStudio`, and each model has an id prefix of its own.
+- **Drafts stay private.** Public routes read the live tables, never a version's `content`; only the preview with its token may.
+- **One draft.** An entry has exactly one `draft` version, saved whole. A save keeps the version row's `title` and `slug` equal to its `content` and raises `revision` by one.
+- **Slug.** Treat `slug` as the page's whole address, not one part of it; only the server's check limits its form.
+- **Translatable columns.** Mark visitor-facing text, image and link columns `translatable()` in the migration that creates them, and store an empty optional one as `""`.
+- **Deleting.** Delete an entry's rows for good, from every table that carries its `entry_id`.

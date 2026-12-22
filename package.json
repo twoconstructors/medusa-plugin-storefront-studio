@@ -17,9 +17,9 @@
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
     "test:unit": "pnpm -r test:unit",
-    "test:integration": "pnpm --filter store test:integration:http",
+    "test:integration": "pnpm --filter medusa-plugin-storefront-studio build && pnpm --filter store test:integration:http",
     "check": "pnpm --filter medusa-plugin-storefront-studio build && pnpm lint && pnpm typecheck && pnpm test:unit",
-    "gate": "pnpm check && pnpm --filter store build && pnpm test:integration"
+    "gate": "pnpm check && pnpm --filter store build && pnpm --filter store test:integration:http"
   },
   "pnpm": {
     "overrides": {

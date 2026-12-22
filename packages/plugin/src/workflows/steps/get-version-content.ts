@@ -1,0 +1,16 @@
+import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
+import {
+  STOREFRONT_STUDIO_MODULE,
+  type StorefrontStudioService,
+} from "../../modules/storefront-studio"
+
+/** The content of a published version, in the form of a draft's. */
+export const getVersionContentStep = createStep(
+  "get-version-content",
+  async (input: { id: string; number: number }, { container }) => {
+    const { title, slug, fields, blocks } = await container
+      .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
+      .retrieveVersion(input.id, input.number)
+    return new StepResponse({ title, slug, fields, blocks })
+  }
+)

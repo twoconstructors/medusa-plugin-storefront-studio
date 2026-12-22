@@ -1,0 +1,61 @@
+# 0003. Publishing
+
+- Status: accepted
+- Date: 2026-12-22
+- Supersedes: none
+
+## Context
+
+Publishing moves a draft into several live tables at once. A visitor must never see half of it, two servers must not give two pages one address, and two editors must not overwrite each other. Medusa's default lock covers one process only. Later, publishing also writes to modules the plugin does not own: Medusa's Translation Module and a store's custom block modules, which one database transaction cannot cover.
+
+## Decision
+
+**Saving and publishing name a revision.** Both send the draft revision they are based on. When it is not the current one, nothing is written and the caller gets a conflict that says who saved last and when ([0005](0005-the-content-api.md)). The comparison and the write are one statement or run under the draft row's lock. A revision number is never used twice: undoing a save puts the old content back as a new revision, so a published entry shows as changed after it. Amended 2026-12-22 (D1.3).
+
+**One transaction for the plugin's own tables.** The module's service publishes in a single transaction:
+
+1. lock the entry's row, so that two publishes of one entry run one after the other;
+2. take `pg_advisory_xact_lock` on the entry type and slug;
+3. refuse the slug when another live entry of the same type has it;
+4. write the entry, its type's fields and its blocks;
+5. add the published version.
+
+Unpublishing, deleting and undoing run under the same locks. When an operation needs several slug locks, it takes them in sorted order.
+
+**A workflow around it.** `storefrontStudioPublishEntryWorkflow` checks the content, runs the hook `validate`, calls that transaction and emits the event last. The transaction's step returns the previous live state, and its compensation puts that back and removes the new version. Writes to other modules are later steps of the same workflow, each with a compensation of its own. Amended 2026-12-23 (D1 ship).
+
+**When something changed in between,** the compensation does less. An entry that was published, unpublished or deleted since is left as it is. When another entry has taken the old address, the entry goes offline with its draft and earlier history intact, and the log says so, because two live pages must not share an address. The `updated_at` of the entry's row tells whether something changed: every publish, unpublish and undo moves it, and so does unpublishing an entry that is already offline, which has no other effect. One case is not covered. When two publishes overlap and both fail later, the first is left alone because of the second, and undoing the second puts back what it found: the first one's version, which is then live although its publish reported an error. Amended 2026-12-22 (D1.4).
+
+**Blocks keep their ids.** The server gives a block its id when it is first saved in a draft. Publishing updates the rows whose ids are still there, inserts new ones and deletes the rest, because translations and form submissions point to those ids. A draft may bring back an id that an undo removed; an id that belongs to another entry is refused. So is an id without the prefix of its block type's table, also when a stored block changes its type, and every id sent when an entry is created. Duplicating gives every block a new id. Amended 2026-12-22 (D1.3).
+
+**Checks.** A draft save refuses content of the wrong shape, such as an unknown block type, an unsafe link or a malformed slug, but accepts missing required fields and only warns about a slug in use. Publishing also requires every required field and a free slug, and reports all problems at once.
+
+**Unpublishing** removes the live rows and frees the slug, and keeps the draft and the history. **Restoring** a version copies it into the draft as a normal save, with a revision check, and leaves the live page as it is.
+
+**Deleting has no compensation,** because it is permanent. It is the last step that writes, and a workflow that includes it does what can fail before it. Amended 2026-12-22 (D1.4).
+
+**Writes emit Medusa's own model events.** Rows are written with the module's internal services, inside public service methods that carry `@EmitEvents()`. The generated methods are for reading and for code outside a transaction: inside one, each emits the events collected so far before the commit. A version's `content` is written with the internal service's `upsert`, because an update merges it into the stored one. Amended 2026-12-22 (D1.3, D1.4).
+
+## Consequences
+
+- A failed publish leaves the live page as it was, unless something changed in between: when another entry has taken the old address, the page goes offline. Amended 2026-12-22 (D1.4).
+- Concurrent publishes of one slug have one winner, on any number of servers.
+- Every new kind of write to a live table has to go through the same service path and its locks.
+- The compensation is code that runs rarely, so it needs a test that makes a later step fail.
+- Sales channels (D2) widen the check in step 3 and languages (D3) add slugs to lock; the order of steps stays.
+
+## Alternatives
+
+- Medusa's Locking Module: declined, because its default provider locks within one process.
+- A unique index on type and slug alone: declined, because the rule will span sales channels, which an index on one table cannot express.
+- One workflow step per table: declined, because visitors could read the page between two steps.
+- Deleting and inserting all blocks on each publish: declined, because their ids would change.
+
+## Rules
+
+- **Revisions.** Every change to a draft, and every publish, carries the revision it is based on; a stale one changes nothing and is answered with our own 409. No revision number is used twice, not even by an undo. (with: 0002)
+- **Live writes.** Write live tables only in the service's transaction, under the entry's row lock and `pg_advisory_xact_lock` on type and slug, several locks in sorted order. Never use Medusa's Locking Module for this.
+- **Writing rows.** Write rows with the module's internal services inside a public method with `@EmitEvents()`, never with raw SQL. Do not call a generated method after a write in the same transaction: it emits the events before the commit. Write a version's `content` with `upsert`, because an update merges it.
+- **Compensation.** Each publish step that writes has a compensation that restores the previous live state, and a test that makes a later step fail. It leaves alone what was changed since, and never gives two live entries one address.
+- **Block ids.** A block keeps its id across saves and publishes; only a duplicate gets new ones. The server gives the id, with the prefix of the block type's table, and refuses any other.
+- **When to check.** A draft save refuses a wrong shape; required fields and a free slug are checked on publish, which reports every problem at once.

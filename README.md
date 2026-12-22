@@ -2,7 +2,7 @@
 
 A [Medusa](https://medusajs.com) plugin for the content around your products: pages built from blocks, navigation menus, site settings and rich product descriptions, all managed in the Medusa admin. A store does not need a separate CMS beside it.
 
-> **Status: before the first release.** The repository is set up and the plugin installs, but it has no features yet. [The product spec](docs/product-spec.md) says what it will do.
+> **Status: before the first release.** Pages with Hero and Rich text blocks can be drafted, published and read, through the APIs only: there are no admin screens yet. [The plugin's README](packages/plugin/README.md) describes the routes, the events and the hook, and [the product spec](docs/product-spec.md) says what is planned.
 
 ## What is in here
 

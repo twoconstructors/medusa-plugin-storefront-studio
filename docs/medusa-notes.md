@@ -5,9 +5,15 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 ## Data and translations
 
 - **Ids:** give each model its own id prefix. With a shared one, caching tags the wrong entity.
-- **Writes:** use the generated service methods with `@EmitEvents()`. Raw SQL does not invalidate the cache.
+- **Writes:** use the module's services with `@EmitEvents()`. Raw SQL does not invalidate the cache.
+- **Names of generated methods:** Medusa's types and its code form some plurals differently. The Hero's methods end in `Heroes`, but the types only know `Heros`, which compiles and then fails.
+- **JSON columns:** a generated `update…` method merges a JSON object into the stored one, so a key that is left out stays. To replace a draft's `content` whole, call `upsert({ id, content, … }, sharedContext)` on the module's internal service, `storefrontStudioEntryVersionService`, inside a method of our own service. `content-tables.spec.ts` tests both.
+- **Any generated method inside an open transaction,** also a `list…`, emits the model events collected so far when it returns: before the commit, and also when the transaction is rolled back after it. A cache could then keep the old row. Inside a transaction, write with the module's internal services, such as `storefrontStudioEntryService`, and read with generated methods only before the first write. The `@EmitEvents()` on the public method around it emits the events after the commit.
+- **A generated `create…` inside an open transaction** returns the row before it is written, so a nullable column that was not given is missing, not `null`.
+- **Reading several tables as of one moment:** give a method with `@InjectTransactionManager()` a context with `isolationLevel: "repeatable read"`. Without it, each query sees what was committed when it started. Inside a transaction that is already open, the level has no effect.
 - **Translation references** are `toSnakeCase(model.name)`, and `model.name` is PascalCase. Put the `StorefrontStudio` prefix in model names too.
 - **Index names:** the table prefix is long, so check that generated names stay under PostgreSQL's 63 bytes. A unique index over `entry_id` and `sales_channel_id` on the entry channel table gets a 68-character name: give it a `name` of its own.
+- **`deleted_at`** gets an index of its own on every table. Ours are deleted for good, so each model ends with `.skipDeletedAtIndex()`.
 - **Translatable fields** are saved to `translation_settings.fields` once, on first start. A field added later needs a script in the plugin's `src/migration-scripts`, which `db:migrate` runs.
 - **`listTranslations`** hides fields that are switched off in Medusa's settings. Ignore those when looking for edits made outside the plugin.
 - **Latvian and Estonian** are not among Medusa's 52 locales, and the admin cannot add them. `translationService.createLocales({ code, name })` works. Enabling a code with no locale record crashes Settings → Translations.
@@ -24,6 +30,10 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 
 - **Locks:** the default lock covers one process only. Use `pg_advisory_xact_lock` for slugs.
 - **Conflicts:** Medusa replaces the message of `MedusaError.Types.CONFLICT` with a general one, so send our own 409 response.
+
+- **An error thrown in a workflow step** reaches the caller as a plain object with the same properties. `instanceof` fails, so compare its `code`.
+- **`validateAndTransformBody`** makes an object schema strict, also a `looseObject`. Behind a `.transform()` it stays loose.
+- **Request bodies** are limited to 100 KB. A route that takes a whole draft sets `bodyParser: { sizeLimit }` in `middlewares.ts`. The body is read before the login is checked, also under `/admin`, and Medusa does not export its parser for use after it.
 
 ## Admin
 

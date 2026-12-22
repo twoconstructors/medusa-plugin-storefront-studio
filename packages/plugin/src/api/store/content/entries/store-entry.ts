@@ -1,0 +1,74 @@
+import { MedusaError } from "@medusajs/framework/utils"
+import {
+  blockTypes,
+  contentTypes,
+  toStoreFields,
+  type Definition,
+  type StoreFieldValue,
+} from "../../../../definitions"
+import type { LiveEntry } from "../../../../modules/storefront-studio/live"
+
+type StoreFields = Record<string, StoreFieldValue>
+
+export type StoreBlock = { id: string; type: string; fields: StoreFields }
+
+/** An entry as a list has it. A single one has its `blocks` as well. */
+export type StoreEntry = {
+  id: string
+  type: string
+  title: string
+  slug: string
+  published_at: string
+  fields: StoreFields
+}
+
+export function toStoreEntry(type: Definition, entry: LiveEntry): StoreEntry {
+  const { id, title, slug, published_at, rows } = entry
+  return {
+    id,
+    type: type.type,
+    title,
+    slug,
+    published_at,
+    fields: toStoreFields(type, rows[type.model]?.[0] ?? {}),
+  }
+}
+
+/**
+ * The blocks in their order on the page. One that is limited to some languages
+ * is left out: only the original language is served, and until D3 a block has no
+ * way to say that it is for that one.
+ */
+export function toStoreBlocks({ rows }: LiveEntry): StoreBlock[] {
+  return [...blockTypes.values()]
+    .flatMap((definition) =>
+      (rows[definition.model] ?? [])
+        .filter(({ locales }) => locales === null)
+        .map((row) => ({
+          rank: Number(row.rank),
+          block: {
+            id: String(row.id),
+            type: definition.type,
+            fields: toStoreFields(definition, row),
+          },
+        }))
+    )
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ block }) => block)
+}
+
+export function contentTypeOf(type: string): Definition {
+  const definition = contentTypes.get(type)
+  if (!definition) {
+    throw notLive()
+  }
+  return definition
+}
+
+/** One answer for all cases, so that nobody can tell that a draft exists. */
+export function notLive(): MedusaError {
+  return new MedusaError(
+    MedusaError.Types.NOT_FOUND,
+    "There is no published content at this address."
+  )
+}

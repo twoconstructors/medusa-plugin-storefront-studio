@@ -1,0 +1,30 @@
+import {
+  createWorkflow,
+  when,
+  WorkflowResponse,
+} from "@medusajs/framework/workflows-sdk"
+import { emitEventStep } from "@medusajs/medusa/core-flows"
+import { EntryEvents } from "./events"
+import { unpublishEntryStep } from "./steps/unpublish-entry"
+
+export type UnpublishEntryWorkflowInput = {
+  id: string
+}
+
+/**
+ * Takes an entry offline and frees its address. Its draft and its history stay.
+ * One that is not live is left as it is, without an event.
+ */
+export const storefrontStudioUnpublishEntryWorkflow = createWorkflow(
+  "storefront-studio-unpublish-entry",
+  function (input: UnpublishEntryWorkflowInput) {
+    const { entry, slug } = unpublishEntryStep(input.id)
+    when({ slug }, (freed) => freed.slug !== null).then(() => {
+      emitEventStep({
+        eventName: EntryEvents.UNPUBLISHED,
+        data: { id: entry.id, type: entry.type, slug },
+      })
+    })
+    return new WorkflowResponse({ entry })
+  }
+)

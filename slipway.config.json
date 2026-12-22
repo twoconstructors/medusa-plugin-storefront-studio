@@ -20,6 +20,7 @@
   "commands": {
     "check": "pnpm check",
     "step-check": "pnpm check",
+    "test-integration": "pnpm test:integration",
     "gate": "pnpm gate"
   },
   "ci": {
