@@ -7,11 +7,18 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Ids:** give each model its own id prefix. With a shared one, caching tags the wrong entity.
 - **Writes:** use the generated service methods with `@EmitEvents()`. Raw SQL does not invalidate the cache.
 - **Translation references** are `toSnakeCase(model.name)`, and `model.name` is PascalCase. Put the `StorefrontStudio` prefix in model names too.
-- **Index names:** the table prefix is long, so check that generated names stay under PostgreSQL's 63 bytes.
+- **Index names:** the table prefix is long, so check that generated names stay under PostgreSQL's 63 bytes. A unique index over `entry_id` and `sales_channel_id` on the entry channel table gets a 68-character name: give it a `name` of its own.
 - **Translatable fields** are saved to `translation_settings.fields` once, on first start. A field added later needs a script in the plugin's `src/migration-scripts`, which `db:migrate` runs.
 - **`listTranslations`** hides fields that are switched off in Medusa's settings. Ignore those when looking for edits made outside the plugin.
 - **Latvian and Estonian** are not among Medusa's 52 locales, and the admin cannot add them. `translationService.createLocales({ code, name })` works. Enabling a code with no locale record crashes Settings → Translations.
+- **`updateTranslations` merges** into the stored translation, so a text that is left out stays live. Send an empty string to remove one (the API refuses `null`); Medusa then serves the original. Undoing a failed publish must do the same.
+- **Empty originals:** a `null` original is never translated, but an empty string is. Store optional translated fields, such as alt text, as `""`.
+- **Which fields are translatable** can be read from the model itself, so block definitions never have to repeat it.
+- **Extra locales** can be added when the application starts, with `createLocales`. Two servers starting together made no duplicates.
 - **Removed languages:** Medusa keeps serving their translations. Check `store.supported_locales`.
+
+- **Raw SQL** must filter on `deleted_at is null`, or PostgreSQL cannot use Medusa's partial indexes. The list of 5,000 pages went from over 5 seconds to 0.1.
+- **Sorting by name** needs `lower()`, or capitals come first.
 
 ## Workflows and errors
 
@@ -25,6 +32,10 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Tailwind:** the store's admin build can skip classes that only the plugin uses. Use inline styles or our own stylesheet for layout.
 - **`RouteFocusModal.Title`** ignores `className`; use `asChild`.
 - **Routes:** use `[[section]]` and `[section]/[id]`. The splat folder `[[*]]` is not a legal name on Windows.
+- **Drawers and focus:** a `Drawer` or `FocusModal` opened from code, without its own `Trigger`, drops the keyboard focus on closing. Remember `document.activeElement` when it opens and focus it in `onCloseAutoFocus`, after `preventDefault()`.
+- **Typing a name to confirm:** `usePrompt` has this built in, as `verificationText`.
+- **Rich text undo:** turn off Tiptap's own history, and catch Ctrl/Cmd+Z in the capture phase, so that the whole page has one undo list. An undo that returns to the saved state must also set the status back to "Saved".
+- **Preview token renewal** must retry after a failed request, or a short loss of connection leaves the preview expired for good.
 - **Left menu:** Medusa has no official way to replace it, so we don't. The plugin's menu sits inside the page (see [Navigation in the admin](product-spec.md#navigation-in-the-admin)).
 - **Sidebar sub-items** need an explicit `rank`.
 - **List toolbar:** the bar on Medusa's Products and Orders lists comes from `_DataTable`, which is internal and deprecated, so a plugin cannot import it. The public `DataTable` puts filter, sort and search together on the right. We build a small bar of our own from `@medusajs/ui` parts.
@@ -32,7 +43,11 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 ## Files
 
 - **`listFiles`** in the File Module throws unless it is filtered by id. The media library therefore needs its own table.
-- **Upload progress:** Medusa's client does not report any, so the upload component sends its own request to `/admin/uploads`.
+- **Upload progress:** Medusa's client does not report any, so the upload component sends its own request with `XMLHttpRequest`.
+
+- **`/admin/uploads`** does not check what a file is. Use our own route with `multer` and a size limit, read the type and size from the bytes, and refuse an SVG with scripts.
+- **Deleting an image:** lock its row, check its use, delete the row and only then the file. Saving content takes a shared lock on the images it uses.
+- **Local file storage** in production writes to `static` inside `.medusa/server`, and a new build empties it. Live stores need another file provider.
 
 ## Tools
 

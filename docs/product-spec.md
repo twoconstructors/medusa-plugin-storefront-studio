@@ -74,9 +74,9 @@ Everything an editor creates is an entry. One shared table holds what all entrie
 | `storefront_studio_post_category` | `entry_id`, `category_id` | The categories of a post |
 | `storefront_studio_entry_version` | `entry_id`, `number`, `status`, `content`, `created_by` | The current draft and every published version, with the title, the address and who last edited it, so lists can search and sort |
 | `storefront_studio_form_submission` | `entry_id`, `block_id`, `locale`, `sales_channel_id`, `data` | Messages sent through a contact form, with the page’s title, so a message still makes sense after the page is deleted |
-| `storefront_studio_entry_translation` | `entry_id`, `locale`, how many texts are missing or out of date, and whether the language is on in the draft | The Translations column and filter in the lists, updated on every save |
-| `storefront_studio_image` | `file_id`, `url`, `name`, `type`, `size`, `width`, `height`, `alt`, `created_by` | The media library, one row per image |
-| `storefront_studio_image_usage` | `image_id`, `entry_id`, `version_id` | Which draft and published versions use an image |
+| `storefront_studio_entry_translation` | `entry_id`, locale, how many texts are missing or out of date, and whether the language is on in the draft | The Translations column and filter in the lists, updated on every save |
+| `storefront_studio_image` | file\_id, url, name, type, size, width, height, alt, created\_by | The media library, one row per image |
+| `storefront_studio_image_usage` | image\_id, `entry_id`, version\_id | Which draft and published versions use an image |
 
 Drafts, publishing, version history, languages and sales channels are therefore built once and work the same for every type. A draft is one snapshot in `storefront_studio_entry_version`, holding the entry, its fields, its blocks and all translations. No public route reads it, except the preview with its token.
 
@@ -305,7 +305,7 @@ disabledBlocks: ["call_to_action"],
 
 The first release has a library for every image used in content. The files stay in Medusa’s file storage. Medusa 2.25.1 can store and delete files but cannot list them, and its admin has no library, so the plugin keeps its own table.
 
-- **Adding images:** from the Media page or from the image picker, several at once. JPG, PNG, WebP, GIF and SVG are accepted, and the server checks the type.
+- **Adding images:** from the Media page or from the image picker, several at once. JPG, PNG, WebP, GIF and SVG are accepted, up to 20 MB each. The server reads the type from the file itself and refuses an SVG that contains scripts.
 - **Alt text** belongs to the image and is written once for every place that uses it. It is translated in the library, falls back to the original, and is never required to publish.
 - **No draft:** a change to alt text goes live as soon as it is saved, wherever the image is used.
 - **Used in:** each image lists the pages, products and settings that use it, in live content or a draft, in any language and also in custom blocks.
@@ -327,7 +327,7 @@ The preview therefore lags typing by about 0.8 seconds in the test app, 0.5 of t
 
 The storefront needs two things: a preview route, and a security header that lets the admin’s address show it in a frame. The plugin’s options set one storefront address, or one for each sales channel. Without an address, the editor works with no preview.
 
-The editor sends the frame a new token before the old one expires. In Medusa’s starter storefront, every address begins with a country code, so its preview route sits under that code.
+The editor sends the frame a new token before the old one expires, and keeps trying if the connection is lost. The preview then comes back by itself, for example after a laptop has slept. In Medusa’s starter storefront, every address begins with a country code, so its preview route sits under that code.
 
 - **Choosing a storefront:** the selector in the top bar changes only the preview, not the page. It lists the storefronts whose channels show the page, and is hidden when there is only one or no preview.
 - **Earlier versions:** History shows them in the same preview, so a token can name a version as well as the draft.
@@ -386,7 +386,7 @@ The screens use Medusa’s own components, so the plugin looks like the rest of 
 | Icons | `@medusajs/icons` |
 | Drag and keyboard reordering | dnd-kit, which Medusa’s admin also uses |
 | Rich text editor | Tiptap, styled to match |
-| Image upload | A small component of our own over Medusa’s upload API. It sends the request itself, because Medusa’s client reports no progress. |
+| Image upload | A small component and an upload route of our own, which store the file through Medusa’s File Module. Medusa’s own route does not check what a file is, and its client reports no progress. |
 
 The plugin sets its own layout sizes with inline styles or its own stylesheet. In the test store, Medusa’s admin build skipped the plugin’s Tailwind classes that the admin does not already use.
 
@@ -464,9 +464,32 @@ The shared entry design holds for all six types and one custom type. It was test
 - The plugin’s menu is part of its own pages and does not touch Medusa’s left menu.
 - “Show in languages” needs its own value for the original language, because `defaultLocale` is optional. In the test version, a block limited to chosen languages never showed in the original.
 
-**Not tested yet:** real hosting over HTTPS, renewing the preview token, the `extraLocales` option itself, the product and image pickers, the menu tree editor, the category picker on posts, “out of date” translation marks, notification emails, and the storefront React package. The contact form, restoring a version and the detection of edits made in Medusa’s translation screen were tested on the earlier page-only tables, not on the shared ones.
+### Screens and the rules behind them
 
-**Also untested, because the screens added them after these tests:** the media library and its list of where an image is used, upload progress, undo and redo, the summary before publishing, previewing an earlier version, list filters, the bar above lists, and address patterns.
+The rules that came from the screen designs hold too. They were tested on 22 December 2026 in a third new Medusa 2.25.1 store, on a production build with two servers: 124 API checks and 91 browser checks passed. The earlier content type checks and the older items below were repeated on the shared tables.
+
+| Area | What was confirmed |
+| --- | --- |
+| Media library | Five image formats, refused files, progress, cancelling, drag and drop, translated alt text, where an image is used, and the delete rules, also when one server deletes an image while the other starts using it |
+| Lists | Filters, search and sorting that survive a reload and going back; typing the title to delete |
+| Speed | With 5,000 pages and 20,000 products, lists answer in about 0.1 seconds or less |
+| Editor | Undo and redo across text, rich text, order, blocks and translations; image, product and category pickers; “out of date” and “Still correct” |
+| Publishing | The summary, all errors at once with links to the fields, previewing and restoring an earlier version |
+| Two people editing | The second is told who saved, can copy their own unsaved text, and overwrites nothing |
+| Menu tree | Mouse and keyboard, three levels, items that move with everything under them, and the reasons for hidden items |
+| Languages and addresses | `extraLocales`, `defaultLocale`, a homepage in a language that is switched off, edits made in Medusa, and address patterns |
+| Preview | Admin and storefront on two different HTTPS sites, tokens renewed without a reload, and recovery after a lost connection |
+| Contact form | Validation, messages, and the notification passed to Medusa’s email channel |
+
+**Rules this adds for the build**
+
+- A translated text that is removed must be sent to Medusa as an empty text. Medusa merges translations, so a text that is only left out stays live. Undoing a failed publish must do the same.
+- Alt text starts as an empty text, not as nothing, because Medusa never translates a field with no value.
+- List queries written in SQL must leave out deleted rows, or PostgreSQL ignores Medusa’s indexes. The list of 5,000 pages took over 5 seconds without this.
+- A drawer opened from code must hand the keyboard focus back when it closes. Medusa’s drawer only does so when it has its own trigger button.
+- With Medusa’s local file storage, a new production build can remove uploaded images, because they lie inside the build folder. The plugin’s setup guide must recommend separate file storage for live stores.
+
+**Not tested yet:** a store on real public hosting, delivery by a real email provider, file storage other than Medusa’s local one, and the storefront React package, which does not exist yet.
 
 ## Build order
 
