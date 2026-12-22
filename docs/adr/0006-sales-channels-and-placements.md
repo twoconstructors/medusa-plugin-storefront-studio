@@ -1,0 +1,58 @@
+# 0006. Sales channels and placements
+
+- Status: proposed
+- Date: 2026-12-23
+- Supersedes: none
+
+## Context
+
+One Medusa backend can serve several storefronts, each with its own publishable key and sales channels. A page may belong to all of them or to some, and each storefront has a homepage; later each has its own settings and menus. The tables for an entry's channels exist ([0002](0002-entries-drafts-and-versions.md)), but nothing reads them yet, so every page is visible everywhere.
+
+## Decision
+
+**A page's channels are content.** The draft has `sales_channel_ids`: `null` for all channels, also when the key is missing, or a list of ids. It is saved, published, restored and duplicated with the rest. Publishing writes it to `all_channels` and `storefront_studio_entry_channel`. An empty list (`required`) or a channel that does not exist (`unknown_channel`) is a warning on a save and an error on a publish, at the path `sales_channel_ids`.
+
+**Addresses.** Two live entries of one type may have the same slug only when they share no channel. An entry in all channels shares every channel. The lock stays on type and slug ([0003](0003-publishing.md)), so it covers every channel.
+
+**A placement says which entry a channel uses in a role.** The table `storefront_studio_placement` has `role`, `sales_channel_id` and `entry_id`; a `null` channel is the default, for every channel without a placement of its own. Unique indexes allow one default per role and one placement per role and channel. The only role now is `homepage`, for entries of type `page`.
+
+**Placements change at once,** without a publish, and point only to a live entry. The default needs an entry in all channels; a channel's own needs one that is in that channel. The default can be replaced but not removed. A channel's own can be removed, and the default takes over.
+
+**An entry that is placed stays available.** Unpublishing or deleting it is refused with `400`, `{ type: "not_allowed", code: "entry_in_use", message, placements }`. Publishing it with channels that no longer cover its placements is an `invalid_content` error with the code `entry_in_use` at `sales_channel_ids`.
+
+**Locks.** Setting a placement locks the entry's row, as a publish does, and then the role and channel. It also moves the row's `updated_at`, so that undoing an earlier publish leaves the entry alone.
+
+**Admin routes** are `GET` and `POST /admin/content/placements` and `DELETE /admin/content/placements/:id`. A post `{ role, sales_channel_id, entry_id }` sets or replaces one and returns `{ placement }`. Each entry in the admin API has `placements`, a list of `{ id, role, sales_channel_id }`.
+
+**Store routes** answer for the channels of the publishable key, or for the one that `sales_channel_id` names. A channel outside the key, and a key without channels, get a `400`, as on Medusa's product routes. For a key with several channels and none named:
+
+- the list has the entries of all of them, each once;
+- a slug that matches more than one entry gets a `400` with the code `sales_channel_required`;
+- the homepage is the default one.
+
+`GET /store/content/home` returns `{ entry }` with its blocks, or the usual `404`. Every store entry has `is_homepage`, which is true for the homepage of the channel that the answer is for. No store answer has a channel's id.
+
+**Event.** `storefront_studio.placement.changed` has `{ role, sales_channel_id, entry_id, previous_entry_id }`, sent after the commit. `entry_id` is `null` when a channel's own was removed.
+
+**A channel deleted in Medusa** loses its placements, through a subscriber. Its pages stay as they are: no key leads to the channel any more, and the next publish names it.
+
+## Consequences
+
+- Settings and menus add roles, not tables or routes.
+- A storefront can send visitors from the homepage's own address to `/`.
+- A store that has a default homepage keeps one: its last page cannot be taken offline.
+- A key without a channel worked before and is refused now.
+- When undoing a failed publish takes an entry offline because its address was taken, its placement stays, and `/store/content/home` answers `404` until the entry is published again.
+
+## Alternatives
+
+- Two keys, `all_channels` and `sales_channel_ids`: declined by the owner, because they can contradict each other.
+- Refusing a save that names a deleted channel: declined by the owner; one deleted channel would block every save of the page.
+- Any live page as the default homepage: declined by the owner; some channels would have none.
+- Routes for homepages only: declined by the owner; settings and menus would need their own.
+- Serving a key without channels the pages that are in all channels: declined by the owner, to match Medusa's product routes.
+
+## Rules
+
+- **Channels.** A draft's `sales_channel_ids` is `null` for all channels. Every store route filters by the channels of the publishable key and never returns a channel's id. Live entries of one type may share a slug only when they share no channel. (with: 0003)
+- **Placements.** Which entry a channel uses in a role is a row in the placement table, where a `null` channel is the default. Set it under the entry's row lock. Refuse any change that would leave a placed entry offline or outside its channel. (with: 0003)
