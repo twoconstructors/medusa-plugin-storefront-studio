@@ -29,6 +29,10 @@ Storefronts, the admin screens and other code in a store will rely on the plugin
 
 `GET /store/content/entries/:type` returns `{ entries, count, offset, limit }`, with the same entries but without `blocks`, for sitemaps and static builds. An unknown type, an unknown slug and an entry that is not live all give the same 404.
 
+The list has the last published first, and the same limits as the admin's: 20 unless given and at most 100. It includes entries that are hidden from search engines, and `fields` says so. An entry's answer leaves out a block whose `locales` is not `null`: only the original language is served, and until D3 a block cannot name that one. Amended 2026-12-22 (D1.5).
+
+An answer is read in one repeatable-read transaction, so a publish in the middle of a request never gives a visitor an old title with new blocks. Amended 2026-12-22 (D1.5).
+
 A type's own fields are always under `fields`, on the entry and on each block, so they cannot clash with the plugin's keys. `slug` is the page's whole address and may one day contain a slash; the documentation tells storefronts not to assume one part.
 
 **Admin routes** are one set for all types, under `/admin/content/entries`, for any signed-in admin user:
@@ -79,5 +83,6 @@ Other errors are Medusa's own.
 - **Response shape.** Return a type's or block's own fields under `fields`, never beside the plugin's keys. Add keys to a published shape; do not rename or remove them.
 - **Routes.** Store routes are under `/store/content`, admin routes under `/admin/content`, one set for every content type, with GET, POST and DELETE only. Every change runs a workflow.
 - **Not live.** On store routes, answer an unknown type, an unknown slug and an entry that is not live with the same 404.
+- **Live reads.** Read the live tables for one answer in one repeatable-read transaction, so that it is never half old and half new.
 - **Own errors.** Send `revision_conflict` as 409 and `invalid_content` as 400 with every error's `path`, `code` and `message`, from the route itself.
 - **Events.** Emit `storefront_studio.entry.*` after the commit, with the id, type and slug, and `previous_slug` when a publish changed it.

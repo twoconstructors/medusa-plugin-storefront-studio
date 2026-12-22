@@ -18,6 +18,7 @@ import {
 } from "@medusajs/framework/utils"
 import {
   blockTypes,
+  contentTypes,
   copySlug,
   type ContentError,
   type DraftBlock,
@@ -42,7 +43,9 @@ import { InvalidContentError, RevisionConflictError } from "./errors"
 import {
   liveModels,
   NOT_LIVE,
+  toLiveEntry,
   toLiveRows,
+  type LiveEntry,
   type LiveRow,
   type LiveRows,
   type LiveState,
@@ -735,6 +738,86 @@ export default class StorefrontStudioService extends MedusaService({
     }
   }
 
+  /** The live entry of a type at an address, with all its live rows. */
+  @InjectManager()
+  async findLiveEntry(
+    type: string,
+    slug: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LiveEntry | undefined> {
+    return await this.findLiveEntry_(type, slug, inOneSnapshot(sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async findLiveEntry_(
+    type: string,
+    slug: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LiveEntry | undefined> {
+    // PostgreSQL would fail on them, and no entry can have them.
+    if (!isStorableText(type) || !isStorableText(slug)) {
+      return undefined
+    }
+    const [entry] = await this.listStorefrontStudioEntries(
+      { type, slug },
+      { take: 1 },
+      sharedContext
+    )
+    if (!entry) {
+      return undefined
+    }
+    const { rows } = await this.readLive_(entry, sharedContext)
+    return toLiveEntry(entry, rows)
+  }
+
+  /**
+   * A page of a type's live entries without their blocks, the last published
+   * first, and the number of live entries on all pages.
+   */
+  @InjectManager()
+  async listLiveEntries(
+    type: string,
+    page: { offset: number; limit: number },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ entries: LiveEntry[]; count: number }> {
+    return await this.listLiveEntries_(type, page, inOneSnapshot(sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async listLiveEntries_(
+    type: string,
+    page: { offset: number; limit: number },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ entries: LiveEntry[]; count: number }> {
+    const model = contentTypes.get(type)?.model ?? ""
+    const service = this.live_.get(model)
+    if (!service) {
+      return { entries: [], count: 0 }
+    }
+    const [found, count] = await this.listAndCountStorefrontStudioEntries(
+      { type, slug: { $ne: null } },
+      {
+        order: { published_at: "DESC", id: "DESC" },
+        skip: page.offset,
+        take: page.limit,
+      },
+      sharedContext
+    )
+    const rows = await service.list(
+      { entry_id: found.map(({ id }) => id) },
+      {},
+      sharedContext
+    )
+    const rowByEntry = new Map(rows.map((row) => [row.entry_id, row]))
+    return {
+      count,
+      entries: found.flatMap((entry) => {
+        const row = rowByEntry.get(entry.id)
+        return toLiveEntry(entry, { [model]: row ? [row] : [] }) ?? []
+      }),
+    }
+  }
+
   /** The content of a new entry that copies this one's draft. */
   @InjectManager()
   async copyContent(
@@ -928,6 +1011,15 @@ function idPrefixOf(type: string): string {
     )
   }
   return prefix
+}
+
+/**
+ * For a transaction whose queries all see one moment. By default each sees what
+ * is committed when it starts, so a publish in between would give a visitor the
+ * old title with the new blocks.
+ */
+function inOneSnapshot(sharedContext: Context): Context {
+  return { ...sharedContext, isolationLevel: "repeatable read" }
 }
 
 /** The draft revision that each entry's last published version came from. */

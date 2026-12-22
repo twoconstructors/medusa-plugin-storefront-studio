@@ -1,24 +1,20 @@
 import { z } from "@medusajs/framework/zod"
+import { pageQuery } from "../../../utils/page-query"
 
 /** PostgreSQL cannot take a NUL. */
 const searchText = z
   .string()
   .refine((text) => !text.includes("\0"), "This text cannot be searched for.")
 
-const page = {
-  offset: z.coerce.number().int().min(0).default(0),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-}
-
 export const AdminListEntries = z.object({
   type: searchText.optional(),
   /** Looked for in the draft's title and slug. */
   q: searchText.optional(),
-  ...page,
+  ...pageQuery,
 })
 export type AdminListEntries = z.infer<typeof AdminListEntries>
 
-export const AdminListVersions = z.object(page)
+export const AdminListVersions = z.object(pageQuery)
 export type AdminListVersions = z.infer<typeof AdminListVersions>
 
 /** For a change that sends no content, such as a publish. */

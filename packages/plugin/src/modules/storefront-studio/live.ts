@@ -20,6 +20,16 @@ export type LiveState = {
   rows: LiveRows
 }
 
+/** An entry that is live. In a list, `rows` has only its type's own fields. */
+export type LiveEntry = {
+  id: string
+  type: string
+  title: string
+  slug: string
+  published_at: string
+  rows: LiveRows
+}
+
 /** What a publish or an unpublish replaced, so that it can be undone. */
 export type PreviousLive = {
   entry_id: string
@@ -69,6 +79,24 @@ export function toLiveRows(
     rows[model].push({ ...fields, id, entry_id: entry.id, rank, locales })
   })
   return rows
+}
+
+/** `undefined` for an entry that is not live. */
+export function toLiveEntry(
+  entry: Omit<LiveState, "rows"> & { id: string; type: string },
+  rows: LiveRows
+): LiveEntry | undefined {
+  const { id, type, title, slug, published_at } = entry
+  return slug === null || published_at === null
+    ? undefined
+    : {
+        id,
+        type,
+        title,
+        slug,
+        published_at: new Date(published_at).toISOString(),
+        rows,
+      }
 }
 
 function modelOf(
