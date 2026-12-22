@@ -1,6 +1,6 @@
 # 0002. Entries, drafts and versions
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-22
 - Supersedes: none
 

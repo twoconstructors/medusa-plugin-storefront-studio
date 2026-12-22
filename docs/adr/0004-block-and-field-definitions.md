@@ -1,6 +1,6 @@
 # 0004. Block and field definitions
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-22
 - Supersedes: none
 
