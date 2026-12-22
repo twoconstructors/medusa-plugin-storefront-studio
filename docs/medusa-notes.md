@@ -27,6 +27,12 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Routes:** use `[[section]]` and `[section]/[id]`. The splat folder `[[*]]` is not a legal name on Windows.
 - **Left menu:** Medusa has no official way to replace it, so we don't. The plugin's menu sits inside the page (see [Navigation in the admin](product-spec.md#navigation-in-the-admin)).
 - **Sidebar sub-items** need an explicit `rank`.
+- **List toolbar:** the bar on Medusa's Products and Orders lists comes from `_DataTable`, which is internal and deprecated, so a plugin cannot import it. The public `DataTable` puts filter, sort and search together on the right. We build a small bar of our own from `@medusajs/ui` parts.
+
+## Files
+
+- **`listFiles`** in the File Module throws unless it is filtered by id. The media library therefore needs its own table.
+- **Upload progress:** Medusa's client does not report any, so the upload component sends its own request to `/admin/uploads`.
 
 ## Tools
 
