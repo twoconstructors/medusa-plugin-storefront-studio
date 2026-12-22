@@ -1,0 +1,191 @@
+import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { MedusaModule } from "@medusajs/framework/modules-sdk"
+import { DmlEntity } from "@medusajs/framework/utils"
+import { TABLE_PREFIX } from "medusa-plugin-storefront-studio/constants"
+import {
+  blockTypes,
+  contentTypes,
+} from "medusa-plugin-storefront-studio/definitions/index"
+import {
+  STOREFRONT_STUDIO_MODULE,
+  type StorefrontStudioService,
+} from "medusa-plugin-storefront-studio/modules/storefront-studio"
+
+jest.setTimeout(120 * 1000)
+
+const toTableName = (model: string) =>
+  model.replace(/(?<!^)([A-Z])/g, "_$1").toLowerCase()
+
+medusaIntegrationTestRunner({
+  testSuite: ({ dbConnection, getContainer }) => {
+    const service = () =>
+      getContainer().resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
+
+    /** Every column of the plugin's tables, as `table.column`. */
+    const columns = async (): Promise<string[]> => {
+      const { rows } = await dbConnection.raw(
+        `select table_name || '.' || column_name as name
+         from information_schema.columns
+         where table_schema = 'public' and starts_with(table_name, ?)`,
+        [TABLE_PREFIX]
+      )
+      return rows.map(({ name }) => name)
+    }
+
+    describe("content tables", () => {
+      it("are there in a new store", async () => {
+        const tables = (await columns()).map((name) => name.split(".")[0])
+
+        expect([...new Set(tables)].sort()).toEqual([
+          "storefront_studio_entry",
+          "storefront_studio_entry_channel",
+          "storefront_studio_entry_locale",
+          "storefront_studio_entry_version",
+          "storefront_studio_hero",
+          "storefront_studio_page",
+          "storefront_studio_rich_text",
+        ])
+      })
+
+      it("all carry entry_id, except the entry's own", async () => {
+        const names = await columns()
+        const tables = new Set(names.map((name) => name.split(".")[0]))
+        const without = [...tables].filter(
+          (table) => !names.includes(`${table}.entry_id`)
+        )
+
+        expect(without).toEqual(["storefront_studio_entry"])
+      })
+
+      it("have index names that PostgreSQL did not have to cut", async () => {
+        const { rows } = await dbConnection.raw(
+          `select indexname as name from pg_indexes
+           where schemaname = 'public' and starts_with(tablename, ?)`,
+          [TABLE_PREFIX]
+        )
+        const names: string[] = rows.map(({ name }) => name)
+
+        expect(names).toContain("IDX_storefront_studio_entry_channel_unique")
+        // PostgreSQL cuts a longer name to 63 bytes and gives no error, so a
+        // name of exactly 63 is one that was too long.
+        expect(names.filter((name) => Buffer.byteLength(name) >= 63)).toEqual([])
+      })
+    })
+
+    describe("versions", () => {
+      const version = {
+        entry_id: "entry_1",
+        revision: 1,
+        title: "",
+        slug: "",
+        content: { title: "", slug: "", fields: {}, blocks: [] },
+      }
+
+      it("refuses a second draft for one entry", async () => {
+        await service().createStorefrontStudioEntryVersions([
+          { ...version, status: "draft" },
+          { ...version, status: "draft", entry_id: "entry_2" },
+          { ...version, status: "published", number: 1 },
+          { ...version, status: "published", number: 2 },
+        ])
+
+        await expect(
+          service().createStorefrontStudioEntryVersions({
+            ...version,
+            status: "draft",
+          })
+        ).rejects.toThrow(/already exists/)
+        // Past the service too: it is the database that refuses.
+        await expect(
+          dbConnection.raw(
+            `insert into storefront_studio_entry_version
+               (id, entry_id, status, revision, title, slug, content)
+             values ('v', 'entry_1', 'draft', 1, '', '', '{}')`
+          )
+        ).rejects.toMatchObject({
+          code: "23505",
+          constraint: "IDX_storefront_studio_entry_version_entry_id_unique",
+        })
+      })
+
+      it("refuses a number that the entry already has", async () => {
+        const published = { ...version, status: "published" as const, number: 1 }
+        await service().createStorefrontStudioEntryVersions(published)
+
+        await expect(
+          service().createStorefrontStudioEntryVersions(published)
+        ).rejects.toThrow(/already exists/)
+      })
+    })
+
+    describe("models", () => {
+      it("each have an id prefix that no other model in the store has", () => {
+        const prefixes = MedusaModule.getAllJoinerConfigs().flatMap((config) =>
+          Object.entries(config.idPrefixToEntityName ?? {}).map(
+            ([prefix, model]) => ({ prefix, model })
+          )
+        )
+        const own = prefixes.filter(({ model }) =>
+          model.startsWith("StorefrontStudio")
+        )
+
+        expect(own.map(({ model }) => model).sort()).toEqual([
+          "StorefrontStudioEntry",
+          "StorefrontStudioEntryChannel",
+          "StorefrontStudioEntryLocale",
+          "StorefrontStudioEntryVersion",
+          "StorefrontStudioHero",
+          "StorefrontStudioPage",
+          "StorefrontStudioRichText",
+        ])
+        for (const { prefix, model } of own) {
+          expect(prefixes.filter((other) => other.prefix === prefix)).toEqual([
+            { prefix, model },
+          ])
+        }
+      })
+
+      it("have a column for each field, translatable unless it is a boolean", async () => {
+        const names = await columns()
+        const translatable = new Map(
+          DmlEntity.getTranslatableEntities().map(({ entity, fields }) => [
+            entity,
+            [...fields].sort(),
+          ])
+        )
+
+        for (const definition of [
+          ...contentTypes.values(),
+          ...blockTypes.values(),
+        ]) {
+          const table = toTableName(definition.model)
+          const fields = Object.entries(definition.fields)
+
+          expect(names).toEqual(
+            expect.arrayContaining(fields.map(([name]) => `${table}.${name}`))
+          )
+          expect(translatable.get(definition.model)).toEqual(
+            fields
+              .filter(([, { kind }]) => kind !== "boolean")
+              .map(([name]) => name)
+              .sort()
+          )
+        }
+        expect(translatable.get("StorefrontStudioEntry")).toEqual(["title"])
+      })
+
+      it("store an empty optional text as an empty text", async () => {
+        const page = await service().createStorefrontStudioPages({
+          entry_id: "entry_1",
+        })
+
+        expect(page).toMatchObject({
+          seo_title: "",
+          seo_description: "",
+          seo_image: "",
+          hide_from_search: false,
+        })
+      })
+    })
+  },
+})
