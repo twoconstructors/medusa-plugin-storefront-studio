@@ -15,8 +15,8 @@ export type UnpublishEntryWorkflowInput = {
  * Takes an entry offline and frees its address. Its draft and its history stay.
  * One that is not live is left as it is, without an event.
  */
-export const unpublishEntryWorkflow = createWorkflow(
-  "unpublish-entry",
+export const storefrontStudioUnpublishEntryWorkflow = createWorkflow(
+  "storefront-studio-unpublish-entry",
   function (input: UnpublishEntryWorkflowInput) {
     const { entry, slug } = unpublishEntryStep(input.id)
     when({ slug }, (freed) => freed.slug !== null).then(() => {

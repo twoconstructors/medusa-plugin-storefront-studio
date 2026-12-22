@@ -182,9 +182,9 @@ The publish workflow has a hook, `validate`. It gets the entry's `id` and `type`
 ```ts
 // src/workflows/hooks/validate-entry.ts
 import { MedusaError } from "@medusajs/framework/utils"
-import { publishEntryWorkflow } from "medusa-plugin-storefront-studio/workflows"
+import { storefrontStudioPublishEntryWorkflow } from "medusa-plugin-storefront-studio/workflows"
 
-publishEntryWorkflow.hooks.validate(async ({ type, content }) => {
+storefrontStudioPublishEntryWorkflow.hooks.validate(async ({ type, content }) => {
   if (type === "page" && content.fields.seo_title === "") {
     throw new MedusaError(
       MedusaError.Types.NOT_ALLOWED,
@@ -194,4 +194,4 @@ publishEntryWorkflow.hooks.validate(async ({ type, content }) => {
 })
 ```
 
-The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `createEntryWorkflow`, `saveDraftWorkflow`, `duplicateEntryWorkflow`, `restoreVersionWorkflow`, `unpublishEntryWorkflow` and `deleteEntryWorkflow`. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
+The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow` and `storefrontStudioDeleteEntryWorkflow`. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.

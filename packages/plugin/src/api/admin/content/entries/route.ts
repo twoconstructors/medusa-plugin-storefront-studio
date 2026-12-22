@@ -6,7 +6,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../../../modules/storefront-studio"
-import { createEntryWorkflow } from "../../../../workflows/create-entry"
+import { storefrontStudioCreateEntryWorkflow } from "../../../../workflows/create-entry"
 import { sendOwnErrors } from "../../../utils/own-errors"
 import { userIdOf, withSavers } from "../../../utils/saved-by"
 import type { AdminCreateEntry, AdminListEntries } from "./validators"
@@ -36,7 +36,9 @@ export async function POST(
   res: MedusaResponse
 ): Promise<void> {
   await sendOwnErrors(req, res, async () => {
-    const { result } = await createEntryWorkflow(req.scope).run({
+    const { result } = await storefrontStudioCreateEntryWorkflow(
+      req.scope
+    ).run({
       input: { ...req.validatedBody, user_id: userIdOf(req) },
     })
     const [entry] = await withSavers(req.scope, [result.entry])

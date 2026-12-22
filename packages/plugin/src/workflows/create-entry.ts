@@ -15,8 +15,8 @@ export type CreateEntryWorkflowInput = {
 }
 
 /** Creates an entry with a draft. It is not live until it is published. */
-export const createEntryWorkflow = createWorkflow(
-  "create-entry",
+export const storefrontStudioCreateEntryWorkflow = createWorkflow(
+  "storefront-studio-create-entry",
   function (input: CreateEntryWorkflowInput) {
     const content = checkDraftStep({ type: input.type, content: input.content })
     const entry = createEntryStep({

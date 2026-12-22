@@ -5,10 +5,10 @@ import {
   linkSalesChannelsToApiKeyWorkflow,
 } from "@medusajs/medusa/core-flows"
 import {
-  createEntryWorkflow,
-  publishEntryWorkflow,
-  saveDraftWorkflow,
-  unpublishEntryWorkflow,
+  storefrontStudioCreateEntryWorkflow,
+  storefrontStudioPublishEntryWorkflow,
+  storefrontStudioSaveDraftWorkflow,
+  storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
 
 jest.setTimeout(120 * 1000)
@@ -24,17 +24,21 @@ medusaIntegrationTestRunner({
       await api.get(`${URL}${path}`, config).catch(({ response }) => response)
 
     const createDraft = async (content: object) => {
-      const { result } = await createEntryWorkflow(getContainer()).run({
+      const { result } = await storefrontStudioCreateEntryWorkflow(
+        getContainer()
+      ).run({
         input: { type: "page", content, user_id: null },
       })
       return result.entry
     }
     const save = async (id: string, revision: number, content: object) =>
-      await saveDraftWorkflow(getContainer()).run({
+      await storefrontStudioSaveDraftWorkflow(getContainer()).run({
         input: { id, revision, content, user_id: null },
       })
     const publish = async (id: string, revision = 1) => {
-      const { result } = await publishEntryWorkflow(getContainer()).run({
+      const { result } = await storefrontStudioPublishEntryWorkflow(
+        getContainer()
+      ).run({
         input: { id, revision, user_id: null },
       })
       return result.entry
@@ -194,7 +198,9 @@ medusaIntegrationTestRunner({
       it("gives the same 404 whatever the reason", async () => {
         await createDraft({ title: "Draft", slug: "draft" })
         const { id } = await createLive("Gone", "gone")
-        await unpublishEntryWorkflow(getContainer()).run({ input: { id } })
+        await storefrontStudioUnpublishEntryWorkflow(getContainer()).run({
+          input: { id },
+        })
         await createLive("About us", "about-us")
 
         const answers = await Promise.all(

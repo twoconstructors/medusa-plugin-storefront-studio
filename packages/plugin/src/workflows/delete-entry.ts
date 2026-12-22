@@ -14,8 +14,8 @@ export type DeleteEntryWorkflowInput = {
  * Deletes an entry with its draft and its history, also when it is live. This
  * is permanent: a workflow that runs this one and fails later cannot undo it.
  */
-export const deleteEntryWorkflow = createWorkflow(
-  "delete-entry",
+export const storefrontStudioDeleteEntryWorkflow = createWorkflow(
+  "storefront-studio-delete-entry",
   function (input: DeleteEntryWorkflowInput) {
     const { type, slug } = deleteEntryStep(input.id)
     emitEventStep({

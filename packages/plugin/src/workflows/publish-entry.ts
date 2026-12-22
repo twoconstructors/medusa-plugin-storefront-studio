@@ -21,8 +21,8 @@ export type PublishEntryWorkflowInput = {
  * Makes an entry's draft live and adds it to the history. The hook `validate`
  * runs before anything is written and stops the publish with a `MedusaError`.
  */
-export const publishEntryWorkflow = createWorkflow(
-  "publish-entry",
+export const storefrontStudioPublishEntryWorkflow = createWorkflow(
+  "storefront-studio-publish-entry",
   function (input: PublishEntryWorkflowInput) {
     const current = getEntryStep(input.id)
     const content = checkPublishStep({

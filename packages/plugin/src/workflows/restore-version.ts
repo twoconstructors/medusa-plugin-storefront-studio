@@ -21,8 +21,8 @@ export type RestoreVersionWorkflowInput = {
  * Saves a published version as the draft. What is live stays as it is. A
  * version with a block or a field that no longer exists is refused.
  */
-export const restoreVersionWorkflow = createWorkflow(
-  "restore-version",
+export const storefrontStudioRestoreVersionWorkflow = createWorkflow(
+  "storefront-studio-restore-version",
   function (input: RestoreVersionWorkflowInput) {
     const current = getEntryStep(input.id)
     const version = getVersionContentStep({

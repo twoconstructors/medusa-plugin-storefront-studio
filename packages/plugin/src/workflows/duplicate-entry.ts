@@ -11,8 +11,8 @@ export type DuplicateEntryWorkflowInput = {
 }
 
 /** Creates an entry from another one's draft. The copy is not live. */
-export const duplicateEntryWorkflow = createWorkflow(
-  "duplicate-entry",
+export const storefrontStudioDuplicateEntryWorkflow = createWorkflow(
+  "storefront-studio-duplicate-entry",
   function (input: DuplicateEntryWorkflowInput) {
     const copy = copyContentStep(input.id)
     const entry = createEntryStep({

@@ -17,8 +17,8 @@ export type SaveDraftWorkflowInput = {
 }
 
 /** Replaces an entry's draft. What is live stays as it is. */
-export const saveDraftWorkflow = createWorkflow(
-  "save-draft",
+export const storefrontStudioSaveDraftWorkflow = createWorkflow(
+  "storefront-studio-save-draft",
   function (input: SaveDraftWorkflowInput) {
     const current = getEntryStep(input.id)
     const content = checkDraftStep({

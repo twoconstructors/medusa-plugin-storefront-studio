@@ -13,8 +13,8 @@ import {
 } from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import {
   EntryEvents,
-  publishEntryWorkflow,
-  unpublishEntryWorkflow,
+  storefrontStudioPublishEntryWorkflow,
+  storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
 
 jest.setTimeout(120 * 1000)
@@ -45,7 +45,7 @@ const failStep = createStep(
 const failingPublishWorkflow = createWorkflow(
   "failing-publish",
   function (input: { id: string; revision: number; user_id: string | null }) {
-    const published = publishEntryWorkflow.runAsStep({ input })
+    const published = storefrontStudioPublishEntryWorkflow.runAsStep({ input })
     failStep()
     return new WorkflowResponse(published)
   }
@@ -54,14 +54,16 @@ const failingPublishWorkflow = createWorkflow(
 const failingUnpublishWorkflow = createWorkflow(
   "failing-unpublish",
   function (input: { id: string }) {
-    const unpublished = unpublishEntryWorkflow.runAsStep({ input })
+    const unpublished = storefrontStudioUnpublishEntryWorkflow.runAsStep({
+      input,
+    })
     failStep()
     return new WorkflowResponse(unpublished)
   }
 )
 
 const validated: unknown[] = []
-publishEntryWorkflow.hooks.validate(async (input) => {
+storefrontStudioPublishEntryWorkflow.hooks.validate(async (input) => {
   validated.push(input)
   if (input.content.title === "Forbidden") {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Not this title.")

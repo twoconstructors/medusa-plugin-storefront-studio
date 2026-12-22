@@ -6,8 +6,8 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../../../../modules/storefront-studio"
-import { deleteEntryWorkflow } from "../../../../../workflows/delete-entry"
-import { saveDraftWorkflow } from "../../../../../workflows/save-draft"
+import { storefrontStudioDeleteEntryWorkflow } from "../../../../../workflows/delete-entry"
+import { storefrontStudioSaveDraftWorkflow } from "../../../../../workflows/save-draft"
 import { sendOwnErrors } from "../../../../utils/own-errors"
 import { userIdOf, withSavers } from "../../../../utils/saved-by"
 import type { AdminSaveDraft } from "../validators"
@@ -30,7 +30,7 @@ export async function POST(
   res: MedusaResponse
 ): Promise<void> {
   await sendOwnErrors(req, res, async () => {
-    const { result } = await saveDraftWorkflow(req.scope).run({
+    const { result } = await storefrontStudioSaveDraftWorkflow(req.scope).run({
       input: {
         ...req.validatedBody,
         id: req.params.id,
@@ -46,7 +46,7 @@ export async function DELETE(
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse
 ): Promise<void> {
-  const { result } = await deleteEntryWorkflow(req.scope).run({
+  const { result } = await storefrontStudioDeleteEntryWorkflow(req.scope).run({
     input: { id: req.params.id },
   })
   res.json({ id: result.id, object: "entry", deleted: true })

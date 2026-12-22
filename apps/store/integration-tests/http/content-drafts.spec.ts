@@ -15,8 +15,8 @@ import {
   type StorefrontStudioService,
 } from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import {
-  createEntryWorkflow,
-  saveDraftWorkflow,
+  storefrontStudioCreateEntryWorkflow,
+  storefrontStudioSaveDraftWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
 
 jest.setTimeout(120 * 1000)
@@ -41,8 +41,10 @@ const failingChangesWorkflow = createWorkflow(
       user_id: string | null
     }
   }) {
-    const created = createEntryWorkflow.runAsStep({ input: input.create })
-    saveDraftWorkflow.runAsStep({ input: input.save })
+    const created = storefrontStudioCreateEntryWorkflow.runAsStep({
+      input: input.create,
+    })
+    storefrontStudioSaveDraftWorkflow.runAsStep({ input: input.save })
     failStep()
     return new WorkflowResponse(created)
   }
