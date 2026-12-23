@@ -166,6 +166,7 @@ medusaIntegrationTestRunner({
             type: "page",
             status: "draft",
             published_at: null,
+            placements: [],
             draft: {
               revision: 1,
               title: "About us",
@@ -629,6 +630,7 @@ medusaIntegrationTestRunner({
           type: "page",
           status: "draft",
           published_at: null,
+          placements: [],
           draft: {
             revision: 2,
             title: "First",
@@ -733,17 +735,19 @@ medusaIntegrationTestRunner({
             entry_id,
             sales_channel_id: "sc_1",
           })
-          await service().createStorefrontStudioPlacements({
-            entry_id,
-            role: "homepage",
-            sales_channel_id: entry_id === id ? "sc_1" : null,
-          })
           await dbConnection.raw(
             `insert into storefront_studio_hero (id, entry_id, rank, heading)
              values (?, ?, 1, '')`,
             [`sfhero_${entry_id}`, entry_id]
           )
         }
+
+        // Only the other one: an entry with a placement is not deleted.
+        await service().createStorefrontStudioPlacements({
+          entry_id: other.id,
+          role: "homepage",
+          sales_channel_id: null,
+        })
 
         await service().removeCreatedEntry(id)
 

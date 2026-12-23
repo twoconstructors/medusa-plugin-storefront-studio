@@ -41,6 +41,7 @@ import {
   type VersionSummary,
 } from "./entries"
 import {
+  EntryInUseError,
   InvalidContentError,
   RevisionConflictError,
   SALES_CHANNEL_REQUIRED,
@@ -58,6 +59,17 @@ import {
   type PreviousLive,
 } from "./live"
 import * as models from "./models"
+import {
+  checkPlacements,
+  describeSlot,
+  isCovered,
+  placementRoles,
+  toPlacement,
+  type Placement,
+  type PlacementSlot,
+  type PlacementSummary,
+  type PreviousPlacement,
+} from "./placements"
 
 /** What a save replaced, so that the save can be undone. */
 export type PreviousDraft = {
@@ -78,7 +90,10 @@ type Dependencies = {
   storefrontStudioEntryVersionService: InternalService<
     InferTypeOf<typeof models.StorefrontStudioEntryVersion>
   >
+  storefrontStudioPlacementService: InternalService<PlacementRow>
 }
+
+type PlacementRow = InferTypeOf<typeof models.StorefrontStudioPlacement>
 
 /** The largest number that the column can hold. */
 const MAX_INTEGER = 2 ** 31 - 1
@@ -109,6 +124,8 @@ export default class StorefrontStudioService extends MedusaService({
   /** Its `upsert` replaces `content` whole; a generated update merges it. */
   protected readonly versions_: Dependencies["storefrontStudioEntryVersionService"]
 
+  protected readonly placements_: Dependencies["storefrontStudioPlacementService"]
+
   /** The services of every table that carries `entry_id`. */
   protected readonly owned_: InternalService[]
 
@@ -121,6 +138,7 @@ export default class StorefrontStudioService extends MedusaService({
     this.repository_ = container.baseRepository
     this.entries_ = container.storefrontStudioEntryService
     this.versions_ = container.storefrontStudioEntryVersionService
+    this.placements_ = container.storefrontStudioPlacementService
     const serviceOf = (model: string) =>
       container[`${lowerCaseFirst(model)}Service`]
     this.owned_ = ownedModels.map((name) => serviceOf(name) as InternalService)
@@ -140,7 +158,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<EntryWith<Draft>> {
     const { entry, version } = await this.createEntry_(input, sharedContext)
-    return toEntry(entry, toDraft(version), undefined)
+    return toEntry(entry, toDraft(version), undefined, [])
   }
 
   @InjectTransactionManager()
@@ -171,19 +189,28 @@ export default class StorefrontStudioService extends MedusaService({
     return { entry, version }
   }
 
-  /** Undoes `createEntry`. */
+  /** Undoes `createEntry`, unless the entry was published and placed since. */
   @InjectManager()
   @EmitEvents()
   async removeCreatedEntry(
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
-    await this.deleteEntryRows_(id, sharedContext)
+    try {
+      await this.deleteEntryRows_(id, sharedContext)
+    } catch (error) {
+      if (!(error instanceof EntryInUseError)) {
+        throw error
+      }
+      this.logger_.warn(
+        `The entry "${id}" stays, although creating it is undone: it is in use as ${error.placements.map(describeSlot).join(", ")}.`
+      )
+    }
   }
 
   /**
    * Deletes an entry for good, with its history. `slug` is the address it had
-   * when it was live.
+   * when it was live. One that is placed is refused.
    */
   @InjectManager()
   @EmitEvents()
@@ -211,6 +238,7 @@ export default class StorefrontStudioService extends MedusaService({
     if (!entry) {
       return undefined
     }
+    await refusePlaced(id, sharedContext)
     await lockSlugs(entry.type, [entry.slug], sharedContext)
     for (const service of this.owned_) {
       await service.delete({ entry_id: id }, sharedContext)
@@ -234,12 +262,12 @@ export default class StorefrontStudioService extends MedusaService({
     },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive }> {
-    const { row, draft, version, live } = await this.publishEntry_(
+    const { row, draft, version, live, placements } = await this.publishEntry_(
       input,
       sharedContext
     )
     return {
-      entry: toEntry(row, toDraft(draft), draft.revision),
+      entry: toEntry(row, toDraft(draft), draft.revision, placements),
       previous: {
         entry_id: input.id,
         // Set by the commit.
@@ -264,6 +292,7 @@ export default class StorefrontStudioService extends MedusaService({
     draft: VersionRow
     version: VersionRow
     live: LiveState
+    placements: PlacementSummary[]
   }> {
     const { id, revision, content, user_id } = input
     const entry = await this.lockEntry_(id, sharedContext)
@@ -277,10 +306,14 @@ export default class StorefrontStudioService extends MedusaService({
 
     await lockSlugs(entry.type, [entry.slug, content.slug], sharedContext)
     const { slug, sales_channel_ids } = content
-    const errors = await this.checkSlug(
-      { id, type: entry.type, slug, sales_channel_ids },
-      sharedContext
-    )
+    const placements = await placementsOf(id, sharedContext)
+    const errors = [
+      ...(await this.checkSlug(
+        { id, type: entry.type, slug, sales_channel_ids },
+        sharedContext
+      )),
+      ...checkPlacements(placements, sales_channel_ids),
+    ]
     if (errors.length > 0) {
       throw new InvalidContentError(errors)
     }
@@ -315,12 +348,13 @@ export default class StorefrontStudioService extends MedusaService({
       },
       sharedContext
     )
-    return { row, draft, version, live }
+    return { row, draft, version, live, placements }
   }
 
   /**
    * Takes an entry offline and frees its address. The draft and the history
-   * stay. `previous` is `null` when the entry was not live.
+   * stay. `previous` is `null` when the entry was not live. A live one that is
+   * placed is refused.
    */
   @InjectManager()
   @EmitEvents()
@@ -328,10 +362,13 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive | null }> {
-    const { row, draft, live } = await this.unpublishEntry_(id, sharedContext)
+    const { row, draft, live, placements } = await this.unpublishEntry_(
+      id,
+      sharedContext
+    )
     return {
       // Nothing is read after the commit: a failure there could not be undone.
-      entry: toEntry(row, toDraft(draft), undefined),
+      entry: toEntry(row, toDraft(draft), undefined, placements),
       previous: live && {
         entry_id: id,
         changed_at: row.updated_at,
@@ -345,32 +382,41 @@ export default class StorefrontStudioService extends MedusaService({
   protected async unpublishEntry_(
     id: string,
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ row: EntryRow; draft: VersionRow; live: LiveState | null }> {
+  ): Promise<{
+    row: EntryRow
+    draft: VersionRow
+    live: LiveState | null
+    placements: PlacementSummary[]
+  }> {
     const entry = await this.lockEntry_(id, sharedContext)
     const draft = entry && (await this.lockDraft_(id, sharedContext))
     if (!entry || !draft) {
       throw notFound(id)
     }
     if (entry.published_at === null) {
+      // It can have some: see `undoLiveChange`.
+      const placements = await placementsOf(id, sharedContext)
       // Marks the row, so that the undo of an earlier unpublish sees that
       // someone else wants the entry offline too.
       const row = await this.entries_.update(
         { id, updated_at: new Date() },
         sharedContext
       )
-      return { row, draft, live: null }
+      return { row, draft, live: null, placements }
     }
+    await refusePlaced(id, sharedContext)
     await lockSlugs(entry.type, [entry.slug], sharedContext)
     const live = await this.readLive_(entry, sharedContext)
     const row = await this.writeLive_(id, live.rows, NOT_LIVE, sharedContext)
-    return { row, draft, live }
+    return { row, draft, live, placements: [] }
   }
 
   /**
    * Undoes `publishEntry` or `unpublishEntry`, unless the entry was published,
-   * unpublished or deleted since. When another entry took the old address in
-   * between, in one of the old channels, this one ends up offline: two live
-   * entries that share a channel never share an address.
+   * unpublished, placed or deleted since. When another entry took the old
+   * address in between, in one of the old channels, this one ends up offline,
+   * with the placements it had: two live entries that share a channel never
+   * share an address.
    * What it puts back is what the change found, also when that was itself the
    * work of a publish that has failed since.
    */
@@ -389,7 +435,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
     const entry = await this.lockEntry_(id, sharedContext)
-    // Every publish, unpublish and undo writes the entry's row.
+    // Every publish, unpublish, placement and undo writes the entry's row.
     if (
       !entry ||
       new Date(entry.updated_at).getTime() !== new Date(changed_at).getTime()
@@ -497,11 +543,11 @@ export default class StorefrontStudioService extends MedusaService({
     },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousDraft }> {
-    const { entry, publishedRevision, version, previous } =
+    const { entry, publishedRevision, version, previous, placements } =
       await this.saveDraft_(input, sharedContext)
     // Nothing is read after the commit: a failure there could not be undone.
     return {
-      entry: toEntry(entry, toDraft(version), publishedRevision),
+      entry: toEntry(entry, toDraft(version), publishedRevision, placements),
       previous,
     }
   }
@@ -520,6 +566,7 @@ export default class StorefrontStudioService extends MedusaService({
     publishedRevision: number | undefined
     version: VersionRow
     previous: PreviousDraft
+    placements: PlacementSummary[]
   }> {
     const draft = await this.lockDraft_(input.id, sharedContext)
     const entry = await findEntry(this, input.id, sharedContext)
@@ -560,6 +607,7 @@ export default class StorefrontStudioService extends MedusaService({
         content: draft.content,
         updated_by: draft.updated_by,
       },
+      placements: await placementsOf(input.id, sharedContext),
     }
   }
 
@@ -618,7 +666,8 @@ export default class StorefrontStudioService extends MedusaService({
       throw notFound(id)
     }
     const published = await publishedRevisions([id], sharedContext)
-    return toEntry(entry, toDraft(version), published.get(id))
+    const placements = await placementsOf(id, sharedContext)
+    return toEntry(entry, toDraft(version), published.get(id), placements)
   }
 
   /**
@@ -740,6 +789,7 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     const published = await publishedRevisions(ids, sharedContext)
+    const placements = await placementsByEntry(ids, sharedContext)
 
     const entryById = new Map(entries.map((entry) => [entry.id, entry]))
     const draftById = new Map(drafts.map((draft) => [draft.entry_id, draft]))
@@ -750,7 +800,14 @@ export default class StorefrontStudioService extends MedusaService({
         const draft = draftById.get(id)
         // One deleted since the first query is left out.
         return entry && draft
-          ? [toEntry(entry, toDraftSummary(draft), published.get(id))]
+          ? [
+              toEntry(
+                entry,
+                toDraftSummary(draft),
+                published.get(id),
+                placements.get(id) ?? []
+              ),
+            ]
           : []
       }),
     }
@@ -952,8 +1009,248 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   /**
-   * The entry, which nobody else can publish, unpublish or delete until the
-   * transaction ends. Always taken before the draft's lock and the slugs'.
+   * A page of placements, by role with the default first, and the number of
+   * placements on all pages.
+   */
+  @InjectManager()
+  async listPlacements(
+    page: { offset: number; limit: number },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ placements: Placement[]; count: number }> {
+    const from = "from storefront_studio_placement where deleted_at is null"
+    const [{ count }] = await read<{ count: string }>(
+      `select count(*) as count ${from}`,
+      [],
+      sharedContext
+    )
+    const placements = await read<Placement>(
+      `select id, role, sales_channel_id, entry_id ${from}
+       order by role, sales_channel_id nulls first limit ? offset ?`,
+      [page.limit, page.offset],
+      sharedContext
+    )
+    return { placements, count: Number(count) }
+  }
+
+  /**
+   * Uses an entry in a role, at once, in place of the one that was used there.
+   * Whether the sales channel exists must have been checked.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async setPlacement(
+    input: PlacementSlot & { entry_id: string },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ placement: Placement; previous: PreviousPlacement }> {
+    const { row, replaced } = await this.setPlacement_(input, sharedContext)
+    const placement = toPlacement(row)
+    return {
+      placement,
+      previous: {
+        role: placement.role,
+        sales_channel_id: placement.sales_channel_id,
+        // Set by the commit.
+        changed_at: row.updated_at,
+        placement: replaced,
+      },
+    }
+  }
+
+  @InjectTransactionManager()
+  protected async setPlacement_(
+    input: PlacementSlot & { entry_id: string },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ row: PlacementRow; replaced: Placement | null }> {
+    const { role, sales_channel_id, entry_id } = input
+    if (!placementRoles.has(role)) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `There is no role "${role}".`
+      )
+    }
+    const entry = await this.lockEntry_(entry_id, sharedContext)
+    if (!entry) {
+      throw notFound(entry_id)
+    }
+    const problem = await placementProblem(entry, input, sharedContext)
+    if (problem !== undefined) {
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, problem)
+    }
+
+    await lockSlots([input], sharedContext)
+    const current = await this.findPlacement_(input, sharedContext)
+    // A copy, because the write changes the row that was found.
+    const replaced = current ? toPlacement(current) : null
+    const row = await this.writePlacement_(
+      { id: replaced?.id, role, sales_channel_id, entry_id },
+      sharedContext
+    )
+    return { row, replaced }
+  }
+
+  /**
+   * Removes a channel's own placement, so that the default takes over. The
+   * default itself can only be replaced.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async removePlacement(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Placement> {
+    return await this.removePlacement_(id, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async removePlacement_(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Placement> {
+    const found = await findPlacements("id = ?", [id], sharedContext)
+    if (found.some(({ sales_channel_id }) => sales_channel_id === null)) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "The default can be replaced but not removed."
+      )
+    }
+    const [removed] = await this.deletePlacements_(found, sharedContext)
+    if (!removed) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_FOUND,
+        `There is no placement with the id "${id}".`
+      )
+    }
+    return removed
+  }
+
+  /** Removes everything that is placed in a channel. */
+  @InjectManager()
+  @EmitEvents()
+  async removeChannelPlacements(
+    channelId: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Placement[]> {
+    return await this.removeChannelPlacements_(channelId, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async removeChannelPlacements_(
+    channelId: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Placement[]> {
+    return await this.deletePlacements_(
+      await findPlacements("sales_channel_id = ?", [channelId], sharedContext),
+      sharedContext
+    )
+  }
+
+  /** Returns those that were still there, as they were. */
+  @InjectTransactionManager()
+  protected async deletePlacements_(
+    found: PlacementSummary[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Placement[]> {
+    if (found.length === 0) {
+      return []
+    }
+    await lockSlots(found, sharedContext)
+    const rows = await this.placements_.list(
+      { id: found.map(({ id }) => id) },
+      {},
+      sharedContext
+    )
+    const removed = rows.map(toPlacement)
+    await this.placements_.delete(
+      removed.map(({ id }) => id),
+      sharedContext
+    )
+    return removed
+  }
+
+  /**
+   * Undoes a change to a placement, unless it was changed again since. When the
+   * old entry can no longer be used there, the change stays: a placement never
+   * leads to an entry that is offline or outside the channel.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async undoPlacementChange(
+    previous: PreviousPlacement,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<void> {
+    await this.undoPlacementChange_(previous, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async undoPlacementChange_(
+    previous: PreviousPlacement,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<void> {
+    const { changed_at, placement: old } = previous
+    // Before the lock on the role and channel, as when a placement is set.
+    const entry = old && (await this.lockEntry_(old.entry_id, sharedContext))
+    await lockSlots([previous], sharedContext)
+    const current = await this.findPlacement_(previous, sharedContext)
+    if (timeOf(current?.updated_at) !== timeOf(changed_at)) {
+      return
+    }
+
+    if (!old) {
+      if (current) {
+        await this.placements_.delete(current.id, sharedContext)
+      }
+      return
+    }
+    const problem = entry
+      ? await placementProblem(entry, old, sharedContext)
+      : "It was deleted."
+    if (problem !== undefined) {
+      this.logger_.warn(
+        `The entry "${old.entry_id}" is not put back as ${describeSlot(old)}, although the change is undone. ${problem}`
+      )
+      return
+    }
+    await this.writePlacement_(old, sharedContext)
+  }
+
+  /** Writes a placement of a locked entry, under the lock on its slot. */
+  @InjectTransactionManager()
+  protected async writePlacement_(
+    placement: Omit<Placement, "id"> & { id?: string },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<PlacementRow> {
+    // Also when nothing else changes. Someone wants this placement now, which
+    // the undo of an earlier change sees from the time on its row, and the undo
+    // of an earlier publish from the time on the entry's.
+    const updated_at = new Date()
+    const row = await this.placements_.upsert(
+      { ...placement, updated_at },
+      sharedContext
+    )
+    await this.entries_.update(
+      { id: placement.entry_id, updated_at },
+      sharedContext
+    )
+    return row
+  }
+
+  @InjectTransactionManager()
+  protected async findPlacement_(
+    { role, sales_channel_id }: PlacementSlot,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<PlacementRow | undefined> {
+    const [row] = await this.placements_.list(
+      { role, sales_channel_id },
+      {},
+      sharedContext
+    )
+    return row
+  }
+
+  /**
+   * The entry, which nobody else can publish, unpublish, place or delete until
+   * the transaction ends. Always taken before the locks on the draft, on slugs
+   * and on placements.
    */
   @InjectTransactionManager()
   protected async lockEntry_(
@@ -1114,6 +1411,93 @@ async function publishedRevisions(
   return new Map(rows.map(({ entry_id, revision }) => [entry_id, revision]))
 }
 
+/** `condition` is SQL. The default comes first. */
+async function findPlacements(
+  condition: string,
+  values: string[],
+  sharedContext: Context
+): Promise<Placement[]> {
+  // PostgreSQL would fail on them, and no placement can have them.
+  if (!values.every(isStorableText)) {
+    return []
+  }
+  return await read<Placement>(
+    `select id, role, sales_channel_id, entry_id
+     from storefront_studio_placement
+     where ${condition} and deleted_at is null
+     order by role, sales_channel_id nulls first`,
+    values,
+    sharedContext
+  )
+}
+
+/** Each entry's placements, as an entry has them. */
+async function placementsByEntry(
+  entryIds: string[],
+  sharedContext: Context
+): Promise<Map<string, PlacementSummary[]>> {
+  const found = await findPlacements(
+    `entry_id = any(${textArray(entryIds)})`,
+    entryIds,
+    sharedContext
+  )
+  const result = new Map<string, PlacementSummary[]>()
+  for (const { entry_id, ...placement } of found) {
+    result.set(entry_id, [...(result.get(entry_id) ?? []), placement])
+  }
+  return result
+}
+
+async function placementsOf(
+  entryId: string,
+  sharedContext: Context
+): Promise<PlacementSummary[]> {
+  const placements = await placementsByEntry([entryId], sharedContext)
+  return placements.get(entryId) ?? []
+}
+
+/** Refuses to take a locked entry offline while it has placements. */
+async function refusePlaced(
+  entryId: string,
+  sharedContext: Context
+): Promise<void> {
+  const placements = await placementsOf(entryId, sharedContext)
+  if (placements.length > 0) {
+    throw new EntryInUseError(placements)
+  }
+}
+
+/** Why a locked entry, as it is live, cannot be used there, if it cannot. */
+async function placementProblem(
+  entry: EntryRow,
+  slot: PlacementSlot,
+  sharedContext: Context
+): Promise<string | undefined> {
+  const type = placementRoles.get(slot.role)
+  if (entry.type !== type) {
+    return `Only an entry of the type "${type}" can have the role "${slot.role}".`
+  }
+  if (entry.published_at === null) {
+    return "The entry is not live. Publish it first."
+  }
+  const channels = entry.all_channels
+    ? null
+    : await read<{ sales_channel_id: string }>(
+        `select sales_channel_id from storefront_studio_entry_channel
+         where entry_id = ? and deleted_at is null`,
+        [entry.id],
+        sharedContext
+      )
+  const channelIds =
+    channels && channels.map(({ sales_channel_id }) => sales_channel_id)
+  if (isCovered(slot, channelIds)) {
+    return undefined
+  }
+  return slot.sales_channel_id === null
+    ? "Only an entry that is live in all sales channels can be the default."
+    : `The entry is not live in the sales channel "${slot.sales_channel_id}".`
+}
+
 async function findEntry(
   service: StorefrontStudioService,
   id: string,
@@ -1160,6 +1544,20 @@ async function lockSlugs(
   )
 }
 
+/** Makes others wait who are about to change one of these placements. */
+async function lockSlots(
+  slots: PlacementSlot[],
+  sharedContext: Context
+): Promise<void> {
+  await lockKeys(
+    slots.map(
+      ({ role, sales_channel_id }) =>
+        `storefront_studio_placement:${role}:${sales_channel_id ?? ""}`
+    ),
+    sharedContext
+  )
+}
+
 /**
  * Locks the keys until the transaction ends, on all servers. They are taken in
  * sorted order, so that two transactions never wait for each other.
@@ -1201,6 +1599,10 @@ function toRowData({ created_at, ...row }: LiveRow): LiveRow {
   return created_at === undefined
     ? row
     : { ...row, created_at: new Date(created_at as string | Date) }
+}
+
+function timeOf(date: Date | string | null | undefined): number | undefined {
+  return date ? new Date(date).getTime() : undefined
 }
 
 /** For reading and locking only: raw SQL would not emit Medusa's events. */

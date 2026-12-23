@@ -43,6 +43,7 @@ export type ContentError = {
   code:
     | FieldProblem["code"]
     | "duplicate_id"
+    | "entry_in_use"
     | "incomplete_group"
     | "invalid_id"
     | "invalid_slug"

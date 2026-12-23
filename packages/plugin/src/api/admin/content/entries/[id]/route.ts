@@ -46,8 +46,12 @@ export async function DELETE(
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse
 ): Promise<void> {
-  const { result } = await storefrontStudioDeleteEntryWorkflow(req.scope).run({
-    input: { id: req.params.id },
+  await sendOwnErrors(req, res, async () => {
+    const { result } = await storefrontStudioDeleteEntryWorkflow(
+      req.scope
+    ).run({
+      input: { id: req.params.id },
+    })
+    res.json({ id: result.id, object: "entry", deleted: true })
   })
-  res.json({ id: result.id, object: "entry", deleted: true })
 }

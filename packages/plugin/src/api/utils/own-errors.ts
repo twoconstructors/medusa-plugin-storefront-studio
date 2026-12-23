@@ -1,15 +1,17 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { isRecord } from "../../definitions/is-record"
 import {
+  ENTRY_IN_USE,
   INVALID_CONTENT,
   REVISION_CONFLICT,
+  type EntryInUseError,
   type InvalidContentError,
   type RevisionConflictError,
 } from "../../modules/storefront-studio/errors"
 import { findSavers } from "./saved-by"
 
 /**
- * Runs a route's workflow and answers our two errors itself: Medusa's handler
+ * Runs a route's workflow and answers our own errors itself: Medusa's handler
  * drops their details and replaces the text of a conflict.
  */
 export async function sendOwnErrors(
@@ -30,11 +32,17 @@ export async function sendOwnErrors(
       res
         .status(409)
         .json({ type, code, message, revision, saved_at, saved_by })
+    } else if (isEntryInUse(error)) {
+      const { type, code, message, placements } = error
+      res.status(400).json({ type, code, message, placements })
     } else {
       throw error
     }
   }
 }
+
+const isEntryInUse = (error: unknown): error is EntryInUseError =>
+  isRecord(error) && error.code === ENTRY_IN_USE
 
 const isInvalidContent = (error: unknown): error is InvalidContentError =>
   isRecord(error) && error.code === INVALID_CONTENT

@@ -12,13 +12,15 @@ import {
   InvalidContentError,
   RevisionConflictError,
 } from "../../modules/storefront-studio/errors"
+import { checkPlacements } from "../../modules/storefront-studio/placements"
 import { contentTypeOf } from "./content-type-of"
 import { unknownChannels } from "./unknown-channels"
 
 /**
  * Checks everything a live entry needs and reports all problems at once. The
  * revision comes first: the problems of a draft that the caller has not seen
- * would not help. The publish itself checks it and the slug again, under locks.
+ * would not help. The publish itself checks it, the slug and the placements
+ * again, under locks.
  */
 export const checkPublishStep = createStep(
   "check-publish",
@@ -43,6 +45,7 @@ export const checkPublishStep = createStep(
         .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
         .checkSlug({ id, type, slug, sales_channel_ids })),
       ...(await unknownChannels(container, sales_channel_ids)),
+      ...checkPlacements(entry.placements, sales_channel_ids),
     ]
     if (!content || storeErrors.length > 0) {
       throw new InvalidContentError([...storeErrors, ...errors])

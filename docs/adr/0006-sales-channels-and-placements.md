@@ -18,11 +18,13 @@ One Medusa backend can serve several storefronts, each with its own publishable 
 
 **Placements change at once,** without a publish, and point only to a live entry. The default needs an entry in all channels; a channel's own needs one that is in that channel. The default can be replaced but not removed. A channel's own can be removed, and the default takes over.
 
-**An entry that is placed stays available.** Unpublishing or deleting it is refused with `400`, `{ type: "not_allowed", code: "entry_in_use", message, placements }`. Publishing it with channels that no longer cover its placements is an `invalid_content` error with the code `entry_in_use` at `sales_channel_ids`.
+**An entry that is placed stays available.** Unpublishing or deleting it is refused with `400`, `{ type: "not_allowed", code: "entry_in_use", message, placements }`. Publishing it with channels that no longer cover its placements is an `invalid_content` error with the code `entry_in_use` at `sales_channel_ids`. Undoing the creation of an entry that was placed since leaves the entry. Amended 2026-12-23 (D2.3).
 
 **Locks.** Setting a placement locks the entry's row, as a publish does, and then the role and channel. It also moves the row's `updated_at`, so that undoing an earlier publish leaves the entry alone.
 
-**Admin routes** are `GET` and `POST /admin/content/placements` and `DELETE /admin/content/placements/:id`. A post `{ role, sales_channel_id, entry_id }` sets or replaces one and returns `{ placement }`. Each entry in the admin API has `placements`, a list of `{ id, role, sales_channel_id }`.
+**Undoing.** When a later step of a workflow fails, the old placement is put back under the same locks, or the new one removed if there was none. A placement that was set again since is left as it is. When the old entry has gone offline, has left the channel or was deleted since, the change stays, and the log says so. Amended 2026-12-23 (D2.3).
+
+**Admin routes** are `GET` and `POST /admin/content/placements` and `DELETE /admin/content/placements/:id`. A post `{ role, sales_channel_id, entry_id }` sets or replaces one and returns `{ placement }`, with its `id` and the three keys of the post, which are all required. A replaced placement keeps its id. An unknown entry gets a `404`, and an unknown role or channel, or an entry that cannot be used there, a `400` in Medusa's own form. The list is `{ placements, count, offset, limit }`, by role with the default first, with the limits of the other lists. Deleting returns `{ id, object: "placement", deleted: true }`. Each entry in the admin API has `placements`, a list of `{ id, role, sales_channel_id }`. Amended 2026-12-23 (D2.3).
 
 **Store routes** answer for the channels of the publishable key, or for the one that `sales_channel_id` names. A channel outside the key, and a key without channels, get a `400`, as on Medusa's product routes. For a key with several channels and none named:
 
@@ -32,7 +34,7 @@ One Medusa backend can serve several storefronts, each with its own publishable 
 
 `GET /store/content/home` returns `{ entry }` with its blocks, or the usual `404`. Every store entry has `is_homepage`, which is true for the homepage of the channel that the answer is for. No store answer has a channel's id.
 
-**Event.** `storefront_studio.placement.changed` has `{ role, sales_channel_id, entry_id, previous_entry_id }`, sent after the commit. `entry_id` is `null` when a channel's own was removed.
+**Event.** `storefront_studio.placement.changed` has `{ role, sales_channel_id, entry_id, previous_entry_id }`, sent after the commit. `entry_id` is `null` when a channel's own was removed, and `previous_entry_id` when there was none before. Setting the entry that is already there sends nothing. Its name is exported as `PlacementEvents.CHANGED`, beside the workflows. Amended 2026-12-23 (D2.3).
 
 **A channel deleted in Medusa** loses its placements, through a subscriber. Its pages stay as they are: no key leads to the channel any more, and the next publish names it.
 
@@ -43,6 +45,7 @@ One Medusa backend can serve several storefronts, each with its own publishable 
 - A store that has a default homepage keeps one: its last page cannot be taken offline.
 - A key without a channel worked before and is refused now.
 - When undoing a failed publish takes an entry offline because its address was taken, its placement stays, and `/store/content/home` answers `404` until the entry is published again.
+- A placement that is set in the moment in which its channel is deleted can stay behind. Its entry then counts as in use until an admin removes the placement. Amended 2026-12-23 (D2.3).
 
 ## Alternatives
 

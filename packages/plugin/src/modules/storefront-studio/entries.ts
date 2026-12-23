@@ -4,6 +4,7 @@ import type {
   StorefrontStudioEntry,
   StorefrontStudioEntryVersion,
 } from "./models"
+import type { PlacementSummary } from "./placements"
 
 /** `changed` is live, with a draft that differs from what is live. */
 export type EntryStatus = "draft" | "published" | "changed"
@@ -30,6 +31,8 @@ export type EntryWith<DraftForm> = {
   type: string
   status: EntryStatus
   published_at: string | null
+  /** Where the entry is in use, such as the homepage of a sales channel. */
+  placements: PlacementSummary[]
   draft: DraftForm
 }
 
@@ -96,7 +99,8 @@ export function toVersion(version: VersionRow): Version {
 export function toEntry<DraftForm extends DraftSummary>(
   entry: EntryRow,
   draft: DraftForm,
-  publishedRevision: number | undefined
+  publishedRevision: number | undefined,
+  placements: PlacementSummary[]
 ): EntryWith<DraftForm> {
   // Missing, not `null`, on a row that was created in the same transaction.
   const publishedAt = entry.published_at ?? null
@@ -110,6 +114,7 @@ export function toEntry<DraftForm extends DraftSummary>(
           ? "published"
           : "changed",
     published_at: publishedAt && new Date(publishedAt).toISOString(),
+    placements,
     draft,
   }
 }
