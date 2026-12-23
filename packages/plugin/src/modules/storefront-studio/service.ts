@@ -83,6 +83,7 @@ import {
   type PreviousPlacement,
 } from "./placements"
 import type { TextState } from "./texts"
+import { inTurn } from "./turns"
 
 /** What a save replaced, so that the save can be undone. */
 export type PreviousDraft = {
@@ -307,13 +308,16 @@ export default class StorefrontStudioService extends MedusaService({
     const { type } = entry
     const live = await this.readLive_(entry, sharedContext)
     const addresses = toAddresses(live)
-    await lockAddresses(type, [addresses], sharedContext)
+    // Before the locks on the addresses, which other entries can wait for.
     await removeTexts?.({
       changed_at: entry.updated_at,
       live: null,
       base: null,
-      gone_ids: translatedRowIds(id, live),
+      // Medusa can have a translation of the entry's own row also when nothing
+      // of it is live.
+      gone_ids: [...new Set([id, ...translatedRowIds(id, live)])],
     })
+    await lockAddresses(type, [addresses], sharedContext)
     for (const service of this.owned_) {
       await service.delete({ entry_id: id }, sharedContext)
     }
@@ -336,12 +340,18 @@ export default class StorefrontStudioService extends MedusaService({
     },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive }> {
-    const { row, draft, version, live, placements } = await this.publishEntry_(
-      input,
-      sharedContext
+    const { row, draft, version, live, placements } = await inTurn(
+      input.id,
+      () => this.publishEntry_(input, sharedContext)
     )
     return {
-      entry: toEntry(row, toDraft(draft), draft.revision, placements),
+      // As `retrieveEntry` returns it once its texts are in Medusa.
+      entry: toEntry(
+        row,
+        withoutReplaces(toDraft(draft)),
+        draft.revision,
+        placements
+      ),
       previous: {
         entry_id: input.id,
         // Set by the commit.
@@ -439,9 +449,8 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive | null }> {
-    const { row, draft, live, placements } = await this.unpublishEntry_(
-      id,
-      sharedContext
+    const { row, draft, live, placements } = await inTurn(id, () =>
+      this.unpublishEntry_(id, sharedContext)
     )
     return {
       // Nothing is read after the commit: a failure there could not be undone.
@@ -835,6 +844,7 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     const published = await publishedRevisions([input.id], sharedContext)
+    const isWritten = await hasWrittenTexts(entry, draft, sharedContext)
     const content = withBlockIds(input.content)
     const revision = draft.revision + 1
     const version = await this.versions_.upsert(
@@ -855,7 +865,8 @@ export default class StorefrontStudioService extends MedusaService({
       previous: {
         entry_id: input.id,
         saved_revision: revision,
-        content: draft.content,
+        // The undo makes a new revision of it, for which it is not used up.
+        content: isWritten ? withoutReplaces(draft.content) : draft.content,
         updated_by: draft.updated_by,
       },
       placements: await placementsOf(input.id, sharedContext),
@@ -898,7 +909,10 @@ export default class StorefrontStudioService extends MedusaService({
     )
   }
 
-  /** An entry with its whole draft. */
+  /**
+   * An entry with its whole draft. Once the draft's texts are in Medusa, it has
+   * no `replaces` any more: it would overwrite a later edit in the next revision.
+   */
   @InjectManager()
   async retrieveEntry(
     id: string,
@@ -918,7 +932,15 @@ export default class StorefrontStudioService extends MedusaService({
     }
     const published = await publishedRevisions([id], sharedContext)
     const placements = await placementsOf(id, sharedContext)
-    return toEntry(entry, toDraft(version), published.get(id), placements)
+    const draft = toDraft(version)
+    return toEntry(
+      entry,
+      (await hasWrittenTexts(entry, version, sharedContext))
+        ? withoutReplaces(draft)
+        : draft,
+      published.get(id),
+      placements
+    )
   }
 
   /**
@@ -1355,7 +1377,9 @@ export default class StorefrontStudioService extends MedusaService({
     input: PlacementSlot & { entry_id: string },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ placement: Placement; previous: PreviousPlacement }> {
-    const { row, replaced } = await this.setPlacement_(input, sharedContext)
+    const { row, replaced } = await inTurn(input.entry_id, () =>
+      this.setPlacement_(input, sharedContext)
+    )
     const placement = toPlacement(row)
     return {
       placement,
@@ -1496,7 +1520,10 @@ export default class StorefrontStudioService extends MedusaService({
     previous: PreviousPlacement,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
-    await this.undoPlacementChange_(previous, sharedContext)
+    const undo = () => this.undoPlacementChange_(previous, sharedContext)
+    await (previous.placement
+      ? inTurn(previous.placement.entry_id, undo)
+      : undo())
   }
 
   @InjectTransactionManager()
@@ -1729,6 +1756,25 @@ async function publishedRevisions(
     sharedContext
   )
   return new Map(rows.map(({ entry_id, revision }) => [entry_id, revision]))
+}
+
+/** Whether Medusa was given the texts of this revision of the draft. */
+async function hasWrittenTexts(
+  { texts_version_id }: EntryRow,
+  { revision }: Pick<VersionRow, "revision">,
+  sharedContext: Context
+): Promise<boolean> {
+  // Missing, not `null`, on a row that was created in the same transaction.
+  if (!texts_version_id) {
+    return false
+  }
+  const versions = await read<{ revision: number }>(
+    `select revision from storefront_studio_entry_version
+     where id = ? and deleted_at is null`,
+    [texts_version_id],
+    sharedContext
+  )
+  return versions.some((version) => version.revision === revision)
 }
 
 /** `condition` is SQL. The default comes first. */

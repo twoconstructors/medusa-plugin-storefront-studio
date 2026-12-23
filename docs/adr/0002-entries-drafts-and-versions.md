@@ -24,7 +24,7 @@ Each block type has a table too: `entry_id`, `rank`, `locales` and its own field
 
 **The draft is one JSON snapshot.** `content` holds the entry's settings, its sales channels, its type's fields, its blocks in order and its translations ([0007](0007-languages-and-translations.md)). Content stored before there were channels has no key for them, which means all channels, and content stored before there were translations has none. Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.1). An entry always has exactly one version row with status `draft`; a partial unique index holds that. Published versions are rows with status `published` and a `number` that counts up within the entry. All are kept, without a limit.
 
-**The live tables hold published content only.** Before the first publish and after an unpublish, the entry row's title is `""`, its slug, `published_at` and `texts_version_id` are `null`, `all_channels` is `true`, and there are no rows for its channels, languages, fields or blocks. A public route reads live tables and never `content`. Amended 2026-12-22 (D1.2). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.2).
+**The live tables hold published content only.** Before the first publish and after an unpublish, the entry row's title is `""`, its slug, `published_at` and `texts_version_id` are `null`, `all_channels` is `true`, and there are no rows for its channels, languages, fields or blocks. A public route reads live tables and never `content`. Amended 2026-12-22 (D1.2). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.2). Amended 2026-12-23 (D3.3).
 
 **Revisions.** Each save raises the draft's `revision` by one. A published version keeps the revision it was made from, so "has unpublished changes" is a comparison of two numbers.
 

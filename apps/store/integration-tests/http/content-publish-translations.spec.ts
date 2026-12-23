@@ -360,6 +360,40 @@ medusaIntegrationTestRunner({
 
         expect(await values()).toHaveLength(75)
       })
+
+      it("works for many publishes of a page whose texts are being written", async () => {
+        const { id } = await create(page("Hallo"))
+        const changeTexts = service().changeTexts.bind(service())
+        const started = jest.spyOn(service(), "publishEntry")
+        // More than there are connections to the database.
+        const count = 25
+        let others: Promise<unknown> = Promise.resolve()
+        jest
+          .spyOn(service(), "changeTexts")
+          .mockImplementationOnce(async (change, run) =>
+            // The page is locked, and its texts are not written yet.
+            changeTexts(change, async (state, isCurrent) => {
+              others = Promise.all(
+                Array.from({ length: count }, async () => await publish(id))
+              )
+              await until(async () => started.mock.calls.length > count)
+              // Time to take a connection and to wait for the lock.
+              await new Promise((resolve) => setTimeout(resolve, 500))
+              return await run(state, isCurrent)
+            })
+          )
+
+        await publish(id)
+        expect(started).toHaveBeenCalledTimes(count + 1)
+        await others
+
+        expect(await values()).toEqual(["Hallo", "Hallo seo", "Hallo title"])
+        expect((await get(`/${id}/versions`)).data.count).toBe(count + 1)
+        expect((await get(`/${id}`)).data.entry).toMatchObject({
+          status: "published",
+          medusa_edits: [],
+        })
+      })
     })
 
     describe("two publishes of one page at once", () => {
@@ -488,6 +522,33 @@ medusaIntegrationTestRunner({
         })
         await publish(id, 2)
         expect(await values()).toEqual(between)
+      })
+
+      it("gives the draft its replaces back", async () => {
+        const { id, draft } = await createLive(page("alt"))
+        const [block] = draft.blocks
+        await editHeading(block.id, "Edited")
+        const heading = { value: "neu", replaces: "Edited" }
+        const saved = await save(
+          id,
+          1,
+          page("alt", [
+            {
+              ...hero("Hello", undefined, block.id),
+              translations: { "de-DE": { heading } },
+            },
+          ])
+        )
+
+        await failToPublish(id, 2)
+
+        const { entry } = (await get(`/${id}`)).data
+        expect(entry.draft).toEqual(saved.draft)
+        expect(entry.draft.blocks[0].translations["de-DE"].heading).toMatchObject(
+          heading
+        )
+        await publish(id, 2)
+        expect(await values()).toEqual(["alt seo", "alt title", "neu"])
       })
 
       it("leaves nothing of a page that was never live", async () => {
@@ -643,6 +704,23 @@ medusaIntegrationTestRunner({
         expect((await remove(`/${id}`)).status).toBe(200)
 
         expect(await values()).toEqual(["Andere", "Andere seo", "Andere title"])
+      })
+
+      it("deletes a text that was made in Medusa for a page that is offline", async () => {
+        const { id } = await create(page("Hallo"))
+        await editInMedusa(
+          {
+            reference: "storefront_studio_entry",
+            reference_id: id,
+            locale_code: "de-DE",
+          },
+          { title: "Wir" }
+        )
+        expect(await values()).toEqual(["Wir"])
+
+        expect((await remove(`/${id}`)).status).toBe(200)
+
+        expect(await stored()).toEqual([])
       })
 
       it("puts them back when the page itself cannot be deleted", async () => {

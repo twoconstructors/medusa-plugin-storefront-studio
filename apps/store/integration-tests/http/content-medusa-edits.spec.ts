@@ -1,5 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
 import { storefrontStudioPublishEntryWorkflow } from "medusa-plugin-storefront-studio/workflows"
 
@@ -260,6 +260,35 @@ medusaIntegrationTestRunner({
         expect(await editsOf(id)).toEqual([])
       })
 
+      it("says that they are not known when Medusa's texts cannot be read", async () => {
+        await editHeading("Moin")
+        const error = jest
+          .spyOn(
+            getContainer().resolve(ContainerRegistrationKeys.LOGGER),
+            "error"
+          )
+          .mockImplementation(() => undefined as never)
+        const list = jest
+          .spyOn(medusa(), "listTranslations")
+          .mockRejectedValue(new Error("Medusa failed"))
+        try {
+          // The change is saved, and the answer says so.
+          const saved = await save(id, 1, content(published))
+          expect(saved.draft.revision).toBe(2)
+          expect(saved.medusa_edits).toBeNull()
+
+          const { status, data } = await get(`/${id}`)
+          expect(status).toBe(200)
+          expect(data.entry.medusa_edits).toBeNull()
+          expect(error).toHaveBeenCalledWith(expect.stringContaining(id))
+        } finally {
+          list.mockRestore()
+          error.mockRestore()
+        }
+
+        expect(await editsOf(id)).toMatchObject([{ medusa: "Moin" }])
+      })
+
       it("leaves out a language that a draft cannot have", async () => {
         await edit("hero", heroId, { heading: "X" }, "zh-Hans-CN-x1")
         expect(await editsOf(id)).toEqual([])
@@ -375,6 +404,47 @@ medusaIntegrationTestRunner({
         await editHeading("Moin")
 
         expect(await refusal(id, 2)).toEqual([headingPath()])
+      })
+
+      it("uses replaces up, so that the next revision overwrites no later edit", async () => {
+        const seoTitlePath = "translations.de-DE.fields.seo_title"
+        const editBoth = async () => {
+          await editHeading("Moin")
+          await edit("page", await pageId(), { seo_title: "" })
+        }
+        await editBoth()
+        const sent = await save(
+          id,
+          1,
+          content({
+            ...published,
+            seo_title: text("Über", ""),
+            heading: text("Servus", "Moin"),
+          })
+        )
+        expect(JSON.stringify(sent.draft)).toContain("replaces")
+
+        const answer = await publish(id, 2)
+
+        const { draft } = (await get(`/${id}`)).data.entry
+        expect(JSON.stringify(draft)).not.toContain("replaces")
+        expect(answer.draft).toEqual(draft)
+        expect(draft).toMatchObject({
+          revision: 2,
+          saved_at: sent.draft.saved_at,
+        })
+
+        // The draft is sent back whole, with another change.
+        const { saved_at: _at, saved_by: _by, ...whole } = draft
+        await save(id, 2, {
+          ...whole,
+          fields: { ...whole.fields, seo_description: "New" },
+        })
+        await editBoth()
+
+        expect(await refusal(id, 3)).toEqual([seoTitlePath, headingPath()])
+        expect(await inMedusa(heroId, "heading")).toBe("Moin")
+        expect(await inMedusa(await pageId(), "seo_title")).toBe("")
       })
 
       it("is undone for an edit made between the check and the write", async () => {

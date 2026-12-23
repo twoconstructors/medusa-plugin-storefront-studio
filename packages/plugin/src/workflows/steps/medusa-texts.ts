@@ -34,27 +34,51 @@ import {
 const serviceOf = (container: MedusaContainer) =>
   container.resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
 
+/** After this time, the next one no longer waits for one that hangs. */
+const MAX_WAIT = 60 * 1000
+
 let last: Promise<unknown> = Promise.resolve()
 
 /**
  * One after the other on each server: many publishes at once could otherwise
- * hold every connection, and each would wait for its second one.
+ * hold every connection, and each would wait for its second one. `inTurn` limits
+ * the changes that wait for the lock of the entry that is being written.
  */
 function oneAtATime<Result>(run: () => Promise<Result>): Promise<Result> {
   const result = last.then(run)
-  last = result.catch(() => undefined)
+  last = last.then(
+    () =>
+      new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, MAX_WAIT)
+        const end = () => {
+          clearTimeout(timer)
+          resolve()
+        }
+        result.then(end, end)
+      })
+  )
   return result
 }
 
 /**
  * The live texts of an entry that were edited in Medusa. Without those of fields
- * that are switched off there.
+ * that are switched off there. `null` when Medusa's texts cannot be read: an
+ * answer about a change that is saved must not fail for that.
  */
 export async function findMedusaEdits(
   container: MedusaContainer,
   entry: EntryWith<Draft>
-): Promise<MedusaEdit[]> {
-  return (await findEdits(container, entry)).map(toEdit)
+): Promise<MedusaEdit[] | null> {
+  try {
+    return (await findEdits(container, entry)).map(toEdit)
+  } catch (error) {
+    container
+      .resolve(ContainerRegistrationKeys.LOGGER)
+      .error(
+        `The texts of the entry "${entry.id}" that were edited in Medusa could not be read: ${messageOf(error)}`
+      )
+    return null
+  }
 }
 
 /** The errors of publishing the draft: the edits that it has not settled. */

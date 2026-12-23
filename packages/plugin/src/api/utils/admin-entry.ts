@@ -5,7 +5,8 @@ import { withSavers } from "./saved-by"
 
 /**
  * An entry as the admin routes return it when it is not in a list: with who
- * saved its draft, and the live texts that were edited in Medusa.
+ * saved its draft, and the live texts that were edited in Medusa, or `null` when
+ * those are not known.
  */
 export async function toAdminEntry(
   scope: MedusaRequest["scope"],

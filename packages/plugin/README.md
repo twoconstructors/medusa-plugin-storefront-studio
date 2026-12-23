@@ -238,10 +238,10 @@ The texts of published pages are also in Medusa under Settings → Translations.
 }
 ```
 
-An empty text is one that is missing. A publish does not overwrite these texts unseen: it is refused with the code `changed_in_medusa` at each path, until the draft settles it in one of these ways:
+An empty text is one that is missing. `medusa_edits` is `null` when Medusa's texts could not be read, so that nobody knows; the rest of the answer is right, and a change that you sent is saved. A publish does not overwrite these texts unseen: it is refused with the code `changed_in_medusa` at each path, until the draft settles it in one of these ways:
 
 - **Keep Medusa's text:** save it as the translation's `value`.
-- **Keep the draft's:** save the text from `medusa` as `replaces`, beside the `value`: `{ "value": "Über uns", "replaces": "Wir über uns" }`. An empty `value` removes the text. When the text changes in Medusa again after that, the publish is refused again.
+- **Keep the draft's:** save the text from `medusa` as `replaces`, beside the `value`: `{ "value": "Über uns", "replaces": "Wir über uns" }`. An empty `value` removes the text. When the text changes in Medusa again after that, the publish is refused again. A publish uses `replaces` up, and the draft is returned without it. Load the draft again after a publish: a `replaces` in an older copy counts as a new decision.
 - **Remove the block:** its texts go with it.
 
 Unpublishing a page also removes the texts that were changed in Medusa. A field that is switched off in Medusa's translation settings is not listed and does not stop a publish.

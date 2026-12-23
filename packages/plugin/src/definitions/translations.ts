@@ -270,25 +270,30 @@ function checkReplaces(
 }
 
 /**
- * The same content without `replaces`, for a copy and for a restored version:
- * each was a decision about what was in Medusa at that time.
+ * The same content without `replaces`, for a draft that was published, a copy and
+ * a restored version: each was a decision about what was in Medusa at that time.
  */
 export function withoutReplaces<
   Content extends {
-    translations: Translations<EntryTranslation>
-    blocks: { translations: Translations<TranslatedFields> }[]
+    translations?: Translations<EntryTranslation>
+    blocks: { translations?: Translations<TranslatedFields> }[]
   },
 >(content: Content): Content {
   return {
     ...content,
-    translations: mapValues(content.translations, ({ title, ...rest }) => ({
-      ...rest,
-      ...withoutReplacesIn(title ? { title } : {}),
-      fields: withoutReplacesIn(rest.fields),
-    })),
+    // Content from before there were translations stays as it is.
+    ...(content.translations && {
+      translations: mapValues(content.translations, ({ title, ...rest }) => ({
+        ...rest,
+        ...withoutReplacesIn(title ? { title } : {}),
+        fields: withoutReplacesIn(rest.fields),
+      })),
+    }),
     blocks: content.blocks.map((block) => ({
       ...block,
-      translations: mapValues(block.translations, withoutReplacesIn),
+      ...(block.translations && {
+        translations: mapValues(block.translations, withoutReplacesIn),
+      }),
     })),
   }
 }
