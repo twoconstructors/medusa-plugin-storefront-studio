@@ -72,6 +72,8 @@ medusaIntegrationTestRunner({
             // For the public list and its channels.
             "IDX_storefront_studio_entry_type_published_at_id",
             "IDX_storefront_studio_entry_channel_sales_channel_id",
+            // For an address in a language.
+            "IDX_storefront_studio_entry_locale_slug_locale",
           ])
         )
         // PostgreSQL cuts a longer name to 63 bytes and gives no error, so a

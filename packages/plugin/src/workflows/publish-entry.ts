@@ -40,7 +40,7 @@ export const storefrontStudioPublishEntryWorkflow = createWorkflow(
       content,
       user_id: input.user_id,
     })
-    const data = transform(published, ({ entry, previous_slug }) => {
+    const data = transform(published, ({ entry, previous_slug, locales }) => {
       const { id, type, draft } = entry
       return {
         id,
@@ -48,6 +48,7 @@ export const storefrontStudioPublishEntryWorkflow = createWorkflow(
         slug: draft.slug,
         ...(previous_slug !== null &&
           previous_slug !== draft.slug && { previous_slug }),
+        locales,
       }
     })
     emitEventStep({ eventName: EntryEvents.PUBLISHED, data })

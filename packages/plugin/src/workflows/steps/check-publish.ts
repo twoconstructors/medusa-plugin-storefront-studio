@@ -19,7 +19,7 @@ import { unknownChannels } from "./unknown-channels"
 /**
  * Checks everything a live entry needs and reports all problems at once. The
  * revision comes first: the problems of a draft that the caller has not seen
- * would not help. The publish itself checks it, the slug and the placements
+ * would not help. The publish itself checks it, the addresses and the placements
  * again, under locks.
  */
 export const checkPublishStep = createStep(
@@ -45,7 +45,7 @@ export const checkPublishStep = createStep(
     const storeErrors = [
       ...(await container
         .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-        .checkSlug({ id, type, slug, sales_channel_ids })),
+        .checkAddresses({ id, type, slug, sales_channel_ids, translations })),
       ...(await unknownChannels(container, sales_channel_ids)),
       ...checkPlacements(entry.placements, sales_channel_ids),
     ]

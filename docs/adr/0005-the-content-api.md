@@ -65,7 +65,7 @@ The history is `{ versions, count, offset, limit }`, the last published first, w
 
 Other errors have Medusa's own form, `{ type, message }`, with a `code` where there is one. A slug that leads to more than one entry in the key's channels gets a `400` with the code `sales_channel_required`. [0006](0006-sales-channels-and-placements.md) describes the errors about channels and placements. Amended 2026-12-23 (D2.2).
 
-**Events** are `storefront_studio.entry.published`, `.unpublished` and `.deleted`, with `{ id, type, slug }`. A publish that changed the slug adds `previous_slug`. Deleting a live entry sends its slug; deleting one that is not live sends `null`. They are emitted after the change is committed. [0006](0006-sales-channels-and-placements.md) has the event for placements. Amended 2026-12-23 (D2.3).
+**Events** are `storefront_studio.entry.published`, `.unpublished` and `.deleted`, with `{ id, type, slug, locales }`. A publish that changed the slug adds `previous_slug`, and `locales` has the addresses in other languages ([0007](0007-languages-and-translations.md)). Deleting a live entry sends its slug; deleting one that is not live sends `null`. They are emitted after the change is committed. [0006](0006-sales-channels-and-placements.md) has the event for placements. Amended 2026-12-23 (D2.3). Amended 2026-12-23 (D3.2).
 
 **Extension points** are the workflows, exported from `medusa-plugin-storefront-studio/workflows`, and the publish workflow's `validate` hook, which gets the entry's id, type and content and can stop the publish by throwing a `MedusaError`. The names of the events are exported there too, as `EntryEvents`. Amended 2026-12-22 (D1.4).
 
@@ -90,4 +90,4 @@ Other errors have Medusa's own form, `{ type, message }`, with a `code` where th
 - **Not live.** On store routes, answer an unknown type, an unknown slug, an entry that is not live and one that is in none of the request's channels with the same 404.
 - **Live reads.** Read the live tables for one answer in one repeatable-read transaction, so that it is never half old and half new.
 - **Own errors.** Send `revision_conflict` as 409, `invalid_content` as 400 with every error's `path`, `code` and `message`, and `entry_in_use` as 400 with the `placements`, from the route itself.
-- **Events.** Emit `storefront_studio.entry.*` after the commit, with the id, type and slug, and `previous_slug` when a publish changed it.
+- **Events.** Emit `storefront_studio.entry.*` after the commit, with the id, type and slug, the addresses in other languages as `locales`, and `previous_slug` where a publish changed one. (with: 0007)

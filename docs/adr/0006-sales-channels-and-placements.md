@@ -12,7 +12,7 @@ One Medusa backend can serve several storefronts, each with its own publishable 
 
 **A page's channels are content.** The draft has `sales_channel_ids`: `null` for all channels, also when the key is missing, or a list of ids. It is saved, published, restored and duplicated with the rest. Publishing writes it to `all_channels` and `storefront_studio_entry_channel`. An empty list (`required`) or a channel that does not exist (`unknown_channel`) is a warning on a save and an error on a publish, at the path `sales_channel_ids`.
 
-**Addresses.** Two live entries of one type may have the same slug only when they share no channel. An entry in all channels shares every channel. The lock stays on type and slug ([0003](0003-publishing.md)), so it covers every channel.
+**Addresses.** Two live entries of one type may have the same address in a language ([0007](0007-languages-and-translations.md)) only when they share no channel. An entry in all channels shares every channel. The lock stays on type and slug ([0003](0003-publishing.md)), so it covers every channel and language. Amended 2026-12-23 (D3.2).
 
 **A placement says which entry a channel uses in a role.** The table `storefront_studio_placement` has `role`, `sales_channel_id` and `entry_id`; a `null` channel is the default, for every channel without a placement of its own. Unique indexes allow one default per role and one placement per role and channel. The only role now is `homepage`, for entries of type `page`.
 
@@ -58,5 +58,5 @@ One Medusa backend can serve several storefronts, each with its own publishable 
 
 ## Rules
 
-- **Channels.** A draft's `sales_channel_ids` is `null` for all channels. Every store route filters by the channels of the publishable key and never returns a channel's id. Live entries of one type may share a slug only when they share no channel. (with: 0003)
+- **Channels.** A draft's `sales_channel_ids` is `null` for all channels. Every store route filters by the channels of the publishable key and never returns a channel's id. Live entries of one type may share an address in a language only when they share no channel. (with: 0003, 0007)
 - **Placements.** Which entry a channel uses in a role is a row in the placement table, where a `null` channel is the default. Set it under the entry's row lock and then `pg_advisory_xact_lock` on role and channel; remove it under the second. Refuse any change that would leave a placed entry offline or outside its channel. (with: 0003)

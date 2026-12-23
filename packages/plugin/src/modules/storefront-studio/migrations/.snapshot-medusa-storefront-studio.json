@@ -482,6 +482,15 @@
           "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_storefront_studio_entry_locale_entry_id_locale_unique\" ON \"storefront_studio_entry_locale\" (\"entry_id\", \"locale\") WHERE deleted_at IS NULL"
         },
         {
+          "keyName": "IDX_storefront_studio_entry_locale_slug_locale",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_storefront_studio_entry_locale_slug_locale\" ON \"storefront_studio_entry_locale\" (\"slug\", \"locale\") WHERE slug IS NOT NULL AND deleted_at IS NULL"
+        },
+        {
           "keyName": "storefront_studio_entry_locale_pkey",
           "columnNames": [
             "id"

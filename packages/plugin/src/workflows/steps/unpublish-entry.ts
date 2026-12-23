@@ -3,8 +3,15 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
+import {
+  localeAddresses,
+  toAddresses,
+} from "../../modules/storefront-studio/live"
 
-/** Also returns the address that is free now, or `null` if it was not live. */
+/**
+ * Also returns the address that is free now, or `null` if it was not live, and
+ * those in other languages.
+ */
 export const unpublishEntryStep = createStep(
   "unpublish-entry",
   async (id: string, { container }) => {
@@ -13,7 +20,11 @@ export const unpublishEntryStep = createStep(
     )
     const { entry, previous } = await service.unpublishEntry(id)
     return new StepResponse(
-      { entry, slug: previous?.live.slug ?? null },
+      {
+        entry,
+        slug: previous?.live.slug ?? null,
+        locales: previous ? localeAddresses(toAddresses(previous.live)) : [],
+      },
       previous
     )
   },

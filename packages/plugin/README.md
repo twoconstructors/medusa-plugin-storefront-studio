@@ -214,7 +214,7 @@ They are saved, published to the history, restored and duplicated with the rest 
 - **`original`** is the text that the translation was made from. When it differs from the page's current text, the translation is out of date. Leave it out, and the server fills in the current text. To keep a translation as it is after the original has changed, send it without its `original`.
 - **Everything is optional.** A text without a translation is in the original language, and an empty `value` is the same as none, so it is not stored.
 - **Texts, rich text, images and links** can be translated. Other fields are the same in every language, and a translation of one is refused with the code `not_translatable`.
-- **`slug`** is the page's address in the language. An empty one means the original's.
+- **`slug`** is the page's address in the language. An empty one means the original's. Two pages that share a sales channel cannot have the same address in a language: a save warns with `slug_in_use`, and a publish is refused. The path is `translations.de-DE.slug`, also when the German address is the original's and another page has it in German; give the page a German address of its own then. A language that is off, or that you removed from the store, keeps its addresses.
 - **`is_enabled`** is `false` for a language that the page is not ready for. A language is on when you leave it out.
 - **A block's `locales`** is the list of languages that it is shown in, with `"original"` for the original, or `null` for all of them.
 - **The languages are Medusa's.** For one that the store does not have, a save answers with the warning `unknown_locale`, and for your `defaultLocale` with `original_locale`. What you sent is kept.
@@ -247,7 +247,11 @@ Post this to `/admin/content/placements`. `sales_channel_id` is the channel, or 
 | `storefront_studio.entry.deleted` | An entry was deleted |
 | `storefront_studio.placement.changed` | A homepage was set, replaced or removed |
 
-The events of an entry have `{ id, type, slug }`. A publish that changed the address adds `previous_slug`, so that a storefront can refresh both. The `slug` of a deleted entry is `null` when it was not live. `EntryEvents` has the names:
+The events of an entry have `{ id, type, slug, locales }`. A publish that changed the address adds `previous_slug`, so that a storefront can refresh both. The `slug` of a deleted entry is `null` when it was not live.
+
+`locales` has the addresses in other languages, as `{ locale, slug }`, with `previous_slug` when a publish changed one. It lists the languages in which the page has an address of its own, or had one before the publish. In every other language the page is, and was, at the original's address, so refresh `slug` and `previous_slug` there. Languages that are off are listed too.
+
+`EntryEvents` has the names:
 
 ```ts
 // src/subscribers/refresh-storefront.ts
@@ -259,14 +263,17 @@ type EntryEvent = {
   type: string
   slug: string | null
   previous_slug?: string
+  locales: { locale: string; slug: string; previous_slug?: string }[]
 }
 
 export default async function refreshStorefront({
   event: { data },
 }: SubscriberArgs<EntryEvent>) {
-  for (const slug of [data.slug, data.previous_slug]) {
-    if (slug) {
-      // Tell your storefront to fetch this address again.
+  for (const { slug, previous_slug } of [data, ...data.locales]) {
+    for (const address of [slug, previous_slug]) {
+      if (address) {
+        // Tell your storefront to fetch this address again, in every language.
+      }
     }
   }
 }

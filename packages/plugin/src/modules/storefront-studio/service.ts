@@ -49,15 +49,20 @@ import {
 } from "./errors"
 import { addExtraLocales } from "./extra-locales"
 import {
+  addressIn,
   liveModels,
+  localeAddresses,
   NOT_LIVE,
+  toAddresses,
   toChannelIds,
   toLiveEntry,
   toLiveRows,
+  type Addresses,
   type LiveEntry,
   type LiveRow,
   type LiveRows,
   type LiveState,
+  type LocaleAddress,
   type PreviousLive,
 } from "./live"
 import * as models from "./models"
@@ -83,6 +88,10 @@ export type PreviousDraft = {
   content: StoredContent
   updated_by: string | null
 }
+
+/** What an entry has, or is about to have, that others cannot have too. */
+type EntryAddresses = { id: string; type: string } & Addresses &
+  Pick<DraftContent, "sales_channel_ids">
 
 type InternalService<Row extends object = object> =
   ModulesSdkTypes.IMedusaInternalService<Row>
@@ -232,42 +241,45 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   /**
-   * Deletes an entry for good, with its history. `slug` is the address it had
-   * when it was live. One that is placed is refused.
+   * Deletes an entry for good, with its history. `slug` and `locales` are the
+   * addresses it had when it was live. One that is placed is refused.
    */
   @InjectManager()
   @EmitEvents()
   async deleteEntry(
     id: string,
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ type: string; slug: string | null }> {
+  ): Promise<{ type: string; slug: string | null; locales: LocaleAddress[] }> {
     const deleted = await this.deleteEntryRows_(id, sharedContext)
     if (!deleted) {
       throw notFound(id)
     }
-    return { type: deleted.type, slug: deleted.slug }
+    const { type, addresses } = deleted
+    return { type, slug: addresses.slug, locales: localeAddresses(addresses) }
   }
 
   /**
    * Deletes the entry and its rows in every table, under the locks of the entry
-   * and its live address. Returns the entry's row, if there was one.
+   * and its live addresses. Returns its type and those, if there was one.
    */
   @InjectTransactionManager()
   protected async deleteEntryRows_(
     id: string,
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<EntryRow | undefined> {
+  ): Promise<{ type: string; addresses: Addresses } | undefined> {
     const entry = await this.lockEntry_(id, sharedContext)
     if (!entry) {
       return undefined
     }
     await refusePlaced(id, sharedContext)
-    await lockSlugs(entry.type, [entry.slug], sharedContext)
+    const { type } = entry
+    const addresses = toAddresses(await this.readLive_(entry, sharedContext))
+    await lockAddresses(type, [addresses], sharedContext)
     for (const service of this.owned_) {
       await service.delete({ entry_id: id }, sharedContext)
     }
     await this.entries_.delete(id, sharedContext)
-    return entry
+    return { type, addresses }
   }
 
   /**
@@ -327,12 +339,14 @@ export default class StorefrontStudioService extends MedusaService({
       throw new RevisionConflictError(toDraftSummary(draft), "published")
     }
 
-    await lockSlugs(entry.type, [entry.slug, content.slug], sharedContext)
-    const { slug, sales_channel_ids } = content
+    const live = await this.readLive_(entry, sharedContext)
+    const { type } = entry
+    await lockAddresses(type, [toAddresses(live), content], sharedContext)
+    const { slug, sales_channel_ids, translations } = content
     const placements = await placementsOf(id, sharedContext)
     const errors = [
-      ...(await this.checkSlug(
-        { id, type: entry.type, slug, sales_channel_ids },
+      ...(await this.checkAddresses(
+        { id, type, slug, sales_channel_ids, translations },
         sharedContext
       )),
       ...checkPlacements(placements, sales_channel_ids),
@@ -341,7 +355,6 @@ export default class StorefrontStudioService extends MedusaService({
       throw new InvalidContentError(errors)
     }
 
-    const live = await this.readLive_(entry, sharedContext)
     const last = await lastVersion(id, sharedContext)
     const publishedAt = new Date()
     const version = await this.versions_.upsert(
@@ -375,7 +388,7 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   /**
-   * Takes an entry offline and frees its address. The draft and the history
+   * Takes an entry offline and frees its addresses. The draft and the history
    * stay. `previous` is `null` when the entry was not live. A live one that is
    * placed is refused.
    */
@@ -428,8 +441,8 @@ export default class StorefrontStudioService extends MedusaService({
       return { row, draft, live: null, placements }
     }
     await refusePlaced(id, sharedContext)
-    await lockSlugs(entry.type, [entry.slug], sharedContext)
     const live = await this.readLive_(entry, sharedContext)
+    await lockAddresses(entry.type, [toAddresses(live)], sharedContext)
     const row = await this.writeLive_(id, live.rows, NOT_LIVE, sharedContext)
     return { row, draft, live, placements: [] }
   }
@@ -437,9 +450,10 @@ export default class StorefrontStudioService extends MedusaService({
   /**
    * Undoes `publishEntry` or `unpublishEntry`, unless the entry was published,
    * unpublished or deleted since, or has a placement that the old state does
-   * not cover. When another entry took the old address in between, in one of
-   * the old channels, this one ends up offline, with the placements it has: two
-   * live entries that share a channel never share an address.
+   * not cover. When another entry took one of the old addresses in between, in
+   * its language and in one of the old channels, this one ends up offline, with
+   * the placements it has: two live entries that share a channel never share an
+   * address in a language.
    * What it puts back is what the change found, also when that was itself the
    * work of a publish that has failed since.
    */
@@ -477,22 +491,24 @@ export default class StorefrontStudioService extends MedusaService({
       return
     }
 
-    await lockSlugs(entry.type, [entry.slug, live.slug], sharedContext)
-    const taken = await this.checkSlug(
-      {
-        id,
-        type: entry.type,
-        slug: live.slug ?? "",
-        sales_channel_ids: toChannelIds(live),
-      },
+    const { type } = entry
+    const current = await this.readLive_(entry, sharedContext)
+    const old = toAddresses(live)
+    await lockAddresses(type, [toAddresses(current), old], sharedContext)
+    const taken = await takenLanguages(
+      { id, type, ...old, sales_channel_ids: toChannelIds(live) },
       sharedContext
     )
     if (taken.length > 0) {
+      const names = taken.map((locale) =>
+        locale === null
+          ? `"${old.slug}"`
+          : `"${addressIn(old, locale)}" in the language "${locale}"`
+      )
       this.logger_.warn(
-        `The entry "${id}" is offline: undoing a change needed its address "${live.slug}", which another entry has now in one of its sales channels.`
+        `The entry "${id}" is offline: undoing a change needed what another entry has now as its address in one of its sales channels: ${names.join(", ")}.`
       )
     }
-    const current = await this.readLive_(entry, sharedContext)
     await this.writeLive_(
       id,
       current.rows,
@@ -1075,39 +1091,32 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   /**
-   * Whether publishing would be refused because another live entry has the slug
-   * in one of the channels. One in all channels shares every channel, so it
-   * counts also for a draft that has none yet.
+   * Why publishing would be refused: an address that another live entry has in
+   * the same language and in one of the channels.
    */
   @InjectManager()
-  async checkSlug(
-    entry: { id: string; type: string } & Pick<
-      DraftContent,
-      "slug" | "sales_channel_ids"
-    >,
+  async checkAddresses(
+    entry: EntryAddresses,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<ContentError[]> {
-    const { id, type, slug, sales_channel_ids: channels } = entry
-    if (slug === "") {
-      return []
-    }
-    const others = await read<{ id: string }>(
-      `select e.id from storefront_studio_entry e
-       where e.type = ? and e.slug = ? and e.id <> ? and e.deleted_at is null
-       ${channels ? `and ${isInChannels(channels)}` : ""}
-       limit 1`,
-      [type, slug, id, ...(channels ?? [])],
-      sharedContext
-    )
-    return others.length > 0
-      ? [
-          {
-            path: "slug",
-            code: "slug_in_use",
-            message: `The address "${entry.slug}" is already in use.`,
-          },
-        ]
-      : []
+    const taken = await takenLanguages(entry, sharedContext)
+    return taken.map((locale): ContentError => {
+      if (locale === null) {
+        return {
+          path: "slug",
+          code: "slug_in_use",
+          message: `The address "${entry.slug}" is already in use.`,
+        }
+      }
+      const message = `The address "${addressIn(entry, locale)}" is already in use in the language "${locale}".`
+      return {
+        path: `translations.${locale}.slug`,
+        code: "slug_in_use",
+        message: entry.translations[locale]?.slug
+          ? message
+          : `${message} Give this language an address of its own.`,
+      }
+    })
   }
 
   /**
@@ -1658,12 +1667,92 @@ async function lastVersion(
   return version
 }
 
-/** Makes others wait who are about to take or free one of these addresses. */
-async function lockSlugs(
+/**
+ * The languages in which another live entry of the type has this one's address
+ * in one of the channels, `null` for the original. In a language, an entry has
+ * its own address there, or else the original's; whether the language is on, or
+ * the store still has it, makes no difference. An entry in all channels shares
+ * every channel, so it counts also for a draft that has none yet.
+ */
+async function takenLanguages(
+  { id, type, slug, translations, sales_channel_ids }: EntryAddresses,
+  sharedContext: Context
+): Promise<(string | null)[]> {
+  const own = Object.entries(translations).flatMap(([locale, translation]) =>
+    translation.slug === "" ? [] : [{ locale, slug: translation.slug }]
+  )
+  // No entry has an empty address.
+  const original = slug ?? ""
+  if (original === "" && own.length === 0) {
+    return []
+  }
+  const locales = own.map(({ locale }) => locale)
+  const slugs = own.map((address) => address.slug)
+  const rows = await read<{ locale: string | null }>(
+    `with own as (
+       select * from unnest(${textArray(locales)}, ${textArray(slugs)})
+         as addresses(locale, slug)
+     ), found as (
+       -- The same original.
+       select null::text as locale, o.id as entry_id
+         from storefront_studio_entry o
+         where o.type = ? and o.slug = ? and o.deleted_at is null
+       union all
+       -- This one's own is the other's original, in a language without its own.
+       select own.locale, o.id from own
+         join storefront_studio_entry o
+           on o.type = ? and o.slug = own.slug and o.deleted_at is null
+         where not exists (
+           select 1 from storefront_studio_entry_locale l
+           where l.entry_id = o.id and l.locale = own.locale
+             and l.slug is not null and l.deleted_at is null
+         )
+       union all
+       -- Both have it as their own.
+       select l.locale, l.entry_id from own
+         join storefront_studio_entry_locale l
+           on l.slug = own.slug and l.locale = own.locale
+             and l.deleted_at is null
+       union all
+       -- This one's original is the other's own.
+       select l.locale, l.entry_id from storefront_studio_entry_locale l
+         where l.slug = ? and l.deleted_at is null
+           and l.locale not in (select own.locale from own)
+     )
+     select distinct found.locale from found
+     join storefront_studio_entry e on e.id = found.entry_id
+     where e.type = ? and e.id <> ? and e.deleted_at is null
+       ${sales_channel_ids ? `and ${isInChannels(sales_channel_ids)}` : ""}
+     order by found.locale nulls first`,
+    [
+      ...locales,
+      ...slugs,
+      type,
+      original,
+      type,
+      original,
+      type,
+      id,
+      ...(sales_channel_ids ?? []),
+    ],
+    sharedContext
+  )
+  return rows.map(({ locale }) => locale)
+}
+
+/**
+ * Makes others wait who are about to take or free one of these addresses, in
+ * any language: one entry's own can be another one's original.
+ */
+async function lockAddresses(
   type: string,
-  slugs: (string | null)[],
+  addresses: Addresses[],
   sharedContext: Context
 ): Promise<void> {
+  const slugs = addresses.flatMap(({ slug, translations }) => [
+    slug,
+    ...Object.values(translations).map((translation) => translation.slug),
+  ])
   await lockKeys(
     slugs.flatMap((slug) =>
       slug ? [`storefront_studio_slug:${type}:${slug}`] : []

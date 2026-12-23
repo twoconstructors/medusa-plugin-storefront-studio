@@ -4,8 +4,15 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
+import {
+  localeAddresses,
+  toAddresses,
+} from "../../modules/storefront-studio/live"
 
-/** Also returns the address the entry had, or `null` when it was not live. */
+/**
+ * Also returns the address the entry had, or `null` when it was not live, and
+ * those in other languages with what they were before.
+ */
 export const publishEntryStep = createStep(
   "publish-entry",
   async (
@@ -22,7 +29,11 @@ export const publishEntryStep = createStep(
     )
     const { entry, previous } = await service.publishEntry(input)
     return new StepResponse(
-      { entry, previous_slug: previous.live.slug },
+      {
+        entry,
+        previous_slug: previous.live.slug,
+        locales: localeAddresses(input.content, toAddresses(previous.live)),
+      },
       previous
     )
   },
