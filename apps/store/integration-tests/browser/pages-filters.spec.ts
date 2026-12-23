@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 import { expect, openAdmin, PHONE, test, titles } from "./test"
 
 const PATH = "/storefront/pages"
@@ -29,6 +29,41 @@ async function filterBy(page: Page, name: string, ...options: string[]) {
   }
   await page.keyboard.press("Escape")
   await expect(filter).toBeHidden()
+}
+
+/** Clicks each of them, before the page can show what the first click did. */
+async function clickAtOnce(...buttons: Locator[]) {
+  const elements = await Promise.all(
+    buttons.map((button) => button.elementHandle())
+  )
+  await buttons[0]
+    .page()
+    .evaluate(
+      (elements) =>
+        elements.forEach((element) => (element as HTMLElement).click()),
+      elements
+    )
+}
+
+/**
+ * The pause after typing no longer ends by itself, but with a click on the
+ * button that this gives back.
+ */
+async function holdSearch(page: Page) {
+  await page.evaluate((delay) => {
+    const { setTimeout } = window
+    window.setTimeout = ((run: () => void, ms?: number) => {
+      if (ms !== delay) {
+        return setTimeout(run, ms)
+      }
+      const button = document.createElement("button")
+      button.id = "end-pause"
+      button.onclick = run
+      document.body.append(button)
+      return 0
+    }) as typeof window.setTimeout
+  }, 300)
+  return page.locator("#end-pause")
 }
 
 type Post = (path: string, body: object) => Promise<any>
@@ -303,6 +338,153 @@ test("a filter chosen while a search waits is kept", async ({ page, post }) => {
   await expect.poll(() => query(page)).toEqual({ q: "ab" })
 })
 
+// The address has a change at once, but the page shows it a little later. The
+// second of each pair is made in between, as a slow computer lets it happen.
+test.describe("two changes at once both count", () => {
+  test.beforeEach(async ({ page, post }) => {
+    await create(post, "Draft")
+    await createLive(post, "Live")
+    await openAdmin(page, PATH)
+    await expect(titles(page)).toHaveCount(2)
+  })
+
+  test("two options of a filter", async ({ page }) => {
+    const filter = await openFilter(page, "Status")
+
+    await clickAtOnce(
+      filter.getByRole("button", { name: "Draft" }),
+      filter.getByRole("button", { name: "Published", exact: true })
+    )
+
+    await expect(chip(page, "Status")).toHaveText("StatusisDraft, Published")
+    expect(query(page)).toEqual({ status: "draft,published" })
+
+    // They are one step back, as when they are chosen one by one.
+    await page.keyboard.press("Escape")
+    await expect(filter).toBeHidden()
+    await page.goBack()
+    await expect(chip(page, "Status")).toBeHidden()
+    expect(query(page)).toEqual({})
+  })
+
+  test("both days of a filter by date", async ({ page }) => {
+    await page.goto(`/app${PATH}?created_at=2026-10-20..2026-12-22`)
+    await chip(page, "Created").getByRole("button").first().click()
+    const clear = page
+      .getByRole("dialog", { name: "Created" })
+      .getByRole("button", { name: "Clear date" })
+
+    await clickAtOnce(clear.first(), clear.last())
+
+    await expect(titles(page)).toHaveCount(2)
+    expect(query(page)).toEqual({})
+  })
+
+  test("the field and the direction of the sorting", async ({ page }) => {
+    await page.getByRole("button", { name: "Sort" }).click()
+
+    await clickAtOnce(
+      page.getByRole("menuitemradio", { name: "Title" }),
+      page.getByRole("menuitemradio", { name: "Ascending" })
+    )
+
+    await expect(titles(page)).toHaveText(["Draft", "Live"])
+    expect(query(page)).toEqual({ order: "title" })
+  })
+
+  for (const isSearchFirst of [false, true]) {
+    test(`the sorting and a search, the ${
+      isSearchFirst ? "search" : "sorting"
+    } first`, async ({ page }) => {
+      const endPause = await holdSearch(page)
+      await search(page).fill("i")
+      await page.getByRole("button", { name: "Sort" }).click()
+      const both = [
+        page.getByRole("menuitemradio", { name: "Title" }),
+        endPause,
+      ]
+
+      await clickAtOnce(...(isSearchFirst ? both.reverse() : both))
+
+      await expect(titles(page)).toHaveText(["Live"])
+      expect(query(page)).toEqual({ q: "i", order: "-title" })
+      await page.keyboard.press("Escape")
+      await expect(search(page)).toHaveValue("i")
+    })
+  }
+
+  test("a search and going back", async ({ page }) => {
+    const endPause = await holdSearch(page)
+    await search(page).fill("i")
+
+    await endPause.evaluate((button: HTMLElement) => {
+      const { state } = history
+      const address = location.href
+      button.click()
+      // As `history.back()` does, which the browser would do only later.
+      history.replaceState(state, "", address)
+      dispatchEvent(new PopStateEvent("popstate", { state }))
+    })
+
+    await expect(search(page)).toHaveValue("")
+    await expect(titles(page)).toHaveCount(2)
+    expect(query(page)).toEqual({})
+  })
+})
+
+test("a page turned before a new filter is shown does not count", async ({
+  page,
+  post,
+}) => {
+  for (let number = 1; number <= 41; number++) {
+    await create(post, `Page ${number}`)
+  }
+  await openAdmin(page, PATH)
+  const next = page.getByRole("button", { name: "Next" })
+  await expect(titles(page)).toHaveCount(20)
+  const filter = await openFilter(page, "Status")
+
+  await clickAtOnce(filter.getByRole("button", { name: "Draft" }), next)
+
+  await expect(chip(page, "Status")).toHaveText("StatusisDraft")
+  await expect(titles(page).first()).toHaveText("Page 41")
+  expect(query(page)).toEqual({ status: "draft" })
+
+  // Two clicks on one page turn it once, and are one step back.
+  await page.keyboard.press("Escape")
+  await clickAtOnce(next, next)
+  await expect(titles(page).first()).toHaveText("Page 21")
+  await page.goBack()
+  await expect(titles(page).first()).toHaveText("Page 41")
+})
+
+test("a search that waits does not hold back a link", async ({
+  page,
+  post,
+}) => {
+  await create(post, "About")
+  await openAdmin(page, PATH)
+  await expect(titles(page)).toHaveCount(1)
+  // The other page's code, which is loaded on the first visit.
+  let answer = () => {}
+  const isAnswered = new Promise<void>((resolve) => (answer = resolve))
+  let isAsked = false
+  await page.route("**/*.js", async (route) => {
+    isAsked = true
+    await isAnswered
+    await route.continue()
+  })
+
+  await search(page).fill("a")
+  await page.getByRole("link", { name: "Orders" }).click()
+  await expect.poll(() => isAsked).toBe(true)
+  // Longer than the pause of the search.
+  await page.waitForTimeout(500)
+  answer()
+
+  await expect(page).toHaveURL(/\/app\/orders$/)
+})
+
 test("the list is sorted both ways", async ({ page, post, sql }) => {
   for (const [title, created] of [
     ["banana", "2026-01-03"],
@@ -375,6 +557,10 @@ test("a reload and going back keep the list", async ({ page, post }) => {
   await expect(titles(page)).toHaveCount(3)
   await filterBy(page, "Status", "Published", "Unpublished changes")
   await search(page).fill("a")
+  // The filter alone gives the same list, and the steps back need this order.
+  await expect
+    .poll(() => query(page))
+    .toEqual({ status: "published,changed", q: "a" })
   await expect(titles(page)).toHaveText(["About", "Contact"])
   await page.getByRole("button", { name: "Sort" }).click()
   await page.getByRole("menuitemradio", { name: "Title" }).click()

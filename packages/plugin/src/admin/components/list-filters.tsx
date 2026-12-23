@@ -19,7 +19,12 @@ import {
   type DayRange,
 } from "../lib/date-filter"
 import { toLocale } from "../lib/use-edited-at"
-import type { ActiveFilter, ListFilter, ListQuery } from "../lib/use-list-query"
+import type {
+  ActiveFilter,
+  Edit,
+  ListFilter,
+  ListQuery,
+} from "../lib/use-list-query"
 
 /** The filters that are on, "Add filter" with the others, and "Clear all". */
 export const ListFilters = ({
@@ -68,11 +73,11 @@ export const ListFilters = ({
                 isOpen ? key : current === key ? undefined : current
               )
             }
-            onChange={(value) => setFilter(key, value)}
+            onChange={(edit) => setFilter(chip.filter, edit)}
             onRemove={() => {
               needsFocus.current = true
               setOpen(undefined)
-              setFilter(key, "")
+              setFilter(chip.filter, () => "")
             }}
             onCloseWithoutValue={() => {
               if (document.activeElement === document.body) {
@@ -157,7 +162,7 @@ const FilterChip = ({
 }: ActiveFilter & {
   isOpen: boolean
   onOpenChange: (isOpen: boolean) => void
-  onChange: (value: string) => void
+  onChange: (edit: Edit) => void
   onRemove: () => void
   onCloseWithoutValue: () => void
 }) => {
@@ -266,41 +271,40 @@ const SelectOptions = ({
 }: {
   options: { value: string; label: string }[]
   value: string
-  onChange: (value: string) => void
-}) => {
-  const chosen = value.split(",").filter((one) => one !== "")
-  return (
-    <div onKeyDown={moveWithArrows}>
-      {options.map((option) => {
-        const isOn = chosen.includes(option.value)
-        return (
-          <Option
-            key={option.value}
-            isOn={isOn}
-            icon={<CheckMini />}
-            onClick={() =>
-              onChange(
-                (isOn
-                  ? chosen.filter((one) => one !== option.value)
-                  : [...chosen, option.value]
-                ).join(",")
-              )
-            }
-          >
-            {option.label}
-          </Option>
-        )
-      })}
-    </div>
-  )
-}
+  onChange: (edit: Edit) => void
+}) => (
+  <div onKeyDown={moveWithArrows}>
+    {options.map((option) => (
+      <Option
+        key={option.value}
+        isOn={readChosen(value).includes(option.value)}
+        icon={<CheckMini />}
+        onClick={() =>
+          onChange((value) => {
+            const chosen = readChosen(value)
+            return (
+              chosen.includes(option.value)
+                ? chosen.filter((one) => one !== option.value)
+                : [...chosen, option.value]
+            ).join(",")
+          })
+        }
+      >
+        {option.label}
+      </Option>
+    ))}
+  </div>
+)
+
+const readChosen = (value: string) =>
+  value.split(",").filter((one) => one !== "")
 
 const DateOptions = ({
   value,
   onChange,
 }: {
   value: string
-  onChange: (value: string) => void
+  onChange: (edit: Edit) => void
 }) => {
   const { t } = useTranslation()
   const range = readDayRange(value)
@@ -316,7 +320,7 @@ const DateOptions = ({
             icon={<EllipseMiniSolid />}
             onClick={() => {
               setIsCustom(false)
-              onChange(preset.value)
+              onChange(() => preset.value)
             }}
           >
             {t(preset.label)}
@@ -359,7 +363,7 @@ const DayInput = ({
   label: string
   end: keyof DayRange
   range?: DayRange
-  onChange: (value: string) => void
+  onChange: (edit: Edit) => void
 }) => {
   const day = range[end]
   return (
@@ -372,16 +376,16 @@ const DayInput = ({
         value={day ? toDate(day) : null}
         minValue={end === "to" && range.from ? toDate(range.from) : undefined}
         maxValue={end === "from" && range.to ? toDate(range.to) : undefined}
-        onChange={(date) => {
-          const next = writeDayRange({
-            ...range,
-            [end]: date ? toDay(date) : undefined,
+        onChange={(date) =>
+          onChange((value) => {
+            const next = writeDayRange({
+              ...readDayRange(value),
+              [end]: date ? toDay(date) : undefined,
+            })
+            // While a year is typed, it is the year 2, then 20, then 202.
+            return next === "" || isDateFilter(next) ? next : value
           })
-          // While a year is typed, it is the year 2, then 20, then 202.
-          if (next === "" || isDateFilter(next)) {
-            onChange(next)
-          }
-        }}
+        }
       />
     </div>
   )

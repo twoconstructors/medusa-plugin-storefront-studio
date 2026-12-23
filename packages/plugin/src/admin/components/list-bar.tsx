@@ -2,7 +2,13 @@ import { DescendingSorting } from "@medusajs/icons"
 import { DropdownMenu, IconButton, Input } from "@medusajs/ui"
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import type { ListFilter, ListOrder, ListQuery } from "../lib/use-list-query"
+import { useNavigation } from "react-router-dom"
+import type {
+  Edit,
+  ListFilter,
+  ListOrder,
+  ListQuery,
+} from "../lib/use-list-query"
 import { ListFilters } from "./list-filters"
 
 /** How long a pause in typing starts the search, in milliseconds. */
@@ -24,47 +30,44 @@ export const ListBar = ({
   <div className="sfs-list-bar border-t">
     <ListFilters list={list} filters={filters} />
     <div className="flex shrink-0 items-center gap-x-2">
-      <Search search={list.search} onSearch={list.setSearch} />
+      <Search list={list} />
       <Sort orders={orders} order={list.order} onSort={list.setOrder} />
     </div>
   </div>
 )
 
 const Search = ({
-  search,
-  onSearch,
+  list: { search, latestSearch, setSearch },
 }: {
-  search: string
-  onSearch: (text: string) => void
+  list: ListQuery
 }) => {
   const { t } = useTranslation()
   const [text, setText] = useState(search)
-  /** What the address has, or is about to have. */
+  /** What the address has. */
   const sent = useRef(search)
 
-  // The address changed by itself, such as by going back.
+  // The address changed by itself, such as by going back. `search` does not
+  // always tell: it can be late, and going back at once leaves it as it was.
   useEffect(() => {
-    if (search !== sent.current) {
-      sent.current = search
-      setText(search)
+    const latest = latestSearch()
+    if (latest !== sent.current) {
+      sent.current = latest
+      setText(latest)
     }
-  }, [search])
-
-  // The newest one, or a filter chosen during the pause would be lost.
-  const send = useRef(onSearch)
-  useEffect(() => {
-    send.current = onSearch
   })
+
+  // A search would call off the way to another page, which is still loading.
+  const isLeaving = useNavigation().state !== "idle"
   useEffect(() => {
-    if (text === sent.current) {
+    if (text === sent.current || isLeaving) {
       return
     }
     const timer = setTimeout(() => {
       sent.current = text
-      send.current(text)
+      setSearch(text)
     }, SEARCH_DELAY)
     return () => clearTimeout(timer)
-  }, [text])
+  }, [text, isLeaving])
 
   return (
     <div className="sfs-search">
@@ -88,11 +91,10 @@ const Sort = ({
 }: {
   orders: ListOrder[]
   order: string
-  onSort: (order: string) => void
+  onSort: (edit: Edit) => void
 }) => {
   const { t } = useTranslation()
-  const sign = order.startsWith("-") ? "-" : ""
-  const key = order.slice(sign.length)
+  const { sign, key } = readOrder(order)
 
   return (
     <DropdownMenu>
@@ -104,7 +106,9 @@ const Sort = ({
       <DropdownMenu.Content align="end">
         <DropdownMenu.RadioGroup
           value={key}
-          onValueChange={(next) => onSort(sign + next)}
+          onValueChange={(next) =>
+            onSort((order) => readOrder(order).sign + next)
+          }
         >
           {orders.map(({ key, label }) => (
             <DropdownMenu.RadioItem key={key} value={key} onSelect={stayOpen}>
@@ -115,7 +119,9 @@ const Sort = ({
         <DropdownMenu.Separator />
         <DropdownMenu.RadioGroup
           value={sign}
-          onValueChange={(next) => onSort(next + key)}
+          onValueChange={(next) =>
+            onSort((order) => next + readOrder(order).key)
+          }
         >
           <DropdownMenu.RadioItem value="" onSelect={stayOpen}>
             {t("storefrontStudio.list.ascending")}
@@ -133,6 +139,11 @@ const Sort = ({
       </DropdownMenu.Content>
     </DropdownMenu>
   )
+}
+
+const readOrder = (order: string) => {
+  const sign = order.startsWith("-") ? "-" : ""
+  return { sign, key: order.slice(sign.length) }
 }
 
 /** To choose the field and the direction in one go. */

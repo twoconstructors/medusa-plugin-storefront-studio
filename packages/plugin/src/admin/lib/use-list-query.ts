@@ -42,10 +42,11 @@ export function useListQuery({
     return value ? [{ filter, value }] : []
   })
 
-  const givenOrder = params.get("order") ?? ""
-  const order = orders.some(({ key }) => key === givenOrder.replace(/^-/, ""))
-    ? givenOrder
-    : defaultOrder
+  const knownOrder = (value: string) =>
+    orders.some(({ key }) => key === value.replace(/^-/, ""))
+      ? value
+      : defaultOrder
+  const order = knownOrder(params.get("order") ?? "")
 
   const offset = Number(params.get("offset"))
   const pageIndex =
@@ -57,19 +58,21 @@ export function useListQuery({
    * An empty value removes the parameter. Going back undoes a filter or a
    * search as a whole, not each of its options or letters.
    */
-  const change = (key: string, value: string) =>
-    setParams(
-      (current) => {
-        if (value === "") {
-          current.delete(key)
-        } else {
-          current.set(key, value)
-        }
-        current.delete("offset")
-        return current
-      },
-      { replace: value !== "" && params.has(key) }
-    )
+  const change = (key: string, edit: Edit) => {
+    const query = latestQuery()
+    const value = query.get(key) ?? ""
+    const next = edit(value)
+    if (next === value) {
+      return
+    }
+    if (next === "") {
+      query.delete(key)
+    } else {
+      query.set(key, next)
+    }
+    query.delete("offset")
+    setParams(query, { replace: next !== "" && value !== "" })
+  }
 
   return {
     search,
@@ -96,31 +99,51 @@ export function useListQuery({
       offset: pageIndex * PAGE_SIZE,
       limit: PAGE_SIZE,
     },
-    setSearch: (text: string) => change("q", text),
-    setFilter: change,
-    setOrder: (next: string) =>
-      change("order", next === defaultOrder ? "" : next),
-    clearFilters: () =>
-      setParams((current) => {
-        for (const { key } of filters) {
-          current.delete(key)
-        }
-        current.delete("offset")
-        return current
+    /** Can be newer than `search`. */
+    latestSearch: () => latestQuery().get("q") ?? "",
+    setSearch: (text: string) => change("q", () => text),
+    setFilter: (filter: ListFilter, edit: Edit) =>
+      change(filter.key, (value) => edit(known(filter, value))),
+    setOrder: (edit: Edit) =>
+      change("order", (value) => {
+        const next = edit(knownOrder(value))
+        return next === defaultOrder ? "" : next
       }),
-    goToPage: (index: number, options?: { replace: boolean }) =>
-      setParams((current) => {
-        if (index > 0) {
-          current.set("offset", String(index * PAGE_SIZE))
-        } else {
-          current.delete("offset")
-        }
-        return current
-      }, options),
+    clearFilters: () => {
+      const query = latestQuery()
+      for (const { key } of filters) {
+        query.delete(key)
+      }
+      query.delete("offset")
+      setParams(query)
+    },
+    /** Does nothing when it is a page of a list that has changed since. */
+    goToPage: (index: number, options?: { replace: boolean }) => {
+      const query = latestQuery()
+      if (query.toString() !== params.toString()) {
+        return
+      }
+      if (index > 0) {
+        query.set("offset", String(index * PAGE_SIZE))
+      } else {
+        query.delete("offset")
+      }
+      setParams(query, options)
+    },
   }
 }
 
 export type ListQuery = ReturnType<typeof useListQuery>
+
+/** Makes the new value from the latest one, which is not always shown yet. */
+export type Edit = (value: string) => string
+
+/**
+ * The address has a change at once, but React Router renders it a little later.
+ * Until then, `useSearchParams` has the query from before it, also for a
+ * function given to `setParams`, and the next change would undo the last one.
+ */
+const latestQuery = () => new URLSearchParams(window.location.search)
 
 /** The part of a value that the filter knows, each option once. */
 const known = (filter: ListFilter, value: string): string => {
