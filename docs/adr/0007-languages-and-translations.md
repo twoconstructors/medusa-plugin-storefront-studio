@@ -69,7 +69,7 @@ Unpublishing deletes the entry's translations from Medusa, also those edited the
 
 **Store routes** take the language as Medusa's do: `?locale=` or the header `x-medusa-locale`. A language that the store does not have, and `defaultLocale`, give the original.
 
-- `locale` on an entry is the language of the answer, or `null` for the original. An entry in a list has it too, and `alternates` as well.
+- `locale` on an entry is the language of the answer, or `null` for the original. An entry in a list has it too, and `alternates` as well. Amended 2026-12-23 (D3.4).
 - `slug`, `title`, `fields` and blocks are in that language.
 - `alternates` is `[{ locale, slug }]`: the original first, and then every live language that the store has, by code. The original's `locale` is `defaultLocale`, or `null` without it. It is the same in every language of the answer. Amended 2026-12-23 (D3.4).
 - An address of another language gives the usual `404`, and so does an entry that is off in the language. The list leaves such an entry out.

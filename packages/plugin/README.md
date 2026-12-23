@@ -48,7 +48,7 @@ A key without a sales channel gets a `400`, and so does a channel that is not on
 
 ### The language of an answer
 
-Name the language as for Medusa's products: with `?locale=de-DE`, or with the header `x-medusa-locale`. The parameter comes first. Without either, the answer is in the original language.
+Name the language as for Medusa's products: with `?locale=de-DE`, or with the header `x-medusa-locale`. The parameter comes first. Without either, the answer is in the original language. Use the parameter when anything between the storefront and Medusa caches answers by their address, such as a CDN: with the header alone, the address is the same in every language, and visitors could get the wrong one.
 
 - **What is not translated is in the original,** text by text. So a page is there in every language of your store, also in one that you add later, unless an editor switched the language off for it.
 - **A page has one address in each language:** its own there, or else the original's. Only that one works. When the German address is `ueber-uns`, then `about-us` gives a `404` with `?locale=de-DE`, and `ueber-uns` gives a `404` without it. Use `alternates` to link from one language to another.

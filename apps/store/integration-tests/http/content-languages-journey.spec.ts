@@ -290,6 +290,19 @@ medusaIntegrationTestRunner({
           { locale: "de-DE", slug: "ueber-uns" },
         ],
       })
+
+      // Added back, and the page is there again without a publish.
+      await setStoreLocales("en-US", "de-DE", "lv-LV")
+      expect(await visit(page("par-mums"), "lv-LV")).toMatchObject({
+        locale: "lv-LV",
+        title: "Par mums",
+        blocks: [{ fields: { heading: "Sveiki" } }],
+        alternates: [
+          { locale: "en-US", slug: "about-us" },
+          { locale: "de-DE", slug: "ueber-uns" },
+          { locale: "lv-LV", slug: "par-mums" },
+        ],
+      })
     })
   },
 })

@@ -29,7 +29,7 @@ One Medusa backend can serve several storefronts, each with its own publishable 
 **Store routes** answer for the channels of the publishable key, or for the one that `sales_channel_id` names. A channel outside the key, and a key without channels, get a `400`, as on Medusa's product routes. For a key with several channels and none named:
 
 - the list has the entries of all of them, each once;
-- a slug that matches more than one entry in the language of the answer gets a `400` with the code `sales_channel_required`;
+- a slug that matches more than one entry in the language of the answer gets a `400` with the code `sales_channel_required`; amended 2026-12-23 (D3.4);
 - the homepage is the default one.
 
 `GET /store/content/home` returns `{ entry }` with its blocks, or the usual `404`. A homepage that is off in the language is returned in the original ([0007](0007-languages-and-translations.md)). Amended 2026-12-23 (D3.4). Every store entry has `is_homepage`, which is true for the homepage of the channel that the answer is for. No store answer has a channel's id.

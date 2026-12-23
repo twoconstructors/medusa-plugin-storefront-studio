@@ -531,6 +531,31 @@ medusaIntegrationTestRunner({
       })
     })
 
+    it("fails when Medusa's texts cannot be read, but not for the original", async () => {
+      const { id } = await createLive(about)
+      await storefrontStudioSetPlacementWorkflow(getContainer()).run({
+        input: { role: "homepage", sales_channel_id: null, entry_id: id },
+      })
+      const listTranslations = jest
+        .spyOn(medusa(), "listTranslations")
+        .mockRejectedValue(new Error("Secret detail"))
+
+      for (const path of [`${PAGES}/ueber-uns`, PAGES, HOME]) {
+        const { status, data } = await get(`${path}${german}`)
+        expect({ path, status }).toEqual({ path, status: 500 })
+        expect(data).not.toHaveProperty("entry")
+        expect(data).not.toHaveProperty("entries")
+        expect(JSON.stringify(data)).not.toContain("Secret detail")
+      }
+      expect(listTranslations).toHaveBeenCalledTimes(3)
+
+      for (const path of [`${PAGES}/about-us`, PAGES, HOME]) {
+        const { status } = await get(path)
+        expect({ path, status }).toEqual({ path, status: 200 })
+      }
+      expect(listTranslations).toHaveBeenCalledTimes(3)
+    })
+
     it("has the homepage in a language that is on", async () => {
       const { id } = await createLive(about)
       await storefrontStudioSetPlacementWorkflow(getContainer()).run({

@@ -152,7 +152,7 @@ The Translation Module has no drafts: a saved translation is live at once. Keepi
 - A plugin’s models and migration were installed by `medusa db:migrate`, with no model or migration written in the store.
 - A block model from the store’s own module could be attached to a shipped page and read by that page’s id, using one extra query.
 - Both the shipped and the custom block were translated by Medusa’s Translation Module.
-- A field that is empty in the original language stays empty even if it has a translation. The editor must therefore ask for the original text first.
+- Medusa never translates a field that has no value (`null`) in the original language, but it does translate an empty text. The plugin stores an empty optional text as an empty text, so its Store API returns a translation also when the original is empty.
 - Deleting a page removed the shipped blocks, but left the custom block and all translations behind. The plugin’s delete workflow must remove them.
 
 **What this design costs**
