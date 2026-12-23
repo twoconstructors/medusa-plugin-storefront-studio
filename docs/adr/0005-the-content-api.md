@@ -58,7 +58,7 @@ The history is `{ versions, count, offset, limit }`, the last published first, w
 - `409` with `{ type: "conflict", code: "revision_conflict", message, revision, saved_at, saved_by }`, where `saved_by` is `{ id, name }` or `null`, here and in a draft. `name` is the user's first and last name, or the email address of a user without one. Amended 2026-12-22 (D1.3).
 - `400` with `{ type: "invalid_data", code: "invalid_content", message, errors }`, where each error is `{ path, code, message }` and `path` leads to the field: `slug`, `fields.seo_title`, `blocks.<block id>.fields.heading`. For a block without an id yet, its position stands in for the id.
 
-Other errors have Medusa's own form, `{ type, code, message }`. One has a code of ours: `sales_channel_required`, a `400` for a slug that leads to more than one entry in the key's channels ([0006](0006-sales-channels-and-placements.md)). Amended 2026-12-23 (D2.2).
+Other errors have Medusa's own form, `{ type, message }`, with a `code` where there is one. A slug that leads to more than one entry in the key's channels gets a `400` with the code `sales_channel_required`. [0006](0006-sales-channels-and-placements.md) describes the errors about channels and placements. Amended 2026-12-23 (D2.2).
 
 **Events** are `storefront_studio.entry.published`, `.unpublished` and `.deleted`, with `{ id, type, slug }`. A publish that changed the slug adds `previous_slug`. Deleting a live entry sends its slug; deleting one that is not live sends `null`. They are emitted after the change is committed.
 
