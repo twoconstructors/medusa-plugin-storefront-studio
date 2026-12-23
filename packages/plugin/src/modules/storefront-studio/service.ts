@@ -34,10 +34,14 @@ import {
   toEntry,
   toVersion,
   toVersionSummary,
+  type DateFilter,
   type Draft,
-  type DraftSummary,
+  type EntryFilters,
+  type EntryOrder,
   type EntryRow,
+  type EntryStatus,
   type EntryWith,
+  type ListedDraft,
   type Version,
   type VersionRow,
   type VersionSummary,
@@ -1006,38 +1010,40 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   /**
-   * A page of entries without the content of their drafts, the last saved
-   * first, and the number of entries on all pages. `q` is looked for in the
-   * draft's title and slug.
+   * A page of the entries that pass the filters, without the content of their
+   * drafts but the channels, and the number of entries on all pages.
    */
   @InjectManager()
   async listEntries(
-    filters: { type?: string; q?: string },
-    page: { offset: number; limit: number },
+    filters: EntryFilters,
+    page: { order: EntryOrder; offset: number; limit: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ entries: EntryWith<DraftSummary>[]; count: number }> {
-    const conditions = ["v.status = 'draft'", "v.deleted_at is null"]
-    const values: string[] = []
-    if (filters.type) {
-      conditions.push("e.type = ?")
-      values.push(filters.type)
-    }
-    if (filters.q) {
-      const pattern = `%${filters.q.replace(/[\\%_]/g, "\\$&")}%`
-      conditions.push("(v.title ilike ? or v.slug ilike ?)")
-      values.push(pattern, pattern)
-    }
+  ): Promise<{ entries: EntryWith<ListedDraft>[]; count: number }> {
+    return await this.listEntries_(filters, page, inOneSnapshot(sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async listEntries_(
+    filters: EntryFilters,
+    page: { order: EntryOrder; offset: number; limit: number },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ entries: EntryWith<ListedDraft>[]; count: number }> {
+    const { conditions, values } = entryConditions(filters)
     const from = `from storefront_studio_entry_version v
       join storefront_studio_entry e on e.id = v.entry_id and e.deleted_at is null
-      where ${conditions.join(" and ")}`
+      where v.status = 'draft' and v.deleted_at is null
+        ${conditions.map((condition) => `and ${condition}`).join(" ")}`
 
     const [{ count }] = await read<{ count: string }>(
       `select count(*) as count ${from}`,
       values,
       sharedContext
     )
-    const rows = await read<{ id: string }>(
-      `select e.id ${from} order by v.updated_at desc, v.id desc limit ? offset ?`,
+    const rows = await read<
+      { id: string } & Pick<ListedDraft, "sales_channel_ids">
+    >(
+      `select e.id, v.content->'sales_channel_ids' as sales_channel_ids ${from}
+       order by ${sortedBy[page.order]}, v.id desc limit ? offset ?`,
       [...values, page.limit, page.offset],
       sharedContext
     )
@@ -1069,15 +1075,14 @@ export default class StorefrontStudioService extends MedusaService({
     const draftById = new Map(drafts.map((draft) => [draft.entry_id, draft]))
     return {
       count: Number(count),
-      entries: ids.flatMap((id) => {
+      entries: rows.flatMap(({ id, sales_channel_ids }) => {
         const entry = entryById.get(id)
         const draft = draftById.get(id)
-        // One deleted since the first query is left out.
         return entry && draft
           ? [
               toEntry(
                 entry,
-                toDraftSummary(draft),
+                { ...toDraftSummary(draft), sales_channel_ids },
                 published.get(id),
                 placements.get(id) ?? []
               ),
@@ -1811,6 +1816,91 @@ function idPrefixOf(type: string): string {
  */
 function inOneSnapshot(sharedContext: Context): Context {
   return { ...sharedContext, isolationLevel: "repeatable read" }
+}
+
+/** In SQL, the draft revision that the last published version of `v`'s entry came from. */
+const lastPublishedRevision = `(
+  select p.revision from storefront_studio_entry_version p
+  where p.entry_id = v.entry_id and p.status = 'published'
+    -- For the index on it, which has only these.
+    and p.number is not null and p.deleted_at is null
+  order by p.number desc limit 1
+)`
+
+/** The conditions in SQL for the entry `e` and its draft `v`, as in `toEntry`. */
+const hasStatus: Record<EntryStatus, string> = {
+  draft: "e.published_at is null",
+  published: `(e.published_at is not null
+    and v.revision = ${lastPublishedRevision})`,
+  changed: `(e.published_at is not null
+    and v.revision is distinct from ${lastPublishedRevision})`,
+}
+
+const sortedBy: Record<EntryOrder, string> = {
+  // Otherwise capitals can come first.
+  title: "lower(v.title)",
+  "-title": "lower(v.title) desc",
+  created_at: "e.created_at",
+  "-created_at": "e.created_at desc",
+  updated_at: "v.updated_at",
+  "-updated_at": "v.updated_at desc",
+}
+
+const comparisons: Record<keyof DateFilter, string> = {
+  $gte: ">=",
+  $gt: ">",
+  $lte: "<=",
+  $lt: "<",
+}
+
+/** The filters in SQL, for the entry `e` and its draft `v`. */
+function entryConditions(filters: EntryFilters): {
+  conditions: string[]
+  values: string[]
+} {
+  const conditions: string[] = []
+  const values: string[] = []
+  const add = (condition: string, ...itsValues: string[]) => {
+    conditions.push(condition)
+    values.push(...itsValues)
+  }
+  const { type, q, id, status, sales_channel_id } = filters
+  if (type) {
+    add("e.type = ?", type)
+  }
+  if (q) {
+    const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`
+    add("(v.title ilike ? or v.slug ilike ?)", pattern, pattern)
+  }
+  if (id) {
+    add(`e.id = any(${textArray(id)})`, ...id)
+  }
+  if (status) {
+    add(`(${status.map((one) => hasStatus[one]).join(" or ") || "false"})`)
+  }
+  if (sales_channel_id) {
+    // A draft from before there were channels has no key for them, which means
+    // all channels, as `null` does.
+    add(
+      `(coalesce(v.content->'sales_channel_ids', 'null') = 'null'
+        or v.content->'sales_channel_ids' @> any(
+          select to_jsonb(channel) from unnest(${textArray(sales_channel_id)}) channel
+        ))`,
+      ...sales_channel_id
+    )
+  }
+  for (const [column, filter] of [
+    ["e.created_at", filters.created_at],
+    ["v.updated_at", filters.updated_at],
+  ] as const) {
+    for (const [operator, comparison] of Object.entries(comparisons)) {
+      const date = filter?.[operator as keyof DateFilter]
+      if (date) {
+        add(`${column} ${comparison} ?::timestamptz`, date.toISOString())
+      }
+    }
+  }
+  return { conditions, values }
 }
 
 /** The draft revision that each entry's last published version came from. */

@@ -153,7 +153,7 @@ These routes are for a signed-in admin user, and are the same for every content 
 
 | Route | Does |
 | --- | --- |
-| `GET /admin/content/entries` | Lists entries, with `type`, `q`, `offset` and `limit` |
+| `GET /admin/content/entries` | [Lists entries](#list-entries), with filters, sorting, `offset` and `limit` |
 | `POST /admin/content/entries` | Creates one, from its `type` and any of the draft's content |
 | `GET /admin/content/entries/:id` | Returns the entry with its draft |
 | `POST /admin/content/entries/:id` | Saves the whole draft |
@@ -196,6 +196,27 @@ Saving, publishing and restoring need the draft's current `revision`, which is i
 - **`409`, `code: "revision_conflict"`:** someone saved the draft in the meantime. `revision`, `saved_at` and `saved_by` say which revision is current, and who saved it and when. Nothing was changed.
 - **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage.
 - **`400`, `code: "entry_in_use"`:** the page is a homepage, so it cannot be unpublished or deleted. `placements` says where.
+
+### List entries
+
+`GET /admin/content/entries` returns `{ entries, count, offset, limit }`. Its parameters have the form that Medusa's own lists use, and an entry has to pass all of them:
+
+| Parameter | Finds |
+| --- | --- |
+| `q` | Entries with this text in the draft's title or address |
+| `type` | Entries of one content type, such as `page` |
+| `id` | These entries |
+| `status` | `draft` for not live, `published`, or `changed` for live with changes that are not published |
+| `sales_channel_id` | Entries whose draft is in this channel, also those in all channels |
+| `created_at`, `updated_at` | Entries created, or last saved, in a period: `updated_at[$gte]=2026-12-01&updated_at[$lt]=2027-01-01` |
+
+- **Several values:** `id`, `status` and `sales_channel_id` also take a list, as `status[]=draft&status[]=changed`, which finds the entries with any of them.
+- **Dates** take `$gte`, `$gt`, `$lte` and `$lt`, and are written as `2026-12-24`, which is its start in UTC, or with a time and a time zone, as `2026-12-24T10:00:00Z`. Encode the `+` of a time zone as `%2B`.
+- **`order`** is `title`, `created_at` or `updated_at`, with a `-` before it for descending. The last saved comes first when you leave it out.
+- **Pages:** `limit` is 20 unless you give another, and at most 100. `count` is the number of entries on all pages.
+- **Anything unknown,** such as another status, column or operator, gets a `400`.
+
+An entry in the list has the keys of an entry elsewhere but `medusa_edits`, and its `draft` has no `fields`, `translations` and `blocks`. `live` is what visitors see, as `{ title, slug }` in the original, or `null` when the entry is not live. When a new address is not published yet, `live.slug` is the one that works and `draft.slug` the one to come.
 
 ### Translations
 

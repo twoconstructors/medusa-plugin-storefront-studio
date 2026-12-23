@@ -1,15 +1,27 @@
 import { z } from "@medusajs/framework/zod"
+import {
+  entryOrders,
+  entryStatuses,
+} from "../../../../modules/storefront-studio/entries"
+import { dateFilter, oneOrSeveral, searchText } from "../../../utils/filter-query"
 import { pageQuery } from "../../../utils/page-query"
 
-/** PostgreSQL cannot take a NUL. */
-const searchText = z
-  .string()
-  .refine((text) => !text.includes("\0"), "This text cannot be searched for.")
+const ids = oneOrSeveral(searchText, "This id cannot be searched for.")
 
 export const AdminListEntries = z.object({
   type: searchText.optional(),
   /** Looked for in the draft's title and slug. */
   q: searchText.optional(),
+  id: ids.optional(),
+  status: oneOrSeveral(
+    z.enum(entryStatuses),
+    `A status is one of: ${entryStatuses.join(", ")}.`
+  ).optional(),
+  sales_channel_id: ids.optional(),
+  created_at: dateFilter.optional(),
+  /** When the draft was last saved. */
+  updated_at: dateFilter.optional(),
+  order: z.enum(entryOrders).default("-updated_at"),
   ...pageQuery,
 })
 export type AdminListEntries = z.infer<typeof AdminListEntries>

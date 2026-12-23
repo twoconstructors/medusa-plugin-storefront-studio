@@ -286,6 +286,7 @@ medusaIntegrationTestRunner({
             ...created,
             status: "published",
             published_at: expect.stringMatching(/^\d{4}-.*Z$/),
+            live: { title: "About us", slug: "about" },
           },
         })
         expect((await get(`/${created.id}`)).data).toEqual(data)
@@ -688,7 +689,7 @@ medusaIntegrationTestRunner({
 
         expect(status).toBe(200)
         expect(data).toEqual({
-          entry: { ...live, status: "draft", published_at: null },
+          entry: { ...live, status: "draft", published_at: null, live: null },
         })
         expect(await rows("storefront_studio_entry")).toMatchObject([
           { id: live.id, title: "", slug: null, published_at: null },
@@ -735,7 +736,7 @@ medusaIntegrationTestRunner({
         expect((await get(`/${live.id}`)).status).toBe(404)
         expect(answer.status).toBe(200)
         expect(answer.data).toEqual({
-          entry: { ...live, status: "draft", published_at: null },
+          entry: { ...live, status: "draft", published_at: null, live: null },
         })
         expect((await eventsSoFar())[1]).toEqual({
           name: "storefront_studio.entry.unpublished",
