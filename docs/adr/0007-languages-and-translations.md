@@ -1,0 +1,92 @@
+# 0007. Languages and translations
+
+- Status: proposed
+- Date: 2026-12-23
+- Supersedes: none
+
+## Context
+
+Storefronts serve pages in several languages. Medusa has a Translation Module and a list of the store's languages, and the live columns are `translatable()` already ([0002](0002-entries-drafts-and-versions.md)). But that module has no drafts, its own screen writes to live content without the plugin's checks, and it goes on serving a language that the store has removed. How translations are stored in drafts, and how storefronts read them, is expensive to change later.
+
+## Decision
+
+**The languages are Medusa's.** The plugin serves the languages in the store's `supported_locales`, read again for every request. Codes are normalised as Medusa does. The text in an entry's own fields is the original. Two options exist: `defaultLocale`, the code of the language that the original is in, and `extraLocales`, a list of `{ code, name }` that the plugin adds to Medusa's list of languages when the server starts. A malformed option stops the start with a message that names it. Taking a language out of `extraLocales` does not remove it from Medusa.
+
+**A draft carries its translations where the original is:**
+
+```json
+{
+  "title": "About us", "slug": "about-us", "fields": { "seo_title": "About" },
+  "translations": {
+    "de-DE": {
+      "is_enabled": true,
+      "slug": "ueber-uns",
+      "title": { "value": "Über uns", "original": "About us" },
+      "fields": { "seo_title": { "value": "Über", "original": "About" } }
+    }
+  },
+  "blocks": [{
+    "type": "hero", "locales": null, "fields": { "heading": "Hello" },
+    "translations": { "de-DE": { "heading": { "value": "Hallo", "original": "Hello" } } }
+  }]
+}
+```
+
+They are saved, versioned, restored and duplicated with the rest. Content stored without the key has none. A copy gets a free address in each language that has one of its own.
+
+`original` is the wording that the translation was made from. When it differs from the current original, the translation is out of date. When it is left out, the server fills in the current one, which is also how "Still correct" is saved.
+
+**Checks.** A translation passes the same check as its field. Only fields whose column is translatable can have one. An empty value is a missing translation. Publishing requires no translation. A language that the store does not have, or that is `defaultLocale`, is a warning on a save, and its translations are kept.
+
+**A page is live in every language** unless `is_enabled` is `false` for it; a language without an entry in `translations` is on. Whatever is missing falls back to the original, field by field. The original is always live.
+
+**One address per language.** `slug` is the address in that language; an empty one means the original's. Within a language, two live entries of one type that share a channel cannot have the same address. A language that is switched off, or that the store has removed, keeps its addresses reserved. The addresses are in `storefront_studio_entry_locale`, written with the live tables. The lock stays on type and slug, taken for every address that the entry has or gets ([0003](0003-publishing.md)).
+
+**Blocks in chosen languages.** A block's `locales` is `null` for all languages, or a list of codes in which `"original"` stands for the original.
+
+**Publishing writes translations to Medusa** in a step after the plugin's own transaction, through the Translation Module's service. It runs while the entry's row is locked and writes only when the entry has not changed since that transaction, so that two publishes cannot mix. A text that was removed is written as `""`, because Medusa merges. The translations of rows that are gone are deleted for good. The compensation puts the earlier texts back under the same conditions. Unpublishing deletes the entry's translations from Medusa, also those edited there, and can be undone. Deleting an entry removes them before the entry itself.
+
+**Edits made in Medusa's screen** are live texts that differ from the last published version. Fields switched off in Medusa's settings are left out. The admin entry lists them as `medusa_edits`, each `{ path, locale, published, medusa }`. Publishing refuses each one that the draft has not settled, with the code `changed_in_medusa` at its path. A draft settles it by having Medusa's text as its value, or by `replaces` beside `value`, with the text in Medusa that it overwrites. If Medusa's text changes again, `replaces` no longer matches. It has no effect for a revision that is live already. The edits are read again just before the write; a new one makes the publish fail and undo.
+
+**Store routes** take the language as Medusa's do: `?locale=` or the header `x-medusa-locale`. A language that the store does not have, and `defaultLocale`, give the original.
+
+- `locale` on an entry is the language of the answer, or `null` for the original.
+- `slug`, `title`, `fields` and blocks are in that language.
+- `alternates` is `[{ locale, slug }]`: the original and every live language that the store has. The original's `locale` is `defaultLocale`, or `null` without it.
+- An address of another language gives the usual `404`, and so does an entry that is off in the language. The list leaves such an entry out.
+- `/store/content/home` never disappears for a language: a homepage that is off there is returned in the original, with `locale: null`. At its own address and in the list, it follows the rule for every page.
+
+A translation that does not pass its field's check gives the original.
+
+**Events** of an entry add `locales`, a list of `{ locale, slug }` with `previous_slug` when it changed, for the addresses in other languages.
+
+## Consequences
+
+- A new language shows every page at once, in the original until it is translated.
+- Medusa's translations are outside the plugin's transaction. For a moment during a publish or its undo, a visitor can get the new page with old translations.
+- An edit made in Medusa between the last check and the write is overwritten; that module offers no lock for it.
+- Unpublishing loses edits made in Medusa that the draft does not have.
+- A text cannot be empty in one language and filled in the original.
+- An editor cannot take an address that a switched-off language of another page holds.
+- Counts of missing and out-of-date texts are left to D7, with a table of their own.
+
+## Alternatives
+
+- One tree of translations keyed by block id: declined by the owner; a new block has no id yet, and a copy gets new ones.
+- `original` always required: declined by the owner; it is more work for every client.
+- Languages off until switched on: declined by the owner; a new language would hide every page in it.
+- A `400` for a language that the store does not have: declined by the owner, to match Medusa's products.
+- Serving a page at its original address in every language: declined by the owner; one page has one address in a language. It can be allowed later.
+- A homepage that is off in a language as a `404`, or in the original on all routes: declined by the owner.
+- Leaving the original out of `alternates` without `defaultLocale`: declined by the owner.
+- `defaultLocale`'s code in a block's `locales`: declined by the owner; the option would be required.
+- Settling Medusa's edits in the publish request, or leaving them live when the draft did not change the text: declined by the owner; the choice would be lost, or the history would not match what is live.
+
+## Rules
+
+- **Languages.** Read the store's `supported_locales` for each request and serve only those; anything else gets the original. Normalise codes as Medusa does, and never require `defaultLocale`.
+- **Translations.** Keep a translation in the draft beside its original, as `{ value, original }`. Check it with its field's own check, treat an empty value as missing, and fall back to the original field by field. Never require one to publish. (with: 0004)
+- **Languages of an entry.** An entry is live in a language unless `is_enabled` is `false` there. A block's `locales` names the original as `"original"`.
+- **Addresses per language.** Within a language, live entries of one type that share a channel never share an address, also when the language is off or removed. Check and lock every address of the entry, old and new. (with: 0003, 0006)
+- **Writing to Medusa.** Write translations only in a publish or unpublish step with a compensation, through the Translation Module's service, under the entry's row lock and only if the entry has not changed since. Remove a text by writing `""`. Remove the translations of deleted rows. (with: 0003)
+- **Medusa's edits.** Never overwrite a text that was edited in Medusa's screen unless the draft has that text or names it in `replaces`; refuse the publish with `changed_in_medusa`.
