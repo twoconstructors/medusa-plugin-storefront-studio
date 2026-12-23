@@ -428,6 +428,11 @@ test("values that do not exist are ignored", async ({ page, post }) => {
   await expect(titles(page)).toHaveText(["Live", "Draft"])
   await expect(clearAll(page)).toBeHidden()
 
+  // The API could not take the day after it.
+  await page.goto(`/app${PATH}?created_at=..9999-12-31`)
+  await expect(titles(page)).toHaveCount(2)
+  await expect(clearAll(page)).toBeHidden()
+
   // One that exists still counts, and so does its next change.
   await page.goto(`/app${PATH}?status=live,draft`)
   await expect(titles(page)).toHaveText(["Draft"])
@@ -451,15 +456,59 @@ test("no results are not an empty store", async ({ page, post }) => {
   await search(page).fill("")
   await expect(titles(page)).toHaveText(["About"])
 
-  // Also not for a moment, while the whole list loads again.
-  await filterBy(page, "Status", "Published")
-  await expect(page.getByText("No results")).toBeVisible()
-  await page.route(LIST, () => {})
-  await search(page).fill("x")
-  await clearAll(page).click()
-  await search(page).fill("")
-  await expect.poll(() => query(page)).toEqual({})
-  await expect(page.getByText("No pages yet")).toBeHidden()
+})
+
+for (const [next, wrong] of [
+  ["", "No pages yet"],
+  ["about", "No results"],
+]) {
+  test(`after no results, "${wrong}" waits for the answer to "${next}"`, async ({
+    page,
+    post,
+  }) => {
+    await create(post, "About")
+    // Loads the whole admin again, so no other list is in its cache.
+    await openAdmin(page, `${PATH}?q=contact`)
+    await expect(page.getByText("No results")).toBeVisible()
+    let answer = () => {}
+    const isAnswered = new Promise<void>((resolve) => (answer = resolve))
+    await page.route(LIST, async (route) => {
+      await isAnswered
+      await route.continue()
+    })
+
+    await search(page).fill(next)
+
+    await expect.poll(() => query(page)).toEqual(next ? { q: next } : {})
+    await expect(page.getByText("Loading pages")).toBeVisible()
+    await expect(page.getByText(wrong)).toBeHidden()
+    answer()
+    await expect(titles(page)).toHaveText(["About"])
+  })
+}
+
+test("a filter by sales channel needs the channels", async ({ page, post }) => {
+  const { sales_channel } = await post("/admin/sales-channels", { name: "Web" })
+  await create(post, "None", { sales_channel_ids: [] })
+  await create(post, "Web", { sales_channel_ids: [sales_channel.id] })
+  const CHANNELS = "**/admin/sales-channels?*"
+  await page.route(CHANNELS, (route) =>
+    route.fulfill({ status: 500, json: {} })
+  )
+  await openAdmin(page, PATH)
+  await expect(titles(page)).toHaveText(["Web", "None"])
+
+  // Not every page, as if the filter was not in the address.
+  await page.goto(`/app${PATH}?sales_channel_id=${sales_channel.id}`)
+  const alert = page.getByRole("alert")
+  await expect(alert).toContainText("The sales channels could not be loaded")
+  await expect(titles(page)).toHaveCount(0)
+
+  await page.unroute(CHANNELS)
+  await page.getByRole("button", { name: "Try again" }).click()
+  await expect(titles(page)).toHaveText(["Web"])
+  await expect(chip(page, "Sales channel")).toHaveText("Sales channelisWeb")
+  await expect(alert).toBeHidden()
 })
 
 test("the keyboard alone is enough", async ({ page, post }) => {

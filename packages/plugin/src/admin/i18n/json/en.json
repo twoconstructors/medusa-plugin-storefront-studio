@@ -39,6 +39,7 @@
       "all": "All channels",
       "none": "None",
       "deleted": "Deleted sales channel",
+      "error": "The sales channels could not be loaded",
       "more": "{{names}} + {{count}} more",
       "number_one": "{{count}} sales channel",
       "number_other": "{{count}} sales channels"

@@ -80,8 +80,9 @@ const usePageFilters = (
       type: "date",
     },
   ]
-  // With one sales channel, there is nothing to choose from.
-  if (channels.isPending || (channels.data && channels.data.length > 1)) {
+  // With one sales channel, there is nothing to choose from. Without an answer,
+  // the filter has no options, and the list waits if the address has it.
+  if (!channels.data || channels.data.length > 1) {
     filters.splice(1, 0, {
       key: "sales_channel_id",
       label: t("storefrontStudio.pages.filters.channel"),
@@ -96,8 +97,8 @@ const usePageFilters = (
 }
 
 const Pages = ({
-  list: { pageIndex, goToPage, isNarrowed },
-  entries: { data, error, isFetching, isPlaceholderData, refetch },
+  list: { pageIndex, goToPage, isNarrowed, isReady },
+  entries,
   channels,
 }: {
   list: ListQuery
@@ -106,6 +107,7 @@ const Pages = ({
 }) => {
   const { t } = useTranslation()
   const errorText = useErrorText()
+  const { data, isFetching, isPlaceholderData } = entries
 
   // Such as in an old link.
   const lastPage = data ? Math.max(Math.ceil(data.count / PAGE_SIZE) - 1, 0) : 0
@@ -117,7 +119,10 @@ const Pages = ({
     }
   }, [isPastEnd])
 
-  if (!data && error) {
+  // Without the channels, a filter by one cannot be shown or trusted.
+  const needsChannels = !isReady && channels.isError
+  if (needsChannels || (!data && entries.isError)) {
+    const failed = needsChannels ? channels : entries
     return (
       <div
         role="alert"
@@ -127,24 +132,33 @@ const Pages = ({
         <div className="flex flex-col items-center gap-y-1">
           <ExclamationCircle className="text-ui-fg-subtle" />
           <Text size="small" leading="compact" weight="plus">
-            {t("storefrontStudio.pages.error")}
+            {t(
+              needsChannels
+                ? "storefrontStudio.channels.error"
+                : "storefrontStudio.pages.error"
+            )}
           </Text>
           <Text size="small" className="text-ui-fg-muted">
-            {errorText(error)}
+            {errorText(failed.error)}
           </Text>
         </div>
         <Button
           size="small"
           variant="secondary"
-          isLoading={isFetching}
-          onClick={() => refetch()}
+          isLoading={failed.isFetching}
+          onClick={() => failed.refetch()}
         >
           {t("storefrontStudio.list.tryAgain")}
         </Button>
       </div>
     )
   }
-  if (data?.count === 0 && isNarrowed) {
+  // An empty list from before says nothing about the one that is on its way.
+  const isUnknown = data?.count === 0 && isPlaceholderData
+  if (!data || isUnknown || isPastEnd || channels.isPending) {
+    return <Loading />
+  }
+  if (data.count === 0 && isNarrowed) {
     return (
       <div role="status" className="border-t">
         <NoResults
@@ -153,11 +167,6 @@ const Pages = ({
         />
       </div>
     )
-  }
-  // An empty list from before says nothing about the one without filters.
-  const isUnknown = data?.count === 0 && isPlaceholderData
-  if (!data || isUnknown || isPastEnd || channels.isPending) {
-    return <Loading />
   }
   if (data.count === 0) {
     return (

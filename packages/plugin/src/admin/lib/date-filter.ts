@@ -18,17 +18,24 @@ export const datePresets = [
 
 export type DayRange = { from?: string; to?: string }
 
-const RANGE = /^([1-9]\d{3}-\d\d-\d\d)?\.\.([1-9]\d{3}-\d\d-\d\d)?$/
+const RANGE = /^(\d{4}-\d\d-\d\d)?\.\.(\d{4}-\d\d-\d\d)?$/
 
 /** Gives nothing for a preset, and for a value that is no range of days. */
 export function readDayRange(value: string): DayRange | undefined {
   const [, from, to] = RANGE.exec(value) ?? []
   const days = [from, to].filter((day) => day !== undefined)
-  // A day such as 30 February is read as another one, or not at all.
-  return days.length > 0 && days.every((day) => toDay(toDate(day)) === day)
-    ? { from, to }
-    : undefined
+  return days.length > 0 && days.every(isDay) ? { from, to } : undefined
 }
+
+/**
+ * Not before the year 1000, which is a year that is still being typed, and not
+ * in 9999, because the API refuses the day after its last one.
+ */
+const isDay = (day: string): boolean =>
+  day >= "1000" &&
+  day < "9999" &&
+  // A day such as 30 February is read as another one, or not at all.
+  toDay(toDate(day)) === day
 
 export const writeDayRange = ({ from = "", to = "" }: DayRange): string =>
   from || to ? `${from}..${to}` : ""

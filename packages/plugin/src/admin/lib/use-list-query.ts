@@ -7,7 +7,7 @@ export const PAGE_SIZE = 20
 export type ListFilter = { key: string; label: string } & (
   | {
       type: "select"
-      /** Missing while they load. */
+      /** Missing while they load, and when they could not be loaded. */
       options?: { value: string; label: string }[]
     }
   | { type: "date" }

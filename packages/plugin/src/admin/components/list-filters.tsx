@@ -11,6 +11,7 @@ import {
 import { useTranslation } from "react-i18next"
 import {
   datePresets,
+  isDateFilter,
   readDayRange,
   toDate,
   toDay,
@@ -372,11 +373,13 @@ const DayInput = ({
         minValue={end === "to" && range.from ? toDate(range.from) : undefined}
         maxValue={end === "from" && range.to ? toDate(range.to) : undefined}
         onChange={(date) => {
+          const next = writeDayRange({
+            ...range,
+            [end]: date ? toDay(date) : undefined,
+          })
           // While a year is typed, it is the year 2, then 20, then 202.
-          if (!date || date.getFullYear() >= 1000) {
-            onChange(
-              writeDayRange({ ...range, [end]: date ? toDay(date) : undefined })
-            )
+          if (next === "" || isDateFilter(next)) {
+            onChange(next)
           }
         }}
       />
