@@ -166,10 +166,12 @@ medusaIntegrationTestRunner({
             type: "page",
             status: "draft",
             published_at: null,
+            placements: [],
             draft: {
               revision: 1,
               title: "About us",
               slug: "about-us",
+              sales_channel_ids: null,
               fields: {
                 seo_title: "About",
                 seo_description: "",
@@ -628,6 +630,7 @@ medusaIntegrationTestRunner({
           type: "page",
           status: "draft",
           published_at: null,
+          placements: [],
           draft: {
             revision: 2,
             title: "First",
@@ -739,6 +742,13 @@ medusaIntegrationTestRunner({
           )
         }
 
+        // Only the other one: an entry with a placement is not deleted.
+        await service().createStorefrontStudioPlacements({
+          entry_id: other.id,
+          role: "homepage",
+          sales_channel_id: null,
+        })
+
         await service().removeCreatedEntry(id)
 
         const { rows: tables } = await dbConnection.raw(
@@ -746,7 +756,7 @@ medusaIntegrationTestRunner({
            where table_schema = 'public' and column_name = 'entry_id'
              and starts_with(table_name, 'storefront_studio_')`
         )
-        expect(tables).toHaveLength(6)
+        expect(tables).toHaveLength(7)
         for (const { name } of tables) {
           const { rows } = await dbConnection.raw(
             "select entry_id from ??",

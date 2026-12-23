@@ -27,9 +27,15 @@ export type DraftBlock = {
 export type DraftContent = {
   title: string
   slug: string
+  /** `null` for all sales channels. */
+  sales_channel_ids: string[] | null
   fields: FieldValues
   blocks: DraftBlock[]
 }
+
+/** Content from before there were channels has no key for them: it is in all. */
+export type StoredContent = Omit<DraftContent, "sales_channel_ids"> &
+  Partial<Pick<DraftContent, "sales_channel_ids">>
 
 export type ContentError = {
   /** Leads to the field, such as `blocks.<block id>.fields.heading`. */
@@ -37,14 +43,23 @@ export type ContentError = {
   code:
     | FieldProblem["code"]
     | "duplicate_id"
+    | "entry_in_use"
     | "incomplete_group"
     | "invalid_id"
     | "invalid_slug"
     | "required"
     | "slug_in_use"
     | "unknown_block"
+    | "unknown_channel"
     | "unknown_field"
   message: string
+}
+
+/** An error on a publish. A save only warns about it. */
+export const NO_CHANNEL: ContentError = {
+  path: "sales_channel_ids",
+  code: "required",
+  message: "At least one sales channel is required.",
 }
 
 /** `content` is there only when there are no errors. */
@@ -54,15 +69,18 @@ export type ContentCheck =
 
 /**
  * Checks the shape of a draft and returns it as it is stored, with every field
- * present. Missing required fields are allowed. Any other key than `title`,
- * `slug`, `fields` and `blocks` is refused, so a route takes `revision` off the
- * request's body first.
+ * present. Missing required fields are allowed. Any other key than those of
+ * `DraftContent` is refused, so a route takes `revision` off the request's body
+ * first.
  */
 export function checkDraft(type: Definition, input: unknown): ContentCheck {
   return checkContent(type, input, false)
 }
 
-/** Checks everything a live entry needs, and reports all problems at once. */
+/**
+ * Checks everything a live entry needs, and reports all problems at once.
+ * Whether its channels exist and its slug is free, only the database knows.
+ */
 export function checkForPublish(
   type: Definition,
   input: unknown
@@ -105,10 +123,20 @@ function checkContent(
   }
 
   const errors: ContentError[] = []
-  refuseUnknownKeys(input, ["title", "slug", "fields", "blocks"], "", errors)
+  refuseUnknownKeys(
+    input,
+    ["title", "slug", "sales_channel_ids", "fields", "blocks"],
+    "",
+    errors
+  )
   const content: DraftContent = {
     title: checkTitle(input.title, publishing, errors),
     slug: checkSlug(input.slug, publishing, errors),
+    sales_channel_ids: checkChannels(
+      input.sales_channel_ids,
+      publishing,
+      errors
+    ),
     fields: checkFields(type, input.fields, "fields", publishing, errors),
     blocks: checkBlocks(input.blocks, publishing, errors),
   }
@@ -176,6 +204,26 @@ function checkSlug(
     })
   }
   return slug
+}
+
+function checkChannels(
+  input: unknown,
+  publishing: boolean,
+  errors: ContentError[]
+): string[] | null {
+  const ids = input ?? null
+  if (!isListOfTexts(ids)) {
+    errors.push({
+      path: "sales_channel_ids",
+      code: "invalid_type",
+      message: "Sales channels must be a list of ids, or null for all.",
+    })
+    return null
+  }
+  if (publishing && ids?.length === 0) {
+    errors.push(NO_CHANNEL)
+  }
+  return ids && [...new Set(ids)]
 }
 
 function checkFields(
@@ -303,7 +351,7 @@ function checkBlock(
   refuseUnknownKeys(block, ["id", "type", "locales", "fields"], path, errors)
 
   const locales = block.locales ?? null
-  if (!isLocales(locales)) {
+  if (!isListOfTexts(locales)) {
     errors.push({
       path: `${path}.locales`,
       code: "invalid_type",
@@ -332,7 +380,7 @@ function checkBlock(
   return {
     ...(id !== undefined && { id }),
     type: definition.type,
-    locales: isLocales(locales) ? locales : null,
+    locales: isListOfTexts(locales) ? locales : null,
     fields: checkFields(
       definition,
       block.fields,
@@ -352,13 +400,14 @@ function isBlockId(value: unknown): value is string {
   )
 }
 
-function isLocales(value: unknown): value is string[] | null {
+/** Or `null`, which stands for all: of the languages, or of the channels. */
+function isListOfTexts(value: unknown): value is string[] | null {
   return (
     value === null ||
     (Array.isArray(value) &&
       value.every(
-        (locale) =>
-          typeof locale === "string" && locale !== "" && isStorableText(locale)
+        (text) =>
+          typeof text === "string" && text !== "" && isStorableText(text)
       ))
   )
 }

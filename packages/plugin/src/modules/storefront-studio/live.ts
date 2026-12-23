@@ -5,6 +5,7 @@ import {
   type Definition,
   type DraftContent,
 } from "../../definitions"
+import { StorefrontStudioEntryChannel } from "./models"
 
 /** A row of a type's or a block's table. One without an id gets a new one. */
 export type LiveRow = { id?: string } & Record<string, unknown>
@@ -17,6 +18,8 @@ export type LiveState = {
   title: string
   slug: string | null
   published_at: Date | string | null
+  /** If not, `rows` has a row for each channel. */
+  all_channels: boolean
   rows: LiveRows
 }
 
@@ -27,6 +30,8 @@ export type LiveEntry = {
   title: string
   slug: string
   published_at: string
+  /** Of the channel that the answer is for, or the default one for several. */
+  is_homepage: boolean
   rows: LiveRows
 }
 
@@ -44,19 +49,28 @@ export const NOT_LIVE: LiveState = {
   title: "",
   slug: null,
   published_at: null,
+  all_channels: true,
   rows: {},
 }
 
-/** The names of the models that hold the live fields of a type or a block. */
+const channelModel = StorefrontStudioEntryChannel.name
+
+/**
+ * The names of the models with the rows of a live entry: its channels, and the
+ * fields of its type and its blocks.
+ */
 export const liveModels = [
-  ...new Set(
-    [...contentTypes.values(), ...blockTypes.values()].map(({ model }) => model)
-  ),
+  ...new Set([
+    channelModel,
+    ...[...contentTypes.values(), ...blockTypes.values()].map(
+      ({ model }) => model
+    ),
+  ]),
 ]
 
 /**
- * The live rows of checked content. A block has the id that its draft has, and
- * the row of the type's own fields keeps its id while the entry is live.
+ * The live rows of checked content. A block has the id that its draft has. The
+ * rows of the type's own fields and of a channel keep theirs while they stay.
  */
 export function toLiveRows(
   entry: { id: string; type: string },
@@ -64,7 +78,17 @@ export function toLiveRows(
   current: LiveRows
 ): LiveRows {
   const typeModel = modelOf(contentTypes, entry.type)
+  const channelRowIds = new Map(
+    current[channelModel]?.map((row) => [row.sales_channel_id, row.id])
+  )
   const rows: LiveRows = {
+    [channelModel]: (content.sales_channel_ids ?? []).map(
+      (sales_channel_id) => ({
+        id: channelRowIds.get(sales_channel_id),
+        entry_id: entry.id,
+        sales_channel_id,
+      })
+    ),
     [typeModel]: [
       {
         ...content.fields,
@@ -81,10 +105,24 @@ export function toLiveRows(
   return rows
 }
 
+/** The live channels in the form that content has them. */
+export function toChannelIds({
+  all_channels,
+  rows,
+}: LiveState): string[] | null {
+  return all_channels
+    ? null
+    : (rows[channelModel] ?? []).map((row) => String(row.sales_channel_id))
+}
+
 /** `undefined` for an entry that is not live. */
 export function toLiveEntry(
-  entry: Omit<LiveState, "rows"> & { id: string; type: string },
-  rows: LiveRows
+  entry: Pick<LiveState, "title" | "slug" | "published_at"> & {
+    id: string
+    type: string
+  },
+  rows: LiveRows,
+  homepageId: string | undefined
 ): LiveEntry | undefined {
   const { id, type, title, slug, published_at } = entry
   return slug === null || published_at === null
@@ -95,6 +133,7 @@ export function toLiveEntry(
         title,
         slug,
         published_at: new Date(published_at).toISOString(),
+        is_homepage: id === homepageId,
         rows,
       }
 }

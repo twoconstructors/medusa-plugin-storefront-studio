@@ -3,7 +3,7 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import { checkDraftStep } from "./steps/check-draft"
-import { checkSlugStep } from "./steps/check-slug"
+import { findWarningsStep } from "./steps/find-warnings"
 import { getEntryStep } from "./steps/get-entry"
 import { getVersionContentStep } from "./steps/get-version-content"
 import { saveDraftStep } from "./steps/save-draft"
@@ -36,11 +36,7 @@ export const storefrontStudioRestoreVersionWorkflow = createWorkflow(
       content,
       user_id: input.user_id,
     })
-    const warnings = checkSlugStep({
-      id: entry.id,
-      type: entry.type,
-      slug: entry.draft.slug,
-    })
+    const warnings = findWarningsStep(entry)
     return new WorkflowResponse({ entry, warnings })
   }
 )

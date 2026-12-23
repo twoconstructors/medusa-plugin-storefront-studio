@@ -19,17 +19,19 @@ export type StoreEntry = {
   title: string
   slug: string
   published_at: string
+  is_homepage: boolean
   fields: StoreFields
 }
 
 export function toStoreEntry(type: Definition, entry: LiveEntry): StoreEntry {
-  const { id, title, slug, published_at, rows } = entry
+  const { id, title, slug, published_at, is_homepage, rows } = entry
   return {
     id,
     type: type.type,
     title,
     slug,
     published_at,
+    is_homepage,
     fields: toStoreFields(type, rows[type.model]?.[0] ?? {}),
   }
 }

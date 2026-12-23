@@ -2,7 +2,9 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import {
   createApiKeysWorkflow,
+  createSalesChannelsWorkflow,
   createUserAccountWorkflow,
+  linkSalesChannelsToApiKeyWorkflow,
 } from "@medusajs/medusa/core-flows"
 
 jest.setTimeout(120 * 1000)
@@ -50,6 +52,12 @@ medusaIntegrationTestRunner({
         input: {
           api_keys: [{ title: "Webshop", type: "publishable", created_by: "" }],
         },
+      })
+      const { result: channels } = await createSalesChannelsWorkflow(
+        container
+      ).run({ input: { salesChannelsData: [{ name: "Webshop" }] } })
+      await linkSalesChannelsToApiKeyWorkflow(container).run({
+        input: { id: keys[0].id, add: [channels[0].id] },
       })
       storefront = { headers: { "x-publishable-api-key": keys[0].token } }
     })
@@ -101,6 +109,7 @@ medusaIntegrationTestRunner({
         title: "About us",
         slug: "about-us",
         published_at: published.published_at,
+        is_homepage: false,
         fields: {
           seo_title: "About",
           seo_description: "",

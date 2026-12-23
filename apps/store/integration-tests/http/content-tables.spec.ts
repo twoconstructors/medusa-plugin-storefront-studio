@@ -43,6 +43,7 @@ medusaIntegrationTestRunner({
           "storefront_studio_entry_version",
           "storefront_studio_hero",
           "storefront_studio_page",
+          "storefront_studio_placement",
           "storefront_studio_rich_text",
         ])
       })
@@ -65,7 +66,14 @@ medusaIntegrationTestRunner({
         )
         const names: string[] = rows.map(({ name }) => name)
 
-        expect(names).toContain("IDX_storefront_studio_entry_channel_unique")
+        expect(names).toEqual(
+          expect.arrayContaining([
+            "IDX_storefront_studio_entry_channel_unique",
+            // For the public list and its channels.
+            "IDX_storefront_studio_entry_type_published_at_id",
+            "IDX_storefront_studio_entry_channel_sales_channel_id",
+          ])
+        )
         // PostgreSQL cuts a longer name to 63 bytes and gives no error, so a
         // name of exactly 63 is one that was too long.
         expect(names.filter((name) => Buffer.byteLength(name) >= 63)).toEqual([])
@@ -171,6 +179,35 @@ medusaIntegrationTestRunner({
       })
     })
 
+    describe("placements", () => {
+      const place = async (
+        role: string,
+        sales_channel_id: string | null,
+        entry_id: string
+      ) =>
+        await service().createStorefrontStudioPlacements({
+          role,
+          sales_channel_id,
+          entry_id,
+        })
+
+      it("allow one default per role and one for each channel", async () => {
+        await place("homepage", null, "entry_1")
+        await place("homepage", "sc_1", "entry_1")
+        await place("homepage", "sc_2", "entry_1")
+        await place("settings", null, "entry_1")
+        await place("settings", "sc_1", "entry_1")
+
+        await expect(place("homepage", null, "entry_2")).rejects.toThrow(
+          /already exists/
+        )
+        await expect(place("homepage", "sc_1", "entry_2")).rejects.toThrow(
+          /already exists/
+        )
+        expect(await service().listStorefrontStudioPlacements()).toHaveLength(5)
+      })
+    })
+
     describe("models", () => {
       it("each have an id prefix that no other model in the store has", () => {
         const prefixes = MedusaModule.getAllJoinerConfigs().flatMap((config) =>
@@ -189,6 +226,7 @@ medusaIntegrationTestRunner({
           "StorefrontStudioEntryVersion",
           "StorefrontStudioHero",
           "StorefrontStudioPage",
+          "StorefrontStudioPlacement",
           "StorefrontStudioRichText",
         ])
         for (const { prefix, model } of own) {

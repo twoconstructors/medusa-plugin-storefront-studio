@@ -86,7 +86,7 @@ Drafts, publishing, version history, languages and sales channels are therefore 
 - **Sales channels** of a page also change on publish.
 - **Unpublishing** takes a page offline in every language and channel, but keeps its draft, translations and version history. Its slug becomes free for other pages, so publishing it again repeats the slug check.
 - **The homepage** changes at once, without a publish step, and only to a published page that is available in that channel. A page that is a homepage cannot be unpublished or deleted until another is chosen.
-- **A homepage’s address:** it keeps one of its own, such as `/home` or `/wholesale`, and the storefront also opens it at `/`. The Store API marks it as a homepage, so the storefront can send visitors from one address to the other.
+- **A homepage’s address:** it keeps one of its own, such as `/home` or `/wholesale`, and the storefront also opens it at `/`. The Store API marks it with `is_homepage`, so the storefront can send visitors from one address to the other.
 - **Duplicating** a page makes a new draft with the same blocks, translations and settings. It gets a free address and is never a homepage.
 - **Deleting** a page asks the editor to type its title first.
 - **Simultaneous edits:** a save based on an outdated copy is refused, so two editors cannot silently overwrite each other.

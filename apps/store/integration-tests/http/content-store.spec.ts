@@ -17,7 +17,13 @@ const URL = "/store/content/entries"
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, dbConnection, getContainer }) => {
-    let storefront: { headers: Record<string, string> }
+    type Storefront = { headers: Record<string, string> }
+    /** Its key has the webshop only. */
+    let storefront: Storefront
+    /** The ids of three sales channels. */
+    let webshop: string
+    let outlet: string
+    let wholesale: string
 
     /** The answer to a request, also when it is an error. */
     const get = async (path: string, config: object = storefront) =>
@@ -71,20 +77,34 @@ medusaIntegrationTestRunner({
       fields: { content: JSON.stringify(document) },
     })
 
-    beforeEach(async () => {
+    /** The requests of a storefront whose key has these channels. */
+    const createStorefront = async (channelIds: string[]) => {
       const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({ input: { salesChannelsData: [{ name: "Webshop" }] } })
       const { result: keys } = await createApiKeysWorkflow(container).run({
         input: {
-          api_keys: [{ title: "Webshop", type: "publishable", created_by: "" }],
+          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
         },
       })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [channels[0].id] },
+      if (channelIds.length > 0) {
+        await linkSalesChannelsToApiKeyWorkflow(container).run({
+          input: { id: keys[0].id, add: channelIds },
+        })
+      }
+      return { headers: { "x-publishable-api-key": keys[0].token } }
+    }
+
+    beforeEach(async () => {
+      const { result } = await createSalesChannelsWorkflow(getContainer()).run({
+        input: {
+          salesChannelsData: ["Webshop", "Outlet", "Wholesale"].map(
+            (name) => ({ name })
+          ),
+        },
       })
-      storefront = { headers: { "x-publishable-api-key": keys[0].token } }
+      ;[webshop, outlet, wholesale] = ["Webshop", "Outlet", "Wholesale"].map(
+        (name) => result.find((channel) => channel.name === name)!.id
+      )
+      storefront = await createStorefront([webshop])
     })
 
     it("refuses a request without a publishable key", async () => {
@@ -136,6 +156,7 @@ medusaIntegrationTestRunner({
             title: "About us",
             slug: "about-us",
             published_at: entry.published_at,
+            is_homepage: false,
             fields: {
               seo_title: "About",
               seo_description: "",
@@ -333,6 +354,7 @@ medusaIntegrationTestRunner({
               title: "Second",
               slug: "second",
               published_at: second.published_at,
+              is_homepage: false,
               fields: {
                 seo_title: "",
                 seo_description: "",
@@ -345,6 +367,7 @@ medusaIntegrationTestRunner({
               title: "First",
               slug: "first",
               published_at: first.published_at,
+              is_homepage: false,
               fields: {
                 seo_title: "One",
                 seo_description: "",
@@ -397,6 +420,201 @@ medusaIntegrationTestRunner({
           const { status, data } = await get(`${path}?locale=de-DE`)
           expect(status).toBe(200)
           expect(data).toEqual((await get(path)).data)
+        }
+      })
+    })
+
+    describe("sales channels", () => {
+      /** The titles in a list, whose `count` has to agree. */
+      const titles = async (from: Storefront, query = "") => {
+        const { status, data } = await get(`/page${query}`, from)
+        expect(status).toBe(200)
+        expect(data.count).toBe(data.entries.length)
+        return data.entries.map(({ title }: { title: string }) => title)
+      }
+      /** The title of the page at an address, or the error's status. */
+      const visit = async (from: Storefront, path: string) => {
+        const { status, data } = await get(`/page/${path}`, from)
+        return status === 200 ? data.entry.title : status
+      }
+
+      it("hide a page of another channel as if it did not exist", async () => {
+        await createLive("Outlet", "outlet", { sales_channel_ids: [outlet] })
+        await createLive("Webshop", "webshop", { sales_channel_ids: [webshop] })
+        await createLive("Both", "both", {
+          sales_channel_ids: [webshop, outlet],
+        })
+        await createLive("Everywhere", "everywhere")
+
+        const hidden = await get("/page/outlet")
+        const unknown = await get("/page/nope")
+        expect(hidden.status).toBe(404)
+        expect(hidden.data).toEqual(unknown.data)
+        expect(await titles(storefront)).toEqual([
+          "Everywhere",
+          "Both",
+          "Webshop",
+        ])
+        for (const slug of ["webshop", "both", "everywhere"]) {
+          expect((await get(`/page/${slug}`)).status).toBe(200)
+        }
+
+        const other = await createStorefront([outlet])
+        expect(await titles(other)).toEqual(["Everywhere", "Both", "Outlet"])
+        expect(await visit(other, "outlet")).toBe("Outlet")
+        expect(await visit(other, "webshop")).toBe(404)
+      })
+
+      it("change for visitors when a page is published, not when it is saved", async () => {
+        const { id } = await createLive("About", "about", {
+          sales_channel_ids: [webshop],
+        })
+        const other = await createStorefront([outlet])
+
+        await save(id, 1, {
+          title: "About",
+          slug: "about",
+          sales_channel_ids: [outlet],
+        })
+        expect(await visit(storefront, "about")).toBe("About")
+        expect(await visit(other, "about")).toBe(404)
+
+        await publish(id, 2)
+        expect(await visit(storefront, "about")).toBe(404)
+        expect(await titles(storefront)).toEqual([])
+        expect(await visit(other, "about")).toBe("About")
+      })
+
+      it("give each storefront its own page at one address", async () => {
+        await createLive("Webshop", "about", { sales_channel_ids: [webshop] })
+        await createLive("Outlet", "about", { sales_channel_ids: [outlet] })
+
+        expect(await visit(storefront, "about")).toBe("Webshop")
+        expect(await visit(await createStorefront([outlet]), "about")).toBe(
+          "Outlet"
+        )
+      })
+
+      it("have to be the key's own", async () => {
+        await createLive("Outlet", "about", { sales_channel_ids: [outlet] })
+        await createLive("Everywhere", "everywhere")
+
+        for (const path of ["/page", "/page/about", "/page/everywhere"]) {
+          for (const channel of [outlet, "sc_unknown", ""]) {
+            const { status, data } = await get(
+              `${path}?sales_channel_id=${channel}`
+            )
+            expect(status).toBe(400)
+            expect(data).toEqual({
+              type: "invalid_data",
+              message: expect.stringContaining("sales_channel_id"),
+            })
+          }
+          // One channel, not a list of them.
+          const several = `sales_channel_id=${webshop}&sales_channel_id=${outlet}`
+          expect((await get(`${path}?${several}`)).status).toBe(400)
+        }
+        expect(await titles(storefront, `?sales_channel_id=${webshop}`)).toEqual(
+          ["Everywhere"]
+        )
+      })
+
+      it("are needed on the key", async () => {
+        await createLive("Everywhere", "everywhere")
+        const without = await createStorefront([])
+
+        for (const path of [
+          "/page",
+          "/page/everywhere",
+          `/page/everywhere?sales_channel_id=${webshop}`,
+        ]) {
+          const { status, data } = await get(path, without)
+          expect(status).toBe(400)
+          expect(data).toEqual({
+            type: "invalid_data",
+            message: "The publishable key has no sales channel.",
+          })
+        }
+      })
+
+      it("of one key are listed together, each page once", async () => {
+        const several = await createStorefront([webshop, outlet])
+        await createLive("Both", "both", {
+          sales_channel_ids: [webshop, outlet],
+        })
+        await createLive("Everywhere", "everywhere")
+        await createLive("Webshop", "about", { sales_channel_ids: [webshop] })
+        await createLive("Outlet", "about", { sales_channel_ids: [outlet] })
+        await createLive("Wholesale", "wholesale", {
+          sales_channel_ids: [wholesale],
+        })
+
+        expect(await titles(several)).toEqual([
+          "Outlet",
+          "Webshop",
+          "Everywhere",
+          "Both",
+        ])
+        expect(await titles(several, `?sales_channel_id=${outlet}`)).toEqual([
+          "Outlet",
+          "Everywhere",
+          "Both",
+        ])
+        // The pages of the list are cut after the filter.
+        const { data } = await get("/page?limit=2&offset=2", several)
+        expect(data).toMatchObject({
+          entries: [{ title: "Everywhere" }, { title: "Both" }],
+          count: 4,
+        })
+      })
+
+      it("of one key have to be told apart where an address has two pages", async () => {
+        const several = await createStorefront([webshop, outlet])
+        await createLive("Webshop", "about", { sales_channel_ids: [webshop] })
+        await createLive("Outlet", "about", { sales_channel_ids: [outlet] })
+        await createLive("Both", "both", {
+          sales_channel_ids: [webshop, outlet],
+        })
+
+        const { status, data } = await get("/page/about", several)
+        expect(status).toBe(400)
+        expect(data).toEqual({
+          type: "invalid_data",
+          code: "sales_channel_required",
+          message: expect.stringContaining("sales_channel_id"),
+        })
+
+        const inChannel = (id: string) => `about?sales_channel_id=${id}`
+        expect(await visit(several, inChannel(webshop))).toBe("Webshop")
+        expect(await visit(several, inChannel(outlet))).toBe("Outlet")
+        // One page in both channels is not two.
+        expect(await visit(several, "both")).toBe("Both")
+        // The other page is in no channel of this key.
+        const other = await createStorefront([webshop, wholesale])
+        expect(await visit(other, "about")).toBe("Webshop")
+      })
+
+      it("are in no answer", async () => {
+        const several = await createStorefront([webshop, outlet])
+        await createLive("Webshop", "about", { sales_channel_ids: [webshop] })
+        await createLive("Outlet", "about", { sales_channel_ids: [outlet] })
+        await createLive("Both", "both", {
+          sales_channel_ids: [webshop, outlet],
+        })
+
+        for (const path of ["/page", "/page/both", "/page/about"]) {
+          const answer = JSON.stringify((await get(path, several)).data)
+          expect(answer).not.toContain(webshop)
+          expect(answer).not.toContain(outlet)
+        }
+      })
+
+      it("are not found under a misspelt name", async () => {
+        await createLive("About", "about")
+
+        for (const path of ["/page", "/page/about"]) {
+          const { status } = await get(`${path}?sales_channel=${webshop}`)
+          expect(status).toBe(400)
         }
       })
     })

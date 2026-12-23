@@ -1,9 +1,10 @@
 import type { InferTypeOf } from "@medusajs/framework/types"
-import type { DraftBlock, FieldValues } from "../../definitions"
+import type { DraftContent, StoredContent } from "../../definitions"
 import type {
   StorefrontStudioEntry,
   StorefrontStudioEntryVersion,
 } from "./models"
+import type { PlacementSummary } from "./placements"
 
 /** `changed` is live, with a draft that differs from what is live. */
 export type EntryStatus = "draft" | "published" | "changed"
@@ -17,16 +18,21 @@ export type DraftSummary = {
   saved_by: string | null
 }
 
-export type Draft = DraftSummary & {
-  fields: FieldValues
-  blocks: DraftBlock[]
-}
+export type Draft = DraftSummary & DraftDetails
+
+/** What a list leaves out. */
+type DraftDetails = Pick<
+  DraftContent,
+  "sales_channel_ids" | "fields" | "blocks"
+>
 
 export type EntryWith<DraftForm> = {
   id: string
   type: string
   status: EntryStatus
   published_at: string | null
+  /** Where the entry is in use, such as the homepage of a sales channel. */
+  placements: PlacementSummary[]
   draft: DraftForm
 }
 
@@ -42,10 +48,7 @@ export type VersionSummary = {
   published_by: string | null
 }
 
-export type Version = VersionSummary & {
-  fields: FieldValues
-  blocks: DraftBlock[]
-}
+export type Version = VersionSummary & DraftDetails
 
 export type EntryRow = InferTypeOf<typeof StorefrontStudioEntry>
 export type VersionRow = InferTypeOf<typeof StorefrontStudioEntryVersion>
@@ -63,8 +66,15 @@ export function toDraftSummary(
 }
 
 export function toDraft(version: VersionRow): Draft {
-  const { fields, blocks } = version.content
-  return { ...toDraftSummary(version), fields, blocks }
+  return { ...toDraftSummary(version), ...toDetails(version.content) }
+}
+
+function toDetails({
+  sales_channel_ids = null,
+  fields,
+  blocks,
+}: StoredContent): DraftDetails {
+  return { sales_channel_ids, fields, blocks }
 }
 
 export function toVersionSummary(
@@ -82,15 +92,15 @@ export function toVersionSummary(
 }
 
 export function toVersion(version: VersionRow): Version {
-  const { fields, blocks } = version.content
-  return { ...toVersionSummary(version), fields, blocks }
+  return { ...toVersionSummary(version), ...toDetails(version.content) }
 }
 
 /** `publishedRevision` is the draft revision that the live version came from. */
 export function toEntry<DraftForm extends DraftSummary>(
   entry: EntryRow,
   draft: DraftForm,
-  publishedRevision: number | undefined
+  publishedRevision: number | undefined,
+  placements: PlacementSummary[]
 ): EntryWith<DraftForm> {
   // Missing, not `null`, on a row that was created in the same transaction.
   const publishedAt = entry.published_at ?? null
@@ -104,6 +114,7 @@ export function toEntry<DraftForm extends DraftSummary>(
           ? "published"
           : "changed",
     published_at: publishedAt && new Date(publishedAt).toISOString(),
+    placements,
     draft,
   }
 }

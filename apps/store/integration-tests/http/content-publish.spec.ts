@@ -313,7 +313,7 @@ medusaIntegrationTestRunner({
         ).toMatchObject([
           { id: second.id, rank: 1, content: second.fields.content },
         ])
-        const { title, slug, fields, blocks } = created.draft
+        const { title, slug, sales_channel_ids, fields, blocks } = created.draft
         expect((await get(`/${created.id}/versions/1`)).data).toEqual({
           version: {
             number: 1,
@@ -322,6 +322,7 @@ medusaIntegrationTestRunner({
             slug,
             published_at: data.entry.published_at,
             published_by: { id: expect.any(String), name: "Ben" },
+            sales_channel_ids,
             fields,
             blocks,
           },
@@ -476,7 +477,13 @@ medusaIntegrationTestRunner({
           service().publishEntry({
             id,
             revision: 2,
-            content: { title: "Mine", slug: "mine", fields: {}, blocks: [] },
+            content: {
+              title: "Mine",
+              slug: "mine",
+              sales_channel_ids: null,
+              fields: {},
+              blocks: [],
+            },
             user_id: null,
           })
         ).rejects.toMatchObject({ code: "revision_conflict", revision: 1 })

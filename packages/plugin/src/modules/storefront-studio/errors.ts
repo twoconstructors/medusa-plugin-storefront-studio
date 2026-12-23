@@ -1,8 +1,13 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import type { ContentError } from "../../definitions"
+import type { PlacementSummary } from "./placements"
 
+/** A placement needs the entry live, or in a channel that it would leave. */
+export const ENTRY_IN_USE = "entry_in_use"
 export const INVALID_CONTENT = "invalid_content"
 export const REVISION_CONFLICT = "revision_conflict"
+/** An address leads to several entries until one channel is named. */
+export const SALES_CHANNEL_REQUIRED = "sales_channel_required"
 
 /*
  * A workflow turns an error it throws into a plain object with the same
@@ -20,6 +25,20 @@ export class InvalidContentError extends MedusaError {
       INVALID_CONTENT
     )
     this.errors = errors
+  }
+}
+
+/** The entry cannot go offline while it has placements. Lists them. */
+export class EntryInUseError extends MedusaError {
+  readonly placements: PlacementSummary[]
+
+  constructor(placements: PlacementSummary[]) {
+    super(
+      MedusaError.Types.NOT_ALLOWED,
+      "This is in use. Choose another entry in its place first.",
+      ENTRY_IN_USE
+    )
+    this.placements = placements
   }
 }
 

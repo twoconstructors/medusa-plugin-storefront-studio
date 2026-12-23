@@ -15,14 +15,6 @@ Rows are built in number order. What each delivers is described in the [product 
 
 <!-- One entry per planned row: "### D<n> — <title>", its one-line scope, what it needs, the records it will likely write or touch. -->
 
-### D2 — Sales channels and homepage
-
-Pages in all channels or chosen ones, slugs that may repeat between channels that no page shares, and a homepage per channel with a default, in the admin and Store APIs.
-
-- Track: Content core
-- Needs: D1
-- Records: channels and placements
-
 ### D3 — Languages
 
 Translations held in the draft and published with the page, a slug per language, field-by-field fallback, languages switched off per page, detection of edits made in Medusa's own screen, and the `extraLocales` and `defaultLocale` options.

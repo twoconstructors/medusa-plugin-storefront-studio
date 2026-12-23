@@ -1,8 +1,8 @@
 # medusa-plugin-storefront-studio
 
-Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history and a Store API to read them from a storefront.
+Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks, through its APIs only: there are no admin screens. Every page is in all sales channels, and only the original language is served.
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks, through its APIs only: there are no admin screens. Only the original language is served.
 
 ## Set up
 
@@ -18,7 +18,19 @@ It needs Medusa 2.25.1 or later.
 
 ## Read content in a storefront
 
-Both routes need the publishable API key, in the header `x-publishable-api-key`, as Medusa's other store routes do. They return published content only. A change to a draft is not visible until it is published.
+These routes need the publishable API key, in the header `x-publishable-api-key`, as Medusa's other store routes do. They return published content only. A change to a draft is not visible until it is published.
+
+### Sales channels
+
+A page is in all sales channels or in chosen ones, and a storefront gets only the pages of its publishable key's channels. Two pages can have the same address when they share no channel, so each storefront can have its own `/about-us`.
+
+A key with one channel needs nothing more. With several, add `?sales_channel_id=sc_01…` to a request to get the answer for one of them. Without it:
+
+- the list has the pages of all the key's channels, each once;
+- an address that leads to more than one page gets a `400` with `code: "sales_channel_required"`;
+- the homepage is the default one.
+
+A key without a sales channel gets a `400`, and so does a channel that is not one of the key's. No answer has a channel's id.
 
 ### `GET /store/content/entries/:type/:slug`
 
@@ -32,6 +44,7 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
     "title": "About us",
     "slug": "about-us",
     "published_at": "2026-12-22T10:00:00.000Z",
+    "is_homepage": false,
     "fields": {
       "seo_title": "",
       "seo_description": "",
@@ -70,6 +83,7 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
 
 - **`slug` is the page's whole address,** without the leading slash. Today it is one part, such as `about-us`, but a later version may allow `about/team`. Do not build a storefront route that takes only one part: in Next.js, use `[...slug]` and join the parts with `/`. Pass the slug through `encodeURIComponent` when you put it in the request's address.
 - **`published_at`** is when the version that is live was published, so it changes with every publish.
+- **`is_homepage`** is `true` for the page that `GET /store/content/home` returns to the same key and `sales_channel_id`. A homepage keeps an address of its own, so use this to send visitors from there to `/`.
 - **A link** is `{ "url": "…" }`, or `null` when there is none. The address starts with `https://`, `http://`, a single `/`, `mailto:` or `tel:`.
 - **Rich text** is a [Tiptap](https://tiptap.dev) JSON document, or `null` when it is empty. It has only paragraphs, headings of level 2 and 3, bulleted and numbered lists, line breaks, bold, italic and links.
 - **An empty text** is `""`.
@@ -77,11 +91,17 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
 - **A block that is limited to some languages** is left out, because only the original language is served.
 - **New keys can appear** in an entry, a block or a link. Ignore those you do not know, and skip a block whose `type` you have no component for.
 
-A type that does not exist, an address that does not exist and a page that is not published all give the same answer, `404`:
+A type that does not exist, an address that does not exist, a page that is not published and one that is in none of the request's channels all give the same answer, `404`:
 
 ```json
 { "type": "not_found", "message": "There is no published content at this address." }
 ```
+
+### `GET /store/content/home`
+
+The homepage, as `{ "entry": … }` in the form above. It is the sales channel's own homepage, or the default one when the channel has none. When there is neither, the answer is the same `404`.
+
+It is also `404` while the homepage is offline, even when that is the channel's own and there is a default. This is rare, because a homepage cannot be unpublished. It can happen when a publish of the page fails in a later step, such as one of your own workflow's, and another page has taken its old address in the meantime: the page cannot go back there and ends up offline. Publish it again, with a free address, or choose another homepage.
 
 ### `GET /store/content/entries/:type`
 
@@ -112,6 +132,9 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/entries/:id/versions` | Lists the published versions, with `offset` and `limit` |
 | `GET /admin/content/entries/:id/versions/:number` | Returns one version with its content |
 | `POST /admin/content/entries/:id/versions/:number/restore` | Copies a version into the draft |
+| `GET /admin/content/placements` | Lists the homepages, the default first, with `offset` and `limit` |
+| `POST /admin/content/placements` | Sets or replaces a homepage, at once |
+| `DELETE /admin/content/placements/:id` | Removes a channel's own homepage, so that the default takes over |
 
 A save sends everything, and what is left out becomes empty. Send a block's `id` back to keep the block, and leave the `id` out to add one. Rich text is sent as a JSON text:
 
@@ -120,6 +143,7 @@ A save sends everything, and what is left out becomes empty. Send a block's `id`
   "revision": 1,
   "title": "About us",
   "slug": "about-us",
+  "sales_channel_ids": ["sc_01…"],
   "fields": { "seo_title": "About" },
   "blocks": [
     { "type": "hero", "fields": { "heading": "Hello" } },
@@ -133,10 +157,30 @@ A save sends everything, and what is left out becomes empty. Send a block's `id`
 }
 ```
 
-Saving, publishing and restoring need the draft's current `revision`, which is in `entry.draft` of every answer with an entry. Two answers have details of their own:
+`sales_channel_ids` is the list of the page's sales channels, or `null` for all of them, which is also what leaving it out means. Like the rest of the draft, it changes for visitors on the next publish. An empty list, or a channel that does not exist, is a warning on a save and an error on a publish.
+
+Saving, publishing and restoring need the draft's current `revision`, which is in `entry.draft` of every answer with an entry. Some answers have details of their own:
 
 - **`409`, `code: "revision_conflict"`:** someone saved the draft in the meantime. `revision`, `saved_at` and `saved_by` say which revision is current, and who saved it and when. Nothing was changed.
-- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`.
+- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage.
+- **`400`, `code: "entry_in_use"`:** the page is a homepage, so it cannot be unpublished or deleted. `placements` says where.
+
+### Homepages
+
+A store can have a default homepage, and each sales channel its own instead:
+
+```json
+{ "role": "homepage", "sales_channel_id": null, "entry_id": "sfentry_01…" }
+```
+
+Post this to `/admin/content/placements`. `sales_channel_id` is the channel, or `null` for the default, and has to be sent. The answer is `{ placement }`, with the same keys and an `id`. The change is live at once, without a publish.
+
+- **The page must be live,** and in the channel. The default must be in all sales channels.
+- **The default can be replaced but not removed.** A channel's own can be both.
+- **Another page gets a new `id`.** Deleting with the `id` of a homepage that was replaced answers `404` and removes nothing. Posting the page that is already there keeps the `id`.
+- **A homepage stays available.** Before you unpublish it, delete it or take it out of the channel, choose another page or remove the channel's own.
+- **Each entry** in the admin API has `placements`, a list of `{ id, role, sales_channel_id }` that is empty for a page that is no homepage.
+- **A sales channel that is deleted in Medusa** loses its homepage. Its pages stay.
 
 ## React to changes
 
@@ -145,8 +189,9 @@ Saving, publishing and restoring need the draft's current `revision`, which is i
 | `storefront_studio.entry.published` | An entry was published, also when it was live already |
 | `storefront_studio.entry.unpublished` | A live entry was taken offline |
 | `storefront_studio.entry.deleted` | An entry was deleted |
+| `storefront_studio.placement.changed` | A homepage was set, replaced or removed |
 
-Each has `{ id, type, slug }`. A publish that changed the address adds `previous_slug`, so that a storefront can refresh both. The `slug` of a deleted entry is `null` when it was not live. `EntryEvents` has the names:
+The events of an entry have `{ id, type, slug }`. A publish that changed the address adds `previous_slug`, so that a storefront can refresh both. The `slug` of a deleted entry is `null` when it was not live. `EntryEvents` has the names:
 
 ```ts
 // src/subscribers/refresh-storefront.ts
@@ -175,9 +220,17 @@ export const config: SubscriberConfig = {
 }
 ```
 
+`storefront_studio.placement.changed`, which is `PlacementEvents.CHANGED`, has `{ role, sales_channel_id, entry_id, previous_entry_id }`. A `sales_channel_id` of `null` is the default homepage. `entry_id` is `null` when a channel's own homepage was removed, and `previous_entry_id` when there was none before. After it, fetch these again:
+
+- `/`;
+- the addresses of both pages, because their `is_homepage` can change;
+- the default homepage's own address, when `sales_channel_id` is not `null` and either id is. The channel then stops or starts using the default, so the `is_homepage` of that page changes there too. The event does not name the page: it is the first in `GET /admin/content/placements`, with a `sales_channel_id` of `null`, if there is a default.
+
+After a publish, fetch `/` again too when the page is a homepage.
+
 ## Check a page before it is published
 
-The publish workflow has a hook, `validate`. It gets the entry's `id` and `type` and the `content` that is about to go live: `title`, `slug`, `fields` and `blocks`, as a save sends them. Throw a `MedusaError` to stop the publish; nothing is changed then. Medusa allows one handler for each hook.
+The publish workflow has a hook, `validate`. It gets the entry's `id` and `type` and the `content` that is about to go live: `title`, `slug`, `sales_channel_ids`, `fields` and `blocks`, as a save sends them. Throw a `MedusaError` to stop the publish; nothing is changed then. Medusa allows one handler for each hook.
 
 ```ts
 // src/workflows/hooks/validate-entry.ts
@@ -194,4 +247,4 @@ storefrontStudioPublishEntryWorkflow.hooks.validate(async ({ type, content }) =>
 })
 ```
 
-The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow` and `storefrontStudioDeleteEntryWorkflow`. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
+The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow` and `storefrontStudioRemoveChannelPlacementsWorkflow`. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
