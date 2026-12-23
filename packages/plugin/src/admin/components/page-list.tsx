@@ -2,6 +2,7 @@ import { NoRecords, NoResults } from "@medusajs/dashboard/components"
 import { DocumentText, ExclamationCircle } from "@medusajs/icons"
 import {
   Button,
+  clx,
   Container,
   Heading,
   Skeleton,
@@ -9,7 +10,7 @@ import {
   Table,
   Text,
 } from "@medusajs/ui"
-import { useEffect } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useEntries, type ListedEntry } from "../lib/entries"
 import { useSalesChannels, type SalesChannel } from "../lib/sales-channels"
@@ -21,7 +22,20 @@ import {
   type ListFilter,
   type ListQuery,
 } from "../lib/use-list-query"
+import { asShown, usePageTitle } from "../lib/use-page-title"
+import { HomepageDialog } from "./homepage-dialog"
+import { HomepageMark } from "./homepage-mark"
 import { ListBar } from "./list-bar"
+import { actionsButtonId, PageActions, type PageDialog } from "./page-actions"
+import { DeleteDialog, UnpublishDialog } from "./page-dialogs"
+
+const dialogs = {
+  homepage: HomepageDialog,
+  unpublish: UnpublishDialog,
+  delete: DeleteDialog,
+}
+
+type OpenDialog = (entry: ListedEntry, dialog: PageDialog) => void
 
 /** In pixels, for what stands in for the table. */
 const EMPTY_HEIGHT = 240
@@ -44,13 +58,35 @@ export const PageList = () => {
   const isEmpty =
     entries.data?.count === 0 && !entries.isPlaceholderData && !list.isNarrowed
 
+  // Not in the row, which can leave the list while its dialog is open.
+  const [open, setOpen] = useState<{ entry: ListedEntry; dialog: PageDialog }>()
+  const Dialog = open && dialogs[open.dialog]
+  const heading = useRef<HTMLDivElement>(null)
+
   return (
     <Container className="p-0">
-      <div className="px-6 py-4">
+      <div ref={heading} tabIndex={-1} className="px-6 py-4 outline-hidden">
         <Heading>{t("storefrontStudio.pages.title")}</Heading>
       </div>
       {!isEmpty && <ListBar list={list} filters={filters} orders={orders} />}
-      <Pages list={list} entries={entries} channels={channels} />
+      <Pages
+        list={list}
+        entries={entries}
+        channels={channels}
+        onOpen={(entry, dialog) => setOpen({ entry, dialog })}
+      />
+      {Dialog && (
+        <Dialog
+          entry={open.entry}
+          onClose={() => setOpen(undefined)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            const row = document.getElementById(actionsButtonId(open.entry.id))
+            // The row is gone after a delete, and with some filters.
+            ;(row ?? heading.current)?.focus()
+          }}
+        />
+      )}
     </Container>
   )
 }
@@ -100,10 +136,12 @@ const Pages = ({
   list: { pageIndex, goToPage, isNarrowed, isReady },
   entries,
   channels,
+  onOpen,
 }: {
   list: ListQuery
   entries: ReturnType<typeof useEntries>
   channels: ReturnType<typeof useSalesChannels>
+  onOpen: OpenDialog
 }) => {
   const { t } = useTranslation()
   const errorText = useErrorText()
@@ -184,7 +222,11 @@ const Pages = ({
   }
   return (
     <div aria-busy={isFetching}>
-      <PageTable entries={data.entries} channels={channels.data} />
+      <PageTable
+        entries={data.entries}
+        channels={channels.data}
+        onOpen={onOpen}
+      />
       <Table.Pagination
         count={data.count}
         pageSize={PAGE_SIZE}
@@ -216,11 +258,14 @@ const statusColors = {
 const PageTable = ({
   entries,
   channels,
+  onOpen,
 }: {
   entries: ListedEntry[]
   channels: SalesChannel[] | undefined
+  onOpen: OpenDialog
 }) => {
   const { t } = useTranslation()
+  const pageTitle = usePageTitle()
   const editedAt = useEditedAt()
   // With one sales channel, there is nothing to tell apart.
   const hasChannels = channels === undefined || channels.length > 1
@@ -246,10 +291,17 @@ const PageTable = ({
           <Table.HeaderCell className="sfs-edited-column">
             {t("storefrontStudio.pages.columns.edited")}
           </Table.HeaderCell>
+          <Table.HeaderCell className="sfs-actions-column">
+            <span className="sr-only">
+              {t("storefrontStudio.pages.columns.actions")}
+            </span>
+          </Table.HeaderCell>
         </Table.Row>
       </Table.Header>
       <Table.Body>
-        {entries.map(({ id, status, draft }) => {
+        {entries.map((entry) => {
+          const { id, status, draft, placements } = entry
+          const title = pageTitle(draft.title)
           const address = draft.slug === "" ? "-" : `/${draft.slug}`
           const badge = (
             <StatusBadge color={statusColors[status]}>
@@ -258,16 +310,21 @@ const PageTable = ({
           )
           return (
             <Table.Row key={id}>
-              <Table.Cell className="sfs-cut" title={draft.title}>
-                {draft.title === "" ? (
-                  <span className="text-ui-fg-muted">
-                    {t("storefrontStudio.pages.untitled")}
+              <Table.Cell>
+                <div className="sfs-title">
+                  <span
+                    title={title}
+                    className={clx(
+                      "sfs-cut",
+                      asShown(draft.title) === ""
+                        ? "text-ui-fg-muted"
+                        : "text-ui-fg-base font-medium"
+                    )}
+                  >
+                    {title}
                   </span>
-                ) : (
-                  <span className="text-ui-fg-base font-medium">
-                    {draft.title}
-                  </span>
-                )}
+                  <HomepageMark placements={placements} channels={channels} />
+                </div>
                 <div className="sfs-narrow">{badge}</div>
               </Table.Cell>
               <Table.Cell className="sfs-wide sfs-cut" title={address}>
@@ -281,6 +338,12 @@ const PageTable = ({
                 <time dateTime={draft.saved_at}>
                   {editedAt(new Date(draft.saved_at))}
                 </time>
+              </Table.Cell>
+              <Table.Cell className="sfs-actions-column">
+                <PageActions
+                  entry={entry}
+                  onOpen={(dialog) => onOpen(entry, dialog)}
+                />
               </Table.Cell>
             </Table.Row>
           )

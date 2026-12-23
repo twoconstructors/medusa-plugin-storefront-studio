@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import { QUERY_KEY } from "./entries"
 import { sdk } from "./sdk"
 
 export type SalesChannel = { id: string; name: string }
@@ -6,7 +7,7 @@ export type SalesChannel = { id: string; name: string }
 /** All of the store's sales channels, by name. */
 export const useSalesChannels = () =>
   useQuery({
-    queryKey: ["storefront-studio", "sales-channels"],
+    queryKey: [QUERY_KEY, "sales-channels"],
     queryFn: async () => {
       const channels: SalesChannel[] = []
       for (;;) {

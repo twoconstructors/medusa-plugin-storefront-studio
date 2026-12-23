@@ -67,11 +67,12 @@ test("a page shows its draft, its status and when it was edited", async ({
     "Address",
     "Status",
     "Edited",
+    "Actions",
   ])
   for (const [index, cells] of [
-    ["About us", "/about-us", "Unpublished changes", today],
-    ["Contact", "/contact", "Published", today],
-    ["Untitled", "-", "Draft", today],
+    ["About us", "/about-us", "Unpublished changes", today, ""],
+    ["Contact", "/contact", "Published", today, ""],
+    ["Untitled", "-", "Draft", today, ""],
   ].entries()) {
     await expect(rows(page).nth(index).getByRole("cell")).toHaveText(cells, {
       useInnerText: true,
@@ -154,7 +155,7 @@ test("a sales channel added meanwhile is seen without a reload", async ({
 }) => {
   await post("/admin/content/entries", { type: "page", title: "About us" })
   await openAdmin(page, "/storefront/pages")
-  await expect(columns(page)).toHaveCount(4)
+  await expect(columns(page)).toHaveCount(5)
 
   await page.getByRole("link", { name: "Orders" }).click()
   await expect(page).toHaveURL(/\/app\/orders$/)
@@ -246,7 +247,7 @@ test("on a phone, the menu is a selector and a row is short", async ({
   // The status is below the title, so there are no columns to name.
   await expect(columns(page)).toHaveCount(0)
   await expect(rows(page).getByRole("cell")).toHaveText(
-    [/^A title[^\n]+\s+Draft$/],
+    [/^A title[^\n]+\s+Draft$/, ""],
     { useInnerText: true }
   )
   // Nothing is wider than the screen.

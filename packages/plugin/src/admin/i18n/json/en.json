@@ -14,7 +14,67 @@
         "address": "Address",
         "status": "Status",
         "channels": "Channels",
-        "edited": "Edited"
+        "edited": "Edited",
+        "actions": "Actions"
+      },
+      "actions": {
+        "label": "Actions for {{title}}",
+        "duplicate": "Duplicate",
+        "homepage": "Set as homepage",
+        "unpublish": "Unpublish",
+        "delete": "Delete"
+      },
+      "duplicate": {
+        "done": "{{title}} was created",
+        "error": "{{title}} could not be duplicated"
+      },
+      "unpublish": {
+        "notLive": "This page isn’t published.",
+        "title": "Unpublish {{title}}?",
+        "text": "Visitors will get “page not found” at {{address}}, in every language and sales channel.",
+        "stays": "The page, its translations and its history stay here, so you can publish it again.",
+        "done": "{{title}} was unpublished"
+      },
+      "delete": {
+        "title": "Delete {{title}}?",
+        "text": "The page is deleted with its translations and all earlier versions. It can’t be undone.",
+        "textLive": "Visitors will get “page not found”, and the page is deleted with its translations and all earlier versions. It can’t be undone.",
+        "confirm": "Type {{title}} to confirm",
+        "done": "{{title}} was deleted"
+      },
+      "homepage": {
+        "badge": "Homepage",
+        "default": "Default homepage",
+        "for": "Homepage for {{names}}",
+        "defaultAndFor": "Default homepage, and homepage for {{names}}",
+        "notLive": "Only a published page can be a homepage.",
+        "title": "Set {{title}} as homepage",
+        "atOnce": "This goes live as soon as you save",
+        "noPublish": "It doesn’t wait for a publish. Only published pages can be a homepage.",
+        "where": "Where",
+        "usedBy": "Used by every sales channel that doesn’t have its own. Now: {{title}}.",
+        "usedByNone": "Used by every sales channel that doesn’t have its own. There is none now.",
+        "isDefault": "This page is the default now. To change that, set another page as the default.",
+        "needsAll": "Only a page that is published in all sales channels can be the default.",
+        "onlySome": "Only some sales channels",
+        "onlySomeText": "These channels show this page and ignore the default.",
+        "staysDefault": "This page also stays the default.",
+        "channels": "Sales channels",
+        "notInChannel": "This page isn’t published in this sales channel.",
+        "shows": "Now shows {{title}}.",
+        "showsThis": "Now shows this page.",
+        "showsDefault": "Now shows {{title}} (default).",
+        "showsNone": "Has no homepage now.",
+        "staysAt": "It stays published at {{address}}.",
+        "willShowDefault": "Will show {{title}} (default).",
+        "willShowNone": "Will have no homepage.",
+        "offline": "{{title}} (offline)",
+        "loading": "Loading homepages",
+        "error": "The homepages could not be loaded.",
+        "save": "Set homepage",
+        "done": "The homepage was changed",
+        "changed": "Changed: {{names}}.",
+        "notChanged": "Not changed: {{name}}. {{reason}}"
       },
       "filters": {
         "channel": "Sales channel",
@@ -26,7 +86,13 @@
       },
       "error": "The pages could not be loaded"
     },
+    "dialog": {
+      "cancel": "Cancel"
+    },
     "errors": {
+      "codes": {
+        "entry_in_use": "This page is a homepage. Set another homepage first."
+      },
       "connection": "Check your connection and try again.",
       "unknown": "The server refused the request."
     },

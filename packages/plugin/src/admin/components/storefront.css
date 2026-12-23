@@ -73,7 +73,7 @@
 }
 
 .sfs-title-column {
-  width: 28%;
+  width: 26%;
 }
 
 .sfs-status-column {
@@ -83,6 +83,31 @@
 /* For a date with its year and its time. */
 .sfs-edited-column {
   width: 155px;
+}
+
+.sfs-table .sfs-actions-column {
+  width: 56px;
+  text-align: right;
+}
+
+.sfs-title {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.sfs-title > .sfs-cut {
+  min-width: 0;
+}
+
+/* It names sales channels, so it can need more than one line. */
+.sfs-homepage-badge {
+  height: auto;
+  min-height: 20px;
+}
+
+.sfs-homepage-badge > svg {
+  flex-shrink: 0;
 }
 
 .sfs-cut {
@@ -123,9 +148,21 @@
     padding-top: 6px;
   }
 
+  .sfs-title {
+    flex-wrap: wrap;
+  }
+
+  .sfs-title > .sfs-narrow {
+    padding-top: 0;
+  }
+
   .sfs-table td {
     padding-top: 12px;
     padding-bottom: 12px;
+  }
+
+  .sfs-table .sfs-actions-column {
+    padding-right: 12px;
   }
 
   /* With filters on, search and sorting go below them. */
@@ -141,6 +178,11 @@
 
   /* Large enough for a finger. */
   .sfs-selector button {
+    height: 44px;
+  }
+
+  .sfs-actions-column button {
+    width: 44px;
     height: 44px;
   }
 }

@@ -1,10 +1,9 @@
 import type { Page } from "@playwright/test"
-import { expect, openAdmin, PHONE, test } from "./test"
+import { expect, openAdmin, PHONE, test, titles } from "./test"
 
 const PATH = "/storefront/pages"
 const LIST = "**/admin/content/entries?*"
 
-const titles = (page: Page) => page.locator("tbody tr td:first-child > span")
 const addFilter = (page: Page) =>
   page.getByRole("button", { name: "Add filter" })
 const clearAll = (page: Page) => page.getByRole("button", { name: "Clear all" })

@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has a Storefront section that lists them; creating, editing and publishing works through the APIs only so far.
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them; creating, editing and publishing works through the APIs only so far.
 
 ## Set up
 
@@ -29,6 +29,20 @@ options: {
 
 - **`defaultLocale`** is the language that you write the original texts in. The Store API names the original with it in `alternates`, for your language switcher and `hreflang` tags.
 - **`extraLocales`** adds languages that Medusa's own list does not have, such as Latvian and Estonian. The plugin adds them when the server starts, and you then choose them like any other. A language that is in the list already keeps its name, and taking one out of the option does not remove it from Medusa.
+
+## The Storefront section
+
+Medusa's menu gets one item, **Storefront**. It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, sales channels and last edit. The channels are left out in a store that has only one. Titles, addresses and channels are those of the draft.
+
+- **Find pages** by searching their titles and addresses, by filtering on status, sales channel and dates, and by sorting. All of it is in the address, so you can bookmark a list.
+- **Duplicate** makes a new draft with the same content and a free address.
+- **Set as homepage** chooses where a published page is the homepage: by default, or only in some sales channels. The dialog says what each of them shows now. The change is live at once. Untick a channel to give it the default homepage back. A page can be the default only when it is published in all sales channels, and the default can only be replaced.
+- **Unpublish** takes a page offline and keeps its draft and history.
+- **Delete** removes a page for good, after you type its title.
+
+A homepage has a house beside its title that names its sales channels. It can be neither unpublished nor deleted until another page has taken its place; the menu says so.
+
+The texts are in English.
 
 ## Read content in a storefront
 

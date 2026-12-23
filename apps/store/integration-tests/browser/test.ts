@@ -58,6 +58,9 @@ export const test = base.extend<Fixtures>({
   ],
 })
 
+/** The titles in the Pages list, without what stands beside them. */
+export const titles = (page: Page) => page.locator("tbody .sfs-title > span")
+
 /** Signs in on Medusa's own screen, which then opens `path`. */
 export async function openAdmin(page: Page, path: string): Promise<void> {
   await page.goto(`/app${path}`)

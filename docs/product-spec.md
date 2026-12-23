@@ -367,8 +367,8 @@ Medusa’s left menu gets one item, Storefront. Opening it shows the plugin’s 
 | Your content | Content types added by the store’s developer; hidden if there are none |
 | Configuration | Site settings |
 
-- **Address:** `/app/storefront` goes to `/app/storefront/pages` (proposed), and the open item is highlighted. Every section has its own address.
-- **Phones:** the menu becomes a selector above the content.
+- **Address:** `/app/storefront` goes to `/app/storefront/pages`, and the open item is highlighted. Every section has its own address.
+- **Phones:** the menu becomes a selector above the content, there and wherever else there is no room for a menu, such as on a small laptop.
 - **Why not replace Medusa’s menu:** Medusa has no official way for a plugin to do it. A workaround passed its tests, but a Medusa update could break it.
 - **Releases:** the Blog and Your content groups appear with the second release.
 
@@ -382,7 +382,8 @@ The screens use Medusa’s own components, so the plugin looks like the rest of 
 | --- | --- |
 | Buttons, inputs, selects, tables, badges, messages | `@medusajs/ui` |
 | Search, filter and sort bar above lists | A small component of our own from `@medusajs/ui` parts. Medusa’s own bar is internal and cannot be imported, and the public `DataTable` places its filter button differently. |
-| Full-screen editor and action menus | `@medusajs/dashboard/components` |
+| Full-screen editor | `@medusajs/dashboard/components` |
+| Action menus | `DropdownMenu` from `@medusajs/ui`. Medusa’s own `ActionMenu` shows why an action is disabled only to a mouse, not on a phone. |
 | Icons | `@medusajs/icons` |
 | Drag and keyboard reordering | dnd-kit, which Medusa’s admin also uses |
 | Rich text editor | Tiptap, styled to match |
