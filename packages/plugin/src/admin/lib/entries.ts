@@ -16,15 +16,18 @@ export type ListedEntry = {
 
 type EntryList = { entries: ListedEntry[]; count: number }
 
-/** While another page of the list loads, `data` is the page before it. */
-export const useEntries = (query: {
-  type: string
-  offset: number
-  limit: number
-}) =>
+/**
+ * While another page or other filters load, `data` is the list before them. An
+ * answer belongs to its query, so a late one never replaces a newer list.
+ */
+export const useEntries = (
+  query: { type: string; offset: number; limit: number },
+  { enabled }: { enabled: boolean }
+) =>
   useQuery({
     queryKey: ["storefront-studio", "entries", query],
     queryFn: () =>
       sdk.client.fetch<EntryList>("/admin/content/entries", { query }),
     placeholderData: keepPreviousData,
+    enabled,
   })

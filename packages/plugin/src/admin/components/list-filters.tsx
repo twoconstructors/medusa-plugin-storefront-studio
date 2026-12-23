@@ -1,0 +1,426 @@
+import { CheckMini, EllipseMiniSolid, XMarkMini } from "@medusajs/icons"
+import { Button, clx, DatePicker, DropdownMenu, Popover, Text } from "@medusajs/ui"
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react"
+import { useTranslation } from "react-i18next"
+import {
+  datePresets,
+  readDayRange,
+  toDate,
+  toDay,
+  writeDayRange,
+  type DayRange,
+} from "../lib/date-filter"
+import { toLocale } from "../lib/use-edited-at"
+import type { ActiveFilter, ListFilter, ListQuery } from "../lib/use-list-query"
+
+/** The filters that are on, "Add filter" with the others, and "Clear all". */
+export const ListFilters = ({
+  list: { active, setFilter, clearFilters },
+  filters,
+}: {
+  list: ListQuery
+  filters: ListFilter[]
+}) => {
+  const { t } = useTranslation()
+  /** The key of the filter whose options are shown. */
+  const [open, setOpen] = useState<string>()
+
+  // A filter that was just added has no value yet.
+  const added = filters.find(
+    ({ key }) => key === open && !active.some(({ filter }) => filter.key === key)
+  )
+  const shown = added ? [...active, { filter: added, value: "" }] : active
+  const available = filters.filter(
+    (filter) =>
+      !shown.some((chip) => chip.filter.key === filter.key) &&
+      (filter.type !== "select" || filter.options)
+  )
+
+  // The keyboard's place, when what had the focus is gone.
+  const addButton = useRef<HTMLButtonElement>(null)
+  const needsFocus = useRef(false)
+  useEffect(() => {
+    if (needsFocus.current && addButton.current) {
+      needsFocus.current = false
+      addButton.current.focus()
+    }
+  })
+
+  return (
+    <div className="sfs-list-filters">
+      {shown.map((chip) => {
+        const { key } = chip.filter
+        return (
+          <FilterChip
+            key={key}
+            {...chip}
+            isOpen={open === key}
+            onOpenChange={(isOpen) =>
+              setOpen((current) =>
+                isOpen ? key : current === key ? undefined : current
+              )
+            }
+            onChange={(value) => setFilter(key, value)}
+            onRemove={() => {
+              needsFocus.current = true
+              setOpen(undefined)
+              setFilter(key, "")
+            }}
+            onCloseWithoutValue={() => {
+              if (document.activeElement === document.body) {
+                addButton.current?.focus()
+              }
+            }}
+          />
+        )
+      })}
+      {available.length > 0 && (
+        <AddFilter filters={available} buttonRef={addButton} onAdd={setOpen} />
+      )}
+      {active.length > 0 && (
+        <button
+          type="button"
+          className="txt-compact-small-plus rounded-md px-2 py-1 text-ui-fg-muted transition-fg hover:text-ui-fg-subtle focus-visible:shadow-borders-focus outline-hidden"
+          onClick={() => {
+            needsFocus.current = true
+            clearFilters()
+          }}
+        >
+          {t("storefrontStudio.list.clearAll")}
+        </button>
+      )}
+    </div>
+  )
+}
+
+const AddFilter = ({
+  filters,
+  buttonRef,
+  onAdd,
+}: {
+  filters: ListFilter[]
+  buttonRef: RefObject<HTMLButtonElement | null>
+  onAdd: (key: string) => void
+}) => {
+  const { t } = useTranslation()
+  const chosen = useRef<string>(undefined)
+
+  return (
+    <DropdownMenu>
+      <DropdownMenu.Trigger asChild>
+        <Button ref={buttonRef} size="small" variant="secondary">
+          {t("storefrontStudio.list.addFilter")}
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content
+        align="start"
+        // The options open after the menu is gone, so that it takes no focus.
+        onCloseAutoFocus={(event) => {
+          if (chosen.current) {
+            event.preventDefault()
+            onAdd(chosen.current)
+            chosen.current = undefined
+          }
+        }}
+      >
+        {filters.map(({ key, label }) => (
+          <DropdownMenu.Item
+            key={key}
+            onSelect={() => {
+              chosen.current = key
+            }}
+          >
+            {label}
+          </DropdownMenu.Item>
+        ))}
+      </DropdownMenu.Content>
+    </DropdownMenu>
+  )
+}
+
+const FilterChip = ({
+  filter,
+  value,
+  isOpen,
+  onOpenChange,
+  onChange,
+  onRemove,
+  onCloseWithoutValue,
+}: ActiveFilter & {
+  isOpen: boolean
+  onOpenChange: (isOpen: boolean) => void
+  onChange: (value: string) => void
+  onRemove: () => void
+  onCloseWithoutValue: () => void
+}) => {
+  const { t } = useTranslation()
+  const text = useValueText()({ filter, value })
+
+  return (
+    <Popover open={isOpen} onOpenChange={onOpenChange}>
+      <Popover.Anchor asChild>
+        <div
+          role="group"
+          aria-label={filter.label}
+          className="sfs-chip txt-compact-small-plus flex items-stretch overflow-hidden rounded-md bg-ui-bg-field text-ui-fg-subtle shadow-borders-base"
+        >
+          <span className="whitespace-nowrap px-2 py-1">{filter.label}</span>
+          {value !== "" && (
+            <>
+              {filter.type === "select" && (
+                <span className="border-l px-2 py-1 text-ui-fg-muted">
+                  {t("storefrontStudio.list.is")}
+                </span>
+              )}
+              <Popover.Trigger asChild>
+                <button
+                  type="button"
+                  title={text}
+                  className="sfs-cut border-l px-2 py-1 hover:bg-ui-bg-field-hover"
+                >
+                  {text}
+                </button>
+              </Popover.Trigger>
+              <button
+                type="button"
+                aria-label={t("storefrontStudio.list.removeFilter", {
+                  name: filter.label,
+                })}
+                className="flex items-center justify-center border-l p-1 text-ui-fg-muted hover:bg-ui-bg-field-hover"
+                onClick={onRemove}
+              >
+                <XMarkMini />
+              </button>
+            </>
+          )}
+        </div>
+      </Popover.Anchor>
+      <Popover.Content
+        aria-label={filter.label}
+        collisionPadding={8}
+        style={{ width: 300, maxHeight: 360, overflow: "auto" }}
+        onCloseAutoFocus={(event) => {
+          if (value === "") {
+            event.preventDefault()
+            onCloseWithoutValue()
+          }
+        }}
+      >
+        {filter.type === "select" ? (
+          <SelectOptions
+            options={filter.options ?? []}
+            value={value}
+            onChange={onChange}
+          />
+        ) : (
+          <DateOptions value={value} onChange={onChange} />
+        )}
+      </Popover.Content>
+    </Popover>
+  )
+}
+
+/** What a chip shows as its value. */
+const useValueText = () => {
+  const { t, i18n } = useTranslation()
+  const day = (day: string) =>
+    new Intl.DateTimeFormat(toLocale(i18n.language), {
+      dateStyle: "medium",
+    }).format(toDate(day))
+
+  return ({ filter, value }: ActiveFilter): string => {
+    if (filter.type === "select") {
+      const chosen = value.split(",")
+      return (filter.options ?? [])
+        .filter((option) => chosen.includes(option.value))
+        .map(({ label }) => label)
+        .join(", ")
+    }
+    const preset = datePresets.find((preset) => preset.value === value)
+    if (preset) {
+      return t(preset.label)
+    }
+    const { from, to } = readDayRange(value) ?? {}
+    if (from && to) {
+      return `${day(from)} - ${day(to)}`
+    }
+    if (from) {
+      return t("storefrontStudio.list.date.since", { day: day(from) })
+    }
+    return to ? t("storefrontStudio.list.date.until", { day: day(to) }) : ""
+  }
+}
+
+const SelectOptions = ({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: string; label: string }[]
+  value: string
+  onChange: (value: string) => void
+}) => {
+  const chosen = value.split(",").filter((one) => one !== "")
+  return (
+    <div onKeyDown={moveWithArrows}>
+      {options.map((option) => {
+        const isOn = chosen.includes(option.value)
+        return (
+          <Option
+            key={option.value}
+            isOn={isOn}
+            icon={<CheckMini />}
+            onClick={() =>
+              onChange(
+                (isOn
+                  ? chosen.filter((one) => one !== option.value)
+                  : [...chosen, option.value]
+                ).join(",")
+              )
+            }
+          >
+            {option.label}
+          </Option>
+        )
+      })}
+    </div>
+  )
+}
+
+const DateOptions = ({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (value: string) => void
+}) => {
+  const { t } = useTranslation()
+  const range = readDayRange(value)
+  const [isCustom, setIsCustom] = useState(range !== undefined)
+
+  return (
+    <>
+      <div onKeyDown={moveWithArrows}>
+        {datePresets.map((preset) => (
+          <Option
+            key={preset.value}
+            isOn={!isCustom && preset.value === value}
+            icon={<EllipseMiniSolid />}
+            onClick={() => {
+              setIsCustom(false)
+              onChange(preset.value)
+            }}
+          >
+            {t(preset.label)}
+          </Option>
+        ))}
+        <Option
+          isOn={isCustom}
+          icon={<EllipseMiniSolid />}
+          onClick={() => setIsCustom(true)}
+        >
+          {t("storefrontStudio.list.date.custom")}
+        </Option>
+      </div>
+      {isCustom && (
+        <div className="flex flex-col gap-y-2 border-t px-2 pb-3 pt-2">
+          <DayInput
+            label={t("storefrontStudio.list.date.from")}
+            end="from"
+            range={range}
+            onChange={onChange}
+          />
+          <DayInput
+            label={t("storefrontStudio.list.date.to")}
+            end="to"
+            range={range}
+            onChange={onChange}
+          />
+        </div>
+      )}
+    </>
+  )
+}
+
+const DayInput = ({
+  label,
+  end,
+  range = {},
+  onChange,
+}: {
+  label: string
+  end: keyof DayRange
+  range?: DayRange
+  onChange: (value: string) => void
+}) => {
+  const day = range[end]
+  return (
+    <div className="flex flex-col gap-y-1">
+      <Text size="xsmall" leading="compact" weight="plus">
+        {label}
+      </Text>
+      <DatePicker
+        aria-label={label}
+        value={day ? toDate(day) : null}
+        minValue={end === "to" && range.from ? toDate(range.from) : undefined}
+        maxValue={end === "from" && range.to ? toDate(range.to) : undefined}
+        onChange={(date) => {
+          // While a year is typed, it is the year 2, then 20, then 202.
+          if (!date || date.getFullYear() >= 1000) {
+            onChange(
+              writeDayRange({ ...range, [end]: date ? toDay(date) : undefined })
+            )
+          }
+        }}
+      />
+    </div>
+  )
+}
+
+const Option = ({
+  isOn,
+  icon,
+  onClick,
+  children,
+}: {
+  isOn: boolean
+  icon: ReactNode
+  onClick: () => void
+  children: ReactNode
+}) => (
+  <button
+    type="button"
+    aria-pressed={isOn}
+    className="txt-compact-small relative flex w-full cursor-pointer select-none items-center rounded-md bg-ui-bg-base px-2 py-1.5 text-ui-fg-base outline-hidden transition-colors hover:bg-ui-bg-base-hover focus-visible:bg-ui-bg-base-pressed"
+    style={{ gap: 8, textAlign: "left" }}
+    onClick={onClick}
+  >
+    <span
+      className={clx("flex h-5 w-5 shrink-0 items-center justify-center", {
+        invisible: !isOn,
+      })}
+    >
+      {icon}
+    </span>
+    <span className="sfs-cut">{children}</span>
+  </button>
+)
+
+/** Up and down go from option to option, beside Tab. */
+const moveWithArrows = (event: KeyboardEvent<HTMLElement>) => {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+  if (!step) {
+    return
+  }
+  event.preventDefault()
+  const options = [...event.currentTarget.querySelectorAll("button")]
+  const next = options.findIndex((one) => one === document.activeElement) + step
+  options[(next + options.length) % options.length].focus()
+}

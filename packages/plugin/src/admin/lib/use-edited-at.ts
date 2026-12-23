@@ -24,7 +24,7 @@ export const useEditedAt = () => {
  * Medusa writes some languages as `ptBR`, which `Intl` refuses. Its English has
  * no country; ours has the day before the month and 24 hours.
  */
-const toLocale = (language: string) =>
+export const toLocale = (language: string) =>
   language === "en"
     ? "en-GB"
     : language.replace(/^([a-z]{2})([A-Z]{2})$/, "$1-$2")

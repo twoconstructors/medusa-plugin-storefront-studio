@@ -11,6 +11,8 @@ export const PHONE = { width: 390, height: 844 }
 type Fixtures = {
   /** Sends a body to an admin route, and gives back the answer. */
   post: (path: string, body: object) => Promise<any>
+  /** Runs a query in the store's database, and gives back its rows. */
+  sql: (query: string, values?: unknown[]) => Promise<any[]>
   /** Every test starts with no content and with one sales channel. */
   emptyStore: void
 }
@@ -31,22 +33,25 @@ export const test = base.extend<Fixtures>({
       return await answer.json()
     })
   },
+  sql: async ({}, use) => {
+    const client = new Client({
+      connectionString: process.env.BROWSER_TEST_DATABASE_URL,
+    })
+    await client.connect()
+    await use(async (query, values) => (await client.query(query, values)).rows)
+    await client.end()
+  },
   emptyStore: [
-    async ({}, use) => {
-      const client = new Client({
-        connectionString: process.env.BROWSER_TEST_DATABASE_URL,
-      })
-      await client.connect()
-      const { rows } = await client.query(
+    async ({ sql }, use) => {
+      const [{ tables }] = await sql(
         `select string_agg(format('%I', tablename), ', ') as tables
          from pg_tables
          where schemaname = 'public' and tablename like 'storefront\\_studio\\_%'`
       )
-      await client.query(`truncate ${rows[0].tables}`)
-      await client.query(
+      await sql(`truncate ${tables}`)
+      await sql(
         "delete from sales_channel where name <> 'Default Sales Channel'"
       )
-      await client.end()
       await use()
     },
     { auto: true },
@@ -59,4 +64,9 @@ export async function openAdmin(page: Page, path: string): Promise<void> {
   await page.getByPlaceholder("Email").fill(ADMIN.email)
   await page.getByPlaceholder("Password").fill(ADMIN.password)
   await page.getByRole("button", { name: "Continue with Email" }).click()
+  if (path.includes("?")) {
+    // Medusa's login forgets the query.
+    await expect(page).toHaveURL(`/app${path.replace(/\?.*/, "")}`)
+    await page.goto(`/app${path}`)
+  }
 }

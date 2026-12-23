@@ -51,6 +51,8 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Routes:** give each section a folder of its own, such as `routes/storefront/pages`. The splat folder `[[*]]` is not a legal name on Windows.
 - **Drawers and focus:** a `Drawer` or `FocusModal` opened from code, without its own `Trigger`, drops the keyboard focus on closing. Remember `document.activeElement` when it opens and focus it in `onCloseAutoFocus`, after `preventDefault()`.
 - **Typing a name to confirm:** `usePrompt` has this built in, as `verificationText`.
+- **`DatePicker`** calls `onChange` while a year is typed, with the years 2, 20 and 202 first. Once it has a date, it does not follow another one in `value`, only `null`.
+- **Medusa's login** goes back to the address that was opened, but without its query. A link to a filtered list shows the whole list to someone who has to sign in first.
 - **Rich text undo:** turn off Tiptap's own history, and catch Ctrl/Cmd+Z in the capture phase, so that the whole page has one undo list. An undo that returns to the saved state must also set the status back to "Saved".
 - **Preview token renewal** must retry after a failed request, or a short loss of connection leaves the preview expired for good.
 - **Left menu:** Medusa has no official way to replace it, so we don't. The plugin's menu sits inside the page (see [Navigation in the admin](product-spec.md#navigation-in-the-admin)).

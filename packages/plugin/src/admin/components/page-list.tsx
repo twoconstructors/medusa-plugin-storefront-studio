@@ -1,4 +1,4 @@
-import { NoRecords } from "@medusajs/dashboard/components"
+import { NoRecords, NoResults } from "@medusajs/dashboard/components"
 import { DocumentText, ExclamationCircle } from "@medusajs/icons"
 import {
   Button,
@@ -15,33 +15,97 @@ import { useEntries, type ListedEntry } from "../lib/entries"
 import { useSalesChannels, type SalesChannel } from "../lib/sales-channels"
 import { useEditedAt } from "../lib/use-edited-at"
 import { useErrorText } from "../lib/use-error-text"
-import { PAGE_SIZE, useListPage } from "../lib/use-list-page"
+import {
+  PAGE_SIZE,
+  useListQuery,
+  type ListFilter,
+  type ListQuery,
+} from "../lib/use-list-query"
+import { ListBar } from "./list-bar"
 
 /** In pixels, for what stands in for the table. */
 const EMPTY_HEIGHT = 240
 
 export const PageList = () => {
   const { t } = useTranslation()
+  const channels = useSalesChannels()
+  const filters = usePageFilters(channels)
+  const orders = [
+    { key: "title", label: t("storefrontStudio.pages.columns.title") },
+    { key: "created_at", label: t("storefrontStudio.pages.filters.created") },
+    { key: "updated_at", label: t("storefrontStudio.pages.columns.edited") },
+  ]
+  const list = useListQuery({ filters, orders, defaultOrder: "-updated_at" })
+  const entries = useEntries(
+    { type: "page", ...list.request },
+    { enabled: list.isReady }
+  )
+  // Then there is nothing to search or sort.
+  const isEmpty =
+    entries.data?.count === 0 && !entries.isPlaceholderData && !list.isNarrowed
+
   return (
     <Container className="p-0">
       <div className="px-6 py-4">
         <Heading>{t("storefrontStudio.pages.title")}</Heading>
       </div>
-      <Pages />
+      {!isEmpty && <ListBar list={list} filters={filters} orders={orders} />}
+      <Pages list={list} entries={entries} channels={channels} />
     </Container>
   )
 }
 
-const Pages = () => {
+const usePageFilters = (
+  channels: ReturnType<typeof useSalesChannels>
+): ListFilter[] => {
   const { t } = useTranslation()
-  const { pageIndex, goToPage } = useListPage()
-  const { data, error, isFetching, isPlaceholderData, refetch } = useEntries({
-    type: "page",
-    offset: pageIndex * PAGE_SIZE,
-    limit: PAGE_SIZE,
-  })
+  const filters: ListFilter[] = [
+    {
+      key: "status",
+      label: t("storefrontStudio.pages.columns.status"),
+      type: "select",
+      options: Object.keys(statusColors).map((status) => ({
+        value: status,
+        label: t(`storefrontStudio.status.${status}`),
+      })),
+    },
+    {
+      key: "created_at",
+      label: t("storefrontStudio.pages.filters.created"),
+      type: "date",
+    },
+    {
+      key: "updated_at",
+      label: t("storefrontStudio.pages.columns.edited"),
+      type: "date",
+    },
+  ]
+  // With one sales channel, there is nothing to choose from.
+  if (channels.isPending || (channels.data && channels.data.length > 1)) {
+    filters.splice(1, 0, {
+      key: "sales_channel_id",
+      label: t("storefrontStudio.pages.filters.channel"),
+      type: "select",
+      options: channels.data?.map(({ id, name }) => ({
+        value: id,
+        label: name,
+      })),
+    })
+  }
+  return filters
+}
+
+const Pages = ({
+  list: { pageIndex, goToPage, isNarrowed },
+  entries: { data, error, isFetching, isPlaceholderData, refetch },
+  channels,
+}: {
+  list: ListQuery
+  entries: ReturnType<typeof useEntries>
+  channels: ReturnType<typeof useSalesChannels>
+}) => {
+  const { t } = useTranslation()
   const errorText = useErrorText()
-  const channels = useSalesChannels()
 
   // Such as in an old link.
   const lastPage = data ? Math.max(Math.ceil(data.count / PAGE_SIZE) - 1, 0) : 0
@@ -80,7 +144,19 @@ const Pages = () => {
       </div>
     )
   }
-  if (!data || isPastEnd || channels.isPending) {
+  if (data?.count === 0 && isNarrowed) {
+    return (
+      <div role="status" className="border-t">
+        <NoResults
+          title={t("storefrontStudio.list.noResults.title")}
+          message={t("storefrontStudio.list.noResults.text")}
+        />
+      </div>
+    )
+  }
+  // An empty list from before says nothing about the one without filters.
+  const isUnknown = data?.count === 0 && isPlaceholderData
+  if (!data || isUnknown || isPastEnd || channels.isPending) {
     return <Loading />
   }
   if (data.count === 0) {

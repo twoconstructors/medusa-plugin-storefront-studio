@@ -16,6 +16,10 @@
         "channels": "Channels",
         "edited": "Edited"
       },
+      "filters": {
+        "channel": "Sales channel",
+        "created": "Created"
+      },
       "empty": {
         "title": "No pages yet",
         "text": "The pages of your storefront will be listed here."
@@ -43,6 +47,32 @@
       "today": "Today, {{time}}"
     },
     "list": {
+      "search": "Search",
+      "addFilter": "Add filter",
+      "removeFilter": "Remove filter {{name}}",
+      "clearAll": "Clear all",
+      "is": "is",
+      "date": {
+        "today": "Today",
+        "last7Days": "Last 7 days",
+        "last30Days": "Last 30 days",
+        "last90Days": "Last 90 days",
+        "last12Months": "Last 12 months",
+        "custom": "Custom",
+        "from": "From",
+        "to": "To",
+        "since": "From {{day}}",
+        "until": "Until {{day}}"
+      },
+      "sort": "Sort",
+      "ascending": "Ascending",
+      "ascendingHint": "1 - 30",
+      "descending": "Descending",
+      "descendingHint": "30 - 1",
+      "noResults": {
+        "title": "No results",
+        "text": "Try another search or other filters."
+      },
       "tryAgain": "Try again",
       "of": "of",
       "results": "results",
