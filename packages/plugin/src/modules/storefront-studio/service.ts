@@ -923,6 +923,14 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<EntryWith<Draft>> {
+    return await this.retrieveEntry_(id, inOneSnapshot(sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async retrieveEntry_(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<EntryWith<Draft>> {
     const entry = await findEntry(this, id, sharedContext)
     if (!entry) {
       throw notFound(id)

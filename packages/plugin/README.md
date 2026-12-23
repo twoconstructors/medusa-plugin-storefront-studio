@@ -210,7 +210,7 @@ Saving, publishing and restoring need the draft's current `revision`, which is i
 | `sales_channel_id` | Entries whose draft is in this channel, also those in all channels |
 | `created_at`, `updated_at` | Entries created, or last saved, in a period: `updated_at[$gte]=2026-12-01&updated_at[$lt]=2027-01-01` |
 
-- **Several values:** `id`, `status` and `sales_channel_id` also take a list, as `status[]=draft&status[]=changed`, which finds the entries with any of them.
+- **Several values:** `id`, `status` and `sales_channel_id` also take a list, as `status[]=draft&status[]=changed`, which finds the entries with any of them. More than 100 different values get a `400`.
 - **Dates** take `$gte`, `$gt`, `$lte` and `$lt`, and are written as `2026-12-24`, which is its start in UTC, or with a time and a time zone, as `2026-12-24T10:00:00Z`. Encode the `+` of a time zone as `%2B`.
 - **`order`** is `title`, `created_at` or `updated_at`, with a `-` before it for descending. The last saved comes first when you leave it out.
 - **Pages:** `limit` is 20 unless you give another, and at most 100. `count` is the number of entries on all pages.

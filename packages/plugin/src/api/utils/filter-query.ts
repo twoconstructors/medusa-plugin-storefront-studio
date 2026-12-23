@@ -5,9 +5,13 @@ export const searchText = z
   .string()
   .refine((text) => !text.includes("\0"), "This text cannot be searched for.")
 
+/** Each value makes the query more work. The same as the largest `limit`. */
+const MAX_VALUES = 100
+
 /**
- * A filter with one value or a list of them, which gives a list. For a union of
- * the two, Medusa would answer that a wrong value should have been a list.
+ * A filter with one value or a list of them, which gives a list with each value
+ * once. For a union of the two, Medusa would answer that a wrong value should
+ * have been a list.
  */
 export const oneOrSeveral = <Value>(
   value: z.ZodType<Value>,
@@ -21,7 +25,15 @@ export const oneOrSeveral = <Value>(
         context.addIssue({ code: "custom", message })
         return z.NEVER
       }
-      return data
+      const values = [...new Set(data)]
+      if (values.length > MAX_VALUES) {
+        context.addIssue({
+          code: "custom",
+          message: `A filter takes at most ${MAX_VALUES} values.`,
+        })
+        return z.NEVER
+      }
+      return values
     })
 
 /** A date without a time is its start in UTC. PostgreSQL has no year 0. */

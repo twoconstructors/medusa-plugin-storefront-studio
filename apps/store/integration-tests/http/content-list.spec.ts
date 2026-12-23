@@ -111,6 +111,52 @@ medusaIntegrationTestRunner({
         expect(data.entries[1]).toEqual({ ...rest, draft: summary })
       })
 
+      it("is never half old and half new", async () => {
+        const { id } = await createLive("Old", "old")
+        await post(`/${id}`, { revision: 1, title: "New", slug: "new" })
+        // Lets the request read the entry, and then makes it wait for the draft.
+        const publisher = await dbConnection.transaction()
+        await publisher.raw(
+          "lock table storefront_studio_entry_version in access exclusive mode"
+        )
+        const request = api.get(`${URL}/${id}`, admin)
+        let waiting = 0
+        for (let tries = 0; waiting < 1 && tries < 100; tries++) {
+          await new Promise((resolve) => setTimeout(resolve, 50))
+          const { rows } = await dbConnection.raw(
+            `select count(*)::int as count from pg_stat_activity
+             where datname = current_database() and wait_event_type = 'Lock'`
+          )
+          waiting = rows[0].count
+        }
+        // What a publish of the draft writes.
+        await publisher.raw(
+          "update storefront_studio_entry set title = 'New', slug = 'new' where id = ?",
+          [id]
+        )
+        await publisher.raw(
+          `insert into storefront_studio_entry_version
+             (id, entry_id, number, status, revision, title, slug, content)
+           select 'sfver_new', entry_id, 2, 'published', revision, title, slug, content
+           from storefront_studio_entry_version
+           where entry_id = ? and status = 'draft'`,
+          [id]
+        )
+        await publisher.commit()
+
+        const { data } = await request
+
+        expect(waiting).toBe(1)
+        expect(data.entry).toMatchObject({
+          status: "changed",
+          live: { title: "Old", slug: "old" },
+        })
+        expect((await api.get(`${URL}/${id}`, admin)).data.entry).toMatchObject({
+          status: "published",
+          live: { title: "New", slug: "new" },
+        })
+      })
+
       it("is offline again without its live title and address", async () => {
         const { id } = await createLive("About", "about")
         await post(`/${id}/unpublish`, {})
@@ -134,6 +180,21 @@ medusaIntegrationTestRunner({
         // More than a query string's array has by default.
         const many = Array.from({ length: 30 }, (_, index) => `nope_${index}`)
         expect(await titles({ id: [...many, a.id] })).toEqual([1, ["A"]])
+      })
+
+      it("take at most 100 values, each counted once", async () => {
+        const { id } = await create("A")
+        const ids = Array.from({ length: 99 }, (_, index) => `nope_${index}`)
+
+        expect(await titles({ id: [...ids, id, id, id] })).toEqual([1, ["A"]])
+        expect(
+          await titles({ status: Array.from({ length: 150 }, () => "draft") })
+        ).toEqual([1, ["A"]])
+        for (const name of ["id", "sales_channel_id"]) {
+          const { status, data } = await list({ [name]: [...ids, id, "more"] })
+          expect(status).toBe(400)
+          expect(data.message).toContain("at most 100 values")
+        }
       })
 
       it("find entries by status, also after another publish", async () => {
@@ -275,6 +336,9 @@ medusaIntegrationTestRunner({
         expect(
           await titles({ updated_at: { $lt: "2026-03-02T10:00:00Z" } })
         ).toEqual([1, ["Third"]])
+        expect(
+          await titles({ updated_at: { $gte: "2026-03-02T10:00:00Z" }, q: "ir" })
+        ).toEqual([1, ["First"]])
         expect(
           await titles({
             created_at: { $gt: "2026-01-01T10:00:00Z" },
