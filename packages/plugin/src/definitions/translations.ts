@@ -37,7 +37,8 @@ export type Translations<Translation> = Record<string, Translation>
 /** In one `translations` object. Medusa's own list has about 50 languages. */
 const MAX_LOCALES = 200
 
-const titleField = field.text()
+/** Every type has a title, so no definition has a field for it. */
+export const titleField = field.text()
 
 export function checkEntryTranslations(
   type: Definition,

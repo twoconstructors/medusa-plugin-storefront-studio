@@ -1,8 +1,8 @@
 # medusa-plugin-storefront-studio
 
-Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, sales channels with a homepage each, and a Store API to read it all from a storefront.
+Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks, through its APIs only: there are no admin screens. A draft can have translations, but only the original language is served.
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks, through its APIs only: there are no admin screens.
 
 ## Set up
 
@@ -27,7 +27,7 @@ options: {
 }
 ```
 
-- **`defaultLocale`** is the language that you write the original texts in.
+- **`defaultLocale`** is the language that you write the original texts in. The Store API names the original with it in `alternates`, for your language switcher and `hreflang` tags.
 - **`extraLocales`** adds languages that Medusa's own list does not have, such as Latvian and Estonian. The plugin adds them when the server starts, and you then choose them like any other. A language that is in the list already keeps its name, and taking one out of the option does not remove it from Medusa.
 
 ## Read content in a storefront
@@ -46,17 +46,33 @@ A key with one channel needs nothing more. With several, add `?sales_channel_id=
 
 A key without a sales channel gets a `400`, and so does a channel that is not one of the key's. No answer has a channel's id.
 
+### The language of an answer
+
+Name the language as for Medusa's products: with `?locale=de-DE`, or with the header `x-medusa-locale`. The parameter comes first. Without either, the answer is in the original language.
+
+- **What is not translated is in the original,** text by text. So a page is there in every language of your store, also in one that you add later, unless an editor switched the language off for it.
+- **A page has one address in each language:** its own there, or else the original's. Only that one works. When the German address is `ueber-uns`, then `about-us` gives a `404` with `?locale=de-DE`, and `ueber-uns` gives a `404` without it. Use `alternates` to link from one language to another.
+- **A page that is off in the language** gives a `404`, and is neither in the list nor in its `count`. Only `GET /store/content/home` never disappears: it returns the homepage in the original then, with `locale: null`.
+- **A language that the store does not have** gives the original, with `locale: null`, and so does the one in `defaultLocale`. The store's languages are read for each request, so a language that you remove in Medusa is gone at once. Its translations stay, and are back when you add it again.
+
+Adding or removing a language of the store sends no event of this plugin, so refresh your storefront's pages yourself after it.
+
 ### `GET /store/content/entries/:type/:slug`
 
-One entry with its blocks, in the order of the page. The only type so far is `page`.
+One entry with its blocks, in the order of the page. The only type so far is `page`. With `/page/ueber-uns?locale=de-DE`:
 
 ```json
 {
   "entry": {
     "id": "sfentry_01…",
     "type": "page",
-    "title": "About us",
-    "slug": "about-us",
+    "locale": "de-DE",
+    "title": "Über uns",
+    "slug": "ueber-uns",
+    "alternates": [
+      { "locale": "en-US", "slug": "about-us" },
+      { "locale": "de-DE", "slug": "ueber-uns" }
+    ],
     "published_at": "2026-12-22T10:00:00.000Z",
     "is_homepage": false,
     "fields": {
@@ -69,10 +85,10 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
         "id": "sfhero_01…",
         "type": "hero",
         "fields": {
-          "heading": "Hello",
+          "heading": "Hallo",
           "text": "",
-          "button_label": "Contact",
-          "button_link": { "url": "/contact" }
+          "button_label": "Kontakt",
+          "button_link": { "url": "/kontakt" }
         }
       },
       {
@@ -84,7 +100,7 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
             "content": [
               {
                 "type": "paragraph",
-                "content": [{ "type": "text", "text": "Since 1990." }]
+                "content": [{ "type": "text", "text": "Seit 1990." }]
               }
             ]
           }
@@ -95,17 +111,19 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
 }
 ```
 
-- **`slug` is the page's whole address,** without the leading slash. Today it is one part, such as `about-us`, but a later version may allow `about/team`. Do not build a storefront route that takes only one part: in Next.js, use `[...slug]` and join the parts with `/`. Pass the slug through `encodeURIComponent` when you put it in the request's address.
+- **`locale`** is the language of the answer, or `null` for the original. It is the language that you asked for also when some texts, or all of them, are not translated.
+- **`alternates`** has the page's address in every language that it is live in, for a language switcher and `hreflang` tags. The original comes first. Its `locale` is your `defaultLocale`, or `null` when you did not set that option.
+- **`slug` is the page's whole address** in the language of the answer, without the leading slash. Today it is one part, such as `about-us`, but a later version may allow `about/team`. Do not build a storefront route that takes only one part: in Next.js, use `[...slug]` and join the parts with `/`. Pass the slug through `encodeURIComponent` when you put it in the request's address.
 - **`published_at`** is when the version that is live was published, so it changes with every publish.
 - **`is_homepage`** is `true` for the page that `GET /store/content/home` returns to the same key and `sales_channel_id`. A homepage keeps an address of its own, so use this to send visitors from there to `/`.
 - **A link** is `{ "url": "…" }`, or `null` when there is none. The address starts with `https://`, `http://`, a single `/`, `mailto:` or `tel:`.
 - **Rich text** is a [Tiptap](https://tiptap.dev) JSON document, or `null` when it is empty. It has only paragraphs, headings of level 2 and 3, bulleted and numbered lists, line breaks, bold, italic and links.
 - **An empty text** is `""`.
 - **Images** are left out until the media library is there.
-- **A block that is limited to languages without the original** is left out, because only the original is served.
+- **A block that is limited to other languages** is left out.
 - **New keys can appear** in an entry, a block or a link. Ignore those you do not know, and skip a block whose `type` you have no component for.
 
-A type that does not exist, an address that does not exist, a page that is not published and one that is in none of the request's channels all give the same answer, `404`:
+A type that does not exist, an address that does not exist in the language, a page that is not published, one that is off in the language and one that is in none of the request's channels all give the same answer, `404`:
 
 ```json
 { "type": "not_found", "message": "There is no published content at this address." }
@@ -113,7 +131,7 @@ A type that does not exist, an address that does not exist, a page that is not p
 
 ### `GET /store/content/home`
 
-The homepage, as `{ "entry": … }` in the form above. It is the sales channel's own homepage, or the default one when the channel has none. When there is neither, the answer is the same `404`.
+The homepage, as `{ "entry": … }` in the form above. It is the sales channel's own homepage, or the default one when the channel has none. When there is neither, the answer is the same `404`. A homepage that is off in the language is returned in the original, with `locale: null`.
 
 It is also `404` while the homepage is offline, even when that is the channel's own and there is a default. This is rare, because a homepage cannot be unpublished. It can happen when a publish of the page fails in a later step, such as one of your own workflow's, and another page has taken its old address in the meantime: the page cannot go back there and ends up offline. Publish it again, with a free address, or choose another homepage.
 
@@ -127,7 +145,7 @@ The published entries of a type, for sitemaps and static builds. They have the f
 
 `limit` is 20 unless you give another, and at most 100. Use `offset` to get the next page. `count` is the number of entries on all pages. A publish, an unpublish or a delete between two requests moves the entries, so one can appear twice or be missed. An unknown type gives the same `404`.
 
-The list includes pages that are hidden from search engines. Leave those with `fields.hide_from_search` out of a sitemap.
+The list includes pages that are hidden from search engines. Leave those with `fields.hide_from_search` out of a sitemap. Without a `locale`, it has every page, with its address in each language in `alternates`, so a sitemap needs no requests for the other languages. With a `locale`, it has the pages that are on in that language.
 
 ## Manage content
 
@@ -209,13 +227,13 @@ A draft has its translations beside the originals, by language code:
 }
 ```
 
-They are saved, published, restored and duplicated with the rest of the draft. A publish also writes them to Medusa's own translations, and an unpublish or a delete removes them there. **They are not served yet:** visitors get the original only.
+They are saved, published, restored and duplicated with the rest of the draft. A publish also writes them to Medusa's own translations, where the Store API reads them, and an unpublish or a delete removes them there.
 
 - **`original`** is the text that the translation was made from. When it differs from the page's current text, the translation is out of date. Leave it out, and the server fills in the current text. To keep a translation as it is after the original has changed, send it without its `original`.
 - **Everything is optional.** A text without a translation is in the original language, and an empty `value` is the same as none, so it is not stored.
 - **Texts, rich text, images and links** can be translated. Other fields are the same in every language, and a translation of one is refused with the code `not_translatable`.
 - **`slug`** is the page's address in the language. An empty one means the original's. Two pages that share a sales channel cannot have the same address in a language: a save warns with `slug_in_use`, and a publish is refused. The path is `translations.de-DE.slug`, also when the German address is the original's and another page has it in German; give the page a German address of its own then. A language that is off, or that you removed from the store, keeps its addresses.
-- **`is_enabled`** is `false` for a language that the page is not ready for. A language is on when you leave it out.
+- **`is_enabled`** is `false` for a language that the page is not ready for: it gives a `404` there. A language is on when you leave it out.
 - **A block's `locales`** is the list of languages that it is shown in, with `"original"` for the original, or `null` for all of them.
 - **The languages are Medusa's.** For one that the store does not have, a save answers with the warning `unknown_locale`, and for your `defaultLocale` with `original_locale`. What you sent is kept.
 - **Language codes** have one to three parts, such as `lv`, `de-DE` or `zh-Hans-CN`. Anything else is refused with `invalid_locale`, also in a block's `locales`, and one language twice in `translations` with `duplicate_locale`. More than 200 languages in one `translations` are refused with `too_many_locales`.
@@ -223,7 +241,7 @@ They are saved, published, restored and duplicated with the rest of the draft. A
 
 #### Texts edited in Medusa
 
-The texts of published pages are also in Medusa under Settings → Translations. A text that someone changes there is live at once, without the plugin's checks, and is not in the page's draft. Every answer with one entry lists such texts in `medusa_edits`; a list of entries does not:
+The texts of published pages are also in Medusa under Settings → Translations. A text that someone changes there is live at once, without the plugin's checks, and is not in the page's draft. When it is not valid, such as broken rich text or an unsafe link, visitors get the original. Every answer with one entry lists such texts in `medusa_edits`; a list of entries does not:
 
 ```json
 {
@@ -244,7 +262,7 @@ An empty text is one that is missing. `medusa_edits` is `null` when Medusa's tex
 - **Keep the draft's:** save the text from `medusa` as `replaces`, beside the `value`: `{ "value": "Über uns", "replaces": "Wir über uns" }`. An empty `value` removes the text. When the text changes in Medusa again after that, the publish is refused again. A publish uses `replaces` up, and the draft is returned without it. Load the draft again after a publish: a `replaces` in an older copy counts as a new decision.
 - **Remove the block:** its texts go with it.
 
-Unpublishing a page also removes the texts that were changed in Medusa. A field that is switched off in Medusa's translation settings is not listed and does not stop a publish.
+Unpublishing a page also removes the texts that were changed in Medusa. A field that is switched off in Medusa's translation settings is served in the original, is not listed and does not stop a publish.
 
 ### Homepages
 

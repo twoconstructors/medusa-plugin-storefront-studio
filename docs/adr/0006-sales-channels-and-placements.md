@@ -29,10 +29,10 @@ One Medusa backend can serve several storefronts, each with its own publishable 
 **Store routes** answer for the channels of the publishable key, or for the one that `sales_channel_id` names. A channel outside the key, and a key without channels, get a `400`, as on Medusa's product routes. For a key with several channels and none named:
 
 - the list has the entries of all of them, each once;
-- a slug that matches more than one entry gets a `400` with the code `sales_channel_required`;
+- a slug that matches more than one entry in the language of the answer gets a `400` with the code `sales_channel_required`;
 - the homepage is the default one.
 
-`GET /store/content/home` returns `{ entry }` with its blocks, or the usual `404`. Every store entry has `is_homepage`, which is true for the homepage of the channel that the answer is for. No store answer has a channel's id.
+`GET /store/content/home` returns `{ entry }` with its blocks, or the usual `404`. A homepage that is off in the language is returned in the original ([0007](0007-languages-and-translations.md)). Amended 2026-12-23 (D3.4). Every store entry has `is_homepage`, which is true for the homepage of the channel that the answer is for. No store answer has a channel's id.
 
 **Event.** `storefront_studio.placement.changed` has `{ role, sales_channel_id, entry_id, previous_entry_id }`, sent after the commit. `entry_id` is `null` when a channel's own was removed, and `previous_entry_id` when there was none before. Setting the entry that is already there sends nothing. Its name is exported as `PlacementEvents.CHANGED`, beside the workflows. Amended 2026-12-23 (D2.3).
 

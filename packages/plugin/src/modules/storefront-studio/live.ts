@@ -28,7 +28,10 @@ export type LiveState = {
   rows: LiveRows
 }
 
-/** An entry that is live. In a list, `rows` has only its type's own fields. */
+/**
+ * An entry that is live, with its original texts and address. In a list, `rows`
+ * has only its type's own fields and its languages.
+ */
 export type LiveEntry = {
   id: string
   type: string
@@ -37,6 +40,8 @@ export type LiveEntry = {
   published_at: string
   /** Of the channel that the answer is for, or the default one for several. */
   is_homepage: boolean
+  /** The language to show it in. `null` for the original. */
+  locale: string | null
   rows: LiveRows
 }
 
@@ -76,7 +81,7 @@ export const NOT_LIVE: LiveState = {
 }
 
 const channelModel = StorefrontStudioEntryChannel.name
-const localeModel = StorefrontStudioEntryLocale.name
+export const localeModel = StorefrontStudioEntryLocale.name
 
 /**
  * The names of the models with the rows of a live entry: its channels, its
@@ -145,7 +150,7 @@ export function toLiveRows(
 /** The ids of the live rows that can have translations in Medusa. */
 export function translatedRowIds(
   entryId: string,
-  { published_at, rows }: LiveState
+  { published_at, rows }: Pick<LiveState, "published_at" | "rows">
 ): string[] {
   return published_at === null
     ? []
@@ -175,7 +180,10 @@ export function toChannelIds({
 }
 
 /** The live addresses in the form that content has them. */
-export function toAddresses({ slug, rows }: LiveState): Addresses {
+export function toAddresses({
+  slug,
+  rows,
+}: Pick<LiveState, "slug" | "rows">): Addresses {
   return {
     slug,
     translations: Object.fromEntries(
@@ -226,14 +234,25 @@ export function addressIn(
   return translations[locale]?.slug || slug
 }
 
-/** `undefined` for an entry that is not live. */
+/** Whether a live entry is on in a language, which it is without a row for it. */
+export function isLiveIn(rows: LiveRows, locale: string): boolean {
+  return !rows[localeModel]?.some(
+    (row) => row.locale === locale && row.is_enabled === false
+  )
+}
+
+/**
+ * `undefined` for an entry that is not live. One that is off in the language is
+ * shown in the original.
+ */
 export function toLiveEntry(
   entry: Pick<LiveState, "title" | "slug" | "published_at"> & {
     id: string
     type: string
   },
   rows: LiveRows,
-  homepageId: string | undefined
+  homepageId: string | undefined,
+  locale: string | null
 ): LiveEntry | undefined {
   const { id, type, title, slug, published_at } = entry
   return slug === null || published_at === null
@@ -245,6 +264,7 @@ export function toLiveEntry(
         slug,
         published_at: new Date(published_at).toISOString(),
         is_homepage: id === homepageId,
+        locale: locale !== null && isLiveIn(rows, locale) ? locale : null,
         rows,
       }
 }

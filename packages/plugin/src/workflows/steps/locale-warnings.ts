@@ -68,7 +68,7 @@ export async function localeWarnings(
 }
 
 /** The codes of the languages that the store has now in Medusa. */
-async function supportedLocales(
+export async function supportedLocales(
   container: MedusaContainer
 ): Promise<Set<string>> {
   // The first one, as in Medusa's own list of languages for storefronts.

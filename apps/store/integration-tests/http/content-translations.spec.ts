@@ -332,7 +332,7 @@ medusaIntegrationTestRunner({
           headers: { "x-publishable-api-key": keys[0].token },
         })
 
-        // Nothing of a translation is live yet.
+        // The request names no language.
         expect(data.entry).toMatchObject({
           title: "About us",
           blocks: [{ fields: { heading: "Both" } }],

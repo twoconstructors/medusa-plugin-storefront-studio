@@ -159,8 +159,10 @@ medusaIntegrationTestRunner({
         entry: {
           id,
           type: "page",
+          locale: null,
           title: "Start",
           slug: "start",
+          alternates: [{ locale: "en-US", slug: "start" }],
           published_at: expect.any(String),
           is_homepage: true,
           fields: {
@@ -333,6 +335,7 @@ medusaIntegrationTestRunner({
         const { status } = await get(`${HOME}${query}`, several)
         expect({ query, status }).toEqual({ query, status: 400 })
       }
+      // A language that the store does not have.
       const translated = await get(`${HOME}?locale=de-DE`)
       expect(translated.data).toEqual((await get(HOME)).data)
     })

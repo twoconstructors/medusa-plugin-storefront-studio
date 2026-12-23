@@ -106,8 +106,10 @@ medusaIntegrationTestRunner({
       expect(first).toEqual({
         id,
         type: "page",
+        locale: null,
         title: "About us",
         slug: "about-us",
+        alternates: [{ locale: "en-US", slug: "about-us" }],
         published_at: published.published_at,
         is_homepage: false,
         fields: {

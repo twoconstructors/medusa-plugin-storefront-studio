@@ -7,7 +7,8 @@ import {
   type StorefrontStudioService,
 } from "../../../../../modules/storefront-studio"
 import { channelsOf } from "../../../../utils/store-channels"
-import { contentTypeOf, toStoreEntry } from "../store-entry"
+import { languagesOf } from "../../../../utils/store-languages"
+import { contentTypeOf, toStoreEntries } from "../store-entry"
 import type { StoreListEntries } from "../validators"
 
 export async function GET(
@@ -17,17 +18,19 @@ export async function GET(
   const query = req.validatedQuery as StoreListEntries
   const { offset, limit } = query
   const channelIds = channelsOf(req, query)
-  const type = contentTypeOf(req.params.type)
+  const { type } = contentTypeOf(req.params.type)
+  const languages = await languagesOf(req)
   const service = req.scope.resolve<StorefrontStudioService>(
     STOREFRONT_STUDIO_MODULE
   )
   const { entries, count } = await service.listLiveEntries(
-    type.type,
+    type,
     channelIds,
+    languages.locale,
     { offset, limit }
   )
   res.json({
-    entries: entries.map((entry) => toStoreEntry(type, entry)),
+    entries: await toStoreEntries(req.scope, entries, languages),
     count,
     offset,
     limit,

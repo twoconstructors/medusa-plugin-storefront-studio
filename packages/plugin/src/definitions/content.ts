@@ -1,14 +1,21 @@
 import { normalizeLocale } from "@medusajs/framework/utils"
 import { checkSlug, refuseUnknownKeys, type ContentError } from "./checks"
 import type { Definition } from "./define"
-import { plainText, type FieldValue, type StoreFieldValue } from "./fields"
+import {
+  plainText,
+  type FieldDefinition,
+  type FieldValue,
+  type StoreFieldValue,
+} from "./fields"
 import { isRecord } from "./is-record"
 import { blockTypes } from "./registry"
 import { isStorableText } from "./storable-text"
 import { isLocaleCode, ORIGINAL } from "./locales"
+import { isTranslatable } from "./translatable"
 import {
   checkBlockTranslations,
   checkEntryTranslations,
+  titleField,
   type EntryTranslation,
   type TranslatedFields,
   type Translations,
@@ -114,23 +121,42 @@ export function checkForPublish(
 }
 
 /**
- * The Store API form of a type's or a block's own fields, from its live row. A
- * value that does not pass its check is returned as an empty one. A translation
- * broken in Medusa's screen has to give the original instead: that comes with
- * the languages, in D3.
+ * The Store API form of a type's or a block's own fields, from its live row and
+ * the texts that Medusa has for it in the language of the answer. A translation
+ * that is missing, or that was broken in Medusa's screen, gives the original, and
+ * an original that does not pass its check an empty value.
  */
 export function toStoreFields(
   definition: Definition,
-  row: Record<string, unknown>
+  row: Record<string, unknown>,
+  translations: Record<string, unknown> = {}
 ): Record<string, StoreFieldValue> {
   const result: Record<string, StoreFieldValue> = {}
   for (const [name, field] of Object.entries(definition.fields)) {
     if (field.toStore) {
-      const parsed = field.parse(row[name] ?? field.empty)
-      result[name] = field.toStore("value" in parsed ? parsed.value : field.empty)
+      const translated = isTranslatable(definition.model, name)
+        ? usableValue(field, translations[name])
+        : undefined
+      result[name] = field.toStore(
+        translated ?? usableValue(field, row[name]) ?? field.empty
+      )
     }
   }
   return result
+}
+
+/** The title in the language of the answer, as `toStoreFields` has a field. */
+export function toStoreTitle(title: string, translation: unknown): string {
+  return String(usableValue(titleField, translation) ?? title)
+}
+
+/** `undefined` for a value that is empty or does not pass its field's check. */
+function usableValue(
+  { parse, empty }: FieldDefinition,
+  value: unknown
+): FieldValue | undefined {
+  const parsed = parse(value ?? empty)
+  return "value" in parsed && parsed.value !== empty ? parsed.value : undefined
 }
 
 /**

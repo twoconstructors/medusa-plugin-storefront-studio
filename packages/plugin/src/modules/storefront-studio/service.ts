@@ -53,6 +53,7 @@ import {
   addressIn,
   liveModels,
   localeAddresses,
+  localeModel,
   NOT_LIVE,
   toAddresses,
   toChannelIds,
@@ -1088,19 +1089,23 @@ export default class StorefrontStudioService extends MedusaService({
 
   /**
    * The entry of a type that is live at an address in one of the channels, with
-   * all its live rows. Refused when the channels have more than one there.
+   * all its live rows. `locale` is a language of the store, or `null` for the
+   * original. An address counts only in its own language. Refused when the
+   * channels have more than one entry there.
    */
   @InjectManager()
   async findLiveEntry(
     type: string,
     slug: string,
     channelIds: string[],
+    locale: string | null,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveEntry | undefined> {
     return await this.findLiveEntry_(
       type,
       slug,
       channelIds,
+      locale,
       inOneSnapshot(sharedContext)
     )
   }
@@ -1110,20 +1115,47 @@ export default class StorefrontStudioService extends MedusaService({
     type: string,
     slug: string,
     channelIds: string[],
+    locale: string | null,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveEntry | undefined> {
     // PostgreSQL would fail on them, and no entry can have them.
     if (!isStorableText(type) || !isStorableText(slug)) {
       return undefined
     }
-    const found = await read<{ id: string }>(
-      `select e.id from storefront_studio_entry e
-       where e.type = ? and e.slug = ? and e.deleted_at is null
-         and ${isInChannels(channelIds)}
-       limit 2`,
-      [type, slug, ...channelIds],
-      sharedContext
-    )
+    const found =
+      locale === null
+        ? await read<{ id: string }>(
+            `select e.id from storefront_studio_entry e
+             where e.type = ? and e.slug = ? and e.deleted_at is null
+               and ${isInChannels(channelIds)}
+             limit 2`,
+            [type, slug, ...channelIds],
+            sharedContext
+          )
+        : await read<{ id: string }>(
+            `select e.id from storefront_studio_entry e
+             where e.id in (
+                 -- Its own address in the language.
+                 select l.entry_id from storefront_studio_entry_locale l
+                 where l.slug = ? and l.locale = ? and l.is_enabled
+                   and l.deleted_at is null
+                 union all
+                 -- The original's, unless it has its own there or is off.
+                 select o.id from storefront_studio_entry o
+                 where o.type = ? and o.slug = ? and o.deleted_at is null
+                   and not exists (
+                     select 1 from storefront_studio_entry_locale l
+                     where l.entry_id = o.id and l.locale = ?
+                       and (l.slug is not null or not l.is_enabled)
+                       and l.deleted_at is null
+                   )
+               )
+               and e.type = ? and e.deleted_at is null
+               and ${isInChannels(channelIds)}
+             limit 2`,
+            [slug, locale, type, slug, locale, type, ...channelIds],
+            sharedContext
+          )
     if (found.length > 1) {
       throw new MedusaError(
         MedusaError.Types.INVALID_DATA,
@@ -1132,24 +1164,36 @@ export default class StorefrontStudioService extends MedusaService({
       )
     }
     const homepageId = await findHomepageId(channelIds, sharedContext)
-    return await this.readLiveEntry_(found[0]?.id, homepageId, sharedContext)
+    return await this.readLiveEntry_(
+      found[0]?.id,
+      homepageId,
+      locale,
+      sharedContext
+    )
   }
 
   /**
    * The homepage of a channel, with all its live rows: the channel's own, or
-   * else the default one. Several channels have only the default one.
+   * else the default one. Several channels have only the default one. One that is
+   * off in the language is there in the original.
    */
   @InjectManager()
   async findHomepage(
     channelIds: string[],
+    locale: string | null,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveEntry | undefined> {
-    return await this.findHomepage_(channelIds, inOneSnapshot(sharedContext))
+    return await this.findHomepage_(
+      channelIds,
+      locale,
+      inOneSnapshot(sharedContext)
+    )
   }
 
   @InjectTransactionManager()
   protected async findHomepage_(
     channelIds: string[],
+    locale: string | null,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveEntry | undefined> {
     const homepageId = await findHomepageId(channelIds, sharedContext)
@@ -1164,7 +1208,12 @@ export default class StorefrontStudioService extends MedusaService({
       [homepageId, ...channelIds],
       sharedContext
     )
-    return await this.readLiveEntry_(found?.id, homepageId, sharedContext)
+    return await this.readLiveEntry_(
+      found?.id,
+      homepageId,
+      locale,
+      sharedContext
+    )
   }
 
   /** `undefined` when there is no such entry, or when it is not live. */
@@ -1172,6 +1221,7 @@ export default class StorefrontStudioService extends MedusaService({
   protected async readLiveEntry_(
     id: string | undefined,
     homepageId: string | undefined,
+    locale: string | null,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveEntry | undefined> {
     const entry =
@@ -1180,24 +1230,26 @@ export default class StorefrontStudioService extends MedusaService({
       return undefined
     }
     const { rows } = await this.readLive_(entry, sharedContext)
-    return toLiveEntry(entry, rows, homepageId)
+    return toLiveEntry(entry, rows, homepageId, locale)
   }
 
   /**
-   * A page of a type's entries that are live in one of the channels, each once
-   * and without its blocks, the last published first, and their number on all
-   * pages.
+   * A page of a type's entries that are live in one of the channels and in the
+   * language, each once and without its blocks, the last published first, and
+   * their number on all pages. `locale` is as for `findLiveEntry`.
    */
   @InjectManager()
   async listLiveEntries(
     type: string,
     channelIds: string[],
+    locale: string | null,
     page: { offset: number; limit: number },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entries: LiveEntry[]; count: number }> {
     return await this.listLiveEntries_(
       type,
       channelIds,
+      locale,
       page,
       inOneSnapshot(sharedContext)
     )
@@ -1207,18 +1259,28 @@ export default class StorefrontStudioService extends MedusaService({
   protected async listLiveEntries_(
     type: string,
     channelIds: string[],
+    locale: string | null,
     page: { offset: number; limit: number },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entries: LiveEntry[]; count: number }> {
     const model = contentTypes.get(type)?.model ?? ""
     const service = this.live_.get(model)
-    if (!service) {
+    const localeService = this.live_.get(localeModel)
+    if (!service || !localeService) {
       return { entries: [], count: 0 }
     }
+    const isOn =
+      locale === null
+        ? ""
+        : `and not exists (
+             select 1 from storefront_studio_entry_locale l
+             where l.entry_id = e.id and l.locale = ? and not l.is_enabled
+               and l.deleted_at is null
+           )`
     const from = `from storefront_studio_entry e
       where e.type = ? and e.slug is not null and e.deleted_at is null
-        and ${isInChannels(channelIds)}`
-    const values = [type, ...channelIds]
+        and ${isInChannels(channelIds)} ${isOn}`
+    const values = [type, ...channelIds, ...(locale === null ? [] : [locale])]
     const [{ count }] = await read<{ count: string }>(
       `select count(*) as count ${from}`,
       values,
@@ -1237,17 +1299,30 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     const rows = await service.list({ entry_id: ids }, {}, sharedContext)
+    const localeRows = await localeService.list(
+      { entry_id: ids },
+      {},
+      sharedContext
+    )
     const homepageId = await findHomepageId(channelIds, sharedContext)
     const entryById = new Map(entries.map((entry) => [entry.id, entry]))
     const rowByEntry = new Map(rows.map((row) => [row.entry_id, row]))
+    const localesByEntry = new Map<unknown, LiveRow[]>(
+      ids.map((id) => [id, []])
+    )
+    for (const row of localeRows) {
+      localesByEntry.get(row.entry_id)?.push(row)
+    }
     return {
       count: Number(count),
       entries: ids.flatMap((id) => {
         const entry = entryById.get(id)
         const row = rowByEntry.get(id)
-        const live =
-          entry &&
-          toLiveEntry(entry, { [model]: row ? [row] : [] }, homepageId)
+        const liveRows = {
+          [model]: row ? [row] : [],
+          [localeModel]: localesByEntry.get(id) ?? [],
+        }
+        const live = entry && toLiveEntry(entry, liveRows, homepageId, locale)
         return live ?? []
       }),
     }

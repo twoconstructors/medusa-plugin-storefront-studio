@@ -1,4 +1,9 @@
-import { checkDraft, checkForPublish, toStoreFields } from "../content"
+import {
+  checkDraft,
+  checkForPublish,
+  toStoreFields,
+  toStoreTitle,
+} from "../content"
 import type { Definition } from "../define"
 import { blockTypes, contentTypes } from "../registry"
 
@@ -362,6 +367,58 @@ describe("toStoreFields", () => {
     )
     for (const content of ["{broken", badMark]) {
       expect(toStoreFields(richText, { content })).toEqual({ content: null })
+    }
+  })
+
+  it("returns a translation, and the original where there is none", () => {
+    const row = { heading: "Hello", text: "Welcome", button_link: "/contact" }
+    const inGerman = { heading: "Hallo", text: "", button_label: "Kontakt" }
+
+    expect(toStoreFields(hero, row, inGerman)).toEqual({
+      heading: "Hallo",
+      text: "Welcome",
+      // Also of a text that is empty in the original.
+      button_label: "Kontakt",
+      button_link: { url: "/contact" },
+    })
+  })
+
+  it("returns the original for a translation that does not pass its check", () => {
+    const row = { heading: "Hello", text: "Welcome", button_link: "/contact" }
+    const broken = {
+      heading: 5,
+      text: " ",
+      button_link: "javascript:alert(1)",
+    }
+    expect(toStoreFields(hero, row, broken)).toEqual(toStoreFields(hero, row))
+
+    const content = JSON.stringify(document)
+    for (const translation of ["{broken", "<p>Hallo</p>", null]) {
+      expect(
+        toStoreFields(richText, { content }, { content: translation })
+      ).toEqual({ content: document })
+    }
+    expect(
+      toStoreFields(hero, { button_link: "nowhere" }, { button_link: "ftp://a" })
+    ).toMatchObject({ button_link: null })
+  })
+
+  it("ignores a translation of a field that is the same in every language", () => {
+    expect(
+      toStoreFields(
+        page,
+        { hide_from_search: false },
+        { hide_from_search: true }
+      )
+    ).toMatchObject({ hide_from_search: false })
+  })
+})
+
+describe("toStoreTitle", () => {
+  it("returns the translation, or else the original", () => {
+    expect(toStoreTitle("About", "Über uns")).toBe("Über uns")
+    for (const missing of [undefined, null, "", "  ", 5]) {
+      expect(toStoreTitle("About", missing)).toBe("About")
     }
   })
 })

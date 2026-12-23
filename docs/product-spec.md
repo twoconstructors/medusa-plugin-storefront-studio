@@ -112,7 +112,7 @@ Translations are part of the first version. An editor picks a language in the pa
 - **Block models** decide which fields are translatable, through Medusa’s own translatable() setting. The editor reads it from the model. In the built-in blocks, text, rich text, images and links are translatable; numbers, products and layout settings are not. An image or a link stays the same as in the original unless the editor changes it for one language, and never counts as missing.
 - **Missing translations** fall back field by field to the default language, and the editor shows how many are missing.
 - **Drafts cover translations too:** publishing makes all languages live together, and a language that isn’t ready can be switched off for that page.
-- **A language that is switched off** gives “page not found” for that page. The original language is always live. A homepage never disappears: it shows the original text instead (proposed). Settings and menus do the same, and a product falls back to Medusa’s plain description.
+- **A language that is switched off** gives “page not found” for that page. The original language is always live. A homepage never disappears: it shows the original text instead. Settings and menus do the same, and a product falls back to Medusa’s plain description.
 - **Slugs** are set per language, such as `/about-us` and `/par-mums`.
 - **No slug in a language** means the page uses the original one there.
 - **Language links:** the Store API returns a page’s slug in every live language, for language switchers and search engine tags.

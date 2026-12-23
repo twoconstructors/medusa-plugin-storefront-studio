@@ -1,0 +1,65 @@
+import type { MedusaStoreRequest } from "@medusajs/framework/http"
+import { Modules } from "@medusajs/framework/utils"
+import {
+  STOREFRONT_STUDIO_MODULE,
+  type StorefrontStudioService,
+} from "../../modules/storefront-studio"
+import {
+  translatedRowIds,
+  type LiveEntry,
+} from "../../modules/storefront-studio/live"
+import { supportedLocales } from "../../workflows/steps/locale-warnings"
+
+export type StoreLanguages = {
+  /** The language to answer in. `null` for the original. */
+  locale: string | null
+  /** The languages that the store has besides that of the original, sorted. */
+  others: string[]
+  /** The code of the original's language, if the store named it. */
+  original: string | null
+}
+
+/** The live texts in one language, by the id of the row that they translate. */
+export type LiveTexts = ReadonlyMap<string, Record<string, unknown>>
+
+/**
+ * The languages of the store now, and the one that the request names in `locale`
+ * or in the header `x-medusa-locale`, which Medusa has read and normalised. One
+ * that the store does not have means the original: Medusa itself would go on
+ * serving a language that was removed.
+ */
+export async function languagesOf(
+  req: MedusaStoreRequest
+): Promise<StoreLanguages> {
+  const original = await req.scope
+    .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
+    .getDefaultLocale()
+  const supported = await supportedLocales(req.scope)
+  const others = [...supported].filter((code) => code !== original).sort()
+  const locale = others.find((code) => code === req.locale) ?? null
+  return { locale, others, original }
+}
+
+/**
+ * The texts of these entries in the language that they are shown in. Medusa
+ * leaves out those of a field that is switched off in its settings.
+ */
+export async function liveTextsOf(
+  scope: MedusaStoreRequest["scope"],
+  entries: LiveEntry[]
+): Promise<LiveTexts> {
+  const translated = entries.filter(({ locale }) => locale !== null)
+  if (translated.length === 0) {
+    return new Map()
+  }
+  const found = await scope.resolve(Modules.TRANSLATION).listTranslations({
+    reference_id: translated.flatMap((entry) =>
+      translatedRowIds(entry.id, entry)
+    ),
+    // The same for all entries of an answer.
+    locale_code: translated[0].locale!,
+  })
+  return new Map(
+    found.map(({ reference_id, translations }) => [reference_id, translations])
+  )
+}
