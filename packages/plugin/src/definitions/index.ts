@@ -2,8 +2,15 @@ export type { ContentError } from "./checks"
 export * from "./content"
 export type { Definition } from "./define"
 export type { FieldKind, FieldValue, StoreFieldValue } from "./fields"
+export { plainText } from "./fields"
 export { isLocaleCode, ORIGINAL } from "./locales"
 export { blockTypes, contentTypes } from "./registry"
 export type { RichTextDocument } from "./rich-text"
 export { copySlug, suggestSlug } from "./slug"
-export type { EntryTranslation, Translations } from "./translations"
+export { isTranslatable } from "./translatable"
+export {
+  withoutReplaces,
+  type EntryTranslation,
+  type TranslatedFields,
+  type Translations,
+} from "./translations"

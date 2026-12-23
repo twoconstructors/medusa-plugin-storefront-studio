@@ -23,6 +23,8 @@ export type LiveState = {
   published_at: Date | string | null
   /** If not, `rows` has a row for each channel. */
   all_channels: boolean
+  /** The version whose texts Medusa has. See `TextState`. */
+  texts_version_id: string | null
   rows: LiveRows
 }
 
@@ -69,6 +71,7 @@ export const NOT_LIVE: LiveState = {
   slug: null,
   published_at: null,
   all_channels: true,
+  texts_version_id: null,
   rows: {},
 }
 
@@ -137,6 +140,28 @@ export function toLiveRows(
     rows[model].push({ ...fields, id, entry_id: entry.id, rank, locales })
   })
   return rows
+}
+
+/** The ids of the live rows that can have translations in Medusa. */
+export function translatedRowIds(
+  entryId: string,
+  { published_at, rows }: LiveState
+): string[] {
+  return published_at === null
+    ? []
+    : [
+        entryId,
+        ...Object.entries(rows).flatMap(([model, modelRows]) =>
+          model === channelModel || model === localeModel
+            ? []
+            : modelRows.flatMap(({ id }) => (id === undefined ? [] : [id]))
+        ),
+      ]
+}
+
+/** The id of the row with the type's own fields, of an entry that is live. */
+export function typeRowId(type: string, { rows }: LiveState): string {
+  return String(rows[modelOf(contentTypes, type)]?.[0]?.id)
 }
 
 /** The live channels in the form that content has them. */

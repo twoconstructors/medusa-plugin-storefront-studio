@@ -167,6 +167,7 @@ medusaIntegrationTestRunner({
             status: "draft",
             published_at: null,
             placements: [],
+            medusa_edits: [],
             draft: {
               revision: 1,
               title: "About us",

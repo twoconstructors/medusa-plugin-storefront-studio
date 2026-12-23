@@ -209,7 +209,7 @@ A draft has its translations beside the originals, by language code:
 }
 ```
 
-They are saved, published to the history, restored and duplicated with the rest of the draft. **They are not served yet:** visitors get the original only.
+They are saved, published, restored and duplicated with the rest of the draft. A publish also writes them to Medusa's own translations, and an unpublish or a delete removes them there. **They are not served yet:** visitors get the original only.
 
 - **`original`** is the text that the translation was made from. When it differs from the page's current text, the translation is out of date. Leave it out, and the server fills in the current text. To keep a translation as it is after the original has changed, send it without its `original`.
 - **Everything is optional.** A text without a translation is in the original language, and an empty `value` is the same as none, so it is not stored.
@@ -220,6 +220,31 @@ They are saved, published to the history, restored and duplicated with the rest 
 - **The languages are Medusa's.** For one that the store does not have, a save answers with the warning `unknown_locale`, and for your `defaultLocale` with `original_locale`. What you sent is kept.
 - **Language codes** have one to three parts, such as `lv`, `de-DE` or `zh-Hans-CN`. Anything else is refused with `invalid_locale`, also in a block's `locales`, and one language twice in `translations` with `duplicate_locale`. More than 200 languages in one `translations` are refused with `too_many_locales`.
 - **The whole draft** can be at most 4.5 MB, with the `original` of every translation. A larger one is refused with `too_large`.
+
+#### Texts edited in Medusa
+
+The texts of published pages are also in Medusa under Settings → Translations. A text that someone changes there is live at once, without the plugin's checks, and is not in the page's draft. Every answer with one entry lists such texts in `medusa_edits`; a list of entries does not:
+
+```json
+{
+  "medusa_edits": [
+    {
+      "path": "translations.de-DE.title",
+      "locale": "de-DE",
+      "published": "Über uns",
+      "medusa": "Wir über uns"
+    }
+  ]
+}
+```
+
+An empty text is one that is missing. A publish does not overwrite these texts unseen: it is refused with the code `changed_in_medusa` at each path, until the draft settles it in one of these ways:
+
+- **Keep Medusa's text:** save it as the translation's `value`.
+- **Keep the draft's:** save the text from `medusa` as `replaces`, beside the `value`: `{ "value": "Über uns", "replaces": "Wir über uns" }`. An empty `value` removes the text. When the text changes in Medusa again after that, the publish is refused again.
+- **Remove the block:** its texts go with it.
+
+Unpublishing a page also removes the texts that were changed in Medusa. A field that is switched off in Medusa's translation settings is not listed and does not stop a publish.
 
 ### Homepages
 

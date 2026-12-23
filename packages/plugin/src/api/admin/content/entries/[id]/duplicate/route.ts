@@ -3,7 +3,8 @@ import type {
   MedusaResponse,
 } from "@medusajs/framework/http"
 import { storefrontStudioDuplicateEntryWorkflow } from "../../../../../../workflows/duplicate-entry"
-import { userIdOf, withSavers } from "../../../../../utils/saved-by"
+import { toAdminEntry } from "../../../../../utils/admin-entry"
+import { userIdOf } from "../../../../../utils/saved-by"
 
 export async function POST(
   req: AuthenticatedMedusaRequest,
@@ -14,6 +15,6 @@ export async function POST(
   ).run({
     input: { id: req.params.id, user_id: userIdOf(req) },
   })
-  const [entry] = await withSavers(req.scope, [result.entry])
+  const entry = await toAdminEntry(req.scope, result.entry)
   res.json({ entry })
 }

@@ -18,6 +18,9 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **`listTranslations`** hides fields that are switched off in Medusa's settings. Ignore those when looking for edits made outside the plugin.
 - **Latvian and Estonian** are not among Medusa's 52 locales, and the admin cannot add them. `translationService.createLocales({ code, name })` works. Enabling a code with no locale record crashes Settings → Translations.
 - **`updateTranslations` merges** into the stored translation, so a text that is left out stays live. Send an empty string to remove one (the API refuses `null`); Medusa then serves the original. Undoing a failed publish must do the same.
+- **`updateTranslations` counts the translated fields** only in the texts that it is given, for Medusa's statistics. Send the whole translation, also when one text changes.
+- **`updateTranslations` with only ids** writes nothing and returns the whole rows, also the texts of fields that are switched off, which `listTranslations` hides. `content-publish-translations.spec.ts` tests it.
+- **Another module's service** called inside our transaction runs in a transaction and on a connection of its own. Many at once, each holding one connection and waiting for a second, block each other until they time out, so let only one at a time do it.
 - **Empty originals:** a `null` original is never translated, but an empty string is. Store optional translated fields, such as alt text, as `""`.
 - **Which fields are translatable** can be read from the model itself, so block definitions never have to repeat it.
 - **Extra locales** can be added when the application starts, with `createLocales`. Two servers starting together make no duplicates, but `createLocales` fails on one of them, because the code is unique.

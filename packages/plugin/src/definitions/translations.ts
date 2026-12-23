@@ -4,13 +4,19 @@ import type { Definition } from "./define"
 import { field, type FieldDefinition, type FieldValue } from "./fields"
 import { isRecord } from "./is-record"
 import { isLocaleCode } from "./locales"
+import { isStorableText } from "./storable-text"
 import { isTranslatable } from "./translatable"
 
 export type TranslatedText = {
-  /** Never empty: a missing translation is not stored. */
+  /**
+   * Empty only beside `replaces`, to remove the text in Medusa: otherwise a
+   * missing translation is not stored.
+   */
   value: string
   /** The wording it was made from. Out of date when the original differs. */
   original: string
+  /** The text edited in Medusa that this one may overwrite, exactly as it is. */
+  replaces?: string
 }
 
 /** By the name of the field. */
@@ -213,7 +219,7 @@ function checkText(
     })
     return undefined
   }
-  refuseUnknownKeys(translation, ["value", "original"], path, errors)
+  refuseUnknownKeys(translation, ["value", "original", "replaces"], path, errors)
 
   const check = (text: unknown, textPath: string): string => {
     const parsed = parse(text)
@@ -229,5 +235,77 @@ function checkText(
     sent === null
       ? String(currentOriginal ?? "")
       : check(sent, `${path}.original`)
-  return value === "" ? undefined : { value, original }
+  const replaces = checkReplaces(
+    translation.replaces ?? undefined,
+    `${path}.replaces`,
+    errors
+  )
+  if (value === "" && !replaces) {
+    return undefined
+  }
+  return { value, original, ...(replaces !== undefined && { replaces }) }
+}
+
+/**
+ * Not checked as the field is: Medusa's screen accepts any text, and one that is
+ * broken has to be named here to be overwritten.
+ */
+function checkReplaces(
+  replaces: unknown,
+  path: string,
+  errors: ContentError[]
+): string | undefined {
+  if (replaces === undefined) {
+    return undefined
+  }
+  if (typeof replaces === "string" && isStorableText(replaces)) {
+    return replaces
+  }
+  errors.push({
+    path,
+    code: typeof replaces === "string" ? "invalid_text" : "invalid_type",
+    message: "This must be the text that is in Medusa.",
+  })
+  return undefined
+}
+
+/**
+ * The same content without `replaces`, for a copy and for a restored version:
+ * each was a decision about what was in Medusa at that time.
+ */
+export function withoutReplaces<
+  Content extends {
+    translations: Translations<EntryTranslation>
+    blocks: { translations: Translations<TranslatedFields> }[]
+  },
+>(content: Content): Content {
+  return {
+    ...content,
+    translations: mapValues(content.translations, ({ title, ...rest }) => ({
+      ...rest,
+      ...withoutReplacesIn(title ? { title } : {}),
+      fields: withoutReplacesIn(rest.fields),
+    })),
+    blocks: content.blocks.map((block) => ({
+      ...block,
+      translations: mapValues(block.translations, withoutReplacesIn),
+    })),
+  }
+}
+
+function withoutReplacesIn(fields: TranslatedFields): TranslatedFields {
+  return Object.fromEntries(
+    Object.entries(fields).flatMap(([name, { value, original }]) =>
+      value === "" ? [] : [[name, { value, original }]]
+    )
+  )
+}
+
+function mapValues<From, To>(
+  values: Record<string, From>,
+  map: (value: From) => To
+): Record<string, To> {
+  return Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [key, map(value)])
+  )
 }

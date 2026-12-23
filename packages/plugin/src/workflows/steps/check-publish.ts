@@ -14,13 +14,15 @@ import {
 } from "../../modules/storefront-studio/errors"
 import { checkPlacements } from "../../modules/storefront-studio/placements"
 import { contentTypeOf } from "./content-type-of"
+import { findUnsettledEdits } from "./medusa-texts"
 import { unknownChannels } from "./unknown-channels"
 
 /**
  * Checks everything a live entry needs and reports all problems at once. The
  * revision comes first: the problems of a draft that the caller has not seen
  * would not help. The publish itself checks it, the addresses and the placements
- * again, under locks.
+ * again, under locks, and the step that writes the translations looks again for
+ * edits made in Medusa.
  */
 export const checkPublishStep = createStep(
   "check-publish",
@@ -48,6 +50,7 @@ export const checkPublishStep = createStep(
         .checkAddresses({ id, type, slug, sales_channel_ids, translations })),
       ...(await unknownChannels(container, sales_channel_ids)),
       ...checkPlacements(entry.placements, sales_channel_ids),
+      ...(await findUnsettledEdits(container, entry)),
     ]
     if (!content || storeErrors.length > 0) {
       throw new InvalidContentError([...storeErrors, ...errors])

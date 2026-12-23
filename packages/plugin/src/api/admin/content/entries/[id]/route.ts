@@ -8,8 +8,9 @@ import {
 } from "../../../../../modules/storefront-studio"
 import { storefrontStudioDeleteEntryWorkflow } from "../../../../../workflows/delete-entry"
 import { storefrontStudioSaveDraftWorkflow } from "../../../../../workflows/save-draft"
+import { toAdminEntry } from "../../../../utils/admin-entry"
 import { sendOwnErrors } from "../../../../utils/own-errors"
-import { userIdOf, withSavers } from "../../../../utils/saved-by"
+import { userIdOf } from "../../../../utils/saved-by"
 import type { AdminSaveDraft } from "../validators"
 
 export async function GET(
@@ -19,9 +20,10 @@ export async function GET(
   const service = req.scope.resolve<StorefrontStudioService>(
     STOREFRONT_STUDIO_MODULE
   )
-  const [entry] = await withSavers(req.scope, [
-    await service.retrieveEntry(req.params.id),
-  ])
+  const entry = await toAdminEntry(
+    req.scope,
+    await service.retrieveEntry(req.params.id)
+  )
   res.json({ entry })
 }
 
@@ -37,7 +39,7 @@ export async function POST(
         user_id: userIdOf(req),
       },
     })
-    const [entry] = await withSavers(req.scope, [result.entry])
+    const entry = await toAdminEntry(req.scope, result.entry)
     res.json({ entry, warnings: result.warnings })
   })
 }

@@ -13,6 +13,11 @@ export const StorefrontStudioEntry = model
     /** `false` for an entry that is only in the channels of its rows for them. */
     all_channels: model.boolean().default(true),
     published_at: model.dateTime().nullable(),
+    /**
+     * The version whose translations Medusa has. A publish writes them after its
+     * own transaction, so this is not the live version in between.
+     */
+    texts_version_id: model.text().nullable(),
   })
   .indexes([
     // Not unique: two channels may each have a page with one address.

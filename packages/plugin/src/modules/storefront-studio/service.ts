@@ -20,6 +20,7 @@ import {
   blockTypes,
   contentTypes,
   copySlug,
+  withoutReplaces,
   type ContentError,
   type DraftBlock,
   type DraftContent,
@@ -57,6 +58,8 @@ import {
   toChannelIds,
   toLiveEntry,
   toLiveRows,
+  translatedRowIds,
+  typeRowId,
   type Addresses,
   type LiveEntry,
   type LiveRow,
@@ -79,6 +82,7 @@ import {
   type PlacementSummary,
   type PreviousPlacement,
 } from "./placements"
+import type { TextState } from "./texts"
 
 /** What a save replaced, so that the save can be undone. */
 export type PreviousDraft = {
@@ -88,6 +92,26 @@ export type PreviousDraft = {
   content: StoredContent
   updated_by: string | null
 }
+
+/** A change to what is live, for the texts in Medusa that follow it. */
+export type LiveChange = {
+  entry_id: string
+  /** The `updated_at` that the change gave the entry's row. */
+  changed_at: Date | string | null
+  /** The rows with texts that were live before it. */
+  row_ids: string[]
+}
+
+/**
+ * Changes the texts in Medusa while the entry is locked, or reads them. The
+ * second argument tells whether the entry is still as the change left it; for an
+ * undo, whether the change was undone. Returns whether Medusa has the texts of
+ * the live version now.
+ */
+export type ChangeTexts = (
+  state: TextState,
+  isExpected: boolean
+) => Promise<boolean>
 
 /** What an entry has, or is about to have, that others cannot have too. */
 type EntryAddresses = { id: string; type: string } & Addresses &
@@ -221,15 +245,19 @@ export default class StorefrontStudioService extends MedusaService({
     return { entry, version }
   }
 
-  /** Undoes `createEntry`, unless the entry was published and placed since. */
+  /**
+   * Undoes `createEntry`, unless the entry was published and placed since.
+   * `removeTexts` is as for `deleteEntry`.
+   */
   @InjectManager()
   @EmitEvents()
   async removeCreatedEntry(
     id: string,
+    removeTexts?: (state: TextState) => Promise<void>,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
     try {
-      await this.deleteEntryRows_(id, sharedContext)
+      await this.deleteEntryRows_(id, removeTexts, sharedContext)
     } catch (error) {
       if (!(error instanceof EntryInUseError)) {
         throw error
@@ -243,14 +271,17 @@ export default class StorefrontStudioService extends MedusaService({
   /**
    * Deletes an entry for good, with its history. `slug` and `locales` are the
    * addresses it had when it was live. One that is placed is refused.
+   * `removeTexts` runs before anything is deleted, under the entry's lock, and
+   * removes its translations from Medusa: nobody can publish new ones after it.
    */
   @InjectManager()
   @EmitEvents()
   async deleteEntry(
     id: string,
+    removeTexts?: (state: TextState) => Promise<void>,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ type: string; slug: string | null; locales: LocaleAddress[] }> {
-    const deleted = await this.deleteEntryRows_(id, sharedContext)
+    const deleted = await this.deleteEntryRows_(id, removeTexts, sharedContext)
     if (!deleted) {
       throw notFound(id)
     }
@@ -265,6 +296,7 @@ export default class StorefrontStudioService extends MedusaService({
   @InjectTransactionManager()
   protected async deleteEntryRows_(
     id: string,
+    removeTexts: ((state: TextState) => Promise<void>) | undefined,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ type: string; addresses: Addresses } | undefined> {
     const entry = await this.lockEntry_(id, sharedContext)
@@ -273,8 +305,15 @@ export default class StorefrontStudioService extends MedusaService({
     }
     await refusePlaced(id, sharedContext)
     const { type } = entry
-    const addresses = toAddresses(await this.readLive_(entry, sharedContext))
+    const live = await this.readLive_(entry, sharedContext)
+    const addresses = toAddresses(live)
     await lockAddresses(type, [addresses], sharedContext)
+    await removeTexts?.({
+      changed_at: entry.updated_at,
+      live: null,
+      base: null,
+      gone_ids: translatedRowIds(id, live),
+    })
     for (const service of this.owned_) {
       await service.delete({ entry_id: id }, sharedContext)
     }
@@ -380,6 +419,8 @@ export default class StorefrontStudioService extends MedusaService({
         slug: content.slug,
         published_at: publishedAt,
         all_channels: sales_channel_ids === null,
+        // Until `changeTexts` has written the new ones.
+        texts_version_id: live.texts_version_id,
         rows: toLiveRows(entry, content, live.rows),
       },
       sharedContext
@@ -456,19 +497,22 @@ export default class StorefrontStudioService extends MedusaService({
    * address in a language.
    * What it puts back is what the change found, also when that was itself the
    * work of a publish that has failed since.
+   * `changeTexts` runs last, unless the entry was changed since.
    */
   @InjectManager()
   @EmitEvents()
   async undoLiveChange(
     previous: PreviousLive,
+    changeTexts?: ChangeTexts,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
-    await this.undoLiveChange_(previous, sharedContext)
+    await this.undoLiveChange_(previous, changeTexts, sharedContext)
   }
 
   @InjectTransactionManager()
   protected async undoLiveChange_(
     { entry_id: id, changed_at, version_id, live }: PreviousLive,
+    changeTexts: ChangeTexts | undefined,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
     const entry = await this.lockEntry_(id, sharedContext)
@@ -476,6 +520,8 @@ export default class StorefrontStudioService extends MedusaService({
     if (!entry || timeOf(entry.updated_at) !== timeOf(changed_at)) {
       return
     }
+    const { type } = entry
+    const current = await this.readLive_(entry, sharedContext)
     // A placement does not, so that a workflow that publishes an entry, places
     // it and then fails can undo both. One that the old state does not cover was
     // set since, by someone else or by a change that could not be undone.
@@ -488,11 +534,16 @@ export default class StorefrontStudioService extends MedusaService({
       this.logger_.warn(
         `The entry "${id}" stays as it is live, although the change is undone: it is in use as ${uncovered.map(describeSlot).join(", ")}.`
       )
+      await this.changeTexts_(
+        entry,
+        current,
+        { row_ids: [], isExpected: false },
+        changeTexts,
+        sharedContext
+      )
       return
     }
 
-    const { type } = entry
-    const current = await this.readLive_(entry, sharedContext)
     const old = toAddresses(live)
     await lockAddresses(type, [toAddresses(current), old], sharedContext)
     const taken = await takenLanguages(
@@ -509,14 +560,162 @@ export default class StorefrontStudioService extends MedusaService({
         `The entry "${id}" is offline: undoing a change needed what another entry has now as its address in one of its sales channels: ${names.join(", ")}.`
       )
     }
-    await this.writeLive_(
-      id,
-      current.rows,
-      taken.length > 0 ? NOT_LIVE : live,
-      sharedContext
-    )
+    const next = taken.length > 0 ? NOT_LIVE : live
+    await this.writeLive_(id, current.rows, next, sharedContext)
     if (version_id !== null) {
       await this.versions_.delete(version_id, sharedContext)
+    }
+    await this.changeTexts_(
+      entry,
+      next,
+      {
+        row_ids: [
+          ...translatedRowIds(id, current),
+          ...translatedRowIds(id, live),
+        ],
+        isExpected: true,
+      },
+      changeTexts,
+      sharedContext
+    )
+  }
+
+  /** What Medusa should have of an entry, as of one moment. Without a lock. */
+  @InjectManager()
+  async readTextState(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<TextState> {
+    return await this.readTextState_(id, inOneSnapshot(sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async readTextState_(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<TextState> {
+    const entry = await findEntry(this, id, sharedContext)
+    const live = entry ? await this.readLive_(entry, sharedContext) : NOT_LIVE
+    return await this.textState_(entry, live, [], sharedContext)
+  }
+
+  /**
+   * Runs `changeTexts` while nobody else can publish, unpublish or delete the
+   * entry, also when it was deleted since. Returns the new `updated_at` of the
+   * entry's row when that moved.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async changeTexts(
+    change: LiveChange,
+    changeTexts: ChangeTexts,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Date | null> {
+    const row = await this.lockAndChangeTexts_(
+      change,
+      changeTexts,
+      sharedContext
+    )
+    // Set by the commit.
+    return row?.updated_at ?? null
+  }
+
+  @InjectTransactionManager()
+  protected async lockAndChangeTexts_(
+    { entry_id, changed_at, row_ids }: LiveChange,
+    changeTexts: ChangeTexts,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<EntryRow | undefined> {
+    const entry = await this.lockEntry_(entry_id, sharedContext)
+    const live = entry ? await this.readLive_(entry, sharedContext) : NOT_LIVE
+    return await this.changeTexts_(
+      entry,
+      live,
+      {
+        row_ids,
+        isExpected:
+          entry !== undefined && timeOf(entry.updated_at) === timeOf(changed_at),
+      },
+      changeTexts,
+      sharedContext
+    )
+  }
+
+  /**
+   * Runs `changeTexts` for a locked entry, and remembers whose texts Medusa has.
+   * Returns the entry's row if that was written.
+   */
+  @InjectTransactionManager()
+  protected async changeTexts_(
+    entry: EntryRow | undefined,
+    live: LiveState,
+    { row_ids, isExpected }: { row_ids: string[]; isExpected: boolean },
+    changeTexts: ChangeTexts | undefined,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<EntryRow | undefined> {
+    if (!changeTexts) {
+      return undefined
+    }
+    const state = await this.textState_(entry, live, row_ids, sharedContext)
+    const isWritten = await changeTexts(state, isExpected)
+    return isWritten && state.live
+      ? await this.entries_.update(
+          {
+            id: state.live.id,
+            texts_version_id: state.live.version_id,
+            updated_at: new Date(),
+          },
+          sharedContext
+        )
+      : undefined
+  }
+
+  @InjectTransactionManager()
+  protected async textState_(
+    entry: EntryRow | undefined,
+    live: LiveState,
+    rowIds: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<TextState> {
+    const ids = entry ? translatedRowIds(entry.id, live) : []
+    const state: TextState = {
+      changed_at: entry?.updated_at ?? null,
+      live: null,
+      base: null,
+      gone_ids: [...new Set(rowIds)].filter((id) => !ids.includes(id)),
+    }
+    if (!entry || live.published_at === null) {
+      return state
+    }
+    const findVersion = async (filters: object) => {
+      const [version] = await this.versions_.list(
+        { entry_id: entry.id, status: "published", ...filters },
+        { order: { number: "DESC" }, take: 1 },
+        sharedContext
+      )
+      return (
+        version && {
+          version_id: version.id,
+          revision: version.revision,
+          content: version.content,
+        }
+      )
+    }
+    const current = await findVersion({})
+    if (!current) {
+      return state
+    }
+    const { id, type } = entry
+    const baseId = live.texts_version_id
+    return {
+      ...state,
+      live: { id, type, type_row_id: typeRowId(type, live), ...current },
+      base:
+        baseId === null
+          ? null
+          : baseId === current.version_id
+            ? current
+            : ((await findVersion({ id: baseId })) ?? null),
     }
   }
 
@@ -543,7 +742,8 @@ export default class StorefrontStudioService extends MedusaService({
       )
     }
     const { title, slug, published_at, all_channels } = entry
-    return { title, slug, published_at, all_channels, rows }
+    const texts_version_id = entry.texts_version_id ?? null
+    return { title, slug, published_at, all_channels, texts_version_id, rows }
   }
 
   /**
@@ -573,6 +773,7 @@ export default class StorefrontStudioService extends MedusaService({
         slug: next.slug,
         published_at: next.published_at && new Date(next.published_at),
         all_channels: next.all_channels,
+        texts_version_id: next.texts_version_id,
       },
       sharedContext
     )
@@ -1036,7 +1237,8 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ type: string; content: DraftContent }> {
-    const { type, draft } = await this.retrieveEntry(id, sharedContext)
+    const { type, draft: current } = await this.retrieveEntry(id, sharedContext)
+    const draft = withoutReplaces(current)
     // The addresses in every language together: an entry without one of its own
     // in a language has the original's there.
     const found = await read<{ slug: string }>(

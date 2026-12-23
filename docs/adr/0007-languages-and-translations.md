@@ -32,11 +32,11 @@ Storefronts serve pages in several languages. Medusa has a Translation Module an
 }
 ```
 
-They are saved, versioned, restored and duplicated with the rest. Content stored without the key has none. A copy gets a free address in each language that has one of its own. Its title changes too, so a translation of the title that was up to date gets the new title as its `original`, and stays up to date. Amended 2026-12-23 (D3.1).
+They are saved, versioned, restored and duplicated with the rest, except for `replaces` (below), which a copy and a restored version leave out: it was a decision about the text that Medusa had then. Amended 2026-12-23 (D3.3). Content stored without the key has none. A copy gets a free address in each language that has one of its own. Its title changes too, so a translation of the title that was up to date gets the new title as its `original`, and stays up to date. Amended 2026-12-23 (D3.1).
 
 `original` is the wording that the translation was made from. When it differs from the current original, the translation is out of date. When it is left out, the server fills in the current one, which is also how "Still correct" is saved.
 
-**Checks.** A translation passes the same check as its field. An empty value is a missing translation, and is not stored. Publishing requires no translation. Refused as `invalid_content`, on a save and on a publish:
+**Checks.** A translation passes the same check as its field. An empty value is a missing translation, and is stored only beside `replaces`, to remove a text that was edited in Medusa. Amended 2026-12-23 (D3.3). Publishing requires no translation. Refused as `invalid_content`, on a save and on a publish:
 
 - `not_translatable`: a translation of a field whose column is not translatable.
 - `invalid_locale`: a key, or a text in a block's `locales`, that is not a language code. A code has one to three parts and at most 35 characters; Medusa does not normalise a longer one, so one language could be there twice.
@@ -57,9 +57,15 @@ Amended 2026-12-23 (D3.1).
 
 **Blocks in chosen languages.** A block's `locales` is `null` for all languages, or a list of codes in which `"original"` stands for the original.
 
-**Publishing writes translations to Medusa** in a step after the plugin's own transaction, through the Translation Module's service. It runs while the entry's row is locked and writes only when the entry has not changed since that transaction, so that two publishes cannot mix. A text that was removed is written as `""`, because Medusa merges. The translations of rows that are gone are deleted for good. The compensation puts the earlier texts back under the same conditions. Unpublishing deletes the entry's translations from Medusa, also those edited there, and can be undone. Deleting an entry removes them before the entry itself.
+**Publishing writes translations to Medusa** in a step after the plugin's own transaction, through the Translation Module's service. It runs while the entry's row is locked and writes only when the entry has not changed since that transaction, so that two publishes cannot mix. It writes the texts of every language in the draft, also of one that is off or that the store does not have. A text that was removed is written as `""`, because Medusa merges. The translations of rows that are gone are deleted for good.
 
-**Edits made in Medusa's screen** are live texts that differ from the last published version. Fields switched off in Medusa's settings are left out. The admin entry lists them as `medusa_edits`, each `{ path, locale, published, medusa }`. Publishing refuses each one that the draft has not settled, with the code `changed_in_medusa` at its path. A draft settles it by having Medusa's text as its value, or by `replaces` beside `value`, with the text in Medusa that it overwrites. If Medusa's text changes again, `replaces` no longer matches. It has no effect for a revision that is live already. The edits are read again just before the write; a new one makes the publish fail and undo.
+`texts_version_id` on the entry's row names the version whose texts Medusa has. When two publishes overlap, the first leaves its texts to the second, and this is how the second, and the list of edits, know that Medusa still has older ones. Undoing the second writes the texts of the first.
+
+The compensation puts the earlier texts back and undoes the live rows in the same transaction, under the same conditions, because which texts are right depends on whether the page can go back. It leaves a text that was edited in Medusa since. When Medusa fails during an undo, the page is still put back, and the log names the entry.
+
+Unpublishing deletes the entry's translations from Medusa, also those edited there, and can be undone. Deleting an entry removes them before the entry itself, in the same step and under the entry's lock, so that no publish can add new ones in between; when the entry cannot be deleted, they are put back. Amended 2026-12-23 (D3.3).
+
+**Edits made in Medusa's screen** are live texts that differ from the last published version, or from the one before it while a publish has not written its texts yet. Fields switched off in Medusa's settings are left out: they are not listed and refuse nothing, but an edit of such a field is not overwritten either, and is listed when the field is switched on again. So is a language code that a draft cannot have. The admin entry lists them as `medusa_edits`, each `{ path, locale, published, medusa }`, where `""` is a text that is missing. Every answer with one entry has the list, which is empty when the entry is not live; a list of entries does not have it. Publishing refuses each one that the draft has not settled, with the code `changed_in_medusa` at its path. A draft settles it by having Medusa's text as its value, in the form that a draft stores, or by `replaces` beside `value`, with exactly the text in Medusa that it overwrites, also when that is broken or `""`. Removing the block settles its edits too, because its texts go with it. If Medusa's text changes again, `replaces` no longer matches. It has no effect for a revision that is live already. The edits are read again just before the write; a new one makes the publish fail and undo. The first publish of an entry that is offline checks no edits, because nothing of it is live. Amended 2026-12-23 (D3.3).
 
 **Store routes** take the language as Medusa's do: `?locale=` or the header `x-medusa-locale`. A language that the store does not have, and `defaultLocale`, give the original.
 
@@ -78,7 +84,9 @@ A translation that does not pass its field's check gives the original.
 - A new language shows every page at once, in the original until it is translated.
 - Medusa's translations are outside the plugin's transaction. For a moment during a publish or its undo, a visitor can get the new page with old translations.
 - An edit made in Medusa between the last check and the write is overwritten; that module offers no lock for it.
-- Unpublishing loses edits made in Medusa that the draft does not have.
+- Unpublishing loses edits made in Medusa that the draft does not have. So does removing their block. Amended 2026-12-23 (D3.3).
+- Writing the texts takes a second connection to the database while the first holds the entry's lock. So that many publishes at once cannot use up the connections, each server writes the texts of one entry at a time. Amended 2026-12-23 (D3.3).
+- When the server stops between the two transactions of a publish, the page is live with the texts it had before. Publishing it again writes them. Amended 2026-12-23 (D3.3).
 - A text cannot be empty in one language and filled in the original.
 - An editor cannot take an address that a switched-off language of another page holds.
 - Counts of missing and out-of-date texts are left to D7, with a table of their own.
@@ -101,5 +109,5 @@ A translation that does not pass its field's check gives the original.
 - **Translations.** Keep a translation in the draft beside its original, as `{ value, original }`. Check it with its field's own check, treat an empty value as missing, and fall back to the original field by field. Never require one to publish. (with: 0004)
 - **Languages of an entry.** An entry is live in a language unless `is_enabled` is `false` there. A block's `locales` names the original as `"original"`.
 - **Addresses per language.** Within a language, live entries of one type that share a channel never share an address, also when the language is off or removed. Check and lock every address of the entry, old and new. (with: 0003, 0006)
-- **Writing to Medusa.** Write translations only in a publish or unpublish step with a compensation, through the Translation Module's service, under the entry's row lock and only if the entry has not changed since. Remove a text by writing `""`. Remove the translations of deleted rows. (with: 0003)
+- **Writing to Medusa.** Write translations only in a step of a publish, an unpublish or a delete that puts the old ones back when it fails, through the Translation Module's service, under the entry's row lock and only if the entry has not changed since; one entry at a time on each server. Keep `texts_version_id` the version whose texts Medusa has. Remove a text by writing `""`. Remove the translations of deleted rows. (with: 0003)
 - **Medusa's edits.** Never overwrite a text that was edited in Medusa's screen unless the draft has that text or names it in `replaces`; refuse the publish with `changed_in_medusa`.

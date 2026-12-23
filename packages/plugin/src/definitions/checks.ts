@@ -6,6 +6,7 @@ export type ContentError = {
   path: string
   code:
     | FieldProblem["code"]
+    | "changed_in_medusa"
     | "duplicate_id"
     | "duplicate_locale"
     | "entry_in_use"

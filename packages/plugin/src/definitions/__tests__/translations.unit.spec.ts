@@ -1,6 +1,7 @@
 import { checkDraft, checkForPublish } from "../content"
 import type { Definition } from "../define"
 import { contentTypes } from "../registry"
+import { withoutReplaces } from "../translations"
 
 const page = contentTypes.get("page") as Definition
 
@@ -102,6 +103,68 @@ describe("translations", () => {
       "de-DE": { is_enabled: false, slug: "", fields: {} },
       "fr-FR": { is_enabled: true, slug: "", fields: {} },
     })
+  })
+
+  it("keep the text in Medusa that they replace as it is, also when it is broken", () => {
+    const content = contentOf({
+      translations: {
+        "de-DE": {
+          // Removes Medusa's text.
+          title: { value: "", replaces: " Wir " },
+          fields: {
+            seo_title: { value: "Über", replaces: "" },
+            // Nothing to write and nothing to remove.
+            seo_description: { value: "", replaces: "" },
+          },
+        },
+      },
+      blocks: [
+        {
+          type: "rich_text",
+          translations: {
+            "de-DE": { content: { value: richText("Hi"), replaces: "<p>" } },
+          },
+        },
+      ],
+    })
+
+    expect(content.translations["de-DE"]).toMatchObject({
+      title: { value: "", original: "About us", replaces: " Wir " },
+      fields: { seo_title: { value: "Über", original: "About", replaces: "" } },
+    })
+    expect(content.translations["de-DE"].fields).not.toHaveProperty(
+      "seo_description"
+    )
+    expect(content.blocks[0].translations["de-DE"].content.replaces).toBe("<p>")
+
+    // A copy starts without them.
+    const { translations, blocks } = withoutReplaces(content)
+    expect(translations).toEqual({
+      "de-DE": {
+        is_enabled: true,
+        slug: "",
+        fields: { seo_title: { value: "Über", original: "About" } },
+      },
+    })
+    expect(blocks[0].translations["de-DE"].content).not.toHaveProperty(
+      "replaces"
+    )
+  })
+
+  it("are refused when what they replace is not a text", () => {
+    expect(
+      problems({
+        translations: {
+          "de-DE": {
+            title: { value: "Über uns", replaces: 1 },
+            fields: { seo_title: { value: "Über", replaces: "a\u0000" } },
+          },
+        },
+      })
+    ).toEqual([
+      "translations.de-DE.title.replaces invalid_type",
+      "translations.de-DE.fields.seo_title.replaces invalid_text",
+    ])
   })
 
   it("have codes in Medusa's form", () => {
