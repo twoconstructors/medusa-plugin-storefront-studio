@@ -7,12 +7,8 @@ import {
   type StorefrontStudioService,
 } from "../../../../modules/storefront-studio"
 import { channelsOf } from "../../../utils/store-channels"
-import {
-  contentTypeOf,
-  notLive,
-  toStoreBlocks,
-  toStoreEntry,
-} from "../entries/store-entry"
+import { languagesOf } from "../../../utils/store-languages"
+import { notLive, toWholeStoreEntry } from "../entries/store-entry"
 import type { StoreGetHome } from "./validators"
 
 export async function GET(
@@ -20,15 +16,13 @@ export async function GET(
   res: MedusaResponse
 ): Promise<void> {
   const channelIds = channelsOf(req, req.validatedQuery as StoreGetHome)
+  const languages = await languagesOf(req)
   const service = req.scope.resolve<StorefrontStudioService>(
     STOREFRONT_STUDIO_MODULE
   )
-  const entry = await service.findHomepage(channelIds)
+  const entry = await service.findHomepage(channelIds, languages.locale)
   if (!entry) {
     throw notLive()
   }
-  const type = contentTypeOf(entry.type)
-  res.json({
-    entry: { ...toStoreEntry(type, entry), blocks: toStoreBlocks(entry) },
-  })
+  res.json({ entry: await toWholeStoreEntry(req.scope, entry, languages) })
 }

@@ -5,7 +5,10 @@ import {
   type Definition,
   type DraftContent,
 } from "../../definitions"
-import { StorefrontStudioEntryChannel } from "./models"
+import {
+  StorefrontStudioEntryChannel,
+  StorefrontStudioEntryLocale,
+} from "./models"
 
 /** A row of a type's or a block's table. One without an id gets a new one. */
 export type LiveRow = { id?: string } & Record<string, unknown>
@@ -20,10 +23,15 @@ export type LiveState = {
   published_at: Date | string | null
   /** If not, `rows` has a row for each channel. */
   all_channels: boolean
+  /** The version whose texts Medusa has. See `TextState`. */
+  texts_version_id: string | null
   rows: LiveRows
 }
 
-/** An entry that is live. In a list, `rows` has only its type's own fields. */
+/**
+ * An entry that is live, with its original texts and address. In a list, `rows`
+ * has only its type's own fields and its languages.
+ */
 export type LiveEntry = {
   id: string
   type: string
@@ -32,6 +40,8 @@ export type LiveEntry = {
   published_at: string
   /** Of the channel that the answer is for, or the default one for several. */
   is_homepage: boolean
+  /** The language to show it in. `null` for the original. */
+  locale: string | null
   rows: LiveRows
 }
 
@@ -45,23 +55,42 @@ export type PreviousLive = {
   live: LiveState
 }
 
+/**
+ * The original's address and those of the other languages. A language with an
+ * empty one, or without a key, has the original's.
+ */
+export type Addresses = {
+  slug: string | null
+  translations: Record<string, { slug: string }>
+}
+
+/** The address in a language, as an event has it. */
+export type LocaleAddress = {
+  locale: string
+  slug: string
+  previous_slug?: string
+}
+
 export const NOT_LIVE: LiveState = {
   title: "",
   slug: null,
   published_at: null,
   all_channels: true,
+  texts_version_id: null,
   rows: {},
 }
 
 const channelModel = StorefrontStudioEntryChannel.name
+export const localeModel = StorefrontStudioEntryLocale.name
 
 /**
- * The names of the models with the rows of a live entry: its channels, and the
- * fields of its type and its blocks.
+ * The names of the models with the rows of a live entry: its channels, its
+ * languages, and the fields of its type and its blocks.
  */
 export const liveModels = [
   ...new Set([
     channelModel,
+    localeModel,
     ...[...contentTypes.values(), ...blockTypes.values()].map(
       ({ model }) => model
     ),
@@ -70,7 +99,8 @@ export const liveModels = [
 
 /**
  * The live rows of checked content. A block has the id that its draft has. The
- * rows of the type's own fields and of a channel keep theirs while they stay.
+ * rows of the type's own fields, of a channel and of a language keep theirs while
+ * they stay.
  */
 export function toLiveRows(
   entry: { id: string; type: string },
@@ -81,12 +111,24 @@ export function toLiveRows(
   const channelRowIds = new Map(
     current[channelModel]?.map((row) => [row.sales_channel_id, row.id])
   )
+  const localeRowIds = new Map(
+    current[localeModel]?.map((row) => [row.locale, row.id])
+  )
   const rows: LiveRows = {
     [channelModel]: (content.sales_channel_ids ?? []).map(
       (sales_channel_id) => ({
         id: channelRowIds.get(sales_channel_id),
         entry_id: entry.id,
         sales_channel_id,
+      })
+    ),
+    [localeModel]: Object.entries(content.translations).map(
+      ([locale, { slug, is_enabled }]) => ({
+        id: localeRowIds.get(locale),
+        entry_id: entry.id,
+        locale,
+        slug: slug === "" ? null : slug,
+        is_enabled,
       })
     ),
     [typeModel]: [
@@ -105,6 +147,28 @@ export function toLiveRows(
   return rows
 }
 
+/** The ids of the live rows that can have translations in Medusa. */
+export function translatedRowIds(
+  entryId: string,
+  { published_at, rows }: Pick<LiveState, "published_at" | "rows">
+): string[] {
+  return published_at === null
+    ? []
+    : [
+        entryId,
+        ...Object.entries(rows).flatMap(([model, modelRows]) =>
+          model === channelModel || model === localeModel
+            ? []
+            : modelRows.flatMap(({ id }) => (id === undefined ? [] : [id]))
+        ),
+      ]
+}
+
+/** The id of the row with the type's own fields, of an entry that is live. */
+export function typeRowId(type: string, { rows }: LiveState): string {
+  return String(rows[modelOf(contentTypes, type)]?.[0]?.id)
+}
+
 /** The live channels in the form that content has them. */
 export function toChannelIds({
   all_channels,
@@ -115,14 +179,80 @@ export function toChannelIds({
     : (rows[channelModel] ?? []).map((row) => String(row.sales_channel_id))
 }
 
-/** `undefined` for an entry that is not live. */
+/** The live addresses in the form that content has them. */
+export function toAddresses({
+  slug,
+  rows,
+}: Pick<LiveState, "slug" | "rows">): Addresses {
+  return {
+    slug,
+    translations: Object.fromEntries(
+      (rows[localeModel] ?? []).map((row) => [
+        String(row.locale),
+        { slug: String(row.slug ?? "") },
+      ])
+    ),
+  }
+}
+
+/**
+ * The address in each language that has one of its own now, or had one before.
+ * In every other language it is the original's. `previous_slug` is there when
+ * the address in the language was another one before.
+ */
+export function localeAddresses(
+  now: Addresses,
+  previous?: Addresses
+): LocaleAddress[] {
+  const locales = [now, previous].flatMap((addresses) =>
+    Object.entries(addresses?.translations ?? {}).flatMap(
+      ([locale, { slug }]) => (slug === "" ? [] : [locale])
+    )
+  )
+  return [...new Set(locales)].sort().flatMap((locale): LocaleAddress[] => {
+    const slug = addressIn(now, locale)
+    const previousSlug = previous && addressIn(previous, locale)
+    if (!slug) {
+      return []
+    }
+    return [
+      {
+        locale,
+        slug,
+        ...(previousSlug &&
+          previousSlug !== slug && { previous_slug: previousSlug }),
+      },
+    ]
+  })
+}
+
+/** Its own address in the language, or else the original's. */
+export function addressIn(
+  { slug, translations }: Addresses,
+  locale: string
+): string | null {
+  return translations[locale]?.slug || slug
+}
+
+/** Whether a live entry is on in a language, which it is without a row for it. */
+export function isLiveIn(rows: LiveRows, locale: string): boolean {
+  return !rows[localeModel]?.some(
+    (row) => row.locale === locale && row.is_enabled === false
+  )
+}
+
+/**
+ * `undefined` for an entry that is not live. One that is off in the language is
+ * shown in the original.
+ */
 export function toLiveEntry(
   entry: Pick<LiveState, "title" | "slug" | "published_at"> & {
     id: string
     type: string
   },
   rows: LiveRows,
-  homepageId: string | undefined
+  homepageId: string | undefined,
+  locale: string | null
 ): LiveEntry | undefined {
   const { id, type, title, slug, published_at } = entry
   return slug === null || published_at === null
@@ -134,6 +264,7 @@ export function toLiveEntry(
         slug,
         published_at: new Date(published_at).toISOString(),
         is_homepage: id === homepageId,
+        locale: locale !== null && isLiveIn(rows, locale) ? locale : null,
         rows,
       }
 }

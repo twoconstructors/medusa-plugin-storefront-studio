@@ -9,6 +9,7 @@ import { EntryEvents } from "./events"
 import { checkPublishStep } from "./steps/check-publish"
 import { getEntryStep } from "./steps/get-entry"
 import { publishEntryStep } from "./steps/publish-entry"
+import { publishTranslationsStep } from "./steps/publish-translations"
 
 export type PublishEntryWorkflowInput = {
   id: string
@@ -18,8 +19,10 @@ export type PublishEntryWorkflowInput = {
 }
 
 /**
- * Makes an entry's draft live and adds it to the history. The hook `validate`
- * runs before anything is written and stops the publish with a `MedusaError`.
+ * Makes an entry's draft live, with its translations, and adds it to the history.
+ * A text that was edited in Medusa is not overwritten, unless the draft names it
+ * in `replaces`. The hook `validate` runs before anything is written and stops
+ * the publish with a `MedusaError`.
  */
 export const storefrontStudioPublishEntryWorkflow = createWorkflow(
   "storefront-studio-publish-entry",
@@ -40,7 +43,8 @@ export const storefrontStudioPublishEntryWorkflow = createWorkflow(
       content,
       user_id: input.user_id,
     })
-    const data = transform(published, ({ entry, previous_slug }) => {
+    publishTranslationsStep(published.previous)
+    const data = transform(published, ({ entry, previous_slug, locales }) => {
       const { id, type, draft } = entry
       return {
         id,
@@ -48,6 +52,7 @@ export const storefrontStudioPublishEntryWorkflow = createWorkflow(
         slug: draft.slug,
         ...(previous_slug !== null &&
           previous_slug !== draft.slug && { previous_slug }),
+        locales,
       }
     })
     emitEventStep({ eventName: EntryEvents.PUBLISHED, data })

@@ -15,15 +15,6 @@ Rows are built in number order. What each delivers is described in the [product 
 
 <!-- One entry per planned row: "### D<n> — <title>", its one-line scope, what it needs, the records it will likely write or touch. -->
 
-### D3 — Languages
-
-Translations held in the draft and published with the page, a slug per language, field-by-field fallback, languages switched off per page, detection of edits made in Medusa's own screen, and the `extraLocales` and `defaultLocale` options.
-
-- Track: Content core
-- Needs: D1, D2
-- Records: translations
-- Note: Carried from D1: when a translation fails its field's check, the Store API returns the original text, not an empty value (`toStoreFields`).
-
 ### D4 — Storefront section and Pages list
 
 The Storefront menu item with the plugin's own menu inside the page, and the Pages list with search, filters, sorting and row actions; the first browser tests run in CI.

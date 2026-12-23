@@ -4,6 +4,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
+import { deleteWithTexts } from "./medusa-texts"
 
 export const createEntryStep = createStep(
   "create-entry",
@@ -19,9 +20,12 @@ export const createEntryStep = createStep(
   },
   async (id, { container }) => {
     if (id) {
-      await container
-        .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-        .removeCreatedEntry(id)
+      const service = container.resolve<StorefrontStudioService>(
+        STOREFRONT_STUDIO_MODULE
+      )
+      await deleteWithTexts(container, id, (removeTexts) =>
+        service.removeCreatedEntry(id, removeTexts)
+      )
     }
   }
 )

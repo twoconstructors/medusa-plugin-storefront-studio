@@ -17,10 +17,10 @@ export type DeleteEntryWorkflowInput = {
 export const storefrontStudioDeleteEntryWorkflow = createWorkflow(
   "storefront-studio-delete-entry",
   function (input: DeleteEntryWorkflowInput) {
-    const { type, slug } = deleteEntryStep(input.id)
+    const { type, slug, locales } = deleteEntryStep(input.id)
     emitEventStep({
       eventName: EntryEvents.DELETED,
-      data: { id: input.id, type, slug },
+      data: { id: input.id, type, slug, locales },
     })
     return new WorkflowResponse({ id: input.id })
   }

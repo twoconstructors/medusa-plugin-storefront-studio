@@ -112,7 +112,7 @@ Translations are part of the first version. An editor picks a language in the pa
 - **Block models** decide which fields are translatable, through Medusa’s own translatable() setting. The editor reads it from the model. In the built-in blocks, text, rich text, images and links are translatable; numbers, products and layout settings are not. An image or a link stays the same as in the original unless the editor changes it for one language, and never counts as missing.
 - **Missing translations** fall back field by field to the default language, and the editor shows how many are missing.
 - **Drafts cover translations too:** publishing makes all languages live together, and a language that isn’t ready can be switched off for that page.
-- **A language that is switched off** gives “page not found” for that page. The original language is always live. A homepage never disappears: it shows the original text instead (proposed). Settings and menus do the same, and a product falls back to Medusa’s plain description.
+- **A language that is switched off** gives “page not found” for that page. The original language is always live. A homepage never disappears: it shows the original text instead. Settings and menus do the same, and a product falls back to Medusa’s plain description.
 - **Slugs** are set per language, such as `/about-us` and `/par-mums`.
 - **No slug in a language** means the page uses the original one there.
 - **Language links:** the Store API returns a page’s slug in every live language, for language switchers and search engine tags.
@@ -152,7 +152,7 @@ The Translation Module has no drafts: a saved translation is live at once. Keepi
 - A plugin’s models and migration were installed by `medusa db:migrate`, with no model or migration written in the store.
 - A block model from the store’s own module could be attached to a shipped page and read by that page’s id, using one extra query.
 - Both the shipped and the custom block were translated by Medusa’s Translation Module.
-- A field that is empty in the original language stays empty even if it has a translation. The editor must therefore ask for the original text first.
+- Medusa never translates a field that has no value (`null`) in the original language, but it does translate an empty text. The plugin stores an empty optional text as an empty text, so its Store API returns a translation also when the original is empty.
 - Deleting a page removed the shipped blocks, but left the custom block and all translations behind. The plugin’s delete workflow must remove them.
 
 **What this design costs**

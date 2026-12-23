@@ -3,8 +3,9 @@ import type {
   MedusaResponse,
 } from "@medusajs/framework/http"
 import { storefrontStudioPublishEntryWorkflow } from "../../../../../../workflows/publish-entry"
+import { toAdminEntry } from "../../../../../utils/admin-entry"
 import { sendOwnErrors } from "../../../../../utils/own-errors"
-import { userIdOf, withSavers } from "../../../../../utils/saved-by"
+import { userIdOf } from "../../../../../utils/saved-by"
 import type { AdminChangeRevision } from "../../validators"
 
 export async function POST(
@@ -21,7 +22,7 @@ export async function POST(
         user_id: userIdOf(req),
       },
     })
-    const [entry] = await withSavers(req.scope, [result.entry])
+    const entry = await toAdminEntry(req.scope, result.entry)
     res.json({ entry })
   })
 }

@@ -7,6 +7,7 @@ import {
   type StorefrontStudioService,
 } from "../../../../modules/storefront-studio"
 import { storefrontStudioCreateEntryWorkflow } from "../../../../workflows/create-entry"
+import { toAdminEntry } from "../../../utils/admin-entry"
 import { sendOwnErrors } from "../../../utils/own-errors"
 import { userIdOf, withSavers } from "../../../utils/saved-by"
 import type { AdminCreateEntry, AdminListEntries } from "./validators"
@@ -41,7 +42,7 @@ export async function POST(
     ).run({
       input: { ...req.validatedBody, user_id: userIdOf(req) },
     })
-    const [entry] = await withSavers(req.scope, [result.entry])
+    const entry = await toAdminEntry(req.scope, result.entry)
     res.json({ entry, warnings: result.warnings })
   })
 }

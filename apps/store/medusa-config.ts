@@ -16,7 +16,11 @@ module.exports = defineConfig({
   plugins: [
     {
       resolve: "medusa-plugin-storefront-studio",
-      options: {},
+      options: {
+        defaultLocale: "en-US",
+        // Not in Medusa's list of languages, and its admin cannot add one.
+        extraLocales: [{ code: "lv-LV", name: "Latvian (Latvia)" }],
+      },
     },
   ],
 })

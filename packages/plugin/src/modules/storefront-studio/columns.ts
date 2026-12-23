@@ -14,6 +14,6 @@ export const blockColumns = (idPrefix: string) => ({
   ...entryColumns(idPrefix),
   /** The block's place on the page, across the tables of all block types. */
   rank: model.number(),
-  /** `null` for all languages. */
+  /** `null` for all languages. The original is `"original"`. */
   locales: model.array().nullable(),
 })

@@ -324,13 +324,14 @@ medusaIntegrationTestRunner({
             published_by: { id: expect.any(String), name: "Ben" },
             sales_channel_ids,
             fields,
+            translations: {},
             blocks,
           },
         })
         expect(await eventsSoFar()).toEqual([
           {
             name: "storefront_studio.entry.published",
-            data: { id: created.id, type: "page", slug: "about" },
+            data: { id: created.id, type: "page", slug: "about", locales: [] },
           },
         ])
       })
@@ -385,7 +386,13 @@ medusaIntegrationTestRunner({
         expect(await rows("storefront_studio_rich_text")).toEqual([])
         expect((await eventsSoFar())[1]).toEqual({
           name: "storefront_studio.entry.published",
-          data: { id, type: "page", slug: "new", previous_slug: "old" },
+          data: {
+            id,
+            type: "page",
+            slug: "new",
+            previous_slug: "old",
+            locales: [],
+          },
         })
       })
 
@@ -411,7 +418,7 @@ medusaIntegrationTestRunner({
         ])
         const event = {
           name: "storefront_studio.entry.published",
-          data: { id: first.id, type: "page", slug: "about" },
+          data: { id: first.id, type: "page", slug: "about", locales: [] },
         }
         expect(await eventsSoFar()).toEqual([event, event])
       })
@@ -482,6 +489,7 @@ medusaIntegrationTestRunner({
               slug: "mine",
               sales_channel_ids: null,
               fields: {},
+              translations: {},
               blocks: [],
             },
             user_id: null,
@@ -697,7 +705,7 @@ medusaIntegrationTestRunner({
         expect((await eventsSoFar()).slice(1)).toEqual([
           {
             name: "storefront_studio.entry.unpublished",
-            data: { id: live.id, type: "page", slug: "about" },
+            data: { id: live.id, type: "page", slug: "about", locales: [] },
           },
         ])
       })
@@ -731,7 +739,7 @@ medusaIntegrationTestRunner({
         })
         expect((await eventsSoFar())[1]).toEqual({
           name: "storefront_studio.entry.unpublished",
-          data: { id: live.id, type: "page", slug: "about" },
+          data: { id: live.id, type: "page", slug: "about", locales: [] },
         })
       })
 
@@ -762,6 +770,7 @@ medusaIntegrationTestRunner({
           id,
           type: "page",
           slug: "about-us",
+          locales: [],
         })
       })
     })
@@ -965,7 +974,8 @@ medusaIntegrationTestRunner({
         await createLive("New", "about")
         expect((await eventsSoFar())[2]).toEqual({
           name: "storefront_studio.entry.deleted",
-          data: { id, type: "page", slug: "about" },
+          // In Latvian it had no address of its own.
+          data: { id, type: "page", slug: "about", locales: [] },
         })
       })
 
@@ -977,7 +987,7 @@ medusaIntegrationTestRunner({
         expect(await eventsSoFar()).toEqual([
           {
             name: "storefront_studio.entry.deleted",
-            data: { id, type: "page", slug: null },
+            data: { id, type: "page", slug: null, locales: [] },
           },
         ])
       })

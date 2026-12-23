@@ -167,6 +167,7 @@ medusaIntegrationTestRunner({
             status: "draft",
             published_at: null,
             placements: [],
+            medusa_edits: [],
             draft: {
               revision: 1,
               title: "About us",
@@ -178,6 +179,7 @@ medusaIntegrationTestRunner({
                 seo_image: "",
                 hide_from_search: false,
               },
+              translations: {},
               blocks: [
                 {
                   // The prefix of the Hero's own table.
@@ -191,6 +193,7 @@ medusaIntegrationTestRunner({
                     button_label: "",
                     button_link: "",
                   },
+                  translations: {},
                 },
               ],
               saved_at: expect.stringMatching(/^\d{4}-.*Z$/),

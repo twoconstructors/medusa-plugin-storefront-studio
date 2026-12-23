@@ -3,8 +3,8 @@ import type {
   MedusaResponse,
 } from "@medusajs/framework/http"
 import { storefrontStudioUnpublishEntryWorkflow } from "../../../../../../workflows/unpublish-entry"
+import { toAdminEntry } from "../../../../../utils/admin-entry"
 import { sendOwnErrors } from "../../../../../utils/own-errors"
-import { withSavers } from "../../../../../utils/saved-by"
 
 export async function POST(
   req: AuthenticatedMedusaRequest,
@@ -16,7 +16,7 @@ export async function POST(
     ).run({
       input: { id: req.params.id },
     })
-    const [entry] = await withSavers(req.scope, [result.entry])
+    const entry = await toAdminEntry(req.scope, result.entry)
     res.json({ entry })
   })
 }

@@ -153,8 +153,10 @@ medusaIntegrationTestRunner({
           entry: {
             id: entry.id,
             type: "page",
+            locale: null,
             title: "About us",
             slug: "about-us",
+            alternates: [{ locale: "en-US", slug: "about-us" }],
             published_at: entry.published_at,
             is_homepage: false,
             fields: {
@@ -351,8 +353,10 @@ medusaIntegrationTestRunner({
             {
               id: second.id,
               type: "page",
+              locale: null,
               title: "Second",
               slug: "second",
+              alternates: [{ locale: "en-US", slug: "second" }],
               published_at: second.published_at,
               is_homepage: false,
               fields: {
@@ -364,8 +368,10 @@ medusaIntegrationTestRunner({
             {
               id: first.id,
               type: "page",
+              locale: null,
               title: "First",
               slug: "first",
+              alternates: [{ locale: "en-US", slug: "first" }],
               published_at: first.published_at,
               is_homepage: false,
               fields: {
@@ -413,7 +419,7 @@ medusaIntegrationTestRunner({
         }
       })
 
-      it("answers a request that names a language, in the original", async () => {
+      it("is in the original for a language that the store does not have", async () => {
         await createLive("About us", "about-us")
 
         for (const path of ["/page", "/page/about-us"]) {

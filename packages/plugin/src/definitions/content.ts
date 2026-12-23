@@ -1,17 +1,41 @@
+import { normalizeLocale } from "@medusajs/framework/utils"
+import { checkSlug, refuseUnknownKeys, type ContentError } from "./checks"
 import type { Definition } from "./define"
 import {
   plainText,
-  type FieldProblem,
+  type FieldDefinition,
   type FieldValue,
   type StoreFieldValue,
 } from "./fields"
 import { isRecord } from "./is-record"
 import { blockTypes } from "./registry"
-import { isValidSlug, MAX_SLUG_LENGTH } from "./slug"
 import { isStorableText } from "./storable-text"
+import { isLocaleCode, ORIGINAL } from "./locales"
+import { isTranslatable } from "./translatable"
+import {
+  checkBlockTranslations,
+  checkEntryTranslations,
+  titleField,
+  type EntryTranslation,
+  type TranslatedFields,
+  type Translations,
+} from "./translations"
 
 /** Medusa's ids are about 30 long. Each error's path repeats the block's id. */
 const MAX_BLOCK_ID_LENGTH = 100
+
+/** The largest request body of a create or a save, in bytes. */
+export const MAX_BODY_SIZE = 5 * 1024 * 1024
+
+/**
+ * Of a draft as it is stored, which can be larger than what was sent: each
+ * translation without an `original` gets a copy of it. Below the limit of the
+ * body, so that a client can send back the draft that it was given.
+ */
+const MAX_CONTENT_SIZE = 4.5 * 1024 * 1024
+
+/** `"id":"…",` with an id from the server, which a new block gets later. */
+const BLOCK_ID_SIZE = 50
 
 export type FieldValues = Record<string, FieldValue>
 
@@ -19,9 +43,10 @@ export type DraftBlock = {
   /** Missing until the block is first saved. */
   id?: string
   type: string
-  /** `null` for all languages. */
+  /** `null` for all languages. The original is `"original"`. */
   locales: string[] | null
   fields: FieldValues
+  translations: Translations<TranslatedFields>
 }
 
 export type DraftContent = {
@@ -30,30 +55,24 @@ export type DraftContent = {
   /** `null` for all sales channels. */
   sales_channel_ids: string[] | null
   fields: FieldValues
+  translations: Translations<EntryTranslation>
   blocks: DraftBlock[]
 }
 
-/** Content from before there were channels has no key for them: it is in all. */
-export type StoredContent = Omit<DraftContent, "sales_channel_ids"> &
-  Partial<Pick<DraftContent, "sales_channel_ids">>
+/**
+ * Content from before there were channels has no key for them: it is in all.
+ * From before there were translations, it has none, and neither have its blocks.
+ */
+export type StoredContent = Omit<
+  DraftContent,
+  "sales_channel_ids" | "translations" | "blocks"
+> &
+  Partial<Pick<DraftContent, "sales_channel_ids" | "translations">> & {
+    blocks: StoredBlock[]
+  }
 
-export type ContentError = {
-  /** Leads to the field, such as `blocks.<block id>.fields.heading`. */
-  path: string
-  code:
-    | FieldProblem["code"]
-    | "duplicate_id"
-    | "entry_in_use"
-    | "incomplete_group"
-    | "invalid_id"
-    | "invalid_slug"
-    | "required"
-    | "slug_in_use"
-    | "unknown_block"
-    | "unknown_channel"
-    | "unknown_field"
-  message: string
-}
+export type StoredBlock = Omit<DraftBlock, "translations"> &
+  Partial<Pick<DraftBlock, "translations">>
 
 /** An error on a publish. A save only warns about it. */
 export const NO_CHANNEL: ContentError = {
@@ -71,10 +90,23 @@ export type ContentCheck =
  * Checks the shape of a draft and returns it as it is stored, with every field
  * present. Missing required fields are allowed. Any other key than those of
  * `DraftContent` is refused, so a route takes `revision` off the request's body
- * first.
+ * first. The size is checked here only, because a publish stores what was saved.
  */
 export function checkDraft(type: Definition, input: unknown): ContentCheck {
-  return checkContent(type, input, false)
+  const checked = checkContent(type, input, false)
+  if (checked.content && isTooLarge(checked.content)) {
+    return {
+      content: null,
+      errors: [
+        {
+          path: "",
+          code: "too_large",
+          message: `The draft, with the originals beside its translations, can be at most ${MAX_CONTENT_SIZE / 1024 / 1024} MB.`,
+        },
+      ],
+    }
+  }
+  return checked
 }
 
 /**
@@ -89,23 +121,67 @@ export function checkForPublish(
 }
 
 /**
- * The Store API form of a type's or a block's own fields, from its live row. A
- * value that does not pass its check is returned as an empty one. A translation
- * broken in Medusa's screen has to give the original instead: that comes with
- * the languages, in D3.
+ * The Store API form of a type's or a block's own fields, from its live row and
+ * the texts that Medusa has for it in the language of the answer. A translation
+ * that is missing, or that was broken in Medusa's screen, gives the original, and
+ * an original that does not pass its check an empty value.
  */
 export function toStoreFields(
   definition: Definition,
-  row: Record<string, unknown>
+  row: Record<string, unknown>,
+  translations: Record<string, unknown> = {}
 ): Record<string, StoreFieldValue> {
   const result: Record<string, StoreFieldValue> = {}
   for (const [name, field] of Object.entries(definition.fields)) {
     if (field.toStore) {
-      const parsed = field.parse(row[name] ?? field.empty)
-      result[name] = field.toStore("value" in parsed ? parsed.value : field.empty)
+      const translated = isTranslatable(definition.model, name)
+        ? usableValue(field, translations[name])
+        : undefined
+      result[name] = field.toStore(
+        translated ?? usableValue(field, row[name]) ?? field.empty
+      )
     }
   }
   return result
+}
+
+/** The title in the language of the answer, as `toStoreFields` has a field. */
+export function toStoreTitle(title: string, translation: unknown): string {
+  return String(usableValue(titleField, translation) ?? title)
+}
+
+/** `undefined` for a value that is empty or does not pass its field's check. */
+function usableValue(
+  { parse, empty }: FieldDefinition,
+  value: unknown
+): FieldValue | undefined {
+  const parsed = parse(value ?? empty)
+  return "value" in parsed && parsed.value !== empty ? parsed.value : undefined
+}
+
+/**
+ * Adds up the size as JSON and stops at the limit. The whole text is never
+ * built: with a large original in many languages, it could be hundreds of MB.
+ */
+function isTooLarge(content: DraftContent): boolean {
+  let left = MAX_CONTENT_SIZE - content.blocks.length * BLOCK_ID_SIZE
+  const add = (value: unknown): void => {
+    if (left < 0) {
+      return
+    }
+    if (typeof value !== "object" || value === null) {
+      left -= Buffer.byteLength(JSON.stringify(value))
+      return
+    }
+    // Two brackets, and for each key its quotes, a colon and a comma.
+    left -= 2
+    for (const [key, item] of Object.entries(value)) {
+      left -= key.length + 4
+      add(item)
+    }
+  }
+  add(content)
+  return left < 0
 }
 
 function checkContent(
@@ -125,19 +201,36 @@ function checkContent(
   const errors: ContentError[] = []
   refuseUnknownKeys(
     input,
-    ["title", "slug", "sales_channel_ids", "fields", "blocks"],
+    ["title", "slug", "sales_channel_ids", "fields", "translations", "blocks"],
     "",
     errors
   )
+  const title = checkTitle(input.title, publishing, errors)
+  const slug = checkSlug(input.slug, "slug", errors)
+  if (publishing && (input.slug ?? "") === "") {
+    errors.push({
+      path: "slug",
+      code: "required",
+      message: "Address is required.",
+    })
+  }
+  const sales_channel_ids = checkChannels(
+    input.sales_channel_ids,
+    publishing,
+    errors
+  )
+  const fields = checkFields(type, input.fields, "fields", publishing, errors)
   const content: DraftContent = {
-    title: checkTitle(input.title, publishing, errors),
-    slug: checkSlug(input.slug, publishing, errors),
-    sales_channel_ids: checkChannels(
-      input.sales_channel_ids,
-      publishing,
+    title,
+    slug,
+    sales_channel_ids,
+    fields,
+    translations: checkEntryTranslations(
+      type,
+      input.translations,
+      { title, fields },
       errors
     ),
-    fields: checkFields(type, input.fields, "fields", publishing, errors),
     blocks: checkBlocks(input.blocks, publishing, errors),
   }
   return errors.length > 0
@@ -172,38 +265,6 @@ function checkTitle(
     })
   }
   return parsed.value
-}
-
-function checkSlug(
-  input: unknown,
-  publishing: boolean,
-  errors: ContentError[]
-): string {
-  const slug = input ?? ""
-  if (typeof slug !== "string") {
-    errors.push({
-      path: "slug",
-      code: "invalid_type",
-      message: "The address must be a text.",
-    })
-    return ""
-  }
-  if (slug === "") {
-    if (publishing) {
-      errors.push({
-        path: "slug",
-        code: "required",
-        message: "Address is required.",
-      })
-    }
-  } else if (!isValidSlug(slug)) {
-    errors.push({
-      path: "slug",
-      code: "invalid_slug",
-      message: `The address can have only lower-case letters a–z, digits and single hyphens between them, and at most ${MAX_SLUG_LENGTH} characters.`,
-    })
-  }
-  return slug
 }
 
 function checkChannels(
@@ -348,16 +409,14 @@ function checkBlock(
   if (id !== undefined) {
     ids.add(id)
   }
-  refuseUnknownKeys(block, ["id", "type", "locales", "fields"], path, errors)
+  refuseUnknownKeys(
+    block,
+    ["id", "type", "locales", "fields", "translations"],
+    path,
+    errors
+  )
 
-  const locales = block.locales ?? null
-  if (!isListOfTexts(locales)) {
-    errors.push({
-      path: `${path}.locales`,
-      code: "invalid_type",
-      message: "Languages must be a list of language codes, or null for all.",
-    })
-  }
+  const locales = checkBlockLocales(block.locales, `${path}.locales`, errors)
 
   if (typeof block.type !== "string") {
     errors.push({
@@ -377,18 +436,59 @@ function checkBlock(
     return null
   }
 
+  const fields = checkFields(
+    definition,
+    block.fields,
+    `${path}.fields`,
+    publishing,
+    errors
+  )
   return {
     ...(id !== undefined && { id }),
     type: definition.type,
-    locales: isListOfTexts(locales) ? locales : null,
-    fields: checkFields(
+    locales,
+    fields,
+    translations: checkBlockTranslations(
       definition,
-      block.fields,
-      `${path}.fields`,
-      publishing,
+      block.translations,
+      fields,
+      `${path}.translations`,
       errors
     ),
   }
+}
+
+function checkBlockLocales(
+  input: unknown,
+  path: string,
+  errors: ContentError[]
+): string[] | null {
+  const codes = input ?? null
+  if (!isListOfTexts(codes)) {
+    errors.push({
+      path,
+      code: "invalid_type",
+      message: "Languages must be a list of language codes, or null for all.",
+    })
+    return null
+  }
+  if (codes === null) {
+    return null
+  }
+  const locales = new Set<string>()
+  for (const code of codes) {
+    const locale = normalizeLocale(code)
+    if (locale === ORIGINAL || isLocaleCode(code)) {
+      locales.add(locale)
+    } else {
+      errors.push({
+        path,
+        code: "invalid_locale",
+        message: `"${code}" is not a language code, such as "de-DE", or "${ORIGINAL}".`,
+      })
+    }
+  }
+  return [...locales]
 }
 
 function isBlockId(value: unknown): value is string {
@@ -410,24 +510,6 @@ function isListOfTexts(value: unknown): value is string[] | null {
           typeof text === "string" && text !== "" && isStorableText(text)
       ))
   )
-}
-
-/** Refused rather than dropped, so that a save never loses what was sent. */
-function refuseUnknownKeys(
-  input: Record<string, unknown>,
-  known: string[],
-  path: string,
-  errors: ContentError[]
-): void {
-  for (const key of Object.keys(input)) {
-    if (!known.includes(key)) {
-      errors.push({
-        path: path === "" ? key : `${path}.${key}`,
-        code: "unknown_field",
-        message: `There is no field "${key}" here.`,
-      })
-    }
-  }
 }
 
 function labelOf(definition: Definition, name: string): string {

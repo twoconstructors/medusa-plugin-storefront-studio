@@ -14,17 +14,17 @@ Pages come first, but settings, menus, product descriptions, posts and types a s
 
 | Table | Holds |
 | --- | --- |
-| `storefront_studio_entry` | `type`, `title`, `slug`, `record_id`, `all_channels`, `published_at`: what is live |
+| `storefront_studio_entry` | `type`, `title`, `slug`, `record_id`, `all_channels`, `published_at`: what is live; `texts_version_id`: the version whose translations Medusa has |
 | `storefront_studio_entry_version` | `entry_id`, `number`, `status`, `revision`, `title`, `slug`, `content`, `created_by`, `updated_by`: the draft and every published version |
 | `storefront_studio_entry_locale` | `entry_id`, `locale`, `slug`, `is_enabled` |
 | `storefront_studio_entry_channel` | `entry_id`, `sales_channel_id` |
 | `storefront_studio_page` | `entry_id`, `seo_title`, `seo_description`, `seo_image`, `hide_from_search` |
 
-Each block type has a table too: `entry_id`, `rank`, `locales` and its own fields. An entry that is not in all channels has a row in the channel table for each of its own ([0006](0006-sales-channels-and-placements.md)). The locale table exists from the first migration; until D3 gives it behaviour, every entry has the original language only. Amended 2026-12-23 (D2.1).
+Each block type has a table too: `entry_id`, `rank`, `locales` and its own fields. An entry that is not in all channels has a row in the channel table for each of its own ([0006](0006-sales-channels-and-placements.md)). A live entry has a row in the locale table for each language in its `translations`, with a `null` slug where the original's address is used; a language without a row is on, at that address ([0007](0007-languages-and-translations.md)). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.2). Amended 2026-12-23 (D3.3).
 
-**The draft is one JSON snapshot.** `content` holds the entry's settings, its sales channels, its type's fields and its blocks in order, and later its translations. Content stored before there were channels has no key for them, which means all channels. Amended 2026-12-23 (D2.1). An entry always has exactly one version row with status `draft`; a partial unique index holds that. Published versions are rows with status `published` and a `number` that counts up within the entry. All are kept, without a limit.
+**The draft is one JSON snapshot.** `content` holds the entry's settings, its sales channels, its type's fields, its blocks in order and its translations ([0007](0007-languages-and-translations.md)). Content stored before there were channels has no key for them, which means all channels, and content stored before there were translations has none. Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.1). An entry always has exactly one version row with status `draft`; a partial unique index holds that. Published versions are rows with status `published` and a `number` that counts up within the entry. All are kept, without a limit.
 
-**The live tables hold published content only.** Before the first publish and after an unpublish, the entry row's title is `""`, its slug and `published_at` are `null`, `all_channels` is `true`, and there are no rows for its channels, fields or blocks. A public route reads live tables and never `content`. Amended 2026-12-22 (D1.2). Amended 2026-12-23 (D2.1).
+**The live tables hold published content only.** Before the first publish and after an unpublish, the entry row's title is `""`, its slug, `published_at` and `texts_version_id` are `null`, `all_channels` is `true`, and there are no rows for its channels, languages, fields or blocks. A public route reads live tables and never `content`. Amended 2026-12-22 (D1.2). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.2). Amended 2026-12-23 (D3.3).
 
 **Revisions.** Each save raises the draft's `revision` by one. A published version keeps the revision it was made from, so "has unpublished changes" is a comparison of two numbers.
 

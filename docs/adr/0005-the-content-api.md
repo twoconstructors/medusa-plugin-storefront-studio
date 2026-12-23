@@ -10,14 +10,15 @@ Storefronts, the admin screens and other code in a store will rely on the plugin
 
 ## Decision
 
-**Store routes** live under `/store/content` and use Medusa's publishable key as other store routes do. They answer for the key's sales channels, or for the one that the parameter `sales_channel_id` names ([0006](0006-sales-channels-and-placements.md)), and refuse a parameter they do not know. Amended 2026-12-23 (D2.2).
+**Store routes** live under `/store/content` and use Medusa's publishable key as other store routes do. They answer for the key's sales channels, or for the one that the parameter `sales_channel_id` names ([0006](0006-sales-channels-and-placements.md)), and refuse a parameter they do not know. Amended 2026-12-23 (D2.2). They answer in the language of the parameter `locale` or the header `x-medusa-locale` ([0007](0007-languages-and-translations.md)). Amended 2026-12-23 (D3.4).
 
 `GET /store/content/entries/:type/:slug` returns one live entry:
 
 ```json
 {
   "entry": {
-    "id": "…", "type": "page", "title": "About us", "slug": "about-us",
+    "id": "…", "type": "page", "locale": null, "title": "About us", "slug": "about-us",
+    "alternates": [{ "locale": "en-US", "slug": "about-us" }, { "locale": "de-DE", "slug": "ueber-uns" }],
     "published_at": "2026-12-22T10:00:00.000Z", "is_homepage": false,
     "fields": { "seo_title": "", "hide_from_search": false },
     "blocks": [
@@ -27,13 +28,13 @@ Storefronts, the admin screens and other code in a store will rely on the plugin
 }
 ```
 
-`GET /store/content/entries/:type` returns `{ entries, count, offset, limit }`, with the same entries but without `blocks`, for sitemaps and static builds. An unknown type, an unknown slug, an entry that is not live and one that is in none of the request's channels all give the same 404. Amended 2026-12-23 (D2.2).
+`GET /store/content/entries/:type` returns `{ entries, count, offset, limit }`, with the same entries but without `blocks`, for sitemaps and static builds. An unknown type, an unknown slug, an entry that is not live, one that is in none of the request's channels, one that is off in the language of the answer and an address of another language all give the same 404. Amended 2026-12-23 (D2.2). Amended 2026-12-23 (D3.4).
 
 `GET /store/content/home` returns the homepage as one entry, and `is_homepage` on every entry says whether it is that one ([0006](0006-sales-channels-and-placements.md)). Amended 2026-12-23 (D2.4).
 
-The list has the last published first, and the same limits as the admin's: 20 unless given and at most 100. It includes entries that are hidden from search engines, and `fields` says so. An entry's answer leaves out a block whose `locales` is not `null`: only the original language is served, and until D3 a block cannot name that one. Amended 2026-12-22 (D1.5).
+The list has the last published first, and the same limits as the admin's: 20 unless given and at most 100. It includes entries that are hidden from search engines, and `fields` says so. An entry's answer leaves out a block whose `locales` is a list without the language of the answer, which is `"original"` for the original. Amended 2026-12-22 (D1.5). Amended 2026-12-23 (D3.1). Amended 2026-12-23 (D3.4).
 
-An answer is read in one repeatable-read transaction, so a publish in the middle of a request never gives a visitor an old title with new blocks. Amended 2026-12-22 (D1.5).
+The live tables are read in one repeatable-read transaction, so a publish in the middle of a request never gives a visitor an old title with new blocks. Translations come from Medusa after it, so around a publish they can be of the other version ([0007](0007-languages-and-translations.md)). Amended 2026-12-22 (D1.5). Amended 2026-12-23 (D3.4).
 
 A type's own fields are always under `fields`, on the entry and on each block, so they cannot clash with the plugin's keys. `slug` is the page's whole address and may one day contain a slash; the documentation tells storefronts not to assume one part.
 
@@ -47,15 +48,15 @@ A type's own fields are always under `fields`, on the entry and on each block, s
 | `GET /:id/versions`, `GET /:id/versions/:number` | History; one version with its content |
 | `POST /:id/versions/:number/restore` | Copy a version into the draft |
 
-A save sends `{ revision, title, slug, sales_channel_ids, fields, blocks }`. Saving, publishing and restoring require `revision`. A response with an entry is `{ entry }`, with its `id`, `type`, `status` (`draft`, `published` or `changed`), `published_at`, `placements` and `draft`. The draft holds `revision`, `title`, `slug`, `sales_channel_ids`, `fields`, `blocks`, `saved_at` and `saved_by`. A create and a save add `warnings` beside `entry`, in the form of the errors below. Amended 2026-12-22 (D1.3). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D2.3).
+A save sends `{ revision, title, slug, sales_channel_ids, fields, translations, blocks }`. Saving, publishing and restoring require `revision`. A response with an entry is `{ entry }`, with its `id`, `type`, `status` (`draft`, `published` or `changed`), `published_at`, `placements`, `draft` and `medusa_edits`, the live texts that were edited in Medusa, or `null` when they could not be read ([0007](0007-languages-and-translations.md)). The draft holds `revision`, `title`, `slug`, `sales_channel_ids`, `fields`, `translations`, `blocks`, `saved_at` and `saved_by`. A create and a save add `warnings` beside `entry`, in the form of the errors below. Amended 2026-12-22 (D1.3). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D2.3). Amended 2026-12-23 (D3.1). Amended 2026-12-23 (D3.3).
 
 The routes under `/admin/content/placements` set, list and remove what an entry is used for, such as a homepage ([0006](0006-sales-channels-and-placements.md)). Amended 2026-12-23 (D2.3).
 
-The list is `{ entries, count, offset, limit }`. Its drafts leave out `sales_channel_ids`, `fields` and `blocks`, the last saved comes first, and `limit` is 20 unless given and at most 100. The body of a create or a save can be up to 5 MB. Medusa reads it before it checks the login. Amended 2026-12-22 (D1.3). Amended 2026-12-23 (D2.1).
+The list is `{ entries, count, offset, limit }`. Its entries have no `medusa_edits` (amended 2026-12-23 (D3.3)), and their drafts leave out `sales_channel_ids`, `fields`, `translations` and `blocks`, the last saved comes first, and `limit` is 20 unless given and at most 100. The body of a create or a save can be up to 5 MB, and the draft that it gives up to 4.5 MB ([0007](0007-languages-and-translations.md)). Medusa reads it before it checks the login. Amended 2026-12-22 (D1.3). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.1).
 
 Publishing and unpublishing return `{ entry }`, and restoring returns `{ entry, warnings }`, like a save. `published_at` is when the live version was published, not the first one. Publishing a revision that is already live publishes it again: it adds a version, moves `published_at` and sends the event. Unpublishing an entry that is not live changes nothing, sends no event and returns the entry. Deleting returns `{ id, object: "entry", deleted: true }`. Amended 2026-12-22 (D1.4).
 
-The history is `{ versions, count, offset, limit }`, the last published first, with the same limits as the list. A version has `number`, `revision`, `title`, `slug`, `published_at` and `published_by`, which has the form of `saved_by`. One version is `{ version }`, with its `sales_channel_ids`, `fields` and `blocks` as well. Amended 2026-12-22 (D1.4). Amended 2026-12-23 (D2.1).
+The history is `{ versions, count, offset, limit }`, the last published first, with the same limits as the list. A version has `number`, `revision`, `title`, `slug`, `published_at` and `published_by`, which has the form of `saved_by`. One version is `{ version }`, with its `sales_channel_ids`, `fields`, `translations` and `blocks` as well. Amended 2026-12-22 (D1.4). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.1).
 
 **Answers of our own,** sent by the route, because Medusa replaces the text of its conflict errors and drops our keys. Amended 2026-12-23 (D2.3):
 
@@ -65,7 +66,7 @@ The history is `{ versions, count, offset, limit }`, the last published first, w
 
 Other errors have Medusa's own form, `{ type, message }`, with a `code` where there is one. A slug that leads to more than one entry in the key's channels gets a `400` with the code `sales_channel_required`. [0006](0006-sales-channels-and-placements.md) describes the errors about channels and placements. Amended 2026-12-23 (D2.2).
 
-**Events** are `storefront_studio.entry.published`, `.unpublished` and `.deleted`, with `{ id, type, slug }`. A publish that changed the slug adds `previous_slug`. Deleting a live entry sends its slug; deleting one that is not live sends `null`. They are emitted after the change is committed. [0006](0006-sales-channels-and-placements.md) has the event for placements. Amended 2026-12-23 (D2.3).
+**Events** are `storefront_studio.entry.published`, `.unpublished` and `.deleted`, with `{ id, type, slug, locales }`. A publish that changed the slug adds `previous_slug`, and `locales` has the addresses in other languages ([0007](0007-languages-and-translations.md)). Deleting a live entry sends its slug; deleting one that is not live sends `null`. They are emitted after the change is committed. [0006](0006-sales-channels-and-placements.md) has the event for placements. Amended 2026-12-23 (D2.3). Amended 2026-12-23 (D3.2).
 
 **Extension points** are the workflows, exported from `medusa-plugin-storefront-studio/workflows`, and the publish workflow's `validate` hook, which gets the entry's id, type and content and can stop the publish by throwing a `MedusaError`. The names of the events are exported there too, as `EntryEvents`. Amended 2026-12-22 (D1.4).
 
@@ -87,7 +88,7 @@ Other errors have Medusa's own form, `{ type, message }`, with a `code` where th
 
 - **Response shape.** Return a type's or block's own fields under `fields`, never beside the plugin's keys. Add keys to a published shape; do not rename or remove them.
 - **Routes.** Store routes are under `/store/content`, admin routes under `/admin/content`, one set for every content type, with GET, POST and DELETE only. Every change runs a workflow.
-- **Not live.** On store routes, answer an unknown type, an unknown slug, an entry that is not live and one that is in none of the request's channels with the same 404.
+- **Not live.** On store routes, answer an unknown type, an unknown slug, an entry that is not live, one that is in none of the request's channels, one that is off in the language of the answer and an address of another language with the same 404. Only the homepage's own route falls back to the original. (with: 0007)
 - **Live reads.** Read the live tables for one answer in one repeatable-read transaction, so that it is never half old and half new.
 - **Own errors.** Send `revision_conflict` as 409, `invalid_content` as 400 with every error's `path`, `code` and `message`, and `entry_in_use` as 400 with the `placements`, from the route itself.
-- **Events.** Emit `storefront_studio.entry.*` after the commit, with the id, type and slug, and `previous_slug` when a publish changed it.
+- **Events.** Emit `storefront_studio.entry.*` after the commit, with the id, type and slug, the addresses in other languages as `locales`, and `previous_slug` where a publish changed one. (with: 0007)

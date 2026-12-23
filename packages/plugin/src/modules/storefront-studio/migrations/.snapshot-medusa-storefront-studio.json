@@ -118,6 +118,22 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "texts_version_id": {
+          "name": "texts_version_id",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamptz",
@@ -480,6 +496,15 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_storefront_studio_entry_locale_entry_id_locale_unique\" ON \"storefront_studio_entry_locale\" (\"entry_id\", \"locale\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_storefront_studio_entry_locale_slug_locale",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_storefront_studio_entry_locale_slug_locale\" ON \"storefront_studio_entry_locale\" (\"slug\", \"locale\") WHERE slug IS NOT NULL AND deleted_at IS NULL"
         },
         {
           "keyName": "storefront_studio_entry_locale_pkey",
