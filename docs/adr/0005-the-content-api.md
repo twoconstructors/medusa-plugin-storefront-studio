@@ -55,11 +55,11 @@ Publishing and unpublishing return `{ entry }`, and restoring returns `{ entry, 
 
 The history is `{ versions, count, offset, limit }`, the last published first, with the same limits as the list. A version has `number`, `revision`, `title`, `slug`, `published_at` and `published_by`, which has the form of `saved_by`. One version is `{ version }`, with its `sales_channel_ids`, `fields` and `blocks` as well. Amended 2026-12-22 (D1.4). Amended 2026-12-23 (D2.1).
 
-**Three answers of our own,** sent by the route, because Medusa replaces the text of its conflict errors and drops our keys. Amended 2026-12-23 (D2.3):
+**Answers of our own,** sent by the route, because Medusa replaces the text of its conflict errors and drops our keys. Amended 2026-12-23 (D2.3):
 
 - `409` with `{ type: "conflict", code: "revision_conflict", message, revision, saved_at, saved_by }`, where `saved_by` is `{ id, name }` or `null`, here and in a draft. `name` is the user's first and last name, or the email address of a user without one. Amended 2026-12-22 (D1.3).
 - `400` with `{ type: "invalid_data", code: "invalid_content", message, errors }`, where each error is `{ path, code, message }` and `path` leads to the field: `slug`, `fields.seo_title`, `blocks.<block id>.fields.heading`. For a block without an id yet, its position stands in for the id.
-- `400` with `{ type: "not_allowed", code: "entry_in_use", message, placements }`, for unpublishing or deleting an entry that is placed.
+- `400` with `{ type: "not_allowed", code: "entry_in_use", message, placements }`, for unpublishing a live entry that is placed, and for deleting a placed one, live or not.
 
 Other errors have Medusa's own form, `{ type, message }`, with a `code` where there is one. A slug that leads to more than one entry in the key's channels gets a `400` with the code `sales_channel_required`. [0006](0006-sales-channels-and-placements.md) describes the errors about channels and placements. Amended 2026-12-23 (D2.2).
 

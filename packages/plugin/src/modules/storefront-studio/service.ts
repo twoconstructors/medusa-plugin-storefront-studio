@@ -413,10 +413,10 @@ export default class StorefrontStudioService extends MedusaService({
 
   /**
    * Undoes `publishEntry` or `unpublishEntry`, unless the entry was published,
-   * unpublished, placed or deleted since. When another entry took the old
-   * address in between, in one of the old channels, this one ends up offline,
-   * with the placements it had: two live entries that share a channel never
-   * share an address.
+   * unpublished or deleted since, or has a placement that the old state does
+   * not cover. When another entry took the old address in between, in one of
+   * the old channels, this one ends up offline, with the placements it has: two
+   * live entries that share a channel never share an address.
    * What it puts back is what the change found, also when that was itself the
    * work of a publish that has failed since.
    */
@@ -435,11 +435,22 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
     const entry = await this.lockEntry_(id, sharedContext)
-    // Every publish, unpublish, placement and undo writes the entry's row.
-    if (
-      !entry ||
-      new Date(entry.updated_at).getTime() !== new Date(changed_at).getTime()
-    ) {
+    // Every publish, unpublish and undo of one writes the entry's row.
+    if (!entry || timeOf(entry.updated_at) !== timeOf(changed_at)) {
+      return
+    }
+    // A placement does not, so that a workflow that publishes an entry, places
+    // it and then fails can undo both. One that the old state does not cover was
+    // set since, by someone else or by a change that could not be undone.
+    const placements = await placementsOf(id, sharedContext)
+    const uncovered =
+      live.published_at === null
+        ? placements
+        : placements.filter((slot) => !isCovered(slot, toChannelIds(live)))
+    if (uncovered.length > 0) {
+      this.logger_.warn(
+        `The entry "${id}" stays as it is live, although the change is undone: it is in use as ${uncovered.map(describeSlot).join(", ")}.`
+      )
       return
     }
 
@@ -1219,19 +1230,12 @@ export default class StorefrontStudioService extends MedusaService({
     placement: Omit<Placement, "id"> & { id?: string },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<PlacementRow> {
-    // Also when nothing else changes. Someone wants this placement now, which
-    // the undo of an earlier change sees from the time on its row, and the undo
-    // of an earlier publish from the time on the entry's.
-    const updated_at = new Date()
-    const row = await this.placements_.upsert(
-      { ...placement, updated_at },
+    // The time also when nothing else changes: someone wants this placement now,
+    // and the undo of an earlier change has to see that.
+    return await this.placements_.upsert(
+      { ...placement, updated_at: new Date() },
       sharedContext
     )
-    await this.entries_.update(
-      { id: placement.entry_id, updated_at },
-      sharedContext
-    )
-    return row
   }
 
   @InjectTransactionManager()

@@ -78,6 +78,22 @@ const failingPublishWorkflow = createWorkflow(
   }
 )
 
+const failingPublishAndPlaceWorkflow = createWorkflow(
+  "failing-publish-and-place",
+  function (input: { id: string; revision: number; user_id: string | null }) {
+    const published = storefrontStudioPublishEntryWorkflow.runAsStep({ input })
+    storefrontStudioSetPlacementWorkflow.runAsStep({
+      input: {
+        role: "homepage",
+        sales_channel_id: null,
+        entry_id: published.entry.id,
+      },
+    })
+    failStep()
+    return new WorkflowResponse(published)
+  }
+)
+
 medusaIntegrationTestRunner({
   testSuite: ({ api, dbConnection, getContainer }) => {
     type Slot = { sales_channel_id: string | null; entry_id: string }
@@ -742,15 +758,117 @@ medusaIntegrationTestRunner({
         expect(await homepages()).toEqual(new Map([[null, next]]))
       })
 
+      const failToPublish = async (
+        workflow: typeof failingPublishWorkflow,
+        id: string,
+        revision: number
+      ) => {
+        await expect(
+          workflow(getContainer()).run({
+            input: { id, revision, user_id: null },
+          })
+        ).rejects.toMatchObject({ message: "A later step" })
+      }
+      /** The live title and channels, and the number of published versions. */
+      const liveOf = async (id: string) => {
+        const [{ title, all_channels }] =
+          await service().listStorefrontStudioEntries({ id })
+        const { count } = (await get(`${ENTRIES}/${id}/versions`)).data
+        return { title, all_channels, count }
+      }
+      /** Live in the webshop, with a draft that has a new title. */
+      const createChanged = async (sales_channel_ids: string[] | null) => {
+        const id = await createLive("Old", [webshop])
+        const { status } = await post(`${ENTRIES}/${id}`, {
+          revision: 1,
+          title: "New",
+          slug: "old",
+          sales_channel_ids,
+        })
+        expect(status).toBe(200)
+        return id
+      }
+
+      it("undoes the publish of a page that the same workflow placed", async () => {
+        const { id } = await create("Home")
+        let between: unknown
+        meanwhile = async () => {
+          between = await entryOf(id)
+        }
+
+        await failToPublish(failingPublishAndPlaceWorkflow, id, 1)
+
+        // Both changes had been committed.
+        expect(between).toMatchObject({
+          status: "published",
+          placements: [{ sales_channel_id: null }],
+        })
+        expect(await placed()).toEqual([])
+        expect((await entryOf(id)).status).toBe("draft")
+        expect(await liveOf(id)).toMatchObject({ title: "", count: 0 })
+      })
+
+      it("undoes a republish of such a page, and puts the old homepage back", async () => {
+        const byDefault = await place(await createLive("Before"), null)
+        const id = await createChanged(null)
+
+        await failToPublish(failingPublishAndPlaceWorkflow, id, 2)
+
+        expect(await placed()).toEqual([byDefault])
+        expect((await entryOf(id)).status).toBe("changed")
+        expect(await liveOf(id)).toEqual({
+          title: "Old",
+          all_channels: false,
+          count: 1,
+        })
+      })
+
+      it("keeps the publish when its homepage cannot be undone", async () => {
+        const before = await createLive("Before")
+        await place(before, null)
+        const { id } = await create("Home")
+        meanwhile = async () =>
+          expect((await remove(`${ENTRIES}/${before}`)).status).toBe(200)
+
+        await failToPublish(failingPublishAndPlaceWorkflow, id, 1)
+
+        expect(await homepages()).toEqual(new Map([[null, id]]))
+        expect((await entryOf(id)).status).toBe("published")
+      })
+
+      it("undoes a republish only as far as a new homepage allows", async () => {
+        const id = await createChanged(null)
+        meanwhile = async () => await place(id, webshop)
+        await failToPublish(failingPublishWorkflow, id, 2)
+
+        // The old state was in that channel too.
+        expect(await liveOf(id)).toEqual({
+          title: "Old",
+          all_channels: false,
+          count: 1,
+        })
+
+        // But not in all of them.
+        meanwhile = async () => await place(id, null)
+        await failToPublish(failingPublishWorkflow, id, 2)
+        expect(await liveOf(id)).toEqual({
+          title: "New",
+          all_channels: true,
+          count: 2,
+        })
+        expect(await homepages()).toEqual(
+          new Map([
+            [null, id],
+            [webshop, id],
+          ])
+        )
+      })
+
       it("leaves a page live that became the homepage since", async () => {
         const { id } = await create("Home")
         meanwhile = async () => await place(id, null)
 
-        await expect(
-          failingPublishWorkflow(getContainer()).run({
-            input: { id, revision: 1, user_id: null },
-          })
-        ).rejects.toMatchObject({ message: "A later step" })
+        await failToPublish(failingPublishWorkflow, id, 1)
 
         expect(await entryOf(id)).toMatchObject({
           status: "published",
