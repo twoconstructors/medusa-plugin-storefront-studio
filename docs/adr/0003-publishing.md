@@ -38,8 +38,8 @@ Unpublishing, deleting and undoing run under the same locks. When an operation n
 
 ## Consequences
 
-- A failed publish leaves the live page as it was, unless something changed in between: when another entry has taken the old address, the page goes offline. Amended 2026-12-22 (D1.4).
-- Concurrent publishes of one slug have one winner, on any number of servers.
+- A failed publish leaves the live page as it was, unless something changed in between: when another entry has taken the old address in one of the page's old channels, the page goes offline. Amended 2026-12-22 (D1.4). Amended 2026-12-23 (D2.1).
+- Concurrent publishes of one slug by entries that share a channel have one winner, on any number of servers. Amended 2026-12-23 (D2.1).
 - Every new kind of write to a live table has to go through the same service path and its locks.
 - The compensation is code that runs rarely, so it needs a test that makes a later step fail.
 - Languages (D3) add slugs to lock; the order of steps stays. Amended 2026-12-23 (D2.1).
