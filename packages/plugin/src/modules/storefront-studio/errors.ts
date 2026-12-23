@@ -3,6 +3,8 @@ import type { ContentError } from "../../definitions"
 
 export const INVALID_CONTENT = "invalid_content"
 export const REVISION_CONFLICT = "revision_conflict"
+/** An address leads to several entries until one channel is named. */
+export const SALES_CHANNEL_REQUIRED = "sales_channel_required"
 
 /*
  * A workflow turns an error it throws into a plain object with the same

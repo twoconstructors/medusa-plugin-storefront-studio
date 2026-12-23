@@ -40,7 +40,11 @@ import {
   type VersionRow,
   type VersionSummary,
 } from "./entries"
-import { InvalidContentError, RevisionConflictError } from "./errors"
+import {
+  InvalidContentError,
+  RevisionConflictError,
+  SALES_CHANNEL_REQUIRED,
+} from "./errors"
 import {
   liveModels,
   NOT_LIVE,
@@ -752,31 +756,53 @@ export default class StorefrontStudioService extends MedusaService({
     }
   }
 
-  /** The live entry of a type at an address, with all its live rows. */
+  /**
+   * The entry of a type that is live at an address in one of the channels, with
+   * all its live rows. Refused when the channels have more than one there.
+   */
   @InjectManager()
   async findLiveEntry(
     type: string,
     slug: string,
+    channelIds: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveEntry | undefined> {
-    return await this.findLiveEntry_(type, slug, inOneSnapshot(sharedContext))
+    return await this.findLiveEntry_(
+      type,
+      slug,
+      channelIds,
+      inOneSnapshot(sharedContext)
+    )
   }
 
   @InjectTransactionManager()
   protected async findLiveEntry_(
     type: string,
     slug: string,
+    channelIds: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveEntry | undefined> {
     // PostgreSQL would fail on them, and no entry can have them.
     if (!isStorableText(type) || !isStorableText(slug)) {
       return undefined
     }
-    const [entry] = await this.listStorefrontStudioEntries(
-      { type, slug },
-      { take: 1 },
+    const found = await read<{ id: string }>(
+      `select e.id from storefront_studio_entry e
+       where e.type = ? and e.slug = ? and e.deleted_at is null
+         and ${isInChannels(channelIds)}
+       limit 2`,
+      [type, slug, ...channelIds],
       sharedContext
     )
+    if (found.length > 1) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "Several sales channels of the publishable key have content at this address. Name one of them in `sales_channel_id`.",
+        SALES_CHANNEL_REQUIRED
+      )
+    }
+    const entry =
+      found[0] && (await findEntry(this, found[0].id, sharedContext))
     if (!entry) {
       return undefined
     }
@@ -785,21 +811,29 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   /**
-   * A page of a type's live entries without their blocks, the last published
-   * first, and the number of live entries on all pages.
+   * A page of a type's entries that are live in one of the channels, each once
+   * and without its blocks, the last published first, and their number on all
+   * pages.
    */
   @InjectManager()
   async listLiveEntries(
     type: string,
+    channelIds: string[],
     page: { offset: number; limit: number },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entries: LiveEntry[]; count: number }> {
-    return await this.listLiveEntries_(type, page, inOneSnapshot(sharedContext))
+    return await this.listLiveEntries_(
+      type,
+      channelIds,
+      page,
+      inOneSnapshot(sharedContext)
+    )
   }
 
   @InjectTransactionManager()
   protected async listLiveEntries_(
     type: string,
+    channelIds: string[],
     page: { offset: number; limit: number },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entries: LiveEntry[]; count: number }> {
@@ -808,26 +842,38 @@ export default class StorefrontStudioService extends MedusaService({
     if (!service) {
       return { entries: [], count: 0 }
     }
-    const [found, count] = await this.listAndCountStorefrontStudioEntries(
-      { type, slug: { $ne: null } },
-      {
-        order: { published_at: "DESC", id: "DESC" },
-        skip: page.offset,
-        take: page.limit,
-      },
+    const from = `from storefront_studio_entry e
+      where e.type = ? and e.slug is not null and e.deleted_at is null
+        and ${isInChannels(channelIds)}`
+    const values = [type, ...channelIds]
+    const [{ count }] = await read<{ count: string }>(
+      `select count(*) as count ${from}`,
+      values,
       sharedContext
     )
-    const rows = await service.list(
-      { entry_id: found.map(({ id }) => id) },
+    const found = await read<{ id: string }>(
+      `select e.id ${from} order by e.published_at desc, e.id desc limit ? offset ?`,
+      [...values, page.limit, page.offset],
+      sharedContext
+    )
+
+    const ids = found.map(({ id }) => id)
+    const entries = await this.listStorefrontStudioEntries(
+      { id: ids },
       {},
       sharedContext
     )
+    const rows = await service.list({ entry_id: ids }, {}, sharedContext)
+    const entryById = new Map(entries.map((entry) => [entry.id, entry]))
     const rowByEntry = new Map(rows.map((row) => [row.entry_id, row]))
     return {
-      count,
-      entries: found.flatMap((entry) => {
-        const row = rowByEntry.get(entry.id)
-        return toLiveEntry(entry, { [model]: row ? [row] : [] }) ?? []
+      count: Number(count),
+      entries: ids.flatMap((id) => {
+        const entry = entryById.get(id)
+        const row = rowByEntry.get(id)
+        return (
+          (entry && toLiveEntry(entry, { [model]: row ? [row] : [] })) ?? []
+        )
       }),
     }
   }
@@ -889,15 +935,7 @@ export default class StorefrontStudioService extends MedusaService({
     const others = await read<{ id: string }>(
       `select e.id from storefront_studio_entry e
        where e.type = ? and e.slug = ? and e.id <> ? and e.deleted_at is null
-       ${
-         channels
-           ? `and (e.all_channels or exists (
-                select 1 from storefront_studio_entry_channel c
-                where c.entry_id = e.id and c.deleted_at is null
-                  and c.sales_channel_id = any(${textArray(channels)})
-              ))`
-           : ""
-       }
+       ${channels ? `and ${isInChannels(channels)}` : ""}
        limit 1`,
       [type, slug, id, ...(channels ?? [])],
       sharedContext
@@ -1139,6 +1177,18 @@ async function lockKeys(
       sharedContext
     )
   }
+}
+
+/**
+ * The condition in SQL that the entry `e` is live in one of the channels, with a
+ * place for each of their ids.
+ */
+function isInChannels(channelIds: string[]): string {
+  return `(e.all_channels or exists (
+    select 1 from storefront_studio_entry_channel c
+    where c.entry_id = e.id and c.deleted_at is null
+      and c.sales_channel_id = any(${textArray(channelIds)})
+  ))`
 }
 
 /** A list in SQL, also an empty one, with a place for each of its texts. */

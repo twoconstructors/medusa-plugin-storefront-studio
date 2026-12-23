@@ -10,7 +10,7 @@ Storefronts, the admin screens and other code in a store will rely on the plugin
 
 ## Decision
 
-**Store routes** live under `/store/content` and use Medusa's publishable key as other store routes do.
+**Store routes** live under `/store/content` and use Medusa's publishable key as other store routes do. They answer for the key's sales channels, or for the one that the parameter `sales_channel_id` names ([0006](0006-sales-channels-and-placements.md)), and refuse a parameter they do not know. Amended 2026-12-23 (D2.2).
 
 `GET /store/content/entries/:type/:slug` returns one live entry:
 
@@ -27,7 +27,7 @@ Storefronts, the admin screens and other code in a store will rely on the plugin
 }
 ```
 
-`GET /store/content/entries/:type` returns `{ entries, count, offset, limit }`, with the same entries but without `blocks`, for sitemaps and static builds. An unknown type, an unknown slug and an entry that is not live all give the same 404.
+`GET /store/content/entries/:type` returns `{ entries, count, offset, limit }`, with the same entries but without `blocks`, for sitemaps and static builds. An unknown type, an unknown slug, an entry that is not live and one that is in none of the request's channels all give the same 404. Amended 2026-12-23 (D2.2).
 
 The list has the last published first, and the same limits as the admin's: 20 unless given and at most 100. It includes entries that are hidden from search engines, and `fields` says so. An entry's answer leaves out a block whose `locales` is not `null`: only the original language is served, and until D3 a block cannot name that one. Amended 2026-12-22 (D1.5).
 
@@ -58,7 +58,7 @@ The history is `{ versions, count, offset, limit }`, the last published first, w
 - `409` with `{ type: "conflict", code: "revision_conflict", message, revision, saved_at, saved_by }`, where `saved_by` is `{ id, name }` or `null`, here and in a draft. `name` is the user's first and last name, or the email address of a user without one. Amended 2026-12-22 (D1.3).
 - `400` with `{ type: "invalid_data", code: "invalid_content", message, errors }`, where each error is `{ path, code, message }` and `path` leads to the field: `slug`, `fields.seo_title`, `blocks.<block id>.fields.heading`. For a block without an id yet, its position stands in for the id.
 
-Other errors are Medusa's own.
+Other errors have Medusa's own form, `{ type, code, message }`. One has a code of ours: `sales_channel_required`, a `400` for a slug that leads to more than one entry in the key's channels ([0006](0006-sales-channels-and-placements.md)). Amended 2026-12-23 (D2.2).
 
 **Events** are `storefront_studio.entry.published`, `.unpublished` and `.deleted`, with `{ id, type, slug }`. A publish that changed the slug adds `previous_slug`. Deleting a live entry sends its slug; deleting one that is not live sends `null`. They are emitted after the change is committed.
 
@@ -82,7 +82,7 @@ Other errors are Medusa's own.
 
 - **Response shape.** Return a type's or block's own fields under `fields`, never beside the plugin's keys. Add keys to a published shape; do not rename or remove them.
 - **Routes.** Store routes are under `/store/content`, admin routes under `/admin/content`, one set for every content type, with GET, POST and DELETE only. Every change runs a workflow.
-- **Not live.** On store routes, answer an unknown type, an unknown slug and an entry that is not live with the same 404.
+- **Not live.** On store routes, answer an unknown type, an unknown slug, an entry that is not live and one that is in none of the request's channels with the same 404.
 - **Live reads.** Read the live tables for one answer in one repeatable-read transaction, so that it is never half old and half new.
 - **Own errors.** Send `revision_conflict` as 409 and `invalid_content` as 400 with every error's `path`, `code` and `message`, from the route itself.
 - **Events.** Emit `storefront_studio.entry.*` after the commit, with the id, type and slug, and `previous_slug` when a publish changed it.
