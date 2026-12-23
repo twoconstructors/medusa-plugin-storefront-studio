@@ -21,9 +21,11 @@ export type PreviousPlacement = PlacementSlot & {
   placement: Placement | null
 }
 
+export const HOMEPAGE = "homepage"
+
 /** The type that an entry must have for a role. */
 export const placementRoles: ReadonlyMap<string, string> = new Map([
-  ["homepage", "page"],
+  [HOMEPAGE, "page"],
 ])
 
 export function toPlacement(row: Placement): Placement {

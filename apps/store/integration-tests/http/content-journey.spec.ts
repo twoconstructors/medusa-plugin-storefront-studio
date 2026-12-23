@@ -109,6 +109,7 @@ medusaIntegrationTestRunner({
         title: "About us",
         slug: "about-us",
         published_at: published.published_at,
+        is_homepage: false,
         fields: {
           seo_title: "About",
           seo_description: "",

@@ -62,6 +62,7 @@ import * as models from "./models"
 import {
   checkPlacements,
   describeSlot,
+  HOMEPAGE,
   isCovered,
   placementRoles,
   toPlacement,
@@ -869,13 +870,46 @@ export default class StorefrontStudioService extends MedusaService({
         SALES_CHANNEL_REQUIRED
       )
     }
+    const homepageId = await findHomepageId(channelIds, sharedContext)
+    return await this.readLiveEntry_(found[0]?.id, homepageId, sharedContext)
+  }
+
+  /**
+   * The homepage of a channel, with all its live rows: the channel's own, or
+   * else the default one. Several channels have only the default one.
+   */
+  @InjectManager()
+  async findHomepage(
+    channelIds: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LiveEntry | undefined> {
+    return await this.findHomepage_(channelIds, inOneSnapshot(sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async findHomepage_(
+    channelIds: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LiveEntry | undefined> {
+    // Its channels need no check: a placement never leads outside its channel.
+    const id = await findHomepageId(channelIds, sharedContext)
+    return await this.readLiveEntry_(id, id, sharedContext)
+  }
+
+  /** `undefined` when there is no such entry, or when it is not live. */
+  @InjectTransactionManager()
+  protected async readLiveEntry_(
+    id: string | undefined,
+    homepageId: string | undefined,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LiveEntry | undefined> {
     const entry =
-      found[0] && (await findEntry(this, found[0].id, sharedContext))
+      id === undefined ? undefined : await findEntry(this, id, sharedContext)
     if (!entry) {
       return undefined
     }
     const { rows } = await this.readLive_(entry, sharedContext)
-    return toLiveEntry(entry, rows)
+    return toLiveEntry(entry, rows, homepageId)
   }
 
   /**
@@ -932,6 +966,7 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     const rows = await service.list({ entry_id: ids }, {}, sharedContext)
+    const homepageId = await findHomepageId(channelIds, sharedContext)
     const entryById = new Map(entries.map((entry) => [entry.id, entry]))
     const rowByEntry = new Map(rows.map((row) => [row.entry_id, row]))
     return {
@@ -939,9 +974,10 @@ export default class StorefrontStudioService extends MedusaService({
       entries: ids.flatMap((id) => {
         const entry = entryById.get(id)
         const row = rowByEntry.get(id)
-        return (
-          (entry && toLiveEntry(entry, { [model]: row ? [row] : [] })) ?? []
-        )
+        const live =
+          entry &&
+          toLiveEntry(entry, { [model]: row ? [row] : [] }, homepageId)
+        return live ?? []
       }),
     }
   }
@@ -1458,6 +1494,25 @@ async function placementsOf(
 ): Promise<PlacementSummary[]> {
   const placements = await placementsByEntry([entryId], sharedContext)
   return placements.get(entryId) ?? []
+}
+
+/**
+ * The id of the homepage that an answer for these channels has: the own one of a
+ * single channel, or else the default. It can be offline: see `undoLiveChange`.
+ */
+async function findHomepageId(
+  channelIds: string[],
+  sharedContext: Context
+): Promise<string | undefined> {
+  const single = channelIds.length === 1 ? channelIds : []
+  const placements = await findPlacements(
+    `role = ? and (sales_channel_id is null
+       or sales_channel_id = any(${textArray(single)}))`,
+    [HOMEPAGE, ...single],
+    sharedContext
+  )
+  // The default comes first.
+  return placements.at(-1)?.entry_id
 }
 
 /** Refuses to take a locked entry offline while it has placements. */

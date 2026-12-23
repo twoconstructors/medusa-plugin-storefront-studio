@@ -18,7 +18,7 @@ Storefronts, the admin screens and other code in a store will rely on the plugin
 {
   "entry": {
     "id": "…", "type": "page", "title": "About us", "slug": "about-us",
-    "published_at": "2026-12-22T10:00:00.000Z",
+    "published_at": "2026-12-22T10:00:00.000Z", "is_homepage": false,
     "fields": { "seo_title": "", "hide_from_search": false },
     "blocks": [
       { "id": "…", "type": "hero", "fields": { "heading": "Hello", "button_link": { "url": "/contact" } } }
@@ -28,6 +28,8 @@ Storefronts, the admin screens and other code in a store will rely on the plugin
 ```
 
 `GET /store/content/entries/:type` returns `{ entries, count, offset, limit }`, with the same entries but without `blocks`, for sitemaps and static builds. An unknown type, an unknown slug, an entry that is not live and one that is in none of the request's channels all give the same 404. Amended 2026-12-23 (D2.2).
+
+`GET /store/content/home` returns the homepage as one entry, and `is_homepage` on every entry says whether it is that one ([0006](0006-sales-channels-and-placements.md)). Amended 2026-12-23 (D2.4).
 
 The list has the last published first, and the same limits as the admin's: 20 unless given and at most 100. It includes entries that are hidden from search engines, and `fields` says so. An entry's answer leaves out a block whose `locales` is not `null`: only the original language is served, and until D3 a block cannot name that one. Amended 2026-12-22 (D1.5).
 

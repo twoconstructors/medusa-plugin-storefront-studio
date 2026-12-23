@@ -30,6 +30,8 @@ export type LiveEntry = {
   title: string
   slug: string
   published_at: string
+  /** Of the channel that the answer is for, or the default one for several. */
+  is_homepage: boolean
   rows: LiveRows
 }
 
@@ -119,7 +121,8 @@ export function toLiveEntry(
     id: string
     type: string
   },
-  rows: LiveRows
+  rows: LiveRows,
+  homepageId: string | undefined
 ): LiveEntry | undefined {
   const { id, type, title, slug, published_at } = entry
   return slug === null || published_at === null
@@ -130,6 +133,7 @@ export function toLiveEntry(
         title,
         slug,
         published_at: new Date(published_at).toISOString(),
+        is_homepage: id === homepageId,
         rows,
       }
 }

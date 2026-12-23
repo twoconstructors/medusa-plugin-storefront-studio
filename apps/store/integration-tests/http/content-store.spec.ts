@@ -156,6 +156,7 @@ medusaIntegrationTestRunner({
             title: "About us",
             slug: "about-us",
             published_at: entry.published_at,
+            is_homepage: false,
             fields: {
               seo_title: "About",
               seo_description: "",
@@ -353,6 +354,7 @@ medusaIntegrationTestRunner({
               title: "Second",
               slug: "second",
               published_at: second.published_at,
+              is_homepage: false,
               fields: {
                 seo_title: "",
                 seo_description: "",
@@ -365,6 +367,7 @@ medusaIntegrationTestRunner({
               title: "First",
               slug: "first",
               published_at: first.published_at,
+              is_homepage: false,
               fields: {
                 seo_title: "One",
                 seo_description: "",
