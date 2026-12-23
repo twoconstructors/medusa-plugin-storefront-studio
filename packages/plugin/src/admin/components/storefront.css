@@ -1,0 +1,79 @@
+/*
+ * Layout only. Colours and texts have the classes of Medusa's own admin, which
+ * a store's build always has; it can skip Tailwind classes that only we use.
+ *
+ * The sizes follow the room that the screen has, not the window: Medusa's menu
+ * beside it can be open or closed.
+ */
+.sfs-screen {
+  container: sfs-screen / inline-size;
+  width: 100%;
+}
+
+.sfs-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.sfs-menu {
+  flex: 0 0 180px;
+}
+
+.sfs-selector {
+  display: none;
+}
+
+.sfs-content {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sfs-table {
+  table-layout: fixed;
+}
+
+.sfs-title-column {
+  width: 28%;
+}
+
+.sfs-status-column {
+  width: 175px;
+}
+
+.sfs-edited-column {
+  width: 130px;
+}
+
+.sfs-cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Also on a small laptop, where the menu would leave the table too little. */
+@container sfs-screen (max-width: 860px) {
+  .sfs-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sfs-menu {
+    display: none;
+  }
+
+  .sfs-selector {
+    display: block;
+  }
+}
+
+/* A phone. */
+@container sfs-screen (max-width: 640px) {
+  .sfs-wide {
+    display: none;
+  }
+
+  .sfs-title-column {
+    width: auto;
+  }
+}

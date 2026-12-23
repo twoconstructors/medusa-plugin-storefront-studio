@@ -1,6 +1,6 @@
 # 0008. Admin screens
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-23
 - Supersedes: none
 
@@ -10,7 +10,7 @@ D4 adds the first screens, and every later deliverable of the Editing track adds
 
 ## Decision
 
-**One item in Medusa's menu.** The plugin adds "Storefront" and leaves the rest of Medusa's menu as it is. Its own menu is inside the page, to the left of the content, and a selector above the content on a phone. It lists only the sections that exist.
+**One item in Medusa's menu.** The plugin adds "Storefront" and leaves the rest of Medusa's menu as it is. Its own menu is inside the page, to the left of the content, and a selector above the content where there is no room for a menu, such as on a phone. It lists only the sections that exist. Amended 2026-12-23 (D4.2).
 
 **Addresses.** Each section has its own under `/app/storefront`, such as `/app/storefront/pages`, and `/app/storefront` leads to the pages. Search, filters, sorting and the page of a list are in the address's query, so that a reload and going back keep them. Dialogs are not in the address.
 

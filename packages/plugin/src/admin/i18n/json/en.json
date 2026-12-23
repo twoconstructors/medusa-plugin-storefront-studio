@@ -1,0 +1,50 @@
+{
+  "storefrontStudio": {
+    "menu": {
+      "title": "Storefront",
+      "selector": "Section",
+      "website": "Website"
+    },
+    "pages": {
+      "title": "Pages",
+      "untitled": "Untitled",
+      "loading": "Loading pages",
+      "columns": {
+        "title": "Title",
+        "address": "Address",
+        "status": "Status",
+        "channels": "Sales channels",
+        "edited": "Edited"
+      },
+      "empty": {
+        "title": "No pages yet",
+        "text": "The pages of your storefront will be listed here."
+      },
+      "error": {
+        "title": "The pages could not be loaded",
+        "text": "Check your connection and try again."
+      }
+    },
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "changed": "Unpublished changes"
+    },
+    "channels": {
+      "all": "All sales channels",
+      "none": "None",
+      "deleted": "Deleted sales channel",
+      "more": "{{names}} + {{count}} more",
+      "number_one": "{{count}} sales channel",
+      "number_other": "{{count}} sales channels"
+    },
+    "list": {
+      "tryAgain": "Try again",
+      "of": "of",
+      "results": "results",
+      "pages": "pages",
+      "previous": "Prev",
+      "next": "Next"
+    }
+  }
+}
