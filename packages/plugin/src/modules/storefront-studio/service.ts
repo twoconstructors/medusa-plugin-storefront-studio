@@ -891,9 +891,19 @@ export default class StorefrontStudioService extends MedusaService({
     channelIds: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveEntry | undefined> {
-    // Its channels need no check: a placement never leads outside its channel.
-    const id = await findHomepageId(channelIds, sharedContext)
-    return await this.readLiveEntry_(id, id, sharedContext)
+    const homepageId = await findHomepageId(channelIds, sharedContext)
+    if (homepageId === undefined) {
+      return undefined
+    }
+    // A placement should not lead outside its channel. If one ever does, the
+    // page stays hidden, as it is at its own address.
+    const [found] = await read<{ id: string }>(
+      `select e.id from storefront_studio_entry e
+       where e.id = ? and e.deleted_at is null and ${isInChannels(channelIds)}`,
+      [homepageId, ...channelIds],
+      sharedContext
+    )
+    return await this.readLiveEntry_(found?.id, homepageId, sharedContext)
   }
 
   /** `undefined` when there is no such entry, or when it is not live. */

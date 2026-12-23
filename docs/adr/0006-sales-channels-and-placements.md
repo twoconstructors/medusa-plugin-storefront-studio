@@ -45,6 +45,7 @@ One Medusa backend can serve several storefronts, each with its own publishable 
 - A store that has a default homepage keeps one: its last page cannot be taken offline.
 - A key without a channel worked before and is refused now.
 - When undoing a failed publish takes an entry offline because its address was taken, its placement stays, also one that was set since the publish, and `/store/content/home` answers `404` until the entry is published again. Amended 2026-12-23 (D2.3).
+- When a channel gets its first own homepage or loses its own, `is_homepage` of the default one changes for that channel too. The event does not name that page: a storefront that caches has to fetch it again whenever `sales_channel_id` is not `null` and `entry_id` or `previous_entry_id` is. Amended 2026-12-23 (D2.4).
 - A placement that is set in the moment in which its channel is deleted can stay behind, and undoing a change can put one back whose channel is deleted: the undo does not check the channel. Its entry then counts as in use until an admin removes the placement. Amended 2026-12-23 (D2.3).
 
 ## Alternatives

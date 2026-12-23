@@ -232,6 +232,35 @@ medusaIntegrationTestRunner({
       expect(await home(await createStorefront([outlet]))).toBe("Default")
     })
 
+    it("is never a page of another channel, also when a placement is wrong", async () => {
+      const outside = await createLive("Outside", {
+        sales_channel_ids: [wholesale],
+      })
+      const start = await createLive("Start")
+      const { id: defaultId } = await place(start, null)
+      const { id: ownId } = await place(start, webshop)
+      const unknown = await get(`${PAGES}/nope`)
+      // Past the plugin's checks, which refuse such a homepage.
+      const lead = async (placementId: string) =>
+        await dbConnection.raw(
+          "update storefront_studio_placement set entry_id = ? where id = ?",
+          [outside, placementId]
+        )
+
+      await lead(ownId)
+      const own = await get(HOME)
+      expect({ status: own.status, data: own.data }).toEqual({
+        status: 404,
+        data: unknown.data,
+      })
+      expect((await get(`${PAGES}/outside`)).status).toBe(404)
+      expect(await home(several)).toBe("Start")
+
+      await lead(defaultId)
+      expect(await home(several)).toBe(404)
+      expect(await home(await createStorefront([wholesale]))).toBe("Outside")
+    })
+
     it("is the default for a key with several channels that names none", async () => {
       await place(await createLive("Webshop"), webshop)
       await place(await createLive("Outlet"), outlet)

@@ -101,6 +101,8 @@ A type that does not exist, an address that does not exist, a page that is not p
 
 The homepage, as `{ "entry": … }` in the form above. It is the sales channel's own homepage, or the default one when the channel has none. When there is neither, the answer is the same `404`.
 
+It is also `404` while the homepage is offline, even when that is the channel's own and there is a default. This is rare, because a homepage cannot be unpublished. It can happen when a publish of the page fails in a later step, such as one of your own workflow's, and another page has taken its old address in the meantime: the page cannot go back there and ends up offline. Publish it again, with a free address, or choose another homepage.
+
 ### `GET /store/content/entries/:type`
 
 The published entries of a type, for sitemaps and static builds. They have the form above, without `blocks`. The last published comes first.
@@ -217,7 +219,13 @@ export const config: SubscriberConfig = {
 }
 ```
 
-`storefront_studio.placement.changed`, which is `PlacementEvents.CHANGED`, has `{ role, sales_channel_id, entry_id, previous_entry_id }`. A `sales_channel_id` of `null` is the default homepage. `entry_id` is `null` when a channel's own homepage was removed, and `previous_entry_id` when there was none before. Fetch `/` again after it, and also both pages, because their `is_homepage` can change. After a publish, fetch `/` again too when the page is a homepage.
+`storefront_studio.placement.changed`, which is `PlacementEvents.CHANGED`, has `{ role, sales_channel_id, entry_id, previous_entry_id }`. A `sales_channel_id` of `null` is the default homepage. `entry_id` is `null` when a channel's own homepage was removed, and `previous_entry_id` when there was none before. After it, fetch these again:
+
+- `/`;
+- the addresses of both pages, because their `is_homepage` can change;
+- the default homepage's own address, when `sales_channel_id` is not `null` and either id is. The channel then stops or starts using the default, so the `is_homepage` of that page changes there too. The event does not name the page: it is the first in `GET /admin/content/placements`, with a `sales_channel_id` of `null`, if there is a default.
+
+After a publish, fetch `/` again too when the page is a homepage.
 
 ## Check a page before it is published
 
