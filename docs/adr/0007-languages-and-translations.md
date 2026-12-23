@@ -1,6 +1,6 @@
 # 0007. Languages and translations
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-23
 - Supersedes: none
 
@@ -10,7 +10,7 @@ Storefronts serve pages in several languages. Medusa has a Translation Module an
 
 ## Decision
 
-**The languages are Medusa's.** The plugin serves the languages in the store's `supported_locales`, read again for every request. Codes are normalised as Medusa does. The text in an entry's own fields is the original. Two options exist: `defaultLocale`, the code of the language that the original is in, and `extraLocales`, a list of `{ code, name }` that the plugin adds to Medusa's list of languages when the server starts. A malformed option stops the start with a message that names it. Taking a language out of `extraLocales` does not remove it from Medusa.
+**The languages are Medusa's.** The plugin serves the languages in the store's `supported_locales`, read again for every request. Codes are normalised as Medusa does. The text in an entry's own fields is the original. Two options exist: `defaultLocale`, the code of the language that the original is in, and `extraLocales`, a list of `{ code, name }` that the plugin adds to Medusa's list of languages when the server starts. A malformed option stops the start with a message that names it. Taking a language out of `extraLocales` does not remove it from Medusa, and one that is in Medusa's list already keeps its name there. Amended 2026-12-23 (D3.1).
 
 **A draft carries its translations where the original is:**
 
@@ -36,7 +36,7 @@ They are saved, versioned, restored and duplicated with the rest. Content stored
 
 `original` is the wording that the translation was made from. When it differs from the current original, the translation is out of date. When it is left out, the server fills in the current one, which is also how "Still correct" is saved.
 
-**Checks.** A translation passes the same check as its field. Only fields whose column is translatable can have one. An empty value is a missing translation. Publishing requires no translation. A language that the store does not have, or that is `defaultLocale`, is a warning on a save, and its translations are kept.
+**Checks.** A translation passes the same check as its field. Only fields whose column is translatable can have one. An empty value is a missing translation, and is not stored. A key that is not a language code is refused, and so is one language twice. Publishing requires no translation. A language that the store does not have, or that is `defaultLocale`, is a warning on a save, also in a block's `locales`, and its translations are kept. Amended 2026-12-23 (D3.1).
 
 **A page is live in every language** unless `is_enabled` is `false` for it; a language without an entry in `translations` is on. Whatever is missing falls back to the original, field by field. The original is always live.
 

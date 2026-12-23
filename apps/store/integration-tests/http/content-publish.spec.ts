@@ -324,6 +324,7 @@ medusaIntegrationTestRunner({
             published_by: { id: expect.any(String), name: "Ben" },
             sales_channel_ids,
             fields,
+            translations: {},
             blocks,
           },
         })
@@ -482,6 +483,7 @@ medusaIntegrationTestRunner({
               slug: "mine",
               sales_channel_ids: null,
               fields: {},
+              translations: {},
               blocks: [],
             },
             user_id: null,

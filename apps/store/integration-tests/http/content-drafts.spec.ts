@@ -178,6 +178,7 @@ medusaIntegrationTestRunner({
                 seo_image: "",
                 hide_from_search: false,
               },
+              translations: {},
               blocks: [
                 {
                   // The prefix of the Hero's own table.
@@ -191,6 +192,7 @@ medusaIntegrationTestRunner({
                     button_label: "",
                     button_link: "",
                   },
+                  translations: {},
                 },
               ],
               saved_at: expect.stringMatching(/^\d{4}-.*Z$/),

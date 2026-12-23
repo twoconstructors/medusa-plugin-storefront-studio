@@ -2,6 +2,7 @@ import { MedusaError } from "@medusajs/framework/utils"
 import {
   blockTypes,
   contentTypes,
+  ORIGINAL,
   toStoreFields,
   type Definition,
   type StoreFieldValue,
@@ -37,15 +38,18 @@ export function toStoreEntry(type: Definition, entry: LiveEntry): StoreEntry {
 }
 
 /**
- * The blocks in their order on the page. One that is limited to some languages
- * is left out: only the original language is served, and until D3 a block has no
- * way to say that it is for that one.
+ * The blocks in their order on the page. One that is limited to languages
+ * without the original is left out, because only the original is served.
  */
 export function toStoreBlocks({ rows }: LiveEntry): StoreBlock[] {
   return [...blockTypes.values()]
     .flatMap((definition) =>
       (rows[definition.model] ?? [])
-        .filter(({ locales }) => locales === null)
+        .filter(
+          ({ locales }) =>
+            locales === null ||
+            (Array.isArray(locales) && locales.includes(ORIGINAL))
+        )
         .map((row) => ({
           rank: Number(row.rank),
           block: {

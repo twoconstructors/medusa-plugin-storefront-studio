@@ -32,12 +32,14 @@ export const checkPublishStep = createStep(
     if (draft.revision !== revision) {
       throw new RevisionConflictError(draft, "published")
     }
-    const { title, slug, sales_channel_ids, fields, blocks } = draft
+    const { title, slug, sales_channel_ids, fields, translations, blocks } =
+      draft
     const { content, errors } = checkForPublish(contentTypeOf(type), {
       title,
       slug,
       sales_channel_ids,
       fields,
+      translations,
       blocks,
     })
     const storeErrors = [

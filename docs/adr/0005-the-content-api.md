@@ -31,7 +31,7 @@ Storefronts, the admin screens and other code in a store will rely on the plugin
 
 `GET /store/content/home` returns the homepage as one entry, and `is_homepage` on every entry says whether it is that one ([0006](0006-sales-channels-and-placements.md)). Amended 2026-12-23 (D2.4).
 
-The list has the last published first, and the same limits as the admin's: 20 unless given and at most 100. It includes entries that are hidden from search engines, and `fields` says so. An entry's answer leaves out a block whose `locales` is not `null`: only the original language is served, and until D3 a block cannot name that one. Amended 2026-12-22 (D1.5).
+The list has the last published first, and the same limits as the admin's: 20 unless given and at most 100. It includes entries that are hidden from search engines, and `fields` says so. An entry's answer leaves out a block whose `locales` is a list without `"original"`: only the original language is served. Amended 2026-12-22 (D1.5). Amended 2026-12-23 (D3.1).
 
 An answer is read in one repeatable-read transaction, so a publish in the middle of a request never gives a visitor an old title with new blocks. Amended 2026-12-22 (D1.5).
 
@@ -47,15 +47,15 @@ A type's own fields are always under `fields`, on the entry and on each block, s
 | `GET /:id/versions`, `GET /:id/versions/:number` | History; one version with its content |
 | `POST /:id/versions/:number/restore` | Copy a version into the draft |
 
-A save sends `{ revision, title, slug, sales_channel_ids, fields, blocks }`. Saving, publishing and restoring require `revision`. A response with an entry is `{ entry }`, with its `id`, `type`, `status` (`draft`, `published` or `changed`), `published_at`, `placements` and `draft`. The draft holds `revision`, `title`, `slug`, `sales_channel_ids`, `fields`, `blocks`, `saved_at` and `saved_by`. A create and a save add `warnings` beside `entry`, in the form of the errors below. Amended 2026-12-22 (D1.3). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D2.3).
+A save sends `{ revision, title, slug, sales_channel_ids, fields, translations, blocks }`. Saving, publishing and restoring require `revision`. A response with an entry is `{ entry }`, with its `id`, `type`, `status` (`draft`, `published` or `changed`), `published_at`, `placements` and `draft`. The draft holds `revision`, `title`, `slug`, `sales_channel_ids`, `fields`, `translations`, `blocks`, `saved_at` and `saved_by`. A create and a save add `warnings` beside `entry`, in the form of the errors below. Amended 2026-12-22 (D1.3). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D2.3). Amended 2026-12-23 (D3.1).
 
 The routes under `/admin/content/placements` set, list and remove what an entry is used for, such as a homepage ([0006](0006-sales-channels-and-placements.md)). Amended 2026-12-23 (D2.3).
 
-The list is `{ entries, count, offset, limit }`. Its drafts leave out `sales_channel_ids`, `fields` and `blocks`, the last saved comes first, and `limit` is 20 unless given and at most 100. The body of a create or a save can be up to 5 MB. Medusa reads it before it checks the login. Amended 2026-12-22 (D1.3). Amended 2026-12-23 (D2.1).
+The list is `{ entries, count, offset, limit }`. Its drafts leave out `sales_channel_ids`, `fields`, `translations` and `blocks`, the last saved comes first, and `limit` is 20 unless given and at most 100. The body of a create or a save can be up to 5 MB. Medusa reads it before it checks the login. Amended 2026-12-22 (D1.3). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.1).
 
 Publishing and unpublishing return `{ entry }`, and restoring returns `{ entry, warnings }`, like a save. `published_at` is when the live version was published, not the first one. Publishing a revision that is already live publishes it again: it adds a version, moves `published_at` and sends the event. Unpublishing an entry that is not live changes nothing, sends no event and returns the entry. Deleting returns `{ id, object: "entry", deleted: true }`. Amended 2026-12-22 (D1.4).
 
-The history is `{ versions, count, offset, limit }`, the last published first, with the same limits as the list. A version has `number`, `revision`, `title`, `slug`, `published_at` and `published_by`, which has the form of `saved_by`. One version is `{ version }`, with its `sales_channel_ids`, `fields` and `blocks` as well. Amended 2026-12-22 (D1.4). Amended 2026-12-23 (D2.1).
+The history is `{ versions, count, offset, limit }`, the last published first, with the same limits as the list. A version has `number`, `revision`, `title`, `slug`, `published_at` and `published_by`, which has the form of `saved_by`. One version is `{ version }`, with its `sales_channel_ids`, `fields`, `translations` and `blocks` as well. Amended 2026-12-22 (D1.4). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.1).
 
 **Answers of our own,** sent by the route, because Medusa replaces the text of its conflict errors and drops our keys. Amended 2026-12-23 (D2.3):
 

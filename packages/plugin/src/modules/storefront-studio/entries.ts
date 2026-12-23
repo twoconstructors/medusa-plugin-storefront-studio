@@ -23,7 +23,7 @@ export type Draft = DraftSummary & DraftDetails
 /** What a list leaves out. */
 type DraftDetails = Pick<
   DraftContent,
-  "sales_channel_ids" | "fields" | "blocks"
+  "sales_channel_ids" | "fields" | "translations" | "blocks"
 >
 
 export type EntryWith<DraftForm> = {
@@ -72,9 +72,18 @@ export function toDraft(version: VersionRow): Draft {
 function toDetails({
   sales_channel_ids = null,
   fields,
+  translations = {},
   blocks,
 }: StoredContent): DraftDetails {
-  return { sales_channel_ids, fields, blocks }
+  return {
+    sales_channel_ids,
+    fields,
+    translations,
+    blocks: blocks.map((block) => ({
+      ...block,
+      translations: block.translations ?? {},
+    })),
+  }
 }
 
 export function toVersionSummary(

@@ -10,8 +10,9 @@ export type CreateEntryWorkflowInput = {
   /** Such as `page`. */
   type: string
   /**
-   * `{ title, slug, sales_channel_ids, fields, blocks }`. What is left out is
-   * stored empty, and without `sales_channel_ids` it is for all channels.
+   * `{ title, slug, sales_channel_ids, fields, translations, blocks }`. What is
+   * left out is stored empty, and without `sales_channel_ids` it is for all
+   * channels.
    */
   content: unknown
   user_id: string | null

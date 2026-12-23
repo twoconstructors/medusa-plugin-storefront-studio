@@ -20,7 +20,8 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **`updateTranslations` merges** into the stored translation, so a text that is left out stays live. Send an empty string to remove one (the API refuses `null`); Medusa then serves the original. Undoing a failed publish must do the same.
 - **Empty originals:** a `null` original is never translated, but an empty string is. Store optional translated fields, such as alt text, as `""`.
 - **Which fields are translatable** can be read from the model itself, so block definitions never have to repeat it.
-- **Extra locales** can be added when the application starts, with `createLocales`. Two servers starting together made no duplicates.
+- **Extra locales** can be added when the application starts, with `createLocales`. Two servers starting together make no duplicates, but `createLocales` fails on one of them, because the code is unique.
+- **When the application starts,** Medusa runs `__hooks.onApplicationStart` of each module's service, and ignores an error in it without a word: log it there. Check the plugin's options in the service's constructor instead, where an error stops the start. Medusa adds a key `database` to them. A module's own container has no other modules, so the hook takes them from `container` in `@medusajs/framework`.
 - **Removed languages:** Medusa keeps serving their translations. Check `store.supported_locales`.
 
 - **Raw SQL** must filter on `deleted_at is null`, or PostgreSQL cannot use Medusa's partial indexes. The list of 5,000 pages went from over 5 seconds to 0.1.

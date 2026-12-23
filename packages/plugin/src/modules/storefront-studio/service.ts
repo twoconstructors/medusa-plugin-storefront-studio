@@ -23,6 +23,7 @@ import {
   type ContentError,
   type DraftBlock,
   type DraftContent,
+  type StoredBlock,
   type StoredContent,
 } from "../../definitions"
 import { isStorableText } from "../../definitions/storable-text"
@@ -46,6 +47,7 @@ import {
   RevisionConflictError,
   SALES_CHANNEL_REQUIRED,
 } from "./errors"
+import { addExtraLocales } from "./extra-locales"
 import {
   liveModels,
   NOT_LIVE,
@@ -59,6 +61,7 @@ import {
   type PreviousLive,
 } from "./live"
 import * as models from "./models"
+import { parseOptions, type PluginOptions } from "./options"
 import {
   checkPlacements,
   describeSlot,
@@ -133,8 +136,22 @@ export default class StorefrontStudioService extends MedusaService({
   /** The services of the live tables but the entry's own, by the model's name. */
   protected readonly live_: Map<string, InternalService<LiveRow>>
 
-  constructor(container: Dependencies & Record<string, unknown>) {
+  protected readonly options_: PluginOptions
+
+  /** Medusa runs these, once every module is loaded. */
+  __hooks = {
+    onApplicationStart: async (): Promise<void> => {
+      await addExtraLocales(this.options_.extraLocales, this.logger_)
+    },
+  }
+
+  /** Fails on a malformed option, which stops the start of the server. */
+  constructor(
+    container: Dependencies & Record<string, unknown>,
+    options?: Record<string, unknown>
+  ) {
     super(...arguments)
+    this.options_ = parseOptions(options)
     this.logger_ = container.logger
     this.repository_ = container.baseRepository
     this.entries_ = container.storefrontStudioEntryService
@@ -149,6 +166,11 @@ export default class StorefrontStudioService extends MedusaService({
         serviceOf(name) as InternalService<LiveRow>,
       ])
     )
+  }
+
+  /** The code of the language that originals are in, if the store named it. */
+  async getDefaultLocale(): Promise<string | null> {
+    return this.options_.defaultLocale
   }
 
   /** Creates an entry that is not live. Its content must have been checked. */
@@ -999,32 +1021,55 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ type: string; content: DraftContent }> {
     const { type, draft } = await this.retrieveEntry(id, sharedContext)
-    const taken = await read<{ slug: string }>(
-      `select v.slug from storefront_studio_entry_version v
-         join storefront_studio_entry e on e.id = v.entry_id and e.deleted_at is null
-         where v.status = 'draft' and v.deleted_at is null
-           and e.type = ? and v.slug like '%-copy%'
-       union
-       select slug from storefront_studio_entry
-         where type = ? and slug like '%-copy%' and deleted_at is null`,
-      [type, type],
+    // The addresses in every language together: an entry without one of its own
+    // in a language has the original's there.
+    const found = await read<{ slug: string }>(
+      `select slug from (
+         select e.type, v.slug from storefront_studio_entry_version v
+           join storefront_studio_entry e on e.id = v.entry_id and e.deleted_at is null
+           where v.status = 'draft' and v.deleted_at is null
+         union
+         select e.type, t.value->>'slug' from storefront_studio_entry_version v
+           join storefront_studio_entry e on e.id = v.entry_id and e.deleted_at is null
+           cross join jsonb_each(v.content->'translations') t
+           where v.status = 'draft' and v.deleted_at is null
+         union
+         select type, slug from storefront_studio_entry where deleted_at is null
+         union
+         select e.type, l.slug from storefront_studio_entry_locale l
+           join storefront_studio_entry e on e.id = l.entry_id and e.deleted_at is null
+           where l.deleted_at is null
+       ) addresses
+       where type = ? and slug like '%-copy%'`,
+      [type],
       sharedContext
     )
+    const taken = new Set(found.map(({ slug }) => slug))
+    const title =
+      draft.title === "" || draft.title.endsWith(" (copy)")
+        ? draft.title
+        : `${draft.title} (copy)`
     return {
       type,
       content: {
-        title:
-          draft.title === "" || draft.title.endsWith(" (copy)")
-            ? draft.title
-            : `${draft.title} (copy)`,
-        slug: copySlug(draft.slug, new Set(taken.map(({ slug }) => slug))),
+        title,
+        slug: copySlug(draft.slug, taken),
         sales_channel_ids: draft.sales_channel_ids,
         fields: draft.fields,
-        blocks: draft.blocks.map(({ type, locales, fields }) => ({
-          type,
-          locales,
-          fields,
-        })),
+        translations: Object.fromEntries(
+          Object.entries(draft.translations).map(([locale, translation]) => [
+            locale,
+            {
+              ...translation,
+              slug: copySlug(translation.slug, taken),
+              // The copy's new title must not make this one out of date.
+              ...(translation.title?.original === draft.title && {
+                title: { ...translation.title, original: title },
+              }),
+            },
+          ])
+        ),
+        blocks: draft.blocks.map(({ id: _id, ...block }) => block),
       },
     }
   }
@@ -1363,7 +1408,7 @@ export default class StorefrontStudioService extends MedusaService({
   protected async checkBlockIds_(
     entryId: string,
     blocks: DraftBlock[],
-    stored: DraftBlock[],
+    stored: StoredBlock[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
     refuseBlockIds(blocks, (id, type) => !id.startsWith(`${idPrefixOf(type)}_`))

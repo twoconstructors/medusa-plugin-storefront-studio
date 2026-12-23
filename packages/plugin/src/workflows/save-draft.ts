@@ -12,8 +12,8 @@ export type SaveDraftWorkflowInput = {
   /** The draft's revision that the change is based on. */
   revision: number
   /**
-   * The whole draft: `{ title, slug, sales_channel_ids, fields, blocks }`.
-   * Without `sales_channel_ids`, it is for all channels.
+   * The whole draft: `{ title, slug, sales_channel_ids, fields, translations,
+   * blocks }`. Without `sales_channel_ids`, it is for all channels.
    */
   content: unknown
   user_id: string | null

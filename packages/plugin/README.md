@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks, through its APIs only: there are no admin screens. Only the original language is served.
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks, through its APIs only: there are no admin screens. A draft can have translations, but only the original language is served.
 
 ## Set up
 
@@ -15,6 +15,20 @@ plugins: [
 ```
 
 It needs Medusa 2.25.1 or later.
+
+### Languages
+
+A page can be translated into the languages of your store, which you choose in Medusa under Settings → Store. Two options help with that. Neither is required, and a malformed one stops the server with a message that names it:
+
+```ts
+options: {
+  defaultLocale: "en-US",
+  extraLocales: [{ code: "lv-LV", name: "Latvian (Latvia)" }],
+}
+```
+
+- **`defaultLocale`** is the language that you write the original texts in.
+- **`extraLocales`** adds languages that Medusa's own list does not have, such as Latvian and Estonian. The plugin adds them when the server starts, and you then choose them like any other. A language that is in the list already keeps its name, and taking one out of the option does not remove it from Medusa.
 
 ## Read content in a storefront
 
@@ -88,7 +102,7 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
 - **Rich text** is a [Tiptap](https://tiptap.dev) JSON document, or `null` when it is empty. It has only paragraphs, headings of level 2 and 3, bulleted and numbered lists, line breaks, bold, italic and links.
 - **An empty text** is `""`.
 - **Images** are left out until the media library is there.
-- **A block that is limited to some languages** is left out, because only the original language is served.
+- **A block that is limited to languages without the original** is left out, because only the original is served.
 - **New keys can appear** in an entry, a block or a link. Ignore those you do not know, and skip a block whose `type` you have no component for.
 
 A type that does not exist, an address that does not exist, a page that is not published and one that is in none of the request's channels all give the same answer, `404`:
@@ -165,6 +179,46 @@ Saving, publishing and restoring need the draft's current `revision`, which is i
 - **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage.
 - **`400`, `code: "entry_in_use"`:** the page is a homepage, so it cannot be unpublished or deleted. `placements` says where.
 
+### Translations
+
+A draft has its translations beside the originals, by language code:
+
+```json
+{
+  "title": "About us",
+  "slug": "about-us",
+  "fields": { "seo_title": "About" },
+  "translations": {
+    "de-DE": {
+      "is_enabled": true,
+      "slug": "ueber-uns",
+      "title": { "value": "Über uns", "original": "About us" },
+      "fields": { "seo_title": { "value": "Über", "original": "About" } }
+    }
+  },
+  "blocks": [
+    {
+      "type": "hero",
+      "locales": null,
+      "fields": { "heading": "Hello" },
+      "translations": {
+        "de-DE": { "heading": { "value": "Hallo", "original": "Hello" } }
+      }
+    }
+  ]
+}
+```
+
+They are saved, published to the history, restored and duplicated with the rest of the draft. **They are not served yet:** visitors get the original only.
+
+- **`original`** is the text that the translation was made from. When it differs from the page's current text, the translation is out of date. Leave it out, and the server fills in the current text. To keep a translation as it is after the original has changed, send it without its `original`.
+- **Everything is optional.** A text without a translation is in the original language, and an empty `value` is the same as none, so it is not stored.
+- **Texts, rich text, images and links** can be translated. Other fields are the same in every language, and a translation of one is refused with the code `not_translatable`.
+- **`slug`** is the page's address in the language. An empty one means the original's.
+- **`is_enabled`** is `false` for a language that the page is not ready for. A language is on when you leave it out.
+- **A block's `locales`** is the list of languages that it is shown in, with `"original"` for the original, or `null` for all of them.
+- **The languages are Medusa's.** For one that the store does not have, a save answers with the warning `unknown_locale`, and for your `defaultLocale` with `original_locale`. What you sent is kept.
+
 ### Homepages
 
 A store can have a default homepage, and each sales channel its own instead:
@@ -230,7 +284,7 @@ After a publish, fetch `/` again too when the page is a homepage.
 
 ## Check a page before it is published
 
-The publish workflow has a hook, `validate`. It gets the entry's `id` and `type` and the `content` that is about to go live: `title`, `slug`, `sales_channel_ids`, `fields` and `blocks`, as a save sends them. Throw a `MedusaError` to stop the publish; nothing is changed then. Medusa allows one handler for each hook.
+The publish workflow has a hook, `validate`. It gets the entry's `id` and `type` and the `content` that is about to go live: `title`, `slug`, `sales_channel_ids`, `fields`, `translations` and `blocks`, as a save sends them. Throw a `MedusaError` to stop the publish; nothing is changed then. Medusa allows one handler for each hook.
 
 ```ts
 // src/workflows/hooks/validate-entry.ts

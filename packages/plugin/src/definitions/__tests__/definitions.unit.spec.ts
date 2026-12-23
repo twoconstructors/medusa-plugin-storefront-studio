@@ -21,6 +21,14 @@ const complete = {
     seo_image: "",
     hide_from_search: true,
   },
+  translations: {
+    "fr-FR": {
+      is_enabled: false,
+      slug: "a-propos",
+      title: { value: "À propos", original: "About us" },
+      fields: { seo_title: { value: "Nous", original: "About" } },
+    },
+  },
   blocks: [
     {
       id: "hero_1",
@@ -33,11 +41,15 @@ const complete = {
         button_label: "Contact",
         button_link: "/contact",
       },
+      translations: {
+        "fr-FR": { heading: { value: "Bonjour", original: "Hello" } },
+      },
     },
     {
       type: "rich_text",
-      locales: ["fr-FR"],
+      locales: ["original", "fr-FR"],
       fields: { content: JSON.stringify(document) },
+      translations: {},
     },
   ],
 }
@@ -82,6 +94,7 @@ describe("checkDraft", () => {
           seo_image: "",
           hide_from_search: false,
         },
+        translations: {},
         blocks: [
           {
             type: "hero",
@@ -93,6 +106,7 @@ describe("checkDraft", () => {
               button_label: "",
               button_link: "",
             },
+            translations: {},
           },
         ],
       },

@@ -1,14 +1,17 @@
+import { normalizeLocale } from "@medusajs/framework/utils"
+import { checkSlug, refuseUnknownKeys, type ContentError } from "./checks"
 import type { Definition } from "./define"
-import {
-  plainText,
-  type FieldProblem,
-  type FieldValue,
-  type StoreFieldValue,
-} from "./fields"
+import { plainText, type FieldValue, type StoreFieldValue } from "./fields"
 import { isRecord } from "./is-record"
 import { blockTypes } from "./registry"
-import { isValidSlug, MAX_SLUG_LENGTH } from "./slug"
 import { isStorableText } from "./storable-text"
+import {
+  checkBlockTranslations,
+  checkEntryTranslations,
+  type EntryTranslation,
+  type TranslatedFields,
+  type Translations,
+} from "./translations"
 
 /** Medusa's ids are about 30 long. Each error's path repeats the block's id. */
 const MAX_BLOCK_ID_LENGTH = 100
@@ -19,9 +22,10 @@ export type DraftBlock = {
   /** Missing until the block is first saved. */
   id?: string
   type: string
-  /** `null` for all languages. */
+  /** `null` for all languages. The original is `"original"`. */
   locales: string[] | null
   fields: FieldValues
+  translations: Translations<TranslatedFields>
 }
 
 export type DraftContent = {
@@ -30,30 +34,24 @@ export type DraftContent = {
   /** `null` for all sales channels. */
   sales_channel_ids: string[] | null
   fields: FieldValues
+  translations: Translations<EntryTranslation>
   blocks: DraftBlock[]
 }
 
-/** Content from before there were channels has no key for them: it is in all. */
-export type StoredContent = Omit<DraftContent, "sales_channel_ids"> &
-  Partial<Pick<DraftContent, "sales_channel_ids">>
+/**
+ * Content from before there were channels has no key for them: it is in all.
+ * From before there were translations, it has none, and neither have its blocks.
+ */
+export type StoredContent = Omit<
+  DraftContent,
+  "sales_channel_ids" | "translations" | "blocks"
+> &
+  Partial<Pick<DraftContent, "sales_channel_ids" | "translations">> & {
+    blocks: StoredBlock[]
+  }
 
-export type ContentError = {
-  /** Leads to the field, such as `blocks.<block id>.fields.heading`. */
-  path: string
-  code:
-    | FieldProblem["code"]
-    | "duplicate_id"
-    | "entry_in_use"
-    | "incomplete_group"
-    | "invalid_id"
-    | "invalid_slug"
-    | "required"
-    | "slug_in_use"
-    | "unknown_block"
-    | "unknown_channel"
-    | "unknown_field"
-  message: string
-}
+export type StoredBlock = Omit<DraftBlock, "translations"> &
+  Partial<Pick<DraftBlock, "translations">>
 
 /** An error on a publish. A save only warns about it. */
 export const NO_CHANNEL: ContentError = {
@@ -125,19 +123,36 @@ function checkContent(
   const errors: ContentError[] = []
   refuseUnknownKeys(
     input,
-    ["title", "slug", "sales_channel_ids", "fields", "blocks"],
+    ["title", "slug", "sales_channel_ids", "fields", "translations", "blocks"],
     "",
     errors
   )
+  const title = checkTitle(input.title, publishing, errors)
+  const slug = checkSlug(input.slug, "slug", errors)
+  if (publishing && (input.slug ?? "") === "") {
+    errors.push({
+      path: "slug",
+      code: "required",
+      message: "Address is required.",
+    })
+  }
+  const sales_channel_ids = checkChannels(
+    input.sales_channel_ids,
+    publishing,
+    errors
+  )
+  const fields = checkFields(type, input.fields, "fields", publishing, errors)
   const content: DraftContent = {
-    title: checkTitle(input.title, publishing, errors),
-    slug: checkSlug(input.slug, publishing, errors),
-    sales_channel_ids: checkChannels(
-      input.sales_channel_ids,
-      publishing,
+    title,
+    slug,
+    sales_channel_ids,
+    fields,
+    translations: checkEntryTranslations(
+      type,
+      input.translations,
+      { title, fields },
       errors
     ),
-    fields: checkFields(type, input.fields, "fields", publishing, errors),
     blocks: checkBlocks(input.blocks, publishing, errors),
   }
   return errors.length > 0
@@ -172,38 +187,6 @@ function checkTitle(
     })
   }
   return parsed.value
-}
-
-function checkSlug(
-  input: unknown,
-  publishing: boolean,
-  errors: ContentError[]
-): string {
-  const slug = input ?? ""
-  if (typeof slug !== "string") {
-    errors.push({
-      path: "slug",
-      code: "invalid_type",
-      message: "The address must be a text.",
-    })
-    return ""
-  }
-  if (slug === "") {
-    if (publishing) {
-      errors.push({
-        path: "slug",
-        code: "required",
-        message: "Address is required.",
-      })
-    }
-  } else if (!isValidSlug(slug)) {
-    errors.push({
-      path: "slug",
-      code: "invalid_slug",
-      message: `The address can have only lower-case letters a–z, digits and single hyphens between them, and at most ${MAX_SLUG_LENGTH} characters.`,
-    })
-  }
-  return slug
 }
 
 function checkChannels(
@@ -348,7 +331,12 @@ function checkBlock(
   if (id !== undefined) {
     ids.add(id)
   }
-  refuseUnknownKeys(block, ["id", "type", "locales", "fields"], path, errors)
+  refuseUnknownKeys(
+    block,
+    ["id", "type", "locales", "fields", "translations"],
+    path,
+    errors
+  )
 
   const locales = block.locales ?? null
   if (!isListOfTexts(locales)) {
@@ -377,15 +365,25 @@ function checkBlock(
     return null
   }
 
+  const fields = checkFields(
+    definition,
+    block.fields,
+    `${path}.fields`,
+    publishing,
+    errors
+  )
   return {
     ...(id !== undefined && { id }),
     type: definition.type,
-    locales: isListOfTexts(locales) ? locales : null,
-    fields: checkFields(
+    locales: isListOfTexts(locales)
+      ? locales && [...new Set(locales.map(normalizeLocale))]
+      : null,
+    fields,
+    translations: checkBlockTranslations(
       definition,
-      block.fields,
-      `${path}.fields`,
-      publishing,
+      block.translations,
+      fields,
+      `${path}.translations`,
       errors
     ),
   }
@@ -410,24 +408,6 @@ function isListOfTexts(value: unknown): value is string[] | null {
           typeof text === "string" && text !== "" && isStorableText(text)
       ))
   )
-}
-
-/** Refused rather than dropped, so that a save never loses what was sent. */
-function refuseUnknownKeys(
-  input: Record<string, unknown>,
-  known: string[],
-  path: string,
-  errors: ContentError[]
-): void {
-  for (const key of Object.keys(input)) {
-    if (!known.includes(key)) {
-      errors.push({
-        path: path === "" ? key : `${path}.${key}`,
-        code: "unknown_field",
-        message: `There is no field "${key}" here.`,
-      })
-    }
-  }
 }
 
 function labelOf(definition: Definition, name: string): string {

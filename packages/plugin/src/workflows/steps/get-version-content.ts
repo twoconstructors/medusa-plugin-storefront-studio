@@ -8,9 +8,17 @@ import {
 export const getVersionContentStep = createStep(
   "get-version-content",
   async (input: { id: string; number: number }, { container }) => {
-    const { title, slug, sales_channel_ids, fields, blocks } = await container
-      .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-      .retrieveVersion(input.id, input.number)
-    return new StepResponse({ title, slug, sales_channel_ids, fields, blocks })
+    const { title, slug, sales_channel_ids, fields, translations, blocks } =
+      await container
+        .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
+        .retrieveVersion(input.id, input.number)
+    return new StepResponse({
+      title,
+      slug,
+      sales_channel_ids,
+      fields,
+      translations,
+      blocks,
+    })
   }
 )
