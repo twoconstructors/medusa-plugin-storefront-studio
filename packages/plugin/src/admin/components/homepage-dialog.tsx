@@ -93,8 +93,14 @@ export const HomepageDialog = ({
     chosenPlace ??
     (canBeDefault && !options.some(({ isOn }) => isOn) ? "default" : "channels")
 
+  const broken = [stored, channels].find(({ isError }) => isError)
+  const isLoading = stored.isPending || channels.isPending
+
   let changes: Change[]
-  if (place === "channels") {
+  if (broken || isLoading) {
+    // Until it is known what is stored, everything would look like a change.
+    changes = []
+  } else if (place === "channels") {
     changes = options
       .filter(({ isOn, isTicked }) => isOn !== isTicked)
       .map(({ id, name, own, isTicked }) => ({
@@ -129,8 +135,6 @@ export const HomepageDialog = ({
   }
 
   const title = pageTitle(entry.draft.title)
-  const broken = [stored, channels].find(({ isError }) => isError)
-  const isLoading = stored.isPending || channels.isPending
 
   return (
     <Drawer open onOpenChange={() => !save.isPending && onClose()}>
@@ -239,7 +243,7 @@ export const HomepageDialog = ({
             <Button
               type="submit"
               size="small"
-              disabled={broken !== undefined || changes.length === 0}
+              disabled={changes.length === 0}
               isLoading={save.isPending}
             >
               {t("storefrontStudio.pages.homepage.save")}

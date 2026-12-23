@@ -24,6 +24,7 @@ test("an editor replaces the homepage and cleans up", async ({
     })
     await post(`/admin/content/entries/${entry.id}/publish`, { revision: 1 })
   }
+  await post("/admin/content/entries", { type: "page", title: "Summer sale" })
   /** What the shop's storefront gets. */
   const visit = async (path: string) => {
     const answer = await request.get(`/store/content/${path}`, {
@@ -46,11 +47,17 @@ test("an editor replaces the homepage and cleans up", async ({
     .getByRole("complementary")
     .getByRole("link", { name: "Storefront" })
     .click()
-  await expect(titles(page)).toHaveText(["Contact", "Winter home", "Home"])
+  await expect(titles(page)).toHaveText([
+    "Summer sale",
+    "Contact",
+    "Winter home",
+    "Home",
+  ])
   expect(await visit("home")).toBe(404)
 
   // The default for every channel, and then the shop's own.
   await choose("Home", "Set as homepage")
+  await expect(dialog).toContainText("There is none now.")
   await setHomepage.click()
   await expect(dialog).toBeHidden()
   expect(await visit("home")).toBe("Home")
@@ -64,6 +71,17 @@ test("an editor replaces the homepage and cleans up", async ({
     page.getByRole("img", { name: "Homepage for Shop" })
   ).toBeVisible()
   expect(await visit("home")).toBe("Winter home")
+
+  // The shop needs its homepage, so the page cannot be taken offline.
+  await page
+    .getByRole("button", { name: "Actions for Winter home", exact: true })
+    .click()
+  const unpublish = page.getByRole("menuitem", { name: "Unpublish" })
+  await expect(unpublish).toBeDisabled()
+  await expect(unpublish).toContainText(
+    "This page is a homepage. Set another homepage first."
+  )
+  await page.keyboard.press("Escape")
 
   // Winter is over: the shop shows the default again, and the page can go.
   await choose("Winter home", "Set as homepage")
@@ -79,19 +97,29 @@ test("an editor replaces the homepage and cleans up", async ({
   await expect(prompt).toBeHidden()
   expect(await visit("entries/page/winter-home")).toBe(404)
 
-  // Found among the drafts, and deleted there.
+  // Found among the drafts and by its title, and deleted there.
   await page.getByRole("button", { name: "Add filter" }).click()
   await page.getByRole("menuitem", { name: "Status" }).click()
   await page.getByRole("button", { name: "Draft", exact: true }).click()
   await page.keyboard.press("Escape")
+  await expect(titles(page)).toHaveText([
+    "Winter home (copy)",
+    "Summer sale",
+    "Winter home",
+  ])
+  const search = page.getByRole("searchbox", { name: "Search" })
+  await search.fill("winter")
   await expect(titles(page)).toHaveText(["Winter home (copy)", "Winter home"])
   await choose("Winter home", "Delete")
   await prompt.getByRole("textbox").fill("Winter home")
   await prompt.getByRole("button", { name: "Delete" }).click()
   await expect(titles(page)).toHaveText(["Winter home (copy)"])
+  await search.fill("")
+  await expect(titles(page)).toHaveText(["Winter home (copy)", "Summer sale"])
   await page.getByRole("button", { name: "Clear all" }).click()
   await expect(titles(page)).toHaveText([
     "Winter home (copy)",
+    "Summer sale",
     "Contact",
     "Home",
   ])

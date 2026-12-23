@@ -573,6 +573,72 @@ test("homepages that fail to load can be loaded again", async ({
   ).toBeChecked()
 })
 
+test("no homepage can be set before the dialog knows the ones there are", async ({
+  page,
+  post,
+  sql,
+}) => {
+  const HOMEPAGES = "**/admin/content/placements?*"
+  const home = await createLive(post, "Home")
+  await createLive(post, "About")
+  await place(post, home, null)
+  const sent: string[] = []
+  page.on("request", (request) => {
+    if (
+      request.method() !== "GET" &&
+      request.url().includes("/admin/content/")
+    ) {
+      sent.push(request.url())
+    }
+  })
+  await openAdmin(page, PATH)
+  const dialog = page.getByRole("dialog")
+  /** While the dialog loads, by the button and without it. */
+  const cannotSave = async () => {
+    await expect(dialog.getByText("Loading homepages")).toBeAttached()
+    await expect(
+      dialog.getByRole("button", { name: "Set homepage" })
+    ).toBeDisabled()
+    await dialog
+      .locator("form")
+      .evaluate((form: HTMLFormElement) => form.requestSubmit())
+    // Nothing is left to wait for, so give a wrong request the time to be sent.
+    await page.waitForTimeout(500)
+    expect(sent).toEqual([])
+  }
+
+  /** Holds the answer back until it is called. */
+  const hold = async (status: number) => {
+    let answer = () => {}
+    const isAnswered = new Promise<void>((resolve) => (answer = resolve))
+    await page.route(HOMEPAGES, async (route) => {
+      await isAnswered
+      await (status === 200
+        ? route.continue()
+        : route.fulfill({ status, json: {} }))
+    })
+    return answer
+  }
+
+  const refuse = await hold(400)
+  await choose(page, "About", "Set as homepage")
+  await cannotSave()
+  refuse()
+  await expect(dialog.getByRole("alert")).toBeVisible()
+  await page.unroute(HOMEPAGES)
+
+  // The same when it is loaded again.
+  const answer = await hold(200)
+  await dialog.getByRole("button", { name: "Try again" }).click()
+  await cannotSave()
+  answer()
+  await expect(dialog).toContainText("Now: Home.")
+  await expect(
+    dialog.getByRole("button", { name: "Set homepage" })
+  ).toBeEnabled()
+  expect(await storedHomepages(sql)).toEqual({ "": home })
+})
+
 test("on a phone, a badge says that a page is a homepage", async ({
   page,
   post,
