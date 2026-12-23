@@ -17,7 +17,7 @@ export type Placement = PlacementSummary & { entry_id: string }
 export type PreviousPlacement = PlacementSlot & {
   /** The `updated_at` that the change gave the row, or `null` if it removed it. */
   changed_at: Date | string | null
-  /** `null` when the change added the row. */
+  /** `null` when there was none before. */
   placement: Placement | null
 }
 

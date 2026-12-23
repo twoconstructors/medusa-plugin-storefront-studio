@@ -383,11 +383,26 @@ medusaIntegrationTestRunner({
 
         const after = await place(second, null)
 
-        expect(after).toEqual({ ...before, entry_id: second })
+        expect(after).toEqual({
+          ...before,
+          id: expect.stringMatching(/^sfplace_/),
+          entry_id: second,
+        })
+        expect(after.id).not.toBe(before.id)
         expect(await placed()).toEqual([after])
         const { status, data } = await post(`${ENTRIES}/${first}/unpublish`)
         expect(status).toBe(200)
         expect(data.entry).toMatchObject({ status: "draft", placements: [] })
+      })
+
+      it("keeps its id when the same page is set again", async () => {
+        const id = await createLive("Home")
+        const byDefault = await place(id, null)
+        const own = await place(id, webshop)
+
+        expect(await place(id, null)).toEqual(byDefault)
+        expect(await place(id, webshop)).toEqual(own)
+        expect(await placed()).toEqual([byDefault, own])
       })
 
       it("sends what changed", async () => {
@@ -396,8 +411,8 @@ medusaIntegrationTestRunner({
         const slot = { role: "homepage", sales_channel_id: webshop }
 
         await place(first, null)
-        const { id } = await place(first, webshop)
-        await place(second, webshop)
+        await place(first, webshop)
+        const { id } = await place(second, webshop)
         // Nothing changes, so there is no event.
         await place(second, webshop)
         await remove(`${PLACEMENTS}/${id}`)
@@ -490,6 +505,65 @@ medusaIntegrationTestRunner({
         for (const unknown of [own.id, "%00"]) {
           expect((await remove(`${PLACEMENTS}/${unknown}`)).status).toBe(404)
         }
+      })
+
+      it("leaves the one that replaced it", async () => {
+        const first = await createLive("First")
+        const second = await createLive("Second")
+        const outdated = await place(first, webshop)
+        const own = await place(second, webshop)
+
+        const { status, data } = await remove(`${PLACEMENTS}/${outdated.id}`)
+
+        expect(status).toBe(404)
+        expect(data.type).toBe("not_found")
+        expect(await placed()).toEqual([own])
+        // Those of the two that were set.
+        expect(await eventsSoFar()).toHaveLength(2)
+      })
+
+      it("leaves one that replaces it at the same moment", async () => {
+        const first = await createLive("First")
+        const second = await createLive("Second")
+        const outdated = await place(first, webshop)
+
+        const [set, removed] = await atOnce(
+          [homepageLock(webshop)],
+          [
+            () => requestPlace(second, webshop),
+            // It has found the first one, and waits.
+            () => remove(`${PLACEMENTS}/${outdated.id}`),
+          ]
+        )
+
+        expect(set.status).toBe(200)
+        expect(removed.status).toBe(404)
+        expect(await placed()).toEqual([set.data.placement])
+      })
+
+      it("of a whole channel takes one that replaces it at the same moment", async () => {
+        const first = await createLive("First")
+        const second = await createLive("Second")
+        await place(first, webshop)
+
+        await atOnce<unknown>(
+          [homepageLock(webshop)],
+          [
+            () => requestPlace(second, webshop),
+            () =>
+              storefrontStudioRemoveChannelPlacementsWorkflow(
+                getContainer()
+              ).run({ input: { sales_channel_id: webshop } }),
+          ]
+        )
+
+        expect(await placed()).toEqual([])
+        expect(await eventsSoFar()).toContainEqual({
+          role: "homepage",
+          sales_channel_id: webshop,
+          entry_id: null,
+          previous_entry_id: second,
+        })
       })
 
       it("is refused for the default", async () => {
@@ -668,22 +742,34 @@ medusaIntegrationTestRunner({
         ).rejects.toMatchObject({ message: "A later step" })
       }
 
-      it("puts the old homepage back", async () => {
+      it("puts the old homepage back, with its old id", async () => {
         const old = await createLive("Old")
         const next = await createLive("Next")
-        await place(old, null)
-        const before = await placed()
-        let between: unknown
+        const byDefault = await place(old, null)
+        const own = await place(old, webshop)
+        let between: { id: string; entry_id: string }[] = []
         meanwhile = async () => {
-          between = await homepages()
+          between = await placed()
         }
 
         await failToSet(next, null)
 
         // The change had been committed.
-        expect(between).toEqual(new Map([[null, next]]))
-        expect(await placed()).toEqual(before)
-        expect(await eventsSoFar()).toHaveLength(1)
+        expect(between).toMatchObject([{ entry_id: next }, own])
+        expect(between[0].id).not.toBe(byDefault.id)
+        expect(await placed()).toEqual([byDefault, own])
+
+        await failToSet(next, webshop)
+        expect(between).toMatchObject([byDefault, { entry_id: next }])
+        expect(await placed()).toEqual([byDefault, own])
+
+        // Setting the same one again has nothing to undo.
+        await failToSet(old, webshop)
+        expect(await placed()).toEqual([byDefault, own])
+        expect(await eventsSoFar()).toHaveLength(2)
+
+        // The old id works again.
+        expect((await remove(`${PLACEMENTS}/${own.id}`)).status).toBe(200)
       })
 
       it("leaves none where there was none", async () => {
@@ -714,7 +800,7 @@ medusaIntegrationTestRunner({
         const old = await createLive("Old")
         const next = await createLive("Next")
         const newer = await createLive("Newer")
-        const { id: ownId } = await place(old, webshop)
+        await place(old, webshop)
 
         meanwhile = async () => await place(newer, webshop)
         await failToSet(next, webshop)
@@ -725,6 +811,7 @@ medusaIntegrationTestRunner({
         await failToSet(next, webshop)
         expect(await homepages()).toEqual(new Map([[webshop, next]]))
 
+        const [{ id: ownId }] = await placed()
         meanwhile = async () => await place(newer, webshop)
         await failToRemove(ownId)
         expect(await homepages()).toEqual(new Map([[webshop, newer]]))
@@ -733,7 +820,7 @@ medusaIntegrationTestRunner({
       it("never puts an offline page back", async () => {
         const old = await createLive("Old")
         const next = await createLive("Next")
-        const { id: ownId } = await place(old, webshop)
+        await place(old, webshop)
         await place(old, null)
 
         meanwhile = async () => {
@@ -751,7 +838,7 @@ medusaIntegrationTestRunner({
         )
 
         const own = await createLive("Own", [webshop])
-        await place(own, webshop)
+        const { id: ownId } = await place(own, webshop)
         meanwhile = async () =>
           expect((await remove(`${ENTRIES}/${own}`)).status).toBe(200)
         await failToRemove(ownId)

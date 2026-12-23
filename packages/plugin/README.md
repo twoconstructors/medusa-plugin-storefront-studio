@@ -177,6 +177,7 @@ Post this to `/admin/content/placements`. `sales_channel_id` is the channel, or 
 
 - **The page must be live,** and in the channel. The default must be in all sales channels.
 - **The default can be replaced but not removed.** A channel's own can be both.
+- **Another page gets a new `id`.** Deleting with the `id` of a homepage that was replaced answers `404` and removes nothing. Posting the page that is already there keeps the `id`.
 - **A homepage stays available.** Before you unpublish it, delete it or take it out of the channel, choose another page or remove the channel's own.
 - **Each entry** in the admin API has `placements`, a list of `{ id, role, sales_channel_id }` that is empty for a page that is no homepage.
 - **A sales channel that is deleted in Medusa** loses its homepage. Its pages stay.

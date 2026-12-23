@@ -1136,10 +1136,14 @@ export default class StorefrontStudioService extends MedusaService({
 
     await lockSlots([input], sharedContext)
     const current = await this.findPlacement_(input, sharedContext)
-    // A copy, because the write changes the row that was found.
+    // A copy, because the write can change the row that was found.
     const replaced = current ? toPlacement(current) : null
+    // Another entry gets a new id, so that a removal with the old id, from an
+    // outdated list, does not remove what someone else has set since.
+    const id = replaced?.entry_id === entry_id ? replaced.id : undefined
     const row = await this.writePlacement_(
-      { id: replaced?.id, role, sales_channel_id, entry_id },
+      { id, role, sales_channel_id, entry_id },
+      current,
       sharedContext
     )
     return { row, replaced }
@@ -1163,14 +1167,17 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<Placement> {
-    const found = await findPlacements("id = ?", [id], sharedContext)
+    const find = () => findPlacements("id = ?", [id], sharedContext)
+    const found = await find()
     if (found.some(({ sales_channel_id }) => sales_channel_id === null)) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
         "The default can be replaced but not removed."
       )
     }
-    const [removed] = await this.deletePlacements_(found, sharedContext)
+    await lockSlots(found, sharedContext)
+    // Again, because it can have been replaced or removed before the lock.
+    const [removed] = await this.deletePlacements_(await find(), sharedContext)
     if (!removed) {
       throw new MedusaError(
         MedusaError.Types.NOT_FOUND,
@@ -1195,39 +1202,37 @@ export default class StorefrontStudioService extends MedusaService({
     channelId: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<Placement[]> {
+    const find = () =>
+      findPlacements("sales_channel_id = ?", [channelId], sharedContext)
+    const found = await find()
+    await lockSlots(found, sharedContext)
+    // Again, because one that was replaced before the lock has a new id. Only
+    // the roles that were found are locked.
+    const roles = new Set(found.map(({ role }) => role))
     return await this.deletePlacements_(
-      await findPlacements("sales_channel_id = ?", [channelId], sharedContext),
+      (await find()).filter(({ role }) => roles.has(role)),
       sharedContext
     )
   }
 
-  /** Returns those that were still there, as they were. */
+  /** Deletes placements that were read under the lock on their slots. */
   @InjectTransactionManager()
   protected async deletePlacements_(
-    found: PlacementSummary[],
+    placements: Placement[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<Placement[]> {
-    if (found.length === 0) {
-      return []
-    }
-    await lockSlots(found, sharedContext)
-    const rows = await this.placements_.list(
-      { id: found.map(({ id }) => id) },
-      {},
-      sharedContext
-    )
-    const removed = rows.map(toPlacement)
     await this.placements_.delete(
-      removed.map(({ id }) => id),
+      placements.map(({ id }) => id),
       sharedContext
     )
-    return removed
+    return placements
   }
 
   /**
-   * Undoes a change to a placement, unless it was changed again since. When the
-   * old entry can no longer be used there, the change stays: a placement never
-   * leads to an entry that is offline or outside the channel.
+   * Undoes a change to a placement, unless it was changed again since. The old
+   * one gets its old id back. When its entry can no longer be used there, the
+   * change stays: a placement never leads to an entry that is offline or outside
+   * the channel.
    */
   @InjectManager()
   @EmitEvents()
@@ -1267,15 +1272,24 @@ export default class StorefrontStudioService extends MedusaService({
       )
       return
     }
-    await this.writePlacement_(old, sharedContext)
+    await this.writePlacement_(old, current, sharedContext)
   }
 
-  /** Writes a placement of a locked entry, under the lock on its slot. */
+  /**
+   * Writes a placement of a locked entry, under the lock on its slot, in place of
+   * the current one there. Without an `id` it gets a new one.
+   */
   @InjectTransactionManager()
   protected async writePlacement_(
     placement: Omit<Placement, "id"> & { id?: string },
+    current: PlacementRow | undefined,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<PlacementRow> {
+    if (current && current.id !== placement.id) {
+      // Runs at once, and the write below on the commit: the unique indexes
+      // never see two.
+      await this.placements_.delete(current.id, sharedContext)
+    }
     // The time also when nothing else changes: someone wants this placement now,
     // and the undo of an earlier change has to see that.
     return await this.placements_.upsert(
