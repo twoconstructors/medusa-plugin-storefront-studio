@@ -22,4 +22,7 @@ export const useSalesChannels = () =>
         }
       }
     },
+    // Medusa's own screens change channels without telling this query, and the
+    // dashboard would keep an answer for 90 seconds.
+    staleTime: 0,
   })

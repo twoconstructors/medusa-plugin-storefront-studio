@@ -23,7 +23,10 @@ export default async function startStore() {
   const database = TestDatabaseUtils.dbTestUtilFactory()
   const databaseName = `storefront_studio_browser_${process.pid}`
   const databaseUrl = TestDatabaseUtils.getDatabaseURL(databaseName)
-  const url = `http://localhost:${await getFreePort()}`
+  // Only for this machine: the admin's password is in this repository.
+  const host = "127.0.0.1"
+  const port = String(await getFreePort())
+  const url = `http://${host}:${port}`
 
   mkdirSync(join(STORE, "test-results"), { recursive: true })
   const log = openSync(LOG, "w")
@@ -52,7 +55,7 @@ export default async function startStore() {
   try {
     await finish(medusa("db:migrate"))
     await finish(medusa("user", "-e", ADMIN.email, "-p", ADMIN.password))
-    store = medusa("start", "--port", new URL(url).port)
+    store = medusa("start", "--host", host, "--port", port)
     await isReady(store, url)
   } catch (error) {
     await stop()
@@ -79,7 +82,7 @@ async function finish(command: ChildProcess): Promise<void> {
 
 async function isReady(store: ChildProcess, url: string): Promise<void> {
   const end = Date.now() + START_TIMEOUT
-  while (Date.now() < end && store.exitCode === null) {
+  while (Date.now() < end && !hasEnded(store)) {
     const isUp = await fetch(`${url}/health`).then(
       ({ ok }) => ok,
       () => false
@@ -92,9 +95,13 @@ async function isReady(store: ChildProcess, url: string): Promise<void> {
   throw new Error(`No answer from ${url}`)
 }
 
+/** By itself, or by a signal, which leaves no exit code. */
+const hasEnded = ({ exitCode, signalCode }: ChildProcess) =>
+  exitCode !== null || signalCode !== null
+
 /** Medusa ends its open requests first, but is not waited for longer than 10 s. */
 async function stopProcess(running: ChildProcess): Promise<void> {
-  if (running.exitCode !== null || running.signalCode !== null) {
+  if (hasEnded(running)) {
     return
   }
   const ended = new Promise((resolve) => running.on("exit", resolve))

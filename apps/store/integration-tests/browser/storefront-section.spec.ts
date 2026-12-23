@@ -7,7 +7,8 @@ const medusaMenu = (page: Page) =>
   page.getByRole("complementary").getByRole("link", { name: "Storefront" })
 const ourMenu = (page: Page) =>
   page.getByRole("navigation", { name: "Storefront" })
-/** The texts in the table, row by row. */
+const selector = (page: Page) =>
+  page.getByRole("combobox", { name: "Storefront section" })
 const rows = (page: Page) => page.locator("tbody").getByRole("row")
 const columns = (page: Page) => page.getByRole("columnheader")
 
@@ -26,7 +27,7 @@ test("the menu item leads to the pages", async ({ page }) => {
     "aria-current",
     "page"
   )
-  await expect(page.getByRole("combobox", { name: "Section" })).toBeHidden()
+  await expect(selector(page)).toBeHidden()
 
   // The redirect is not a step of its own for the back button.
   await page.goBack()
@@ -56,7 +57,7 @@ test("a page shows its draft, its status and when it was edited", async ({
     title: "About us",
     slug: "about-us",
   })
-  const today = new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format()
+  const today = /^Today, \d\d:\d\d$/
 
   await openAdmin(page, "/storefront/pages")
 
@@ -72,9 +73,42 @@ test("a page shows its draft, its status and when it was edited", async ({
     ["Contact", "/contact", "Published", today],
     ["Untitled", "-", "Draft", today],
   ].entries()) {
-    await expect(rows(page).nth(index).getByRole("cell")).toHaveText(cells)
+    await expect(rows(page).nth(index).getByRole("cell")).toHaveText(cells, {
+      useInnerText: true,
+    })
   }
   await expect(rows(page)).toHaveCount(3)
+})
+
+test("the time of an edit has as much of the date as it needs", async ({
+  page,
+  post,
+}) => {
+  const dates = [
+    new Date(2026, 11, 23, 14, 20),
+    new Date(2026, 11, 18, 9, 12),
+    new Date(2025, 11, 18, 9, 12),
+  ]
+  for (const _ of dates) {
+    await post("/admin/content/entries", { type: "page" })
+  }
+  await page.clock.setFixedTime(new Date(2026, 11, 23, 14, 30))
+  await page.route(LIST, async (route) => {
+    const answer = await route.fetch()
+    const json = await answer.json()
+    for (const [index, date] of dates.entries()) {
+      json.entries[index].draft.saved_at = date.toISOString()
+    }
+    await route.fulfill({ response: answer, json })
+  })
+
+  await openAdmin(page, "/storefront/pages")
+
+  await expect(page.getByRole("time")).toHaveText([
+    "Today, 14:20",
+    "18 Dec, 09:12",
+    "18 Dec 2025, 09:12",
+  ])
 })
 
 test("a store with several sales channels shows them", async ({
@@ -101,9 +135,9 @@ test("a store with several sales channels shows them", async ({
 
   await openAdmin(page, "/storefront/pages")
 
-  await expect(columns(page).nth(3)).toHaveText("Sales channels")
+  await expect(columns(page).nth(3)).toHaveText("Channels")
   for (const [index, text] of [
-    "All sales channels",
+    "All channels",
     "Shop & Co, Web",
     "Shop & Co, Web + 1 more",
     "None",
@@ -112,6 +146,22 @@ test("a store with several sales channels shows them", async ({
       text
     )
   }
+})
+
+test("a sales channel added meanwhile is seen without a reload", async ({
+  page,
+  post,
+}) => {
+  await post("/admin/content/entries", { type: "page", title: "About us" })
+  await openAdmin(page, "/storefront/pages")
+  await expect(columns(page)).toHaveCount(4)
+
+  await page.getByRole("link", { name: "Orders" }).click()
+  await expect(page).toHaveURL(/\/app\/orders$/)
+  await post("/admin/sales-channels", { name: "Web" })
+  await medusaMenu(page).click()
+
+  await expect(columns(page).nth(3)).toHaveText("Channels")
 })
 
 test("a long list has pages, which the address keeps", async ({
@@ -155,13 +205,26 @@ test("a list that fails to load can be loaded again", async ({
 
   await openAdmin(page, "/storefront/pages")
 
-  await expect(page.getByRole("alert")).toContainText(
-    "The pages could not be loaded"
-  )
+  const alert = page.getByRole("alert")
+  await expect(alert).toContainText("The pages could not be loaded")
+  await expect(alert).toContainText("Check your connection and try again.")
   await page.unroute(LIST)
   await page.getByRole("button", { name: "Try again" }).click()
   await expect(rows(page)).toContainText(["About us"])
-  await expect(page.getByRole("alert")).toBeHidden()
+  await expect(alert).toBeHidden()
+})
+
+test("a list that the server refuses says why", async ({ page }) => {
+  const message = "You may not see the pages."
+  await page.route(LIST, (route) =>
+    route.fulfill({ status: 403, json: { type: "forbidden", message } })
+  )
+
+  await openAdmin(page, "/storefront/pages")
+
+  const alert = page.getByRole("alert")
+  await expect(alert).toContainText(message)
+  await expect(alert).not.toContainText("Check your connection")
 })
 
 test("on a phone, the menu is a selector and a row is short", async ({
@@ -178,16 +241,19 @@ test("on a phone, the menu is a selector and a row is short", async ({
 
   await openAdmin(page, "/storefront/pages")
 
-  const selector = page.getByRole("combobox", { name: "Section" })
-  await expect(selector).toHaveText("Pages")
+  await expect(selector(page)).toHaveText("Pages")
   await expect(ourMenu(page)).toBeHidden()
-  await expect(columns(page)).toHaveText(["Title", "Status"])
-  await expect(rows(page).getByRole("cell")).toHaveText([/^A title/, "Draft"])
+  // The status is below the title, so there are no columns to name.
+  await expect(columns(page)).toHaveCount(0)
+  await expect(rows(page).getByRole("cell")).toHaveText(
+    [/^A title[^\n]+\s+Draft$/],
+    { useInnerText: true }
+  )
   // Nothing is wider than the screen.
   const table = await page.getByRole("table").boundingBox()
   expect(table!.x + table!.width).toBeLessThanOrEqual(PHONE.width)
 
-  await selector.click()
+  await selector(page).click()
   await page.getByRole("option", { name: "Pages" }).click()
   await expect(page).toHaveURL(/\/app\/storefront\/pages$/)
 })

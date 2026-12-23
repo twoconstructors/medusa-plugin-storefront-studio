@@ -33,19 +33,18 @@ const SectionMenu = () => {
           >
             {t(group.label)}
           </Text>
-          {group.sections.map(({ label, path, Icon }) => (
+          {group.sections.map(({ label, path }) => (
             <NavLink
               key={path}
               to={path}
               className={({ isActive }) =>
                 clx(
-                  "text-ui-fg-subtle transition-fg hover:bg-ui-bg-subtle-hover flex items-center gap-x-2 rounded-md px-2 py-1 outline-hidden focus-visible:shadow-borders-focus",
+                  "text-ui-fg-subtle transition-fg hover:bg-ui-bg-subtle-hover flex items-center rounded-md px-2 py-1 outline-hidden focus-visible:shadow-borders-focus",
                   isActive &&
                     "bg-ui-bg-base shadow-elevation-card-rest text-ui-fg-base hover:bg-ui-bg-base"
                 )
               }
             >
-              <Icon />
               <Text size="small" weight="plus" leading="compact">
                 {t(label)}
               </Text>

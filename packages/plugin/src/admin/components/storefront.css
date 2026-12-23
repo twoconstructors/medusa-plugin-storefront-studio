@@ -1,6 +1,7 @@
 /*
- * Layout only. Colours and texts have the classes of Medusa's own admin, which
- * a store's build always has; it can skip Tailwind classes that only we use.
+ * What Medusa's own admin has no Tailwind class for. A store's build always has
+ * the classes that Medusa's admin uses, and our screens use those too; it can
+ * skip a class that only we use, so that belongs here.
  *
  * The sizes follow the room that the screen has, not the window: Medusa's menu
  * beside it can be open or closed.
@@ -13,11 +14,11 @@
 .sfs-layout {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 20px;
 }
 
 .sfs-menu {
-  flex: 0 0 180px;
+  flex: 0 0 200px;
 }
 
 .sfs-selector {
@@ -41,8 +42,9 @@
   width: 175px;
 }
 
+/* For a date with its year and its time. */
 .sfs-edited-column {
-  width: 130px;
+  width: 155px;
 }
 
 .sfs-cut {
@@ -51,11 +53,16 @@
   white-space: nowrap;
 }
 
+.sfs-narrow {
+  display: none;
+}
+
 /* Also on a small laptop, where the menu would leave the table too little. */
-@container sfs-screen (max-width: 860px) {
+@container sfs-screen (max-width: 960px) {
   .sfs-layout {
     flex-direction: column;
     align-items: stretch;
+    gap: 12px;
   }
 
   .sfs-menu {
@@ -67,13 +74,24 @@
   }
 }
 
-/* A phone. */
-@container sfs-screen (max-width: 640px) {
+/* A phone: a row is one cell, with the status below the title. */
+@container sfs-screen (max-width: 700px) {
   .sfs-wide {
     display: none;
   }
 
-  .sfs-title-column {
-    width: auto;
+  .sfs-narrow {
+    display: block;
+    padding-top: 6px;
+  }
+
+  .sfs-table td {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  /* Large enough for a finger. */
+  .sfs-selector button {
+    height: 44px;
   }
 }

@@ -2,7 +2,7 @@
   "storefrontStudio": {
     "menu": {
       "title": "Storefront",
-      "selector": "Section",
+      "selector": "Storefront section",
       "website": "Website"
     },
     "pages": {
@@ -13,17 +13,18 @@
         "title": "Title",
         "address": "Address",
         "status": "Status",
-        "channels": "Sales channels",
+        "channels": "Channels",
         "edited": "Edited"
       },
       "empty": {
         "title": "No pages yet",
         "text": "The pages of your storefront will be listed here."
       },
-      "error": {
-        "title": "The pages could not be loaded",
-        "text": "Check your connection and try again."
-      }
+      "error": "The pages could not be loaded"
+    },
+    "errors": {
+      "connection": "Check your connection and try again.",
+      "unknown": "The server refused the request."
     },
     "status": {
       "draft": "Draft",
@@ -31,12 +32,15 @@
       "changed": "Unpublished changes"
     },
     "channels": {
-      "all": "All sales channels",
+      "all": "All channels",
       "none": "None",
       "deleted": "Deleted sales channel",
       "more": "{{names}} + {{count}} more",
       "number_one": "{{count}} sales channel",
       "number_other": "{{count}} sales channels"
+    },
+    "date": {
+      "today": "Today, {{time}}"
     },
     "list": {
       "tryAgain": "Try again",

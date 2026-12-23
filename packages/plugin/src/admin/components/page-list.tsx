@@ -1,5 +1,5 @@
 import { NoRecords } from "@medusajs/dashboard/components"
-import { ExclamationCircle } from "@medusajs/icons"
+import { DocumentText, ExclamationCircle } from "@medusajs/icons"
 import {
   Button,
   Container,
@@ -13,6 +13,8 @@ import { useEffect } from "react"
 import { useTranslation } from "react-i18next"
 import { useEntries, type ListedEntry } from "../lib/entries"
 import { useSalesChannels, type SalesChannel } from "../lib/sales-channels"
+import { useEditedAt } from "../lib/use-edited-at"
+import { useErrorText } from "../lib/use-error-text"
 import { PAGE_SIZE, useListPage } from "../lib/use-list-page"
 
 /** In pixels, for what stands in for the table. */
@@ -33,11 +35,12 @@ export const PageList = () => {
 const Pages = () => {
   const { t } = useTranslation()
   const { pageIndex, goToPage } = useListPage()
-  const { data, isError, isFetching, isPlaceholderData, refetch } = useEntries({
+  const { data, error, isFetching, isPlaceholderData, refetch } = useEntries({
     type: "page",
     offset: pageIndex * PAGE_SIZE,
     limit: PAGE_SIZE,
   })
+  const errorText = useErrorText()
   const channels = useSalesChannels()
 
   // Such as in an old link.
@@ -50,7 +53,7 @@ const Pages = () => {
     }
   }, [isPastEnd])
 
-  if (!data && isError) {
+  if (!data && error) {
     return (
       <div
         role="alert"
@@ -60,10 +63,10 @@ const Pages = () => {
         <div className="flex flex-col items-center gap-y-1">
           <ExclamationCircle className="text-ui-fg-subtle" />
           <Text size="small" leading="compact" weight="plus">
-            {t("storefrontStudio.pages.error.title")}
+            {t("storefrontStudio.pages.error")}
           </Text>
           <Text size="small" className="text-ui-fg-muted">
-            {t("storefrontStudio.pages.error.text")}
+            {errorText(error)}
           </Text>
         </div>
         <Button
@@ -87,6 +90,7 @@ const Pages = () => {
         style={{ minHeight: EMPTY_HEIGHT }}
       >
         <NoRecords
+          icon={<DocumentText className="text-ui-fg-muted" />}
           title={t("storefrontStudio.pages.empty.title")}
           message={t("storefrontStudio.pages.empty.text")}
         />
@@ -131,36 +135,30 @@ const PageTable = ({
   entries: ListedEntry[]
   channels: SalesChannel[] | undefined
 }) => {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
+  const editedAt = useEditedAt()
   // With one sales channel, there is nothing to tell apart.
   const hasChannels = channels === undefined || channels.length > 1
-  const date = new Intl.DateTimeFormat(toLocale(i18n.language), {
-    dateStyle: "medium",
-  })
-  const time = new Intl.DateTimeFormat(toLocale(i18n.language), {
-    dateStyle: "medium",
-    timeStyle: "short",
-  })
 
   return (
-    <Table className="sfs-table">
-      <Table.Header>
+    <Table className="sfs-table border-t">
+      <Table.Header className="sfs-wide">
         <Table.Row>
           <Table.HeaderCell className="sfs-title-column">
             {t("storefrontStudio.pages.columns.title")}
           </Table.HeaderCell>
-          <Table.HeaderCell className="sfs-wide">
+          <Table.HeaderCell>
             {t("storefrontStudio.pages.columns.address")}
           </Table.HeaderCell>
           <Table.HeaderCell className="sfs-status-column">
             {t("storefrontStudio.pages.columns.status")}
           </Table.HeaderCell>
           {hasChannels && (
-            <Table.HeaderCell className="sfs-wide">
+            <Table.HeaderCell>
               {t("storefrontStudio.pages.columns.channels")}
             </Table.HeaderCell>
           )}
-          <Table.HeaderCell className="sfs-wide sfs-edited-column">
+          <Table.HeaderCell className="sfs-edited-column">
             {t("storefrontStudio.pages.columns.edited")}
           </Table.HeaderCell>
         </Table.Row>
@@ -168,7 +166,11 @@ const PageTable = ({
       <Table.Body>
         {entries.map(({ id, status, draft }) => {
           const address = draft.slug === "" ? "-" : `/${draft.slug}`
-          const savedAt = new Date(draft.saved_at)
+          const badge = (
+            <StatusBadge color={statusColors[status]}>
+              {t(`storefrontStudio.status.${status}`)}
+            </StatusBadge>
+          )
           return (
             <Table.Row key={id}>
               <Table.Cell className="sfs-cut" title={draft.title}>
@@ -177,23 +179,22 @@ const PageTable = ({
                     {t("storefrontStudio.pages.untitled")}
                   </span>
                 ) : (
-                  <span className="text-ui-fg-base">{draft.title}</span>
+                  <span className="text-ui-fg-base font-medium">
+                    {draft.title}
+                  </span>
                 )}
+                <div className="sfs-narrow">{badge}</div>
               </Table.Cell>
               <Table.Cell className="sfs-wide sfs-cut" title={address}>
                 {address}
               </Table.Cell>
-              <Table.Cell>
-                <StatusBadge color={statusColors[status]}>
-                  {t(`storefrontStudio.status.${status}`)}
-                </StatusBadge>
-              </Table.Cell>
+              <Table.Cell className="sfs-wide">{badge}</Table.Cell>
               {hasChannels && (
                 <ChannelsCell ids={draft.sales_channel_ids} known={channels} />
               )}
               <Table.Cell className="sfs-wide sfs-cut">
-                <time dateTime={draft.saved_at} title={time.format(savedAt)}>
-                  {date.format(savedAt)}
+                <time dateTime={draft.saved_at}>
+                  {editedAt(new Date(draft.saved_at))}
                 </time>
               </Table.Cell>
             </Table.Row>
@@ -254,7 +255,3 @@ const Loading = () => {
     </div>
   )
 }
-
-/** Medusa writes some languages as `ptBR`, which `Intl` refuses. */
-const toLocale = (language: string) =>
-  language.replace(/^([a-z]{2})([A-Z]{2})$/, "$1-$2")

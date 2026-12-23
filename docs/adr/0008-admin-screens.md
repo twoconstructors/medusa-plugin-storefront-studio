@@ -16,7 +16,7 @@ D4 adds the first screens, and every later deliverable of the Editing track adds
 
 **Packages come from the store.** Medusa builds a plugin's screens without the packages that the dashboard shares, so that there is one React and one query cache. The plugin declares those that it imports as peer dependencies: `@medusajs/dashboard`, `@medusajs/js-sdk`, `@tanstack/react-query`, `react`, `react-i18next` and `react-router-dom`, beside the ones it already has. A package that the dashboard does not share is a dependency of the plugin and the owner's decision.
 
-**Components.** Screens use `@medusajs/ui`, `@medusajs/icons` and what `@medusajs/dashboard/components` exports, never a file from inside the dashboard. The bar above a list is a small component of our own, the same for every list. Layout sizes are inline styles or a stylesheet of the plugin, because a store's build can skip Tailwind classes that only the plugin uses.
+**Components.** Screens use `@medusajs/ui`, `@medusajs/icons` and what `@medusajs/dashboard/components` exports, never a file from inside the dashboard. The bar above a list is a small component of our own, the same for every list. A Tailwind class is used only when Medusa's dashboard uses it too, because a store's build can skip the others; what has none is an inline style or in a stylesheet of the plugin. Amended 2026-12-23 (D4.2).
 
 **Data.** Screens call the plugin's admin routes, and Medusa's own, through Medusa's JS SDK. They have no routes for themselves only: what a screen needs is added to the content API ([0005](0005-the-content-api.md)). A change that consists of several requests reports which of them succeeded.
 
@@ -45,7 +45,7 @@ D4 adds the first screens, and every later deliverable of the Editing track adds
 ## Rules
 
 - **Admin addresses.** Give each section its own address under `/app/storefront`, and keep a list's search, filters, sorting and page in the query. (with: 0005)
-- **Admin packages.** Import from `@medusajs/ui`, `@medusajs/icons`, `@medusajs/dashboard/components` and the shared packages that are declared as peers, never from inside the dashboard. Set layout sizes with inline styles or our own stylesheet.
+- **Admin packages.** Import from `@medusajs/ui`, `@medusajs/icons`, `@medusajs/dashboard/components` and the shared packages that are declared as peers, never from inside the dashboard. Use a Tailwind class only if Medusa's dashboard uses it too, and inline styles or our own stylesheet for the rest.
 - **Admin data.** Call routes through Medusa's JS SDK. Add what a screen needs to the content API, not to a route of its own. (with: 0005)
 - **Admin texts.** Write every text of a screen as a key under `storefrontStudio`.
 - **Admin actions.** Show an action that cannot be used as disabled, with the reason; leave out one that is not built.
