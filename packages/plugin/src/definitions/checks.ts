@@ -17,6 +17,8 @@ export type ContentError = {
     | "original_locale"
     | "required"
     | "slug_in_use"
+    | "too_large"
+    | "too_many_locales"
     | "unknown_block"
     | "unknown_channel"
     | "unknown_field"

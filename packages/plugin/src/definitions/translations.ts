@@ -28,6 +28,9 @@ export type EntryTranslation = {
 /** By language code, in the form that Medusa gives it. */
 export type Translations<Translation> = Record<string, Translation>
 
+/** In one `translations` object. Medusa's own list has about 50 languages. */
+const MAX_LOCALES = 200
+
 const titleField = field.text()
 
 export function checkEntryTranslations(
@@ -101,8 +104,17 @@ function checkLocales<Translation>(
     })
     return {}
   }
+  const entries = Object.entries(translations)
+  if (entries.length > MAX_LOCALES) {
+    errors.push({
+      path,
+      code: "too_many_locales",
+      message: `There can be translations in at most ${MAX_LOCALES} languages.`,
+    })
+    return {}
+  }
   const result = new Map<string, Translation>()
-  for (const [key, value] of Object.entries(translations)) {
+  for (const [key, value] of entries) {
     if (!isLocaleCode(key)) {
       errors.push({
         path: `${path}.${key}`,
@@ -182,7 +194,8 @@ function checkFields(
 
 /**
  * Checks a translation with its field's own check. `undefined` when there is
- * none, which is also what an empty value means.
+ * none, which is also what an empty value means. `currentOriginal` has passed
+ * the check already, or is missing in content that is refused.
  */
 function checkText(
   { parse }: FieldDefinition,
@@ -211,9 +224,10 @@ function checkText(
     return String(parsed.value)
   }
   const value = check(translation.value ?? "", path)
-  const original = check(
-    translation.original ?? currentOriginal ?? "",
-    `${path}.original`
-  )
+  const sent = translation.original ?? null
+  const original =
+    sent === null
+      ? String(currentOriginal ?? "")
+      : check(sent, `${path}.original`)
   return value === "" ? undefined : { value, original }
 }

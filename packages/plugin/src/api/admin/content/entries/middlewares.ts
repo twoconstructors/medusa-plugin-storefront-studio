@@ -3,6 +3,7 @@ import {
   validateAndTransformQuery,
   type MiddlewareRoute,
 } from "@medusajs/framework/http"
+import { MAX_BODY_SIZE } from "../../../../definitions"
 import {
   AdminChangeRevision,
   AdminCreateEntry,
@@ -15,7 +16,7 @@ import {
  * A save sends the whole draft. Medusa's own limit is 100 KB. Medusa reads the
  * body before it checks the login, so this limit is open to anyone.
  */
-const bodyParser = { sizeLimit: "5mb" }
+const bodyParser = { sizeLimit: MAX_BODY_SIZE }
 
 export const adminEntriesMiddlewares: MiddlewareRoute[] = [
   {

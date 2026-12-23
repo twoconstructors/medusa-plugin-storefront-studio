@@ -51,7 +51,7 @@ A save sends `{ revision, title, slug, sales_channel_ids, fields, translations, 
 
 The routes under `/admin/content/placements` set, list and remove what an entry is used for, such as a homepage ([0006](0006-sales-channels-and-placements.md)). Amended 2026-12-23 (D2.3).
 
-The list is `{ entries, count, offset, limit }`. Its drafts leave out `sales_channel_ids`, `fields`, `translations` and `blocks`, the last saved comes first, and `limit` is 20 unless given and at most 100. The body of a create or a save can be up to 5 MB. Medusa reads it before it checks the login. Amended 2026-12-22 (D1.3). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.1).
+The list is `{ entries, count, offset, limit }`. Its drafts leave out `sales_channel_ids`, `fields`, `translations` and `blocks`, the last saved comes first, and `limit` is 20 unless given and at most 100. The body of a create or a save can be up to 5 MB, and the draft that it gives up to 4.5 MB ([0007](0007-languages-and-translations.md)). Medusa reads it before it checks the login. Amended 2026-12-22 (D1.3). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.1).
 
 Publishing and unpublishing return `{ entry }`, and restoring returns `{ entry, warnings }`, like a save. `published_at` is when the live version was published, not the first one. Publishing a revision that is already live publishes it again: it adds a version, moves `published_at` and sends the event. Unpublishing an entry that is not live changes nothing, sends no event and returns the entry. Deleting returns `{ id, object: "entry", deleted: true }`. Amended 2026-12-22 (D1.4).
 

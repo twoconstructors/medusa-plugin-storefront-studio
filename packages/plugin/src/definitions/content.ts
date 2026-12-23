@@ -5,6 +5,7 @@ import { plainText, type FieldValue, type StoreFieldValue } from "./fields"
 import { isRecord } from "./is-record"
 import { blockTypes } from "./registry"
 import { isStorableText } from "./storable-text"
+import { isLocaleCode, ORIGINAL } from "./locales"
 import {
   checkBlockTranslations,
   checkEntryTranslations,
@@ -15,6 +16,19 @@ import {
 
 /** Medusa's ids are about 30 long. Each error's path repeats the block's id. */
 const MAX_BLOCK_ID_LENGTH = 100
+
+/** The largest request body of a create or a save, in bytes. */
+export const MAX_BODY_SIZE = 5 * 1024 * 1024
+
+/**
+ * Of a draft as it is stored, which can be larger than what was sent: each
+ * translation without an `original` gets a copy of it. Below the limit of the
+ * body, so that a client can send back the draft that it was given.
+ */
+const MAX_CONTENT_SIZE = 4.5 * 1024 * 1024
+
+/** `"id":"…",` with an id from the server, which a new block gets later. */
+const BLOCK_ID_SIZE = 50
 
 export type FieldValues = Record<string, FieldValue>
 
@@ -69,10 +83,23 @@ export type ContentCheck =
  * Checks the shape of a draft and returns it as it is stored, with every field
  * present. Missing required fields are allowed. Any other key than those of
  * `DraftContent` is refused, so a route takes `revision` off the request's body
- * first.
+ * first. The size is checked here only, because a publish stores what was saved.
  */
 export function checkDraft(type: Definition, input: unknown): ContentCheck {
-  return checkContent(type, input, false)
+  const checked = checkContent(type, input, false)
+  if (checked.content && isTooLarge(checked.content)) {
+    return {
+      content: null,
+      errors: [
+        {
+          path: "",
+          code: "too_large",
+          message: `The draft, with the originals beside its translations, can be at most ${MAX_CONTENT_SIZE / 1024 / 1024} MB.`,
+        },
+      ],
+    }
+  }
+  return checked
 }
 
 /**
@@ -104,6 +131,31 @@ export function toStoreFields(
     }
   }
   return result
+}
+
+/**
+ * Adds up the size as JSON and stops at the limit. The whole text is never
+ * built: with a large original in many languages, it could be hundreds of MB.
+ */
+function isTooLarge(content: DraftContent): boolean {
+  let left = MAX_CONTENT_SIZE - content.blocks.length * BLOCK_ID_SIZE
+  const add = (value: unknown): void => {
+    if (left < 0) {
+      return
+    }
+    if (typeof value !== "object" || value === null) {
+      left -= Buffer.byteLength(JSON.stringify(value))
+      return
+    }
+    // Two brackets, and for each key its quotes, a colon and a comma.
+    left -= 2
+    for (const [key, item] of Object.entries(value)) {
+      left -= key.length + 4
+      add(item)
+    }
+  }
+  add(content)
+  return left < 0
 }
 
 function checkContent(
@@ -338,14 +390,7 @@ function checkBlock(
     errors
   )
 
-  const locales = block.locales ?? null
-  if (!isListOfTexts(locales)) {
-    errors.push({
-      path: `${path}.locales`,
-      code: "invalid_type",
-      message: "Languages must be a list of language codes, or null for all.",
-    })
-  }
+  const locales = checkBlockLocales(block.locales, `${path}.locales`, errors)
 
   if (typeof block.type !== "string") {
     errors.push({
@@ -375,9 +420,7 @@ function checkBlock(
   return {
     ...(id !== undefined && { id }),
     type: definition.type,
-    locales: isListOfTexts(locales)
-      ? locales && [...new Set(locales.map(normalizeLocale))]
-      : null,
+    locales,
     fields,
     translations: checkBlockTranslations(
       definition,
@@ -387,6 +430,39 @@ function checkBlock(
       errors
     ),
   }
+}
+
+function checkBlockLocales(
+  input: unknown,
+  path: string,
+  errors: ContentError[]
+): string[] | null {
+  const codes = input ?? null
+  if (!isListOfTexts(codes)) {
+    errors.push({
+      path,
+      code: "invalid_type",
+      message: "Languages must be a list of language codes, or null for all.",
+    })
+    return null
+  }
+  if (codes === null) {
+    return null
+  }
+  const locales = new Set<string>()
+  for (const code of codes) {
+    const locale = normalizeLocale(code)
+    if (locale === ORIGINAL || isLocaleCode(code)) {
+      locales.add(locale)
+    } else {
+      errors.push({
+        path,
+        code: "invalid_locale",
+        message: `"${code}" is not a language code, such as "de-DE", or "${ORIGINAL}".`,
+      })
+    }
+  }
+  return [...locales]
 }
 
 function isBlockId(value: unknown): value is string {

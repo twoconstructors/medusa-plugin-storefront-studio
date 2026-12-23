@@ -32,11 +32,24 @@ Storefronts serve pages in several languages. Medusa has a Translation Module an
 }
 ```
 
-They are saved, versioned, restored and duplicated with the rest. Content stored without the key has none. A copy gets a free address in each language that has one of its own.
+They are saved, versioned, restored and duplicated with the rest. Content stored without the key has none. A copy gets a free address in each language that has one of its own. Its title changes too, so a translation of the title that was up to date gets the new title as its `original`, and stays up to date. Amended 2026-12-23 (D3.1).
 
 `original` is the wording that the translation was made from. When it differs from the current original, the translation is out of date. When it is left out, the server fills in the current one, which is also how "Still correct" is saved.
 
-**Checks.** A translation passes the same check as its field. Only fields whose column is translatable can have one. An empty value is a missing translation, and is not stored. A key that is not a language code is refused, and so is one language twice. Publishing requires no translation. A language that the store does not have, or that is `defaultLocale`, is a warning on a save, also in a block's `locales`, and its translations are kept. Amended 2026-12-23 (D3.1).
+**Checks.** A translation passes the same check as its field. An empty value is a missing translation, and is not stored. Publishing requires no translation. Refused as `invalid_content`, on a save and on a publish:
+
+- `not_translatable`: a translation of a field whose column is not translatable.
+- `invalid_locale`: a key, or a text in a block's `locales`, that is not a language code. A code has one to three parts and at most 35 characters; Medusa does not normalise a longer one, so one language could be there twice.
+- `duplicate_locale`: one language twice in `translations`. Twice in a block's `locales` counts once.
+- `too_many_locales`: more than 200 languages in one `translations`.
+- `too_large`, on a save, a create and a restore only: a draft of more than 4.5 MB as it is stored, with the originals that the server fills in. The body of a save can be 5 MB, so a client can send back the draft that it was given.
+
+Warnings on a save, also for a block's `locales`, and what was sent is kept:
+
+- `unknown_locale`: a language that the store does not have.
+- `original_locale`: the language that is `defaultLocale`.
+
+Amended 2026-12-23 (D3.1).
 
 **A page is live in every language** unless `is_enabled` is `false` for it; a language without an entry in `translations` is on. Whatever is missing falls back to the original, field by field. The original is always live.
 

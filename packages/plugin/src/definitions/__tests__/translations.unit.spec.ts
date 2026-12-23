@@ -200,14 +200,68 @@ describe("translations", () => {
     ])
   })
 
-  it.each(["", "de_DE", "original", "constructor", "a".repeat(500)])(
-    "are refused for %j, which is no language code",
-    (code) => {
-      expect(problems({ translations: { [code]: {} } })).toEqual([
-        `translations.${code} invalid_locale`,
-      ])
+  it.each([
+    "",
+    "de_DE",
+    "original",
+    "constructor",
+    "a".repeat(500),
+    // Medusa does not normalise more than three parts.
+    "zh-Hans-CN-x1",
+  ])("are refused for %j, which is no language code", (code) => {
+    expect(problems({ translations: { [code]: {} } })).toEqual([
+      `translations.${code} invalid_locale`,
+    ])
+  })
+
+  it("can be in at most 200 languages", () => {
+    const languages = (count: number) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [`de-${index}`, {}])
+      )
+    expect(problems({ translations: languages(200) })).toEqual([])
+    expect(
+      problems({
+        translations: languages(201),
+        blocks: [{ type: "hero", translations: languages(201) }],
+      })
+    ).toEqual([
+      "translations too_many_locales",
+      "blocks.0.translations too_many_locales",
+    ])
+  })
+
+  it("count towards the draft's size with the originals that they get", () => {
+    const block = {
+      type: "rich_text",
+      fields: { content: richText("a".repeat(1024 * 1024)) },
     }
-  )
+    const translations = (count: number) =>
+      Object.fromEntries(
+        ["de", "fr", "lv", "it"]
+          .slice(0, count)
+          .map((locale) => [locale, { content: { value: richText("Hi") } }])
+      )
+    const draft = (count: number) => ({
+      blocks: [{ ...block, translations: translations(count) }],
+    })
+
+    // The original and three copies fit in 4.5 MB, and four do not.
+    expect(problems(draft(3))).toEqual([])
+    expect(problems(draft(4))).toEqual([" too_large"])
+    // Checked on a save, so a publish does not check it again.
+    expect(problems(draft(4), checkForPublish)).toEqual([])
+  })
+
+  it("do not check an original again for an empty value, but one that was sent", () => {
+    expect(
+      problems({
+        translations: {
+          "de-DE": { title: { original: 1 }, fields: { seo_title: {} } },
+        },
+      })
+    ).toEqual(["translations.de-DE.title.original invalid_type"])
+  })
 
   it("are refused for a key that JSON takes and an object does not", () => {
     const translations = JSON.parse('{ "__proto__": { "slug": "x" } }')
@@ -219,6 +273,16 @@ describe("translations", () => {
   it("are refused twice for one language", () => {
     expect(problems({ translations: { "de-DE": {}, "de-de": {} } })).toEqual([
       "translations.de-DE duplicate_locale",
+    ])
+  })
+
+  it("need a language code or the original in a block's languages too", () => {
+    const locales = ["original", "de_DE", "lv", "a".repeat(500)]
+    expect(
+      problems({ blocks: [{ id: "a", type: "hero", locales }] })
+    ).toEqual([
+      "blocks.a.locales invalid_locale",
+      "blocks.a.locales invalid_locale",
     ])
   })
 

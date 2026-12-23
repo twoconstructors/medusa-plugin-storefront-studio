@@ -218,6 +218,8 @@ They are saved, published to the history, restored and duplicated with the rest 
 - **`is_enabled`** is `false` for a language that the page is not ready for. A language is on when you leave it out.
 - **A block's `locales`** is the list of languages that it is shown in, with `"original"` for the original, or `null` for all of them.
 - **The languages are Medusa's.** For one that the store does not have, a save answers with the warning `unknown_locale`, and for your `defaultLocale` with `original_locale`. What you sent is kept.
+- **Language codes** have one to three parts, such as `lv`, `de-DE` or `zh-Hans-CN`. Anything else is refused with `invalid_locale`, also in a block's `locales`, and one language twice in `translations` with `duplicate_locale`. More than 200 languages in one `translations` are refused with `too_many_locales`.
+- **The whole draft** can be at most 4.5 MB, with the `original` of every translation. A larger one is refused with `too_large`.
 
 ### Homepages
 
