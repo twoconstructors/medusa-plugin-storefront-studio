@@ -141,12 +141,8 @@ test("the drawer finds a block by its name or description, and adds it at the en
   await expect(order(page)).toHaveText([/First/, /Since 1990/, /^Hero$/])
   await expect(progress(page)).toHaveText("Saved")
 
-  // A block without a field to edit yet.
   await addBlock(page, "Rich text")
-  await expect(order(page).last()).toBeFocused()
-  await expect(blocks(page).last()).toContainText(
-    "This text can’t be edited here yet. It stays as it is."
-  )
+  await expect(field(page, "Content")).toBeFocused()
   await expect(progress(page)).toHaveText("Saved")
   const { draft } = (await get(`${ENTRIES}/${entry.id}`)).entry
   expect(draft.blocks.slice(0, 2)).toEqual(entry.draft.blocks)

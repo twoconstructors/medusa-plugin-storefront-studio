@@ -42,7 +42,9 @@ const fieldsId = (key: string) => `sfs-block-fields-${key}`
 const firstField = (key: string) =>
   document
     .getElementById(fieldsId(key))
-    ?.querySelector<HTMLElement>("input, textarea, [role=switch]") ??
+    ?.querySelector<HTMLElement>(
+      "input, textarea, [role=switch], [role=textbox]"
+    ) ??
   document.getElementById(toggleId(key))
 
 type Action = "duplicate" | "up" | "down" | "remove"

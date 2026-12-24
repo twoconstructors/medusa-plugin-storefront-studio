@@ -32,7 +32,13 @@ export const FormField = ({
     ...(error && { "aria-invalid": true, "aria-describedby": errorId }),
   })
   const labelElement = (
-    <Label htmlFor={id} size="small" weight="plus">
+    <Label
+      htmlFor={id}
+      size="small"
+      weight="plus"
+      // The browser does so by itself, but not for a text with formatting.
+      onClick={() => document.getElementById(id)?.focus()}
+    >
       {label}
     </Label>
   )

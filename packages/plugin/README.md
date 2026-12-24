@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them and edits their titles, addresses, settings and Hero blocks; rich text, images, translations and publishing work through the APIs only so far.
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them and edits their titles, addresses, settings and blocks; images, translations and publishing work through the APIs only so far.
 
 ## Set up
 
@@ -14,7 +14,7 @@ plugins: [
 ]
 ```
 
-It needs Medusa 2.25.1 or later. Its admin screens share packages with Medusa's admin, so that both use the same copy: `@medusajs/dashboard`, `@medusajs/icons`, `@medusajs/js-sdk`, `@medusajs/ui`, `@tanstack/react-query`, `react`, `react-i18next` and `react-router-dom`. When your package manager reports one of them as a missing peer dependency, add it to your store in the version that your `@medusajs/dashboard` has.
+It needs Medusa 2.25.1 or later. Its admin screens share packages with Medusa's admin, so that both use the same copy: `@medusajs/dashboard`, `@medusajs/icons`, `@medusajs/js-sdk`, `@medusajs/ui`, `@tanstack/react-query`, `react`, `react-dom`, `react-i18next` and `react-router-dom`. When your package manager reports one of them as a missing peer dependency, add it to your store in the version that your `@medusajs/dashboard` has.
 
 ### Languages
 
@@ -53,10 +53,11 @@ The editor changes a page's draft, in the original language. Visitors see nothin
 - **The address** follows the title until you change it yourself or the page is published.
 - **Blocks** are listed below the title, each closed to one line with its first text. Click it to edit its fields. **Add block** opens a drawer with all of them and a search, and puts the new one at the end.
 - **A block's menu** duplicates it with its translations, moves it up or down, or removes it. Removing one asks first when it has any content. With the keyboard on a block's line or its menu button, <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> moves it too.
+- **Rich text** has two sizes of headings, bold, italic, bulleted and numbered lists, line breaks and links. Text that you paste keeps these and loses everything else, such as colours, images and unsafe links; a table becomes a line of text for each row. <kbd>Alt</kbd> with <kbd>F10</kbd> goes from the text to its buttons, and the arrow keys go from one to the next.
 - **Settings** has the address, the sales channels and the page's SEO fields. The channels are left out in a store that has only one.
 - **A value that cannot be saved,** such as an address with a space or a link to `example.com` without `https://`, is marked at its field, and at its block while that is closed. The rest is saved without it.
 - **When someone else saved the page** after you opened it, your changes are not saved and theirs stay. Open the page again to go on from their version.
-- **What the editor cannot change yet,** such as rich text, translations, images and the languages of a block, stays as it is.
+- **What the editor cannot change yet,** such as translations, images and the languages of a block, stays as it is.
 
 ## Read content in a storefront
 

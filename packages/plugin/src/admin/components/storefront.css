@@ -209,6 +209,94 @@
   text-align: left;
 }
 
+/* Looks like one of Medusa's text areas, with the buttons inside. */
+.sfs-rich-text {
+  border-radius: 6px;
+  background: var(--bg-field);
+  box-shadow: var(--borders-base);
+}
+
+.sfs-rich-text:has([role="textbox"]:focus) {
+  box-shadow: var(--borders-interactive-with-active);
+}
+
+.sfs-rich-text[data-invalid="true"] {
+  box-shadow: var(--borders-error);
+}
+
+.sfs-rich-text-toolbar,
+.sfs-rich-text-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sfs-rich-text-toolbar {
+  padding: 4px;
+}
+
+.sfs-rich-text-group + .sfs-rich-text-group {
+  border-left: 1px solid var(--border-base);
+  padding-left: 4px;
+}
+
+.sfs-rich-text-toolbar button[aria-pressed="true"] {
+  background: var(--bg-base-pressed);
+  color: var(--fg-base);
+}
+
+.sfs-rich-text [role="textbox"] {
+  min-height: 120px;
+  padding: 8px;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+
+.sfs-rich-text [role="textbox"] > * + *,
+.sfs-rich-text li > * + * {
+  margin-top: 8px;
+}
+
+.sfs-rich-text h2 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.sfs-rich-text h3 {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.sfs-rich-text strong {
+  font-weight: 700;
+}
+
+.sfs-rich-text ul,
+.sfs-rich-text ol {
+  padding-left: 24px;
+}
+
+.sfs-rich-text ul {
+  list-style: disc;
+}
+
+.sfs-rich-text ol {
+  list-style: decimal;
+}
+
+.sfs-rich-text a {
+  color: var(--fg-interactive);
+  text-decoration: underline;
+}
+
+.sfs-link-form {
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 12px;
+}
+
 /* Also on a small laptop, where the menu would leave the table too little. */
 @container sfs-screen (max-width: 960px) {
   .sfs-layout {
@@ -255,7 +343,8 @@
     min-height: 44px;
   }
 
-  .sfs-block-bar > button {
+  .sfs-block-bar > button,
+  .sfs-rich-text-toolbar button {
     width: 44px;
     height: 44px;
   }

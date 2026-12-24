@@ -1,4 +1,4 @@
-import { Hint, Input, Switch, Text, Textarea } from "@medusajs/ui"
+import { Input, Switch, Textarea } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
 import type {
   ContentError,
@@ -7,6 +7,7 @@ import type {
 } from "../../definitions"
 import { useDefinitionTexts, type DefinitionGroup } from "../lib/definitions"
 import { FormField } from "./form-field"
+import { RichTextField } from "./rich-text-field"
 
 /**
  * The form of a content type's or a block's own fields, built from its
@@ -75,12 +76,16 @@ export const DefinitionFields = ({
         )
       case "rich_text":
         return (
-          <div key={name} className="flex flex-col gap-y-1">
-            <Text size="small" leading="compact" weight="plus">
-              {label}
-            </Text>
-            <Hint>{t("storefrontStudio.editor.richText")}</Hint>
-          </div>
+          <FormField key={name} label={label} error={error}>
+            {(control) => (
+              <RichTextField
+                {...control}
+                label={label}
+                value={String(value ?? "")}
+                onChange={(text) => onChange(name, text)}
+              />
+            )}
+          </FormField>
         )
       case "boolean":
         return (

@@ -59,7 +59,9 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Requests without a connection** wait until there is one, and do not fail, unless a query or mutation has `networkMode: "always"`.
 - **`DatePicker`** calls `onChange` while a year is typed, with the years 2, 20 and 202 first. Once it has a date, it does not follow another one in `value`, only `null`.
 - **Medusa's login** goes back to the address that was opened, but without its query. A link to a filtered list shows the whole list to someone who has to sign in first.
-- **Rich text undo:** turn off Tiptap's own history, and catch Ctrl/Cmd+Z in the capture phase, so that the whole page has one undo list. An undo that returns to the saved state must also set the status back to "Saved".
+- **Escape in an open `FocusModal` or `Drawer`** closes it whatever the element with the focus does, because it listens in the capture phase. A small form inside, such as the address of a link, belongs in a `Popover`, which is then the only one that closes.
+- **Tiptap's starter kit** has more than the server accepts: turn off what it refuses, and also `trailingNode`, which changes a text on the first click. The `start` of a numbered list is not stored.
+- **Rich text undo,** once the editor has its own: turn off Tiptap's own history, and catch Ctrl/Cmd+Z in the capture phase, so that the whole page has one undo list. An undo that returns to the saved state must also set the status back to "Saved".
 - **Preview token renewal** must retry after a failed request, or a short loss of connection leaves the preview expired for good.
 - **Left menu:** Medusa has no official way to replace it, so we don't. The plugin's menu sits inside the page (see [Navigation in the admin](product-spec.md#navigation-in-the-admin)).
 - **Sidebar sub-items** need an explicit `rank`.
