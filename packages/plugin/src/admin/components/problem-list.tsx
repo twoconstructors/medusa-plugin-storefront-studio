@@ -95,12 +95,11 @@ function useProblemText(
       hidden?.locale === undefined ? name.full : `${name.full} (${hidden.locale})`
     const isElsewhere =
       hidden?.locale !== undefined && error.code !== "changed_in_medusa"
-    return [
-      where && `${where}:`,
-      errorText(error),
-      isElsewhere && t("storefrontStudio.editor.problems.elsewhere"),
-    ]
-      .filter(Boolean)
-      .join(" ")
+    const text = isElsewhere
+      ? t("storefrontStudio.editor.problems.elsewhere", {
+          problem: errorText(error, { isSentence: true }),
+        })
+      : errorText(error)
+    return where ? `${where}: ${text}` : text
   }
 }

@@ -20,6 +20,7 @@ import { useTranslation } from "react-i18next"
 import { useHref, useLocation, useNavigate } from "react-router-dom"
 import type { ContentError } from "../../definitions"
 import { suggestSlug } from "../../definitions/slug"
+import { asAddress, readAddress } from "../lib/address-input"
 import { DraftStore, type DraftState } from "../lib/draft-store"
 import {
   publishDraft,
@@ -525,9 +526,18 @@ const AddressField = ({
           autoCapitalize="none"
           spellCheck={false}
           placeholder={t("storefrontStudio.editor.address.example")}
-          // The slash is only shown, and not part of what is stored.
-          value={slug === "" ? "" : `/${slug}`}
-          onChange={(event) => onChange(event.target.value.replace(/^\//, ""))}
+          value={asAddress(slug)}
+          onChange={({ target }) => {
+            const { value, selectionStart } = target
+            const read = readAddress(value, selectionStart ?? value.length, slug)
+            const shown = asAddress(read.slug)
+            if (value !== shown) {
+              // Before React does it, which would move the cursor to the end.
+              target.value = shown
+              target.setSelectionRange(read.caret, read.caret)
+            }
+            onChange(read.slug)
+          }}
         />
       )}
     </FormField>

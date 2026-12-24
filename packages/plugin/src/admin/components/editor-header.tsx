@@ -33,7 +33,9 @@ export const EditorHeader = ({ children }: { children: ReactNode }) => {
           <XMark />
         </IconButton>
       </FocusModal.Close>
-      <Kbd className="sfs-editor-esc">esc</Kbd>
+      <Kbd className="sfs-editor-esc">
+        {t("storefrontStudio.editor.closeKey")}
+      </Kbd>
       {children}
     </div>
   )

@@ -2,8 +2,9 @@ import { Button, Drawer, Heading, Input, Text } from "@medusajs/ui"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
+import { isBuiltIn } from "../lib/block-pictures"
 import { useDefinitionTexts } from "../lib/definitions"
-import { BlockThumbnail, isBuiltIn } from "./block-picture"
+import { BlockThumbnail } from "./block-picture"
 
 type Option = {
   definition: DefinitionDescription

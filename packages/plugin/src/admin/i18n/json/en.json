@@ -92,6 +92,7 @@
     "editor": {
       "title": "Page editor",
       "close": "Close editor",
+      "closeKey": "esc",
       "untitled": "Untitled page",
       "optional": "(optional)",
       "loading": "Loading the page",
@@ -129,7 +130,7 @@
       "problems": {
         "title_one": "Fix {{count}} thing to publish",
         "title_other": "Fix {{count}} things to publish",
-        "elsewhere": "Translations can’t be edited here yet, so change it through the API."
+        "elsewhere": "{{problem}} Translations can’t be edited here yet, so change it through the API."
       },
       "failed": {
         "save": "Your changes are not saved.",
@@ -276,7 +277,9 @@
         "both": "{{add}}, or leave both empty"
       },
       "used": "“{{title}}” already uses this address",
+      "used_sentence": "“{{title}}” already uses this address.",
       "usedIn": "“{{title}}” already uses this address in {{channels}}",
+      "usedIn_sentence": "“{{title}}” already uses this address in {{channels}}.",
       "codes": {
         "entry_in_use": "This page is a homepage. Set another homepage first.",
         "changed_in_medusa": "This text was changed in Medusa, under Settings → Translations. Change it back there, or choose one of the two texts through the API.",

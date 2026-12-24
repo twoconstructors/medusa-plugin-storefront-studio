@@ -147,6 +147,42 @@ test("the address follows the title until it is changed by hand", async ({
   }
 })
 
+test("an address can be typed at its start and in its middle", async ({
+  page,
+  post,
+  get,
+}) => {
+  const { entry } = await post(ENTRIES, {
+    type: "page",
+    title: "About",
+    slug: "about",
+  })
+  await openAdmin(page, `${PATH}/${entry.id}`)
+  const address = field(page, "Address")
+  await expect(address).toHaveValue("/about")
+
+  await address.click()
+  await page.keyboard.press("Home")
+  await page.keyboard.type("all-")
+  await expect(address).toHaveValue("/all-about")
+  // The cursor is still behind what was typed.
+  await page.keyboard.type("of-")
+  await expect(address).toHaveValue("/all-of-about")
+  await page.keyboard.press("Home")
+  await page.keyboard.press("Delete")
+  await expect(address).toHaveValue("/all-of-about")
+  await page.keyboard.type("x")
+  await expect(address).toHaveValue("/xall-of-about")
+  await page.keyboard.press("Backspace")
+  await page.keyboard.press("End")
+  await page.keyboard.type("-us")
+  await expect(address).toHaveValue("/all-of-about-us")
+  await expect(progress(page)).toHaveText("Saved")
+  expect((await get(`${ENTRIES}/${entry.id}`)).entry.draft.slug).toBe(
+    "all-of-about-us"
+  )
+})
+
 test("an address that is refused does not stop the title from being saved", async ({
   page,
   post,

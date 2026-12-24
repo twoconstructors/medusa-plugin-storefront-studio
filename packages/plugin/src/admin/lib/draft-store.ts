@@ -157,6 +157,7 @@ export class DraftStore<Entry extends StoredEntry> {
   private warnings: ContentError[] = []
   private unpublished: DraftState<Entry>["unpublished"]
   private isJustPublished = false
+  private hasPublished = false
 
   /** Until the pause in typing is long enough. */
   private timer: ReturnType<typeof setTimeout> | undefined
@@ -250,7 +251,16 @@ export class DraftStore<Entry extends StoredEntry> {
    * counts too, because its answer is worth waiting for.
    */
   isUnsaved(): boolean {
-    return this.publishing !== undefined || this.hasUnsaved()
+    return this.isPublishing() || this.hasUnsaved()
+  }
+
+  isPublishing(): boolean {
+    return this.publishing !== undefined
+  }
+
+  /** Whether the last publish made it live, also when it was changed since. */
+  didPublish(): boolean {
+    return this.hasPublished
   }
 
   private hasUnsaved(): boolean {
@@ -334,6 +344,7 @@ export class DraftStore<Entry extends StoredEntry> {
   }
 
   private async publishAll(): Promise<void> {
+    this.hasPublished = false
     if (this.isPublishLost) {
       await this.save()
       if (this.isPublishLost) {
@@ -352,8 +363,8 @@ export class DraftStore<Entry extends StoredEntry> {
     ) {
       isDone = await this.publishOnce(this.entry)
     }
-    this.isJustPublished =
-      this.entry?.status === "published" && !this.hasUnsaved()
+    this.hasPublished = this.entry?.status === "published"
+    this.isJustPublished = this.hasPublished && !this.hasUnsaved()
   }
 
   /** Not done when the same draft has a new revision, which is then published. */
@@ -598,19 +609,22 @@ export class DraftStore<Entry extends StoredEntry> {
     )
   }
 
-  /** A save tells of every address that is in use, so others are free by now. */
+  /**
+   * A save tells of every address that is in use, so others are free by now. What
+   * it says is newer: another page can have the address, or in other channels.
+   */
   private takeWarnings(warnings: ContentError[]): void {
     this.warnings = warnings
     if (this.unpublished) {
       const { errors, content } = this.unpublished
       this.unpublished = {
         content,
-        errors: errors.filter(
-          ({ code, path }) =>
-            code !== "slug_in_use" ||
-            warnings.some(
-              (warning) => warning.code === code && warning.path === path
-            )
+        errors: errors.flatMap((error) =>
+          error.code === "slug_in_use"
+            ? warnings.filter(
+                ({ code, path }) => code === error.code && path === error.path
+              )
+            : [error]
         ),
       }
     }

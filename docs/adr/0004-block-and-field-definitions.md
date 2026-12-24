@@ -36,7 +36,7 @@ A block or a content type is a Medusa model plus a description of its form. The 
 
 ## Consequences
 
-- A new block needs a model, a migration and a definition, and gets its checks and its API form from them.
+- A new block needs a model, a migration and a definition, and gets its checks and its API form from them. One of the plugin's own also needs a picture for the editor, in `src/admin/lib/block-pictures.ts`; without one it would be listed under "Your blocks". Amended 2026-12-24 (D5.7).
 - Rich text loads into the editor without a conversion, and storefronts need a renderer for a small, fixed set of nodes.
 - Medusa's translation screen shows rich text as raw JSON, but links as plain text.
 - Allowing more formatting later is a change to the accepted set and to the storefront renderer, not to stored content.

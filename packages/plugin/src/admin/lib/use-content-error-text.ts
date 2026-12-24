@@ -10,10 +10,15 @@ type ErrorPlace = {
   kind?: FieldKind
   /** What to call the block, for a text that stands away from it. */
   block?: string
+  /** Whether another sentence follows, so that this one needs its full stop. */
+  isSentence?: boolean
 }
 
-/** For the middle of a sentence, but "SEO title" stays as it is. */
-const inSentence = (label: string) =>
+/**
+ * For the middle of a sentence, but "SEO title" stays as it is. Give the text
+ * the label too, for a language such as German that does not change it.
+ */
+export const inSentence = (label: string) =>
   /^\p{Lu}\p{Lu}/u.test(label)
     ? label
     : label.charAt(0).toLowerCase() + label.slice(1)
@@ -59,6 +64,7 @@ export const useContentErrorText = (errors: (ContentError | undefined)[]) => {
     }
     if (code === "slug_in_use" && used_by) {
       const { title, sales_channel_ids } = used_by
+      const context = place.isSentence ? "sentence" : undefined
       const names = channels.data
         ?.filter(({ id }) => sales_channel_ids?.includes(id))
         .map(({ name }) => name)
@@ -66,8 +72,9 @@ export const useContentErrorText = (errors: (ContentError | undefined)[]) => {
         ? t("storefrontStudio.errors.usedIn", {
             title,
             channels: names.join(", "),
+            context,
           })
-        : t("storefrontStudio.errors.used", { title })
+        : t("storefrontStudio.errors.used", { title, context })
     }
     return codeText(error)
   }

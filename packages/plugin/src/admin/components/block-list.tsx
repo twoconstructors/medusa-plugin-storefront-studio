@@ -22,6 +22,7 @@ import {
 import { useDefinitionTexts } from "../lib/definitions"
 import { blockFieldPath, type DraftStore } from "../lib/draft-store"
 import { useBlockName } from "../lib/use-block-name"
+import { inSentence } from "../lib/use-content-error-text"
 import { AddBlockDrawer } from "./add-block-drawer"
 import { AskPrompt } from "./ask-prompt"
 import { BlockIcon } from "./block-picture"
@@ -273,16 +274,28 @@ const Block = ({
         .filter(Boolean)
         .join(", ")
 
-  /** An empty block says what it needs first. */
-  const needed = definition?.fields.find(
-    ({ name, required }) => required && fields[name] === ""
-  )
+  /**
+   * What the last publish missed is told instead of the text. A block without
+   * any text says what it needs first.
+   */
+  const needed =
+    definition?.fields.find(
+      ({ name }) => problems[pathOf(name)]?.code === "required"
+    ) ??
+    (summary === ""
+      ? definition?.fields.find(
+          ({ name, required }) => required && fields[name] === ""
+        )
+      : undefined)
+  const neededLabel =
+    definition && needed ? fieldLabelOf(definition.type, needed) : undefined
   const summaryText =
-    summary === "" && definition && needed
-      ? t("storefrontStudio.editor.blocks.without", {
-          field: fieldLabelOf(definition.type, needed).toLowerCase(),
+    neededLabel === undefined
+      ? summary
+      : t("storefrontStudio.editor.blocks.without", {
+          field: inSentence(neededLabel),
+          label: neededLabel,
         })
-      : summary
 
   /** Only on the bar: in a text, some systems use these keys for the cursor. */
   const moveWithKeys = (event: KeyboardEvent<HTMLDivElement>) => {

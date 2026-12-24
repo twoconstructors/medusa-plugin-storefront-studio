@@ -129,6 +129,8 @@ test("everything that is missing is listed at once, with a way to it", async ({
     ],
   })
   await openAdmin(page, `${PATH}/${entry.id}`)
+  const blockTitles = editor(page).getByRole("heading", { level: 3 })
+  await expect(blockTitles).toHaveText([/Contact$/, /No text$/])
   await tab(page, "Settings").click()
 
   await publish(page).click()
@@ -154,6 +156,8 @@ test("everything that is missing is listed at once, with a way to it", async ({
   await expect(field(page, "Title")).toHaveAccessibleDescription(
     "Add a title"
   )
+  // What is missing is told also where there is another text.
+  await expect(blockTitles).toHaveText([/No heading$/, /No text$/])
   await expect(toggle(page, "Hero: Contact")).toHaveAccessibleDescription(
     "2 to fix"
   )
@@ -327,7 +331,9 @@ test.describe("with a second language", () => {
     ).toContainText("Settings → Translations")
     await expect(
       listed(page).filter({ hasText: "Address (de-DE)" })
-    ).toContainText("change it through the API")
+    ).toHaveText(
+      "Address (de-DE): “Team” already uses this address. Translations can’t be edited here yet, so change it through the API."
+    )
     await expect(problems(page).getByRole("button")).toHaveCount(0)
 
     // They stay after a change here, until a publish says that they are solved.
@@ -540,15 +546,12 @@ test("closing during a publish that fails shows why", async ({
   await expect(editor(page)).toBeHidden()
 })
 
-test("closing just as a publish is refused stays too", async ({
-  page,
-  post,
-}) => {
-  const { entry } = await post(ENTRIES, { type: "page", slug: "about" })
-  await openAdmin(page, `${PATH}/${entry.id}`)
-  await expect(field(page, "Address")).toHaveValue(/about$/)
-  // Held in the page, so that the answer is there before the next render.
-  await page.evaluate(() => {
+/**
+ * Holds the answer to a publish until the next click was handled, so that it is
+ * there before the next render.
+ */
+const answerAfterClick = (page: Page) =>
+  page.evaluate(() => {
     const send = window.fetch
     window.fetch = async (input, init) => {
       const response = await send(input, init)
@@ -564,18 +567,45 @@ test("closing just as a publish is refused stays too", async ({
     }
   })
 
-  const isRefused = page.waitForResponse(/\/publish$/)
-  await publish(page).click()
-  await (await isRefused).finished()
-  await expect(progress(page)).toHaveText("Publishing…")
-  await close(page)
+for (const { name, title, status, reason } of [
+  { name: "is refused", title: "", status: 400, reason: "Add a title" },
+  {
+    name: "finds the login ended",
+    title: "About",
+    status: 401,
+    reason: "Your login has ended.",
+  },
+]) {
+  test(`closing just as a publish ${name} shows why`, async ({
+    page,
+    post,
+  }) => {
+    const { entry } = await post(ENTRIES, { type: "page", title, slug: "about" })
+    await openAdmin(page, `${PATH}/${entry.id}`)
+    await expect(field(page, "Address")).toHaveValue("/about")
+    if (status === 401) {
+      await page.route(`**${ENTRIES}/${entry.id}/publish`, (route) =>
+        route.fulfill({ status, json: {} })
+      )
+    }
+    await answerAfterClick(page)
 
-  await expect(listed(page)).toHaveCount(1)
-  // Longer than it takes to close.
-  await page.waitForTimeout(500)
-  await expect(editor(page)).toBeVisible()
-  await expect(page).toHaveURL(OWN_ADDRESS)
-})
+    const answer = page.waitForResponse(/\/publish$/)
+    await publish(page).click()
+    expect((await answer).status()).toBe(status)
+    await (await answer).finished()
+    await expect(progress(page)).toHaveText("Publishing…")
+    await close(page)
+
+    await expect(progress(page)).toHaveText("Saved")
+    // Longer than it takes to close, or to save again.
+    await page.waitForTimeout(500)
+    await expect(status === 400 ? problems(page) : alert(page)).toContainText(
+      reason
+    )
+    await expect(page).toHaveURL(OWN_ADDRESS)
+  })
+}
 
 test("closing waits for a publish, and stays when it is refused", async ({
   page,

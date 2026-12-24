@@ -670,6 +670,48 @@ describe("DraftStore while publishing", () => {
     })
   })
 
+  it("takes over who has an address now, and in which channels", async () => {
+    const { store, pause, accept, answerPublish } = open({ slug: "a" })
+    void store.publish()
+    const usedBy = (title: string, sales_channel_ids: string[] | null) => ({
+      ...inUse("slug"),
+      used_by: { title, sales_channel_ids },
+    })
+    await answerPublish(0, { errors: [usedBy("Team", null)] })
+    store.change({ sales_channel_ids: ["sc_1"] })
+    await pause()
+    await accept(0, {}, [usedBy("Shop", ["sc_1"])])
+    expect(store.getState().unpublished?.errors).toEqual([
+      usedBy("Shop", ["sc_1"]),
+    ])
+  })
+
+  it("knows whether the last publish made it live, also after a change", async () => {
+    const { store, publishes, answerPublish } = open({ title: "A" })
+    expect(store.didPublish()).toBe(false)
+    void store.publish()
+    await jest.advanceTimersByTimeAsync(0)
+    expect(publishes).toHaveLength(1)
+    expect(store.isPublishing()).toBe(true)
+    store.change({ title: "Ab" })
+    await answerPublish(0)
+    expect(store.isPublishing()).toBe(false)
+    expect(store.didPublish()).toBe(true)
+    expect(store.isUnsaved()).toBe(true)
+  })
+
+  it.each([
+    ["it is refused", { errors: [inUse("slug")] }],
+    ["the login has ended", { failure: { reason: "signed_out" } as const }],
+    ["the answer is lost", { failure: OFFLINE }],
+  ])("knows that it is not live when %s", async (_name, answer) => {
+    const { store, answerPublish } = open({ title: "A" })
+    void store.publish()
+    await answerPublish(0, answer)
+    expect(store.isPublishing()).toBe(false)
+    expect(store.didPublish()).toBe(false)
+  })
+
   it("saves what is changed during the publish, after it", async () => {
     const { store, requests, pause, accept, publishes, answerPublish } = open({
       title: "A",
