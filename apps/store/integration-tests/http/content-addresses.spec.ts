@@ -284,6 +284,7 @@ medusaIntegrationTestRunner({
             path: "translations.de-DE.slug",
             code: "slug_in_use",
             message: expect.stringContaining("an address of its own"),
+            used_by: { title: "team", sales_channel_ids: null },
           },
         ])
         await post(`/${id}/unpublish`)

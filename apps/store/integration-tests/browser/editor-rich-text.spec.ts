@@ -6,6 +6,8 @@ import {
   field,
   PATH,
   progress,
+  richTextBox as box,
+  toggle,
   watchChanges,
 } from "./editor"
 import { expect, openAdmin, PHONE, test } from "./test"
@@ -33,9 +35,8 @@ const list = (type: string, ...items: object[][]) => ({
 })
 const documentOf = (...content: object[]) => ({ type: "doc", content })
 
-const box = (page: Page) => field(page, "Content")
 const toolbar = (page: Page) =>
-  editor(page).getByRole("toolbar", { name: "Formatting of Content" })
+  editor(page).getByRole("toolbar", { name: "Formatting of Text" })
 const button = (page: Page, name: string) =>
   toolbar(page).getByRole("button", { name, exact: true })
 const linkForm = (page: Page) => page.getByRole("dialog", { name: "Link" })
@@ -62,9 +63,7 @@ async function openText(page: Page, { post, get }: Tools, content?: object) {
   await openAdmin(page, `${PATH}/${entry.id}`)
   await editor(page)
     .getByRole("listitem")
-    .getByRole("heading", { level: 3 })
-    .getByRole("button")
-    .first()
+    .getByRole("button", { name: /^Open / })
     .click()
   await expect(box(page)).toBeVisible()
   const stored = async (): Promise<string> =>
@@ -96,18 +95,18 @@ test("each format of the toolbar is in the saved draft", async ({
   const { saved } = await openText(page, { post, get })
   await box(page).click()
 
-  await button(page, "Large heading").click()
-  await expect(button(page, "Large heading")).toHaveAttribute(
+  await button(page, "Heading 2").click()
+  await expect(button(page, "Heading 2")).toHaveAttribute(
     "aria-pressed",
     "true"
   )
   await expect(box(page)).toBeFocused()
   await page.keyboard.type("Large")
   await page.keyboard.press("Enter")
-  await button(page, "Small heading").click()
+  await button(page, "Heading 3").click()
   await page.keyboard.type("Small")
   await page.keyboard.press("Enter")
-  await expect(button(page, "Small heading")).toHaveAttribute(
+  await expect(button(page, "Heading 3")).toHaveAttribute(
     "aria-pressed",
     "false"
   )
@@ -124,7 +123,7 @@ test("each format of the toolbar is in the saved draft", async ({
   await page.keyboard.type("next line")
   await page.keyboard.press("Enter")
 
-  await button(page, "Bulleted list").click()
+  await button(page, "Bullet list").click()
   await page.keyboard.type("One")
   await page.keyboard.press("Enter")
   await page.keyboard.type("Two")
@@ -135,7 +134,7 @@ test("each format of the toolbar is in the saved draft", async ({
     "aria-pressed",
     "true"
   )
-  await expect(button(page, "Bulleted list")).toHaveAttribute(
+  await expect(button(page, "Bullet list")).toHaveAttribute(
     "aria-pressed",
     "false"
   )
@@ -169,9 +168,9 @@ test("each format of the toolbar is in the saved draft", async ({
 
   // Each of them can be taken off again.
   await button(page, "Numbered list").click()
-  await button(page, "Bulleted list").click()
+  await button(page, "Bullet list").click()
   await page.keyboard.press("ControlOrMeta+Home")
-  await button(page, "Large heading").click()
+  await button(page, "Heading 2").click()
   const { content } = await saved()
   expect(content[0]).toEqual(paragraph(text("Large")))
   expect(JSON.stringify(content)).not.toContain("orderedList")
@@ -189,9 +188,7 @@ test("a closed block shows how its text begins, also a new one", async ({
   await page.keyboard.press("Enter")
   await page.keyboard.type("Second")
   await saved()
-  await editor(page)
-    .getByRole("button", { name: `${BLOCK}: Since 1990`, exact: true })
-    .click()
+  await toggle(page, `${BLOCK}: Since 1990`).click()
   await expect(box(page)).toBeHidden()
   await expect(
     editor(page).getByRole("listitem").getByRole("heading", { level: 3 })
@@ -209,7 +206,7 @@ test("a closed block shows how its text begins, also a new one", async ({
   await expect(box(page)).toHaveText("New")
   // What the browser does by itself for an input.
   await field(page, "Title").focus()
-  await editor(page).getByText("Content", { exact: true }).last().click()
+  await editor(page).getByText("Text", { exact: true }).last().click()
   await expect(box(page)).toBeFocused()
 })
 
@@ -396,7 +393,7 @@ test("a text without anything to read is stored as an empty one", async ({
 
   // Formatting alone is nothing to save.
   const sent = watchChanges(page)
-  await button(page, "Bulleted list").click()
+  await button(page, "Bullet list").click()
   await expect(box(page).getByRole("listitem")).toHaveCount(1)
   await page.waitForTimeout(1_000)
   expect(sent).toEqual([])
@@ -451,23 +448,21 @@ test("the keyboard alone reaches and uses the toolbar", async ({
   get,
 }) => {
   const { saved } = await openText(page, { post, get })
-  const bar = editor(page).getByRole("button", { name: BLOCK, exact: true })
-  await bar.focus()
-  await page.keyboard.press("Tab")
+  await toggle(page, BLOCK).focus()
   await page.keyboard.press("Tab")
 
   // One stop for all of the buttons, and the arrow keys between them.
-  await expect(button(page, "Large heading")).toBeFocused()
+  await expect(button(page, "Heading 2")).toBeFocused()
   await page.keyboard.press("ArrowRight")
-  await expect(button(page, "Small heading")).toBeFocused()
+  await expect(button(page, "Heading 3")).toBeFocused()
   await page.keyboard.press("End")
   await expect(button(page, "Link")).toBeFocused()
   await page.keyboard.press("ArrowRight")
-  await expect(button(page, "Large heading")).toBeFocused()
+  await expect(button(page, "Heading 2")).toBeFocused()
   await page.keyboard.press("ArrowLeft")
   await expect(button(page, "Link")).toBeFocused()
   await page.keyboard.press("Home")
-  await expect(button(page, "Large heading")).toBeFocused()
+  await expect(button(page, "Heading 2")).toBeFocused()
   await page.keyboard.press("Tab")
   await expect(box(page)).toBeFocused()
 
@@ -475,7 +470,7 @@ test("the keyboard alone reaches and uses the toolbar", async ({
   await page.keyboard.type("- One")
   await page.keyboard.press("Enter")
   await page.keyboard.press("Alt+F10")
-  await expect(button(page, "Large heading")).toBeFocused()
+  await expect(button(page, "Heading 2")).toBeFocused()
   await page.keyboard.press("ArrowRight")
   await page.keyboard.press("ArrowRight")
   await expect(button(page, "Bold")).toBeFocused()

@@ -51,15 +51,15 @@ The editor changes a page's draft, in the original language. Visitors see nothin
 
 - **It saves by itself,** about half a second after you stop typing, and says so at the top. A new page is stored at the first change. When you close the editor, it saves first, and asks only if that fails. When you close the browser tab, the browser asks while something is not saved.
 - **The address** follows the title until you change it yourself or the page is published.
-- **Blocks** are listed below the title, each closed to one line with its first text. Click it to edit its fields. **Add block** opens a drawer with all of them and a search, and puts the new one at the end.
-- **A block's menu** duplicates it with its translations, moves it up or down, or removes it. Removing one asks first when it has any content. With the keyboard on a block's line or its menu button, <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> moves it too.
+- **Blocks** are listed below the title, each closed with its first text below its name. Click it to edit its fields. **Add block** opens a drawer with a small drawing of each block and a search, and puts the new one at the end.
+- **A block's menu** duplicates it with its translations, moves it up or down, or removes it. Removing one asks first when it has any content. With the keyboard on the button that opens a block or on its menu button, <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> moves it too.
 - **Rich text** has two sizes of headings, bold, italic, bulleted and numbered lists, line breaks and links. Text that you paste keeps these and loses everything else, such as colours, images and unsafe links; a table becomes a line of text for each row. <kbd>Alt</kbd> with <kbd>F10</kbd> goes from the text to its buttons, and the arrow keys go from one to the next.
-- **Settings** has the address, the sales channels and the page's SEO fields. The channels are left out in a store that has only one.
+- **Settings** has the address, the sales channels, and the title and description for search engines. The channels are left out in a store that has only one.
 - **A value that cannot be saved,** such as an address with a space or a link to `example.com` without `https://`, is marked at its field, and at its block while that is closed. The rest is saved without it.
-- **Publish** saves what is open and makes it live. The fields cannot be changed until it is done, and the top then says that the page is live. When the button cannot be used, the reason is below it: nothing has changed since the last publish, or a change is not saved.
-- **When something is missing or wrong,** nothing is published, and a list above the form has all of it at once. Each entry is a link to its field, and a closed block says how many it has. An entry disappears when you change its field. What the editor does not show, such as an address in another language or a text that was changed in Medusa, has no link and says where to solve it.
-- **An address that another published page has** is marked while you edit, as soon as it is saved. The page can be published only with another one.
-- **When someone else saved the page** in the meantime, nothing is published, and nothing of theirs is overwritten. The editor says who it was and lists your changes that are not saved. Copy the texts that you want to keep, one by one or all at once, and load the newer version to go on from there. A rich text is copied without its formatting.
+- **Publish** saves what is open and makes it live. The fields cannot be changed until it is done, and a message then says that the page is live. When the button cannot be used, point at it, tap it or go to it with the keyboard to read why: nothing has changed since the last publish, or a change is not saved.
+- **When something is missing or wrong,** nothing is published, and a list above the form has all of it at once. Click an entry to go to its field. A closed block says how many it has. An entry disappears when you change its field. What the editor does not show, such as an address in another language or a text that was changed in Medusa, cannot be clicked and says where to solve it.
+- **An address that another published page has** is marked while you edit, as soon as it is saved, with the name of that page and the sales channels that both are in. The page can be published only with another one.
+- **When someone else saved the page** in the meantime, nothing is published, and nothing of theirs is overwritten. The editor says who it was and lists your changes that are not saved. Copy the texts that you want to keep, one by one or all at once, and load the other version to go on from there. A rich text is copied without its formatting.
 - **Without a connection,** what you typed stays on the screen. The editor says that it is not saved, and tries again by itself until it is. Only when the connection is lost while a new page is being created, it asks you first, because the page may exist already. A publish is never tried again by itself: when its answer was lost, the editor finds out whether the page is live, and otherwise you publish again.
 - **When the page was deleted or your login has ended,** the editor says so, and the texts can still be copied. After an ended login, sign in again in another tab and try again.
 - **What the editor cannot change yet,** such as translations, images and the languages of a block, stays as it is.
@@ -229,7 +229,7 @@ A save sends everything, and what is left out becomes empty. Send a block's `id`
 Saving, publishing and restoring need the draft's current `revision`, which is in `entry.draft` of every answer with an entry. Some answers have details of their own:
 
 - **`409`, `code: "revision_conflict"`:** someone saved the draft in the meantime. `revision`, `saved_at` and `saved_by` say which revision is current, and who saved it and when. Nothing was changed.
-- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage.
+- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. `slug_in_use` also has `used_by`, with the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage.
 - **`400`, `code: "entry_in_use"`:** the page is a homepage, so it cannot be unpublished or deleted. `placements` says where.
 
 ### List entries
@@ -288,7 +288,7 @@ They are saved, published, restored and duplicated with the rest of the draft. A
 - **`original`** is the text that the translation was made from. When it differs from the page's current text, the translation is out of date. Leave it out, and the server fills in the current text. To keep a translation as it is after the original has changed, send it without its `original`.
 - **Everything is optional.** A text without a translation is in the original language, and an empty `value` is the same as none, so it is not stored.
 - **Texts, rich text, images and links** can be translated. Other fields are the same in every language, and a translation of one is refused with the code `not_translatable`.
-- **`slug`** is the page's address in the language. An empty one means the original's. Two pages that share a sales channel cannot have the same address in a language: a save warns with `slug_in_use`, and a publish is refused. The path is `translations.de-DE.slug`, also when the German address is the original's and another page has it in German; give the page a German address of its own then. A language that is off, or that you removed from the store, keeps its addresses.
+- **`slug`** is the page's address in the language. An empty one means the original's. Two pages that share a sales channel cannot have the same address in a language: a save warns with `slug_in_use`, and a publish is refused. `used_by` then has the `title` of the page that has it, and the `sales_channel_ids` that both are in, `null` for all. The path is `translations.de-DE.slug`, also when the German address is the original's and another page has it in German; give the page a German address of its own then. A language that is off, or that you removed from the store, keeps its addresses.
 - **`is_enabled`** is `false` for a language that the page is not ready for: it gives a `404` there. A language is on when you leave it out.
 - **A block's `locales`** is the list of languages that it is shown in, with `"original"` for the original, or `null` for all of them.
 - **The languages are Medusa's.** For one that the store does not have, a save answers with the warning `unknown_locale`, and for your `defaultLocale` with `original_locale`. What you sent is kept.
@@ -345,7 +345,7 @@ Post this to `/admin/content/placements`. `sales_channel_id` is the channel, or 
 {
   "type": "hero",
   "label": "Hero",
-  "description": "A large heading for the top of a page, with a text, an image and a button.",
+  "description": "Large heading, text, image and a button",
   "fields": [
     {
       "name": "button_label",

@@ -21,7 +21,7 @@ test("opening and closing a new page leaves none", async ({ page, get }) => {
   await expect(page).toHaveURL(`/app${PATH}/create`)
   await expect(page).toHaveTitle("Page editor - Medusa")
   await expect(field(page, "Title")).toBeFocused()
-  await expect(progress(page)).toBeEmpty()
+  await expect(progress(page)).toHaveText("Nothing to save yet")
   await close(page)
   await expect(editor(page)).toBeHidden()
   await expect(page).toHaveURL(`/app${PATH}`)
@@ -110,21 +110,21 @@ test("the address follows the title until it is changed by hand", async ({
 }) => {
   await openAdmin(page, `${PATH}/create`)
   await field(page, "Title").fill("Über uns")
-  await expect(field(page, "Address")).toHaveValue("uber-uns")
+  await expect(field(page, "Address")).toHaveValue("/uber-uns")
   await expect(progress(page)).toHaveText("Saved")
 
   // Also when it is opened again.
   await page.reload()
   await field(page, "Title").fill("Winter sale")
-  await expect(field(page, "Address")).toHaveValue("winter-sale")
+  await expect(field(page, "Address")).toHaveValue("/winter-sale")
 
   await field(page, "Address").fill("sale")
   await field(page, "Title").fill("Summer sale")
-  await expect(field(page, "Address")).toHaveValue("sale")
+  await expect(field(page, "Address")).toHaveValue("/sale")
   await expect(progress(page)).toHaveText("Saved")
   await page.reload()
   await field(page, "Title").fill("Sale of the year")
-  await expect(field(page, "Address")).toHaveValue("sale")
+  await expect(field(page, "Address")).toHaveValue("/sale")
 
   // Nor when the page was ever published, also when it is offline again.
   const { entry } = await post(ENTRIES, {
@@ -143,7 +143,7 @@ test("the address follows the title until it is changed by hand", async ({
     await expect(field(page, "Address")).toBeHidden()
     await field(page, "Title").fill(`Contact ${status}`)
     await tab(page, "Settings").click()
-    await expect(field(page, "Address")).toHaveValue("contact")
+    await expect(field(page, "Address")).toHaveValue("/contact")
   }
 })
 
@@ -164,7 +164,7 @@ test("an address that is refused does not stop the title from being saved", asyn
   await field(page, "Title").fill("About us")
 
   await expect(progress(page)).toHaveText("Not everything is saved")
-  await expect(field(page, "Address")).toHaveValue("About us!")
+  await expect(field(page, "Address")).toHaveValue("/About us!")
   await expect(field(page, "Address")).toHaveAttribute("aria-invalid", "true")
   await expect(field(page, "Address")).toHaveAccessibleDescription(
     /^Use only lower-case letters/
@@ -177,9 +177,9 @@ test("an address that is refused does not stop the title from being saved", asyn
   await expect(prompt(page)).toContainText("Leave without saving?")
   await prompt(page).getByRole("button", { name: "Keep editing" }).click()
   await expect(prompt(page)).toBeHidden()
-  await expect(field(page, "Address")).toHaveValue("About us!")
+  await expect(field(page, "Address")).toHaveValue("/About us!")
 
-  await field(page, "Address").fill("about-us")
+  await field(page, "Address").fill("/about-us")
   await expect(progress(page)).toHaveText("Saved")
   await expect(field(page, "Address")).not.toHaveAttribute("aria-invalid")
   expect(await draft()).toMatchObject({ title: "About us", slug: "about-us" })
@@ -200,23 +200,23 @@ test("every setting is there after a reload", async ({ page, post, get }) => {
   })
 
   await expect(place("All sales channels")).toBeChecked()
-  await expect(editor(page)).not.toContainText("SEO image")
+  await expect(editor(page)).not.toContainText("Sharing image")
   await field(page, "Address").fill("about-us")
-  await place("Only some sales channels").click()
+  await place("Only some").click()
   await channel("Shop").click()
-  await field(page, "SEO title").fill("All about us")
-  await field(page, "SEO description").fill("Since 1990.\nAnd still here.")
+  await field(page, "Title").fill("All about us")
+  await field(page, "Description").fill("Since 1990.\nAnd still here.")
   await hidden.click()
   await expect(progress(page)).toHaveText("Saved")
 
   await page.reload()
   await tab(page, "Settings").click()
-  await expect(field(page, "Address")).toHaveValue("about-us")
-  await expect(place("Only some sales channels")).toBeChecked()
+  await expect(field(page, "Address")).toHaveValue("/about-us")
+  await expect(place("Only some")).toBeChecked()
   await expect(channel("Shop")).toBeChecked()
   await expect(channel("Default Sales Channel")).not.toBeChecked()
-  await expect(field(page, "SEO title")).toHaveValue("All about us")
-  await expect(field(page, "SEO description")).toHaveValue(
+  await expect(field(page, "Title")).toHaveValue("All about us")
+  await expect(field(page, "Description")).toHaveValue(
     "Since 1990.\nAnd still here."
   )
   await expect(hidden).toBeChecked()
@@ -258,7 +258,7 @@ test("with one sales channel, only a deleted one is left to take out", async ({
 
   await openAdmin(page, `${PATH}/${everywhere.id}`)
   await tab(page, "Settings").click()
-  await expect(field(page, "SEO title")).toBeVisible()
+  await expect(field(page, "Title")).toBeVisible()
   await expect(editor(page).getByRole("radio")).toHaveCount(0)
 
   await page.goto(`/app${PATH}/${entry.id}`)
@@ -313,7 +313,7 @@ test("what the editor does not show stays as it is", async ({
   await field(page, "Title").fill("About us")
   await expect(progress(page)).toHaveText("Saved")
   await tab(page, "Settings").click()
-  await field(page, "SEO title").fill("About us")
+  await field(page, "Title").fill("About us")
   await expect(progress(page)).toHaveText("Saved")
 
   const { draft } = (await get(`${ENTRIES}/${entry.id}`)).entry
@@ -503,27 +503,34 @@ test("on a phone, the editor fits the screen", async ({ page, post }) => {
   await openAdmin(page, `${PATH}/${entry.id}`)
 
   await tab(page, "Settings").click()
-  await field(page, "SEO title").fill("Long")
-  await expect(progress(page)).toHaveText("Saved")
-  await expect(editor(page)).toContainText("Unpublished changes")
+  await field(page, "Title").fill("Long")
+  await expect(progress(page)).toHaveText("Saved, not published")
 
+  const publish = editor(page).getByRole("button", { name: "Publish" })
   const parts = [
     editor(page),
     progress(page),
-    editor(page).getByText("Unpublished changes"),
+    publish,
     field(page, "Address"),
-    field(page, "SEO description"),
-    editor(page).getByRole("radio", { name: "Only some sales channels" }),
+    field(page, "Description"),
+    editor(page).getByRole("radio", { name: "Only some" }),
   ]
   for (const part of parts) {
     const box = (await part.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width)
   }
-  // The status is below the title, and the state beside both.
-  const status = (await parts[2].boundingBox())!
-  const state = (await parts[1].boundingBox())!
-  expect(status.x + status.width).toBeLessThanOrEqual(state.x)
+  // The state is below the title, and the button beside both.
+  const name = editor(page).getByRole("heading", { level: 1 })
+  const title = (await name.boundingBox())!
+  const state = (await progress(page).boundingBox())!
+  expect(title.y + title.height).toBeLessThanOrEqual(state.y)
+  for (const { x, width } of [title, state]) {
+    expect(x + width).toBeLessThanOrEqual((await publish.boundingBox())!.x)
+  }
+  // There is no room for a preview, and no key to press.
+  await expect(editor(page).getByText("No preview yet")).toBeHidden()
+  await expect(editor(page).getByText("esc", { exact: true })).toBeHidden()
   const isScrolledSideways = await editor(page).evaluate((element) =>
     [element, ...element.querySelectorAll(".sfs-editor-body")].some(
       ({ scrollWidth, clientWidth }) => scrollWidth > clientWidth

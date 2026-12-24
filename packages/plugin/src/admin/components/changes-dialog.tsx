@@ -1,0 +1,287 @@
+import { Button, Prompt, Text } from "@medusajs/ui"
+import { useMutation } from "@tanstack/react-query"
+import { useState } from "react"
+import { useTranslation } from "react-i18next"
+import type { DefinitionDescription } from "../../definitions"
+import { changesOf, type Change } from "../lib/changes"
+import type { DraftState } from "../lib/draft-store"
+import {
+  loadEntry,
+  toFailure,
+  type Entry,
+  type LoadedEntry,
+} from "../lib/entries"
+import { useErrorText } from "../lib/use-error-text"
+import { useFailureText } from "../lib/use-failure-text"
+import { useFieldName } from "../lib/use-field-name"
+import { Failure } from "./failure"
+
+/**
+ * Lists the changes that are not saved, so that their texts can be copied. When
+ * someone else saved first, it says who, and loads their version.
+ */
+export const ChangesDialog = ({
+  state,
+  definition,
+  blockTypes,
+  onLoad,
+  onClose,
+}: {
+  state: DraftState<Entry>
+  definition: DefinitionDescription
+  blockTypes: DefinitionDescription[]
+  onLoad: (newer: LoadedEntry) => void
+  onClose: () => void
+}) => {
+  const { t } = useTranslation()
+  const errorText = useErrorText()
+  const failureText = useFailureText()
+  const [focused] = useState(() => document.activeElement)
+  /** For a screen reader too, which does not see that a text was copied. */
+  const [note, setNote] = useState("")
+
+  const { entry, failure, failed } = state
+  const conflict = failure?.reason === "conflict" ? failure : undefined
+  const name = conflict?.savedBy
+  const changes = useNamedChanges(state, definition, blockTypes)
+  const texts = changes
+    .filter(({ text }) => text)
+    .map(({ label, text }) => `${label}\n${text}`)
+
+  /** With the name of whoever saved, if there is one. */
+  const conflictText = (key: string) =>
+    name
+      ? t(`storefrontStudio.editor.conflict.${key}`, { name })
+      : t(`storefrontStudio.editor.conflict.${key}NoName`)
+  const text = !conflict
+    ? t("storefrontStudio.editor.changes.text")
+    : changes.length > 0
+      ? `${t("storefrontStudio.editor.conflict.notSaved", {
+          count: changes.length,
+        })} ${conflictText("copy")}`
+      : // After a publish, there is nothing that has to be copied first.
+        `${t(`storefrontStudio.editor.failed.${failed}`)} ${conflictText("publish")}`
+
+  const load = useMutation({
+    mutationFn: (id: string) => loadEntry(id),
+    onSuccess: onLoad,
+    networkMode: "always",
+  })
+  const loadFailure = load.error && toFailure(load.error, true)
+
+  const copy = async (text: string, done: string) => {
+    try {
+      // Missing without https, and then an error like any other.
+      await navigator.clipboard.writeText(text)
+      setNote(done)
+    } catch {
+      setNote(t("storefrontStudio.editor.changes.copyFailed"))
+    }
+  }
+
+  return (
+    <Prompt
+      open
+      variant="confirmation"
+      onOpenChange={() => !load.isPending && onClose()}
+    >
+      <Prompt.Content
+        className="sfs-changes"
+        // Not on a button: it opens by itself, while someone is typing.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          if (event.currentTarget instanceof HTMLElement) {
+            event.currentTarget.focus()
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          const back =
+            focused instanceof HTMLElement && focused.isConnected
+              ? focused
+              : document.querySelector<HTMLElement>(".sfs-editor")
+          back?.focus()
+        }}
+      >
+        <div className="sfs-changes-body px-6 pt-6">
+          <Prompt.Title>
+            {conflict
+              ? conflictText("title")
+              : t("storefrontStudio.editor.changes.title")}
+          </Prompt.Title>
+          <Prompt.Description>{text}</Prompt.Description>
+          {loadFailure && (
+            <Failure>
+              {loadFailure.reason === "no_answer"
+                ? errorText(load.error)
+                : failureText(loadFailure)}
+            </Failure>
+          )}
+          {changes.length > 0 ? (
+            <ul className="sfs-changes-list shadow-elevation-card-rest rounded-lg">
+              {changes.map(({ label, text, note }, index) => (
+                <li
+                  key={index}
+                  className={`flex items-center gap-x-2${index > 0 ? " border-t" : ""}`}
+                >
+                  <div className="sfs-change">
+                    <span className="sfs-hint text-ui-fg-muted">{label}</span>
+                    <Text
+                      size="small"
+                      leading="compact"
+                      className={text ? "sfs-change-text" : undefined}
+                    >
+                      {text || note}
+                    </Text>
+                  </div>
+                  {text && (
+                    <Button
+                      type="button"
+                      size="small"
+                      variant="secondary"
+                      className="shrink-0"
+                      aria-label={t("storefrontStudio.editor.changes.copyOne", {
+                        name: label,
+                      })}
+                      onClick={() =>
+                        copy(
+                          text,
+                          t("storefrontStudio.editor.changes.copied", {
+                            name: label,
+                          })
+                        )
+                      }
+                    >
+                      {t("storefrontStudio.editor.changes.copy")}
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            !conflict && (
+              <Text size="small" leading="compact">
+                {t("storefrontStudio.editor.changes.none")}
+              </Text>
+            )
+          )}
+        </div>
+        <Prompt.Footer className="sfs-changes-footer">
+          <Text
+            size="small"
+            leading="compact"
+            role="status"
+            className="sfs-changes-note text-ui-fg-muted"
+          >
+            {note}
+          </Text>
+          {/* Without a keyboard, it is the way out when nothing can be loaded. */}
+          {(!conflict || loadFailure) && (
+            <Button
+              type="button"
+              size="small"
+              variant="secondary"
+              onClick={onClose}
+            >
+              {t("storefrontStudio.dialog.close")}
+            </Button>
+          )}
+          {texts.length > 1 && (
+            <Button
+              type="button"
+              size="small"
+              variant="secondary"
+              onClick={() =>
+                copy(
+                  texts.join("\n\n"),
+                  t("storefrontStudio.editor.changes.allCopied")
+                )
+              }
+            >
+              {t(
+                texts.length === 2
+                  ? "storefrontStudio.editor.changes.copyBoth"
+                  : "storefrontStudio.editor.changes.copyAll"
+              )}
+            </Button>
+          )}
+          {conflict && entry && (
+            <Button
+              type="button"
+              size="small"
+              isLoading={load.isPending}
+              onClick={() => load.mutate(entry.id)}
+            >
+              {conflictText("load")}
+            </Button>
+          )}
+        </Prompt.Footer>
+      </Prompt.Content>
+    </Prompt>
+  )
+}
+
+type NamedChange = {
+  /** Such as "Hero, Heading". */
+  label: string
+  /** What can be copied. */
+  text?: string
+  /** What is shown without a text. */
+  note: string
+}
+
+function useNamedChanges(
+  state: DraftState<Entry>,
+  definition: DefinitionDescription,
+  blockTypes: DefinitionDescription[]
+): NamedChange[] {
+  const { t } = useTranslation()
+  const { content, stored } = state
+  const kept = new Set(content.blocks.map(({ key }) => key))
+  const nameOf = useFieldName(blockTypes, [
+    ...content.blocks,
+    ...stored.blocks.filter(({ key }) => !kept.has(key)),
+  ])
+  const text = (key: string) => t(`storefrontStudio.editor.changes.${key}`)
+
+  return changesOf(state, definition, blockTypes).map(
+    (change: Change): NamedChange => {
+      switch (change.kind) {
+        case "title":
+          return {
+            label: nameOf({ name: "title" }).full,
+            text: change.text,
+            note: text("emptied"),
+          }
+        case "slug":
+          return {
+            label: nameOf({ name: "slug" }).full,
+            // As in its field, which takes it back with the slash.
+            text: change.text && `/${change.text}`,
+            note: text("emptied"),
+          }
+        case "field":
+          return {
+            label: nameOf(change).full,
+            text: change.text,
+            note: text("emptied"),
+          }
+        case "switch":
+          return {
+            label: nameOf(change).full,
+            note: text(change.isOn ? "on" : "off"),
+          }
+        case "channels":
+          return {
+            label: nameOf({ name: "sales_channel_ids" }).full,
+            note: text("changed"),
+          }
+        case "order":
+          return { label: text("order"), note: text("changed") }
+        case "added":
+        case "removed":
+          return { label: nameOf(change).full, note: text(change.kind) }
+      }
+    }
+  )
+}

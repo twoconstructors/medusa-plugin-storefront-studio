@@ -40,21 +40,21 @@ medusaIntegrationTestRunner({
               {
                 name: "seo_title",
                 kind: "text",
-                label: "SEO title",
+                label: "Title",
                 required: false,
                 translatable: true,
               },
               {
                 name: "seo_description",
                 kind: "textarea",
-                label: "SEO description",
+                label: "Description",
                 required: false,
                 translatable: true,
               },
               {
                 name: "seo_image",
                 kind: "image",
-                label: "SEO image",
+                label: "Sharing image",
                 required: false,
                 translatable: true,
               },
@@ -73,8 +73,7 @@ medusaIntegrationTestRunner({
           {
             type: "hero",
             label: "Hero",
-            description:
-              "A large heading for the top of a page, with a text, an image and a button.",
+            description: "Large heading, text, image and a button",
             fields: [
               {
                 name: "heading",
@@ -117,12 +116,12 @@ medusaIntegrationTestRunner({
           {
             type: "rich_text",
             label: "Rich text",
-            description: "Formatted text with headings, lists and links.",
+            description: "Headings, paragraphs, lists and links",
             fields: [
               {
                 name: "content",
                 kind: "rich_text",
-                label: "Content",
+                label: "Text",
                 required: true,
                 translatable: true,
               },

@@ -5,7 +5,7 @@ import {
   answerOf,
   button,
   close,
-  drawer,
+  changesDialog,
   editor,
   ENTRIES,
   field,
@@ -16,12 +16,12 @@ import {
   progress,
   prompt,
   richText,
+  richTextBox,
   tab,
+  toggle as bar,
   watchChanges,
 } from "./editor"
 import { expect, fillLogin, openAdmin, PHONE, signIn, test, titles } from "./test"
-
-const bar = button
 
 const copied = async (page: Page) =>
   (await page.evaluate(() => navigator.clipboard.readText())).replace(
@@ -68,64 +68,62 @@ test("someone else's save is named, and what is not saved can be copied", async 
 
   // The refusal comes once all of it is changed.
   const changes = await holdChanges(page)
-  await field(page, "Content").fill("Since 1985")
+  await richTextBox(page).fill("Since 1985")
   await field(page, "Heading").fill("Hi")
   await bar(page, "Hero: Last").focus()
   await page.keyboard.press("Alt+ArrowUp")
   await field(page, "Title").fill("Mine")
   await changes.letOneThrough()
 
-  await expect(drawer(page)).toContainText(
-    "Ben O'Neil saved this page in the meantime"
+  await expect(changesDialog(page)).toHaveAccessibleName(
+    "Ben O'Neil saved this page while you were editing"
   )
+  await expect(changesDialog(page)).toContainText("Your last 5 changes aren’t saved.")
   // It opens while someone types, so no key can press one of its buttons.
-  await expect(drawer(page)).toBeFocused()
-  const part = (name: string) => drawer(page).getByRole("region", { name })
-  await expect(drawer(page).getByRole("region")).toHaveCount(3)
-  await expect(part("Page").getByRole("listitem")).toHaveText([
-    /^Title.*Mine$/,
-    /^Address.*mine$/,
+  await expect(changesDialog(page)).toBeFocused()
+  const changed = changesDialog(page).getByRole("listitem")
+  await expect(changed).toHaveText([
+    /^Title.*Mine/,
+    /^Address.*\/mine/,
+    /^Hero \(Hi\), Heading.*Hi/,
+    /^Rich text, Text.*Since 1985/,
     /^Order of the blocks.*Changed$/,
   ])
-  await expect(part("Hero: Hi").getByRole("listitem")).toHaveText([
-    /^Heading.*Hi$/,
-  ])
-  await expect(part("Rich text: Since 1985").getByRole("listitem")).toHaveText([
-    /^Content.*Since 1985$/,
-  ])
   // An order has no text.
-  await expect(part("Page").getByRole("button")).toHaveCount(2)
+  await expect(changed.getByRole("button")).toHaveCount(4)
 
-  await part("Rich text: Since 1985").getByRole("button").click()
-  await expect(drawer(page).getByRole("status")).toHaveText(
-    "Copied: Rich text: Since 1985 – Content"
+  const copy = (name: string) =>
+    changesDialog(page).getByRole("button", { name, exact: true })
+  await copy("Copy Rich text, Text").click()
+  await expect(changesDialog(page).getByRole("status")).toHaveText(
+    "Copied: Rich text, Text"
   )
   expect(await copied(page)).toBe("Since 1985")
-  await part("Page").getByRole("button", { name: "Copy Title" }).click()
-  await expect(drawer(page).getByRole("status")).toHaveText("Copied: Title")
+  await copy("Copy Title").click()
+  await expect(changesDialog(page).getByRole("status")).toHaveText("Copied: Title")
   expect(await copied(page)).toBe("Mine")
-  await drawer(page).getByRole("button", { name: "Copy all" }).click()
-  await expect(drawer(page).getByRole("status")).toHaveText(
+  await copy("Copy all").click()
+  await expect(changesDialog(page).getByRole("status")).toHaveText(
     "All texts are copied."
   )
   expect(await copied(page)).toBe(
     [
       "Title\nMine",
-      "Address\nmine",
-      "Hero: Hi – Heading\nHi",
-      "Rich text: Since 1985 – Content\nSince 1985",
+      "Address\n/mine",
+      "Hero (Hi), Heading\nHi",
+      "Rich text, Text\nSince 1985",
     ].join("\n\n")
   )
   expect(await stored()).toEqual(before)
 
-  await drawer(page).getByRole("button", { name: "Load newer version" }).click()
-  await expect(drawer(page)).toBeHidden()
+  await changesDialog(page).getByRole("button", { name: "Load Ben O'Neil’s version" }).click()
+  await expect(changesDialog(page)).toBeHidden()
   await expect(progress(page)).toHaveText("Saved")
   await expect(field(page, "Title")).toHaveValue("Theirs")
   await expect(field(page, "Title")).toBeFocused()
   // The blocks that were open still are.
   await expect(field(page, "Heading")).toHaveValue("Their hello")
-  await expect(field(page, "Content")).toHaveText("Since 1990")
+  await expect(richTextBox(page)).toHaveText("Since 1990")
   expect(await stored()).toEqual(before)
 
   await field(page, "Title").fill("Both")
@@ -166,11 +164,11 @@ test("a save without a name says so, and nothing is sent any more", async ({
 
   await field(page, "Title").fill("Mine")
 
-  await expect(drawer(page)).toContainText(
-    "This page was saved in the meantime, for example by an import"
+  await expect(changesDialog(page)).toHaveAccessibleName(
+    "This page was saved while you were editing"
   )
   await page.keyboard.press("Escape")
-  await expect(drawer(page)).toBeHidden()
+  await expect(changesDialog(page)).toBeHidden()
   await expect(field(page, "Title")).toHaveValue("Mine")
   await expect(field(page, "Title")).toBeFocused()
   await expect(alert(page)).toContainText(
@@ -187,17 +185,19 @@ test("a save without a name says so, and nothing is sent any more", async ({
   await expect(prompt(page)).toContainText("Leave without saving?")
   await prompt(page).getByRole("button", { name: "Keep editing" }).click()
   await button(page, "Show unsaved changes").click()
-  await expect(drawer(page)).toContainText("Mine too")
+  await expect(changesDialog(page)).toContainText("Mine too")
 
   // Without a connection, the newer version cannot be loaded, and nothing is lost.
   const one = `**${ENTRIES}/${entry.id}`
   await page.route(one, (route) => route.abort())
-  const load = drawer(page).getByRole("button", { name: "Load newer version" })
+  const load = changesDialog(page).getByRole("button", {
+    name: "Load the newer version",
+  })
   await load.click()
-  await expect(drawer(page).getByRole("alert")).toContainText(
+  await expect(changesDialog(page).getByRole("alert")).toContainText(
     "Check your connection and try again."
   )
-  await expect(drawer(page)).toContainText("Mine too")
+  await expect(changesDialog(page)).toContainText("Mine too")
   await page.unroute(one)
   await load.click()
   await expect(field(page, "Title")).toHaveValue("Imported")
@@ -279,7 +279,7 @@ test("a save whose answer is lost is no conflict", async ({
   await loseNextAnswer(page)
 
   // With a new block, whose id was in the answer.
-  await button(page, "Actions for Hero: Hello").click()
+  await button(page, "Hero: Hello actions").click()
   await page.getByRole("menuitem", { name: "Duplicate" }).click()
   await field(page, "Title").fill("About us")
   await expect(progress(page)).toHaveText("Not saved")
@@ -348,22 +348,24 @@ test("a page that was deleted meanwhile says so, and keeps the texts", async ({
   )
 
   await tab(page, "Settings").click()
-  await field(page, "SEO title").fill("All about us")
+  await field(page, "Title").fill("All about us")
 
   await expect(alert(page)).toContainText(
     "This page was deleted in the meantime."
   )
   await expect(button(page, "Try again")).toBeHidden()
   await button(page, "Show unsaved changes").click()
-  const changes = drawer(page, "Unsaved changes")
+  const changes = changesDialog(page, "Unsaved changes")
   await expect(changes.getByRole("listitem")).toHaveText([
-    /^SEO title.*All about us$/,
+    /^Search engines and sharing, Title.*All about us/,
   ])
   await expect(
-    changes.getByRole("button", { name: "Load newer version" })
+    changes.getByRole("button", { name: /^Load/ })
   ).toBeHidden()
-  await changes.getByRole("button", { name: "Copy SEO title" }).click()
-  await expect(changes.getByRole("status")).toHaveText("Copied: SEO title")
+  await changes.getByRole("button", { name: "Copy Search engines and sharing, Title" }).click()
+  await expect(changes.getByRole("status")).toHaveText(
+    "Copied: Search engines and sharing, Title"
+  )
   expect(await copied(page)).toBe("All about us")
   await page.keyboard.press("Escape")
   await expect(changes).toBeHidden()
@@ -392,7 +394,7 @@ test("after an ended login, signing in beside it saves the changes", async ({
 
   await expect(alert(page)).toContainText("Your login has ended.")
   await button(page, "Show unsaved changes").click()
-  await expect(drawer(page, "Unsaved changes")).toContainText("About us")
+  await expect(changesDialog(page, "Unsaved changes")).toContainText("About us")
   await page.keyboard.press("Escape")
 
   const opened = page.waitForEvent("popup")
@@ -413,28 +415,36 @@ test("on a phone, the list of changes fits the screen", async ({
   page,
   post,
 }) => {
-  const { entry } = await post(ENTRIES, { type: "page", title: "About" })
+  const { entry } = await post(ENTRIES, {
+    type: "page",
+    title: "About",
+    slug: "about",
+  })
   await page.setViewportSize(PHONE)
   await openAdmin(page, `${PATH}/${entry.id}`)
   await expect(field(page, "Title")).toHaveValue("About")
-  await post(`${ENTRIES}/${entry.id}`, { revision: 1, title: "Theirs" })
+  await post(`${ENTRIES}/${entry.id}`, {
+    revision: 1,
+    title: "Theirs",
+    slug: "about",
+  })
 
   await field(page, "Title").fill(`A-title-without-a-space-${"x".repeat(100)}`)
 
-  const buttons = ["Copy Title", "Copy all", "Load newer version"].map((name) =>
-    drawer(page).getByRole("button", { name })
+  const buttons = ["Copy Title", "Copy both", /^Load /].map((name) =>
+    changesDialog(page).getByRole("button", { name })
   )
-  // The drawer slides in first.
+  // It opens with a movement.
   await expect(async () => {
-    for (const part of [drawer(page), ...buttons]) {
+    for (const part of [changesDialog(page), ...buttons]) {
       const box = (await part.boundingBox())!
       expect(box.x).toBeGreaterThanOrEqual(0)
       expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width)
       expect(box.height).toBeGreaterThanOrEqual(44)
     }
   }).toPass({ timeout: 5_000 })
-  await expect(drawer(page).getByRole("listitem").first()).toBeVisible()
-  const isScrolledSideways = await drawer(page).evaluate((element) =>
+  await expect(changesDialog(page).getByRole("listitem").first()).toBeVisible()
+  const isScrolledSideways = await changesDialog(page).evaluate((element) =>
     [element, ...element.querySelectorAll("*")].some(
       ({ scrollWidth, clientWidth }) =>
         clientWidth > 0 && scrollWidth > clientWidth + 1

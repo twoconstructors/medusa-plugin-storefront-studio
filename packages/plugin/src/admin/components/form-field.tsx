@@ -1,10 +1,11 @@
-import { ExclamationCircleSolid } from "@medusajs/icons"
-import { Hint, Label } from "@medusajs/ui"
+import { ExclamationCircle } from "@medusajs/icons"
+import { Label } from "@medusajs/ui"
 import { useId, type ReactNode } from "react"
-import type { ContentError } from "../../definitions"
-import { useContentErrorText } from "../lib/use-error-text"
+import { useTranslation } from "react-i18next"
+import type { ContentError, FieldKind } from "../../definitions"
+import { useContentErrorText } from "../lib/use-content-error-text"
 
-/** What ties a control to its label and its error. */
+/** What ties a control to its label and to what is below it. */
 type ControlProps = {
   id: string
   "aria-invalid"?: true
@@ -22,49 +23,66 @@ export function focusField(path: string): void {
   field?.scrollIntoView({ block: "nearest" })
 }
 
-/** A control with its label, and below it why its value was refused. */
+/** A control with its label, and below it a hint, or why its value is refused. */
 export const FormField = ({
   label,
+  kind,
   path,
   error,
-  warning,
+  hint,
+  isOptional = false,
+  isLabelHidden = false,
   isInline = false,
   children,
 }: {
   label: string
+  /** For the text of an error. */
+  kind?: FieldKind
   /** As `DraftStore` has it, for a link that leads here. */
   path?: string
   error: ContentError | undefined
-  /** What is saved, but cannot be published. An error comes before it. */
-  warning?: ContentError
+  /** Gives way to an error. */
+  hint?: string
+  /** Whether it can stay empty in a page that is published. */
+  isOptional?: boolean
+  /** When a heading above says the same. A screen reader still has it. */
+  isLabelHidden?: boolean
   /** With the label beside the control, such as for a switch. */
   isInline?: boolean
   children: (control: ControlProps) => ReactNode
 }) => {
-  const errorText = useContentErrorText()
+  const { t } = useTranslation()
+  const errorText = useContentErrorText([error])
   const id = useId()
   const hintId = `${id}-hint`
 
   const control = children({
     id,
     ...(error && { "aria-invalid": true }),
-    ...((error ?? warning) && { "aria-describedby": hintId }),
+    ...((error || hint) && { "aria-describedby": hintId }),
   })
   const labelElement = (
     <Label
       htmlFor={id}
       size="small"
       weight="plus"
+      className={isLabelHidden ? "sr-only" : undefined}
       // The browser does so by itself, but not for a text with formatting.
       onClick={() => document.getElementById(id)?.focus()}
     >
       {label}
+      {isOptional && (
+        <span className="font-normal text-ui-fg-muted">
+          {" "}
+          {t("storefrontStudio.editor.optional")}
+        </span>
+      )}
     </Label>
   )
   return (
-    <div className="flex flex-col gap-y-2" data-path={path}>
+    <div className="sfs-field flex flex-col gap-y-1" data-path={path}>
       {isInline ? (
-        <div className="flex items-center gap-x-3">
+        <div className="flex items-center gap-x-2">
           {control}
           {labelElement}
         </div>
@@ -75,17 +93,28 @@ export const FormField = ({
         </>
       )}
       {error ? (
-        <Hint id={hintId} variant="error">
-          {errorText(error)}
-        </Hint>
+        <ErrorHint id={hintId}>{errorText(error, { label, kind })}</ErrorHint>
       ) : (
-        warning && (
-          <Hint id={hintId} className="flex items-center gap-x-2">
-            <ExclamationCircleSolid className="shrink-0 text-ui-tag-orange-icon" />
-            {errorText(warning)}
-          </Hint>
+        hint && (
+          <span id={hintId} className="sfs-hint text-ui-fg-muted">
+            {hint}
+          </span>
         )
       )}
     </div>
   )
 }
+
+/** Medusa's own `Hint` has larger letters and a filled icon. */
+export const ErrorHint = ({
+  id,
+  children,
+}: {
+  id: string
+  children: ReactNode
+}) => (
+  <span id={id} className="sfs-hint sfs-error flex items-start gap-x-1">
+    <ExclamationCircle aria-hidden className="shrink-0" />
+    <span>{children}</span>
+  </span>
+)

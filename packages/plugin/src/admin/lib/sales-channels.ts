@@ -4,8 +4,8 @@ import { sdk } from "./sdk"
 
 export type SalesChannel = { id: string; name: string }
 
-/** All of the store's sales channels, by name. */
-export const useSalesChannels = () =>
+/** All of the store's sales channels, by name. Without `enabled`, none is loaded. */
+export const useSalesChannels = ({ enabled = true } = {}) =>
   useQuery({
     queryKey: [QUERY_KEY, "sales-channels"],
     queryFn: async () => {
@@ -23,6 +23,7 @@ export const useSalesChannels = () =>
         }
       }
     },
+    enabled,
     // Medusa's own screens change channels without telling this query, and the
     // dashboard would keep an answer for 90 seconds.
     staleTime: 0,

@@ -1,20 +1,14 @@
 import {
   ArrowDownMini,
   ArrowUpMini,
-  ChevronRightMini,
+  ChevronDown,
+  ChevronRight,
   EllipsisHorizontal,
   Plus,
   SquareTwoStack,
   Trash,
 } from "@medusajs/icons"
-import {
-  Button,
-  DropdownMenu,
-  Heading,
-  Hint,
-  IconButton,
-  Text,
-} from "@medusajs/ui"
+import { Badge, Button, DropdownMenu, IconButton, Text } from "@medusajs/ui"
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError, DefinitionDescription } from "../../definitions"
@@ -25,10 +19,12 @@ import {
   newBlock,
   type EditedBlock,
 } from "../lib/blocks"
+import { useDefinitionTexts } from "../lib/definitions"
 import { blockFieldPath, type DraftStore } from "../lib/draft-store"
 import { useBlockName } from "../lib/use-block-name"
 import { AddBlockDrawer } from "./add-block-drawer"
 import { AskPrompt } from "./ask-prompt"
+import { BlockIcon } from "./block-picture"
 import { DefinitionFields } from "./definition-fields"
 import { CONTROL } from "./form-field"
 import { MenuAction } from "./menu-action"
@@ -47,12 +43,15 @@ const firstField = (key: string) =>
 
 type Action = "duplicate" | "up" | "down" | "remove"
 
+const isApple = /mac|iphone|ipad/i.test(navigator.platform)
+
 /** The blocks of an entry, each closed to one line or open to its fields. */
 export const BlockList = ({
   blockTypes,
   blocks,
   refused,
   problems,
+  hasTitle,
   openKeys,
   onOpenChange,
   store,
@@ -63,6 +62,8 @@ export const BlockList = ({
   refused: Record<string, ContentError>
   /** By path, why a value could not be published. */
   problems: Record<string, ContentError>
+  /** Whether "Blocks" stands above them, and not only for a screen reader. */
+  hasTitle: boolean
   openKeys: ReadonlySet<string>
   onOpenChange: (key: string, isOpen: boolean) => void
   store: Pick<DraftStore<never>, "change" | "changeBlocks">
@@ -150,14 +151,15 @@ export const BlockList = ({
 
   return (
     <section className="flex flex-col gap-y-3" aria-labelledby="sfs-blocks">
-      <Heading level="h2" id="sfs-blocks">
+      <h2
+        id="sfs-blocks"
+        className={
+          hasTitle ? "sfs-blocks-title txt-compact-small-plus" : "sr-only"
+        }
+      >
         {t("storefrontStudio.editor.blocks.title")}
-      </Heading>
-      {blocks.length === 0 ? (
-        <Text size="small" className="text-ui-fg-muted">
-          {t("storefrontStudio.editor.blocks.empty")}
-        </Text>
-      ) : (
+      </h2>
+      {blocks.length > 0 && (
         <ol className="flex flex-col gap-y-3">
           {blocks.map((block, index) => (
             <Block
@@ -180,18 +182,16 @@ export const BlockList = ({
           ))}
         </ol>
       )}
-      <div>
-        <Button
-          id={ADD_BUTTON_ID}
-          type="button"
-          size="small"
-          variant="secondary"
-          onClick={() => setAdding(true)}
-        >
-          <Plus />
-          {t("storefrontStudio.editor.blocks.add")}
-        </Button>
-      </div>
+      <Button
+        id={ADD_BUTTON_ID}
+        type="button"
+        variant="secondary"
+        className="sfs-add-block"
+        onClick={() => setAdding(true)}
+      >
+        <Plus />
+        {t("storefrontStudio.editor.blocks.add")}
+      </Button>
       <div aria-live="polite" className="sr-only">
         {announcement}
       </div>
@@ -255,6 +255,7 @@ const Block = ({
   onMove: (by: -1 | 1, focusId: string) => void
 }) => {
   const { t } = useTranslation()
+  const { fieldLabelOf } = useDefinitionTexts("block_types")
   const pathOf = (field: string) => blockFieldPath(key, field)
   const countOf = (errors: Record<string, ContentError>) =>
     Object.keys(fields).filter((field) => errors[pathOf(field)]).length
@@ -265,12 +266,23 @@ const Block = ({
     : [
         countOf(refused) > 0 && t("storefrontStudio.editor.blocks.invalid"),
         problemCount > 0 &&
-          t("storefrontStudio.editor.problems.inBlock", {
+          t("storefrontStudio.editor.blocks.toFix", {
             count: problemCount,
           }),
       ]
         .filter(Boolean)
         .join(", ")
+
+  /** An empty block says what it needs first. */
+  const needed = definition?.fields.find(
+    ({ name, required }) => required && fields[name] === ""
+  )
+  const summaryText =
+    summary === "" && definition && needed
+      ? t("storefrontStudio.editor.blocks.without", {
+          field: fieldLabelOf(definition.type, needed).toLowerCase(),
+        })
+      : summary
 
   /** Only on the bar: in a text, some systems use these keys for the cursor. */
   const moveWithKeys = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -296,52 +308,33 @@ const Block = ({
   return (
     <li className="bg-ui-bg-component shadow-elevation-card-rest rounded-lg">
       <div className="sfs-block-bar" onKeyDownCapture={moveWithKeys}>
-        <h3 className="sfs-block-name">
-          <button
-            type="button"
-            id={toggleId(key)}
-            className="sfs-block-toggle rounded-md outline-hidden focus-visible:shadow-borders-focus"
-            aria-label={name}
-            aria-expanded={isOpen}
-            aria-controls={isOpen ? fieldsId(key) : undefined}
-            aria-describedby={
-              hiddenErrors ? `${toggleId(key)}-error` : undefined
-            }
-            aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-            onClick={onToggle}
-          >
-            <ChevronRightMini className="text-ui-fg-muted" />
-            <Text
-              as="span"
-              size="small"
-              leading="compact"
-              weight="plus"
-              className="shrink-0"
-            >
-              {label}
-            </Text>
-            {!isOpen && (
-              <Text
-                as="span"
-                size="small"
-                leading="compact"
-                className="sfs-cut text-ui-fg-subtle"
-              >
-                {summary}
-              </Text>
-            )}
-          </button>
-        </h3>
-        {hiddenErrors && (
+        <BlockIcon type={type} />
+        {/* A larger target for a mouse or a finger than the button at the end. */}
+        <h3 className="sfs-block-name" onClick={onToggle}>
           <Text
-            id={`${toggleId(key)}-error`}
             as="span"
             size="small"
             leading="compact"
-            className="shrink-0 text-ui-fg-error"
+            weight="plus"
+            className="sfs-cut"
+          >
+            {label}
+          </Text>
+          {!isOpen && summaryText !== "" && (
+            <span className="sfs-block-summary sfs-cut text-ui-fg-muted">
+              {summaryText}
+            </span>
+          )}
+        </h3>
+        {hiddenErrors && (
+          <Badge
+            id={`${toggleId(key)}-error`}
+            size="2xsmall"
+            color="red"
+            className="sfs-block-problem shrink-0"
           >
             {hiddenErrors}
-          </Text>
+          </Badge>
         )}
         <BlockMenu
           id={menuId(key)}
@@ -350,13 +343,31 @@ const Block = ({
           isLast={isLast}
           onAction={onAction}
         />
+        <IconButton
+          type="button"
+          id={toggleId(key)}
+          size="small"
+          variant="transparent"
+          className="text-ui-fg-muted"
+          aria-label={t(
+            `storefrontStudio.editor.blocks.${isOpen ? "close" : "open"}`,
+            { name }
+          )}
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? fieldsId(key) : undefined}
+          aria-describedby={hiddenErrors ? `${toggleId(key)}-error` : undefined}
+          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+          onClick={onToggle}
+        >
+          {isOpen ? <ChevronDown /> : <ChevronRight />}
+        </IconButton>
       </div>
       {isOpen && (
         <div
           id={fieldsId(key)}
           role="group"
-          aria-labelledby={toggleId(key)}
-          className="flex flex-col gap-y-4 border-t px-4 py-4"
+          aria-label={name}
+          className="sfs-block-fields"
         >
           {definition ? (
             <DefinitionFields
@@ -368,9 +379,9 @@ const Block = ({
               onChange={(field, value) => onChange({ [pathOf(field)]: value })}
             />
           ) : (
-            <Hint>
+            <Text size="small" leading="compact" className="text-ui-fg-muted">
               {t("storefrontStudio.editor.blocks.unknown", { type })}
-            </Hint>
+            </Text>
           )}
         </div>
       )}
@@ -397,7 +408,9 @@ const BlockMenu = ({
     chosen.current = action
   }
   const text = (key: string) =>
-    t(`storefrontStudio.editor.blocks.actions.${key}`)
+    t(`storefrontStudio.editor.blocks.actions.${key}`, {
+      altKey: isApple ? "⌥" : "Alt",
+    })
 
   return (
     <DropdownMenu>
@@ -407,6 +420,7 @@ const BlockMenu = ({
           type="button"
           size="small"
           variant="transparent"
+          className="text-ui-fg-muted"
           aria-label={t("storefrontStudio.editor.blocks.actions.label", {
             name,
           })}
@@ -415,7 +429,12 @@ const BlockMenu = ({
         </IconButton>
       </DropdownMenu.Trigger>
       <DropdownMenu.Content
-        align="end"
+        className="sfs-block-menu"
+        // Beside the panel, so that the block can still be seen.
+        side="right"
+        align="start"
+        sideOffset={5}
+        alignOffset={-36}
         // Once the menu is gone, it cannot take the focus from what comes next.
         onCloseAutoFocus={(event) => {
           event.preventDefault()
@@ -432,7 +451,6 @@ const BlockMenu = ({
           label={text("duplicate")}
           onSelect={choose("duplicate")}
         />
-        <DropdownMenu.Separator />
         <MenuAction
           icon={<ArrowUpMini />}
           label={text("moveUp")}

@@ -8,17 +8,17 @@ import {
   PATH,
   progress,
   prompt,
+  richTextBox,
   tab,
+  tapHeight,
+  toggle as bar,
   watchChanges,
 } from "./editor"
 import { expect, openAdmin, PHONE, test } from "./test"
 
 const blocks = (page: Page) => editor(page).getByRole("listitem")
-/** The bar of a block, by its label and its first text. */
-const bar = (page: Page, name: string) =>
-  editor(page).getByRole("button", { name, exact: true })
 const menu = (page: Page, name: string) =>
-  editor(page).getByRole("button", { name: `Actions for ${name}`, exact: true })
+  editor(page).getByRole("button", { name: `${name} actions`, exact: true })
 const addButton = (page: Page) =>
   editor(page).getByRole("button", { name: "Add block" })
 const drawer = (page: Page) => page.getByRole("dialog", { name: "Add a block" })
@@ -27,7 +27,10 @@ const action = (page: Page, name: string) =>
 
 /** What the bars say, from top to bottom. */
 const order = (page: Page) =>
-  blocks(page).getByRole("heading", { level: 3 }).getByRole("button")
+  blocks(page).getByRole("heading", { level: 3 })
+/** The same buttons as `bar`, from top to bottom. */
+const toggles = (page: Page) =>
+  blocks(page).getByRole("button", { name: /^(Open|Close) / })
 
 async function choose(page: Page, block: string, name: string) {
   await menu(page, block).click()
@@ -56,12 +59,13 @@ test("a Hero can be the first thing on a new page, and has its fields after a re
   get,
 }) => {
   await openAdmin(page, `${PATH}/create`)
-  await expect(editor(page)).toContainText("This page has no blocks yet.")
+  await expect(addButton(page)).toBeVisible()
+  await expect(blocks(page)).toHaveCount(0)
 
   await addBlock(page, "Hero")
 
   await expect(field(page, "Heading")).toBeFocused()
-  await expect(editor(page)).not.toContainText("This page has no blocks yet.")
+  await expect(blocks(page)).toHaveCount(1)
   await page.keyboard.type("Hello")
   await field(page, "Text").fill("One\ntwo")
   await field(page, "Button label").fill("Contact")
@@ -120,8 +124,8 @@ test("the drawer finds a block by its name or description, and adds it at the en
   const offered = drawer(page).getByRole("listitem")
   await expect(search).toBeFocused()
   await expect(offered).toHaveText([
-    /^Hero.*A large heading for the top of a page/,
-    /^Rich text.*Formatted text with headings/,
+    /^Hero.*Large heading, text, image and a button$/,
+    /^Rich text.*Headings, paragraphs, lists and links$/,
   ])
   await search.fill("LISTS")
   await expect(offered).toHaveText([/^Rich text/])
@@ -142,7 +146,7 @@ test("the drawer finds a block by its name or description, and adds it at the en
   await expect(progress(page)).toHaveText("Saved")
 
   await addBlock(page, "Rich text")
-  await expect(field(page, "Content")).toBeFocused()
+  await expect(richTextBox(page)).toBeFocused()
   await expect(progress(page)).toHaveText("Saved")
   const { draft } = (await get(`${ENTRIES}/${entry.id}`)).entry
   expect(draft.blocks.slice(0, 2)).toEqual(entry.draft.blocks)
@@ -152,6 +156,48 @@ test("the drawer finds a block by its name or description, and adds it at the en
     "Last",
     undefined,
   ])
+})
+
+test("the store's own blocks are offered below the others", async ({
+  page,
+  post,
+}) => {
+  const { entry } = await post(ENTRIES, { type: "page", title: "About" })
+  // As if the store had one. Registering it is not possible yet.
+  await page.route("**/admin/content/definitions", async (route) => {
+    const answer = await route.fetch()
+    const definitions = await answer.json()
+    definitions.block_types.unshift({
+      type: "testimonial",
+      label: "Testimonial",
+      description: "A quote with a name",
+      fields: [
+        {
+          name: "quote",
+          kind: "textarea",
+          label: "Quote",
+          required: true,
+          translatable: true,
+        },
+      ],
+      together: [],
+    })
+    await route.fulfill({ response: answer, json: definitions })
+  })
+  await openAdmin(page, `${PATH}/${entry.id}`)
+
+  await addButton(page).click()
+  const own = drawer(page).getByRole("region", { name: "Your blocks" })
+  await expect(own.getByRole("listitem")).toHaveText([/^Testimonial/])
+  await expect(drawer(page).getByRole("listitem")).toHaveText([
+    /^Hero/,
+    /^Rich text/,
+    /^Testimonial/,
+  ])
+  await own.getByRole("button", { name: "Testimonial" }).click()
+  await expect(field(page, "Quote")).toBeFocused()
+  await bar(page, "Testimonial").click()
+  await expect(order(page)).toHaveText([/^Testimonial\s*No quote$/])
 })
 
 test("a block stays open while another tab is shown", async ({
@@ -298,7 +344,7 @@ test("a duplicate has the same content and translations, and an id of its own", 
   await choose(page, "Hero: Hello", "Duplicate")
 
   await expect(order(page)).toHaveText([/Hello$/, /Hello$/, /Last$/])
-  await expect(order(page).nth(1)).toBeFocused()
+  await expect(toggles(page).nth(1)).toBeFocused()
   await expect(progress(page)).toHaveText("Saved")
   const { draft } = (await get(`${ENTRIES}/${entry.id}`)).entry
   const [original, copy, other] = draft.blocks
@@ -314,7 +360,7 @@ test("a duplicate has the same content and translations, and an id of its own", 
   expect(copy.id).not.toBe(first.id)
 
   // The two are separate from now on.
-  await order(page).nth(1).click()
+  await toggles(page).nth(1).click()
   await field(page, "Heading").fill("Copy")
   await expect(progress(page)).toHaveText("Saved")
   const changed = (await get(`${ENTRIES}/${entry.id}`)).entry.draft.blocks
@@ -347,11 +393,11 @@ test("removing a block asks first when it has content", async ({
   await openAdmin(page, `${PATH}/${entry.id}`)
 
   // Nothing is lost with an empty one. The next one gets the focus.
-  await blocks(page).nth(1).getByRole("button", { name: /^Actions/ }).click()
+  await blocks(page).nth(1).getByRole("button", { name: / actions$/ }).click()
   await action(page, "Remove").click()
   await expect(blocks(page)).toHaveCount(2)
   await expect(prompt(page)).toBeHidden()
-  await expect(order(page).nth(1)).toBeFocused()
+  await expect(toggles(page).nth(1)).toBeFocused()
   await expect(progress(page)).toHaveText("Saved")
   expect(await stored()).toEqual([a, translated])
 
@@ -462,7 +508,9 @@ test("on a phone, a block and the drawer fit the screen", async ({
 
   const button = menu(page, `Hero: ${heading}`)
   await fits(bar(page, `Hero: ${heading}`), button)
-  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  for (const target of [button, bar(page, `Hero: ${heading}`), addButton(page)]) {
+    expect(await tapHeight(target)).toBeGreaterThanOrEqual(44)
+  }
   await bar(page, `Hero: ${heading}`).click()
   await fits(field(page, "Heading"), field(page, "Button link"))
 

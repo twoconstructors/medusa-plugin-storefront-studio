@@ -1,8 +1,15 @@
-import { Drawer, Heading, Input, Text } from "@medusajs/ui"
+import { Button, Drawer, Heading, Input, Text } from "@medusajs/ui"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
 import { useDefinitionTexts } from "../lib/definitions"
+import { BlockThumbnail, isBuiltIn } from "./block-picture"
+
+type Option = {
+  definition: DefinitionDescription
+  label: string
+  description: string
+}
 
 /** Offers the blocks that there are. Whoever opens it moves the focus after it. */
 export const AddBlockDrawer = ({
@@ -30,10 +37,13 @@ export const AddBlockDrawer = ({
       const text = `${label} ${description}`.toLowerCase()
       return words.every((word) => text.includes(word))
     })
+  const own = options.filter(({ definition }) => !isBuiltIn(definition.type))
+  const others = options.filter(({ definition }) => isBuiltIn(definition.type))
 
   return (
     <Drawer open onOpenChange={onClose}>
       <Drawer.Content
+        className="sfs-drawer"
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
@@ -43,12 +53,15 @@ export const AddBlockDrawer = ({
       >
         <Drawer.Header>
           <Drawer.Title asChild>
-            <Heading>{t("storefrontStudio.editor.blocks.drawer.title")}</Heading>
+            <Heading level="h2">
+              {t("storefrontStudio.editor.blocks.drawer.title")}
+            </Heading>
           </Drawer.Title>
         </Drawer.Header>
-        <Drawer.Body className="flex flex-col gap-y-4 overflow-y-auto">
+        <Drawer.Body className="sfs-drawer-body">
           <Input
             ref={searchInput}
+            className="sfs-input"
             type="search"
             autoComplete="off"
             aria-label={t("storefrontStudio.editor.blocks.drawer.search")}
@@ -56,34 +69,76 @@ export const AddBlockDrawer = ({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-          <ul className="flex flex-col gap-y-2">
-            {options.map(({ definition, label, description }) => (
-              <li key={definition.type}>
-                <button
-                  type="button"
-                  className="sfs-block-option bg-ui-bg-component shadow-elevation-card-rest hover:bg-ui-bg-component-hover transition-fg flex flex-col gap-y-1 rounded-lg px-4 py-3 outline-hidden focus-visible:shadow-borders-focus"
-                  onClick={() => onChoose(definition)}
-                >
-                  <Text size="small" leading="compact" weight="plus" as="span">
-                    {label}
-                  </Text>
-                  <Text size="small" as="span" className="text-ui-fg-subtle">
-                    {description}
-                  </Text>
-                </button>
-              </li>
-            ))}
-          </ul>
+          {others.length > 0 && (
+            <BlockGrid options={others} onChoose={onChoose} />
+          )}
+          {own.length > 0 && (
+            <section
+              aria-labelledby="sfs-own-blocks"
+              className="flex flex-col gap-y-2"
+            >
+              <Text
+                as="p"
+                id="sfs-own-blocks"
+                size="xsmall"
+                leading="compact"
+                weight="plus"
+                className="text-ui-fg-muted"
+              >
+                {t("storefrontStudio.editor.blocks.drawer.own")}
+              </Text>
+              <BlockGrid options={own} onChoose={onChoose} />
+            </section>
+          )}
           <Text
             size="small"
-            className="text-ui-fg-muted"
+            leading="compact"
             role="status"
+            className={options.length > 0 ? "sr-only" : "text-ui-fg-muted"}
           >
             {options.length === 0 &&
               t("storefrontStudio.editor.blocks.drawer.noResults")}
           </Text>
         </Drawer.Body>
+        <Drawer.Footer>
+          <Button
+            type="button"
+            size="small"
+            variant="secondary"
+            onClick={onClose}
+          >
+            {t("storefrontStudio.dialog.cancel")}
+          </Button>
+        </Drawer.Footer>
       </Drawer.Content>
     </Drawer>
   )
 }
+
+const BlockGrid = ({
+  options,
+  onChoose,
+}: {
+  options: Option[]
+  onChoose: (definition: DefinitionDescription) => void
+}) => (
+  <ul className="sfs-block-grid">
+    {options.map(({ definition, label, description }) => (
+      <li key={definition.type}>
+        <button
+          type="button"
+          className="sfs-block-option bg-ui-bg-base shadow-elevation-card-rest hover:shadow-elevation-card-hover transition-fg rounded-lg outline-hidden focus-visible:shadow-borders-focus"
+          onClick={() => onChoose(definition)}
+        >
+          <BlockThumbnail type={definition.type} />
+          <span className="flex flex-col px-1">
+            <Text size="small" leading="compact" weight="plus" as="span">
+              {label}
+            </Text>
+            <span className="sfs-hint text-ui-fg-muted">{description}</span>
+          </span>
+        </button>
+      </li>
+    ))}
+  </ul>
+)

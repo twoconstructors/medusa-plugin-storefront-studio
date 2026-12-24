@@ -1,7 +1,6 @@
 import {
   Button,
   Checkbox,
-  Hint,
   Label,
   RadioGroup,
   Skeleton,
@@ -11,7 +10,10 @@ import { useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
 import { useSalesChannels } from "../lib/sales-channels"
-import { useContentErrorText, useErrorText } from "../lib/use-error-text"
+import { useContentErrorText } from "../lib/use-content-error-text"
+import { useErrorText } from "../lib/use-error-text"
+import { ErrorHint } from "./form-field"
+import { SettingsSection } from "./settings-section"
 
 type Place = "all" | "some"
 
@@ -30,7 +32,7 @@ export const ChannelsField = ({
 }) => {
   const { t } = useTranslation()
   const requestErrorText = useErrorText()
-  const errorText = useContentErrorText()
+  const errorText = useContentErrorText([error])
   const channels = useSalesChannels()
   const id = useId()
   /** What was ticked, for when "all" was only tried out. */
@@ -56,16 +58,12 @@ export const ChannelsField = ({
   }
 
   return (
-    <div
-      role="group"
-      aria-labelledby={id}
-      className="flex flex-col gap-y-2"
+    <SettingsSection
+      id={id}
+      title={t("storefrontStudio.editor.channels.title")}
       data-path="sales_channel_ids"
       aria-describedby={error && `${id}-error`}
     >
-      <Text id={id} size="small" leading="compact" weight="plus">
-        {t("storefrontStudio.editor.channels.title")}
-      </Text>
       {channels.data ? (
         <>
           <RadioGroup
@@ -75,11 +73,13 @@ export const ChannelsField = ({
             onValueChange={(place) => choose(place as Place)}
           >
             <RadioGroup.ChoiceBox
+              className="sfs-choice"
               value={"all" satisfies Place}
               label={t("storefrontStudio.editor.channels.all")}
               description={t("storefrontStudio.editor.channels.allText")}
             />
             <RadioGroup.ChoiceBox
+              className="sfs-choice"
               value={"some" satisfies Place}
               label={t("storefrontStudio.editor.channels.some")}
               description={t("storefrontStudio.editor.channels.someText")}
@@ -114,11 +114,9 @@ export const ChannelsField = ({
         </div>
       )}
       {error && (
-        <Hint id={`${id}-error`} variant="error">
-          {errorText(error)}
-        </Hint>
+        <ErrorHint id={`${id}-error`}>{errorText(error)}</ErrorHint>
       )}
-    </div>
+    </SettingsSection>
   )
 }
 
@@ -152,7 +150,7 @@ const ChannelList = ({
         return (
           <div
             key={id}
-            className={`flex items-start gap-x-3 px-4 py-3${index > 0 ? " border-t" : ""}`}
+            className={`sfs-channel flex items-start${index > 0 ? " border-t" : ""}`}
           >
             <Checkbox
               id={optionId}
@@ -166,9 +164,12 @@ const ChannelList = ({
                 {name}
               </Label>
               {isDeleted && (
-                <Hint id={`${optionId}-text`}>
+                <span
+                  id={`${optionId}-text`}
+                  className="sfs-hint text-ui-fg-muted"
+                >
                   {t("storefrontStudio.editor.channels.deletedText")}
-                </Hint>
+                </span>
               )}
             </div>
           </div>

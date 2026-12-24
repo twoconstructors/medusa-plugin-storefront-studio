@@ -1,107 +1,106 @@
-import { Alert, Text } from "@medusajs/ui"
 import type { Ref } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
-import { useDefinitionTexts } from "../lib/definitions"
+import type { EditedBlock } from "../lib/blocks"
 import type { Place, Problem } from "../lib/problems"
-import { useBlockName } from "../lib/use-block-name"
-import { useContentErrorText } from "../lib/use-error-text"
+import { useContentErrorText } from "../lib/use-content-error-text"
+import { useFieldName } from "../lib/use-field-name"
+import { Notice } from "./notice"
 
 /** Why the page was not published, all of it at once, with links to the fields. */
 export const ProblemList = ({
   problems,
   blockTypes,
+  blocks,
   inert,
   onGoTo,
   ref,
 }: {
   problems: Problem[]
   blockTypes: DefinitionDescription[]
+  blocks: EditedBlock[]
   inert: boolean
   onGoTo: (place: Place) => void
   /** To give it the focus. */
   ref: Ref<HTMLDivElement>
 }) => {
   const { t } = useTranslation()
-  const errorText = useContentErrorText()
-  const nameOf = useProblemName(blockTypes)
+  const textOf = useProblemText(problems, blockTypes, blocks)
 
   return (
-    <Alert
+    <Notice
       ref={ref}
       // Not an alert, which would be read again as a whole with each correction.
       role="region"
       aria-labelledby="sfs-problems"
       tabIndex={-1}
       inert={inert}
-      variant="error"
       className="sfs-problems outline-hidden"
     >
-      <div className="flex flex-col gap-y-2">
-        <Text
-          as="p"
-          id="sfs-problems"
-          size="small"
-          leading="compact"
-          weight="plus"
-        >
-          {t("storefrontStudio.editor.problems.title", {
-            count: problems.length,
-          })}
-        </Text>
-        <ul className="flex flex-col gap-y-2">
-          {problems.map((problem, index) => {
-            const { error, place, hidden } = problem
-            const name = nameOf(problem)
-            return (
-              <li key={index}>
-                {place ? (
-                  <button
-                    type="button"
-                    className="rounded-md text-left text-ui-fg-interactive outline-hidden hover:text-ui-fg-interactive-hover focus-visible:shadow-borders-focus"
-                    onClick={() => onGoTo(place)}
-                  >
-                    {name}
-                  </button>
-                ) : (
-                  name && <span className="text-ui-fg-base">{name}</span>
-                )}
-                <p>
-                  {errorText(error)}
-                  {hidden?.locale !== undefined &&
-                    error.code !== "changed_in_medusa" &&
-                    ` ${t("storefrontStudio.editor.problems.elsewhere")}`}
-                </p>
-              </li>
-            )
-          })}
-        </ul>
-      </div>
-    </Alert>
+      <p id="sfs-problems" className="font-medium">
+        {t("storefrontStudio.editor.problems.title", {
+          count: problems.length,
+        })}
+      </p>
+      <ul>
+        {problems.map((problem, index) => {
+          const { place } = problem
+          return (
+            <li key={index}>
+              {place ? (
+                <button
+                  type="button"
+                  className="rounded-md text-left outline-hidden focus-visible:shadow-borders-focus"
+                  onClick={() => onGoTo(place)}
+                >
+                  {textOf(problem)}
+                </button>
+              ) : (
+                textOf(problem)
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </Notice>
   )
 }
 
-/** The field's label, with its block and its language if it has them. */
-function useProblemName(blockTypes: DefinitionDescription[]) {
+/** Such as "Hero: add a heading". What is not shown here says where it is. */
+function useProblemText(
+  problems: Problem[],
+  blockTypes: DefinitionDescription[],
+  blocks: EditedBlock[]
+) {
   const { t } = useTranslation()
-  const ofEntry = useDefinitionTexts("content_types")
-  const ofBlock = useDefinitionTexts("block_types")
-  const blockName = useBlockName(blockTypes)
-  const ownLabels: Record<string, string> = {
-    title: t("storefrontStudio.editor.titleField"),
-    slug: t("storefrontStudio.editor.address"),
-    sales_channel_ids: t("storefrontStudio.editor.channels.title"),
-  }
+  const errorText = useContentErrorText(problems.map(({ error }) => error))
+  const nameOf = useFieldName(blockTypes, blocks)
 
-  return ({ place, hidden }: Problem): string => {
-    const { block, definition, field } = place ?? hidden ?? {}
-    const label =
-      definition && field
-        ? (block ? ofBlock : ofEntry).fieldLabelOf(definition.type, field)
-        : ownLabels[place?.path ?? hidden?.name ?? ""]
-    const name = [block && blockName(block).name, label]
+  return ({ error, place, hidden }: Problem): string => {
+    const name = nameOf(place ? { name: place.path, ...place } : { ...hidden })
+    if (
+      place &&
+      name.label !== undefined &&
+      (error.code === "incomplete_group" ||
+        (error.code === "required" && place.path !== "sales_channel_ids"))
+    ) {
+      // The text names the field.
+      return errorText(error, {
+        label: name.label,
+        kind: place.field?.kind,
+        block: name.block,
+      })
+    }
+    const where =
+      hidden?.locale === undefined ? name.full : `${name.full} (${hidden.locale})`
+    const isElsewhere =
+      hidden?.locale !== undefined && error.code !== "changed_in_medusa"
+    return [
+      where && `${where}:`,
+      errorText(error),
+      isElsewhere && t("storefrontStudio.editor.problems.elsewhere"),
+    ]
       .filter(Boolean)
-      .join(" – ")
-    return hidden?.locale === undefined ? name : `${name} (${hidden.locale})`
+      .join(" ")
   }
 }

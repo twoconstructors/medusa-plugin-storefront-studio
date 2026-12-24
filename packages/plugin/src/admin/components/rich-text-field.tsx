@@ -91,7 +91,10 @@ export const RichTextField = ({
   return (
     <div className="sfs-rich-text" data-invalid={isInvalid}>
       <Toolbar editor={editor} label={label} ref={toolbar} />
-      <EditorContent editor={editor} className="txt-small text-ui-fg-base" />
+      <EditorContent
+        editor={editor}
+        className="txt-compact-small text-ui-fg-base"
+      />
     </div>
   )
 }
@@ -105,59 +108,59 @@ type Format = {
   apply: (chain: ChainedCommands) => ChainedCommands
 }
 
-/** In groups, with a line between them. The link comes after them. */
-const FORMATS: Format[][] = [
-  [
-    {
-      name: "heading",
-      icon: <span className="txt-compact-small-plus">H2</span>,
-      isActive: (editor) => editor.isActive("heading", { level: 2 }),
-      apply: (chain) => chain.toggleHeading({ level: 2 }),
-    },
-    {
-      name: "subheading",
-      icon: <span className="txt-compact-small-plus">H3</span>,
-      isActive: (editor) => editor.isActive("heading", { level: 3 }),
-      apply: (chain) => chain.toggleHeading({ level: 3 }),
-    },
-  ],
-  [
-    {
-      name: "bold",
-      icon: <span style={{ fontWeight: 700 }}>B</span>,
-      isActive: (editor) => editor.isActive("bold"),
-      apply: (chain) => chain.toggleBold(),
-    },
-    {
-      name: "italic",
-      icon: <span style={{ fontFamily: "serif", fontStyle: "italic" }}>I</span>,
-      isActive: (editor) => editor.isActive("italic"),
-      apply: (chain) => chain.toggleItalic(),
-    },
-  ],
-  [
-    {
-      name: "bulletList",
-      icon: <ListBullet />,
-      isActive: (editor) => isInList(editor, "bulletList"),
-      apply: (chain) => chain.toggleBulletList(),
-    },
-    {
-      name: "orderedList",
-      icon: (
-        <Drawing path="M6.8 3.3h6.7M6.8 7.5h6.7M6.8 11.7h6.7M1.6 2.3l1.1-.8v3.6M1.5 9.9c.3-.6 1.9-.7 1.9.3 0 .8-1.9 1.5-1.9 2.7h2" />
-      ),
-      isActive: (editor) => isInList(editor, "orderedList"),
-      apply: (chain) => chain.toggleOrderedList(),
-    },
-  ],
-  [
-    {
-      name: "lineBreak",
-      icon: <Drawing path="M13 2.5V7a2 2 0 0 1-2 2H2.5M5.5 5.8 2.3 9l3.2 3.2" />,
-      apply: (chain) => chain.setHardBreak(),
-    },
-  ],
+/** The link comes after them. */
+const FORMATS: Format[] = [
+  {
+    name: "heading",
+    icon: <span className="txt-compact-small-plus">H2</span>,
+    isActive: (editor) => editor.isActive("heading", { level: 2 }),
+    apply: (chain) => chain.toggleHeading({ level: 2 }),
+  },
+  {
+    name: "subheading",
+    icon: <span className="txt-compact-small-plus">H3</span>,
+    isActive: (editor) => editor.isActive("heading", { level: 3 }),
+    apply: (chain) => chain.toggleHeading({ level: 3 }),
+  },
+  {
+    name: "bold",
+    icon: (
+      <span className="txt-compact-small-plus" style={{ fontWeight: 700 }}>
+        B
+      </span>
+    ),
+    isActive: (editor) => editor.isActive("bold"),
+    apply: (chain) => chain.toggleBold(),
+  },
+  {
+    name: "italic",
+    icon: (
+      <span className="txt-compact-small-plus" style={{ fontStyle: "italic" }}>
+        I
+      </span>
+    ),
+    isActive: (editor) => editor.isActive("italic"),
+    apply: (chain) => chain.toggleItalic(),
+  },
+  {
+    name: "bulletList",
+    icon: <ListBullet />,
+    isActive: (editor) => isInList(editor, "bulletList"),
+    apply: (chain) => chain.toggleBulletList(),
+  },
+  {
+    name: "orderedList",
+    icon: (
+      <Drawing path="M6.8 3.3h6.7M6.8 7.5h6.7M6.8 11.7h6.7M1.6 2.3l1.1-.8v3.6M1.5 9.9c.3-.6 1.9-.7 1.9.3 0 .8-1.9 1.5-1.9 2.7h2" />
+    ),
+    isActive: (editor) => isInList(editor, "orderedList"),
+    apply: (chain) => chain.toggleOrderedList(),
+  },
+  {
+    name: "lineBreak",
+    icon: <Drawing path="M13 2.5V7a2 2 0 0 1-2 2H2.5M5.5 5.8 2.3 9l3.2 3.2" />,
+    apply: (chain) => chain.setHardBreak(),
+  },
 ]
 
 /** Whether the innermost list around the cursor is of the type. */
@@ -187,9 +190,9 @@ const Toolbar = ({
   const active = useEditorState({
     editor,
     selector: ({ editor }) =>
-      FORMATS.flat()
-        .filter(({ isActive }) => isActive?.(editor))
-        .map(({ name }) => name),
+      FORMATS.filter(({ isActive }) => isActive?.(editor)).map(
+        ({ name }) => name
+      ),
   })
 
   const moveWithKeys = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -223,23 +226,17 @@ const Toolbar = ({
       className="sfs-rich-text-toolbar border-b"
       onKeyDown={moveWithKeys}
     >
-      {FORMATS.map((group) => (
-        <div key={group[0].name} className="sfs-rich-text-group">
-          {group.map(({ name, icon, isActive, apply }) => (
-            <ToolbarButton
-              key={name}
-              {...propsOf(name)}
-              aria-pressed={isActive && active.includes(name)}
-              onClick={() => apply(editor.chain().focus()).run()}
-            >
-              {icon}
-            </ToolbarButton>
-          ))}
-        </div>
+      {FORMATS.map(({ name, icon, isActive, apply }) => (
+        <ToolbarButton
+          key={name}
+          {...propsOf(name)}
+          aria-pressed={isActive && active.includes(name)}
+          onClick={() => apply(editor.chain().focus()).run()}
+        >
+          {icon}
+        </ToolbarButton>
       ))}
-      <div className="sfs-rich-text-group">
-        <LinkButton editor={editor} {...propsOf("link")} />
-      </div>
+      <LinkButton editor={editor} {...propsOf("link")} />
     </div>
   )
 }
@@ -390,6 +387,7 @@ const LinkForm = ({
           <Input
             {...control}
             ref={input}
+            className="sfs-input"
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}

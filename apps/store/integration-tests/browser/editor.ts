@@ -1,5 +1,5 @@
 /** What the tests of the editor share. */
-import type { APIRequestContext, Page } from "@playwright/test"
+import type { APIRequestContext, Locator, Page } from "@playwright/test"
 import { expect, signIn } from "./test"
 
 export const PATH = "/storefront/pages"
@@ -7,20 +7,58 @@ export const ENTRIES = "/admin/content/entries"
 export const OWN_ADDRESS = /\/app\/storefront\/pages\/sfentry_\w+$/
 
 export const editor = (page: Page) => page.getByRole("dialog")
+/** By its label, which also says whether it can stay empty. */
 export const field = (page: Page, name: string) =>
-  editor(page).getByRole("textbox", { name, exact: true })
+  editor(page).getByRole("textbox", {
+    name: new RegExp(`^${name}( \\(optional\\))?$`),
+  })
+/** The one of a rich text. A Hero has a text too, which is optional. */
+export const richTextBox = (page: Page) =>
+  editor(page).getByRole("textbox", { name: "Text", exact: true })
 export const progress = (page: Page) => editor(page).getByRole("status")
 export const tab = (page: Page, name: string) =>
   editor(page).getByRole("tab", { name })
 export const close = (page: Page) =>
-  editor(page).getByRole("button", { name: "Close" }).click()
+  editor(page).getByRole("button", { name: "Close editor" }).click()
 export const prompt = (page: Page) => page.getByRole("alertdialog")
 export const alert = (page: Page) => editor(page).getByRole("alert")
 export const button = (page: Page, name: string) =>
   editor(page).getByRole("button", { name, exact: true })
+/** What opens and closes a block, by its label and its first text. */
+export const toggle = (page: Page, name: string) =>
+  editor(page).getByRole("button", { name: new RegExp(`^(Open|Close) ${name}$`) })
 /** What opens after a conflict. */
-export const drawer = (page: Page, name = "Someone else saved first") =>
-  page.getByRole("dialog", { name })
+export const changesDialog = (
+  page: Page,
+  name: string | RegExp = /saved .*while you were editing$/
+) => page.getByRole("alertdialog", { name })
+/** The message that a page is live. It is outside the editor. */
+export const liveMessage = (page: Page, title: string) =>
+  page.locator("[data-sonner-toast]", { hasText: `${title} is live` })
+
+/** Waits until a publish is done. */
+export async function expectLive(page: Page, title: string) {
+  await expect(liveMessage(page, title).first()).toBeVisible()
+  await expect(editor(page).getByText("Published", { exact: true })).toBeVisible()
+  await expect(progress(page)).toHaveText("Saved")
+}
+
+/** How high the area is that a finger can hit, which is more than is drawn. */
+export const tapHeight = (target: Locator) =>
+  target.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect()
+    const isHit = (at: number) =>
+      element.contains(document.elementFromPoint(x + width / 2, at))
+    let top = y + height / 2
+    let bottom = top
+    while (isHit(top - 1)) {
+      top--
+    }
+    while (isHit(bottom + 1)) {
+      bottom++
+    }
+    return bottom - top + 1
+  })
 
 /** What is stored for a rich text of one paragraph. */
 export const richText = (text: string) =>
