@@ -435,11 +435,12 @@ function reasonNotToPublish({
   progress,
   failure,
   failed,
+  isBlocked,
 }: DraftState<Entry>): string | undefined {
   if (progress === "publishing" || progress === "saving") {
     return undefined
   }
-  if (failure && failed === "save") {
+  if (failure && (failed === "save" || isBlocked)) {
     return "notSaved"
   }
   if (failure?.reason === "conflict") {
@@ -547,7 +548,7 @@ const Progress = ({
  * done about it.
  */
 const FailureNotice = ({
-  state: { failed },
+  state,
   failure,
   onRetry,
   onPublishAgain,
@@ -566,13 +567,18 @@ const FailureNotice = ({
   const loginAddress = useHref("/login")
   const listAddress = useHref(PAGES_PATH)
   const { reason } = failure
+  const { failed } = state
+  const isUnsaved = failed === "save" || state.isBlocked
 
   return (
     <Alert role="alert" variant="error">
       <div className="flex flex-col items-start gap-y-2">
         <p>
           {t(`storefrontStudio.editor.failed.${failed}`)}{" "}
-          {failureText(failure, failed)}
+          {isUnsaved &&
+            failed !== "save" &&
+            `${t("storefrontStudio.editor.failed.save")} `}
+          {failureText(failure, state)}
         </p>
         <div className="flex flex-wrap gap-2">
           {reason === "signed_out" && (
@@ -582,7 +588,8 @@ const FailureNotice = ({
           )}
           {(reason === "no_answer" || reason === "signed_out") && (
             <FailureButton
-              onClick={failed === "save" ? onRetry : onPublishAgain}
+              // What was typed after a publish is saved, but not published unasked.
+              onClick={isUnsaved ? onRetry : onPublishAgain}
             >
               {t("storefrontStudio.list.tryAgain")}
             </FailureButton>
@@ -597,7 +604,7 @@ const FailureNotice = ({
               </FailureButton>
             </>
           )}
-          {failed === "save" ? (
+          {isUnsaved ? (
             <FailureButton onClick={onShowChanges}>
               {t("storefrontStudio.editor.changes.show")}
             </FailureButton>
@@ -643,7 +650,7 @@ const NewTabButton = ({
 
 /** Before changes are lost that could not be saved. */
 const LeavePrompt = ({
-  state: { failure, failed },
+  state,
   onStay,
   onLeave,
 }: {
@@ -653,13 +660,14 @@ const LeavePrompt = ({
 }) => {
   const { t } = useTranslation()
   const failureText = useFailureText()
+  const { failure } = state
 
   return (
     <AskPrompt
       title={t("storefrontStudio.editor.leave.title")}
       text={
         failure
-          ? `${t("storefrontStudio.editor.leave.failed")} ${failureText(failure, failed)}`
+          ? `${t("storefrontStudio.editor.leave.failed")} ${failureText(failure, state)}`
           : t("storefrontStudio.editor.leave.incomplete")
       }
       cancel={t("storefrontStudio.editor.leave.stay")}

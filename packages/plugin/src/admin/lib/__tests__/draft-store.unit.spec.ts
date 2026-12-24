@@ -813,6 +813,115 @@ describe("DraftStore while publishing", () => {
     expect(await finished).toBe(true)
     expect(store.getState().progress).toBe("live")
   })
+
+  it.each([
+    ["the connection is lost", OFFLINE],
+    ["the login has ended", { reason: "signed_out" } as const],
+  ])("still says why it failed when the editor is left and %s", async (_name, failure) => {
+    const { store, accept, answerPublish } = open({ title: "A" })
+    store.change({ title: "Ab" })
+    void store.publish()
+    const finished = store.finish()
+    await accept(0)
+    await answerPublish(0, { failure })
+    expect(await finished).toBe(true)
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      failure,
+      failed: "publish",
+      isBlocked: false,
+    })
+  })
+
+  it("does not say that text is saved which the failed publish left behind", async () => {
+    const { store, publishes, answerPublish } = open({ title: "A" })
+    void store.publish()
+    const finished = store.finish()
+    await jest.advanceTimersByTimeAsync(0)
+    expect(publishes).toHaveLength(1)
+    store.change({ title: "Ab" })
+    await answerPublish(0, { failure: { reason: "signed_out" } })
+    expect(await finished).toBe(false)
+    expect(store.getState()).toMatchObject({
+      progress: "failed",
+      failure: { reason: "signed_out" },
+      failed: "publish",
+      isBlocked: true,
+    })
+  })
+
+  describe("whose answer is lost", () => {
+    /** With text that was typed after it, and is about to be saved. */
+    const typeAfter = async (failure: SaveFailure) => {
+      const test = open({ title: "A" })
+      test.store.open()
+      void test.store.publish()
+      await test.answerPublish(0, { failure: LOST })
+      await test.failToFind(failure)
+      test.store.change({ title: "Ab" })
+      expect(test.store.getState().progress).toBe("saving")
+      await test.pause()
+      return test
+    }
+
+    it.each([OFFLINE, { reason: "signed_out" } as const])(
+      "says that text typed later is not saved while nobody can read: %j",
+      async (failure) => {
+        const { store, requests, publishes, failToFind, find, accept } =
+          await typeAfter(failure)
+        await failToFind(failure)
+        const blocked = {
+          progress: "failed",
+          failure,
+          failed: "maybe_publish",
+          isBlocked: true,
+        }
+        expect(store.getState()).toMatchObject(blocked)
+        expect(store.isUnsaved()).toBe(true)
+        expect(requests).toHaveLength(0)
+        // It does not change with each time that it is tried again.
+        store.retry()
+        expect(store.getState()).toMatchObject(blocked)
+
+        void store.save()
+        await find(1, { title: "A" }, undefined, "published")
+        expect(store.getState().entry?.status).toBe("published")
+        await accept(0)
+        expect(store.getState()).toMatchObject({
+          progress: "saved",
+          failure: undefined,
+          isBlocked: false,
+          entry: { status: "changed" },
+        })
+        expect(publishes).toHaveLength(1)
+      }
+    )
+
+    it("saves text typed later when it is not live, and says so after that", async () => {
+      const { store, requests, publishes, find, fail, accept } =
+        await typeAfter(OFFLINE)
+      await find(1, { title: "A" })
+      expect(requests).toHaveLength(1)
+      expect(store.getState().progress).toBe("saving")
+      await fail(0, OFFLINE)
+      expect(store.getState()).toMatchObject({
+        progress: "failed",
+        failed: "save",
+        isBlocked: true,
+      })
+
+      void store.save()
+      await accept(1)
+      expect(store.getState()).toMatchObject({
+        progress: "saved",
+        failure: OFFLINE,
+        failed: "publish",
+        isBlocked: false,
+        entry: { status: "draft" },
+      })
+      expect(publishes).toHaveLength(1)
+    })
+  })
 })
 
 describe("DraftStore with blocks", () => {

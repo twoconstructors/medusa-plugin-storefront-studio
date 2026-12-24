@@ -415,6 +415,84 @@ test("a publish whose answer is lost is looked up, not repeated", async ({
   expect(sent.filter((path) => path.endsWith("/publish"))).toHaveLength(2)
 })
 
+test("text typed after a lost publish is not called saved, and can be copied", async ({
+  page,
+  post,
+  get,
+}) => {
+  const { entry } = await post(ENTRIES, {
+    type: "page",
+    title: "About",
+    slug: "about",
+  })
+  await openAdmin(page, `${PATH}/${entry.id}`)
+  await expect(field(page, "Title")).toHaveValue("About")
+  await loseNextAnswer(page)
+  let isDown = true
+  await page.route(`**${ENTRIES}/${entry.id}`, (route) =>
+    isDown && route.request().method() === "GET"
+      ? route.abort()
+      : route.fallback()
+  )
+  await publish(page).click()
+  await expect(alert(page)).toContainText("The page may be published already")
+
+  await field(page, "Title").fill("About us")
+
+  await expect(progress(page)).toHaveText("Not saved")
+  await expect(alert(page)).toContainText("The page may be published already")
+  await expect(alert(page)).toContainText("Your changes are not saved.")
+  await expect(publish(page)).toHaveAccessibleDescription(
+    "Your last changes are not saved."
+  )
+  await button(page, "Show unsaved changes").click()
+  await expect(drawer(page, "Unsaved changes")).toContainText("About us")
+  await page.keyboard.press("Escape")
+
+  isDown = false
+  await button(page, "Try again").click()
+  await expect(progress(page)).toHaveText("Saved")
+  await expect(alert(page)).toBeHidden()
+  // It is live, but without what was typed since.
+  await expect(editor(page)).toContainText("Unpublished changes")
+  expect((await get(`${ENTRIES}/${entry.id}`)).entry).toMatchObject({
+    status: "changed",
+    draft: { title: "About us" },
+    live: { title: "About" },
+  })
+})
+
+test("closing during a publish that fails shows why", async ({
+  page,
+  post,
+}) => {
+  const { entry } = await post(ENTRIES, {
+    type: "page",
+    title: "About",
+    slug: "about",
+  })
+  await openAdmin(page, `${PATH}/${entry.id}`)
+  await expect(field(page, "Title")).toHaveValue("About")
+  let fail = () => {}
+  const isClosing = new Promise<void>((resolve) => (fail = resolve))
+  await page.route(`**${ENTRIES}/${entry.id}/publish`, async (route) => {
+    await isClosing
+    await route.fulfill({ status: 500, json: {} })
+  })
+
+  await publish(page).click()
+  await expect(progress(page)).toHaveText("Publishing…")
+  await close(page)
+  fail()
+
+  await expect(alert(page)).toContainText("The page was not published.")
+  await expect(button(page, "Try again")).toBeVisible()
+  await expect(progress(page)).toHaveText("Saved")
+  // Now it is known, so it can be closed.
+  await close(page)
+  await expect(editor(page)).toBeHidden()
+})
+
 test("closing waits for a publish, and stays when it is refused", async ({
   page,
   post,

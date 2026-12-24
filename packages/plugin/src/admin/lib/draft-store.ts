@@ -115,6 +115,8 @@ export type DraftState<Entry> = {
    * lost, so that the entry can be live or not.
    */
   failed: "save" | "publish" | "maybe_publish"
+  /** Whether there is a change that the failure keeps from being saved. */
+  isBlocked: boolean
 }
 
 /**
@@ -141,6 +143,10 @@ export class DraftStore<Entry extends StoredEntry> {
   >()
   private failure: DraftState<Entry>["failure"]
   private failed: DraftState<Entry>["failed"] = "save"
+  /** Whether the last attempt left changes behind. It is until one does not. */
+  private isBlocked = false
+  /** That a publish did not happen, to be told once the changes are saved. */
+  private untold: DraftState<Entry>["failure"]
   /** What was sent since the last answer. Any one of them can be stored. */
   private unanswered: EditedContent[] = []
   /** Whether the answer to a publish was lost. The entry can be live. */
@@ -232,7 +238,7 @@ export class DraftStore<Entry extends StoredEntry> {
       } else if (!this.running) {
         // What could not be saved was undone.
         this.clearTimers()
-        this.failure = undefined
+        this.succeed()
       }
     }
     this.update()
@@ -298,6 +304,8 @@ export class DraftStore<Entry extends StoredEntry> {
     this.unanswered = []
     this.isPublishLost = false
     this.mustRead = false
+    this.isBlocked = false
+    this.untold = undefined
     this.warnings = []
     this.unpublished = undefined
     this.isJustPublished = false
@@ -312,6 +320,7 @@ export class DraftStore<Entry extends StoredEntry> {
   publish(): Promise<void> {
     this.publishing ??= this.publishAll().finally(() => {
       this.publishing = undefined
+      this.takeStock()
       if (this.failure === undefined && this.hasMoreToSend()) {
         // It was changed during the publish.
         void this.run()
@@ -331,6 +340,8 @@ export class DraftStore<Entry extends StoredEntry> {
         return
       }
     }
+    // What comes of this one counts.
+    this.untold = undefined
     let isDone = false
     while (
       !isDone &&
@@ -417,12 +428,26 @@ export class DraftStore<Entry extends StoredEntry> {
     if (!this.running && !this.isStopped() && this.hasMoreToSend()) {
       this.running = this.sendAll().finally(() => {
         this.running = undefined
+        this.takeStock()
         this.waitForConnection()
         this.update()
       })
     }
     this.update()
     await this.running
+  }
+
+  /** After an attempt to save or to publish. */
+  private takeStock(): void {
+    this.isBlocked =
+      this.failure !== undefined && this.changedPaths().length > 0
+  }
+
+  /** All is saved. That an earlier publish did not happen is told only now. */
+  private succeed(): void {
+    this.failure = this.untold
+    this.failed = this.untold ? "publish" : "save"
+    this.untold = undefined
   }
 
   private waitForConnection(): void {
@@ -439,11 +464,15 @@ export class DraftStore<Entry extends StoredEntry> {
 
   /**
    * Saves also what is typed meanwhile, and tells whether all of it is saved. A
-   * publish that is running is done then too.
+   * publish that is running is done then too. Why it failed stays in the state,
+   * where another save would replace it.
    */
   async finish(): Promise<boolean> {
     if (this.publishing) {
       await this.publishing
+      if (this.failure !== undefined) {
+        return !this.hasUnsaved()
+      }
     }
     return await this.saveAll()
   }
@@ -465,13 +494,21 @@ export class DraftStore<Entry extends StoredEntry> {
       this.timer === undefined &&
       this.hasMoreToSend()
     )
+    if (this.failure === undefined && !this.hasMoreToSend()) {
+      this.succeed()
+    }
   }
 
   private async sendOnce(): Promise<void> {
     if (this.mustRead && this.entry) {
       await this.readAgain(this.entry)
-      if (this.failure !== undefined || !this.hasMoreToSend()) {
+      const isNotLive = this.failure !== undefined && this.failed === "publish"
+      if ((this.failure !== undefined && !isNotLive) || !this.hasMoreToSend()) {
         return
+      }
+      if (isNotLive) {
+        // There is a connection, so the changes do not have to wait.
+        this.untold = this.failure
       }
       // What was found out is known before the save is answered.
       this.update()
@@ -642,12 +679,18 @@ export class DraftStore<Entry extends StoredEntry> {
         .map(([path, { error }]) => [path, error])
     )
     const isChanged = this.changedPaths().length > 0
+    const isUnderWay = this.running !== undefined || this.timer !== undefined
+    const isBlocked =
+      this.failure !== undefined && isChanged && (this.isBlocked || !isUnderWay)
     // After a publish that failed for good, all is saved but what is typed next.
     const failed = this.isStopped() && isChanged ? "save" : this.failed
     let progress: DraftState<Entry>["progress"] = "saved"
     if (this.publishing) {
       progress = "publishing"
-    } else if (this.failure !== undefined && failed === "save") {
+    } else if (
+      this.failure !== undefined &&
+      (failed === "save" || isBlocked)
+    ) {
       progress = "failed"
     } else if (
       this.timer !== undefined ||
@@ -670,6 +713,7 @@ export class DraftStore<Entry extends StoredEntry> {
       progress,
       failure: this.failure,
       failed,
+      isBlocked,
     }
   }
 

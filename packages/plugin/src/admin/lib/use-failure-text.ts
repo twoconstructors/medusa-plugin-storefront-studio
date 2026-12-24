@@ -11,13 +11,21 @@ export const useFailureText = () => {
   const codeText = useCodeText()
   return (
     failure: NonNullable<DraftState<never>["failure"]>,
-    failed: DraftState<never>["failed"] = "save"
+    {
+      failed,
+      isBlocked,
+    }: Pick<DraftState<never>, "failed" | "isBlocked"> = {
+      failed: "save",
+      isBlocked: true,
+    }
   ): string => {
     if (failure.reason === "refused") {
       return codeText(failure.error) || t("storefrontStudio.errors.unknown")
     }
+    // The one of a publish says that the changes are saved.
+    const isOfSave = failed === "save" || (failed === "publish" && isBlocked)
     const key =
-      failure.reason === "no_answer" && failed !== "save"
+      failure.reason === "no_answer" && !isOfSave
         ? `no_answer_${failed}`
         : failure.reason
     return t(`storefrontStudio.editor.failure.${key}`)
