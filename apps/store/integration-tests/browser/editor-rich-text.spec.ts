@@ -226,13 +226,20 @@ test("text from a web page is saved without what a page cannot have", async ({
     <p style="color: red; text-align: center">
       A <b>bold</b> and <span style="color: blue">blue</span> text,
       <u>underlined</u>, with a <a href="https://example.com/a" target="_top"
+      class="theirs" rel="opener" title="Theirs"
       onclick="alert(1)">good</a> and a <a href="javascript:alert(1)">bad</a>
       link<img alt="A cat" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">.
     </p>
     <table><tbody>
       <tr><td>Monday</td><td>9 to 5</td></tr>
       <tr><td>Sunday</td><td>Closed</td></tr>
+      <tr><td><p>Easter</p></td><td><p>10 to 2,</p><p><b>no</b> café</p></td></tr>
+      <tr><td><div>May 1</div></td><td><div>Closed<br>all day</div></td></tr>
     </tbody></table>
+    <table><tbody><tr><td>
+      <h3>Layout</h3>
+      <table><tbody><tr><th>Phone</th><td>123</td></tr></tbody></table>
+    </td></tr></tbody></table>
     <ol start="4"><li>Fourth</li></ol>
     <hr>
     <h1>The end</h1>
@@ -259,9 +266,21 @@ test("text from a web page is saved without what a page cannot have", async ({
   expect(content.slice(2)).toEqual([
     paragraph(text("Monday 9 to 5")),
     paragraph(text("Sunday Closed")),
+    paragraph(text("Easter 10 to 2, "), text("no", bold), text(" café")),
+    paragraph(text("May 1 Closed all day")),
+    // A table around another one is there for the layout, and has no rows.
+    heading(3, text("Layout")),
+    paragraph(text("Phone 123")),
     list("orderedList", [paragraph(text("Fourth"))]),
     paragraph(text("The end")),
   ])
+  // Of the link, only the address comes from the page.
+  const pasted = box(page).getByRole("link", { name: "good" })
+  await expect(pasted).toHaveAttribute("href", "https://example.com/a")
+  await expect(pasted).toHaveAttribute("rel", "noopener noreferrer nofollow")
+  await expect(pasted).toHaveAttribute("target", "_blank")
+  await expect(pasted).not.toHaveAttribute("class")
+  await expect(pasted).not.toHaveAttribute("title")
   // The number of the list is not saved, so it is not shown either.
   await expect(box(page).locator("ol")).not.toHaveAttribute("start")
   await expect(box(page).locator("img, table, hr, u, [style]")).toHaveCount(0)

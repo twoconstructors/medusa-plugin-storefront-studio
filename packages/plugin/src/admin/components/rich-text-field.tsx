@@ -20,9 +20,9 @@ import { useTranslation } from "react-i18next"
 import { parseLink } from "../../definitions/links"
 import {
   richTextExtensions,
-  separateCells,
   toDocument,
   toValue,
+  withoutTables,
 } from "../lib/rich-text"
 import { FormField } from "./form-field"
 
@@ -59,7 +59,7 @@ export const RichTextField = ({
         ...(isInvalid && { "aria-invalid": "true" }),
         ...(describedBy && { "aria-describedby": describedBy }),
       },
-      transformPastedHTML: separateCells,
+      transformPastedHTML: withoutTables,
       handleKeyDown: (_view, { key, altKey }) => {
         // In a list, Shift+Tab moves the item, so it does not lead back there.
         if (key !== "F10" || !altKey) {
