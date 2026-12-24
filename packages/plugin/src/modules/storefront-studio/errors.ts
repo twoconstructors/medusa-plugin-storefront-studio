@@ -5,6 +5,7 @@ import type { PlacementSummary } from "./placements"
 /** A placement needs the entry live, or in a channel that it would leave. */
 export const ENTRY_IN_USE = "entry_in_use"
 export const INVALID_CONTENT = "invalid_content"
+export const INVALID_PREVIEW_TOKEN = "invalid_preview_token"
 export const REVISION_CONFLICT = "revision_conflict"
 /** An address leads to several entries until one channel is named. */
 export const SALES_CHANNEL_REQUIRED = "sales_channel_required"

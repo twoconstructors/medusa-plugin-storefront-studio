@@ -42,6 +42,7 @@ import {
   type EntryStatus,
   type EntryWith,
   type ListedDraft,
+  type PreviewVersion,
   type Version,
   type VersionRow,
   type VersionSummary,
@@ -74,7 +75,7 @@ import {
   type PreviousLive,
 } from "./live"
 import * as models from "./models"
-import { parseOptions, type PluginOptions } from "./options"
+import { parseOptions, type PluginOptions, type Storefront } from "./options"
 import {
   checkPlacements,
   describeSlot,
@@ -210,6 +211,11 @@ export default class StorefrontStudioService extends MedusaService({
   /** The code of the language that originals are in, if the store named it. */
   async getDefaultLocale(): Promise<string | null> {
     return this.options_.defaultLocale
+  }
+
+  /** The storefronts that can show a preview, in the order of the option. */
+  async getStorefronts(): Promise<Storefront[]> {
+    return this.options_.storefronts
   }
 
   /** Creates an entry that is not live. Its content must have been checked. */
@@ -1015,6 +1021,68 @@ export default class StorefrontStudioService extends MedusaService({
       )
     }
     return toVersion(version)
+  }
+
+  /**
+   * The draft, or the published version with this number, for someone who may see
+   * it before it is live. `undefined` when it is gone, or in none of the channels.
+   */
+  @InjectManager()
+  async findPreview(
+    id: string,
+    number: number | null,
+    channelIds: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<PreviewVersion | undefined> {
+    return await this.findPreview_(
+      id,
+      number,
+      channelIds,
+      inOneSnapshot(sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async findPreview_(
+    id: string,
+    number: number | null,
+    channelIds: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<PreviewVersion | undefined> {
+    const entry = await findEntry(this, id, sharedContext)
+    if (!entry) {
+      return undefined
+    }
+    const [version] = await this.listStorefrontStudioEntryVersions(
+      {
+        entry_id: id,
+        ...(number === null
+          ? { status: "draft" }
+          : { status: "published", number }),
+      },
+      {},
+      sharedContext
+    )
+    if (!version) {
+      return undefined
+    }
+    const content = toDraft(version)
+    const { sales_channel_ids } = content
+    if (
+      sales_channel_ids !== null &&
+      !sales_channel_ids.some((channelId) => channelIds.includes(channelId))
+    ) {
+      return undefined
+    }
+    const publishedAt =
+      number === null ? entry.published_at : version.created_at
+    return {
+      id,
+      type: entry.type,
+      published_at: publishedAt && new Date(publishedAt).toISOString(),
+      is_homepage: (await findHomepageId(channelIds, sharedContext)) === id,
+      content,
+    }
   }
 
   /**

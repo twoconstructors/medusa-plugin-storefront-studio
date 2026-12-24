@@ -33,6 +33,12 @@ export type AdminListVersions = z.infer<typeof AdminListVersions>
 export const AdminChangeRevision = z.object({ revision: z.number().int() })
 export type AdminChangeRevision = z.infer<typeof AdminChangeRevision>
 
+export const AdminCreatePreviewToken = z.object({
+  /** The number of a published version. Without it, the token is for the draft. */
+  version: z.number().int().positive().nullish(),
+})
+export type AdminCreatePreviewToken = z.infer<typeof AdminCreatePreviewToken>
+
 /*
  * The content is checked by the workflow, which reports every problem with its
  * path. Medusa makes a plain object schema strict, so an unknown key would get

@@ -1,6 +1,6 @@
 # 0009. Live preview
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-25
 - Supersedes: none
 
@@ -18,16 +18,17 @@ storefronts: [
 ]
 ```
 
-`url` is where the storefront's pages begin and can have a path, such as a country code, but no query, hash or login. `sales_channel_ids` is left out for a storefront that shows all channels, and `preview_path` is `/preview` unless given. A malformed option stops the start with a message that names it. Without the option there is no preview, and everything else works. `GET /admin/content/storefronts` returns `{ storefronts }` with these four keys, where `sales_channel_ids` is `null` for all.
+`url` is where the storefront's pages begin and can have a path, such as a country code, but no query, hash or login. A slash at its end is dropped. `sales_channel_ids` is left out for a storefront that shows all channels, and `preview_path` is `/preview` unless given. A malformed option stops the start with a message that names it, and so does an unknown key of a storefront, because a misspelt `sales_channel_ids` would mean all channels. Amended 2026-12-25 (D6.1). Without the option there is no preview, and everything else works. `GET /admin/content/storefronts` returns `{ storefronts }` with these four keys, where `sales_channel_ids` is `null` for all.
 
 **A token opens one version of one entry.** `POST /admin/content/entries/:id/preview-token` returns `{ token, expires_at }`, for the draft, or for the published version that `version` in the body names. The token is signed and not stored. Its key is derived from Medusa's `jwtSecret` for this purpose only, so it is no login, and a login is no preview token. It is valid for 15 minutes. Clients treat it as opaque.
 
 **`GET /store/content/preview/:id`** takes the token in the header `x-storefront-studio-preview-token`, beside the publishable key, and `locale` and `sales_channel_id` like the other store routes. It returns `{ entry }` in the form of a live entry with its blocks ([0005](0005-the-content-api.md)), made from the version's content:
 
-- `slug` can be `""` and `published_at` can be `null`, and a value that a publish would refuse is allowed or in its empty form.
-- Translations come from the version, field by field, with the original for what is missing. A language that is switched off for the entry is shown, because its editor needs to see it.
+- `slug` can be `""` and `published_at` can be `null`, and a value that a publish would refuse is allowed or in its empty form. `published_at` is when the live version was published, and for a token that names a version, when that one was. A block of a type that is gone is left out. Amended 2026-12-25 (D6.1).
+- Translations come from the version, field by field, with the original for what is missing. A language that is switched off for the entry is shown, because its editor needs to see it, but is not in `alternates`, as on the live page. Amended 2026-12-25 (D6.1).
+- The channels are the version's own, so a draft can leave the key's channels while the live page is still in them. Amended 2026-12-25 (D6.1).
 - A missing, malformed or expired token, and one for another entry, give one answer: `401` with the code `invalid_preview_token`. An entry that is gone or in none of the request's channels gives the usual `404`.
-- Every answer, also an error, has `Cache-Control: no-store`.
+- Every answer, also an error, has `Cache-Control: no-store`. The only ones without it are those that Medusa gives before any route of a plugin, such as the `400` for a missing publishable key, which have nothing of an entry. Amended 2026-12-25 (D6.1).
 
 **The storefront's preview page** is at `url` and `preview_path`, with `type`, `id` and `token` in the query, and `locale` for a language other than the original. The token is in the address because browsers block another site's cookies in a frame. The page fetches on its server, sends `Referrer-Policy: no-referrer`, is neither cached nor indexed, and names the admin's address in `frame-ancestors`, so that no other site can show it. With a refused token it still connects to the editor, or a new token could not bring it back.
 

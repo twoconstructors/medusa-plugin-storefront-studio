@@ -1,14 +1,24 @@
 import { parseOptions } from "../options"
 
 const latvian = { code: "lv-LV", name: "Latvian (Latvia)" }
+const shop = { name: "Shop", url: "https://shop.example" }
+
+/** The option with one storefront that has these keys as well. */
+const withStorefront = (keys: object) => ({
+  storefronts: [{ ...shop, ...keys }],
+})
 
 describe("parseOptions", () => {
   it("needs none", () => {
-    const none = { defaultLocale: null, extraLocales: [] }
+    const none = { defaultLocale: null, extraLocales: [], storefronts: [] }
     expect(parseOptions()).toEqual(none)
-    expect(parseOptions({ defaultLocale: null, extraLocales: null })).toEqual(
-      none
-    )
+    expect(
+      parseOptions({
+        defaultLocale: null,
+        extraLocales: null,
+        storefronts: null,
+      })
+    ).toEqual(none)
   })
 
   it("returns codes in Medusa's form, without the keys that Medusa adds", () => {
@@ -18,7 +28,40 @@ describe("parseOptions", () => {
         extraLocales: [{ code: "LV-lv", name: " Latvian (Latvia) " }],
         database: {},
       })
-    ).toEqual({ defaultLocale: "en-US", extraLocales: [latvian] })
+    ).toMatchObject({ defaultLocale: "en-US", extraLocales: [latvian] })
+  })
+
+  it("fills in what a storefront leaves out", () => {
+    const { storefronts } = parseOptions({
+      storefronts: [
+        shop,
+        {
+          name: " Baltic Linen ",
+          url: "https://balticlinen.example/lv",
+          sales_channel_ids: ["sc_1", "sc_2", "sc_1"],
+          preview_path: "/api/preview",
+        },
+      ],
+    })
+    expect(storefronts).toEqual([
+      { ...shop, sales_channel_ids: null, preview_path: "/preview" },
+      {
+        name: "Baltic Linen",
+        url: "https://balticlinen.example/lv",
+        sales_channel_ids: ["sc_1", "sc_2"],
+        preview_path: "/api/preview",
+      },
+    ])
+  })
+
+  it.each([
+    ["https://shop.example/", "https://shop.example"],
+    ["https://shop.example/lv/", "https://shop.example/lv"],
+    ["HTTPS://Shop.Example/LV", "https://shop.example/LV"],
+    ["http://localhost:8000", "http://localhost:8000"],
+  ])("takes %s as %s, to add an address to", (url, expected) => {
+    const { storefronts } = parseOptions(withStorefront({ url }))
+    expect(storefronts[0].url).toBe(expected)
   })
 
   it.each([
@@ -35,7 +78,58 @@ describe("parseOptions", () => {
       "extraLocales[1].code",
       { extraLocales: [latvian, { code: "lv-lv", name: "Again" }] },
     ],
-  ])("names %s when it is malformed: %j", (name, options) => {
+    ["storefronts", { storefronts: shop }],
+    ["storefronts", { storefronts: "https://shop.example" }],
+    ["storefronts[0]", { storefronts: ["https://shop.example"] }],
+    ["storefronts[1].name", { storefronts: [shop, { url: shop.url }] }],
+    ["storefronts[0].name", withStorefront({ name: " " })],
+    ["storefronts[0].name", withStorefront({ name: 5 })],
+    ["storefronts[0].url", { storefronts: [{ name: "Shop" }] }],
+    ...[
+      5,
+      "",
+      "shop.example",
+      "/lv",
+      "ftp://shop.example",
+      "javascript:alert(1)",
+      "https:shop.example",
+      "https://",
+      "https://shop.example?",
+      "https://shop.example/lv?a=b",
+      "https://shop.example/#top",
+      "https://anna@shop.example",
+      "https://:secret@shop.example",
+    ].map((url): [string, object] => [
+      "storefronts[0].url",
+      withStorefront({ url }),
+    ]),
+    ...["sc_1", [], [""], [5], {}].map((ids): [string, object] => [
+      "storefronts[0].sales_channel_ids",
+      withStorefront({ sales_channel_ids: ids }),
+    ]),
+    ...[
+      5,
+      "",
+      "/",
+      "preview",
+      "//other.example",
+      "/\\other.example",
+      "https://other.example/preview",
+      "/preview?a=b",
+      "/preview#top",
+      "/../preview",
+      "/a/./preview",
+      "/pre view",
+    ].map((preview_path): [string, object] => [
+      "storefronts[0].preview_path",
+      withStorefront({ preview_path }),
+    ]),
+    // Otherwise the storefront would be shown for all channels.
+    [
+      "storefronts[0].sales_channel_id",
+      withStorefront({ sales_channel_id: "sc_1" }),
+    ],
+  ] as [string, Record<string, unknown>][])("names %s when it is malformed: %j", (name, options) => {
     expect(() => parseOptions(options)).toThrow(`The option "${name}" of`)
   })
 })

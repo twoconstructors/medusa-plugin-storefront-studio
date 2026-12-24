@@ -30,6 +30,30 @@ options: {
 - **`defaultLocale`** is the language that you write the original texts in. The Store API names the original with it in `alternates`, for your language switcher and `hreflang` tags.
 - **`extraLocales`** adds languages that Medusa's own list does not have, such as Latvian and Estonian. The plugin adds them when the server starts, and you then choose them like any other. A language that is in the list already keeps its name, and taking one out of the option does not remove it from Medusa.
 
+### Storefronts
+
+A storefront can show a draft before it is published, with [a short-lived token](#preview-a-draft). Name each one that does. Without this option there is no preview, and everything else works:
+
+```ts
+options: {
+  storefronts: [
+    {
+      name: "Baltic Linen",
+      url: "https://balticlinen.example/lv",
+      sales_channel_ids: ["sc_01…"],
+      preview_path: "/preview",
+    },
+  ],
+}
+```
+
+- **`name`** is what editors choose it by.
+- **`url`** is where the storefront's pages begin. It starts with `https://` or `http://` and can have a path, such as a country code, but no query, hash or login. A slash at its end is dropped.
+- **`sales_channel_ids`** are the channels that the storefront shows, the same as those of its publishable key. Leave it out when it shows all of them.
+- **`preview_path`** is where its preview page is, below `url`. It is `/preview` when you leave it out.
+
+A malformed or misspelt key stops the server with a message that names it.
+
 ## The Storefront section
 
 Medusa's menu gets one item, **Storefront**. It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, sales channels and last edit. The channels are left out in a store that has only one. Titles, addresses and channels are those of the draft.
@@ -66,7 +90,7 @@ The editor changes a page's draft, in the original language. Visitors see nothin
 
 ## Read content in a storefront
 
-These routes need the publishable API key, in the header `x-publishable-api-key`, as Medusa's other store routes do. They return published content only. A change to a draft is not visible until it is published.
+These routes need the publishable API key, in the header `x-publishable-api-key`, as Medusa's other store routes do. They return published content only. A change to a draft is not visible until it is published. The one exception is [the preview](#preview-a-draft), which needs a token as well.
 
 ### Sales channels
 
@@ -181,6 +205,27 @@ The published entries of a type, for sitemaps and static builds. They have the f
 
 The list includes pages that are hidden from search engines. Leave those with `fields.hide_from_search` out of a sitemap. Without a `locale`, it has every page, with its address in each language in `alternates`, so a sitemap needs no requests for the other languages. With a `locale`, it has the pages that are on in that language.
 
+### Preview a draft
+
+`GET /store/content/preview/:id` returns a draft, or an earlier version, as `{ "entry": … }` in the form of a published entry with its blocks, so that your storefront can render it with the same code. `:id` is the entry's id. It takes a token in the header `x-storefront-studio-preview-token`, beside the publishable key, and `locale` and `sales_channel_id` like the other routes.
+
+The token comes from `POST /admin/content/entries/:id/preview-token`, for a signed-in admin user:
+
+```json
+{ "token": "…", "expires_at": "2026-12-25T10:15:00.000Z" }
+```
+
+It opens the draft of this one entry, as it was last saved, for 15 minutes. With `{ "version": 3 }` in the request's body, it opens that published version instead. Do not read anything from the token itself: its form can change. It is no login, and cannot be taken back before it expires, except by changing Medusa's `jwtSecret`, which also ends every admin's login. Fetch the preview on your server, and keep the token out of your logs.
+
+What differs from a published entry:
+
+- **What a publish would refuse is there,** or is empty: `title`, `slug` and any required field can be `""`, and a link or rich text `null`. A value that is broken is in its empty form.
+- **`published_at`** is when the page that is live was published, or `null` when none is. For an earlier version, it is when that one was published.
+- **Texts** are those of the draft, and what is not translated is in the original. A language that is switched off for the page is shown, so that its editor can see it. As on the live page, it is not in `alternates`.
+- **The sales channels** are those of the draft too: a page that is in none of the request's channels gives the usual `404`, and so does one that was deleted.
+- **A token that is missing, changed, expired or for another entry** gives a `401` with `code: "invalid_preview_token"`. Get a new one and try again.
+- **Nothing may be kept:** every answer to a request with a valid publishable key has `Cache-Control: no-store`, also an error.
+
 ## Manage content
 
 These routes are for a signed-in admin user, and are the same for every content type.
@@ -198,6 +243,8 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/entries/:id/versions` | Lists the published versions, with `offset` and `limit` |
 | `GET /admin/content/entries/:id/versions/:number` | Returns one version with its content |
 | `POST /admin/content/entries/:id/versions/:number/restore` | Copies a version into the draft |
+| `POST /admin/content/entries/:id/preview-token` | Returns a token [to preview the draft](#preview-a-draft) or one version |
+| `GET /admin/content/storefronts` | Returns `{ storefronts }`, [the option](#storefronts) with all four keys: `sales_channel_ids` is `null` for all channels |
 | `GET /admin/content/placements` | Lists the homepages, the default first, with `offset` and `limit` |
 | `POST /admin/content/placements` | Sets or replaces a homepage, at once |
 | `DELETE /admin/content/placements/:id` | Removes a channel's own homepage, so that the default takes over |

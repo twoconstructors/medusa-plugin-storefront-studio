@@ -20,6 +20,12 @@ module.exports = defineConfig({
         defaultLocale: "en-US",
         // Not in Medusa's list of languages, and its admin cannot add one.
         extraLocales: [{ code: "lv-LV", name: "Latvian (Latvia)" }],
+        storefronts: [
+          {
+            name: "Test storefront",
+            url: process.env.STOREFRONT_URL || "http://localhost:8000",
+          },
+        ],
       },
     },
   ],

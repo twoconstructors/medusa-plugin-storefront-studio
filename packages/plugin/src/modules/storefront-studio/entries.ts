@@ -84,6 +84,18 @@ export type VersionSummary = {
 
 export type Version = VersionSummary & DraftDetails
 
+/** A draft or a published version, for its preview. */
+export type PreviewVersion = {
+  /** The entry's. */
+  id: string
+  type: string
+  /** When this version was published. For a draft, when the live one was. */
+  published_at: string | null
+  /** Of the channel that the answer is for, or the default one for several. */
+  is_homepage: boolean
+  content: DraftContent
+}
+
 export type EntryRow = InferTypeOf<typeof StorefrontStudioEntry>
 export type VersionRow = InferTypeOf<typeof StorefrontStudioEntryVersion>
 
