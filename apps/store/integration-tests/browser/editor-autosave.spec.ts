@@ -385,7 +385,7 @@ test("when a save fails, closing and leaving the tab ask first", async ({
 
   await expect(progress(page)).toHaveText("Not saved")
   await expect(editor(page).getByRole("alert")).toContainText(
-    "Your changes are not saved. Check your connection and try again."
+    "Your changes are not saved. There is no connection to the server"
   )
   const asked = page.waitForEvent("dialog")
   await page.close({ runBeforeUnload: true })
@@ -400,8 +400,10 @@ test("when a save fails, closing and leaving the tab ask first", async ({
   await prompt(page).getByRole("button", { name: "Keep editing" }).click()
   await expect(field(page, "Title")).toHaveValue("About us")
 
-  await context.setOffline(false)
+  // It can be tried at once too, which fails again here.
   await editor(page).getByRole("button", { name: "Try again" }).click()
+  await expect(progress(page)).toHaveText("Not saved")
+  await context.setOffline(false)
   await expect(progress(page)).toHaveText("Saved")
   await expect(editor(page).getByRole("alert")).toBeHidden()
 
@@ -444,29 +446,6 @@ test("leaving the tab right after typing saves while the browser asks", async ({
   await question.dismiss()
   await expect(progress(page)).toHaveText("Saved")
   expect(sent).toHaveLength(1)
-})
-
-test("what someone else saved is not overwritten", async ({
-  page,
-  post,
-  get,
-}) => {
-  const { entry } = await post(ENTRIES, { type: "page", title: "About" })
-  await openAdmin(page, `${PATH}/${entry.id}`)
-  await expect(field(page, "Title")).toHaveValue("About")
-  await post(`${ENTRIES}/${entry.id}`, { revision: 1, title: "Theirs" })
-
-  await field(page, "Title").fill("Mine")
-
-  await expect(editor(page).getByRole("alert")).toContainText(
-    "Someone else saved this page after you opened it."
-  )
-  await expect(
-    editor(page).getByRole("button", { name: "Try again" })
-  ).toBeHidden()
-  await expect(field(page, "Title")).toHaveValue("Mine")
-  const { draft } = (await get(`${ENTRIES}/${entry.id}`)).entry
-  expect(draft.title).toBe("Theirs")
 })
 
 test("nothing is saved when nothing was changed", async ({ page, post }) => {

@@ -17,27 +17,27 @@ import {
   type ReactNode,
 } from "react"
 import { useTranslation } from "react-i18next"
-import { useLocation, useNavigate } from "react-router-dom"
+import { useHref, useLocation, useNavigate } from "react-router-dom"
 import type { ContentError } from "../../definitions"
 import { suggestSlug } from "../../definitions/slug"
 import { DraftStore, type DraftState } from "../lib/draft-store"
 import {
+  readEntry,
   sendDraft,
   useOpenedEntry,
   useRefreshLists,
   type Entry,
+  type LoadedEntry,
   type OpenedEntry,
 } from "../lib/entries"
 import { PAGES_PATH } from "../lib/sections"
-import {
-  isRefusal,
-  useContentErrorText,
-  useErrorText,
-} from "../lib/use-error-text"
+import { isRefusal, useErrorText } from "../lib/use-error-text"
+import { useFailureText } from "../lib/use-failure-text"
 import { useLeaveGuard } from "../lib/use-leave-guard"
 import { usePageTitle } from "../lib/use-page-title"
 import { AskPrompt } from "./ask-prompt"
 import { BlockList } from "./block-list"
+import { ChangesDrawer } from "./changes-drawer"
 import { ChannelsField } from "./channels-field"
 import { DefinitionFields } from "./definition-fields"
 import { FormField } from "./form-field"
@@ -131,12 +131,35 @@ const Editor = ({
         entry: openedEntry,
         empty,
         send: sendDraft(TYPE),
+        read: readEntry,
       })
   )
+  useEffect(() => {
+    const close = store.open()
+    const retry = () => store.retry()
+    window.addEventListener("online", retry)
+    return () => {
+      window.removeEventListener("online", retry)
+      close()
+    }
+  }, [store])
   const state = useSyncExternalStore(store.subscribe, store.getState)
-  const { entry, content, refused } = state
+  const { entry, content, refused, failure } = state
+
+  const [isShowingChanges, setShowingChanges] = useState(false)
+  useEffect(() => {
+    if (failure?.reason === "conflict") {
+      setShowingChanges(true)
+    }
+  }, [failure])
 
   const guard = useLeaveGuard(store, entry && `${PAGES_PATH}/${entry.id}`)
+  useEffect(() => {
+    // The connection came back while it was asking.
+    if (guard.isAsking && !store.isUnsaved()) {
+      guard.leave()
+    }
+  }, [guard.isAsking, state])
   const createdId = openedEntry ? undefined : entry?.id
   useEffect(() => {
     // Not on the way out, which this would call off.
@@ -165,10 +188,15 @@ const Editor = ({
       return next
     })
 
-  const isPublished = wasPublished || entry?.live != null
-  // The draft does not say whether its address was changed by hand, so one that
-  // still is what the title gives counts as not changed.
-  const followsTitle = useRef(content.slug === suggestSlug(content.title))
+  const [everPublished, setEverPublished] = useState(wasPublished)
+  const isPublished = everPublished || entry?.live != null
+  const followsTitle = useRef(hasSuggestedSlug(content))
+  const loadNewer = (newer: LoadedEntry) => {
+    store.replace(newer.entry)
+    setEverPublished(newer.wasPublished)
+    followsTitle.current = hasSuggestedSlug(newer.entry.draft)
+    setShowingChanges(false)
+  }
   const changeTitle = (title: string) =>
     store.change({
       title,
@@ -217,10 +245,12 @@ const Editor = ({
           </Tabs.Trigger>
         </Tabs.List>
         <div className="sfs-editor-body">
-          {state.progress === "failed" && (
+          {failure && (
             <SaveFailure
-              failure={state.failure}
+              failure={failure}
               onRetry={() => void store.save()}
+              onCreateAgain={() => void store.createAgain()}
+              onShowChanges={() => setShowingChanges(true)}
             />
           )}
           <Tabs.Content value="content" className="sfs-editor-form">
@@ -274,6 +304,16 @@ const Editor = ({
           </Tabs.Content>
         </div>
       </Tabs>
+      {/* One question at a time: whoever leaves is asked about that first. */}
+      {isShowingChanges && !guard.isLeaving && (
+        <ChangesDrawer
+          state={state}
+          definition={definition}
+          blockTypes={blockTypes}
+          onLoad={loadNewer}
+          onClose={() => setShowingChanges(false)}
+        />
+      )}
       {guard.isAsking && (
         <LeavePrompt
           state={state}
@@ -284,6 +324,13 @@ const Editor = ({
     </>
   )
 }
+
+/**
+ * The draft does not say whether its address was changed by hand, so one that
+ * still is what the title gives counts as not changed.
+ */
+const hasSuggestedSlug = ({ title, slug }: { title: string; slug: string }) =>
+  slug === suggestSlug(title)
 
 const AddressField = ({
   slug,
@@ -336,55 +383,90 @@ const Progress = ({
   )
 }
 
-const useFailureText = () => {
-  const errorText = useErrorText()
-  const contentErrorText = useContentErrorText()
-  return (failure: unknown): string =>
-    isContentError(failure) ? contentErrorText(failure) : errorText(failure)
-}
-
-/** What `DraftStore` gives when the draft as a whole was refused. */
-const isContentError = (failure: unknown): failure is ContentError =>
-  !(failure instanceof Error) &&
-  typeof failure === "object" &&
-  failure !== null &&
-  "path" in failure
-
+/** Why the changes are not saved, with what can be done about it. */
 const SaveFailure = ({
   failure,
   onRetry,
+  onCreateAgain,
+  onShowChanges,
 }: {
-  failure: unknown
+  failure: NonNullable<DraftState<Entry>["failure"]>
   onRetry: () => void
+  onCreateAgain: () => void
+  onShowChanges: () => void
 }) => {
   const { t } = useTranslation()
   const failureText = useFailureText()
-  // The same draft would be refused again.
-  const canRetry = !isContentError(failure) && !isRefusal(failure)
+  const loginAddress = useHref("/login")
+  const listAddress = useHref(PAGES_PATH)
+  const { reason } = failure
+
   return (
     <Alert role="alert" variant="error">
       <div className="flex flex-col items-start gap-y-2">
         <p>
           {t("storefrontStudio.editor.failed")} {failureText(failure)}
         </p>
-        {canRetry && (
-          <Button
-            type="button"
-            size="small"
-            variant="secondary"
-            onClick={onRetry}
-          >
-            {t("storefrontStudio.list.tryAgain")}
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {reason === "signed_out" && (
+            <NewTabButton address={loginAddress}>
+              {t("storefrontStudio.editor.signIn")}
+            </NewTabButton>
+          )}
+          {(reason === "no_answer" || reason === "signed_out") && (
+            <FailureButton onClick={onRetry}>
+              {t("storefrontStudio.list.tryAgain")}
+            </FailureButton>
+          )}
+          {reason === "maybe_created" && (
+            <>
+              <NewTabButton address={listAddress}>
+                {t("storefrontStudio.editor.openList")}
+              </NewTabButton>
+              <FailureButton onClick={onCreateAgain}>
+                {t("storefrontStudio.editor.createAgain")}
+              </FailureButton>
+            </>
+          )}
+          <FailureButton onClick={onShowChanges}>
+            {t("storefrontStudio.editor.changes.show")}
+          </FailureButton>
+        </div>
       </div>
     </Alert>
   )
 }
 
+const FailureButton = ({
+  onClick,
+  children,
+}: {
+  onClick: () => void
+  children: ReactNode
+}) => (
+  <Button type="button" size="small" variant="secondary" onClick={onClick}>
+    {children}
+  </Button>
+)
+
+/** Opens beside the editor, which keeps what is not saved. */
+const NewTabButton = ({
+  address,
+  children,
+}: {
+  address: string
+  children: ReactNode
+}) => (
+  <Button asChild size="small" variant="secondary">
+    <a href={address} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  </Button>
+)
+
 /** Before changes are lost that could not be saved. */
 const LeavePrompt = ({
-  state: { progress, failure },
+  state: { failure },
   onStay,
   onLeave,
 }: {
@@ -399,8 +481,8 @@ const LeavePrompt = ({
     <AskPrompt
       title={t("storefrontStudio.editor.leave.title")}
       text={
-        progress === "failed"
-          ? `${t("storefrontStudio.editor.leave.failed")} ${failureText(failure)}`
+        failure
+          ?`${t("storefrontStudio.editor.leave.failed")} ${failureText(failure)}`
           : t("storefrontStudio.editor.leave.incomplete")
       }
       cancel={t("storefrontStudio.editor.leave.stay")}

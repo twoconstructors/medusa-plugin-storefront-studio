@@ -4,12 +4,22 @@ import { moved, withKey, type EditedBlock } from "../blocks"
 import {
   blockFieldPath,
   DraftStore,
+  FIRST_RETRY_DELAY,
+  LAST_RETRY_DELAY,
   SAVE_DELAY,
+  type SaveFailure,
   type StoredDraft,
 } from "../draft-store"
 
 type Entry = { id: string; draft: StoredDraft }
-type Answer = { entry: Entry } | { errors: ContentError[] }
+type Answer =
+  | { entry: Entry }
+  | { errors: ContentError[] }
+  | { failure: SaveFailure }
+
+/** Never sent, or sent and without an answer. */
+const OFFLINE = { reason: "no_answer", mayBeStored: false } as const
+const LOST = { reason: "no_answer", mayBeStored: true } as const
 
 const EMPTY: DraftContent = {
   title: "",
@@ -39,15 +49,20 @@ function open(draft?: Partial<DraftContent>) {
     content: DraftContent
     entry: Entry | undefined
     answer: (answer: Answer) => void
-    fail: (error: unknown) => void
   }[] = []
+  type Read = { entry: Entry } | { failure: SaveFailure }
+  const reads: ((answer: Read) => void)[] = []
   const store = new DraftStore<Entry>({
-    entry: draft && { id: "e1", draft: { ...EMPTY, ...draft, revision: 1 } },
+    entry: draft && {
+      id: "e1",
+      draft: { ...EMPTY, ...draft, revision: 1, saved_by: null },
+    },
     empty: EMPTY,
     send: (content, entry) =>
-      new Promise((answer, fail) => {
-        requests.push({ content, entry, answer, fail })
+      new Promise((answer) => {
+        requests.push({ content, entry, answer })
       }),
+    read: () => new Promise((answer) => reads.push(answer)),
   })
   /** Lets the answer arrive, and what follows from it happen. */
   const settle = () => jest.advanceTimersByTimeAsync(0)
@@ -60,16 +75,40 @@ function open(draft?: Partial<DraftContent>) {
       const { content, entry, answer } = requests[index]
       const revision = (entry?.draft.revision ?? 0) + 1
       answer({
-        entry: { id: "e1", draft: { ...content, ...change, revision } },
+        entry: {
+          id: "e1",
+          draft: { ...content, ...change, revision, saved_by: null },
+        },
       })
+      await settle()
+    },
+    /** How often the entry was read again. */
+    readCount: () => reads.length,
+    /** Answers the last read with what is stored. */
+    find: async (
+      revision: number,
+      content: Partial<DraftContent>,
+      savedBy?: string
+    ) => {
+      const saved_by = savedBy === undefined ? null : { name: savedBy }
+      reads.at(-1)!({
+        entry: {
+          id: "e1",
+          draft: { ...EMPTY, ...content, revision, saved_by },
+        },
+      })
+      await settle()
+    },
+    failToFind: async (failure: SaveFailure) => {
+      reads.at(-1)!({ failure })
       await settle()
     },
     refuse: async (index: number, ...paths: string[]) => {
       requests[index].answer({ errors: paths.map(refusedAt) })
       await settle()
     },
-    fail: async (index: number, error: unknown) => {
-      requests[index].fail(error)
+    fail: async (index: number, failure: SaveFailure) => {
+      requests[index].answer({ failure })
       await settle()
     },
   }
@@ -207,21 +246,20 @@ describe("DraftStore", () => {
     expect(requests).toHaveLength(1)
     expect(store.getState()).toMatchObject({
       progress: "failed",
-      failure: refusedAt(""),
+      failure: { reason: "refused", error: refusedAt("") },
       refused: {},
     })
   })
 
   it("keeps what could not be sent, and tries again", async () => {
     const { store, requests, pause, accept, fail } = open({ title: "A" })
-    const error = new Error("offline")
     store.change({ title: "B" })
     await pause()
-    await fail(0, error)
+    await fail(0, OFFLINE)
     expect(store.getState()).toMatchObject({
       content: { title: "B" },
       progress: "failed",
-      failure: error,
+      failure: OFFLINE,
     })
     const saved = store.save()
     expect(store.getState().progress).toBe("saving")
@@ -247,9 +285,223 @@ describe("DraftStore", () => {
     const { store, requests, fail } = open({ title: "A" })
     store.change({ title: "B" })
     const finished = store.finish()
-    await fail(0, new Error("offline"))
+    await fail(0, OFFLINE)
     expect(await finished).toBe(false)
     expect(requests).toHaveLength(1)
+  })
+})
+
+describe("DraftStore without an answer", () => {
+  it("tries again by itself, less and less often, and says so all the time", async () => {
+    const { store, requests, pause, fail, accept } = open({ title: "A" })
+    const close = store.open()
+    store.change({ title: "B" })
+    await pause()
+    let delay = FIRST_RETRY_DELAY
+    for (let index = 0; index < 6; index++) {
+      await fail(index, OFFLINE)
+      await jest.advanceTimersByTimeAsync(delay - 1)
+      expect(requests).toHaveLength(index + 1)
+      await jest.advanceTimersByTimeAsync(1)
+      expect(requests).toHaveLength(index + 2)
+      expect(store.getState().progress).toBe("failed")
+      delay = Math.min(delay * 2, LAST_RETRY_DELAY)
+    }
+
+    // What is typed meanwhile goes with it, and the connection comes back.
+    await fail(6, OFFLINE)
+    store.change({ title: "Bc" })
+    expect(store.getState().progress).toBe("failed")
+    store.retry()
+    expect(requests[7].content.title).toBe("Bc")
+    await accept(7)
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      failure: undefined,
+    })
+
+    // Not any more once the editor is closed.
+    store.change({ title: "C" })
+    await pause()
+    await fail(8, OFFLINE)
+    close()
+    await jest.advanceTimersByTimeAsync(LAST_RETRY_DELAY)
+    expect(requests).toHaveLength(9)
+  })
+
+  it("has nothing left to say when the change was undone", async () => {
+    const { store, pause, fail } = open({ title: "A" })
+    store.change({ title: "B" })
+    await pause()
+    await fail(0, OFFLINE)
+    store.change({ title: "A" })
+    expect(store.getState().progress).toBe("saved")
+    expect(store.isUnsaved()).toBe(false)
+  })
+
+  it("goes on from its own save, with what was typed since", async () => {
+    const { store, requests, pause, fail, find, accept, readCount } = open({
+      title: "A",
+      slug: "a",
+    })
+    store.change({ title: "B" })
+    await pause()
+    await fail(0, LOST)
+    store.change({ slug: "b" })
+    await pause()
+    expect(readCount()).toBe(1)
+    expect(requests).toHaveLength(1)
+
+    await find(2, { title: "B", slug: "a" }, "Anna")
+    expect(requests).toHaveLength(2)
+    expect(requests[1].entry?.draft.revision).toBe(2)
+    expect(requests[1].content).toMatchObject({ title: "B", slug: "b" })
+    await accept(1)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("reads also when the change was undone, because it can be stored", async () => {
+    const { store, requests, pause, fail, find } = open({ title: "A" })
+    store.change({ title: "B" })
+    await pause()
+    await fail(0, LOST)
+    store.change({ title: "A" })
+    expect(store.isUnsaved()).toBe(true)
+    await pause()
+    await find(2, { title: "B" })
+    expect(requests[1].content.title).toBe("A")
+  })
+
+  it("sends again what was not stored, and knows it when it arrives late", async () => {
+    const { store, requests, pause, fail, find, accept } = open({ title: "A" })
+    store.change({ title: "B" })
+    await pause()
+    await fail(0, LOST)
+    void store.save()
+    await find(1, { title: "A" })
+    expect(requests).toHaveLength(2)
+
+    await fail(1, { reason: "conflict", savedBy: "Anna" })
+    await find(2, { title: "B" }, "Anna")
+    expect(store.getState().progress).toBe("saved")
+    store.change({ title: "C" })
+    await pause()
+    expect(requests[2].entry?.draft.revision).toBe(2)
+    await accept(2)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("stops when the one who saved was someone else", async () => {
+    const { store, requests, pause, fail, find } = open({ title: "A" })
+    store.change({ title: "B" })
+    await pause()
+    await fail(0, LOST)
+    void store.save()
+    await find(2, { title: "Theirs" }, "Ben")
+    expect(store.getState().failure).toEqual({
+      reason: "conflict",
+      savedBy: "Ben",
+    })
+    expect(requests).toHaveLength(1)
+  })
+
+  it("reads again until there is an answer", async () => {
+    const { store, requests, pause, fail, failToFind, find, readCount } = open({
+      title: "A",
+    })
+    store.open()
+    store.change({ title: "B" })
+    await pause()
+    await fail(0, LOST)
+    await jest.advanceTimersByTimeAsync(FIRST_RETRY_DELAY)
+    await failToFind(OFFLINE)
+    await jest.advanceTimersByTimeAsync(2 * FIRST_RETRY_DELAY)
+    expect(readCount()).toBe(2)
+    await find(2, { title: "B" })
+    expect(requests).toHaveLength(1)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("does not create a second time until it is told to", async () => {
+    const { store, requests, pause, fail, accept } = open()
+    store.open()
+    store.change({ title: "A" })
+    await pause()
+    await fail(0, LOST)
+    expect(store.getState().failure).toEqual({ reason: "maybe_created" })
+    store.change({ title: "Ab" })
+    store.retry()
+    await jest.advanceTimersByTimeAsync(LAST_RETRY_DELAY)
+    expect(await store.finish()).toBe(false)
+    expect(requests).toHaveLength(1)
+
+    void store.createAgain()
+    expect(requests).toHaveLength(2)
+    expect(requests[1]).toMatchObject({
+      entry: undefined,
+      content: { title: "Ab" },
+    })
+    await accept(1)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("creates by itself what was never sent", async () => {
+    const { store, requests, pause, fail, accept } = open()
+    store.open()
+    store.change({ title: "A" })
+    await pause()
+    await fail(0, OFFLINE)
+    store.retry()
+    await accept(1)
+    expect(requests).toHaveLength(2)
+    expect(store.getState().progress).toBe("saved")
+  })
+})
+
+describe("DraftStore after a conflict", () => {
+  it("sends nothing more, and goes on from the newer draft", async () => {
+    const block = (id: string) => ({ ...HIDDEN.blocks[0], id })
+    const { store, requests, pause, fail, accept } = open({
+      title: "A",
+      slug: "a",
+      blocks: [block("b1"), block("b2")],
+    })
+    const [, second] = store.getState().content.blocks
+    store.change({ title: "Mine" })
+    await pause()
+    await fail(0, { reason: "conflict", savedBy: "Ben" })
+    store.change({ slug: "mine" })
+    await pause()
+    await store.save()
+    expect(await store.finish()).toBe(false)
+    expect(requests).toHaveLength(1)
+    expect(store.getState()).toMatchObject({
+      content: { title: "Mine", slug: "mine" },
+      stored: { title: "A", slug: "a" },
+      progress: "failed",
+    })
+
+    store.replace({
+      id: "e1",
+      draft: {
+        ...EMPTY,
+        title: "Theirs",
+        blocks: [block("b3"), block("b2")],
+        revision: 5,
+        saved_by: null,
+      },
+    })
+    expect(store.getState()).toMatchObject({
+      content: { title: "Theirs", slug: "" },
+      progress: "saved",
+      failure: undefined,
+    })
+    expect(store.getState().content.blocks[1].key).toBe(second.key)
+    store.change({ title: "Both" })
+    await pause()
+    expect(requests[1].entry?.draft.revision).toBe(5)
+    await accept(1)
+    expect(store.getState().progress).toBe("saved")
   })
 })
 
@@ -383,7 +635,7 @@ describe("DraftStore with blocks", () => {
     await refuse(0, "blocks.0.type")
     expect(store.getState()).toMatchObject({
       progress: "failed",
-      failure: refusedAt("blocks.0.type"),
+      failure: { reason: "refused", error: refusedAt("blocks.0.type") },
     })
   })
 })

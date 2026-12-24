@@ -105,6 +105,43 @@
         "failed": "Not saved"
       },
       "failed": "Your changes are not saved.",
+      "failure": {
+        "no_answer": "There is no connection to the server, or it has a problem. Saving is tried again by itself.",
+        "conflict": "Someone else saved this page first.",
+        "deleted": "This page was deleted in the meantime. Copy the texts that you want to keep.",
+        "signed_out": "Your login has ended. Sign in again in another tab, then come back and try again.",
+        "maybe_created": "The connection was lost while this page was being created, so it may exist already. Look for it in the list of pages. If it is there and you create it again, you have it twice."
+      },
+      "signIn": "Sign in",
+      "openList": "Open the list of pages",
+      "createAgain": "Create it again",
+      "conflict": {
+        "title": "Someone else saved first",
+        "by": "{{name}} saved this page in the meantime, so the changes below are not saved. Copy the texts that you want to keep, then load the newer version.",
+        "noName": "This page was saved in the meantime, for example by an import, so the changes below are not saved. Copy the texts that you want to keep, then load the newer version.",
+        "load": "Load newer version"
+      },
+      "changes": {
+        "show": "Show unsaved changes",
+        "title": "Unsaved changes",
+        "text": "Copy the texts that you want to keep.",
+        "none": "There are no unsaved changes.",
+        "page": "Page",
+        "block": "Block",
+        "added": "Added",
+        "removed": "Removed",
+        "order": "Order of the blocks",
+        "changed": "Changed",
+        "emptied": "Emptied",
+        "on": "Switched on",
+        "off": "Switched off",
+        "copy": "Copy",
+        "copyOne": "Copy {{name}}",
+        "copyAll": "Copy all",
+        "copied": "Copied: {{name}}",
+        "allCopied": "All texts are copied.",
+        "copyFailed": "The browser didn’t allow this. Select the text and copy it yourself."
+      },
       "tabs": {
         "content": "Content",
         "settings": "Settings"

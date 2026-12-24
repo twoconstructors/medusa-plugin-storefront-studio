@@ -28,7 +28,8 @@ export const useErrorText = () => {
 export const useContentErrorText = (): ((error: ContentError) => string) =>
   useCodeText()
 
-const useCodeText = () => {
+/** Our own text for a code, or else the server's message. */
+export const useCodeText = () => {
   const { t, i18n } = useTranslation()
   return ({ code, message }: { code?: string; message: string }): string => {
     const key = `storefrontStudio.errors.codes.${code}`

@@ -57,7 +57,9 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Typing a name to confirm:** `usePrompt` has this built in, as `verificationText`. It closes before the request is sent, so it cannot show why one was refused. Our `ConfirmDialog` is built from `Prompt` and stays open.
 - **`ActionMenu`** shows why an action is disabled in a tooltip, which needs a mouse. Our `PageActions` has the reason below the label.
 - **Requests without a connection** wait until there is one, and do not fail, unless a query or mutation has `networkMode: "always"`.
+- **`Copy`** says "Copied", in English, also when the browser refused it. Our `ChangesDrawer` calls `navigator.clipboard` itself.
 - **`DatePicker`** calls `onChange` while a year is typed, with the years 2, 20 and 202 first. Once it has a date, it does not follow another one in `value`, only `null`.
+- **The admin's login** is a token by default, under `medusa_auth_token` in the browser's `localStorage`, and not a session cookie. All tabs share it, so signing in again in one is enough for the others.
 - **Medusa's login** goes back to the address that was opened, but without its query. A link to a filtered list shows the whole list to someone who has to sign in first.
 - **Escape in an open `FocusModal` or `Drawer`** closes it whatever the element with the focus does, because it listens in the capture phase. A small form inside, such as the address of a link, belongs in a `Popover`, which is then the only one that closes.
 - **Tiptap's starter kit** has more than the server accepts: turn off what it refuses, and also `trailingNode`, which changes a text on the first click. The `start` of a numbered list is not stored.

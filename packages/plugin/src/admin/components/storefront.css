@@ -297,6 +297,25 @@
   padding: 12px;
 }
 
+/* As it was typed. A long one scrolls, so that the next is not far away. */
+.sfs-change-text {
+  max-height: 160px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.sfs-changes h2 {
+  overflow-wrap: anywhere;
+}
+
+/* A phone, which the drawer fills. Large enough for a finger. */
+@media (max-width: 700px) {
+  .sfs-changes button {
+    min-height: 44px;
+  }
+}
+
 /* Also on a small laptop, where the menu would leave the table too little. */
 @container sfs-screen (max-width: 960px) {
   .sfs-layout {
@@ -339,7 +358,8 @@
     padding-block: 0;
   }
 
-  .sfs-block-toggle {
+  .sfs-block-toggle,
+  .sfs-editor-body > [role="alert"] :is(a, button) {
     min-height: 44px;
   }
 

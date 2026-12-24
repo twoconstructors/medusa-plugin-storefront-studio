@@ -9,8 +9,14 @@ import type {
   DraftContent,
 } from "../../definitions"
 import { emptyContent, type DefinitionGroup } from "./definitions"
-import type { SendDraft, StoredDraft } from "./draft-store"
+import type {
+  ReadEntry,
+  SaveFailure,
+  SendDraft,
+  StoredDraft,
+} from "./draft-store"
 import { DetailedError, postWithDetails, sdk } from "./sdk"
+import { isRefusal } from "./use-error-text"
 
 /** The parts of a listed entry that the screens use. */
 export type ListedEntry = {
@@ -102,8 +108,13 @@ export const useOpenedEntry = (type: string, id: string | undefined) =>
     networkMode: "always",
   })
 
-async function loadEntry(id: string) {
-  const path = `${ENTRIES}/${encodeURIComponent(id)}`
+const pathOf = (id: string) => `${ENTRIES}/${encodeURIComponent(id)}`
+
+/** An entry as it is stored now, and whether it is live or ever was. */
+export type LoadedEntry = { entry: Entry; wasPublished: boolean }
+
+export async function loadEntry(id: string): Promise<LoadedEntry> {
+  const path = pathOf(id)
   const [{ entry }, { count }] = await Promise.all([
     sdk.client.fetch<{ entry: Entry }>(path),
     sdk.client.fetch<{ count: number }>(`${path}/versions`, {
@@ -113,17 +124,30 @@ async function loadEntry(id: string) {
   return { entry, wasPublished: count > 0 }
 }
 
+/**
+ * How long a save, or the look at what is stored, may take. Without an end, a
+ * connection that is lost without a word would stop saving for minutes.
+ */
+const SAVE_TIMEOUT = 60_000
+
 /** Creates an entry of the type, or saves the draft of the one that is given. */
 export const sendDraft =
   (type: string): SendDraft<Entry> =>
   async (content, entry) => {
+    const wasOffline = !navigator.onLine
+    const signal = AbortSignal.timeout(SAVE_TIMEOUT)
     try {
       return await (entry
         ? postWithDetails<{ entry: Entry }>(
-            `${ENTRIES}/${encodeURIComponent(entry.id)}`,
-            { revision: entry.draft.revision, ...content }
+            pathOf(entry.id),
+            { revision: entry.draft.revision, ...content },
+            signal
           )
-        : postWithDetails<{ entry: Entry }>(ENTRIES, { type, ...content }))
+        : postWithDetails<{ entry: Entry }>(
+            ENTRIES,
+            { type, ...content },
+            signal
+          ))
     } catch (error) {
       const errors =
         error instanceof DetailedError && error.code === "invalid_content"
@@ -132,9 +156,45 @@ export const sendDraft =
       if (errors.length > 0) {
         return { errors }
       }
-      throw error
+      // What failed without a connection never reached the server. `fetch` throws
+      // a `TypeError` then.
+      const mayBeStored = !(wasOffline && error instanceof TypeError)
+      return { failure: toFailure(error, entry !== undefined, mayBeStored) }
     }
   }
+
+/** The entry as it is stored now, for when the answer to a save was lost. */
+export const readEntry: ReadEntry<Entry> = async ({ id }) => {
+  try {
+    return await sdk.client.fetch<{ entry: Entry }>(pathOf(id), {
+      signal: AbortSignal.timeout(SAVE_TIMEOUT),
+    })
+  } catch (error) {
+    return { failure: toFailure(error, true) }
+  }
+}
+
+/** What a failed request says about an entry, which `isStored` or is new. */
+export function toFailure(
+  error: unknown,
+  isStored: boolean,
+  mayBeStored = false
+): SaveFailure {
+  if (!isRefusal(error)) {
+    return { reason: "no_answer", mayBeStored }
+  }
+  if (error.status === 401) {
+    return { reason: "signed_out" }
+  }
+  if (error.status === 404 && isStored) {
+    return { reason: "deleted" }
+  }
+  if (error instanceof DetailedError && error.code === "revision_conflict") {
+    const savedBy = error.details.saved_by as StoredDraft["saved_by"]
+    return { reason: "conflict", savedBy: savedBy?.name ?? null }
+  }
+  return { reason: "refused", error }
+}
 
 /** Loads the lists of entries again. */
 export const useRefreshLists = () => {

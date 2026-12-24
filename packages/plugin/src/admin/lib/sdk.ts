@@ -42,7 +42,8 @@ export class DetailedError extends FetchError {
  */
 export async function postWithDetails<Answer>(
   path: string,
-  body: object
+  body: object,
+  signal?: AbortSignal
 ): Promise<Answer> {
   const headers = new Headers({
     "content-type": "application/json",
@@ -58,6 +59,7 @@ export async function postWithDetails<Answer>(
     headers,
     credentials: AUTH_TYPE === "jwt" ? "omit" : "include",
     body: JSON.stringify(body),
+    signal,
   })
   if (!response.ok) {
     throw new DetailedError(await response.json().catch(() => ({})), response)

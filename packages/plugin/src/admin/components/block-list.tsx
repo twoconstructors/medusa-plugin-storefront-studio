@@ -23,11 +23,10 @@ import {
   hasContent,
   moved,
   newBlock,
-  summaryOf,
   type EditedBlock,
 } from "../lib/blocks"
-import { useDefinitionTexts } from "../lib/definitions"
 import { blockFieldPath, type DraftStore } from "../lib/draft-store"
+import { useBlockName } from "../lib/use-block-name"
 import { AddBlockDrawer } from "./add-block-drawer"
 import { AskPrompt } from "./ask-prompt"
 import { DefinitionFields } from "./definition-fields"
@@ -67,7 +66,7 @@ export const BlockList = ({
   store: Pick<DraftStore<never>, "change" | "changeBlocks">
 }) => {
   const { t } = useTranslation()
-  const { labelOf } = useDefinitionTexts("block_types")
+  const nameOf = useBlockName(blockTypes)
   const [isAdding, setAdding] = useState(false)
   const [removingKey, setRemovingKey] = useState<string>()
   /** For a screen reader, which does not see a block move. */
@@ -87,12 +86,6 @@ export const BlockList = ({
 
   const definitionOf = ({ type }: EditedBlock) =>
     blockTypes.find((definition) => definition.type === type)
-  const nameOf = (block: EditedBlock) => {
-    const definition = definitionOf(block)
-    const label = definition ? labelOf(definition) : block.type
-    const summary = summaryOf(definition, block)
-    return { label, summary, name: summary ? `${label}: ${summary}` : label }
-  }
 
   const add = (definition: DefinitionDescription) => {
     const block = newBlock(definition)

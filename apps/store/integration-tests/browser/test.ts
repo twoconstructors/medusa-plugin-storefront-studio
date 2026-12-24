@@ -25,8 +25,8 @@ type Fixtures = {
 }
 
 /** Signs in without the browser, and gives back the headers for a request. */
-async function signIn(request: APIRequestContext) {
-  const login = await request.post("/auth/user/emailpass", { data: ADMIN })
+export async function signIn(request: APIRequestContext, user = ADMIN) {
+  const login = await request.post("/auth/user/emailpass", { data: user })
   const { token } = await login.json()
   return { authorization: `Bearer ${token}` }
 }
@@ -79,12 +79,17 @@ export const test = base.extend<Fixtures>({
 /** The titles in the Pages list, without what stands beside them. */
 export const titles = (page: Page) => page.locator("tbody .sfs-title > a")
 
-/** Signs in on Medusa's own screen, which then opens `path`. */
-export async function openAdmin(page: Page, path: string): Promise<void> {
-  await page.goto(`/app${path}`)
+/** Signs in on Medusa's own screen, which is there already. */
+export async function fillLogin(page: Page): Promise<void> {
   await page.getByPlaceholder("Email").fill(ADMIN.email)
   await page.getByPlaceholder("Password").fill(ADMIN.password)
   await page.getByRole("button", { name: "Continue with Email" }).click()
+}
+
+/** Signs in on Medusa's own screen, which then opens `path`. */
+export async function openAdmin(page: Page, path: string): Promise<void> {
+  await page.goto(`/app${path}`)
+  await fillLogin(page)
   if (path.includes("?")) {
     // Medusa's login forgets the query.
     await expect(page).toHaveURL(`/app${path.replace(/\?.*/, "")}`)

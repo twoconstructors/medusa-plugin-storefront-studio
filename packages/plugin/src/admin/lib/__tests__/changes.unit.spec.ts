@@ -1,0 +1,178 @@
+/// <reference types="jest" />
+import type {
+  DefinitionDescription,
+  DraftBlock,
+  DraftContent,
+  FieldKind,
+} from "../../../definitions"
+import { withKey } from "../blocks"
+import { changesOf } from "../changes"
+import { plainTextOf } from "../plain-rich-text"
+import { isSameDraft } from "../same-draft"
+
+const define = (
+  type: string,
+  kinds: Record<string, FieldKind>
+): DefinitionDescription => ({
+  type,
+  label: type,
+  description: null,
+  fields: Object.entries(kinds).map(([name, kind]) => ({
+    name,
+    kind,
+    label: name,
+    required: false,
+    translatable: true,
+  })),
+  together: [],
+})
+
+const PAGE = define("page", { seo_title: "text", hidden: "boolean" })
+const HERO = define("hero", { heading: "text", image: "image", link: "link" })
+
+const hero = (fields: DraftBlock["fields"], id?: string): DraftBlock => ({
+  ...(id !== undefined && { id }),
+  type: "hero",
+  locales: null,
+  fields,
+  translations: {},
+})
+
+const CONTENT: DraftContent = {
+  title: "About",
+  slug: "about",
+  sales_channel_ids: null,
+  fields: { seo_title: "", hidden: false },
+  translations: {},
+  blocks: [],
+}
+
+const doc = (...content: object[]) => JSON.stringify({ type: "doc", content })
+const text = (text: string, href?: string) => ({
+  type: "text",
+  text,
+  ...(href && { marks: [{ type: "link", attrs: { href } }] }),
+})
+const paragraph = (...content: object[]) => ({ type: "paragraph", content })
+const list = (type: string, ...items: object[][]) => ({
+  type,
+  content: items.map((content) => ({ type: "listItem", content })),
+})
+
+describe("changesOf", () => {
+  it("lists the page's own changes, and none of what is the same", () => {
+    const stored = { ...CONTENT, blocks: [withKey(hero({ heading: "A" }))] }
+    expect(changesOf({ content: stored, stored }, PAGE, [HERO])).toEqual([])
+    const content = {
+      ...stored,
+      title: "",
+      slug: "us",
+      sales_channel_ids: ["sc_1"],
+      fields: { seo_title: "Us", hidden: true },
+    }
+    expect(changesOf({ content, stored }, PAGE, [HERO])).toMatchObject([
+      { kind: "title", text: "" },
+      { kind: "slug", text: "us" },
+      { kind: "channels" },
+      { kind: "field", field: { name: "seo_title" }, text: "Us" },
+      { kind: "switch", field: { name: "hidden" }, isOn: true },
+    ])
+  })
+
+  it("tells a block that was added, removed, changed and moved apart", () => {
+    const [a, b, c] = ["A", "B", "C"].map((heading) => withKey(hero({ heading })))
+    const added = withKey(hero({ heading: "New", image: "image_1", link: "" }))
+    const changed = { ...c, fields: { heading: "Cc" } }
+    const stored = { ...CONTENT, blocks: [a, b, c] }
+
+    const all = { ...CONTENT, blocks: [changed, added, a] }
+    expect(changesOf({ content: all, stored }, PAGE, [HERO])).toEqual([
+      expect.objectContaining({ kind: "field", block: changed, text: "Cc" }),
+      { kind: "added", block: added },
+      expect.objectContaining({ kind: "field", block: added, text: "New" }),
+      { kind: "removed", block: b },
+      { kind: "order" },
+    ])
+    // The others only close the gap.
+    const without = { ...CONTENT, blocks: [b, c] }
+    expect(changesOf({ content: without, stored }, PAGE, [HERO])).toEqual([
+      { kind: "removed", block: a },
+    ])
+  })
+})
+
+describe("plainTextOf", () => {
+  it("keeps lines, lists and the addresses of links", () => {
+    expect(
+      plainTextOf(
+        doc(
+          { type: "heading", attrs: { level: 2 }, content: [text("Us")] },
+          paragraph(text("One"), { type: "hardBreak" }, text("two")),
+          list(
+            "orderedList",
+            [
+              paragraph(text("First")),
+              list("bulletList", [paragraph(text("a"))], [paragraph(text("b"))]),
+            ],
+            [paragraph(text("Second"))]
+          ),
+          paragraph(
+            text("See "),
+            text("our "),
+            text("shop", "/shop"),
+            text(" or "),
+            text("https://a.b", "https://a.b")
+          )
+        )
+      )
+    ).toBe(
+      "Us\n\nOne\ntwo\n\n1. First\n   - a\n   - b\n2. Second\n\nSee our shop (/shop) or https://a.b"
+    )
+  })
+
+  it("gives an empty text for none, and what it cannot read as it is", () => {
+    expect(plainTextOf("")).toBe("")
+    expect(plainTextOf("{")).toBe("{")
+  })
+})
+
+describe("isSameDraft", () => {
+  const sent: DraftContent = {
+    ...CONTENT,
+    title: "  ",
+    translations: { de: { is_enabled: false, slug: "x", fields: {} } },
+    blocks: [hero({ heading: "A" }, "b1"), hero({ link: " /shop " })],
+  }
+  /** As the server makes it, with the keys in the order of the database. */
+  const stored: DraftContent = {
+    ...sent,
+    title: "",
+    translations: { de: { fields: {}, slug: "x", is_enabled: false } },
+    blocks: [
+      hero({ image: "", heading: "A" }, "b1"),
+      hero({ heading: "", link: "/shop" }, "b2"),
+    ],
+  }
+
+  it("knows what the server made of a draft", () => {
+    expect(isSameDraft(stored, sent)).toBe(true)
+  })
+
+  it("sees every other difference", () => {
+    const [first, second] = stored.blocks
+    const others: Partial<DraftContent>[] = [
+      { title: "B" },
+      { sales_channel_ids: [] },
+      { fields: { ...stored.fields, hidden: true } },
+      { translations: {} },
+      { blocks: [first] },
+      { blocks: [second, first] },
+      { blocks: [{ ...first, id: "b3" }, second] },
+      { blocks: [{ ...first, locales: ["de"] }, second] },
+      { blocks: [first, { ...second, type: "rich_text" }] },
+    ]
+    for (const other of others) {
+      expect(isSameDraft({ ...stored, ...other }, sent)).toBe(false)
+    }
+  })
+})

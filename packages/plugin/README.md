@@ -56,7 +56,9 @@ The editor changes a page's draft, in the original language. Visitors see nothin
 - **Rich text** has two sizes of headings, bold, italic, bulleted and numbered lists, line breaks and links. Text that you paste keeps these and loses everything else, such as colours, images and unsafe links; a table becomes a line of text for each row. <kbd>Alt</kbd> with <kbd>F10</kbd> goes from the text to its buttons, and the arrow keys go from one to the next.
 - **Settings** has the address, the sales channels and the page's SEO fields. The channels are left out in a store that has only one.
 - **A value that cannot be saved,** such as an address with a space or a link to `example.com` without `https://`, is marked at its field, and at its block while that is closed. The rest is saved without it.
-- **When someone else saved the page** after you opened it, your changes are not saved and theirs stay. Open the page again to go on from their version.
+- **When someone else saved the page** in the meantime, nothing of theirs is overwritten. The editor says who it was and lists your changes that are not saved. Copy the texts that you want to keep, one by one or all at once, and load the newer version to go on from there. A rich text is copied without its formatting.
+- **Without a connection,** what you typed stays on the screen. The editor says that it is not saved, and tries again by itself until it is. Only when the connection is lost while a new page is being created, it asks you first, because the page may exist already.
+- **When the page was deleted or your login has ended,** the editor says so, and the texts can still be copied. After an ended login, sign in again in another tab and try again.
 - **What the editor cannot change yet,** such as translations, images and the languages of a block, stays as it is.
 
 ## Read content in a storefront
