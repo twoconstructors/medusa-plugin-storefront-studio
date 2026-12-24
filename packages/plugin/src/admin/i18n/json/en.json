@@ -9,6 +9,7 @@
       "title": "Pages",
       "untitled": "Untitled",
       "loading": "Loading pages",
+      "create": "Create",
       "columns": {
         "title": "Title",
         "address": "Address",
@@ -19,6 +20,7 @@
       },
       "actions": {
         "label": "Actions for {{title}}",
+        "edit": "Edit",
         "duplicate": "Duplicate",
         "homepage": "Set as homepage",
         "unpublish": "Unpublish",
@@ -82,16 +84,58 @@
       },
       "empty": {
         "title": "No pages yet",
-        "text": "The pages of your storefront will be listed here."
+        "text": "The pages of your storefront will be listed here.",
+        "create": "Create page"
       },
       "error": "The pages could not be loaded"
+    },
+    "editor": {
+      "title": "Page editor",
+      "loading": "Loading the page",
+      "error": "The page could not be loaded",
+      "missing": {
+        "title": "This page doesn’t exist",
+        "text": "It may have been deleted.",
+        "back": "Show all pages"
+      },
+      "progress": {
+        "saving": "Saving…",
+        "saved": "Saved",
+        "incomplete": "Not everything is saved",
+        "failed": "Not saved"
+      },
+      "failed": "Your changes are not saved.",
+      "tabs": {
+        "content": "Content",
+        "settings": "Settings"
+      },
+      "titleField": "Title",
+      "address": "Address",
+      "channels": {
+        "title": "Sales channels",
+        "loading": "Loading sales channels",
+        "all": "All sales channels",
+        "allText": "Also those that are added later.",
+        "some": "Only some sales channels",
+        "someText": "Only storefronts of these channels show this page.",
+        "deletedText": "It no longer exists in Medusa. Untick it to take it out."
+      },
+      "leave": {
+        "title": "Leave without saving?",
+        "failed": "Your last changes are not saved and will be lost.",
+        "incomplete": "A value with an error is not saved and will be lost. Everything else is saved.",
+        "stay": "Keep editing",
+        "leave": "Leave without saving"
+      }
     },
     "dialog": {
       "cancel": "Cancel"
     },
     "errors": {
       "codes": {
-        "entry_in_use": "This page is a homepage. Set another homepage first."
+        "entry_in_use": "This page is a homepage. Set another homepage first.",
+        "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens between them, and at most 255 characters.",
+        "revision_conflict": "Someone else saved this page after you opened it. Open it again to go on from their version."
       },
       "connection": "Check your connection and try again.",
       "unknown": "The server refused the request."

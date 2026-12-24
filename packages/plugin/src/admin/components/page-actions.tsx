@@ -2,6 +2,7 @@ import {
   EllipsisHorizontal,
   EyeSlash,
   House,
+  PencilSquare,
   SquareTwoStack,
   Trash,
 } from "@medusajs/icons"
@@ -25,17 +26,19 @@ export const actionsButtonId = (entryId: string) => `sfs-actions-${entryId}`
  */
 export const PageActions = ({
   entry,
+  onEdit,
   onOpen,
 }: {
   entry: ListedEntry
+  onEdit: () => void
   onOpen: (dialog: PageDialog) => void
 }) => {
   const { t } = useTranslation()
   const title = usePageTitle()(entry.draft.title)
   const duplicate = useDuplicate(title)
-  const chosen = useRef<PageDialog>(undefined)
-  const choose = (dialog: PageDialog) => () => {
-    chosen.current = dialog
+  const chosen = useRef<PageDialog | "edit">(undefined)
+  const choose = (action: PageDialog | "edit") => () => {
+    chosen.current = action
   }
 
   const notLive = !entry.live
@@ -58,15 +61,26 @@ export const PageActions = ({
       </DropdownMenu.Trigger>
       <DropdownMenu.Content
         align="end"
-        // A dialog opens after the menu is gone, so that it takes no focus.
+        // What was chosen opens after the menu is gone, so that it takes no focus.
         onCloseAutoFocus={(event) => {
-          if (chosen.current) {
+          const action = chosen.current
+          chosen.current = undefined
+          if (action === "edit") {
+            // The editor gives the focus back to what has it now.
             event.preventDefault()
-            onOpen(chosen.current)
-            chosen.current = undefined
+            document.getElementById(actionsButtonId(entry.id))?.focus()
+            onEdit()
+          } else if (action) {
+            event.preventDefault()
+            onOpen(action)
           }
         }}
       >
+        <Action
+          icon={<PencilSquare />}
+          label={t("storefrontStudio.pages.actions.edit")}
+          onSelect={choose("edit")}
+        />
         <Action
           icon={<SquareTwoStack />}
           label={t("storefrontStudio.pages.actions.duplicate")}

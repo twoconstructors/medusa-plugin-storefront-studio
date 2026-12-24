@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them; creating, editing and publishing works through the APIs only so far.
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them and edits their titles, addresses and settings; blocks, translations and publishing work through the APIs only so far.
 
 ## Set up
 
@@ -35,6 +35,7 @@ options: {
 Medusa's menu gets one item, **Storefront**. It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, sales channels and last edit. The channels are left out in a store that has only one. Titles, addresses and channels are those of the draft.
 
 - **Find pages** by searching their titles and addresses, by filtering on status, sales channel and dates, and by sorting. All of it is in the address, so you can bookmark a list.
+- **Create,** or a click on a title, opens [the editor](#the-editor).
 - **Duplicate** makes a new draft with the same content and a free address.
 - **Set as homepage** chooses where a published page is the homepage: by default, or only in some sales channels. The dialog says what each of them shows now. The change is live at once. Untick a channel to give it the default homepage back. A page can be the default only when it is published in all sales channels, and the default can only be replaced.
 - **Unpublish** takes a page offline and keeps its draft and history.
@@ -43,6 +44,17 @@ Medusa's menu gets one item, **Storefront**. It opens the list of all pages at `
 A homepage has a house beside its title that names its sales channels. It can be neither unpublished nor deleted until another page has taken its place; the menu says so.
 
 The texts are in English.
+
+### The editor
+
+The editor changes a page's draft, in the original language. Visitors see nothing of it until the page is published.
+
+- **It saves by itself,** about half a second after you stop typing, and says so at the top. A new page is stored at the first change. When you close the editor, it saves first, and asks only if that fails. When you close the browser tab, the browser asks while something is not saved.
+- **The address** follows the title until you change it yourself or the page is published.
+- **Settings** has the address, the sales channels and the page's SEO fields. The channels are left out in a store that has only one.
+- **A value that cannot be saved,** such as an address with a space, is marked at its field. The rest is saved without it.
+- **When someone else saved the page** after you opened it, your changes are not saved and theirs stay. Open the page again to go on from their version.
+- **What the editor does not show yet,** such as blocks, translations and images, stays as it is.
 
 ## Read content in a storefront
 

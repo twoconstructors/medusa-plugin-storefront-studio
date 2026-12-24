@@ -49,6 +49,9 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **The admin's language codes** can be written as `ptBR`, which `Intl` refuses with an error.
 - **`RouteFocusModal.Title`** ignores `className`; use `asChild`.
 - **Routes:** give each section a folder of its own, such as `routes/storefront/pages`. The splat folder `[[*]]` is not a legal name on Windows.
+- **A route over another,** such as an editor over its list, is a folder that starts with `@`, as in `routes/storefront/pages/@[id]`, and the page below it renders an `<Outlet />`. React keeps a screen only within one route, so `create` is one of the values of `[id]` and has no folder of its own: with two, a new page would lose what is being typed when it gets its id.
+- **Errors in Medusa's JS SDK** have only the `message`, `code` and `type` of the answer. Our `errors` and `saved_by` are dropped; `postWithDetails` keeps them.
+- **`Prompt.Action`** also calls `onOpenChange`, after its own `onClick`. Use a `Button` where closing the prompt means the opposite.
 - **Drawers and focus:** a `Drawer` or `FocusModal` opened from code, without its own `Trigger`, drops the keyboard focus on closing. Remember `document.activeElement` when it opens and focus it in `onCloseAutoFocus`, after `preventDefault()`.
 - **Typing a name to confirm:** `usePrompt` has this built in, as `verificationText`. It closes before the request is sent, so it cannot show why one was refused. Our `ConfirmDialog` is built from `Prompt` and stays open.
 - **`ActionMenu`** shows why an action is disabled in a tooltip, which needs a mouse. Our `PageActions` has the reason below the label.

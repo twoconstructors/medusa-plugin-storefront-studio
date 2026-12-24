@@ -1,5 +1,10 @@
 /** What every browser test starts from. */
-import { expect, test as base, type Page } from "@playwright/test"
+import {
+  expect,
+  test as base,
+  type APIRequestContext,
+  type Page,
+} from "@playwright/test"
 import { Client } from "@medusajs/framework/pg"
 
 export { expect }
@@ -11,10 +16,19 @@ export const PHONE = { width: 390, height: 844 }
 type Fixtures = {
   /** Sends a body to an admin route, and gives back the answer. */
   post: (path: string, body: object) => Promise<any>
+  /** Gives back what an admin route answers. */
+  get: (path: string) => Promise<any>
   /** Runs a query in the store's database, and gives back its rows. */
   sql: (query: string, values?: unknown[]) => Promise<any[]>
   /** Every test starts with no content and with one sales channel. */
   emptyStore: void
+}
+
+/** Signs in without the browser, and gives back the headers for a request. */
+async function signIn(request: APIRequestContext) {
+  const login = await request.post("/auth/user/emailpass", { data: ADMIN })
+  const { token } = await login.json()
+  return { authorization: `Bearer ${token}` }
 }
 
 export const test = base.extend<Fixtures>({
@@ -22,13 +36,17 @@ export const test = base.extend<Fixtures>({
     await use(process.env.BROWSER_TEST_URL)
   },
   post: async ({ request }, use) => {
-    const login = await request.post("/auth/user/emailpass", { data: ADMIN })
-    const { token } = await login.json()
+    const headers = await signIn(request)
     await use(async (path, body) => {
-      const answer = await request.post(path, {
-        data: body,
-        headers: { authorization: `Bearer ${token}` },
-      })
+      const answer = await request.post(path, { data: body, headers })
+      expect(answer.ok(), await answer.text()).toBe(true)
+      return await answer.json()
+    })
+  },
+  get: async ({ request }, use) => {
+    const headers = await signIn(request)
+    await use(async (path) => {
+      const answer = await request.get(path, { headers })
       expect(answer.ok(), await answer.text()).toBe(true)
       return await answer.json()
     })
@@ -59,7 +77,7 @@ export const test = base.extend<Fixtures>({
 })
 
 /** The titles in the Pages list, without what stands beside them. */
-export const titles = (page: Page) => page.locator("tbody .sfs-title > span")
+export const titles = (page: Page) => page.locator("tbody .sfs-title > a")
 
 /** Signs in on Medusa's own screen, which then opens `path`. */
 export async function openAdmin(page: Page, path: string): Promise<void> {

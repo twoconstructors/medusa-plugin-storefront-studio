@@ -1,5 +1,12 @@
 import { FetchError } from "@medusajs/js-sdk"
 import { useTranslation } from "react-i18next"
+import type { ContentError } from "../../definitions"
+
+/** Whether the server said no, so that the same request would fail again. */
+export const isRefusal = (error: unknown): error is FetchError =>
+  error instanceof FetchError &&
+  error.status !== undefined &&
+  error.status < 500
 
 /**
  * What to tell about a failed request: our own text for the error's code, or
@@ -7,19 +14,24 @@ import { useTranslation } from "react-i18next"
  * is that trying again can help.
  */
 export const useErrorText = () => {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
+  const codeText = useCodeText()
   return (error: unknown): string => {
-    const isRefused =
-      error instanceof FetchError &&
-      error.status !== undefined &&
-      error.status < 500
-    if (!isRefused) {
+    if (!isRefusal(error)) {
       return t("storefrontStudio.errors.connection")
     }
-    const key = `storefrontStudio.errors.codes.${error.code}`
-    if (error.code && i18n.exists(key)) {
-      return t(key)
-    }
-    return error.message || t("storefrontStudio.errors.unknown")
+    return codeText(error) || t("storefrontStudio.errors.unknown")
+  }
+}
+
+/** What to tell about a value that the server refused. */
+export const useContentErrorText = (): ((error: ContentError) => string) =>
+  useCodeText()
+
+const useCodeText = () => {
+  const { t, i18n } = useTranslation()
+  return ({ code, message }: { code?: string; message: string }): string => {
+    const key = `storefrontStudio.errors.codes.${code}`
+    return code && i18n.exists(key) ? t(key) : message
   }
 }

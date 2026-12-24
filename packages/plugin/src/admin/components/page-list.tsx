@@ -6,14 +6,15 @@ import {
   Container,
   Heading,
   Skeleton,
-  StatusBadge,
   Table,
   Text,
 } from "@medusajs/ui"
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useEntries, type ListedEntry } from "../lib/entries"
 import { useSalesChannels, type SalesChannel } from "../lib/sales-channels"
+import { NEW_PAGE, PAGES_PATH } from "../lib/sections"
 import { useEditedAt } from "../lib/use-edited-at"
 import { useErrorText } from "../lib/use-error-text"
 import {
@@ -28,6 +29,8 @@ import { HomepageMark } from "./homepage-mark"
 import { ListBar } from "./list-bar"
 import { actionsButtonId, PageActions, type PageDialog } from "./page-actions"
 import { DeleteDialog, UnpublishDialog } from "./page-dialogs"
+import { CREATE_BUTTON_ID } from "./page-editor"
+import { statusColors, StatusMark } from "./status-mark"
 
 const dialogs = {
   homepage: HomepageDialog,
@@ -62,11 +65,22 @@ export const PageList = () => {
   const [open, setOpen] = useState<{ entry: ListedEntry; dialog: PageDialog }>()
   const Dialog = open && dialogs[open.dialog]
   const heading = useRef<HTMLDivElement>(null)
+  const { search } = useLocation()
 
   return (
     <Container className="p-0">
-      <div ref={heading} tabIndex={-1} className="px-6 py-4 outline-hidden">
-        <Heading>{t("storefrontStudio.pages.title")}</Heading>
+      <div className="flex items-center justify-between px-6 py-4">
+        <div ref={heading} tabIndex={-1} className="outline-hidden">
+          <Heading>{t("storefrontStudio.pages.title")}</Heading>
+        </div>
+        <Button size="small" variant="secondary" asChild>
+          <Link
+            id={CREATE_BUTTON_ID}
+            to={{ pathname: `${PAGES_PATH}/${NEW_PAGE}`, search }}
+          >
+            {t("storefrontStudio.pages.create")}
+          </Link>
+        </Button>
       </div>
       {!isEmpty && <ListBar list={list} filters={filters} orders={orders} />}
       <Pages
@@ -216,6 +230,10 @@ const Pages = ({
           icon={<DocumentText className="text-ui-fg-muted" />}
           title={t("storefrontStudio.pages.empty.title")}
           message={t("storefrontStudio.pages.empty.text")}
+          action={{
+            to: `${PAGES_PATH}/${NEW_PAGE}`,
+            label: t("storefrontStudio.pages.empty.create"),
+          }}
         />
       </div>
     )
@@ -248,12 +266,6 @@ const Pages = ({
   )
 }
 
-const statusColors = {
-  draft: "grey",
-  published: "green",
-  changed: "orange",
-} as const
-
 /** `channels` is missing when they could not be loaded. */
 const PageTable = ({
   entries,
@@ -267,6 +279,8 @@ const PageTable = ({
   const { t } = useTranslation()
   const pageTitle = usePageTitle()
   const editedAt = useEditedAt()
+  const navigate = useNavigate()
+  const { search } = useLocation()
   // With one sales channel, there is nothing to tell apart.
   const hasChannels = channels === undefined || channels.length > 1
 
@@ -303,26 +317,25 @@ const PageTable = ({
           const { id, status, draft, placements } = entry
           const title = pageTitle(draft.title)
           const address = draft.slug === "" ? "-" : `/${draft.slug}`
-          const badge = (
-            <StatusBadge color={statusColors[status]}>
-              {t(`storefrontStudio.status.${status}`)}
-            </StatusBadge>
-          )
+          const badge = <StatusMark status={status} />
+          // The list's search and filters go along, for the way back.
+          const editor = { pathname: `${PAGES_PATH}/${id}`, search }
           return (
             <Table.Row key={id}>
               <Table.Cell>
                 <div className="sfs-title">
-                  <span
+                  <Link
+                    to={editor}
                     title={title}
                     className={clx(
-                      "sfs-cut",
+                      "sfs-cut rounded-md outline-hidden focus-visible:shadow-borders-focus",
                       asShown(draft.title) === ""
                         ? "text-ui-fg-muted"
                         : "text-ui-fg-base font-medium"
                     )}
                   >
                     {title}
-                  </span>
+                  </Link>
                   <HomepageMark placements={placements} channels={channels} />
                 </div>
                 <div className="sfs-narrow">{badge}</div>
@@ -342,6 +355,7 @@ const PageTable = ({
               <Table.Cell className="sfs-actions-column">
                 <PageActions
                   entry={entry}
+                  onEdit={() => navigate(editor)}
                   onOpen={(dialog) => onOpen(entry, dialog)}
                 />
               </Table.Cell>
