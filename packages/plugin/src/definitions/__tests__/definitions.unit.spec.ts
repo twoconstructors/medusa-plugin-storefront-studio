@@ -4,7 +4,9 @@ import {
   toStoreFields,
   toStoreTitle,
 } from "../content"
-import type { Definition } from "../define"
+import { define, type Definition } from "../define"
+import { describeDefinition } from "../describe"
+import { field } from "../fields"
 import { blockTypes, contentTypes } from "../registry"
 
 const page = contentTypes.get("page") as Definition
@@ -73,6 +75,53 @@ describe("definitions", () => {
     for (const { model } of [...contentTypes.values(), ...blockTypes.values()]) {
       expect(model).toMatch(/^StorefrontStudio[A-Z]/)
     }
+  })
+})
+
+describe("describeDefinition", () => {
+  it("has the description, and the labels that a definition leaves out", () => {
+    const quote = define({
+      type: "quote",
+      label: "Quote",
+      description: "A quote with a name",
+      model: "StorefrontStudioHero",
+      fields: {
+        // Not the order of the alphabet, nor of the model.
+        text: field.textarea({ required: true }),
+        heading: field.text({ label: "Name" }),
+        is_large: field.boolean(),
+      },
+    })
+
+    expect(describeDefinition(quote)).toEqual({
+      type: "quote",
+      label: "Quote",
+      description: "A quote with a name",
+      fields: [
+        {
+          name: "text",
+          kind: "textarea",
+          label: "Text",
+          required: true,
+          translatable: true,
+        },
+        {
+          name: "heading",
+          kind: "text",
+          label: "Name",
+          required: false,
+          translatable: true,
+        },
+        {
+          name: "is_large",
+          kind: "boolean",
+          label: "Is large",
+          required: false,
+          translatable: false,
+        },
+      ],
+      together: [],
+    })
   })
 })
 

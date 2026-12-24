@@ -181,6 +181,7 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/placements` | Lists the homepages, the default first, with `offset` and `limit` |
 | `POST /admin/content/placements` | Sets or replaces a homepage, at once |
 | `DELETE /admin/content/placements/:id` | Removes a channel's own homepage, so that the default takes over |
+| `GET /admin/content/definitions` | [Describes the content types and blocks](#content-types-and-blocks), with their fields |
 
 A save sends everything, and what is left out becomes empty. Send a block's `id` back to keep the block, and leave the `id` out to add one. Rich text is sent as a JSON text:
 
@@ -315,6 +316,41 @@ Post this to `/admin/content/placements`. `sales_channel_id` is the channel, or 
 - **A homepage stays available.** Before you unpublish it, delete it or take it out of the channel, choose another page or remove the channel's own.
 - **Each entry** in the admin API has `placements`, a list of `{ id, role, sales_channel_id }` that is empty for a page that is no homepage.
 - **A sales channel that is deleted in Medusa** loses its homepage. Its pages stay.
+
+### Content types and blocks
+
+`GET /admin/content/definitions` returns `{ content_types, block_types }`, which is all that a form for an entry or a block needs. This is the Hero, with two of its five fields:
+
+```json
+{
+  "type": "hero",
+  "label": "Hero",
+  "description": null,
+  "fields": [
+    {
+      "name": "button_label",
+      "kind": "text",
+      "label": "Button label",
+      "required": false,
+      "translatable": true
+    },
+    {
+      "name": "button_link",
+      "kind": "link",
+      "label": "Button link",
+      "required": false,
+      "translatable": true
+    }
+  ],
+  "together": [["button_label", "button_link"]]
+}
+```
+
+- **`fields`** are in the order of the form. `name` is the key under `fields` in a draft.
+- **`kind`** is `text`, `textarea`, `rich_text`, `link`, `image` or `boolean`. Later versions add more.
+- **`required`** fields must be filled in to publish. A draft can leave them empty.
+- **`together`** has groups of fields that must be all filled in or all empty to publish.
+- **`description`** is `null` when there is none.
 
 ## React to changes
 

@@ -10,7 +10,7 @@ A block or a content type is a Medusa model plus a description of its form. The 
 
 ## Decision
 
-**One definition per block and per content type.** It names the type, a label, the model and its fields, each made with a helper: `field.text({ required: true })`. The checks for a draft and for publishing, and the Store API's form of a value, come from the definition; no block has checks of its own. Whether a field is translatable is read from the model and not repeated. In this version the definitions are internal. The public `defineBlock` and `defineContentType` are settled with custom blocks (D10).
+**One definition per block and per content type.** It names the type, a label, an optional description, the model and its fields, each made with a helper: `field.text({ required: true })`. A field without a label gets one from its name. The checks for a draft and for publishing, and the Store API's form of a value, come from the definition; no block has checks of its own. Whether a field is translatable is read from the model and not repeated. In this version the definitions are internal. The public `defineBlock` and `defineContentType` are settled with custom blocks (D10). The admin API describes the definitions, without their models and functions ([0005](0005-the-content-api.md)). Amended 2026-12-24 (D5.1).
 
 **A block in a draft** is `{ id, type, locales, fields, translations }`; `locales` is `null` for "all languages". [0007](0007-languages-and-translations.md) describes both. Amended 2026-12-23 (D3.1).
 

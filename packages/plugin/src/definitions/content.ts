@@ -1,6 +1,6 @@
 import { normalizeLocale } from "@medusajs/framework/utils"
 import { checkSlug, refuseUnknownKeys, type ContentError } from "./checks"
-import type { Definition } from "./define"
+import { labelOf, type Definition } from "./define"
 import {
   plainText,
   type FieldDefinition,
@@ -510,9 +510,4 @@ function isListOfTexts(value: unknown): value is string[] | null {
           typeof text === "string" && text !== "" && isStorableText(text)
       ))
   )
-}
-
-function labelOf(definition: Definition, name: string): string {
-  const label = definition.fields[name].label ?? name.replace(/_/g, " ")
-  return label.charAt(0).toUpperCase() + label.slice(1)
 }

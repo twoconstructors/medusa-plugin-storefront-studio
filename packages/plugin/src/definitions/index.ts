@@ -1,6 +1,11 @@
 export type { ContentError } from "./checks"
 export * from "./content"
 export type { Definition } from "./define"
+export {
+  describeDefinition,
+  type DefinitionDescription,
+  type FieldDescription,
+} from "./describe"
 export type { FieldKind, FieldValue, StoreFieldValue } from "./fields"
 export { plainText } from "./fields"
 export { isLocaleCode, ORIGINAL } from "./locales"
