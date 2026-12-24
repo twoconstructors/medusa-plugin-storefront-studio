@@ -44,10 +44,17 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Widget zones** must be a plain string literal. With `as any`, the build drops the widget.
 - **`product.details`** renders at the bottom of the product page.
 - **Tailwind:** the store's admin build can skip classes that only the plugin uses. Use inline styles or our own stylesheet for layout.
+- **A stylesheet of the plugin** is built to a file that the store never loads. Import it with `?inline`, which gives its text, and put that in a `<style href precedence>`, as `storefront-layout.tsx` does.
+- **A menu label that is a translation key** needs `translationNs: "translation"` in `defineRouteConfig`. Without it, the key itself is shown.
+- **The admin's language codes** can be written as `ptBR`, which `Intl` refuses with an error.
 - **`RouteFocusModal.Title`** ignores `className`; use `asChild`.
-- **Routes:** use `[[section]]` and `[section]/[id]`. The splat folder `[[*]]` is not a legal name on Windows.
+- **Routes:** give each section a folder of its own, such as `routes/storefront/pages`. The splat folder `[[*]]` is not a legal name on Windows.
 - **Drawers and focus:** a `Drawer` or `FocusModal` opened from code, without its own `Trigger`, drops the keyboard focus on closing. Remember `document.activeElement` when it opens and focus it in `onCloseAutoFocus`, after `preventDefault()`.
-- **Typing a name to confirm:** `usePrompt` has this built in, as `verificationText`.
+- **Typing a name to confirm:** `usePrompt` has this built in, as `verificationText`. It closes before the request is sent, so it cannot show why one was refused. Our `ConfirmDialog` is built from `Prompt` and stays open.
+- **`ActionMenu`** shows why an action is disabled in a tooltip, which needs a mouse. Our `PageActions` has the reason below the label.
+- **Requests without a connection** wait until there is one, and do not fail, unless a query or mutation has `networkMode: "always"`.
+- **`DatePicker`** calls `onChange` while a year is typed, with the years 2, 20 and 202 first. Once it has a date, it does not follow another one in `value`, only `null`.
+- **Medusa's login** goes back to the address that was opened, but without its query. A link to a filtered list shows the whole list to someone who has to sign in first.
 - **Rich text undo:** turn off Tiptap's own history, and catch Ctrl/Cmd+Z in the capture phase, so that the whole page has one undo list. An undo that returns to the saved state must also set the status back to "Saved".
 - **Preview token renewal** must retry after a failed request, or a short loss of connection leaves the preview expired for good.
 - **Left menu:** Medusa has no official way to replace it, so we don't. The plugin's menu sits inside the page (see [Navigation in the admin](product-spec.md#navigation-in-the-admin)).
@@ -67,4 +74,5 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 
 - **`plugin:build`** fails when the plugin has no TypeScript file outside `src/admin`.
 - **`plugin:db:generate`** needs `DB_USERNAME` and `DB_PASSWORD`.
+- **A production build** has to be started inside `.medusa/server`. Started in the store's folder, Medusa does not find the built admin.
 - **Production mode over plain HTTP:** send `x-forwarded-proto: https`, or the admin login fails.

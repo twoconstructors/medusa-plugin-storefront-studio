@@ -14,7 +14,8 @@
     "lint": "medusa lint",
     "typecheck": "tsc --noEmit",
     "test:unit": "cross-env TEST_TYPE=unit NODE_OPTIONS=--experimental-vm-modules jest --passWithNoTests",
-    "test:integration:http": "cross-env TEST_TYPE=integration:http NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=4096\" jest --runInBand --forceExit"
+    "test:integration:http": "cross-env TEST_TYPE=integration:http NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=4096\" jest --runInBand --forceExit",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@medusajs/admin-sdk": "2.25.1",
@@ -35,6 +36,7 @@
   "devDependencies": {
     "@medusajs/eslint-plugin": "2.25.1",
     "@medusajs/test-utils": "2.25.1",
+    "@playwright/test": "1.66.1",
     "@swc/core": "^1.7.28",
     "@swc/jest": "^0.2.36",
     "@types/jest": "^29.5.13",

@@ -34,5 +34,6 @@
     ".medusa/admin",
     ".cache",
     "eslint.config.*",
+    "playwright.config.ts",
   ]
 }

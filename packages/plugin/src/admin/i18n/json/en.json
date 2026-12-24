@@ -1,0 +1,151 @@
+{
+  "storefrontStudio": {
+    "menu": {
+      "title": "Storefront",
+      "selector": "Storefront section",
+      "website": "Website"
+    },
+    "pages": {
+      "title": "Pages",
+      "untitled": "Untitled",
+      "loading": "Loading pages",
+      "columns": {
+        "title": "Title",
+        "address": "Address",
+        "status": "Status",
+        "channels": "Channels",
+        "edited": "Edited",
+        "actions": "Actions"
+      },
+      "actions": {
+        "label": "Actions for {{title}}",
+        "duplicate": "Duplicate",
+        "homepage": "Set as homepage",
+        "unpublish": "Unpublish",
+        "delete": "Delete"
+      },
+      "duplicate": {
+        "done": "{{title}} was created",
+        "error": "{{title}} could not be duplicated"
+      },
+      "unpublish": {
+        "notLive": "This page isn’t published.",
+        "title": "Unpublish {{title}}?",
+        "text": "Visitors will get “page not found” at {{address}}, in every language and sales channel.",
+        "stays": "The page, its translations and its history stay here, so you can publish it again.",
+        "done": "{{title}} was unpublished"
+      },
+      "delete": {
+        "title": "Delete {{title}}?",
+        "text": "The page is deleted with its translations and all earlier versions. It can’t be undone.",
+        "textLive": "Visitors will get “page not found”, and the page is deleted with its translations and all earlier versions. It can’t be undone.",
+        "confirm": "Type {{title}} to confirm",
+        "done": "{{title}} was deleted"
+      },
+      "homepage": {
+        "badge": "Homepage",
+        "default": "Default homepage",
+        "for": "Homepage for {{names}}",
+        "defaultAndFor": "Default homepage, and homepage for {{names}}",
+        "notLive": "Only a published page can be a homepage.",
+        "title": "Set {{title}} as homepage",
+        "atOnce": "This goes live as soon as you save",
+        "noPublish": "It doesn’t wait for a publish. Only published pages can be a homepage.",
+        "where": "Where",
+        "usedBy": "Used by every sales channel that doesn’t have its own. Now: {{title}}.",
+        "usedByNone": "Used by every sales channel that doesn’t have its own. There is none now.",
+        "isDefault": "This page is the default now. To change that, set another page as the default.",
+        "needsAll": "Only a page that is published in all sales channels can be the default.",
+        "onlySome": "Only some sales channels",
+        "onlySomeText": "These channels show this page and ignore the default.",
+        "staysDefault": "This page also stays the default.",
+        "channels": "Sales channels",
+        "notInChannel": "This page isn’t published in this sales channel.",
+        "shows": "Now shows {{title}}.",
+        "showsThis": "Now shows this page.",
+        "showsDefault": "Now shows {{title}} (default).",
+        "showsNone": "Has no homepage now.",
+        "staysAt": "It stays published at {{address}}.",
+        "willShowDefault": "Will show {{title}} (default).",
+        "willShowNone": "Will have no homepage.",
+        "offline": "{{title}} (offline)",
+        "loading": "Loading homepages",
+        "error": "The homepages could not be loaded.",
+        "save": "Set homepage",
+        "done": "The homepage was changed",
+        "changed": "Changed: {{names}}.",
+        "notChanged": "Not changed: {{name}}. {{reason}}"
+      },
+      "filters": {
+        "channel": "Sales channel",
+        "created": "Created"
+      },
+      "empty": {
+        "title": "No pages yet",
+        "text": "The pages of your storefront will be listed here."
+      },
+      "error": "The pages could not be loaded"
+    },
+    "dialog": {
+      "cancel": "Cancel"
+    },
+    "errors": {
+      "codes": {
+        "entry_in_use": "This page is a homepage. Set another homepage first."
+      },
+      "connection": "Check your connection and try again.",
+      "unknown": "The server refused the request."
+    },
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "changed": "Unpublished changes"
+    },
+    "channels": {
+      "all": "All channels",
+      "none": "None",
+      "deleted": "Deleted sales channel",
+      "error": "The sales channels could not be loaded",
+      "more": "{{names}} + {{count}} more",
+      "number_one": "{{count}} sales channel",
+      "number_other": "{{count}} sales channels"
+    },
+    "date": {
+      "today": "Today, {{time}}"
+    },
+    "list": {
+      "search": "Search",
+      "addFilter": "Add filter",
+      "removeFilter": "Remove filter {{name}}",
+      "clearAll": "Clear all",
+      "is": "is",
+      "date": {
+        "today": "Today",
+        "last7Days": "Last 7 days",
+        "last30Days": "Last 30 days",
+        "last90Days": "Last 90 days",
+        "last12Months": "Last 12 months",
+        "custom": "Custom",
+        "from": "From",
+        "to": "To",
+        "since": "From {{day}}",
+        "until": "Until {{day}}"
+      },
+      "sort": "Sort",
+      "ascending": "Ascending",
+      "ascendingHint": "1 - 30",
+      "descending": "Descending",
+      "descendingHint": "30 - 1",
+      "noResults": {
+        "title": "No results",
+        "text": "Try another search or other filters."
+      },
+      "tryAgain": "Try again",
+      "of": "of",
+      "results": "results",
+      "pages": "pages",
+      "previous": "Prev",
+      "next": "Next"
+    }
+  }
+}

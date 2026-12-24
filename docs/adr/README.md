@@ -11,3 +11,4 @@ Decisions that would be expensive to reverse, one file each, named `<number>-<sl
 | [0005](0005-the-content-api.md) | The content API | accepted |
 | [0006](0006-sales-channels-and-placements.md) | Sales channels and placements | accepted |
 | [0007](0007-languages-and-translations.md) | Languages and translations | accepted |
+| [0008](0008-admin-screens.md) | Admin screens | accepted |

@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks, through its APIs only: there are no admin screens.
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them; creating, editing and publishing works through the APIs only so far.
 
 ## Set up
 
@@ -14,7 +14,7 @@ plugins: [
 ]
 ```
 
-It needs Medusa 2.25.1 or later.
+It needs Medusa 2.25.1 or later. Its admin screens share packages with Medusa's admin, so that both use the same copy: `@medusajs/dashboard`, `@medusajs/icons`, `@medusajs/js-sdk`, `@medusajs/ui`, `@tanstack/react-query`, `react`, `react-i18next` and `react-router-dom`. When your package manager reports one of them as a missing peer dependency, add it to your store in the version that your `@medusajs/dashboard` has.
 
 ### Languages
 
@@ -29,6 +29,20 @@ options: {
 
 - **`defaultLocale`** is the language that you write the original texts in. The Store API names the original with it in `alternates`, for your language switcher and `hreflang` tags.
 - **`extraLocales`** adds languages that Medusa's own list does not have, such as Latvian and Estonian. The plugin adds them when the server starts, and you then choose them like any other. A language that is in the list already keeps its name, and taking one out of the option does not remove it from Medusa.
+
+## The Storefront section
+
+Medusa's menu gets one item, **Storefront**. It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, sales channels and last edit. The channels are left out in a store that has only one. Titles, addresses and channels are those of the draft.
+
+- **Find pages** by searching their titles and addresses, by filtering on status, sales channel and dates, and by sorting. All of it is in the address, so you can bookmark a list.
+- **Duplicate** makes a new draft with the same content and a free address.
+- **Set as homepage** chooses where a published page is the homepage: by default, or only in some sales channels. The dialog says what each of them shows now. The change is live at once. Untick a channel to give it the default homepage back. A page can be the default only when it is published in all sales channels, and the default can only be replaced.
+- **Unpublish** takes a page offline and keeps its draft and history.
+- **Delete** removes a page for good, after you type its title.
+
+A homepage has a house beside its title that names its sales channels. It can be neither unpublished nor deleted until another page has taken its place; the menu says so.
+
+The texts are in English.
 
 ## Read content in a storefront
 
@@ -153,7 +167,7 @@ These routes are for a signed-in admin user, and are the same for every content 
 
 | Route | Does |
 | --- | --- |
-| `GET /admin/content/entries` | Lists entries, with `type`, `q`, `offset` and `limit` |
+| `GET /admin/content/entries` | [Lists entries](#list-entries), with filters, sorting, `offset` and `limit` |
 | `POST /admin/content/entries` | Creates one, from its `type` and any of the draft's content |
 | `GET /admin/content/entries/:id` | Returns the entry with its draft |
 | `POST /admin/content/entries/:id` | Saves the whole draft |
@@ -196,6 +210,27 @@ Saving, publishing and restoring need the draft's current `revision`, which is i
 - **`409`, `code: "revision_conflict"`:** someone saved the draft in the meantime. `revision`, `saved_at` and `saved_by` say which revision is current, and who saved it and when. Nothing was changed.
 - **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage.
 - **`400`, `code: "entry_in_use"`:** the page is a homepage, so it cannot be unpublished or deleted. `placements` says where.
+
+### List entries
+
+`GET /admin/content/entries` returns `{ entries, count, offset, limit }`. Its parameters have the form that Medusa's own lists use, and an entry has to pass all of them:
+
+| Parameter | Finds |
+| --- | --- |
+| `q` | Entries with this text in the draft's title or address |
+| `type` | Entries of one content type, such as `page` |
+| `id` | These entries |
+| `status` | `draft` for not live, `published`, or `changed` for live with changes that are not published |
+| `sales_channel_id` | Entries whose draft is in this channel, also those in all channels |
+| `created_at`, `updated_at` | Entries created, or last saved, in a period: `updated_at[$gte]=2026-12-01&updated_at[$lt]=2027-01-01` |
+
+- **Several values:** `id`, `status` and `sales_channel_id` also take a list, as `status[]=draft&status[]=changed`, which finds the entries with any of them. More than 100 different values get a `400`.
+- **Dates** take `$gte`, `$gt`, `$lte` and `$lt`, and are written as `2026-12-24`, which is its start in UTC, or with a time and a time zone, as `2026-12-24T10:00:00Z`. Encode the `+` of a time zone as `%2B`.
+- **`order`** is `title`, `created_at` or `updated_at`, with a `-` before it for descending. The last saved comes first when you leave it out.
+- **Pages:** `limit` is 20 unless you give another, and at most 100. `count` is the number of entries on all pages.
+- **Anything unknown,** such as another status, column or operator, gets a `400`.
+
+An entry in the list has the keys of an entry elsewhere but `medusa_edits`, and its `draft` has no `fields`, `translations` and `blocks`. `live` is what visitors see, as `{ title, slug }` in the original, or `null` when the entry is not live. When a new address is not published yet, `live.slug` is the one that works and `draft.slug` the one to come.
 
 ### Translations
 

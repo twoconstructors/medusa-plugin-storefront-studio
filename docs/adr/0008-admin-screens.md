@@ -1,0 +1,52 @@
+# 0008. Admin screens
+
+- Status: accepted
+- Date: 2026-12-23
+- Supersedes: none
+
+## Context
+
+D4 adds the first screens, and every later deliverable of the Editing track adds more to them. Their addresses get bookmarked, their packages have to match the store's, and Medusa's admin offers a plugin fewer building blocks than it uses itself ([notes](../medusa-notes.md#admin)). What the screens share is therefore fixed once, before there are many.
+
+## Decision
+
+**One item in Medusa's menu.** The plugin adds "Storefront" and leaves the rest of Medusa's menu as it is. Its own menu is inside the page, to the left of the content, and a selector above the content where there is no room for a menu, such as on a phone. It lists only the sections that exist. Amended 2026-12-23 (D4.2).
+
+**Addresses.** Each section has its own under `/app/storefront`, such as `/app/storefront/pages`, and `/app/storefront` leads to the pages. Search, filters, sorting and the page of a list are in the address's query, so that a reload and going back keep them. Dialogs are not in the address.
+
+**Packages come from the store.** Medusa builds a plugin's screens without the packages that the dashboard shares, so that there is one React and one query cache. The plugin declares those that it imports as peer dependencies: `@medusajs/dashboard`, `@medusajs/js-sdk`, `@tanstack/react-query`, `react`, `react-i18next` and `react-router-dom`, beside the ones it already has. A package that the dashboard does not share is a dependency of the plugin and the owner's decision.
+
+**Components.** Screens use `@medusajs/ui`, `@medusajs/icons` and what `@medusajs/dashboard/components` exports, never a file from inside the dashboard. The bar above a list is a small component of our own, the same for every list. A Tailwind class is used only when Medusa's dashboard uses it too, because a store's build can skip the others; what has none is an inline style or in a stylesheet of the plugin. Amended 2026-12-23 (D4.2).
+
+**Data.** Screens call the plugin's admin routes, and Medusa's own, through Medusa's JS SDK. They have no routes for themselves only: what a screen needs is added to the content API ([0005](0005-the-content-api.md)). A change that consists of several requests reports which of them succeeded.
+
+**Texts** are keys under `storefrontStudio` in the plugin's translation files, English for now. A message from the server is shown as it is only when there is no key for its `code`.
+
+**Actions that cannot be used** stay visible and disabled, with the reason, such as unpublishing a homepage. An action whose feature is not built yet is left out.
+
+**Browser tests** use Playwright, a development dependency, against a production build of the test store with a database of its own. They are part of `slipway run gate`, and so of CI. Rules that the server enforces are tested through the API; the browser tests prove the screens.
+
+## Consequences
+
+- A new section adds a page, a menu item, texts and browser tests, and no layout of its own.
+- A store whose dashboard packages are missing or too old is told when it installs the plugin, not when its admin breaks.
+- `gate` takes longer and needs a Chromium download once on each machine.
+- Other languages for the screens are files, not changes to code.
+- An upgrade of Medusa can change exported dashboard components; the browser tests are what notices.
+
+## Alternatives
+
+- Replacing Medusa's menu: declined by the owner; there is no official way, and an update could break it.
+- Leaving the shared packages undeclared and only documenting them: declined by the owner; a pnpm store could fail when it builds its admin.
+- Browser tests in CI only: declined by the owner; the ship's own proof would not cover the screens.
+- Medusa's public `DataTable` for lists: declined in the spec; it places the filter button differently from Medusa's Products and Orders.
+- A route that sets a homepage for several channels at once: declined by the owner; it is one more public route to keep.
+
+## Rules
+
+- **Admin addresses.** Give each section its own address under `/app/storefront`, and keep a list's search, filters, sorting and page in the query. (with: 0005)
+- **Admin packages.** Import from `@medusajs/ui`, `@medusajs/icons`, `@medusajs/dashboard/components` and the shared packages that are declared as peers, never from inside the dashboard. Use a Tailwind class only if Medusa's dashboard uses it too, and inline styles or our own stylesheet for the rest.
+- **Admin data.** Call routes through Medusa's JS SDK. Add what a screen needs to the content API, not to a route of its own. (with: 0005)
+- **Admin texts.** Write every text of a screen as a key under `storefrontStudio`.
+- **Admin actions.** Show an action that cannot be used as disabled, with the reason; leave out one that is not built.
+- **Browser tests.** Prove a screen with Playwright on a production build, as part of the gate.

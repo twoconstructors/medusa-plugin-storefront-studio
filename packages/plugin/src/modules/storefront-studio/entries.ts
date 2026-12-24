@@ -7,7 +7,36 @@ import type {
 import type { PlacementSummary } from "./placements"
 
 /** `changed` is live, with a draft that differs from what is live. */
-export type EntryStatus = "draft" | "published" | "changed"
+export const entryStatuses = ["draft", "published", "changed"] as const
+export type EntryStatus = (typeof entryStatuses)[number]
+
+/** What a list is sorted by, in Medusa's form: `-` is for descending. */
+export const entryOrders = [
+  "title",
+  "-title",
+  "created_at",
+  "-created_at",
+  "updated_at",
+  "-updated_at",
+] as const
+export type EntryOrder = (typeof entryOrders)[number]
+
+/** A time has to pass every comparison that is there. */
+export type DateFilter = Partial<Record<"$gte" | "$gt" | "$lte" | "$lt", Date>>
+
+/** An entry has to pass every filter that is there. */
+export type EntryFilters = {
+  type?: string
+  /** Looked for in the draft's title and slug. */
+  q?: string
+  id?: string[]
+  status?: EntryStatus[]
+  /** Finds the drafts that include one of the channels, or are in all. */
+  sales_channel_id?: string[]
+  created_at?: DateFilter
+  /** When the draft was last saved. */
+  updated_at?: DateFilter
+}
 
 export type DraftSummary = {
   revision: number
@@ -20,7 +49,9 @@ export type DraftSummary = {
 
 export type Draft = DraftSummary & DraftDetails
 
-/** What a list leaves out. */
+/** What a list has of a draft. */
+export type ListedDraft = DraftSummary & Pick<DraftContent, "sales_channel_ids">
+
 type DraftDetails = Pick<
   DraftContent,
   "sales_channel_ids" | "fields" | "translations" | "blocks"
@@ -30,7 +61,10 @@ export type EntryWith<DraftForm> = {
   id: string
   type: string
   status: EntryStatus
+  created_at: string
   published_at: string | null
+  /** What visitors see, in the original. `null` when it is not live. */
+  live: { title: string; slug: string } | null
   /** Where the entry is in use, such as the homepage of a sales channel. */
   placements: PlacementSummary[]
   draft: DraftForm
@@ -122,7 +156,13 @@ export function toEntry<DraftForm extends DraftSummary>(
         : draft.revision === publishedRevision
           ? "published"
           : "changed",
+    created_at: new Date(entry.created_at).toISOString(),
     published_at: publishedAt && new Date(publishedAt).toISOString(),
+    live:
+      publishedAt === null
+        ? null
+        : // An entry that is live always has an address.
+          { title: entry.title, slug: entry.slug ?? "" },
     placements,
     draft,
   }

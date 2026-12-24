@@ -2,7 +2,7 @@
 
 A [Medusa](https://medusajs.com) plugin for the content around your products: pages built from blocks, navigation menus, site settings and rich product descriptions, all managed in the Medusa admin. A store does not need a separate CMS beside it.
 
-> **Status: before the first release.** Pages with Hero and Rich text blocks can be drafted, translated, published and read, with an address in each of the store's languages. They are for all sales channels or chosen ones, and each channel can have its own homepage. All of it works through the APIs only: there are no admin screens yet. [The plugin's README](packages/plugin/README.md) describes the routes, the events and the hook, and [the product spec](docs/product-spec.md) says what is planned.
+> **Status: before the first release.** Pages with Hero and Rich text blocks can be drafted, translated, published and read, with an address in each of the store's languages. They are for all sales channels or chosen ones, and each channel can have its own homepage. Medusa's admin has a Storefront section with a list of the pages, where you can search, filter and sort them, duplicate, unpublish and delete one, and choose the homepages. Creating, editing and publishing a page works through the APIs only so far. [The plugin's README](packages/plugin/README.md) describes the setup with its peer dependencies, the screens, the routes, the events and the hook, and [the product spec](docs/product-spec.md) says what is planned.
 
 ## What is in here
 
@@ -43,9 +43,18 @@ The database uses port 5432. If Docker says the port is taken, stop the other Po
 | Command | What it runs |
 | --- | --- |
 | `pnpm check` | Plugin build, lint, types and unit tests; needs no database |
-| `pnpm gate` | `check`, then the store's production build and the API tests; needs `pnpm db:up` |
+| `pnpm gate` | `check`, then the store's production build, the API tests and the browser tests; needs `pnpm db:up` |
+| `pnpm test:browser` | Builds the plugin and the store, and runs the browser tests. Add a name, such as `storefront-section`, to run one file |
 
 CI runs `pnpm gate` on every pull request.
+
+The browser tests use [Playwright](https://playwright.dev) and need its Chromium once on each machine, and again after an upgrade of Playwright:
+
+```sh
+pnpm --filter store exec playwright install chromium
+```
+
+They start the store's production build on a free port, with a database of its own that is dropped afterwards. When a test fails, `apps/store/test-results` has its trace and the store's log.
 
 After changing a data model, generate its migration from `packages/plugin`, with `DB_USERNAME` and `DB_PASSWORD` set as in `apps/store/.env.template`:
 

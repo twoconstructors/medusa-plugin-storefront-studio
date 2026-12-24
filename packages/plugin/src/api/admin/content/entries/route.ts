@@ -16,14 +16,16 @@ export async function GET(
   req: AuthenticatedMedusaRequest<unknown, AdminListEntries>,
   res: MedusaResponse
 ): Promise<void> {
-  const { type, q, offset, limit } = req.validatedQuery as AdminListEntries
+  const { order, offset, limit, ...filters } =
+    req.validatedQuery as AdminListEntries
   const service = req.scope.resolve<StorefrontStudioService>(
     STOREFRONT_STUDIO_MODULE
   )
-  const { entries, count } = await service.listEntries(
-    { type, q },
-    { offset, limit }
-  )
+  const { entries, count } = await service.listEntries(filters, {
+    order,
+    offset,
+    limit,
+  })
   res.json({
     entries: await withSavers(req.scope, entries),
     count,

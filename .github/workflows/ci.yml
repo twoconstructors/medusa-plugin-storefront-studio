@@ -41,4 +41,5 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: cp apps/store/.env.template apps/store/.env
+      - run: pnpm --filter store exec playwright install --with-deps --only-shell chromium
       - run: pnpm gate

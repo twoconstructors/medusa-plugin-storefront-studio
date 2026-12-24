@@ -21,6 +21,7 @@
     "check": "pnpm check",
     "step-check": "pnpm check",
     "test-integration": "pnpm test:integration",
+    "test-browser": "pnpm test:browser",
     "gate": "pnpm gate"
   },
   "ci": {
