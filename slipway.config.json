@@ -13,7 +13,8 @@
     "branch": "lane/D{n}",
     "worktree": "../{repo}-D{n}",
     "copy": [
-      "apps/store/.env"
+      "apps/store/.env",
+      "apps/storefront/.env"
     ],
     "setup": "pnpm install"
   },

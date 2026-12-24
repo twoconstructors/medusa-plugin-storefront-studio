@@ -1,0 +1,87 @@
+/**
+ * What the plugin's Store API returns. Written by hand, and compared with the
+ * plugin's own types by `__tests__/answers.unit.spec.ts`.
+ */
+
+export type RichTextMark =
+  | { type: "bold" }
+  | { type: "italic" }
+  | { type: "link"; attrs: { href: string } }
+
+export type RichTextNode = {
+  type: string
+  attrs?: { level: number }
+  content?: RichTextNode[]
+  marks?: RichTextMark[]
+  text?: string}
+
+export type RichTextDocument = { type: "doc"; content: RichTextNode[] }
+
+export type Link = { url: string }
+
+/** The value of a field. An empty text is `""`, an empty link `null`. */
+export type FieldValue = string | boolean | RichTextDocument | Link | null
+
+export type FieldValues = Record<string, FieldValue>
+
+export type Block<Fields = FieldValues> = {
+  id: string
+  type: string
+  fields: Fields
+}
+
+/** An address of the entry. The original's `locale` can be `null`. */
+export type Alternate = { locale: string | null; slug: string }
+
+/** An entry as a list has it. */
+export type EntrySummary<Fields = FieldValues> = {
+  id: string
+  type: string
+  /** The language of the answer. `null` for the original. */
+  locale: string | null
+  title: string
+  /** The whole address. Do not take it for one part of a path. */
+  slug: string
+  /** Where the entry is live: the original first, then the other languages. */
+  alternates: Alternate[]
+  published_at: string
+  is_homepage: boolean
+  fields: Fields
+}
+
+/** An entry with its blocks. */
+export type Entry<Fields = FieldValues> = EntrySummary<Fields> & {
+  blocks: Block[]
+}
+
+/** A draft or an earlier version. Its `slug` can be `""`. */
+export type PreviewEntry<Fields = FieldValues> = Omit<
+  Entry<Fields>,
+  "published_at"
+> & { published_at: string | null }
+
+/** The answer of `GET /store/content/entries/:type`. */
+export type EntryList<Fields = FieldValues> = {
+  entries: EntrySummary<Fields>[]
+  count: number
+  offset: number
+  limit: number
+}
+
+/** The `fields` of an entry of type `page`. */
+export type PageFields = {
+  seo_title: string
+  seo_description: string
+  hide_from_search: boolean
+}
+
+/** The `fields` of a block of type `hero`. */
+export type HeroFields = {
+  heading: string
+  text: string
+  button_label: string
+  button_link: Link | null
+}
+
+/** The `fields` of a block of type `rich_text`. */
+export type RichTextFields = { content: RichTextDocument | null }

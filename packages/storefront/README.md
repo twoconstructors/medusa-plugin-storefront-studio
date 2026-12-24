@@ -1,0 +1,45 @@
+# medusa-storefront-studio-react
+
+React components for a storefront that shows content from [`medusa-plugin-storefront-studio`](../plugin/README.md). It needs React 19, and works in any React framework. It is not published yet.
+
+```tsx
+import { ContentBlocks, RichText } from "medusa-storefront-studio-react"
+
+const Hero = ({ fields }) => <h1>{fields.heading}</h1>
+const Text = ({ fields }) => <RichText content={fields.content} />
+
+<ContentBlocks
+  blocks={entry.blocks}
+  components={{ hero: Hero, rich_text: Text }}
+/>
+```
+
+- **`ContentBlocks`** renders each block with your component for its type, which gets the block's `id`, `type` and `fields`. A block of a type that has no component is left out.
+- **`RichText`** renders the document in a rich text field, as plain HTML elements without classes. It never renders HTML from the content, and shows a link that is not safe as its text.
+- **Types** for the answers of the Store API, such as `Entry<PageFields>`, `PreviewEntry` and `Block<HeroFields>`.
+
+Both components render on a server.
+
+## The preview page
+
+`PreviewConnection` connects the page that the editor shows in its frame:
+
+```tsx
+"use client"
+
+import { PreviewConnection } from "medusa-storefront-studio-react/preview"
+
+<PreviewConnection
+  adminUrl="https://admin.example.com"
+  onRefresh={() => …}
+  onToken={(token) => …}
+/>
+```
+
+- **`adminUrl`** is where Medusa's admin is. Messages from any other address are ignored.
+- **`onRefresh`** is called after each save. Fetch the draft again, without a reload, so that the page does not scroll.
+- **`onToken`** is called with a new token before the old one expires. Fetch with it at once, and from then on.
+
+Render it also when the token is refused, because only the editor can send a new one. While the page is in the editor's frame, its links are not followed. Outside a frame, it does nothing.
+
+[`apps/storefront`](../../apps/storefront) is a complete example for Next.js. Its `proxy.ts` has the headers that the preview page needs.

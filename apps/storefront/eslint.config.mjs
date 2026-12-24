@@ -1,0 +1,13 @@
+import nextVitals from "eslint-config-next/core-web-vitals"
+import nextTypescript from "eslint-config-next/typescript"
+import { defineConfig, globalIgnores } from "eslint/config"
+
+export default defineConfig([
+  ...nextVitals,
+  ...nextTypescript,
+  globalIgnores([".next/", "next-env.d.ts"]),
+  {
+    // Links are plain, as they are in a rich text.
+    rules: { "@next/next/no-html-link-for-pages": "off" },
+  },
+])

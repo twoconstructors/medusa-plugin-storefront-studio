@@ -9,10 +9,10 @@ A [Medusa](https://medusajs.com) plugin for the content around your products: pa
 | Folder | Contents |
 | --- | --- |
 | `packages/plugin` | The plugin, published as `medusa-plugin-storefront-studio` |
+| `packages/storefront` | [React components for storefronts](packages/storefront/README.md), `medusa-storefront-studio-react`, not published yet |
 | `apps/store` | A standard Medusa store with demo products, used to develop and test the plugin |
+| `apps/storefront` | A Next.js storefront that shows the store's pages and previews, and an example to copy from |
 | `docs` | The product spec, notes on Medusa's behaviour, and Slipway's plans and decision records |
-
-The spec also describes `packages/storefront` (the React package) and `apps/storefront` (a Next.js storefront for the live preview). They are added by the deliverables that need them.
 
 ## Run it
 
@@ -24,16 +24,16 @@ pnpm dev:setup
 pnpm dev
 ```
 
-The admin is at <http://localhost:9000/app>. Sign in with `admin@example.com` and `supersecret`.
+The admin is at <http://localhost:9000/app>. Sign in with `admin@example.com` and `supersecret`. The storefront is at <http://localhost:8000>, and answers with a 404 until the store has a homepage.
 
-`pnpm dev:setup` is for the first run, and is safe to repeat. It creates `apps/store/.env` if there is none, starts PostgreSQL in Docker, builds the plugin, creates the tables and adds the demo products and the admin user. `pnpm dev` starts the database if it is not running, then rebuilds the plugin on each change: the store restarts for server code, and admin screens update in place.
+`pnpm dev:setup` is for the first run, and is safe to repeat. It creates `apps/store/.env` if there is none, starts PostgreSQL in Docker, builds the plugin and the React package, creates the tables, adds the demo products and the admin user, and writes the store's publishable API key to `apps/storefront/.env`. `pnpm dev` starts the database if it is not running, then the store and the storefront, and rebuilds the plugin and the React package on each change: the store restarts for server code, and admin screens and the storefront update in place.
 
 | Command | What it does |
 | --- | --- |
 | `pnpm db:up` | Starts the database container, `medusa-plugin-storefront-studio-postgres` |
 | `pnpm db:down` | Stops it and keeps the data |
 | `pnpm db:migrate` | Applies new migrations |
-| `pnpm db:seed` | Adds the demo products and the admin user, if they are missing |
+| `pnpm db:seed` | Adds the demo products, the admin user and the storefront's API key, if they are missing |
 | `pnpm db:reset` | **Deletes all local data**, then runs `pnpm dev:setup` again |
 
 The database uses port 5432. If Docker says the port is taken, stop the other PostgreSQL first.
@@ -42,9 +42,9 @@ The database uses port 5432. If Docker says the port is taken, stop the other Po
 
 | Command | What it runs |
 | --- | --- |
-| `pnpm check` | Plugin build, lint, types and unit tests; needs no database |
-| `pnpm gate` | `check`, then the store's production build, the API tests and the browser tests; needs `pnpm db:up` |
-| `pnpm test:browser` | Builds the plugin and the store, and runs the browser tests. Add a name, such as `storefront-section`, to run one file |
+| `pnpm check` | Builds of the plugin and the React package, lint, types and unit tests; needs no database |
+| `pnpm gate` | `check`, then the production builds of the store and the storefront, the API tests and the browser tests; needs `pnpm db:up` |
+| `pnpm test:browser` | Builds the packages, the store and the storefront, and runs the browser tests. Add a name, such as `storefront-section`, to run one file |
 
 CI runs `pnpm gate` on every pull request.
 
@@ -54,7 +54,7 @@ The browser tests use [Playwright](https://playwright.dev) and need its Chromium
 pnpm --filter store exec playwright install chromium
 ```
 
-They start the store's production build on a free port, with a database of its own that is dropped afterwards. When a test fails, `apps/store/test-results` has its trace and the store's log.
+They start the production builds of the store and the storefront on free ports, with a database of their own that is dropped afterwards. When a test fails, `apps/store/test-results` has its trace and both logs.
 
 After changing a data model, generate its migration from `packages/plugin`, with `DB_USERNAME` and `DB_PASSWORD` set as in `apps/store/.env.template`:
 

@@ -6,21 +6,23 @@
     "node": ">=22.23.4"
   },
   "scripts": {
-    "dev:setup": "node scripts/copy-env.mjs && pnpm db:up && pnpm --filter medusa-plugin-storefront-studio build && pnpm db:migrate && pnpm db:seed",
+    "dev:setup": "node scripts/copy-env.mjs && pnpm db:up && pnpm build:packages && pnpm db:migrate && pnpm db:seed",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter store db:migrate",
     "db:seed": "pnpm --filter store seed",
     "db:reset": "docker compose down --volumes && pnpm dev:setup",
-    "dev": "pnpm db:up && pnpm --filter medusa-plugin-storefront-studio build && pnpm --parallel -r dev",
+    "dev": "pnpm db:up && pnpm build:packages && pnpm --parallel -r dev",
     "build": "pnpm -r build",
+    "build:packages": "pnpm --filter \"./packages/*\" build",
+    "build:apps": "pnpm --filter \"./apps/*\" build",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",
     "test:unit": "pnpm -r test:unit",
     "test:integration": "pnpm --filter medusa-plugin-storefront-studio build && pnpm --filter store test:integration:http",
-    "test:browser": "pnpm --filter medusa-plugin-storefront-studio build && pnpm --filter store build && pnpm --filter store test:browser",
-    "check": "pnpm --filter medusa-plugin-storefront-studio build && pnpm lint && pnpm typecheck && pnpm test:unit",
-    "gate": "pnpm check && pnpm --filter store build && pnpm --filter store test:integration:http && pnpm --filter store test:browser"
+    "test:browser": "pnpm build:packages && pnpm build:apps && pnpm --filter store test:browser",
+    "check": "pnpm build:packages && pnpm lint && pnpm typecheck && pnpm test:unit",
+    "gate": "pnpm check && pnpm build:apps && pnpm --filter store test:integration:http && pnpm --filter store test:browser"
   },
   "pnpm": {
     "overrides": {

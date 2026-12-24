@@ -1,6 +1,6 @@
 # 0010. Storefront package
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-25
 - Supersedes: none
 
@@ -12,11 +12,11 @@ The Store API returns blocks and rich text as data ([0004](0004-block-and-field-
 
 **A package of its own,** `medusa-storefront-studio-react` in `packages/storefront`, beside the plugin, because a storefront must not install Medusa's server. It is private until the owner decides to publish it.
 
-**React is its only peer dependency,** and it has no other runtime dependency. It works in any React framework and has:
+**React is its only peer dependency,** in version 19 (amended 2026-12-25 (D6.2)), and it has no other runtime dependency. It works in any React framework and has:
 
 - `ContentBlocks`, which takes `blocks` and `components`, a map from a block's type to a component of the storefront. The component gets the block's `id`, `type` and `fields`. A type without a component is left out.
 - `RichText`, which renders the document that the Store API returns: only the nodes and marks that the server accepts, and never raw HTML.
-- `PreviewConnection`, which does the page's side of the messages. The framework's own parts are given to it as functions: what to do on a refresh, and with a new token.
+- `PreviewConnection`, which does the page's side of the messages. The framework's own parts are given to it as functions: what to do on a refresh, and with a new token. It also gets the admin's address, and keeps the links of a page in a frame from being followed. Amended 2026-12-25 (D6.2).
 - The types of the Store API's answers.
 
 `ContentBlocks` and `RichText` have no state or effects, so that they render on a server. `PreviewConnection` is a client component in an entry point of its own.
