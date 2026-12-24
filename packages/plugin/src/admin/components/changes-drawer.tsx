@@ -41,8 +41,23 @@ export const ChangesDrawer = ({
   /** For a screen reader too, which does not see that a text was copied. */
   const [note, setNote] = useState("")
 
-  const { entry, failure } = state
+  const { entry, failure, failed } = state
   const conflict = failure?.reason === "conflict" ? failure : undefined
+  /** After a publish, there is nothing that has to be copied first. */
+  const conflictText = (name: string | null) => {
+    const key =
+      failed === "save"
+        ? name === null
+          ? "noName"
+          : "by"
+        : name === null
+          ? "publishNoName"
+          : "publishBy"
+    const text = t(`storefrontStudio.editor.conflict.${key}`, { name })
+    return failed === "save"
+      ? text
+      : `${t(`storefrontStudio.editor.failed.${failed}`)} ${text}`
+  }
   const load = useMutation({
     mutationFn: (id: string) => loadEntry(id),
     onSuccess: onLoad,
@@ -101,13 +116,9 @@ export const ChangesDrawer = ({
         </Drawer.Header>
         <Drawer.Body className="flex flex-col gap-y-6 overflow-y-auto">
           <Drawer.Description className="txt-small text-ui-fg-subtle">
-            {!conflict
-              ? t("storefrontStudio.editor.changes.text")
-              : conflict.savedBy === null
-                ? t("storefrontStudio.editor.conflict.noName")
-                : t("storefrontStudio.editor.conflict.by", {
-                    name: conflict.savedBy,
-                  })}
+            {conflict
+              ? conflictText(conflict.savedBy)
+              : t("storefrontStudio.editor.changes.text")}
           </Drawer.Description>
           {loadFailure && (
             <Failure>

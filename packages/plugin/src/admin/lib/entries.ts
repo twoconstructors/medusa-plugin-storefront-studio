@@ -10,6 +10,7 @@ import type {
 } from "../../definitions"
 import { emptyContent, type DefinitionGroup } from "./definitions"
 import type {
+  PublishDraft,
   ReadEntry,
   SaveFailure,
   SendDraft,
@@ -114,7 +115,7 @@ const pathOf = (id: string) => `${ENTRIES}/${encodeURIComponent(id)}`
 export type LoadedEntry = { entry: Entry; wasPublished: boolean }
 
 /**
- * How long loading or saving an entry may take. Without an end, a connection that
+ * How long loading, saving or publishing an entry may take. Without an end, a connection that
  * is lost without a word would stop the editor for minutes.
  */
 const ENTRY_TIMEOUT = 60_000
@@ -135,35 +136,42 @@ export async function loadEntry(id: string): Promise<LoadedEntry> {
 /** Creates an entry of the type, or saves the draft of the one that is given. */
 export const sendDraft =
   (type: string): SendDraft<Entry> =>
-  async (content, entry) => {
-    const wasOffline = !navigator.onLine
-    const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
-    try {
-      return await (entry
-        ? postWithDetails<{ entry: Entry }>(
-            pathOf(entry.id),
-            { revision: entry.draft.revision, ...content },
-            signal
-          )
-        : postWithDetails<{ entry: Entry }>(
-            ENTRIES,
-            { type, ...content },
-            signal
-          ))
-    } catch (error) {
-      const errors =
-        error instanceof DetailedError && error.code === "invalid_content"
-          ? (error.details.errors as ContentError[])
-          : []
-      if (errors.length > 0) {
-        return { errors }
-      }
-      // What failed without a connection never reached the server. `fetch` throws
-      // a `TypeError` then.
-      const mayBeStored = !(wasOffline && error instanceof TypeError)
-      return { failure: toFailure(error, entry !== undefined, mayBeStored) }
+  (content, entry) =>
+    entry
+      ? sendChange<{ entry: Entry; warnings: ContentError[] }>(
+          pathOf(entry.id),
+          { revision: entry.draft.revision, ...content },
+          true
+        )
+      : sendChange(ENTRIES, { type, ...content }, false)
+
+export const publishDraft: PublishDraft<Entry> = ({ id, draft }) =>
+  sendChange(`${pathOf(id)}/publish`, { revision: draft.revision }, true)
+
+/** Sends a change to an entry, which `isStored` or is new. It never throws. */
+async function sendChange<Answer extends { entry: Entry }>(
+  path: string,
+  body: object,
+  isStored: boolean
+): Promise<Answer | { errors: ContentError[] } | { failure: SaveFailure }> {
+  const wasOffline = !navigator.onLine
+  const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
+  try {
+    return await postWithDetails<Answer>(path, body, signal)
+  } catch (error) {
+    const errors =
+      error instanceof DetailedError && error.code === "invalid_content"
+        ? (error.details.errors as ContentError[])
+        : []
+    if (errors.length > 0) {
+      return { errors }
     }
+    // What failed without a connection never reached the server. `fetch` throws
+    // a `TypeError` then.
+    const mayBeStored = !(wasOffline && error instanceof TypeError)
+    return { failure: toFailure(error, isStored, mayBeStored) }
   }
+}
 
 /** The entry as it is stored now, for when the answer to a save was lost. */
 export const readEntry: ReadEntry<Entry> = async ({ id }) => {

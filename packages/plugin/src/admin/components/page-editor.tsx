@@ -22,6 +22,7 @@ import type { ContentError } from "../../definitions"
 import { suggestSlug } from "../../definitions/slug"
 import { DraftStore, type DraftState } from "../lib/draft-store"
 import {
+  publishDraft,
   readEntry,
   sendDraft,
   useOpenedEntry,
@@ -30,6 +31,7 @@ import {
   type LoadedEntry,
   type OpenedEntry,
 } from "../lib/entries"
+import { errorsByPath, problemsOf, type Place } from "../lib/problems"
 import { PAGES_PATH } from "../lib/sections"
 import { isRefusal, useErrorText } from "../lib/use-error-text"
 import { useFailureText } from "../lib/use-failure-text"
@@ -40,13 +42,17 @@ import { BlockList } from "./block-list"
 import { ChangesDrawer } from "./changes-drawer"
 import { ChannelsField } from "./channels-field"
 import { DefinitionFields } from "./definition-fields"
-import { FormField } from "./form-field"
+import { focusField, FormField } from "./form-field"
+import { ProblemList } from "./problem-list"
 import { StatusMark } from "./status-mark"
 
 const TYPE = "page"
 
 /** The button that opens a new page, which the list always has. */
 export const CREATE_BUTTON_ID = "sfs-create-page"
+
+const PUBLISH_BUTTON_ID = "sfs-publish"
+const PUBLISH_REASON_ID = "sfs-publish-reason"
 
 /**
  * The full-screen editor of a page, or without an id of a new one, over the list
@@ -131,6 +137,7 @@ const Editor = ({
         entry: openedEntry,
         empty,
         send: sendDraft(TYPE),
+        publish: publishDraft,
         read: readEntry,
       })
   )
@@ -144,7 +151,12 @@ const Editor = ({
     }
   }, [store])
   const state = useSyncExternalStore(store.subscribe, store.getState)
-  const { entry, content, refused, failure } = state
+  const { entry, content, stored, refused, failure } = state
+  const isPublishing = state.progress === "publishing"
+  const problems = problemsOf(state, definition, blockTypes)
+  const problemByPath = errorsByPath(problems)
+  /** By path. A refused value is not even saved, so that comes first. */
+  const errors = { ...problemByPath, ...refused }
 
   const [isShowingChanges, setShowingChanges] = useState(false)
   useEffect(() => {
@@ -189,7 +201,42 @@ const Editor = ({
     })
 
   const [everPublished, setEverPublished] = useState(wasPublished)
-  const isPublished = everPublished || entry?.live != null
+  const isLive = entry?.live != null
+  const isPublished = everPublished || isLive
+  useEffect(() => {
+    // It stays so when someone takes the page offline.
+    if (isLive) {
+      setEverPublished(true)
+    }
+  }, [isLive])
+
+  const [tab, setTab] = useState("content")
+  const problemList = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!isPublishing) {
+      problemList.current?.focus()
+    }
+  }, [isPublishing])
+  const [target, setTarget] = useState<{ path: string }>()
+  useEffect(() => {
+    if (target) {
+      // A tab has its fields only a moment after it was opened.
+      const frame = requestAnimationFrame(() => focusField(target.path))
+      return () => cancelAnimationFrame(frame)
+    }
+  }, [target])
+  const goTo = ({ path, block }: Place) => {
+    const isInContent =
+      block !== undefined ||
+      path === "title" ||
+      (path === "slug" && !isPublished)
+    setTab(isInContent ? "content" : "settings")
+    if (block) {
+      openBlock(block.key, true)
+    }
+    setTarget({ path })
+  }
+
   const followsTitle = useRef(hasSuggestedSlug(content))
   const loadNewer = (newer: LoadedEntry) => {
     store.replace(newer.entry)
@@ -206,13 +253,20 @@ const Editor = ({
   const address = (
     <AddressField
       slug={content.slug}
-      error={refused.slug}
+      error={errors.slug}
+      warning={
+        content.slug === stored.slug
+          ? state.warnings.find(({ path }) => path === "slug")
+          : undefined
+      }
       onChange={(slug) => {
         followsTitle.current = false
         store.change({ slug })
       }}
     />
   )
+
+  const reason = reasonNotToPublish(state)
 
   return (
     <>
@@ -232,31 +286,70 @@ const Editor = ({
             </FocusModal.Title>
             <StatusMark status={entry?.status ?? "draft"} />
           </div>
-          <Progress state={state} />
+          <div className="sfs-editor-state">
+            <Progress state={state} />
+            <PublishButton
+              isPublishing={isPublishing}
+              isDescribed={reason !== undefined}
+              onPublish={() => void store.publish()}
+            />
+          </div>
         </div>
       </FocusModal.Header>
-      <Tabs defaultValue="content" className="sfs-editor-tabs">
-        <Tabs.List className="shrink-0 border-b px-4 py-2">
-          <Tabs.Trigger value="content">
-            {t("storefrontStudio.editor.tabs.content")}
-          </Tabs.Trigger>
-          <Tabs.Trigger value="settings">
-            {t("storefrontStudio.editor.tabs.settings")}
-          </Tabs.Trigger>
-        </Tabs.List>
+      <Tabs value={tab} onValueChange={setTab} className="sfs-editor-tabs">
+        <div className="sfs-editor-tab-bar border-b px-4 py-2">
+          <Tabs.List className="shrink-0">
+            <Tabs.Trigger value="content">
+              {t("storefrontStudio.editor.tabs.content")}
+            </Tabs.Trigger>
+            <Tabs.Trigger value="settings">
+              {t("storefrontStudio.editor.tabs.settings")}
+            </Tabs.Trigger>
+          </Tabs.List>
+          {reason !== undefined && (
+            <Text
+              id={PUBLISH_REASON_ID}
+              size="xsmall"
+              leading="compact"
+              className="text-ui-fg-muted"
+            >
+              {t(`storefrontStudio.editor.publish.reasons.${reason}`)}
+            </Text>
+          )}
+        </div>
         <div className="sfs-editor-body">
           {failure && (
-            <SaveFailure
+            <FailureNotice
+              state={state}
               failure={failure}
               onRetry={() => void store.save()}
+              onPublishAgain={() => {
+                // The button that was used is gone in a moment.
+                document.getElementById(PUBLISH_BUTTON_ID)?.focus()
+                void store.publish()
+              }}
               onCreateAgain={() => void store.createAgain()}
               onShowChanges={() => setShowingChanges(true)}
             />
           )}
-          <Tabs.Content value="content" className="sfs-editor-form">
+          {problems.length > 0 && (
+            <ProblemList
+              ref={problemList}
+              problems={problems}
+              blockTypes={blockTypes}
+              inert={isPublishing}
+              onGoTo={goTo}
+            />
+          )}
+          <Tabs.Content
+            value="content"
+            className="sfs-editor-form"
+            inert={isPublishing}
+          >
             <FormField
               label={t("storefrontStudio.editor.titleField")}
-              error={refused.title}
+              path="title"
+              error={errors.title}
             >
               {(control) => (
                 <Input
@@ -273,16 +366,21 @@ const Editor = ({
               blockTypes={blockTypes}
               blocks={content.blocks}
               refused={refused}
+              problems={problemByPath}
               openKeys={openBlocks}
               onOpenChange={openBlock}
               store={store}
             />
           </Tabs.Content>
-          <Tabs.Content value="settings" className="sfs-editor-form">
+          <Tabs.Content
+            value="settings"
+            className="sfs-editor-form"
+            inert={isPublishing}
+          >
             {address}
             <ChannelsField
               ids={content.sales_channel_ids}
-              error={refused.sales_channel_ids}
+              error={errors.sales_channel_ids}
               onChange={(sales_channel_ids) =>
                 store.change({ sales_channel_ids })
               }
@@ -291,14 +389,10 @@ const Editor = ({
               group="content_types"
               definition={definition}
               values={content.fields}
-              errors={Object.fromEntries(
-                definition.fields.map(({ name }) => [
-                  name,
-                  refused[`fields.${name}`],
-                ])
-              )}
+              pathOf={fieldPath}
+              errors={errors}
               onChange={(name, value) =>
-                store.change({ [`fields.${name}`]: value })
+                store.change({ [fieldPath(name)]: value })
               }
             />
           </Tabs.Content>
@@ -332,18 +426,81 @@ const Editor = ({
 const hasSuggestedSlug = ({ title, slug }: { title: string; slug: string }) =>
   slug === suggestSlug(title)
 
+const fieldPath = (name: string) => `fields.${name}`
+
+/** The key of why the page cannot be published now, if it cannot. */
+function reasonNotToPublish({
+  entry,
+  refused,
+  progress,
+  failure,
+  failed,
+}: DraftState<Entry>): string | undefined {
+  if (progress === "publishing" || progress === "saving") {
+    return undefined
+  }
+  if (failure && failed === "save") {
+    return "notSaved"
+  }
+  if (failure?.reason === "conflict") {
+    return "notNewest"
+  }
+  if (Object.keys(refused).length > 0) {
+    return "refused"
+  }
+  if (!entry) {
+    return "empty"
+  }
+  return entry.status === "published" ? "unchanged" : undefined
+}
+
+/** It stays a button that has the focus, also when it cannot be used. */
+const PublishButton = ({
+  isPublishing,
+  isDescribed,
+  onPublish,
+}: {
+  isPublishing: boolean
+  /** Whether there is a text that says why it cannot be used. */
+  isDescribed: boolean
+  onPublish: () => void
+}) => {
+  const { t } = useTranslation()
+  const isDisabled = isPublishing || isDescribed
+  return (
+    <Button
+      type="button"
+      id={PUBLISH_BUTTON_ID}
+      size="small"
+      className="sfs-publish shrink-0"
+      aria-disabled={isDisabled}
+      aria-describedby={isDescribed ? PUBLISH_REASON_ID : undefined}
+      onClick={() => !isDisabled && onPublish()}
+    >
+      {t("storefrontStudio.editor.publish.action")}
+    </Button>
+  )
+}
+
 const AddressField = ({
   slug,
   error,
+  warning,
   onChange,
 }: {
   slug: string
   error: ContentError | undefined
+  warning: ContentError | undefined
   onChange: (slug: string) => void
 }) => {
   const { t } = useTranslation()
   return (
-    <FormField label={t("storefrontStudio.editor.address")} error={error}>
+    <FormField
+      label={t("storefrontStudio.editor.address")}
+      path="slug"
+      error={error}
+      warning={warning}
+    >
       {(control) => (
         <HandleInput
           {...control}
@@ -358,7 +515,7 @@ const AddressField = ({
   )
 }
 
-/** Whether all that is on the screen is saved. */
+/** Whether all that is on the screen is saved, and whether that is live now. */
 const Progress = ({
   state: { entry, progress },
 }: {
@@ -374,8 +531,10 @@ const Progress = ({
       role="status"
       className={
         progress === "incomplete" || progress === "failed"
-          ? "shrink-0 text-ui-fg-error"
-          : "shrink-0 text-ui-fg-muted"
+          ? "text-ui-fg-error"
+          : progress === "live"
+            ? "text-ui-fg-base"
+            : "text-ui-fg-muted"
       }
     >
       {!isUntouched && t(`storefrontStudio.editor.progress.${progress}`)}
@@ -383,15 +542,22 @@ const Progress = ({
   )
 }
 
-/** Why the changes are not saved, with what can be done about it. */
-const SaveFailure = ({
+/**
+ * Why the changes are not saved, or the page is not published, with what can be
+ * done about it.
+ */
+const FailureNotice = ({
+  state: { failed },
   failure,
   onRetry,
+  onPublishAgain,
   onCreateAgain,
   onShowChanges,
 }: {
+  state: DraftState<Entry>
   failure: NonNullable<DraftState<Entry>["failure"]>
   onRetry: () => void
+  onPublishAgain: () => void
   onCreateAgain: () => void
   onShowChanges: () => void
 }) => {
@@ -405,7 +571,8 @@ const SaveFailure = ({
     <Alert role="alert" variant="error">
       <div className="flex flex-col items-start gap-y-2">
         <p>
-          {t("storefrontStudio.editor.failed")} {failureText(failure)}
+          {t(`storefrontStudio.editor.failed.${failed}`)}{" "}
+          {failureText(failure, failed)}
         </p>
         <div className="flex flex-wrap gap-2">
           {reason === "signed_out" && (
@@ -414,7 +581,9 @@ const SaveFailure = ({
             </NewTabButton>
           )}
           {(reason === "no_answer" || reason === "signed_out") && (
-            <FailureButton onClick={onRetry}>
+            <FailureButton
+              onClick={failed === "save" ? onRetry : onPublishAgain}
+            >
               {t("storefrontStudio.list.tryAgain")}
             </FailureButton>
           )}
@@ -428,9 +597,17 @@ const SaveFailure = ({
               </FailureButton>
             </>
           )}
-          <FailureButton onClick={onShowChanges}>
-            {t("storefrontStudio.editor.changes.show")}
-          </FailureButton>
+          {failed === "save" ? (
+            <FailureButton onClick={onShowChanges}>
+              {t("storefrontStudio.editor.changes.show")}
+            </FailureButton>
+          ) : (
+            reason === "conflict" && (
+              <FailureButton onClick={onShowChanges}>
+                {t("storefrontStudio.editor.conflict.load")}
+              </FailureButton>
+            )
+          )}
         </div>
       </div>
     </Alert>
@@ -466,7 +643,7 @@ const NewTabButton = ({
 
 /** Before changes are lost that could not be saved. */
 const LeavePrompt = ({
-  state: { failure },
+  state: { failure, failed },
   onStay,
   onLeave,
 }: {
@@ -482,7 +659,7 @@ const LeavePrompt = ({
       title={t("storefrontStudio.editor.leave.title")}
       text={
         failure
-          ?`${t("storefrontStudio.editor.leave.failed")} ${failureText(failure)}`
+          ? `${t("storefrontStudio.editor.leave.failed")} ${failureText(failure, failed)}`
           : t("storefrontStudio.editor.leave.incomplete")
       }
       cancel={t("storefrontStudio.editor.leave.stay")}

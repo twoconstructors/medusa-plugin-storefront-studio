@@ -60,6 +60,7 @@ export const ChannelsField = ({
       role="group"
       aria-labelledby={id}
       className="flex flex-col gap-y-2"
+      data-path="sales_channel_ids"
       aria-describedby={error && `${id}-error`}
     >
       <Text id={id} size="small" leading="compact" weight="plus">

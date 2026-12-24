@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them and edits their titles, addresses, settings and blocks; images, translations and publishing work through the APIs only so far.
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes and publishes them; images and translations work through the APIs only so far.
 
 ## Set up
 
@@ -56,8 +56,11 @@ The editor changes a page's draft, in the original language. Visitors see nothin
 - **Rich text** has two sizes of headings, bold, italic, bulleted and numbered lists, line breaks and links. Text that you paste keeps these and loses everything else, such as colours, images and unsafe links; a table becomes a line of text for each row. <kbd>Alt</kbd> with <kbd>F10</kbd> goes from the text to its buttons, and the arrow keys go from one to the next.
 - **Settings** has the address, the sales channels and the page's SEO fields. The channels are left out in a store that has only one.
 - **A value that cannot be saved,** such as an address with a space or a link to `example.com` without `https://`, is marked at its field, and at its block while that is closed. The rest is saved without it.
-- **When someone else saved the page** in the meantime, nothing of theirs is overwritten. The editor says who it was and lists your changes that are not saved. Copy the texts that you want to keep, one by one or all at once, and load the newer version to go on from there. A rich text is copied without its formatting.
-- **Without a connection,** what you typed stays on the screen. The editor says that it is not saved, and tries again by itself until it is. Only when the connection is lost while a new page is being created, it asks you first, because the page may exist already.
+- **Publish** saves what is open and makes it live. The fields cannot be changed until it is done, and the top then says that the page is live. When the button cannot be used, the reason is below it: nothing has changed since the last publish, or a change is not saved.
+- **When something is missing or wrong,** nothing is published, and a list above the form has all of it at once. Each entry is a link to its field, and a closed block says how many it has. An entry disappears when you change its field. What the editor does not show, such as an address in another language or a text that was changed in Medusa, has no link and says where to solve it.
+- **An address that another published page has** is marked while you edit, as soon as it is saved. The page can be published only with another one.
+- **When someone else saved the page** in the meantime, nothing is published, and nothing of theirs is overwritten. The editor says who it was and lists your changes that are not saved. Copy the texts that you want to keep, one by one or all at once, and load the newer version to go on from there. A rich text is copied without its formatting.
+- **Without a connection,** what you typed stays on the screen. The editor says that it is not saved, and tries again by itself until it is. Only when the connection is lost while a new page is being created, it asks you first, because the page may exist already. A publish is never tried again by itself: when its answer was lost, the editor finds out whether the page is live, and otherwise you publish again.
 - **When the page was deleted or your login has ended,** the editor says so, and the texts can still be copied. After an ended login, sign in again in another tab and try again.
 - **What the editor cannot change yet,** such as translations, images and the languages of a block, stays as it is.
 

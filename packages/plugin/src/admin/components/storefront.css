@@ -145,6 +145,38 @@
   flex-shrink: 0;
 }
 
+.sfs-editor-state {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: right;
+}
+
+/* As Medusa's own disabled buttons, but this one can keep the focus. */
+.sfs-publish[aria-disabled="true"] {
+  background: var(--bg-disabled);
+  color: var(--fg-disabled);
+  cursor: not-allowed;
+}
+
+.sfs-publish[aria-disabled="true"]:not(:focus-visible) {
+  box-shadow: var(--buttons-neutral);
+}
+
+.sfs-publish[aria-disabled="true"]::after {
+  display: none;
+}
+
+/* With why the page cannot be published, below the button for that. */
+.sfs-editor-tab-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: right;
+}
+
 .sfs-editor-tabs {
   display: flex;
   flex: 1 1 0;
@@ -164,8 +196,18 @@
   margin-inline: auto;
 }
 
-.sfs-editor-body > [role="alert"] {
+.sfs-editor-body > [role="alert"],
+.sfs-problems {
   margin-bottom: 24px;
+}
+
+.sfs-problems {
+  overflow-wrap: anywhere;
+}
+
+/* During a publish. */
+.sfs-editor-body > [inert] {
+  opacity: 0.6;
 }
 
 .sfs-editor-form[data-state="active"],
@@ -344,6 +386,19 @@
     max-width: 100%;
   }
 
+  /* The header's "esc": a phone has no such key, and needs the room. */
+  .sfs-editor kbd {
+    display: none;
+  }
+
+  .sfs-editor-state {
+    gap: 8px;
+  }
+
+  .sfs-editor-state > [role="status"]:not(:empty) {
+    min-width: 72px;
+  }
+
   .sfs-editor-body {
     padding: 16px;
   }
@@ -358,6 +413,8 @@
     padding-block: 0;
   }
 
+  .sfs-publish,
+  .sfs-problems button,
   .sfs-block-toggle,
   .sfs-editor-body > [role="alert"] :is(a, button) {
     min-height: 44px;

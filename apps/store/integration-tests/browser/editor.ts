@@ -1,6 +1,6 @@
 /** What the tests of the editor share. */
-import type { Page } from "@playwright/test"
-import { expect } from "./test"
+import type { APIRequestContext, Page } from "@playwright/test"
+import { expect, signIn } from "./test"
 
 export const PATH = "/storefront/pages"
 export const ENTRIES = "/admin/content/entries"
@@ -15,6 +15,67 @@ export const tab = (page: Page, name: string) =>
 export const close = (page: Page) =>
   editor(page).getByRole("button", { name: "Close" }).click()
 export const prompt = (page: Page) => page.getByRole("alertdialog")
+export const alert = (page: Page) => editor(page).getByRole("alert")
+export const button = (page: Page, name: string) =>
+  editor(page).getByRole("button", { name, exact: true })
+/** What opens after a conflict. */
+export const drawer = (page: Page, name = "Someone else saved first") =>
+  page.getByRole("dialog", { name })
+
+/** What is stored for a rich text of one paragraph. */
+export const richText = (text: string) =>
+  JSON.stringify({
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+  })
+
+export async function answerOf(
+  request: ReturnType<APIRequestContext["post"]>
+): Promise<any> {
+  const answer = await request
+  expect(answer.ok(), await answer.text()).toBe(true)
+  return await answer.json()
+}
+
+/** Adds another user, and gives back the headers for a request of theirs. */
+export async function addUser(
+  request: APIRequestContext,
+  first_name: string,
+  last_name: string
+) {
+  const email = `${first_name}-${Date.now()}@example.com`.toLowerCase()
+  const user = { email, password: "supersecret" }
+  const { invite } = await answerOf(
+    request.post("/admin/invites", {
+      data: { email },
+      headers: await signIn(request),
+    })
+  )
+  const { token } = await answerOf(
+    request.post("/auth/user/emailpass/register", { data: user })
+  )
+  await answerOf(
+    request.post(`/admin/invites/accept?token=${invite.token}`, {
+      data: { email, first_name, last_name },
+      headers: { authorization: `Bearer ${token}` },
+    })
+  )
+  return await signIn(request, user)
+}
+
+/** Lets the next change reach the server, but not its answer the browser. */
+export async function loseNextAnswer(page: Page) {
+  let isLost = false
+  await page.route(`**${ENTRIES}**`, async (route) => {
+    if (route.request().method() !== "POST" || isLost) {
+      await route.fallback()
+      return
+    }
+    isLost = true
+    await route.fetch()
+    await route.abort("connectionreset")
+  })
+}
 
 /** The changes that the browser sends, by their path. */
 export function watchChanges(page: Page): string[] {

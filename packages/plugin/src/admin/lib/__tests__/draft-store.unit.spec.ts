@@ -11,9 +11,10 @@ import {
   type StoredDraft,
 } from "../draft-store"
 
-type Entry = { id: string; draft: StoredDraft }
+type Status = "draft" | "published" | "changed"
+type Entry = { id: string; status: Status; draft: StoredDraft }
 type Answer =
-  | { entry: Entry }
+  | { entry: Entry; warnings?: ContentError[] }
   | { errors: ContentError[] }
   | { failure: SaveFailure }
 
@@ -52,15 +53,21 @@ function open(draft?: Partial<DraftContent>) {
   }[] = []
   type Read = { entry: Entry } | { failure: SaveFailure }
   const reads: ((answer: Read) => void)[] = []
+  const publishes: { entry: Entry; answer: (answer: Answer) => void }[] = []
   const store = new DraftStore<Entry>({
     entry: draft && {
       id: "e1",
+      status: "draft",
       draft: { ...EMPTY, ...draft, revision: 1, saved_by: null },
     },
     empty: EMPTY,
     send: (content, entry) =>
       new Promise((answer) => {
         requests.push({ content, entry, answer })
+      }),
+    publish: (entry) =>
+      new Promise((answer) => {
+        publishes.push({ entry, answer })
       }),
     read: () => new Promise((answer) => reads.push(answer)),
   })
@@ -71,15 +78,32 @@ function open(draft?: Partial<DraftContent>) {
     requests,
     pause: () => jest.advanceTimersByTimeAsync(SAVE_DELAY),
     /** Stores what was sent, as the server does. */
-    accept: async (index: number, change: Partial<DraftContent> = {}) => {
+    accept: async (
+      index: number,
+      change: Partial<DraftContent> = {},
+      warnings: ContentError[] = []
+    ) => {
       const { content, entry, answer } = requests[index]
       const revision = (entry?.draft.revision ?? 0) + 1
       answer({
         entry: {
           id: "e1",
+          status: entry && entry.status !== "draft" ? "changed" : "draft",
           draft: { ...content, ...change, revision, saved_by: null },
         },
+        warnings,
       })
+      await settle()
+    },
+    publishes,
+    /** Answers a publish, by default as the server does when it is live. */
+    answerPublish: async (index: number, answer?: Answer) => {
+      // It is sent only when the saves before it are done.
+      await settle()
+      const { entry } = publishes[index]
+      publishes[index].answer(
+        answer ?? { entry: { ...entry, status: "published" } }
+      )
       await settle()
     },
     /** How often the entry was read again. */
@@ -88,12 +112,14 @@ function open(draft?: Partial<DraftContent>) {
     find: async (
       revision: number,
       content: Partial<DraftContent>,
-      savedBy?: string
+      savedBy?: string,
+      status: Status = "draft"
     ) => {
       const saved_by = savedBy === undefined ? null : { name: savedBy }
       reads.at(-1)!({
         entry: {
           id: "e1",
+          status,
           draft: { ...EMPTY, ...content, revision, saved_by },
         },
       })
@@ -484,6 +510,20 @@ describe("DraftStore without an answer", () => {
   })
 })
 
+describe("DraftStore that was given up", () => {
+  it("saves nothing more when the connection comes back", async () => {
+    const { store, requests, pause, fail } = open({ title: "A" })
+    store.open()
+    store.change({ title: "Ab" })
+    await pause()
+    await fail(0, OFFLINE)
+    store.giveUp()
+    store.retry()
+    await jest.advanceTimersByTimeAsync(LAST_RETRY_DELAY)
+    expect(requests).toHaveLength(1)
+  })
+})
+
 describe("DraftStore after a conflict", () => {
   it("sends nothing more, and goes on from the newer draft", async () => {
     const block = (id: string) => ({ ...HIDDEN.blocks[0], id })
@@ -509,6 +549,7 @@ describe("DraftStore after a conflict", () => {
 
     store.replace({
       id: "e1",
+      status: "draft",
       draft: {
         ...EMPTY,
         title: "Theirs",
@@ -528,6 +569,249 @@ describe("DraftStore after a conflict", () => {
     expect(requests[1].entry?.draft.revision).toBe(5)
     await accept(1)
     expect(store.getState().progress).toBe("saved")
+  })
+})
+
+describe("DraftStore while publishing", () => {
+  const conflict = { reason: "conflict", savedBy: "Ben" } as const
+  const inUse = (path: string): ContentError => ({
+    path,
+    code: "slug_in_use",
+    message: "",
+  })
+
+  it("saves first what was typed a moment ago, and publishes that revision", async () => {
+    const { store, requests, accept, publishes, answerPublish } = open({
+      ...HIDDEN,
+      title: "A",
+    })
+    store.change({ title: "Ab" })
+    const published = store.publish()
+    expect(store.getState().progress).toBe("publishing")
+    expect(requests).toHaveLength(1)
+    expect(publishes).toHaveLength(0)
+    await accept(0)
+    expect(publishes[0].entry.draft).toMatchObject({ revision: 2, title: "Ab" })
+    expect(store.isUnsaved()).toBe(true)
+
+    // The draft in the answer is what it goes on from.
+    const { entry } = publishes[0]
+    await answerPublish(0, {
+      entry: {
+        ...entry,
+        status: "published",
+        draft: { ...entry.draft, translations: {} },
+      },
+    })
+    await published
+    expect(store.getState()).toMatchObject({
+      progress: "live",
+      entry: { status: "published" },
+      content: { title: "Ab", translations: {} },
+    })
+    expect(store.isUnsaved()).toBe(false)
+    store.change({ title: "Abc" })
+    expect(store.getState().progress).toBe("saving")
+  })
+
+  it("creates a new entry first, and publishes once", async () => {
+    const { store, requests, accept, publishes, answerPublish } = open()
+    store.change({ title: "A" })
+    void store.publish()
+    void store.publish()
+    await accept(0)
+    await answerPublish(0)
+    expect(requests).toHaveLength(1)
+    expect(publishes).toHaveLength(1)
+    expect(store.getState().progress).toBe("live")
+  })
+
+  it.each([
+    ["is refused", { errors: [refusedAt("slug")] }, "incomplete"],
+    ["cannot be sent", { failure: OFFLINE }, "failed"],
+    ["is based on an older draft", { failure: conflict }, "failed"],
+  ])("does not publish when the save %s", async (_name, answer, progress) => {
+    const { store, requests, publishes } = open({ title: "A" })
+    store.change({ slug: "No!" })
+    void store.publish()
+    requests[0].answer(answer)
+    await jest.advanceTimersByTimeAsync(0)
+    expect(publishes).toHaveLength(0)
+    expect(store.getState()).toMatchObject({ progress, failed: "save" })
+  })
+
+  it("keeps what is refused, until the next save says that it is solved", async () => {
+    const { store, pause, accept, answerPublish } = open({ slug: "a" })
+    void store.publish()
+    const required = { ...inUse("title"), code: "required" as const }
+    const errors = [required, inUse("slug"), inUse("translations.de-DE.slug")]
+    await answerPublish(0, { errors })
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      unpublished: { errors, content: { slug: "a" } },
+      failure: undefined,
+    })
+
+    store.change({ sales_channel_ids: ["sc_1"] })
+    await pause()
+    await accept(0, {}, [inUse("translations.de-DE.slug")])
+    expect(store.getState().unpublished?.errors).toEqual([
+      required,
+      inUse("translations.de-DE.slug"),
+    ])
+    expect(store.getState().warnings).toHaveLength(1)
+
+    void store.publish()
+    await answerPublish(1)
+    expect(store.getState()).toMatchObject({
+      progress: "live",
+      unpublished: undefined,
+      warnings: [],
+    })
+  })
+
+  it("saves what is changed during the publish, after it", async () => {
+    const { store, requests, pause, accept, publishes, answerPublish } = open({
+      title: "A",
+    })
+    void store.publish()
+    await pause()
+    expect(publishes).toHaveLength(1)
+    store.change({ title: "Ab" })
+    await pause()
+    expect(requests).toHaveLength(0)
+    await answerPublish(0)
+    expect(requests[0].content.title).toBe("Ab")
+    expect(requests[0].entry?.status).toBe("published")
+    await accept(0)
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      entry: { status: "changed" },
+    })
+  })
+
+  it("stops when someone else saved, with nothing left to save", async () => {
+    const { store, publishes, answerPublish, find } = open({ title: "A" })
+    void store.publish()
+    await answerPublish(0, { failure: conflict })
+    await find(2, { title: "Theirs" }, "Ben")
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      failure: conflict,
+      failed: "publish",
+    })
+    expect(store.isUnsaved()).toBe(false)
+    await store.publish()
+    expect(publishes).toHaveLength(1)
+
+    // Nothing is saved from here on.
+    store.change({ title: "Mine" })
+    expect(store.getState()).toMatchObject({ progress: "failed", failed: "save" })
+  })
+
+  it("goes on when only the revision of the same draft is newer", async () => {
+    const { store, publishes, answerPublish, find } = open({ title: "A" })
+    void store.publish()
+    await answerPublish(0, { failure: conflict })
+    await find(3, { title: "A" }, "Anna")
+    expect(publishes[1].entry.draft.revision).toBe(3)
+    await answerPublish(1)
+    expect(store.getState()).toMatchObject({
+      progress: "live",
+      failure: undefined,
+    })
+  })
+
+  it("finds out that it is live when only the answer was lost", async () => {
+    const { store, publishes, answerPublish, find } = open({ title: "A" })
+    void store.publish()
+    await answerPublish(0, { failure: LOST })
+    expect(store.getState().progress).toBe("publishing")
+    await find(1, { title: "A" }, undefined, "published")
+    expect(store.getState()).toMatchObject({
+      progress: "live",
+      failure: undefined,
+      entry: { status: "published" },
+    })
+    expect(publishes).toHaveLength(1)
+  })
+
+  it("does not publish again by itself", async () => {
+    const { store, publishes, answerPublish, find } = open({ title: "A" })
+    store.open()
+    void store.publish()
+    await answerPublish(0, { failure: LOST })
+    await find(1, { title: "A" })
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      failure: OFFLINE,
+      failed: "publish",
+    })
+    store.retry()
+    await jest.advanceTimersByTimeAsync(LAST_RETRY_DELAY)
+    expect(publishes).toHaveLength(1)
+    expect(store.getState().failure).toEqual(OFFLINE)
+
+    void store.publish()
+    await answerPublish(1)
+    expect(store.getState().progress).toBe("live")
+  })
+
+  it("does not know whether it is live until the connection is back", async () => {
+    const test = open({ title: "A" })
+    const { store, publishes, answerPublish, failToFind, find } = test
+    store.open()
+    void store.publish()
+    await answerPublish(0, { failure: LOST })
+    await failToFind(OFFLINE)
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      failure: OFFLINE,
+      failed: "maybe_publish",
+    })
+    expect(store.isUnsaved()).toBe(false)
+
+    // Asked to, it looks first, and does not publish what may be live.
+    const again = store.publish()
+    await failToFind(OFFLINE)
+    await again
+    expect(publishes).toHaveLength(1)
+
+    // What is typed since is saved after it is known.
+    store.retry()
+    store.change({ title: "Ab" })
+    await find(1, { title: "A" }, undefined, "published")
+    expect(store.getState().entry?.status).toBe("published")
+    await test.pause()
+    expect(test.requests[0].content.title).toBe("Ab")
+    await test.accept(0)
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      failure: undefined,
+      entry: { status: "changed" },
+    })
+  })
+
+  it("has all of a deleted entry to copy", async () => {
+    const { store, answerPublish } = open({ title: "A" })
+    void store.publish()
+    await answerPublish(0, { failure: { reason: "deleted" } })
+    expect(store.getState()).toMatchObject({
+      progress: "failed",
+      failed: "save",
+      content: { title: "A" },
+      stored: { title: "" },
+    })
+    expect(store.isUnsaved()).toBe(true)
+  })
+
+  it("is waited for when the editor is left", async () => {
+    const { store, answerPublish } = open({ title: "A" })
+    void store.publish()
+    const finished = store.finish()
+    await answerPublish(0)
+    expect(await finished).toBe(true)
+    expect(store.getState().progress).toBe("live")
   })
 })
 

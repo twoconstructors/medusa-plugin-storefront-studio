@@ -1,0 +1,162 @@
+/// <reference types="jest" />
+import type { ContentError, DefinitionDescription } from "../../../definitions"
+import { withKey } from "../blocks"
+import { blockFieldPath, type EditedContent } from "../draft-store"
+import { errorsByPath, problemsOf } from "../problems"
+
+const define = (
+  type: string,
+  names: string[],
+  together: string[][] = []
+): DefinitionDescription => ({
+  type,
+  label: type,
+  description: null,
+  fields: names.map((name) => ({
+    name,
+    kind: name === "image" ? "image" : "text",
+    label: name,
+    required: false,
+    translatable: true,
+  })),
+  together,
+})
+
+const PAGE = define("page", ["seo_title"])
+const HERO = define(
+  "hero",
+  ["heading", "image", "label", "link"],
+  [["label", "link"]]
+)
+
+const hero = (id: string, fields = {}) =>
+  withKey({
+    id,
+    type: "hero",
+    locales: null,
+    fields: { heading: "", image: "", label: "", link: "", ...fields },
+    translations: {},
+  })
+
+const [first, second] = [hero("a"), hero("b", { label: "Contact" })]
+const CONTENT: EditedContent = {
+  title: "",
+  slug: "about",
+  sales_channel_ids: [],
+  fields: { seo_title: "" },
+  translations: {},
+  blocks: [first, second],
+}
+
+const at = (
+  path: string,
+  code: ContentError["code"] = "required"
+): ContentError => ({ path, code, message: "" })
+
+/** The problems of a refused publish, after `change`. */
+const left = (errors: ContentError[], change: Partial<EditedContent> = {}) =>
+  problemsOf(
+    { content: { ...CONTENT, ...change }, unpublished: { errors, content: CONTENT } },
+    PAGE,
+    [HERO]
+  )
+const paths = (...args: Parameters<typeof left>) =>
+  left(...args).map(({ place }) => place?.path)
+
+describe("problemsOf", () => {
+  it("lists them in the form's order, and then what is not in the form", () => {
+    const errors = [
+      at("translations.de-DE.slug", "slug_in_use"),
+      at("fields.seo_title"),
+      at("sales_channel_ids"),
+      at("blocks.b.fields.heading"),
+      at("blocks.a.fields.image"),
+      at("blocks.a.fields.heading"),
+      at("title"),
+    ]
+    expect(paths(errors)).toEqual([
+      "title",
+      blockFieldPath(first.key, "heading"),
+      blockFieldPath(second.key, "heading"),
+      "sales_channel_ids",
+      "fields.seo_title",
+      undefined,
+      undefined,
+    ])
+    expect(problemsOf({ content: CONTENT, unpublished: undefined }, PAGE, [HERO]))
+      .toEqual([])
+  })
+
+  it("says what is known of a place that is not in the form", () => {
+    const [title, field, inBlock, whole, all] = left([
+      at("translations.de-DE.title", "changed_in_medusa"),
+      at("translations.de-DE.fields.seo_title"),
+      at("blocks.b.translations.fr-FR.heading"),
+      at("blocks.a.type"),
+      at(""),
+    ]).map(({ hidden }) => hidden)
+    expect(title).toMatchObject({ name: "title", locale: "de-DE" })
+    expect(title?.block).toBeUndefined()
+    expect(field).toMatchObject({
+      field: { name: "seo_title" },
+      definition: PAGE,
+      locale: "de-DE",
+    })
+    expect(inBlock).toMatchObject({
+      block: second,
+      field: { name: "heading" },
+      definition: HERO,
+      locale: "fr-FR",
+    })
+    expect(whole).toMatchObject({ block: first })
+    expect(whole?.locale).toBeUndefined()
+    expect(all).toBeDefined()
+  })
+
+  it("loses one when its value is changed, and only that one", () => {
+    const errors = [at("title"), at("sales_channel_ids"), at("fields.seo_title")]
+    expect(paths(errors, { title: "A" })).toEqual([
+      "sales_channel_ids",
+      "fields.seo_title",
+    ])
+    expect(
+      paths(errors, { sales_channel_ids: null, fields: { seo_title: "A" } })
+    ).toEqual(["title"])
+  })
+
+  it("loses those of a block with the block, also the hidden ones", () => {
+    const errors = [
+      at("blocks.a.fields.heading"),
+      at("blocks.a.translations.de-DE.heading"),
+      at("blocks.b.fields.heading"),
+    ]
+    expect(left(errors, { blocks: [second] })).toHaveLength(1)
+    const filled = { ...first, fields: { ...first.fields, heading: "Hi" } }
+    const [, hidden] = left(errors, { blocks: [second, filled] })
+    // Its name comes from what it has now.
+    expect(hidden.hidden?.block).toBe(filled)
+  })
+
+  it("needs one half of a pair only while there is the other", () => {
+    const errors = [at("blocks.b.fields.link", "incomplete_group")]
+    const withLabel = (label: string) => ({
+      blocks: [{ ...second, fields: { ...second.fields, label } }],
+    })
+    expect(left(errors, withLabel("Call us"))).toHaveLength(1)
+    expect(left(errors, withLabel(""))).toHaveLength(0)
+  })
+
+  it("does not repeat one with the same code at the same place", () => {
+    const errors = [
+      at("sales_channel_ids", "unknown_channel"),
+      at("sales_channel_ids", "unknown_channel"),
+      at("sales_channel_ids", "entry_in_use"),
+    ]
+    const problems = left(errors)
+    expect(problems.map(({ error }) => error.code)).toEqual([
+      "unknown_channel",
+      "entry_in_use",
+    ])
+    expect(errorsByPath(problems)).toEqual({ sales_channel_ids: errors[0] })
+  })
+})

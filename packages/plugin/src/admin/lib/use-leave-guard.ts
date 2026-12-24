@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react"
 import { useBlocker } from "react-router-dom"
-import type { DraftStore } from "./draft-store"
+import type { DraftState, DraftStore } from "./draft-store"
 
 /**
  * Saves before the editor is left, by whatever way, and asks only when that
- * fails. `ownPath` is the address that a new entry gets, which is not leaving.
+ * fails. During a publish it waits for the answer, and stays when that is no.
+ * `ownPath` is the address that a new entry gets, which is not leaving.
  */
 export function useLeaveGuard(
-  store: Pick<DraftStore<never>, "isUnsaved" | "save" | "finish">,
+  store: Pick<DraftStore<never>, "isUnsaved" | "save" | "finish" | "giveUp"> & {
+    getState: () => Pick<DraftState<never>, "progress">
+  },
   ownPath: string | undefined
 ) {
   const [isAsking, setAsking] = useState(false)
@@ -23,11 +26,15 @@ export function useLeaveGuard(
       return
     }
     let isCurrent = true
+    const wasPublishing = store.getState().progress === "publishing"
     void store.finish().then((isSaved) => {
       if (!isCurrent) {
         return
       }
-      if (isSaved) {
+      if (wasPublishing && store.getState().progress !== "live") {
+        // The editor shows why. Outside of it, nobody would know.
+        blocker.reset()
+      } else if (isSaved) {
         blocker.proceed()
       } else {
         setAsking(true)
@@ -61,6 +68,7 @@ export function useLeaveGuard(
       blocker.reset?.()
     },
     leave: () => {
+      store.giveUp()
       setAsking(false)
       blocker.proceed?.()
     },

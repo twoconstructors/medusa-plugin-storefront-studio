@@ -30,6 +30,7 @@ import { useBlockName } from "../lib/use-block-name"
 import { AddBlockDrawer } from "./add-block-drawer"
 import { AskPrompt } from "./ask-prompt"
 import { DefinitionFields } from "./definition-fields"
+import { CONTROL } from "./form-field"
 import { MenuAction } from "./menu-action"
 
 const ADD_BUTTON_ID = "sfs-add-block"
@@ -41,9 +42,7 @@ const fieldsId = (key: string) => `sfs-block-fields-${key}`
 const firstField = (key: string) =>
   document
     .getElementById(fieldsId(key))
-    ?.querySelector<HTMLElement>(
-      "input, textarea, [role=switch], [role=textbox]"
-    ) ??
+    ?.querySelector<HTMLElement>(CONTROL) ??
   document.getElementById(toggleId(key))
 
 type Action = "duplicate" | "up" | "down" | "remove"
@@ -53,6 +52,7 @@ export const BlockList = ({
   blockTypes,
   blocks,
   refused,
+  problems,
   openKeys,
   onOpenChange,
   store,
@@ -61,6 +61,8 @@ export const BlockList = ({
   blocks: EditedBlock[]
   /** By path, why the server refused a value. */
   refused: Record<string, ContentError>
+  /** By path, why a value could not be published. */
+  problems: Record<string, ContentError>
   openKeys: ReadonlySet<string>
   onOpenChange: (key: string, isOpen: boolean) => void
   store: Pick<DraftStore<never>, "change" | "changeBlocks">
@@ -164,6 +166,7 @@ export const BlockList = ({
               definition={definitionOf(block)}
               {...nameOf(block)}
               refused={refused}
+              problems={problems}
               isOpen={openKeys.has(block.key)}
               isFirst={index === 0}
               isLast={index === blocks.length - 1}
@@ -225,6 +228,7 @@ const Block = ({
   summary,
   name,
   refused,
+  problems,
   isOpen,
   isFirst,
   isLast,
@@ -241,6 +245,7 @@ const Block = ({
   /** Both of them, for what has no other text. */
   name: string
   refused: Record<string, ContentError>
+  problems: Record<string, ContentError>
   isOpen: boolean
   isFirst: boolean
   isLast: boolean
@@ -250,15 +255,22 @@ const Block = ({
   onMove: (by: -1 | 1, focusId: string) => void
 }) => {
   const { t } = useTranslation()
-  const errors = Object.fromEntries(
-    Object.keys(fields).map((field) => [
-      field,
-      refused[blockFieldPath(key, field)],
-    ])
-  )
+  const pathOf = (field: string) => blockFieldPath(key, field)
+  const countOf = (errors: Record<string, ContentError>) =>
+    Object.keys(fields).filter((field) => errors[pathOf(field)]).length
+  const problemCount = countOf(problems)
   // An open block has the error at its field.
-  const hasHiddenError =
-    !isOpen && Object.values(errors).some((error) => error !== undefined)
+  const hiddenErrors = isOpen
+    ? ""
+    : [
+        countOf(refused) > 0 && t("storefrontStudio.editor.blocks.invalid"),
+        problemCount > 0 &&
+          t("storefrontStudio.editor.problems.inBlock", {
+            count: problemCount,
+          }),
+      ]
+        .filter(Boolean)
+        .join(", ")
 
   /** Only on the bar: in a text, some systems use these keys for the cursor. */
   const moveWithKeys = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -293,7 +305,7 @@ const Block = ({
             aria-expanded={isOpen}
             aria-controls={isOpen ? fieldsId(key) : undefined}
             aria-describedby={
-              hasHiddenError ? `${toggleId(key)}-error` : undefined
+              hiddenErrors ? `${toggleId(key)}-error` : undefined
             }
             aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
             onClick={onToggle}
@@ -320,7 +332,7 @@ const Block = ({
             )}
           </button>
         </h3>
-        {hasHiddenError && (
+        {hiddenErrors && (
           <Text
             id={`${toggleId(key)}-error`}
             as="span"
@@ -328,7 +340,7 @@ const Block = ({
             leading="compact"
             className="shrink-0 text-ui-fg-error"
           >
-            {t("storefrontStudio.editor.blocks.invalid")}
+            {hiddenErrors}
           </Text>
         )}
         <BlockMenu
@@ -351,10 +363,9 @@ const Block = ({
               group="block_types"
               definition={definition}
               values={fields}
-              errors={errors}
-              onChange={(field, value) =>
-                onChange({ [blockFieldPath(key, field)]: value })
-              }
+              pathOf={pathOf}
+              errors={{ ...problems, ...refused }}
+              onChange={(field, value) => onChange({ [pathOf(field)]: value })}
             />
           ) : (
             <Hint>

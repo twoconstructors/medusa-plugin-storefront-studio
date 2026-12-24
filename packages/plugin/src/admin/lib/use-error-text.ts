@@ -24,9 +24,20 @@ export const useErrorText = () => {
   }
 }
 
-/** What to tell about a value that the server refused. */
-export const useContentErrorText = (): ((error: ContentError) => string) =>
-  useCodeText()
+/**
+ * What to tell about a value that the server refused, or that it warned of. The
+ * sales channels have texts of their own, because they are chosen and not typed.
+ */
+export const useContentErrorText = (): ((error: ContentError) => string) => {
+  const { t, i18n } = useTranslation()
+  const codeText = useCodeText()
+  return (error) => {
+    const key = `storefrontStudio.errors.channels.${error.code}`
+    return error.path === "sales_channel_ids" && i18n.exists(key)
+      ? t(key)
+      : codeText(error)
+  }
+}
 
 /** Our own text for a code, or else the server's message. */
 export const useCodeText = () => {

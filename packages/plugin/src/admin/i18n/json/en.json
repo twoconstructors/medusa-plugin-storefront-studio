@@ -102,11 +102,36 @@
         "saving": "Saving…",
         "saved": "Saved",
         "incomplete": "Not everything is saved",
-        "failed": "Not saved"
+        "failed": "Not saved",
+        "publishing": "Publishing…",
+        "live": "This page is live"
       },
-      "failed": "Your changes are not saved.",
+      "publish": {
+        "action": "Publish",
+        "reasons": {
+          "empty": "There is nothing to publish yet.",
+          "unchanged": "Nothing has changed since the last publish.",
+          "refused": "A value has an error and is not saved. Correct it first.",
+          "notSaved": "Your last changes are not saved.",
+          "notNewest": "There is a newer version. Load it first."
+        }
+      },
+      "problems": {
+        "title_one": "Not published: one thing is missing or wrong",
+        "title_other": "Not published: {{count}} things are missing or wrong",
+        "inBlock_one": "{{count}} problem",
+        "inBlock_other": "{{count}} problems",
+        "elsewhere": "Translations can’t be edited here yet, so change it through the API."
+      },
+      "failed": {
+        "save": "Your changes are not saved.",
+        "publish": "The page was not published.",
+        "maybe_publish": "The page may be published already, but the answer was lost."
+      },
       "failure": {
         "no_answer": "There is no connection to the server, or it has a problem. Saving is tried again by itself.",
+        "no_answer_publish": "The connection was lost, or the server has a problem. Your changes are saved. Try again.",
+        "no_answer_maybe_publish": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the page is live.",
         "conflict": "Someone else saved this page first.",
         "deleted": "This page was deleted in the meantime. Copy the texts that you want to keep.",
         "signed_out": "Your login has ended. Sign in again in another tab, then come back and try again.",
@@ -119,6 +144,8 @@
         "title": "Someone else saved first",
         "by": "{{name}} saved this page in the meantime, so the changes below are not saved. Copy the texts that you want to keep, then load the newer version.",
         "noName": "This page was saved in the meantime, for example by an import, so the changes below are not saved. Copy the texts that you want to keep, then load the newer version.",
+        "publishBy": "{{name}} saved this page in the meantime. Load the newer version, look at it, and then publish it.",
+        "publishNoName": "This page was saved in the meantime, for example by an import. Load the newer version, look at it, and then publish it.",
         "load": "Load newer version"
       },
       "changes": {
@@ -214,8 +241,16 @@
     "errors": {
       "codes": {
         "entry_in_use": "This page is a homepage. Set another homepage first.",
+        "changed_in_medusa": "This text was changed in Medusa, under Settings → Translations. Change it back there, or choose one of the two texts through the API.",
         "invalid_link": "Start the link with https://, http://, a single /, mailto: or tel:.",
-        "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens between them, and at most 255 characters."
+        "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens between them, and at most 255 characters.",
+        "required": "Fill this in before you publish.",
+        "slug_in_use": "Another published page has this address. Choose another one."
+      },
+      "channels": {
+        "entry_in_use": "This page is a homepage where these sales channels leave it out. The default homepage needs all of them. Add the missing ones, or set another homepage first.",
+        "required": "Choose at least one sales channel.",
+        "unknown_channel": "One of the sales channels no longer exists. Untick it."
       },
       "connection": "Check your connection and try again.",
       "unknown": "The server refused the request."

@@ -1,79 +1,27 @@
-import type { APIRequestContext, Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 import {
+  addUser,
+  alert,
+  answerOf,
+  button,
   close,
+  drawer,
   editor,
   ENTRIES,
   field,
   holdChanges,
+  loseNextAnswer,
   OWN_ADDRESS,
   PATH,
   progress,
   prompt,
+  richText,
   tab,
   watchChanges,
 } from "./editor"
 import { expect, fillLogin, openAdmin, PHONE, signIn, test, titles } from "./test"
 
-const drawer = (page: Page, name = "Someone else saved first") =>
-  page.getByRole("dialog", { name })
-const alert = (page: Page) => editor(page).getByRole("alert")
-const button = (page: Page, name: string) =>
-  editor(page).getByRole("button", { name, exact: true })
-const bar = (page: Page, name: string) => button(page, name)
-
-const document = (text: string) =>
-  JSON.stringify({
-    type: "doc",
-    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
-  })
-
-/** Adds another user, and gives back the headers for a request of theirs. */
-async function addUser(
-  request: APIRequestContext,
-  first_name: string,
-  last_name: string
-) {
-  const email = `${first_name}-${Date.now()}@example.com`.toLowerCase()
-  const user = { email, password: "supersecret" }
-  const { invite } = await answerOf(
-    request.post("/admin/invites", {
-      data: { email },
-      headers: await signIn(request),
-    })
-  )
-  const { token } = await answerOf(
-    request.post("/auth/user/emailpass/register", { data: user })
-  )
-  await answerOf(
-    request.post(`/admin/invites/accept?token=${invite.token}`, {
-      data: { email, first_name, last_name },
-      headers: { authorization: `Bearer ${token}` },
-    })
-  )
-  return await signIn(request, user)
-}
-
-async function answerOf(
-  request: ReturnType<APIRequestContext["post"]>
-): Promise<any> {
-  const answer = await request
-  expect(answer.ok(), await answer.text()).toBe(true)
-  return await answer.json()
-}
-
-/** Lets the next change reach the server, but not its answer the browser. */
-async function loseNextAnswer(page: Page) {
-  let isLost = false
-  await page.route(`**${ENTRIES}**`, async (route) => {
-    if (route.request().method() !== "POST" || isLost) {
-      await route.fallback()
-      return
-    }
-    isLost = true
-    await route.fetch()
-    await route.abort("connectionreset")
-  })
-}
+const bar = button
 
 const copied = async (page: Page) =>
   (await page.evaluate(() => navigator.clipboard.readText())).replace(
@@ -95,7 +43,7 @@ test("someone else's save is named, and what is not saved can be copied", async 
     slug: "about",
     blocks: [
       { type: "hero", fields: { heading: "Hello", text: "There" } },
-      { type: "rich_text", fields: { content: document("Since 1990") } },
+      { type: "rich_text", fields: { content: richText("Since 1990") } },
       { type: "hero", fields: { heading: "Last" } },
     ],
   })

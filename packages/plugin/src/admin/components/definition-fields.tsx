@@ -18,14 +18,17 @@ export const DefinitionFields = ({
   group,
   definition,
   values,
+  pathOf,
   errors,
   onChange,
 }: {
   group: DefinitionGroup
   definition: DefinitionDescription
   values: Record<string, FieldValue>
-  /** By the field's name. */
-  errors: Record<string, ContentError | undefined>
+  /** Of a field by its name, as `DraftStore` has it. */
+  pathOf: (name: string) => string
+  /** By path. */
+  errors: Record<string, ContentError>
   onChange: (name: string, value: FieldValue) => void
 }) => {
   const { t } = useTranslation()
@@ -34,7 +37,8 @@ export const DefinitionFields = ({
   return definition.fields.map((field) => {
     const { name, kind } = field
     const label = fieldLabelOf(definition.type, field)
-    const error = errors[name]
+    const path = pathOf(name)
+    const props = { label, path, error: errors[path] }
     // Missing when the field is newer than the draft.
     const value = values[name]
 
@@ -43,7 +47,7 @@ export const DefinitionFields = ({
       case "textarea": {
         const Control = kind === "text" ? Input : Textarea
         return (
-          <FormField key={name} label={label} error={error}>
+          <FormField key={name} {...props}>
             {(control) => (
               <Control
                 {...control}
@@ -59,7 +63,7 @@ export const DefinitionFields = ({
       }
       case "link":
         return (
-          <FormField key={name} label={label} error={error}>
+          <FormField key={name} {...props}>
             {(control) => (
               <Input
                 {...control}
@@ -76,7 +80,7 @@ export const DefinitionFields = ({
         )
       case "rich_text":
         return (
-          <FormField key={name} label={label} error={error}>
+          <FormField key={name} {...props}>
             {(control) => (
               <RichTextField
                 {...control}
@@ -89,7 +93,7 @@ export const DefinitionFields = ({
         )
       case "boolean":
         return (
-          <FormField key={name} label={label} error={error} isInline>
+          <FormField key={name} {...props} isInline>
             {(control) => (
               <Switch
                 {...control}
