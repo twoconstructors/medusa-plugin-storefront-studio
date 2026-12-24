@@ -116,10 +116,10 @@ export const sendDraft =
   async (content, entry) => {
     try {
       return await (entry
-        ? postWithDetails<{ entry: Entry }>(`${ENTRIES}/${entry.id}`, {
-            revision: entry.draft.revision,
-            ...content,
-          })
+        ? postWithDetails<{ entry: Entry }>(
+            `${ENTRIES}/${encodeURIComponent(entry.id)}`,
+            { revision: entry.draft.revision, ...content }
+          )
         : postWithDetails<{ entry: Entry }>(ENTRIES, { type, ...content }))
     } catch (error) {
       const errors =

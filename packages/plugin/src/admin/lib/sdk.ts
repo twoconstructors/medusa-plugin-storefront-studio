@@ -48,8 +48,9 @@ export async function postWithDetails<Answer>(
     "content-type": "application/json",
     accept: "application/json",
   })
-  if (AUTH_TYPE === "jwt") {
-    headers.set("authorization", `Bearer ${await sdk.client.getToken()}`)
+  const token = AUTH_TYPE === "jwt" ? await sdk.client.getToken() : null
+  if (token) {
+    headers.set("authorization", `Bearer ${token}`)
   }
   const base = BACKEND_URL.replace(/\/$/, "")
   const response = await fetch(base + path, {

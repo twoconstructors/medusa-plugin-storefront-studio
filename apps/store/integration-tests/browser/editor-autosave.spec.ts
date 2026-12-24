@@ -62,12 +62,16 @@ test("opening and closing a new page leaves none", async ({ page, get }) => {
   await expect(page).toHaveURL(`/app${PATH}`)
   await expect(create).toBeFocused()
 
-  // The empty list has a button of its own. What was undone is no page either.
+  // The empty list has a button of its own, which keeps the list's query too.
+  await page.goto(`/app${PATH}?order=title`)
   await page.getByRole("link", { name: "Create page" }).click()
+  await expect(page).toHaveURL(`/app${PATH}/create?order=title`)
+  // What was undone is no page either.
   await field(page, "Title").pressSequentially("A")
   await page.keyboard.press("Backspace")
   await page.keyboard.press("Escape")
   await expect(editor(page)).toBeHidden()
+  await expect(page).toHaveURL(`/app${PATH}?order=title`)
   await expect(create).toBeFocused()
   expect((await get(ENTRIES)).count).toBe(0)
 })
@@ -448,6 +452,33 @@ test("when a save fails, closing and leaving the tab ask first", async ({
   await expect(page).toHaveURL(`/app${PATH}`)
   const { draft } = (await get(`${ENTRIES}/${entry.id}`)).entry
   expect(draft.title).toBe("About us")
+})
+
+test("leaving the tab right after typing saves while the browser asks", async ({
+  page,
+  post,
+  get,
+}) => {
+  const { entry } = await post(ENTRIES, { type: "page", title: "About" })
+  await openAdmin(page, `${PATH}/${entry.id}`)
+  await expect(field(page, "Title")).toHaveValue("About")
+  const sent = watchChanges(page)
+
+  const asked = page.waitForEvent("dialog")
+  await field(page, "Title").fill("About us")
+  await page.close({ runBeforeUnload: true })
+  const question = await asked
+  expect(question.type()).toBe("beforeunload")
+
+  // The page stands still while the question is open, and so does the pause in
+  // typing. What is stored now was sent when the tab was about to close.
+  await expect
+    .poll(async () => (await get(`${ENTRIES}/${entry.id}`)).entry.draft.title)
+    .toBe("About us")
+
+  await question.dismiss()
+  await expect(progress(page)).toHaveText("Saved")
+  expect(sent).toHaveLength(1)
 })
 
 test("what someone else saved is not overwritten", async ({

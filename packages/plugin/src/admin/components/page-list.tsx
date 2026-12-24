@@ -159,6 +159,7 @@ const Pages = ({
 }) => {
   const { t } = useTranslation()
   const errorText = useErrorText()
+  const { search } = useLocation()
   const { data, isFetching, isPlaceholderData } = entries
 
   // Such as in an old link.
@@ -231,7 +232,7 @@ const Pages = ({
           title={t("storefrontStudio.pages.empty.title")}
           message={t("storefrontStudio.pages.empty.text")}
           action={{
-            to: `${PAGES_PATH}/${NEW_PAGE}`,
+            to: `${PAGES_PATH}/${NEW_PAGE}${search}`,
             label: t("storefrontStudio.pages.empty.create"),
           }}
         />
