@@ -30,13 +30,22 @@ async function getLive(path: string): Promise<Page | null> {
   return (await answer.json()).entry
 }
 
+/**
+ * What a header can hold without a change. Any other token is not one of the
+ * server's, and `fetch` would repeat it in its error, which is logged.
+ */
+const SENDABLE = /^[\x21-\x7e]*$/
+
 /** Never throws, so that the preview page stays connected to the editor. */
 export async function getPreview(
   id: string,
   token: string,
   locale: string
 ): Promise<PreviewPage | PreviewProblem> {
-  const query = locale && `?${new URLSearchParams({ locale })}`
+  if (!SENDABLE.test(token)) {
+    return "refused"
+  }
+  const query = locale &&`?${new URLSearchParams({ locale })}`
   try {
     const answer = await get(`preview/${encodeURIComponent(id)}${query}`, {
       "x-storefront-studio-preview-token": token,

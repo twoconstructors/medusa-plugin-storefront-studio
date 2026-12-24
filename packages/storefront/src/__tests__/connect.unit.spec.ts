@@ -45,6 +45,23 @@ describe("connectToEditor", () => {
     }
   )
 
+  it.each(["localhost:9000", "admin.example.com", "data:text/html,a", ""])(
+    "refuses %j as the admin's address, and does not listen",
+    (adminUrl) => {
+      const editor = { postMessage: jest.fn() }
+      const page = Object.assign(new EventTarget(), { parent: editor })
+      const listen = jest.spyOn(page, "addEventListener")
+      expect(() =>
+        connectToEditor(page as unknown as Window, adminUrl, {
+          onRefresh: jest.fn(),
+          onToken: jest.fn(),
+        })
+      ).toThrow()
+      expect(listen).not.toHaveBeenCalled()
+      expect(editor.postMessage).not.toHaveBeenCalled()
+    }
+  )
+
   it("refreshes when the editor says so", () => {
     const { receive, onRefresh, onToken } = setUp()
     receive(REFRESH)

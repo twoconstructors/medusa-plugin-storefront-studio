@@ -5,6 +5,7 @@
  */
 import type {
   StoreEntry,
+  StoreEntryList,
   WholeStoreEntry,
 } from "medusa-plugin-storefront-studio/api/store/content/entries/store-entry"
 import {
@@ -15,6 +16,7 @@ import {
 import { toStoreFields } from "medusa-plugin-storefront-studio/definitions/content"
 import type {
   Entry,
+  EntryList,
   EntrySummary,
   HeroFields,
   PageFields,
@@ -34,9 +36,10 @@ type IsSame<A, B> =
 
 const sameTypes: [
   IsSame<EntrySummary, StoreEntry>,
+  IsSame<EntryList, StoreEntryList>,
   IsSame<Entry, WholeStoreEntry>,
   IsSame<PreviewEntry, WholeStoreEntry<string | null>>,
-] = [true, true, true]
+] = [true, true, true, true]
 
 const document: RichTextDocument = {
   type: "doc",

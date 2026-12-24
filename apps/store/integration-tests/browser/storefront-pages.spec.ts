@@ -208,6 +208,9 @@ test("the preview page shows a draft only with a good token", async ({
     [await previewOf(id), "Not published yet"],
     [await previewOf(id, expiredToken(id)), expired],
     [await previewOf(id, ""), expired],
+    // Neither can be sent in a header.
+    [await previewOf(id, "a\nb"), expired],
+    [await previewOf(id, "ā"), expired],
     [(await previewOf(id)).replace(/&token=.*/, ""), expired],
     [(await previewOf(id)).replace(/\?.*/, ""), gone],
   ]) {

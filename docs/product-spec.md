@@ -490,7 +490,7 @@ The rules that came from the screen designs hold too. They were tested on 22 Dec
 - A drawer opened from code must hand the keyboard focus back when it closes. Medusa’s drawer only does so when it has its own trigger button.
 - With Medusa’s local file storage, a new production build can remove uploaded images, because they lie inside the build folder. The plugin’s setup guide must recommend separate file storage for live stores.
 
-**Not tested yet:** a store on real public hosting, delivery by a real email provider, file storage other than Medusa’s local one, and the storefront React package, which does not exist yet.
+**Not tested yet:** a store on real public hosting, delivery by a real email provider, and file storage other than Medusa’s local one.
 
 ## Build order
 

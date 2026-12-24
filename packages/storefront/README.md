@@ -42,4 +42,6 @@ import { PreviewConnection } from "medusa-storefront-studio-react/preview"
 
 Render it also when the token is refused, because only the editor can send a new one. While the page is in the editor's frame, its links are not followed. Outside a frame, it does nothing.
 
+Load no analytics or other third-party scripts on the preview page, because its address has the token.
+
 [`apps/storefront`](../../apps/storefront) is a complete example for Next.js. Its `proxy.ts` has the headers that the preview page needs.

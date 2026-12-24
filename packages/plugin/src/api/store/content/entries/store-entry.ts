@@ -49,6 +49,14 @@ export type WholeStoreEntry<PublishedAt = string> = StoreEntry<PublishedAt> & {
   blocks: StoreBlock[]
 }
 
+/** The answer with a list of entries. */
+export type StoreEntryList = {
+  entries: StoreEntry[]
+  count: number
+  offset: number
+  limit: number
+}
+
 /** The entries as a list has them, each in its language. */
 export async function toStoreEntries(
   scope: Scope,

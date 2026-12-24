@@ -13,7 +13,8 @@ export type RichTextNode = {
   attrs?: { level: number }
   content?: RichTextNode[]
   marks?: RichTextMark[]
-  text?: string}
+  text?: string
+}
 
 export type RichTextDocument = { type: "doc"; content: RichTextNode[] }
 

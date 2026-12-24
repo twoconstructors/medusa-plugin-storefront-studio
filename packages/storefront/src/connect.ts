@@ -22,7 +22,13 @@ export function connectToEditor(
   if (editor === page) {
     return () => {}
   }
-  const { origin } = new URL(adminUrl)
+  const { origin, protocol } = new URL(adminUrl)
+  // Any other has the origin "null", as every frame with a sandbox can have.
+  if (protocol !== "https:" && protocol !== "http:") {
+    throw new Error(
+      `The admin's address must start with https:// or http://, but is "${adminUrl}".`
+    )
+  }
 
   const receive = ({ data, origin: sender, source }: MessageEvent) => {
     if (
