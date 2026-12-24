@@ -9,6 +9,7 @@
       "title": "Pages",
       "untitled": "Untitled",
       "loading": "Loading pages",
+      "create": "Create",
       "columns": {
         "title": "Title",
         "address": "Address",
@@ -19,6 +20,7 @@
       },
       "actions": {
         "label": "Actions for {{title}}",
+        "edit": "Edit",
         "duplicate": "Duplicate",
         "homepage": "Set as homepage",
         "unpublish": "Unpublish",
@@ -82,16 +84,212 @@
       },
       "empty": {
         "title": "No pages yet",
-        "text": "The pages of your storefront will be listed here."
+        "text": "The pages of your storefront will be listed here.",
+        "create": "Create page"
       },
       "error": "The pages could not be loaded"
     },
+    "editor": {
+      "title": "Page editor",
+      "close": "Close editor",
+      "closeKey": "esc",
+      "untitled": "Untitled page",
+      "optional": "(optional)",
+      "loading": "Loading the page",
+      "error": "The page could not be loaded",
+      "missing": {
+        "title": "This page doesn’t exist",
+        "text": "It may have been deleted.",
+        "back": "Show all pages"
+      },
+      "noPreview": {
+        "title": "No preview yet",
+        "text": "You can edit and publish without it."
+      },
+      "progress": {
+        "untouched": "Nothing to save yet",
+        "saving": "Saving…",
+        "saved": "Saved",
+        "incomplete": "Not everything is saved",
+        "failed": "Not saved",
+        "publishing": "Publishing…",
+        "published": "published",
+        "notPublished": "not published"
+      },
+      "publish": {
+        "action": "Publish",
+        "done": "{{title}} is live",
+        "reasons": {
+          "empty": "There is nothing to publish yet.",
+          "unchanged": "Nothing has changed since the last publish.",
+          "refused": "A value has an error and is not saved. Correct it first.",
+          "notSaved": "Your last changes are not saved.",
+          "notNewest": "There is a newer version. Load it first."
+        }
+      },
+      "problems": {
+        "title_one": "Fix {{count}} thing to publish",
+        "title_other": "Fix {{count}} things to publish",
+        "elsewhere": "{{problem}} Translations can’t be edited here yet, so change it through the API."
+      },
+      "failed": {
+        "save": "Your changes are not saved.",
+        "publish": "The page was not published.",
+        "maybe_publish": "The page may be published already, but the answer was lost."
+      },
+      "failure": {
+        "no_answer": "There is no connection to the server, or it has a problem. Saving is tried again by itself.",
+        "no_answer_publish": "The connection was lost, or the server has a problem. Your changes are saved. Try again.",
+        "no_answer_maybe_publish": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the page is live.",
+        "conflict": "Someone else saved this page first.",
+        "deleted": "This page was deleted in the meantime. Copy the texts that you want to keep.",
+        "signed_out": "Your login has ended. Sign in again in another tab, then come back and try again.",
+        "maybe_created": "The connection was lost while this page was being created, so it may exist already. Look for it in the list of pages. If it is there and you create it again, you have it twice."
+      },
+      "signIn": "Sign in",
+      "openList": "Open the list of pages",
+      "createAgain": "Create it again",
+      "conflict": {
+        "title": "{{name}} saved this page while you were editing",
+        "titleNoName": "This page was saved while you were editing",
+        "notSaved_one": "Your last change isn’t saved.",
+        "notSaved_other": "Your last {{count}} changes aren’t saved.",
+        "copy": "Copy what you need, then load {{name}}’s version and carry on from there.",
+        "copyNoName": "Copy what you need, then load the newer version and carry on from there.",
+        "publish": "Load {{name}}’s version, look at it, and then publish it.",
+        "publishNoName": "Load the newer version, look at it, and then publish it.",
+        "load": "Load {{name}}’s version",
+        "loadNoName": "Load the newer version"
+      },
+      "changes": {
+        "show": "Show unsaved changes",
+        "title": "Unsaved changes",
+        "text": "Copy what you need.",
+        "none": "There are no unsaved changes.",
+        "added": "Added",
+        "removed": "Removed",
+        "order": "Order of the blocks",
+        "changed": "Changed",
+        "emptied": "Emptied",
+        "on": "Switched on",
+        "off": "Switched off",
+        "copy": "Copy",
+        "copyOne": "Copy {{name}}",
+        "copyBoth": "Copy both",
+        "copyAll": "Copy all",
+        "copied": "Copied: {{name}}",
+        "allCopied": "All texts are copied.",
+        "copyFailed": "The browser didn’t allow this. Select the text and copy it yourself."
+      },
+      "tabs": {
+        "content": "Content",
+        "settings": "Settings"
+      },
+      "titleField": "Title",
+      "titleHint": "Shown in this admin, and as the page’s name in menus and search results",
+      "titleExample": "About us",
+      "link": "https://… or /page",
+      "richText": {
+        "toolbar": "Formatting of {{label}}",
+        "heading": "Heading 2",
+        "subheading": "Heading 3",
+        "bold": "Bold",
+        "italic": "Italic",
+        "bulletList": "Bullet list",
+        "orderedList": "Numbered list",
+        "lineBreak": "Line break",
+        "link": "Link",
+        "address": "Link address",
+        "saveLink": "Save link",
+        "removeLink": "Remove link"
+      },
+      "blocks": {
+        "title": "Blocks",
+        "add": "Add block",
+        "open": "Open {{name}}",
+        "close": "Close {{name}}",
+        "without": "No {{field}}",
+        "invalid": "Not saved",
+        "toFix": "{{count}} to fix",
+        "unknown": "This block can’t be edited here. It stays as it is.",
+        "moved": "{{name}} is now block {{position}} of {{count}}.",
+        "actions": {
+          "label": "{{name}} actions",
+          "duplicate": "Duplicate",
+          "moveUp": "Move up",
+          "moveUpKeys": "{{altKey}} ↑",
+          "isFirst": "This is the first block.",
+          "moveDown": "Move down",
+          "moveDownKeys": "{{altKey}} ↓",
+          "isLast": "This is the last block.",
+          "remove": "Remove"
+        },
+        "remove": {
+          "title": "Remove this block?",
+          "text": "{{name}} is removed from the page, with its translations. It can’t be undone."
+        },
+        "drawer": {
+          "title": "Add a block",
+          "search": "Search blocks",
+          "noResults": "No block matches your search.",
+          "own": "Your blocks"
+        }
+      },
+      "address": {
+        "title": "Address",
+        "text": "Changes go live when you publish.",
+        "hint": "Filled in from the title. You can change it.",
+        "example": "/about-us"
+      },
+      "channels": {
+        "title": "Sales channels",
+        "loading": "Loading sales channels",
+        "all": "All sales channels",
+        "allText": "Including any you add later",
+        "some": "Only some",
+        "someText": "Choose which storefronts show this page",
+        "deletedText": "It no longer exists in Medusa. Untick it to take it out."
+      },
+      "search": {
+        "title": "Search engines and sharing",
+        "length": "{{used}} of about {{about}} characters"
+      },
+      "leave": {
+        "title": "Leave without saving?",
+        "failed": "Your last changes are not saved and will be lost.",
+        "incomplete": "A value with an error is not saved and will be lost. Everything else is saved.",
+        "stay": "Keep editing",
+        "leave": "Leave without saving"
+      }
+    },
     "dialog": {
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "close": "Close"
     },
     "errors": {
+      "add": {
+        "field": "Add a {{field}}",
+        "field_vowel": "Add an {{field}}",
+        "field_text": "Add {{field}}",
+        "inBlock": "{{block}}: add a {{field}}",
+        "inBlock_vowel": "{{block}}: add an {{field}}",
+        "inBlock_text": "{{block}}: add {{field}}",
+        "both": "{{add}}, or leave both empty"
+      },
+      "used": "“{{title}}” already uses this address",
+      "used_sentence": "“{{title}}” already uses this address.",
+      "usedIn": "“{{title}}” already uses this address in {{channels}}",
+      "usedIn_sentence": "“{{title}}” already uses this address in {{channels}}.",
       "codes": {
-        "entry_in_use": "This page is a homepage. Set another homepage first."
+        "entry_in_use": "This page is a homepage. Set another homepage first.",
+        "changed_in_medusa": "This text was changed in Medusa, under Settings → Translations. Change it back there, or choose one of the two texts through the API.",
+        "invalid_link": "Start the link with https://, http://, a single /, mailto: or tel:.",
+        "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens between them, and at most 255 characters."
+      },
+      "channels": {
+        "entry_in_use": "This page is a homepage where these sales channels leave it out. The default homepage needs all of them. Add the missing ones, or set another homepage first.",
+        "required": "Choose at least one sales channel.",
+        "unknown_channel": "One of the sales channels no longer exists. Untick it."
       },
       "connection": "Check your connection and try again.",
       "unknown": "The server refused the request."

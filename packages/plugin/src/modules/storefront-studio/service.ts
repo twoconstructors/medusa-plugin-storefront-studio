@@ -565,7 +565,7 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     if (taken.length > 0) {
-      const names = taken.map((locale) =>
+      const names = taken.map(({ locale }) =>
         locale === null
           ? `"${old.slug}"`
           : `"${addressIn(old, locale)}" in the language "${locale}"`
@@ -1412,12 +1412,13 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<ContentError[]> {
     const taken = await takenLanguages(entry, sharedContext)
-    return taken.map((locale): ContentError => {
+    return taken.map(({ locale, used_by }): ContentError => {
       if (locale === null) {
         return {
           path: "slug",
           code: "slug_in_use",
           message: `The address "${entry.slug}" is already in use.`,
+          used_by,
         }
       }
       const message = `The address "${addressIn(entry, locale)}" is already in use in the language "${locale}".`
@@ -1427,6 +1428,7 @@ export default class StorefrontStudioService extends MedusaService({
         message: entry.translations[locale]?.slug
           ? message
           : `${message} Give this language an address of its own.`,
+        used_by,
       }
     })
   }
@@ -2093,12 +2095,15 @@ async function lastVersion(
  * in one of the channels, `null` for the original. In a language, an entry has
  * its own address there, or else the original's; whether the language is on, or
  * the store still has it, makes no difference. An entry in all channels shares
- * every channel, so it counts also for a draft that has none yet.
+ * every channel, so it counts also for a draft that has none yet. Each language
+ * comes with one of the entries that have the address there.
  */
 async function takenLanguages(
   { id, type, slug, translations, sales_channel_ids }: EntryAddresses,
   sharedContext: Context
-): Promise<(string | null)[]> {
+): Promise<
+  { locale: string | null; used_by: NonNullable<ContentError["used_by"]> }[]
+> {
   const own = Object.entries(translations).flatMap(([locale, translation]) =>
     translation.slug === "" ? [] : [{ locale, slug: translation.slug }]
   )
@@ -2109,7 +2114,11 @@ async function takenLanguages(
   }
   const locales = own.map(({ locale }) => locale)
   const slugs = own.map((address) => address.slug)
-  const rows = await read<{ locale: string | null }>(
+  const rows = await read<{
+    locale: string | null
+    title: string
+    channel_ids: string[] | null
+  }>(
     `with own as (
        select * from unnest(${textArray(locales)}, ${textArray(slugs)})
          as addresses(locale, slug)
@@ -2140,11 +2149,17 @@ async function takenLanguages(
          where l.slug = ? and l.deleted_at is null
            and l.locale not in (select own.locale from own)
      )
-     select distinct found.locale from found
+     select distinct on (found.locale) found.locale, e.title,
+       case when e.all_channels then null else array(
+         select c.sales_channel_id from storefront_studio_entry_channel c
+         where c.entry_id = e.id and c.deleted_at is null
+         order by c.sales_channel_id
+       ) end as channel_ids
+     from found
      join storefront_studio_entry e on e.id = found.entry_id
      where e.type = ? and e.id <> ? and e.deleted_at is null
        ${sales_channel_ids ? `and ${isInChannels(sales_channel_ids)}` : ""}
-     order by found.locale nulls first`,
+     order by found.locale nulls first, e.published_at, e.id`,
     [
       ...locales,
       ...slugs,
@@ -2158,7 +2173,16 @@ async function takenLanguages(
     ],
     sharedContext
   )
-  return rows.map(({ locale }) => locale)
+  return rows.map(({ locale, title, channel_ids }) => ({
+    locale,
+    used_by: {
+      title,
+      sales_channel_ids:
+        sales_channel_ids && channel_ids
+          ? channel_ids.filter((id) => sales_channel_ids.includes(id))
+          : (channel_ids ?? sales_channel_ids),
+    },
+  }))
 }
 
 /**

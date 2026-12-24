@@ -15,14 +15,6 @@ Rows are built in number order. What each delivers is described in the [product 
 
 <!-- One entry per planned row: "### D<n> — <title>", its one-line scope, what it needs, the records it will likely write or touch. -->
 
-### D5 — Page editor
-
-The full-screen editor with its Content and Settings tabs for the original language: adding, moving and removing blocks, rich text, autosave, publishing, and a warning when someone else saved first.
-
-- Track: Editing
-- Needs: D4
-- Records: none expected
-
 ### D6 — Live preview
 
 The draft shown by the real storefront beside the editor: preview tokens and route, the Next.js test storefront, the first block renderer in the storefront package, and a check on real hosting.

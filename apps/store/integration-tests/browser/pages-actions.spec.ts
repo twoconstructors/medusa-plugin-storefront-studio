@@ -69,6 +69,7 @@ test("a duplicate appears in the list", async ({ page, post }) => {
 
   await actions(page, "About").click()
   await expect(page.getByRole("menuitem")).toHaveText([
+    "Edit",
     "Duplicate",
     /^Set as homepage/,
     /^Unpublish/,
@@ -481,8 +482,13 @@ test("the focus returns to the row after each dialog", async ({
   const open = async (action: string, role: "dialog" | "alertdialog") => {
     await expect(about).toBeFocused()
     await press("Enter")
-    await expect(item(page, "Duplicate")).toBeFocused()
-    for (const name of ["Set as homepage", "Unpublish", "Delete"]) {
+    await expect(item(page, "Edit")).toBeFocused()
+    for (const name of [
+      "Duplicate",
+      "Set as homepage",
+      "Unpublish",
+      "Delete",
+    ]) {
       if (await item(page, name).isEnabled()) {
         await press("ArrowDown")
         await expect(item(page, name)).toBeFocused()

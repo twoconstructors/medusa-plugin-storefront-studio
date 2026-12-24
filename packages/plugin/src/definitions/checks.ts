@@ -25,6 +25,11 @@ export type ContentError = {
     | "unknown_field"
     | "unknown_locale"
   message: string
+  /**
+   * With `slug_in_use`: a live entry that has the address, and the sales channels
+   * that it shares with this one, or `null` when both are in all of them.
+   */
+  used_by?: { title: string; sales_channel_ids: string[] | null }
 }
 
 /** Checks the form of an address, which may be empty. */

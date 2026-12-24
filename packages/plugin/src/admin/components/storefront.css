@@ -120,6 +120,640 @@
   display: none;
 }
 
+/* The red of a text. Medusa has it for a border only, and there not for dark. */
+.sfs-error {
+  color: var(--border-danger);
+}
+
+.dark .sfs-error {
+  color: var(--fg-error);
+}
+
+/* A hint and an error below a field, and a description. */
+.sfs-hint {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.sfs-hint > svg {
+  margin-top: 1.5px;
+}
+
+/* White, with one line, as the editor behind it. */
+.sfs-block-menu,
+.sfs-block-menu [role="menuitem"]:not(:focus) {
+  background: var(--bg-base);
+}
+
+.sfs-block-menu [role="separator"] {
+  height: 1px;
+  border: 0;
+  background: var(--border-base);
+}
+
+.sfs-block-menu [role="menuitem"]:not([data-disabled]) > svg {
+  color: var(--fg-muted);
+}
+
+.sfs-block-menu [role="menuitem"]:last-child,
+.sfs-block-menu [role="menuitem"]:last-child > svg {
+  color: var(--border-danger);
+}
+
+.dark .sfs-block-menu [role="menuitem"]:last-child,
+.dark .sfs-block-menu [role="menuitem"]:last-child > svg {
+  color: var(--fg-error);
+}
+
+/* The keys. */
+.sfs-block-menu [role="menuitem"] > span {
+  color: var(--fg-muted);
+  font-size: 12px;
+  letter-spacing: normal;
+}
+
+/* These have a shadow, and were drawn without a border around them. */
+.sfs-editor,
+.sfs-drawer,
+.sfs-changes {
+  border: 0;
+}
+
+/* The full-screen editor: a header, and below it the form beside the preview. */
+/* The editor takes the clicks of everything outside it, so also of a message. */
+body:has(.sfs-editor) [data-sonner-toast] {
+  pointer-events: auto;
+}
+
+.sfs-editor-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: 49px;
+  padding: 0 16px;
+}
+
+.sfs-editor-title {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-left: 4px;
+}
+
+.sfs-editor-title > :not(.sfs-cut) {
+  flex-shrink: 0;
+  padding-right: 6px;
+}
+
+.sfs-editor-esc {
+  padding-inline: 5px;
+}
+
+.sfs-editor-progress {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  margin-right: 2px;
+}
+
+.sfs-editor-line {
+  display: none;
+}
+
+/* As Medusa's own disabled buttons, but this one can keep the focus. */
+.sfs-publish[aria-disabled="true"] {
+  background: var(--bg-disabled);
+  color: var(--fg-muted);
+  cursor: not-allowed;
+}
+
+.sfs-publish[aria-disabled="true"]:not(:focus-visible) {
+  box-shadow: 0 0 0 1px var(--border-base);
+}
+
+.sfs-publish[aria-disabled="true"]::after {
+  display: none;
+}
+
+.sfs-editor-main {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.sfs-editor-panel {
+  display: flex;
+  flex: 0 0 440px;
+  flex-direction: column;
+  min-width: 0;
+  border-right: 1px solid var(--border-base);
+}
+
+.sfs-editor-tab-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 49px;
+  padding: 0 16px;
+}
+
+.sfs-editor-tab-bar [role="tablist"] {
+  gap: 4px;
+}
+
+.sfs-editor-tab-bar [role="tab"] {
+  height: 28px;
+  border: 0;
+}
+
+.sfs-editor-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+/* During a publish. */
+.sfs-editor-body > [inert] {
+  opacity: 0.6;
+}
+
+.sfs-editor-form[data-state="active"],
+.sfs-editor-form:not([data-state]) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sfs-editor-line-between {
+  margin: 4px 0;
+}
+
+/* From one side of the panel to the other. */
+.sfs-section + .sfs-section {
+  margin: 6px -16px 0;
+  border-top: 1px solid var(--border-base);
+  padding: 18px 16px 0;
+}
+
+.sfs-preview {
+  flex: 1 1 0;
+  min-width: 0;
+  background: var(--bg-base-hover);
+}
+
+.sfs-no-preview {
+  gap: 16px;
+  padding: 16px;
+  text-align: center;
+}
+
+.sfs-no-preview > * {
+  max-width: 340px;
+}
+
+.sfs-no-preview > svg {
+  width: 20px;
+  height: 20px;
+}
+
+.sfs-no-preview > div {
+  gap: 4px;
+}
+
+.sfs-notice {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+  border: 1px solid var(--tag-red-border);
+  padding: 12px;
+  background: color-mix(in srgb, var(--tag-red-bg) 50%, var(--bg-base));
+  color: var(--tag-red-text);
+  overflow-wrap: anywhere;
+}
+
+.sfs-notice > svg {
+  margin-top: 3px;
+}
+
+.sfs-notice-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sfs-problems button:hover {
+  text-decoration: underline;
+}
+
+.sfs-field {
+  min-width: 0;
+}
+
+/* It has as many lines as its text, but not fewer than it was drawn with. */
+textarea.sfs-input {
+  field-sizing: content;
+  min-height: calc(var(--sfs-rows) * 20px + 12px);
+  max-height: 320px;
+  line-height: 20px;
+  resize: none;
+}
+
+.sfs-field-pair {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 12px;
+}
+
+.sfs-blocks-title {
+  margin-bottom: -4px;
+}
+
+.sfs-add-block {
+  width: 100%;
+  padding-inline: 8px;
+}
+
+.sfs-block-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 10px;
+}
+
+.sfs-block-icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: var(--bg-base);
+  box-shadow: 0 0 0 1px var(--border-base);
+}
+
+.sfs-block-name {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-self: stretch;
+  justify-content: center;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.sfs-block-problem {
+  padding-inline: 6px;
+}
+
+.sfs-block-summary {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.sfs-block-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px 14px 14px;
+}
+
+/* The drawer with the blocks, as wide as four of them. */
+.sfs-drawer {
+  max-width: min(800px, calc(100% - 16px));
+}
+
+.sfs-drawer input {
+  padding-left: 30px;
+}
+
+.sfs-drawer kbd {
+  display: none;
+}
+
+.sfs-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px;
+}
+
+.sfs-block-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.sfs-block-option {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 8px 12px;
+  text-align: left;
+}
+
+.sfs-thumbnail {
+  width: 100%;
+  border-radius: 4px;
+  background: var(--bg-base-hover);
+  fill: var(--tag-neutral-icon);
+}
+
+/* Looks like one of Medusa's text areas, with the buttons inside. */
+.sfs-rich-text {
+  border-radius: 6px;
+  background: var(--bg-field);
+  box-shadow: var(--borders-base);
+}
+
+.sfs-rich-text:has([role="textbox"]:focus) {
+  box-shadow: var(--borders-interactive-with-active);
+}
+
+.sfs-rich-text[data-invalid="true"] {
+  box-shadow: var(--borders-error);
+}
+
+.sfs-rich-text-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px 4px;
+}
+
+.sfs-rich-text-toolbar button[aria-pressed="true"] {
+  background: var(--bg-base-pressed);
+  color: var(--fg-base);
+}
+
+.sfs-rich-text [role="textbox"] {
+  min-height: 150px;
+  padding: 8px 10px;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+
+.sfs-rich-text h2,
+.sfs-rich-text h3 {
+  font-weight: 600;
+}
+
+.sfs-rich-text h2 {
+  font-size: 15px;
+}
+
+.sfs-rich-text strong {
+  font-weight: 700;
+}
+
+.sfs-rich-text ul,
+.sfs-rich-text ol {
+  margin-top: 6px;
+  padding-left: 18px;
+}
+
+.sfs-rich-text ul {
+  list-style: disc;
+}
+
+.sfs-rich-text ol {
+  list-style: decimal;
+}
+
+.sfs-rich-text a {
+  color: var(--fg-interactive-hover);
+  text-decoration: underline;
+}
+
+.sfs-link-form {
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 12px;
+}
+
+/* The two cards for all sales channels and for some. */
+.sfs-choice {
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px 10px 9px;
+}
+
+.sfs-choice[data-state="unchecked"] {
+  background: var(--bg-field);
+}
+
+.sfs-choice span {
+  color: var(--fg-muted);
+  line-height: 20px;
+}
+
+.sfs-channel {
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+/* The changes that are not saved. A long list scrolls, and so does a long text. */
+.sfs-changes {
+  max-width: min(480px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+}
+
+.sfs-changes-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  /* Or the shadow of the list is cut off. */
+  padding-bottom: 3px;
+}
+
+.sfs-changes-body > h2 {
+  margin-bottom: -8px;
+}
+
+.sfs-changes-list > li {
+  padding: 8px 8px 8px 12px;
+}
+
+.sfs-change {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* As it was typed. */
+.sfs-change-text {
+  max-height: 160px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+.sfs-changes-footer {
+  flex-shrink: 0;
+  row-gap: 8px;
+  padding-top: 22px;
+  flex-wrap: wrap;
+}
+
+.sfs-changes-note {
+  flex: 1 1 0;
+}
+
+/*
+ * A phone, which the editor fills. The buttons are drawn smaller than a finger
+ * needs, so each one also takes the room around it.
+ */
+@media (max-width: 760px) {
+  .sfs-editor {
+    inset: 0;
+    border-radius: 0;
+    background: var(--bg-subtle);
+    box-shadow: none;
+  }
+
+  .sfs-editor-header {
+    gap: 4px;
+    height: auto;
+    padding: 4px 12px 4px 4px;
+  }
+
+  .sfs-editor-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* A phone has no such key. */
+  .sfs-editor-esc,
+  .sfs-editor-title > :not(h1, .sfs-editor-line),
+  .sfs-editor-progress,
+  .sfs-preview {
+    display: none;
+  }
+
+  .sfs-editor-title {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    margin-left: 0;
+  }
+
+  .sfs-editor-line {
+    display: block;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .sfs-publish {
+    padding: 8px 14px;
+  }
+
+  .sfs-editor-panel {
+    flex: 1 1 0;
+    border-right: 0;
+  }
+
+  .sfs-editor-tab-bar {
+    height: auto;
+    border-bottom: 0;
+    padding: 12px 12px 0;
+  }
+
+  .sfs-editor-tab-bar [role="tablist"] {
+    flex: 1 1 0;
+    border-radius: 10px;
+    padding: 4px;
+    background: var(--bg-base-hover);
+  }
+
+  .sfs-editor-tab-bar [role="tab"] {
+    flex: 1 1 0;
+    height: 36px;
+    border-radius: 7px;
+    font-size: 14px;
+  }
+
+  .sfs-editor-body {
+    padding: 12px;
+  }
+
+  .sfs-section + .sfs-section {
+    margin-inline: -12px;
+    padding-inline: 12px;
+  }
+
+  .sfs-input {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  /* The icon of a search. */
+  .sfs-input + div {
+    height: 44px;
+  }
+
+  textarea.sfs-input {
+    height: auto;
+    min-height: 78px;
+    line-height: 22px;
+  }
+
+  .sfs-field-pair {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .sfs-publish,
+  .sfs-add-block,
+  .sfs-block-bar > button,
+  .sfs-editor-tab-bar [role="tab"] {
+    position: relative;
+    overflow: visible;
+  }
+
+  .sfs-publish::after,
+  .sfs-add-block::after {
+    border-radius: inherit;
+  }
+
+  .sfs-publish::before,
+  .sfs-add-block::before,
+  .sfs-block-bar > button::before,
+  .sfs-editor-tab-bar [role="tab"]::before {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
+  }
+
+  .sfs-add-block::before {
+    inset-block: -6px;
+  }
+
+  .sfs-block-bar > button::before {
+    inset: -8px -4px;
+  }
+
+  .sfs-changes button,
+  .sfs-problems button,
+  .sfs-notice[role="alert"] :is(a, button) {
+    min-height: 44px;
+  }
+
+  .sfs-rich-text-toolbar button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 /* Also on a small laptop, where the menu would leave the table too little. */
 @container sfs-screen (max-width: 960px) {
   .sfs-layout {

@@ -6,9 +6,9 @@ export const pageType = define({
   label: "Page",
   model: "StorefrontStudioPage",
   fields: {
-    seo_title: field.text({ label: "SEO title" }),
-    seo_description: field.textarea({ label: "SEO description" }),
-    seo_image: field.image({ label: "SEO image" }),
+    seo_title: field.text({ label: "Title" }),
+    seo_description: field.textarea({ label: "Description" }),
+    seo_image: field.image({ label: "Sharing image" }),
     hide_from_search: field.boolean({ label: "Hide from search engines" }),
   },
 })

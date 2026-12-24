@@ -3,7 +3,21 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { sdk } from "./sdk"
+import type {
+  ContentError,
+  DefinitionDescription,
+  DraftContent,
+} from "../../definitions"
+import { emptyContent, type DefinitionGroup } from "./definitions"
+import type {
+  PublishDraft,
+  ReadEntry,
+  SaveFailure,
+  SendDraft,
+  StoredDraft,
+} from "./draft-store"
+import { DetailedError, postWithDetails, sdk } from "./sdk"
+import { isRefusal } from "./use-error-text"
 
 /** The parts of a listed entry that the screens use. */
 export type ListedEntry = {
@@ -43,6 +57,160 @@ export const useEntries = (
     placeholderData: keepPreviousData,
     enabled,
   })
+
+/** An entry with its whole draft. */
+export type Entry = Omit<ListedEntry, "draft"> & {
+  draft: ListedEntry["draft"] & StoredDraft
+}
+
+/** What an editor starts from. */
+export type OpenedEntry = {
+  definition: DefinitionDescription
+  /** The blocks that there are, in the order in which they are offered. */
+  blockTypes: DefinitionDescription[]
+  empty: DraftContent
+  /** Missing for a new one. */
+  entry: Entry | undefined
+  /** Whether it is live, or ever was. */
+  wasPublished: boolean
+}
+
+/** An entry to edit, or without an id a new one of the type. */
+export const useOpenedEntry = (type: string, id: string | undefined) =>
+  useQuery({
+    queryKey: [QUERY_KEY, "opened-entry", type, id],
+    queryFn: async (): Promise<OpenedEntry> => {
+      const [{ content_types, block_types }, opened] = await Promise.all([
+        sdk.client.fetch<Record<DefinitionGroup, DefinitionDescription[]>>(
+          "/admin/content/definitions"
+        ),
+        id === undefined ? undefined : loadEntry(id),
+      ])
+      const definition = content_types.find(
+        (definition) => definition.type === type
+      )
+      if (!definition) {
+        throw new Error(`There is no content type "${type}".`)
+      }
+      return {
+        definition,
+        blockTypes: block_types,
+        empty: emptyContent(definition),
+        entry: opened?.entry,
+        wasPublished: opened?.wasPublished ?? false,
+      }
+    },
+    // The editor goes on from the answers to its saves, so what is loaded once
+    // is never loaded again under it, nor kept for the next time.
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnReconnect: false,
+    // Without a connection, an error now and not a wait until there is one.
+    networkMode: "always",
+  })
+
+const pathOf = (id: string) => `${ENTRIES}/${encodeURIComponent(id)}`
+
+/** An entry as it is stored now, and whether it is live or ever was. */
+export type LoadedEntry = { entry: Entry; wasPublished: boolean }
+
+/**
+ * How long loading, saving or publishing an entry may take. Without an end, a connection that
+ * is lost without a word would stop the editor for minutes.
+ */
+const ENTRY_TIMEOUT = 60_000
+
+export async function loadEntry(id: string): Promise<LoadedEntry> {
+  const path = pathOf(id)
+  const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
+  const [{ entry }, { count }] = await Promise.all([
+    sdk.client.fetch<{ entry: Entry }>(path, { signal }),
+    sdk.client.fetch<{ count: number }>(`${path}/versions`, {
+      query: { limit: 1 },
+      signal,
+    }),
+  ])
+  return { entry, wasPublished: count > 0 }
+}
+
+/** Creates an entry of the type, or saves the draft of the one that is given. */
+export const sendDraft =
+  (type: string): SendDraft<Entry> =>
+  (content, entry) =>
+    entry
+      ? sendChange<{ entry: Entry; warnings: ContentError[] }>(
+          pathOf(entry.id),
+          { revision: entry.draft.revision, ...content },
+          true
+        )
+      : sendChange(ENTRIES, { type, ...content }, false)
+
+export const publishDraft: PublishDraft<Entry> = ({ id, draft }) =>
+  sendChange(`${pathOf(id)}/publish`, { revision: draft.revision }, true)
+
+/** Sends a change to an entry, which `isStored` or is new. It never throws. */
+async function sendChange<Answer extends { entry: Entry }>(
+  path: string,
+  body: object,
+  isStored: boolean
+): Promise<Answer | { errors: ContentError[] } | { failure: SaveFailure }> {
+  const wasOffline = !navigator.onLine
+  const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
+  try {
+    return await postWithDetails<Answer>(path, body, signal)
+  } catch (error) {
+    const errors =
+      error instanceof DetailedError && error.code === "invalid_content"
+        ? (error.details.errors as ContentError[])
+        : []
+    if (errors.length > 0) {
+      return { errors }
+    }
+    // What failed without a connection never reached the server. `fetch` throws
+    // a `TypeError` then.
+    const mayBeStored = !(wasOffline && error instanceof TypeError)
+    return { failure: toFailure(error, isStored, mayBeStored) }
+  }
+}
+
+/** The entry as it is stored now, for when the answer to a save was lost. */
+export const readEntry: ReadEntry<Entry> = async ({ id }) => {
+  try {
+    return await sdk.client.fetch<{ entry: Entry }>(pathOf(id), {
+      signal: AbortSignal.timeout(ENTRY_TIMEOUT),
+    })
+  } catch (error) {
+    return { failure: toFailure(error, true) }
+  }
+}
+
+/** What a failed request says about an entry, which `isStored` or is new. */
+export function toFailure(
+  error: unknown,
+  isStored: boolean,
+  mayBeStored = false
+): SaveFailure {
+  if (!isRefusal(error)) {
+    return { reason: "no_answer", mayBeStored }
+  }
+  if (error.status === 401) {
+    return { reason: "signed_out" }
+  }
+  if (error.status === 404 && isStored) {
+    return { reason: "deleted" }
+  }
+  if (error instanceof DetailedError && error.code === "revision_conflict") {
+    const savedBy = error.details.saved_by as StoredDraft["saved_by"]
+    return { reason: "conflict", savedBy: savedBy?.name ?? null }
+  }
+  return { reason: "refused", error }
+}
+
+/** Loads the lists of entries again. */
+export const useRefreshLists = () => {
+  const client = useQueryClient()
+  return () => client.invalidateQueries({ queryKey: [QUERY_KEY, "entries"] })
+}
 
 /** Loads again what the screen shows, and is done when that is there. */
 export const useRefresh = () => {

@@ -1,0 +1,149 @@
+/** What the tests of the editor share. */
+import type { APIRequestContext, Locator, Page } from "@playwright/test"
+import { expect, signIn } from "./test"
+
+export const PATH = "/storefront/pages"
+export const ENTRIES = "/admin/content/entries"
+export const OWN_ADDRESS = /\/app\/storefront\/pages\/sfentry_\w+$/
+
+export const editor = (page: Page) => page.getByRole("dialog")
+/** By its label, which also says whether it can stay empty. */
+export const field = (page: Page, name: string) =>
+  editor(page).getByRole("textbox", {
+    name: new RegExp(`^${name}( \\(optional\\))?$`),
+  })
+/** The one of a rich text. A Hero has a text too, which is optional. */
+export const richTextBox = (page: Page) =>
+  editor(page).getByRole("textbox", { name: "Text", exact: true })
+export const progress = (page: Page) => editor(page).getByRole("status")
+export const tab = (page: Page, name: string) =>
+  editor(page).getByRole("tab", { name })
+export const close = (page: Page) =>
+  editor(page).getByRole("button", { name: "Close editor" }).click()
+export const prompt = (page: Page) => page.getByRole("alertdialog")
+export const alert = (page: Page) => editor(page).getByRole("alert")
+export const button = (page: Page, name: string) =>
+  editor(page).getByRole("button", { name, exact: true })
+/** What opens and closes a block, by its label and its first text. */
+export const toggle = (page: Page, name: string) =>
+  editor(page).getByRole("button", { name: new RegExp(`^(Open|Close) ${name}$`) })
+/** What opens after a conflict. */
+export const changesDialog = (
+  page: Page,
+  name: string | RegExp = /saved .*while you were editing$/
+) => page.getByRole("alertdialog", { name })
+/** The message that a page is live. It is outside the editor. */
+export const liveMessage = (page: Page, title: string) =>
+  page.locator("[data-sonner-toast]", { hasText: `${title} is live` })
+
+/** Waits until a publish is done. */
+export async function expectLive(page: Page, title: string) {
+  await expect(liveMessage(page, title).first()).toBeVisible()
+  await expect(editor(page).getByText("Published", { exact: true })).toBeVisible()
+  await expect(progress(page)).toHaveText("Saved")
+}
+
+/** How high the area is that a finger can hit, which is more than is drawn. */
+export const tapHeight = (target: Locator) =>
+  target.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect()
+    const isHit = (at: number) =>
+      element.contains(document.elementFromPoint(x + width / 2, at))
+    let top = y + height / 2
+    let bottom = top
+    while (isHit(top - 1)) {
+      top--
+    }
+    while (isHit(bottom + 1)) {
+      bottom++
+    }
+    return bottom - top + 1
+  })
+
+/** What is stored for a rich text of one paragraph. */
+export const richText = (text: string) =>
+  JSON.stringify({
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+  })
+
+export async function answerOf(
+  request: ReturnType<APIRequestContext["post"]>
+): Promise<any> {
+  const answer = await request
+  expect(answer.ok(), await answer.text()).toBe(true)
+  return await answer.json()
+}
+
+/** Adds another user, and gives back the headers for a request of theirs. */
+export async function addUser(
+  request: APIRequestContext,
+  first_name: string,
+  last_name: string
+) {
+  const email = `${first_name}-${Date.now()}@example.com`.toLowerCase()
+  const user = { email, password: "supersecret" }
+  const { invite } = await answerOf(
+    request.post("/admin/invites", {
+      data: { email },
+      headers: await signIn(request),
+    })
+  )
+  const { token } = await answerOf(
+    request.post("/auth/user/emailpass/register", { data: user })
+  )
+  await answerOf(
+    request.post(`/admin/invites/accept?token=${invite.token}`, {
+      data: { email, first_name, last_name },
+      headers: { authorization: `Bearer ${token}` },
+    })
+  )
+  return await signIn(request, user)
+}
+
+/** Lets the next change reach the server, but not its answer the browser. */
+export async function loseNextAnswer(page: Page) {
+  let isLost = false
+  await page.route(`**${ENTRIES}**`, async (route) => {
+    if (route.request().method() !== "POST" || isLost) {
+      await route.fallback()
+      return
+    }
+    isLost = true
+    await route.fetch()
+    await route.abort("connectionreset")
+  })
+}
+
+/** The changes that the browser sends, by their path. */
+export function watchChanges(page: Page): string[] {
+  const sent: string[] = []
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url())
+    if (request.method() !== "GET" && pathname.startsWith(ENTRIES)) {
+      sent.push(pathname)
+    }
+  })
+  return sent
+}
+
+/** Holds each change back until it is let through, one by one. */
+export async function holdChanges(page: Page) {
+  const waiting: (() => void)[] = []
+  let count = 0
+  await page.route(`**${ENTRIES}**`, async (route) => {
+    if (route.request().method() === "POST") {
+      count++
+      await new Promise<void>((resolve) => waiting.push(resolve))
+    }
+    await route.continue()
+  })
+  return {
+    /** How many were sent so far. */
+    count: () => count,
+    letOneThrough: async () => {
+      await expect.poll(() => waiting.length).toBeGreaterThan(0)
+      waiting.shift()!()
+    },
+  }
+}

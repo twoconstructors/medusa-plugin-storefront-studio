@@ -392,7 +392,11 @@ medusaIntegrationTestRunner({
       it("is refused in a channel that another page has it in", async () => {
         await publish((await createAbout("First", [webshop, outlet])).id)
 
-        for (const sales_channel_ids of [[outlet, wholesale], null]) {
+        const shared = [webshop, outlet].sort()
+        for (const [sales_channel_ids, used_in] of [
+          [[outlet, wholesale], [outlet]],
+          [null, shared],
+        ]) {
           const other = await post("", {
             type: "page",
             title: "Other",
@@ -401,6 +405,11 @@ medusaIntegrationTestRunner({
           })
           expect(other.status).toBe(200)
           expect(codes(other.data.warnings)).toEqual(["slug slug_in_use"])
+          // With the page that has it, and the channels that both are in.
+          expect(other.data.warnings[0].used_by).toEqual({
+            title: "First",
+            sales_channel_ids: used_in,
+          })
           expect(await refusal(other.data.entry.id)).toEqual([
             "slug slug_in_use",
           ])

@@ -1,0 +1,51 @@
+import { clx, DropdownMenu } from "@medusajs/ui"
+import type { ReactNode } from "react"
+
+/** An action in a menu, which stays there with the reason when it is disabled. */
+export const MenuAction = ({
+  icon,
+  label,
+  reason,
+  shortcut,
+  isDangerous = false,
+  onSelect,
+}: {
+  icon: ReactNode
+  label: string
+  /** Why it cannot be used, if it cannot. */
+  reason?: string
+  /** The keys that do the same, as a text and as `aria-keyshortcuts` has them. */
+  shortcut?: { text: string; keys: string }
+  isDangerous?: boolean
+  onSelect: () => void
+}) => (
+  <DropdownMenu.Item
+    disabled={reason !== undefined}
+    onSelect={onSelect}
+    aria-keyshortcuts={shortcut?.keys}
+    className={clx(
+      "flex items-center gap-x-2",
+      reason !== undefined
+        ? "[&_svg]:text-ui-fg-disabled"
+        : isDangerous
+          ? "text-ui-fg-error"
+          : "[&_svg]:text-ui-fg-subtle"
+    )}
+  >
+    {icon}
+    <div className="flex flex-col">
+      <span>{label}</span>
+      {reason !== undefined && (
+        <span
+          className="txt-compact-xsmall text-ui-fg-muted"
+          style={{ maxWidth: 220 }}
+        >
+          {reason}
+        </span>
+      )}
+    </div>
+    {shortcut && reason === undefined && (
+      <DropdownMenu.Shortcut aria-hidden>{shortcut.text}</DropdownMenu.Shortcut>
+    )}
+  </DropdownMenu.Item>
+)

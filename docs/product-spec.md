@@ -299,7 +299,7 @@ disabledBlocks: ["call_to_action"],
 - **Products and collections** are stored as ids. The storefront loads them through Medusa’s normal product API, so prices and regions stay correct.
 - **Rich text** is stored as structured JSON in a text column, not as HTML, which avoids injecting raw markup into the storefront.
 - **Changed or removed blocks:** existing data is kept, and the editor flags blocks that no longer match their definition. Required fields are checked on publish, not on each draft save.
-- **In the editor**, a closed block shows its first text field as a summary. A custom block can set a description for the “Add block” drawer and its own field labels.
+- **In the editor**, a closed block shows its first text field as a summary, or, when it is empty or a publish was refused for it, the required field that is missing. A custom block can set a description for the “Add block” drawer and its own field labels.
 
 ## Media library
 

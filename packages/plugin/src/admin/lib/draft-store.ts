@@ -1,0 +1,869 @@
+import type { ContentError, DraftContent, FieldValue } from "../../definitions"
+import { withKey, type EditedBlock } from "./blocks"
+import { isSameDraft } from "./same-draft"
+
+/** How long a pause in typing starts a save, in milliseconds. */
+export const SAVE_DELAY = 500
+
+/**
+ * How long after a lost connection saving is tried again, in milliseconds. Each
+ * time it is lost again, it is twice as long, up to the last one.
+ */
+export const FIRST_RETRY_DELAY = 2_000
+export const LAST_RETRY_DELAY = 30_000
+
+/** A draft that the server has. A save is based on its revision. */
+export type StoredDraft = DraftContent & {
+  revision: number
+  /** `null` when it was no user, such as an API key. */
+  saved_by: { name: string } | null
+}
+
+/** An entry as the server has it. `published` is live just as its draft is. */
+type StoredEntry = {
+  status: "draft" | "published" | "changed"
+  draft: StoredDraft
+}
+
+/** Why a draft is not saved, or not published. */
+export type SaveFailure =
+  /**
+   * The connection was lost, or the server broke. It `mayBeStored` when the
+   * request could have reached the server.
+   */
+  | { reason: "no_answer"; mayBeStored: boolean }
+  /** Someone else saved first, or something without a name. */
+  | { reason: "conflict"; savedBy: string | null }
+  | { reason: "deleted" }
+  | { reason: "signed_out" }
+  /** The same draft would be refused again. */
+  | { reason: "refused"; error: { code?: string; message: string } }
+
+/**
+ * Creates the entry, or saves the one that is given. Gives errors when the
+ * server refused the content, which then changed nothing. The warnings are what
+ * a publish would refuse. It never throws.
+ */
+export type SendDraft<Entry> = (
+  content: DraftContent,
+  entry: Entry | undefined
+) => Promise<
+  | { entry: Entry; warnings?: ContentError[] }
+  | { errors: ContentError[] }
+  | { failure: SaveFailure }
+>
+
+/** Makes the entry's draft live, with answers like those to a save. */
+export type PublishDraft<Entry> = (
+  entry: Entry
+) => Promise<
+  { entry: Entry } | { errors: ContentError[] } | { failure: SaveFailure }
+>
+
+/** Reads the entry as it is stored now. It never throws. */
+export type ReadEntry<Entry> = (
+  entry: Entry
+) => Promise<{ entry: Entry } | { failure: SaveFailure }>
+
+/** A draft on the screen, where a block has a key also before it has an id. */
+export type EditedContent = Omit<DraftContent, "blocks"> & {
+  blocks: EditedBlock[]
+}
+
+/**
+ * What can be changed, by the path that the server's errors have: `title`,
+ * `slug`, `sales_channel_ids` and `fields.<name>`. A block's field has the one
+ * that `blockFieldPath` gives, with the block's key and not its id.
+ */
+export type DraftParts = Record<string, FieldValue | string[] | null>
+
+export type DraftState<Entry> = {
+  /** As the server last answered. Missing until it is stored. */
+  entry: Entry | undefined
+  /** What the screen shows, also what is not saved yet. */
+  content: EditedContent
+  /** What the changes on the screen are based on. */
+  stored: EditedContent
+  /** By path, why the server refused what the screen shows there. */
+  refused: Record<string, ContentError>
+  /** What a publish would refuse in the draft that is stored, if that is known. */
+  warnings: ContentError[]
+  /**
+   * What the last publish refused, and the content that it was about. Its paths
+   * are the server's.
+   */
+  unpublished: { errors: ContentError[]; content: EditedContent } | undefined
+  /**
+   * `incomplete` when all is saved but the refused values. `live` when it was
+   * just published, until the next change.
+   */
+  progress:
+    | "saved"
+    | "saving"
+    | "incomplete"
+    | "failed"
+    | "publishing"
+    | "live"
+  /**
+   * Why the last save or publish failed. It stays until there is another answer,
+   * also while saving is tried again by itself. A new entry is `maybe_created`
+   * when the answer was lost: sent again, there could be two.
+   */
+  failure: SaveFailure | { reason: "maybe_created" } | undefined
+  /**
+   * What the failure stopped. `maybe_publish` when the answer to a publish was
+   * lost, so that the entry can be live or not.
+   */
+  failed: "save" | "publish" | "maybe_publish"
+  /** Whether there is a change that the failure keeps from being saved. */
+  isBlocked: boolean
+}
+
+/**
+ * Holds a draft while it is edited, and saves it by itself: one save at a time,
+ * a short while after the last change, and only when something differs. A value
+ * that the server refuses stays on the screen, and the rest is saved without it.
+ *
+ * When an answer is lost, it reads the entry before it saves again, so that its
+ * own save does not look like someone else's. It publishes only when it is told
+ * to, never again by itself.
+ */
+export class DraftStore<Entry extends StoredEntry> {
+  private entry: Entry | undefined
+  private stored: EditedContent
+  private content: EditedContent
+  private readonly empty: DraftContent
+  private readonly send: SendDraft<Entry>
+  private readonly publishDraft: PublishDraft<Entry>
+  private readonly read: ReadEntry<Entry>
+
+  private readonly refusals = new Map<
+    string,
+    { value: unknown; error: ContentError }
+  >()
+  private failure: DraftState<Entry>["failure"]
+  private failed: DraftState<Entry>["failed"] = "save"
+  /** Whether the last attempt left changes behind. It is until one does not. */
+  private isBlocked = false
+  /** That a publish did not happen, to be told once the changes are saved. */
+  private untold: DraftState<Entry>["failure"]
+  /** What was sent since the last answer. Any one of them can be stored. */
+  private unanswered: EditedContent[] = []
+  /** Whether the answer to a publish was lost. The entry can be live. */
+  private isPublishLost = false
+  /** Whether any of that could have been done since the entry was read. */
+  private mustRead = false
+
+  private warnings: ContentError[] = []
+  private unpublished: DraftState<Entry>["unpublished"]
+  private isJustPublished = false
+  private hasPublished = false
+
+  /** Until the pause in typing is long enough. */
+  private timer: ReturnType<typeof setTimeout> | undefined
+  /** Until saving is tried again after a lost connection. */
+  private retryTimer: ReturnType<typeof setTimeout> | undefined
+  private retries = 0
+  private isOpen = false
+  private running: Promise<void> | undefined
+  /** With the saves before it. */
+  private publishing: Promise<void> | undefined
+
+  private state: DraftState<Entry>
+  private readonly listeners = new Set<() => void>()
+
+  constructor(options: {
+    entry: Entry | undefined
+    /** What a new entry starts from. */
+    empty: DraftContent
+    send: SendDraft<Entry>
+    publish: PublishDraft<Entry>
+    read: ReadEntry<Entry>
+  }) {
+    this.entry = options.entry
+    this.empty = options.empty
+    this.stored = contentOf(options.entry?.draft ?? options.empty)
+    this.content = this.stored
+    this.send = options.send
+    this.publishDraft = options.publish
+    this.read = options.read
+    this.state = this.toState()
+  }
+
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  readonly getState = (): DraftState<Entry> => this.state
+
+  /**
+   * From now on, saving is tried again by itself after a lost connection. The
+   * function that it gives ends that, and whatever waits to be saved.
+   */
+  open(): () => void {
+    this.isOpen = true
+    return () => this.giveUp()
+  }
+
+  /**
+   * Ends saving by itself, also when the connection comes back: whoever leaves
+   * without saving does not want it any more, and the screen is there a bit longer.
+   */
+  giveUp(): void {
+    this.isOpen = false
+    this.clearTimers()
+  }
+
+  /** Changes what the screen shows, and saves it after a pause. */
+  change(parts: DraftParts): void {
+    this.show(withParts(this.content, parts))
+  }
+
+  /** Adds, moves or removes blocks, and saves that after a pause. */
+  changeBlocks(update: (blocks: EditedBlock[]) => EditedBlock[]): void {
+    this.show({ ...this.content, blocks: update(this.content.blocks) })
+  }
+
+  private show(content: EditedContent): void {
+    this.content = content
+    this.isJustPublished = false
+    clearTimeout(this.timer)
+    this.timer = undefined
+    // A publish saves by itself what is changed before it or during it.
+    if (!this.isStopped() && !this.publishing) {
+      if (this.hasMoreToSend()) {
+        this.timer = setTimeout(() => void this.run(), SAVE_DELAY)
+      } else if (!this.running) {
+        // What could not be saved was undone.
+        this.clearTimers()
+        this.succeed()
+      }
+    }
+    this.update()
+  }
+
+  /**
+   * Whether the server may have something else than the screen. That is so during
+   * every save: a change that was undone meanwhile is still on its way. A publish
+   * counts too, because its answer is worth waiting for.
+   */
+  isUnsaved(): boolean {
+    return this.isPublishing() || this.hasUnsaved()
+  }
+
+  isPublishing(): boolean {
+    return this.publishing !== undefined
+  }
+
+  /** Whether the last publish made it live, also when it was changed since. */
+  didPublish(): boolean {
+    return this.hasPublished
+  }
+
+  private hasUnsaved(): boolean {
+    return (
+      this.running !== undefined ||
+      (this.mustRead && this.unanswered.length > 0) ||
+      this.changedPaths().length > 0
+    )
+  }
+
+  /**
+   * Saves at once, or after the save that is running. Not when saving has
+   * stopped, because only `replace` or `createAgain` can go on from there.
+   */
+  async save(): Promise<void> {
+    if (!this.isStopped()) {
+      this.failure = undefined
+    }
+    await this.run()
+  }
+
+  /** The connection is back, so what waits for it does not have to any longer. */
+  retry(): void {
+    this.retries = 0
+    if (this.isOpen && this.failure?.reason === "no_answer") {
+      void this.run()
+    }
+  }
+
+  /** Creates the entry once more, although there may be one already. */
+  async createAgain(): Promise<void> {
+    if (this.failure?.reason === "maybe_created") {
+      this.failure = undefined
+      await this.run()
+    }
+  }
+
+  /** Goes on from a newer draft. What was not saved is gone. */
+  replace(entry: Entry): void {
+    this.clearTimers()
+    this.entry = entry
+    // The same blocks keep their keys, so that those that are open stay open.
+    this.stored = contentOf(
+      entry.draft,
+      entry.draft.blocks.map(({ id }) =>
+        this.content.blocks.find((block) => block.id === id)
+      )
+    )
+    this.content = this.stored
+    this.refusals.clear()
+    this.unanswered = []
+    this.isPublishLost = false
+    this.mustRead = false
+    this.isBlocked = false
+    this.untold = undefined
+    this.warnings = []
+    this.unpublished = undefined
+    this.isJustPublished = false
+    this.failure = undefined
+    this.update()
+  }
+
+  /**
+   * Saves what the screen shows and makes it live, unless it cannot be saved or
+   * saving has stopped. The state then tells what came of it.
+   */
+  publish(): Promise<void> {
+    this.publishing ??= this.publishAll().finally(() => {
+      this.publishing = undefined
+      this.takeStock()
+      if (this.failure === undefined && this.hasMoreToSend()) {
+        // It was changed during the publish.
+        void this.run()
+      } else if (this.retryTimer === undefined) {
+        this.waitForConnection()
+      }
+      this.update()
+    })
+    this.update()
+    return this.publishing
+  }
+
+  private async publishAll(): Promise<void> {
+    this.hasPublished = false
+    if (this.isPublishLost) {
+      await this.save()
+      if (this.isPublishLost) {
+        return
+      }
+    }
+    // What comes of this one counts.
+    this.untold = undefined
+    let isDone = false
+    while (
+      !isDone &&
+      (await this.saveAll()) &&
+      this.failure === undefined &&
+      this.entry &&
+      this.entry.status !== "published"
+    ) {
+      isDone = await this.publishOnce(this.entry)
+    }
+    this.hasPublished = this.entry?.status === "published"
+    this.isJustPublished = this.hasPublished && !this.hasUnsaved()
+  }
+
+  /** Not done when the same draft has a new revision, which is then published. */
+  private async publishOnce(entry: Entry): Promise<boolean> {
+    const { content } = this
+    const result = await this.publishDraft(entry)
+    if ("entry" in result) {
+      this.accept(result.entry, content)
+      return true
+    }
+    if ("errors" in result) {
+      this.unpublished = { errors: result.errors, content }
+      return true
+    }
+    const { failure } = result
+    if (failure.reason === "conflict" && (await this.takeOverOwn(entry))) {
+      return false
+    }
+    this.failure = failure
+    this.failed = "publish"
+    if (failure.reason === "deleted") {
+      this.forgetStored()
+    } else if (failure.reason === "no_answer" && failure.mayBeStored) {
+      this.isPublishLost = true
+      this.mustRead = true
+      await this.readAgain(entry)
+    }
+    return true
+  }
+
+  /** Nothing of a deleted entry is stored any more, so all of it can be copied. */
+  private forgetStored(): void {
+    this.stored = contentOf(this.empty)
+  }
+
+  /**
+   * Whether what is stored now is a save of our own, although its revision is
+   * newer: one that arrived late, or that the server undid.
+   */
+  private async takeOverOwn(entry: Entry): Promise<boolean> {
+    const result = await this.read(entry)
+    if (
+      "failure" in result ||
+      result.entry.draft.revision === entry.draft.revision
+    ) {
+      return false
+    }
+    const own = this.findOwn(result.entry)
+    if (own) {
+      this.accept(result.entry, own)
+    }
+    return own !== undefined
+  }
+
+  /** Whether trying again, or another change, cannot help. */
+  private isStopped(): boolean {
+    return (
+      this.failure !== undefined &&
+      ["conflict", "deleted", "maybe_created"].includes(this.failure.reason)
+    )
+  }
+
+  private clearTimers(): void {
+    clearTimeout(this.timer)
+    clearTimeout(this.retryTimer)
+    this.timer = undefined
+    this.retryTimer = undefined
+  }
+
+  private async run(): Promise<void> {
+    this.clearTimers()
+    if (!this.running && !this.isStopped() && this.hasMoreToSend()) {
+      this.running = this.sendAll().finally(() => {
+        this.running = undefined
+        this.takeStock()
+        this.waitForConnection()
+        this.update()
+      })
+    }
+    this.update()
+    await this.running
+  }
+
+  /** After an attempt to save or to publish. */
+  private takeStock(): void {
+    this.isBlocked =
+      this.failure !== undefined && this.changedPaths().length > 0
+  }
+
+  /** All is saved. That an earlier publish did not happen is told only now. */
+  private succeed(): void {
+    this.failure = this.untold
+    this.failed = this.untold ? "publish" : "save"
+    this.untold = undefined
+  }
+
+  private waitForConnection(): void {
+    if (this.failure?.reason !== "no_answer") {
+      this.retries = 0
+    } else if (this.isOpen) {
+      const delay = Math.min(
+        FIRST_RETRY_DELAY * 2 ** this.retries++,
+        LAST_RETRY_DELAY
+      )
+      this.retryTimer = setTimeout(() => void this.run(), delay)
+    }
+  }
+
+  /**
+   * Saves also what is typed meanwhile, and tells whether all of it is saved. A
+   * publish that is running is done then too. Why it failed stays in the state,
+   * where another save would replace it.
+   */
+  async finish(): Promise<boolean> {
+    if (this.publishing) {
+      await this.publishing
+      if (this.failure !== undefined) {
+        return !this.hasUnsaved()
+      }
+    }
+    return await this.saveAll()
+  }
+
+  private async saveAll(): Promise<boolean> {
+    do {
+      await this.save()
+    } while (this.failure === undefined && this.hasMoreToSend())
+    return !this.hasUnsaved()
+  }
+
+  private async sendAll(): Promise<void> {
+    do {
+      await this.sendOnce()
+      this.update()
+      // What was typed a moment ago waits for its own pause.
+    } while (
+      this.failure === undefined &&
+      this.timer === undefined &&
+      this.hasMoreToSend()
+    )
+    if (this.failure === undefined && !this.hasMoreToSend()) {
+      this.succeed()
+    }
+  }
+
+  private async sendOnce(): Promise<void> {
+    if (this.mustRead && this.entry) {
+      await this.readAgain(this.entry)
+      const isNotLive = this.failure !== undefined && this.failed === "publish"
+      if ((this.failure !== undefined && !isNotLive) || !this.hasMoreToSend()) {
+        return
+      }
+      if (isNotLive) {
+        // There is a connection, so the changes do not have to wait.
+        this.untold = this.failure
+      }
+      // What was found out is known before the save is answered.
+      this.update()
+    }
+    // One refused value stops all of them, so what is stored goes in its place.
+    const refused = this.changedPaths().filter((path) => this.isRefused(path))
+    const sent = withParts(this.content, partsOf(this.stored, refused))
+    const result = await this.send(toDraft(sent), this.entry)
+    this.failure = undefined
+    this.failed = "save"
+    if ("entry" in result) {
+      this.accept(result.entry, sent)
+      this.takeWarnings(result.warnings ?? [])
+    } else if ("errors" in result) {
+      this.refuse(result.errors, sent)
+    } else {
+      this.fail(result.failure, sent)
+    }
+  }
+
+  private fail(failure: SaveFailure, sent: EditedContent): void {
+    if (failure.reason === "no_answer" && failure.mayBeStored) {
+      if (!this.entry) {
+        this.failure = { reason: "maybe_created" }
+        return
+      }
+      if (!isSame(this.unanswered.at(-1), sent)) {
+        this.unanswered.push(sent)
+      }
+      this.mustRead = true
+    } else if (failure.reason === "conflict" && this.unanswered.length > 0) {
+      // It can be a save of our own that arrived late. What is read next tells.
+      this.mustRead = true
+      return
+    }
+    this.failure = failure
+  }
+
+  /**
+   * Finds out whether the server has one of the saves without an answer, and
+   * whether a publish without one has made the entry live.
+   */
+  private async readAgain(entry: Entry): Promise<void> {
+    const result = await this.read(entry)
+    const wasPublished = this.isPublishLost
+    this.failed = wasPublished ? "maybe_publish" : "save"
+    if ("failure" in result) {
+      this.failure = result.failure
+      if (wasPublished && result.failure.reason === "deleted") {
+        this.forgetStored()
+      }
+      return
+    }
+    this.failure = undefined
+    this.mustRead = false
+    this.isPublishLost = false
+    const { draft, status } = result.entry
+    const isMoved = draft.revision !== entry.draft.revision
+    const own = isMoved ? this.findOwn(result.entry) : undefined
+    if (own) {
+      this.accept(result.entry, own)
+    } else if (isMoved) {
+      this.failure = {
+        reason: "conflict",
+        savedBy: draft.saved_by?.name ?? null,
+      }
+      return
+    }
+    if (wasPublished && !isMoved && status === "published") {
+      this.accept(result.entry, this.stored)
+      this.isJustPublished = this.changedPaths().length === 0
+    } else if (wasPublished) {
+      this.failure = { reason: "no_answer", mayBeStored: false }
+      this.failed = "publish"
+    }
+  }
+
+  /**
+   * What the screen had when it sent the draft that is stored now, or what its
+   * changes are based on: when a save fails halfway, the server puts the draft
+   * before it back, with a new revision. `undefined` for someone else's.
+   */
+  private findOwn({ draft }: Entry): EditedContent | undefined {
+    const stored = toDraft(contentOf(draft))
+    return [...this.unanswered, this.stored].find((known) =>
+      isSameDraft(stored, toDraft(known))
+    )
+  }
+
+  /**
+   * A save tells of every address that is in use, so others are free by now. What
+   * it says is newer: another page can have the address, or in other channels.
+   */
+  private takeWarnings(warnings: ContentError[]): void {
+    this.warnings = warnings
+    if (this.unpublished) {
+      const { errors, content } = this.unpublished
+      this.unpublished = {
+        content,
+        errors: errors.flatMap((error) =>
+          error.code === "slug_in_use"
+            ? warnings.filter(
+                ({ code, path }) => code === error.code && path === error.path
+              )
+            : [error]
+        ),
+      }
+    }
+  }
+
+  /** Takes over what is stored now, but not where the screen shows another. */
+  private accept(entry: Entry, sent: EditedContent): void {
+    const { blocks } = this.content
+    const kept = partsOf(this.content, differingValues(this.content, sent))
+    this.unanswered = []
+    this.warnings = []
+    this.isJustPublished = false
+    if (entry.status === "published") {
+      this.unpublished = undefined
+    }
+    this.entry = entry
+    this.stored = contentOf(entry.draft, sent.blocks)
+    const stored = new Map(this.stored.blocks.map((block) => [block.key, block]))
+    this.content = withParts(
+      {
+        ...this.stored,
+        // Those that are on the screen now, in its order. This is where a new
+        // one gets its id. One that was added meanwhile is not stored yet.
+        blocks: blocks.map((block) => stored.get(block.key) ?? block),
+      },
+      kept
+    )
+  }
+
+  private refuse(errors: ContentError[], sent: EditedContent): void {
+    const changed = differingValues(sent, this.stored)
+    for (const error of errors) {
+      const path = ownPath(error.path, sent.blocks)
+      if (!changed.includes(path)) {
+        // It cannot be left out, such as when the whole draft is too large.
+        this.failure = { reason: "refused", error }
+        this.failed = "save"
+        return
+      }
+      this.refusals.set(path, { value: partOf(sent, path), error })
+    }
+  }
+
+  private changedPaths(): string[] {
+    return differingPaths(this.content, this.stored)
+  }
+
+  /** Whether it is the value that was refused, which would be refused again. */
+  private isRefused(path: string): boolean {
+    const refusal = this.refusals.get(path)
+    return (
+      refusal !== undefined && isSame(refusal.value, partOf(this.content, path))
+    )
+  }
+
+  private hasMoreToSend(): boolean {
+    return (
+      this.mustRead || this.changedPaths().some((path) => !this.isRefused(path))
+    )
+  }
+
+  private toState(): DraftState<Entry> {
+    const refused = Object.fromEntries(
+      [...this.refusals]
+        .filter(([path]) => this.isRefused(path))
+        .map(([path, { error }]) => [path, error])
+    )
+    const isChanged = this.changedPaths().length > 0
+    const isUnderWay = this.running !== undefined || this.timer !== undefined
+    const isBlocked =
+      this.failure !== undefined && isChanged && (this.isBlocked || !isUnderWay)
+    // After a publish that failed for good, all is saved but what is typed next.
+    const failed = this.isStopped() && isChanged ? "save" : this.failed
+    let progress: DraftState<Entry>["progress"] = "saved"
+    if (this.publishing) {
+      progress = "publishing"
+    } else if (
+      this.failure !== undefined &&
+      (failed === "save" || isBlocked)
+    ) {
+      progress = "failed"
+    } else if (
+      this.timer !== undefined ||
+      // It can also be finding out whether the entry is live.
+      (this.running && (isChanged || this.failure === undefined))
+    ) {
+      progress = "saving"
+    } else if (Object.keys(refused).length > 0) {
+      progress = "incomplete"
+    } else if (this.isJustPublished) {
+      progress = "live"
+    }
+    return {
+      entry: this.entry,
+      content: this.content,
+      stored: this.stored,
+      refused,
+      warnings: this.warnings,
+      unpublished: this.unpublished,
+      progress,
+      failure: this.failure,
+      failed,
+      isBlocked,
+    }
+  }
+
+  private update(): void {
+    this.state = this.toState()
+    for (const listener of this.listeners) {
+      listener()
+    }
+  }
+}
+
+/**
+ * Without what the server adds to a draft, which a save does not send. The server
+ * keeps the blocks in the order they were sent in, so each finds its key again at
+ * its place in `known`.
+ */
+function contentOf(
+  draft: DraftContent,
+  known: (EditedBlock | undefined)[] = []
+): EditedContent {
+  const { title, slug, sales_channel_ids, fields, translations, blocks } = draft
+  return {
+    title,
+    slug,
+    sales_channel_ids,
+    fields,
+    translations,
+    blocks: blocks.map((block, index) => withKey(block, known[index]?.key)),
+  }
+}
+
+const toDraft = (content: EditedContent): DraftContent => ({
+  ...content,
+  blocks: content.blocks.map(({ key: _key, ...block }) => block),
+})
+
+const FIELD = "fields."
+/** The path of the order of the blocks, and of which there are. */
+const BLOCKS = "blocks"
+
+export const blockFieldPath = (key: string, name: string) =>
+  `${BLOCKS}.${key}.${FIELD}${name}`
+
+/** The key and the field's name in a path of `blockFieldPath`. */
+function inBlock(path: string): { key: string; name: string } | undefined {
+  const match = /^blocks\.(\w+)\.fields\.(.+)$/.exec(path)
+  return match ? { key: match[1], name: match[2] } : undefined
+}
+
+/**
+ * The server names a block by its id, or by its position when it has none. A path
+ * that is not one of a block's field stays as it is.
+ */
+function ownPath(path: string, sent: EditedBlock[]): string {
+  for (const [index, { id, key }] of sent.entries()) {
+    const start = `${BLOCKS}.${id ?? index}.${FIELD}`
+    if (path.startsWith(start)) {
+      return blockFieldPath(key, path.slice(start.length))
+    }
+  }
+  return path
+}
+
+export function partOf(
+  content: EditedContent,
+  path: string
+): DraftParts[string] {
+  // A field is missing when it is newer than the draft, or its block is.
+  const place = inBlock(path)
+  if (place) {
+    const block = content.blocks.find(({ key }) => key === place.key)
+    return block?.fields[place.name] ?? null
+  }
+  return path.startsWith(FIELD)
+    ? (content.fields[path.slice(FIELD.length)] ?? null)
+    : content[path as "title" | "slug" | "sales_channel_ids"]
+}
+
+const partsOf = (content: EditedContent, paths: string[]): DraftParts =>
+  Object.fromEntries(paths.map((path) => [path, partOf(content, path)]))
+
+function withParts(content: EditedContent, parts: DraftParts): EditedContent {
+  const own: DraftParts = {}
+  const fields: DraftParts = {}
+  const inBlocks = new Map<string, DraftParts>()
+  for (const [path, value] of Object.entries(parts)) {
+    const place = inBlock(path)
+    if (place) {
+      inBlocks.set(place.key, {
+        ...inBlocks.get(place.key),
+        [place.name]: value,
+      })
+    } else if (path.startsWith(FIELD)) {
+      fields[path.slice(FIELD.length)] = value
+    } else {
+      own[path] = value
+    }
+  }
+  return {
+    ...content,
+    ...own,
+    fields: { ...content.fields, ...fields },
+    blocks: content.blocks.map((block) => {
+      const changed = inBlocks.get(block.key)
+      return changed
+        ? { ...block, fields: { ...block.fields, ...changed } }
+        : block
+    }),
+  } as EditedContent
+}
+
+/** Where `content` has another value. It has every field that `other` has. */
+const differingValues = (
+  content: EditedContent,
+  other: EditedContent
+): string[] =>
+  [
+    "title",
+    "slug",
+    "sales_channel_ids",
+    ...Object.keys(content.fields).map((name) => FIELD + name),
+    ...content.blocks.flatMap(({ key, fields }) =>
+      Object.keys(fields).map((name) => blockFieldPath(key, name))
+    ),
+  ].filter((path) => !isSame(partOf(content, path), partOf(other, path)))
+
+const keysOf = ({ blocks }: EditedContent) => blocks.map(({ key }) => key)
+
+/** Also whether a block was added, moved or removed. */
+const differingPaths = (
+  content: EditedContent,
+  other: EditedContent
+): string[] => [
+  ...differingValues(content, other),
+  ...(isSame(keysOf(content), keysOf(other)) ? [] : [BLOCKS]),
+]
+
+export const isSame = (one: unknown, other: unknown) =>
+  JSON.stringify(one) === JSON.stringify(other)

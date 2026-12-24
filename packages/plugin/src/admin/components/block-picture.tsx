@@ -1,0 +1,38 @@
+import { Component } from "@medusajs/icons"
+import { isBuiltIn, PICTURES, type Bar as BarOf } from "../lib/block-pictures"
+
+/** The icon of a block, which is the same for all that a store adds. */
+export const BlockIcon = ({ type }: { type: string }) => {
+  const Icon = isBuiltIn(type) ? PICTURES[type].icon : Component
+  return (
+    <span aria-hidden className="sfs-block-icon text-ui-fg-subtle rounded-md">
+      <Icon />
+    </span>
+  )
+}
+
+/** A small drawing of what a block looks like in a page. */
+export const BlockThumbnail = ({ type }: { type: string }) => (
+  <svg aria-hidden viewBox="0 0 160 88" className="sfs-thumbnail">
+    {isBuiltIn(type) ? (
+      PICTURES[type].bars.map((bar, index) => <Bar key={index} bar={bar} />)
+    ) : (
+      <>
+        <rect x={30} y={20} width={100} height={48} rx={2} opacity={0.25} />
+        <Bar bar={[52, 34, 56, 5, true]} />
+        <Bar bar={[60, 46, 40, 4]} />
+      </>
+    )}
+  </svg>
+)
+
+const Bar = ({ bar: [x, y, width, height, isDark] }: { bar: BarOf }) => (
+  <rect
+    x={x}
+    y={y}
+    width={width}
+    height={height}
+    rx={2}
+    opacity={isDark ? 1 : 0.6}
+  />
+)

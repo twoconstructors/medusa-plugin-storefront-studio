@@ -1,0 +1,1102 @@
+/// <reference types="jest" />
+import type { ContentError, DraftContent } from "../../../definitions"
+import { moved, withKey, type EditedBlock } from "../blocks"
+import {
+  blockFieldPath,
+  DraftStore,
+  FIRST_RETRY_DELAY,
+  LAST_RETRY_DELAY,
+  SAVE_DELAY,
+  type SaveFailure,
+  type StoredDraft,
+} from "../draft-store"
+
+type Status = "draft" | "published" | "changed"
+type Entry = { id: string; status: Status; draft: StoredDraft }
+type Answer =
+  | { entry: Entry; warnings?: ContentError[] }
+  | { errors: ContentError[] }
+  | { failure: SaveFailure }
+
+/** Never sent, or sent and without an answer. */
+const OFFLINE = { reason: "no_answer", mayBeStored: false } as const
+const LOST = { reason: "no_answer", mayBeStored: true } as const
+
+const EMPTY: DraftContent = {
+  title: "",
+  slug: "",
+  sales_channel_ids: null,
+  fields: { seo_title: "", hide_from_search: false },
+  translations: {},
+  blocks: [],
+}
+
+const HIDDEN = {
+  translations: { "de-DE": { is_enabled: false, slug: "x", fields: {} } },
+  blocks: [
+    { id: "b1", type: "hero", locales: null, fields: {}, translations: {} },
+  ],
+}
+
+const refusedAt = (path: string): ContentError => ({
+  path,
+  code: "invalid_slug",
+  message: `No ${path}`,
+})
+
+/** A store whose requests wait until the test answers them. */
+function open(draft?: Partial<DraftContent>) {
+  const requests: {
+    content: DraftContent
+    entry: Entry | undefined
+    answer: (answer: Answer) => void
+  }[] = []
+  type Read = { entry: Entry } | { failure: SaveFailure }
+  const reads: ((answer: Read) => void)[] = []
+  const publishes: { entry: Entry; answer: (answer: Answer) => void }[] = []
+  const store = new DraftStore<Entry>({
+    entry: draft && {
+      id: "e1",
+      status: "draft",
+      draft: { ...EMPTY, ...draft, revision: 1, saved_by: null },
+    },
+    empty: EMPTY,
+    send: (content, entry) =>
+      new Promise((answer) => {
+        requests.push({ content, entry, answer })
+      }),
+    publish: (entry) =>
+      new Promise((answer) => {
+        publishes.push({ entry, answer })
+      }),
+    read: () => new Promise((answer) => reads.push(answer)),
+  })
+  /** Lets the answer arrive, and what follows from it happen. */
+  const settle = () => jest.advanceTimersByTimeAsync(0)
+  return {
+    store,
+    requests,
+    pause: () => jest.advanceTimersByTimeAsync(SAVE_DELAY),
+    /** Stores what was sent, as the server does. */
+    accept: async (
+      index: number,
+      change: Partial<DraftContent> = {},
+      warnings: ContentError[] = []
+    ) => {
+      const { content, entry, answer } = requests[index]
+      const revision = (entry?.draft.revision ?? 0) + 1
+      answer({
+        entry: {
+          id: "e1",
+          status: entry && entry.status !== "draft" ? "changed" : "draft",
+          draft: { ...content, ...change, revision, saved_by: null },
+        },
+        warnings,
+      })
+      await settle()
+    },
+    publishes,
+    /** Answers a publish, by default as the server does when it is live. */
+    answerPublish: async (index: number, answer?: Answer) => {
+      // It is sent only when the saves before it are done.
+      await settle()
+      const { entry } = publishes[index]
+      publishes[index].answer(
+        answer ?? { entry: { ...entry, status: "published" } }
+      )
+      await settle()
+    },
+    /** How often the entry was read again. */
+    readCount: () => reads.length,
+    /** Answers the last read with what is stored. */
+    find: async (
+      revision: number,
+      content: Partial<DraftContent>,
+      savedBy?: string,
+      status: Status = "draft"
+    ) => {
+      const saved_by = savedBy === undefined ? null : { name: savedBy }
+      reads.at(-1)!({
+        entry: {
+          id: "e1",
+          status,
+          draft: { ...EMPTY, ...content, revision, saved_by },
+        },
+      })
+      await settle()
+    },
+    failToFind: async (failure: SaveFailure) => {
+      reads.at(-1)!({ failure })
+      await settle()
+    },
+    refuse: async (index: number, ...paths: string[]) => {
+      requests[index].answer({ errors: paths.map(refusedAt) })
+      await settle()
+    },
+    fail: async (index: number, failure: SaveFailure) => {
+      requests[index].answer({ failure })
+      await settle()
+    },
+  }
+}
+
+beforeEach(() => {
+  jest.useFakeTimers()
+})
+
+afterEach(() => {
+  jest.useRealTimers()
+})
+
+describe("DraftStore", () => {
+  it("saves once, a pause after the last change", async () => {
+    const { store, requests, accept } = open({ title: "A" })
+    store.change({ title: "Ab" })
+    await jest.advanceTimersByTimeAsync(SAVE_DELAY - 1)
+    store.change({ title: "Abc" })
+    await jest.advanceTimersByTimeAsync(SAVE_DELAY - 1)
+    expect(requests).toHaveLength(0)
+    expect(store.getState().progress).toBe("saving")
+
+    await jest.advanceTimersByTimeAsync(1)
+    expect(requests).toHaveLength(1)
+    expect(requests[0].content.title).toBe("Abc")
+    expect(requests[0].entry?.draft.revision).toBe(1)
+    await accept(0)
+    expect(store.getState().progress).toBe("saved")
+    expect(store.isUnsaved()).toBe(false)
+  })
+
+  it("does not save a change that was undone", async () => {
+    const { store, requests, pause } = open()
+    store.change({ title: "A" })
+    store.change({ title: "" })
+    await pause()
+    expect(requests).toHaveLength(0)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("creates once, and saves then what was typed meanwhile", async () => {
+    const { store, requests, pause, accept } = open()
+    store.change({ title: "A" })
+    await pause()
+    store.change({ title: "Ab" })
+    await pause()
+    store.change({ slug: "ab" })
+    await pause()
+    expect(requests).toHaveLength(1)
+
+    await accept(0)
+    expect(requests).toHaveLength(2)
+    expect(requests[1].entry?.id).toBe("e1")
+    expect(requests[1].content).toMatchObject({ title: "Ab", slug: "ab" })
+    await accept(1)
+    expect(requests).toHaveLength(2)
+    expect(store.getState().content).toMatchObject({ title: "Ab", slug: "ab" })
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("waits for a pause also after a slow save", async () => {
+    const { store, requests, pause, accept } = open({ title: "A" })
+    store.change({ title: "Ab" })
+    await pause()
+    store.change({ title: "Abc" })
+    await accept(0)
+    expect(requests).toHaveLength(1)
+    expect(store.getState()).toMatchObject({
+      content: { title: "Abc" },
+      progress: "saving",
+    })
+    await pause()
+    expect(requests).toHaveLength(2)
+  })
+
+  it("saves a change that was undone while it was on its way", async () => {
+    const { store, requests, pause, accept } = open({ title: "A" })
+    store.change({ title: "Ab" })
+    await pause()
+    store.change({ title: "A" })
+    expect(store.isUnsaved()).toBe(true)
+    await accept(0)
+    expect(requests[1].content.title).toBe("A")
+  })
+
+  it("takes over what the server made of a value and of what is not shown", async () => {
+    const { store, requests, pause, accept } = open({ ...HIDDEN, title: "A" })
+    store.change({ title: "  ", "fields.seo_title": "S" })
+    await pause()
+    expect(requests[0].content).toEqual({
+      ...EMPTY,
+      ...HIDDEN,
+      title: "  ",
+      fields: { seo_title: "S", hide_from_search: false },
+    })
+    await accept(0, { title: "", translations: {} })
+    expect(store.getState().content).toMatchObject({
+      title: "",
+      translations: {},
+    })
+    expect(requests).toHaveLength(1)
+  })
+
+  it("saves the rest without a refused value", async () => {
+    const { store, requests, pause, accept, refuse } = open({ slug: "old" })
+    store.change({ title: "New", slug: "No!" })
+    await pause()
+    await refuse(0, "slug")
+    expect(requests[1].content).toMatchObject({ title: "New", slug: "old" })
+    await accept(1)
+    expect(store.getState()).toMatchObject({
+      content: { title: "New", slug: "No!" },
+      refused: { slug: refusedAt("slug") },
+      progress: "incomplete",
+    })
+    expect(store.isUnsaved()).toBe(true)
+    expect(await store.finish()).toBe(false)
+    expect(requests).toHaveLength(2)
+
+    // Another value is tried again.
+    store.change({ slug: "new" })
+    expect(store.getState().refused).toEqual({})
+    await pause()
+    expect(requests[2].content.slug).toBe("new")
+    await accept(2)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("fails when what is refused cannot be left out", async () => {
+    const { store, requests, pause, refuse } = open({ title: "A" })
+    store.change({ title: "B" })
+    await pause()
+    await refuse(0, "")
+    expect(requests).toHaveLength(1)
+    expect(store.getState()).toMatchObject({
+      progress: "failed",
+      failure: { reason: "refused", error: refusedAt("") },
+      refused: {},
+    })
+  })
+
+  it("keeps what could not be sent, and tries again", async () => {
+    const { store, requests, pause, accept, fail } = open({ title: "A" })
+    store.change({ title: "B" })
+    await pause()
+    await fail(0, OFFLINE)
+    expect(store.getState()).toMatchObject({
+      content: { title: "B" },
+      progress: "failed",
+      failure: OFFLINE,
+    })
+    const saved = store.save()
+    expect(store.getState().progress).toBe("saving")
+    await accept(1)
+    await saved
+    expect(requests).toHaveLength(2)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("finishes at once, with what is typed meanwhile", async () => {
+    const { store, requests, accept } = open({ title: "A" })
+    store.change({ title: "B" })
+    const finished = store.finish()
+    expect(requests).toHaveLength(1)
+    store.change({ title: "C" })
+    await accept(0)
+    expect(requests[1].content.title).toBe("C")
+    await accept(1)
+    expect(await finished).toBe(true)
+  })
+
+  it("does not finish when a save fails", async () => {
+    const { store, requests, fail } = open({ title: "A" })
+    store.change({ title: "B" })
+    const finished = store.finish()
+    await fail(0, OFFLINE)
+    expect(await finished).toBe(false)
+    expect(requests).toHaveLength(1)
+  })
+})
+
+describe("DraftStore without an answer", () => {
+  it("tries again by itself, less and less often, and says so all the time", async () => {
+    const { store, requests, pause, fail, accept } = open({ title: "A" })
+    const close = store.open()
+    store.change({ title: "B" })
+    await pause()
+    let delay = FIRST_RETRY_DELAY
+    for (let index = 0; index < 6; index++) {
+      await fail(index, OFFLINE)
+      await jest.advanceTimersByTimeAsync(delay - 1)
+      expect(requests).toHaveLength(index + 1)
+      await jest.advanceTimersByTimeAsync(1)
+      expect(requests).toHaveLength(index + 2)
+      expect(store.getState().progress).toBe("failed")
+      delay = Math.min(delay * 2, LAST_RETRY_DELAY)
+    }
+
+    // What is typed meanwhile goes with it, and the connection comes back.
+    await fail(6, OFFLINE)
+    store.change({ title: "Bc" })
+    expect(store.getState().progress).toBe("failed")
+    store.retry()
+    expect(requests[7].content.title).toBe("Bc")
+    await accept(7)
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      failure: undefined,
+    })
+
+    // Not any more once the editor is closed.
+    store.change({ title: "C" })
+    await pause()
+    await fail(8, OFFLINE)
+    close()
+    await jest.advanceTimersByTimeAsync(LAST_RETRY_DELAY)
+    expect(requests).toHaveLength(9)
+  })
+
+  it("has nothing left to say when the change was undone", async () => {
+    const { store, pause, fail } = open({ title: "A" })
+    store.change({ title: "B" })
+    await pause()
+    await fail(0, OFFLINE)
+    store.change({ title: "A" })
+    expect(store.getState().progress).toBe("saved")
+    expect(store.isUnsaved()).toBe(false)
+  })
+
+  it("goes on from its own save, with what was typed since", async () => {
+    const { store, requests, pause, fail, find, accept, readCount } = open({
+      title: "A",
+      slug: "a",
+    })
+    store.change({ title: "B" })
+    await pause()
+    await fail(0, LOST)
+    store.change({ slug: "b" })
+    await pause()
+    expect(readCount()).toBe(1)
+    expect(requests).toHaveLength(1)
+
+    await find(2, { title: "B", slug: "a" }, "Anna")
+    expect(requests).toHaveLength(2)
+    expect(requests[1].entry?.draft.revision).toBe(2)
+    expect(requests[1].content).toMatchObject({ title: "B", slug: "b" })
+    await accept(1)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("reads also when the change was undone, because it can be stored", async () => {
+    const { store, requests, pause, fail, find } = open({ title: "A" })
+    store.change({ title: "B" })
+    await pause()
+    await fail(0, LOST)
+    store.change({ title: "A" })
+    expect(store.isUnsaved()).toBe(true)
+    await pause()
+    await find(2, { title: "B" })
+    expect(requests[1].content.title).toBe("A")
+  })
+
+  it("sends again what was not stored, and knows it when it arrives late", async () => {
+    const { store, requests, pause, fail, find, accept } = open({ title: "A" })
+    store.change({ title: "B" })
+    await pause()
+    await fail(0, LOST)
+    void store.save()
+    await find(1, { title: "A" })
+    expect(requests).toHaveLength(2)
+
+    await fail(1, { reason: "conflict", savedBy: "Anna" })
+    await find(2, { title: "B" }, "Anna")
+    expect(store.getState().progress).toBe("saved")
+    store.change({ title: "C" })
+    await pause()
+    expect(requests[2].entry?.draft.revision).toBe(2)
+    await accept(2)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("sends again what the server undid, which has a new revision", async () => {
+    const { store, requests, pause, fail, find, accept } = open({
+      ...HIDDEN,
+      title: "A",
+    })
+    const [block] = store.getState().content.blocks
+    store.change({ title: "B" })
+    store.changeBlocks((blocks) => [withKey(HIDDEN.blocks[0]), ...blocks])
+    store.changeBlocks(([added, ...others]) => [
+      { ...added, id: undefined },
+      ...others,
+    ])
+    await pause()
+    await fail(0, LOST)
+    void store.save()
+    await find(3, { ...HIDDEN, title: "A" }, "Anna")
+
+    expect(store.getState().failure).toBeUndefined()
+    expect(requests).toHaveLength(2)
+    expect(requests[1].entry?.draft.revision).toBe(3)
+    expect(requests[1].content).toEqual(requests[0].content)
+    expect(store.getState().content.blocks[1].key).toBe(block.key)
+    await accept(1)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("stops when the one who saved was someone else", async () => {
+    const { store, requests, pause, fail, find } = open({ title: "A" })
+    store.change({ title: "B" })
+    await pause()
+    await fail(0, LOST)
+    void store.save()
+    await find(2, { title: "Theirs" }, "Ben")
+    expect(store.getState().failure).toEqual({
+      reason: "conflict",
+      savedBy: "Ben",
+    })
+    expect(requests).toHaveLength(1)
+  })
+
+  it("reads again until there is an answer", async () => {
+    const { store, requests, pause, fail, failToFind, find, readCount } = open({
+      title: "A",
+    })
+    store.open()
+    store.change({ title: "B" })
+    await pause()
+    await fail(0, LOST)
+    await jest.advanceTimersByTimeAsync(FIRST_RETRY_DELAY)
+    await failToFind(OFFLINE)
+    await jest.advanceTimersByTimeAsync(2 * FIRST_RETRY_DELAY)
+    expect(readCount()).toBe(2)
+    await find(2, { title: "B" })
+    expect(requests).toHaveLength(1)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("does not create a second time until it is told to", async () => {
+    const { store, requests, pause, fail, accept } = open()
+    store.open()
+    store.change({ title: "A" })
+    await pause()
+    await fail(0, LOST)
+    expect(store.getState().failure).toEqual({ reason: "maybe_created" })
+    store.change({ title: "Ab" })
+    store.retry()
+    await jest.advanceTimersByTimeAsync(LAST_RETRY_DELAY)
+    expect(await store.finish()).toBe(false)
+    expect(requests).toHaveLength(1)
+
+    void store.createAgain()
+    expect(requests).toHaveLength(2)
+    expect(requests[1]).toMatchObject({
+      entry: undefined,
+      content: { title: "Ab" },
+    })
+    await accept(1)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("creates by itself what was never sent", async () => {
+    const { store, requests, pause, fail, accept } = open()
+    store.open()
+    store.change({ title: "A" })
+    await pause()
+    await fail(0, OFFLINE)
+    store.retry()
+    await accept(1)
+    expect(requests).toHaveLength(2)
+    expect(store.getState().progress).toBe("saved")
+  })
+})
+
+describe("DraftStore that was given up", () => {
+  it("saves nothing more when the connection comes back", async () => {
+    const { store, requests, pause, fail } = open({ title: "A" })
+    store.open()
+    store.change({ title: "Ab" })
+    await pause()
+    await fail(0, OFFLINE)
+    store.giveUp()
+    store.retry()
+    await jest.advanceTimersByTimeAsync(LAST_RETRY_DELAY)
+    expect(requests).toHaveLength(1)
+  })
+})
+
+describe("DraftStore after a conflict", () => {
+  it("sends nothing more, and goes on from the newer draft", async () => {
+    const block = (id: string) => ({ ...HIDDEN.blocks[0], id })
+    const { store, requests, pause, fail, accept } = open({
+      title: "A",
+      slug: "a",
+      blocks: [block("b1"), block("b2")],
+    })
+    const [, second] = store.getState().content.blocks
+    store.change({ title: "Mine" })
+    await pause()
+    await fail(0, { reason: "conflict", savedBy: "Ben" })
+    store.change({ slug: "mine" })
+    await pause()
+    await store.save()
+    expect(await store.finish()).toBe(false)
+    expect(requests).toHaveLength(1)
+    expect(store.getState()).toMatchObject({
+      content: { title: "Mine", slug: "mine" },
+      stored: { title: "A", slug: "a" },
+      progress: "failed",
+    })
+
+    store.replace({
+      id: "e1",
+      status: "draft",
+      draft: {
+        ...EMPTY,
+        title: "Theirs",
+        blocks: [block("b3"), block("b2")],
+        revision: 5,
+        saved_by: null,
+      },
+    })
+    expect(store.getState()).toMatchObject({
+      content: { title: "Theirs", slug: "" },
+      progress: "saved",
+      failure: undefined,
+    })
+    expect(store.getState().content.blocks[1].key).toBe(second.key)
+    store.change({ title: "Both" })
+    await pause()
+    expect(requests[1].entry?.draft.revision).toBe(5)
+    await accept(1)
+    expect(store.getState().progress).toBe("saved")
+  })
+})
+
+describe("DraftStore while publishing", () => {
+  const conflict = { reason: "conflict", savedBy: "Ben" } as const
+  const inUse = (path: string): ContentError => ({
+    path,
+    code: "slug_in_use",
+    message: "",
+  })
+
+  it("saves first what was typed a moment ago, and publishes that revision", async () => {
+    const { store, requests, accept, publishes, answerPublish } = open({
+      ...HIDDEN,
+      title: "A",
+    })
+    store.change({ title: "Ab" })
+    const published = store.publish()
+    expect(store.getState().progress).toBe("publishing")
+    expect(requests).toHaveLength(1)
+    expect(publishes).toHaveLength(0)
+    await accept(0)
+    expect(publishes[0].entry.draft).toMatchObject({ revision: 2, title: "Ab" })
+    expect(store.isUnsaved()).toBe(true)
+
+    // The draft in the answer is what it goes on from.
+    const { entry } = publishes[0]
+    await answerPublish(0, {
+      entry: {
+        ...entry,
+        status: "published",
+        draft: { ...entry.draft, translations: {} },
+      },
+    })
+    await published
+    expect(store.getState()).toMatchObject({
+      progress: "live",
+      entry: { status: "published" },
+      content: { title: "Ab", translations: {} },
+    })
+    expect(store.isUnsaved()).toBe(false)
+    store.change({ title: "Abc" })
+    expect(store.getState().progress).toBe("saving")
+  })
+
+  it("creates a new entry first, and publishes once", async () => {
+    const { store, requests, accept, publishes, answerPublish } = open()
+    store.change({ title: "A" })
+    void store.publish()
+    void store.publish()
+    await accept(0)
+    await answerPublish(0)
+    expect(requests).toHaveLength(1)
+    expect(publishes).toHaveLength(1)
+    expect(store.getState().progress).toBe("live")
+  })
+
+  it.each([
+    ["is refused", { errors: [refusedAt("slug")] }, "incomplete"],
+    ["cannot be sent", { failure: OFFLINE }, "failed"],
+    ["is based on an older draft", { failure: conflict }, "failed"],
+  ])("does not publish when the save %s", async (_name, answer, progress) => {
+    const { store, requests, publishes } = open({ title: "A" })
+    store.change({ slug: "No!" })
+    void store.publish()
+    requests[0].answer(answer)
+    await jest.advanceTimersByTimeAsync(0)
+    expect(publishes).toHaveLength(0)
+    expect(store.getState()).toMatchObject({ progress, failed: "save" })
+  })
+
+  it("keeps what is refused, until the next save says that it is solved", async () => {
+    const { store, pause, accept, answerPublish } = open({ slug: "a" })
+    void store.publish()
+    const required = { ...inUse("title"), code: "required" as const }
+    const errors = [required, inUse("slug"), inUse("translations.de-DE.slug")]
+    await answerPublish(0, { errors })
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      unpublished: { errors, content: { slug: "a" } },
+      failure: undefined,
+    })
+
+    store.change({ sales_channel_ids: ["sc_1"] })
+    await pause()
+    await accept(0, {}, [inUse("translations.de-DE.slug")])
+    expect(store.getState().unpublished?.errors).toEqual([
+      required,
+      inUse("translations.de-DE.slug"),
+    ])
+    expect(store.getState().warnings).toHaveLength(1)
+
+    void store.publish()
+    await answerPublish(1)
+    expect(store.getState()).toMatchObject({
+      progress: "live",
+      unpublished: undefined,
+      warnings: [],
+    })
+  })
+
+  it("takes over who has an address now, and in which channels", async () => {
+    const { store, pause, accept, answerPublish } = open({ slug: "a" })
+    void store.publish()
+    const usedBy = (title: string, sales_channel_ids: string[] | null) => ({
+      ...inUse("slug"),
+      used_by: { title, sales_channel_ids },
+    })
+    await answerPublish(0, { errors: [usedBy("Team", null)] })
+    store.change({ sales_channel_ids: ["sc_1"] })
+    await pause()
+    await accept(0, {}, [usedBy("Shop", ["sc_1"])])
+    expect(store.getState().unpublished?.errors).toEqual([
+      usedBy("Shop", ["sc_1"]),
+    ])
+  })
+
+  it("knows whether the last publish made it live, also after a change", async () => {
+    const { store, publishes, answerPublish } = open({ title: "A" })
+    expect(store.didPublish()).toBe(false)
+    void store.publish()
+    await jest.advanceTimersByTimeAsync(0)
+    expect(publishes).toHaveLength(1)
+    expect(store.isPublishing()).toBe(true)
+    store.change({ title: "Ab" })
+    await answerPublish(0)
+    expect(store.isPublishing()).toBe(false)
+    expect(store.didPublish()).toBe(true)
+    expect(store.isUnsaved()).toBe(true)
+  })
+
+  it.each([
+    ["it is refused", { errors: [inUse("slug")] }],
+    ["the login has ended", { failure: { reason: "signed_out" } as const }],
+    ["the answer is lost", { failure: OFFLINE }],
+  ])("knows that it is not live when %s", async (_name, answer) => {
+    const { store, answerPublish } = open({ title: "A" })
+    void store.publish()
+    await answerPublish(0, answer)
+    expect(store.isPublishing()).toBe(false)
+    expect(store.didPublish()).toBe(false)
+  })
+
+  it("saves what is changed during the publish, after it", async () => {
+    const { store, requests, pause, accept, publishes, answerPublish } = open({
+      title: "A",
+    })
+    void store.publish()
+    await pause()
+    expect(publishes).toHaveLength(1)
+    store.change({ title: "Ab" })
+    await pause()
+    expect(requests).toHaveLength(0)
+    await answerPublish(0)
+    expect(requests[0].content.title).toBe("Ab")
+    expect(requests[0].entry?.status).toBe("published")
+    await accept(0)
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      entry: { status: "changed" },
+    })
+  })
+
+  it("stops when someone else saved, with nothing left to save", async () => {
+    const { store, publishes, answerPublish, find } = open({ title: "A" })
+    void store.publish()
+    await answerPublish(0, { failure: conflict })
+    await find(2, { title: "Theirs" }, "Ben")
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      failure: conflict,
+      failed: "publish",
+    })
+    expect(store.isUnsaved()).toBe(false)
+    await store.publish()
+    expect(publishes).toHaveLength(1)
+
+    // Nothing is saved from here on.
+    store.change({ title: "Mine" })
+    expect(store.getState()).toMatchObject({ progress: "failed", failed: "save" })
+  })
+
+  it("goes on when only the revision of the same draft is newer", async () => {
+    const { store, publishes, answerPublish, find } = open({ title: "A" })
+    void store.publish()
+    await answerPublish(0, { failure: conflict })
+    await find(3, { title: "A" }, "Anna")
+    expect(publishes[1].entry.draft.revision).toBe(3)
+    await answerPublish(1)
+    expect(store.getState()).toMatchObject({
+      progress: "live",
+      failure: undefined,
+    })
+  })
+
+  it("finds out that it is live when only the answer was lost", async () => {
+    const { store, publishes, answerPublish, find } = open({ title: "A" })
+    void store.publish()
+    await answerPublish(0, { failure: LOST })
+    expect(store.getState().progress).toBe("publishing")
+    await find(1, { title: "A" }, undefined, "published")
+    expect(store.getState()).toMatchObject({
+      progress: "live",
+      failure: undefined,
+      entry: { status: "published" },
+    })
+    expect(publishes).toHaveLength(1)
+  })
+
+  it("does not publish again by itself", async () => {
+    const { store, publishes, answerPublish, find } = open({ title: "A" })
+    store.open()
+    void store.publish()
+    await answerPublish(0, { failure: LOST })
+    await find(1, { title: "A" })
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      failure: OFFLINE,
+      failed: "publish",
+    })
+    store.retry()
+    await jest.advanceTimersByTimeAsync(LAST_RETRY_DELAY)
+    expect(publishes).toHaveLength(1)
+    expect(store.getState().failure).toEqual(OFFLINE)
+
+    void store.publish()
+    await answerPublish(1)
+    expect(store.getState().progress).toBe("live")
+  })
+
+  it("does not know whether it is live until the connection is back", async () => {
+    const test = open({ title: "A" })
+    const { store, publishes, answerPublish, failToFind, find } = test
+    store.open()
+    void store.publish()
+    await answerPublish(0, { failure: LOST })
+    await failToFind(OFFLINE)
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      failure: OFFLINE,
+      failed: "maybe_publish",
+    })
+    expect(store.isUnsaved()).toBe(false)
+
+    // Asked to, it looks first, and does not publish what may be live.
+    const again = store.publish()
+    await failToFind(OFFLINE)
+    await again
+    expect(publishes).toHaveLength(1)
+
+    // What is typed since is saved after it is known.
+    store.retry()
+    store.change({ title: "Ab" })
+    await find(1, { title: "A" }, undefined, "published")
+    expect(store.getState().entry?.status).toBe("published")
+    await test.pause()
+    expect(test.requests[0].content.title).toBe("Ab")
+    await test.accept(0)
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      failure: undefined,
+      entry: { status: "changed" },
+    })
+  })
+
+  it("has all of a deleted entry to copy", async () => {
+    const { store, answerPublish } = open({ title: "A" })
+    void store.publish()
+    await answerPublish(0, { failure: { reason: "deleted" } })
+    expect(store.getState()).toMatchObject({
+      progress: "failed",
+      failed: "save",
+      content: { title: "A" },
+      stored: { title: "" },
+    })
+    expect(store.isUnsaved()).toBe(true)
+  })
+
+  it("is waited for when the editor is left", async () => {
+    const { store, answerPublish } = open({ title: "A" })
+    void store.publish()
+    const finished = store.finish()
+    await answerPublish(0)
+    expect(await finished).toBe(true)
+    expect(store.getState().progress).toBe("live")
+  })
+
+  it.each([
+    ["the connection is lost", OFFLINE],
+    ["the login has ended", { reason: "signed_out" } as const],
+  ])("still says why it failed when the editor is left and %s", async (_name, failure) => {
+    const { store, accept, answerPublish } = open({ title: "A" })
+    store.change({ title: "Ab" })
+    void store.publish()
+    const finished = store.finish()
+    await accept(0)
+    await answerPublish(0, { failure })
+    expect(await finished).toBe(true)
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      failure,
+      failed: "publish",
+      isBlocked: false,
+    })
+  })
+
+  it("does not say that text is saved which the failed publish left behind", async () => {
+    const { store, publishes, answerPublish } = open({ title: "A" })
+    void store.publish()
+    const finished = store.finish()
+    await jest.advanceTimersByTimeAsync(0)
+    expect(publishes).toHaveLength(1)
+    store.change({ title: "Ab" })
+    await answerPublish(0, { failure: { reason: "signed_out" } })
+    expect(await finished).toBe(false)
+    expect(store.getState()).toMatchObject({
+      progress: "failed",
+      failure: { reason: "signed_out" },
+      failed: "publish",
+      isBlocked: true,
+    })
+  })
+
+  describe("whose answer is lost", () => {
+    /** With text that was typed after it, and is about to be saved. */
+    const typeAfter = async (failure: SaveFailure) => {
+      const test = open({ title: "A" })
+      test.store.open()
+      void test.store.publish()
+      await test.answerPublish(0, { failure: LOST })
+      await test.failToFind(failure)
+      test.store.change({ title: "Ab" })
+      expect(test.store.getState().progress).toBe("saving")
+      await test.pause()
+      return test
+    }
+
+    it.each([OFFLINE, { reason: "signed_out" } as const])(
+      "says that text typed later is not saved while nobody can read: %j",
+      async (failure) => {
+        const { store, requests, publishes, failToFind, find, accept } =
+          await typeAfter(failure)
+        await failToFind(failure)
+        const blocked = {
+          progress: "failed",
+          failure,
+          failed: "maybe_publish",
+          isBlocked: true,
+        }
+        expect(store.getState()).toMatchObject(blocked)
+        expect(store.isUnsaved()).toBe(true)
+        expect(requests).toHaveLength(0)
+        // It does not change with each time that it is tried again.
+        store.retry()
+        expect(store.getState()).toMatchObject(blocked)
+
+        void store.save()
+        await find(1, { title: "A" }, undefined, "published")
+        expect(store.getState().entry?.status).toBe("published")
+        await accept(0)
+        expect(store.getState()).toMatchObject({
+          progress: "saved",
+          failure: undefined,
+          isBlocked: false,
+          entry: { status: "changed" },
+        })
+        expect(publishes).toHaveLength(1)
+      }
+    )
+
+    it("saves text typed later when it is not live, and says so after that", async () => {
+      const { store, requests, publishes, find, fail, accept } =
+        await typeAfter(OFFLINE)
+      await find(1, { title: "A" })
+      expect(requests).toHaveLength(1)
+      expect(store.getState().progress).toBe("saving")
+      await fail(0, OFFLINE)
+      expect(store.getState()).toMatchObject({
+        progress: "failed",
+        failed: "save",
+        isBlocked: true,
+      })
+
+      void store.save()
+      await accept(1)
+      expect(store.getState()).toMatchObject({
+        progress: "saved",
+        failure: OFFLINE,
+        failed: "publish",
+        isBlocked: false,
+        entry: { status: "draft" },
+      })
+      expect(publishes).toHaveLength(1)
+    })
+  })
+})
+
+describe("DraftStore with blocks", () => {
+  const hero = (heading: string, id?: string) => ({
+    ...(id !== undefined && { id }),
+    type: "hero",
+    locales: null,
+    fields: { heading, link: "" },
+    translations: {},
+  })
+  /** As the server does: each new block gets an id. */
+  const withIds = (content: DraftContent) => ({
+    blocks: content.blocks.map((block, index) => ({
+      ...block,
+      id: block.id ?? `new${index}`,
+      fields: { ...block.fields, link: block.fields.link ?? "" },
+    })),
+  })
+  const headings = (blocks: { fields: object }[]) =>
+    blocks.map(({ fields }) => (fields as { heading: string }).heading)
+  const shown = (store: DraftStore<Entry>) => store.getState().content.blocks
+  const add = (store: DraftStore<Entry>, block: EditedBlock) =>
+    store.changeBlocks((blocks) => [...blocks, block])
+
+  it("gives a new block its id, and keeps its key and what was typed meanwhile", async () => {
+    const { store, requests, pause, accept } = open()
+    const block = withKey(hero(""))
+    add(store, block)
+    await pause()
+    expect(requests[0].content.blocks).toEqual([hero("")])
+    store.change({ [blockFieldPath(block.key, "heading")]: "Typed" })
+    await accept(0, withIds(requests[0].content))
+    expect(shown(store)).toEqual([{ ...hero("Typed", "new0"), key: block.key }])
+
+    await pause()
+    expect(requests[1].content.blocks).toEqual([hero("Typed", "new0")])
+    await accept(1)
+    expect(store.getState().progress).toBe("saved")
+    expect(requests).toHaveLength(2)
+  })
+
+  it("keeps the order, a new block and a removal from during a save", async () => {
+    const { store, requests, pause, accept } = open({
+      blocks: [hero("A", "a"), hero("B", "b"), hero("C", "c")],
+    })
+    const [a, , c] = shown(store)
+    store.change({ title: "T" })
+    await pause()
+    store.changeBlocks((blocks) => moved(blocks, a.key, 1))
+    store.changeBlocks((blocks) => blocks.filter(({ key }) => key !== c.key))
+    add(store, withKey(hero("D")))
+    await accept(0)
+    expect(headings(shown(store))).toEqual(["B", "A", "D"])
+    await pause()
+    expect(requests[1].content.blocks).toEqual([
+      hero("B", "b"),
+      hero("A", "a"),
+      hero("D"),
+    ])
+    await accept(1, withIds(requests[1].content))
+    expect(requests).toHaveLength(2)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("removes a new block also when the save that stores it is under way", async () => {
+    const { store, requests, pause, accept } = open({ title: "A" })
+    const block = withKey(hero("New"))
+    add(store, block)
+    await pause()
+    store.changeBlocks(() => [])
+    expect(store.isUnsaved()).toBe(true)
+    await accept(0, withIds(requests[0].content))
+    expect(shown(store)).toEqual([])
+    await pause()
+    expect(requests[1].content.blocks).toEqual([])
+  })
+
+  it("does not save a move that was undone", async () => {
+    const { store, requests, pause } = open({
+      blocks: [hero("A", "a"), hero("B", "b")],
+    })
+    const [a] = shown(store)
+    store.changeBlocks((blocks) => moved(blocks, a.key, 1))
+    store.changeBlocks((blocks) => moved(blocks, a.key, -1))
+    await pause()
+    expect(requests).toHaveLength(0)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("saves the rest without a block's refused value, by id and by position", async () => {
+    const { store, requests, pause, accept, refuse } = open({
+      blocks: [hero("A", "a")],
+    })
+    const [a] = shown(store)
+    const added = withKey({ ...hero("B"), fields: { heading: "B", link: "no" } })
+    store.change({
+      [blockFieldPath(a.key, "heading")]: "Aa",
+      [blockFieldPath(a.key, "link")]: "bad",
+    })
+    add(store, added)
+    await pause()
+    await refuse(0, "blocks.a.fields.link", "blocks.1.fields.link")
+    expect(requests[1].content.blocks).toEqual([
+      hero("Aa", "a"),
+      { ...hero("B"), fields: { heading: "B", link: null } },
+    ])
+    await accept(1, withIds(requests[1].content))
+    expect(shown(store)).toMatchObject([
+      { id: "a", fields: { heading: "Aa", link: "bad" } },
+      { id: "new1", fields: { heading: "B", link: "no" } },
+    ])
+    expect(store.getState().progress).toBe("incomplete")
+    expect(Object.keys(store.getState().refused)).toEqual([
+      blockFieldPath(a.key, "link"),
+      blockFieldPath(added.key, "link"),
+    ])
+
+    // Without the blocks there is nothing left to refuse.
+    store.changeBlocks(() => [])
+    expect(store.getState().refused).toEqual({})
+    await pause()
+    await accept(2)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("fails when a block as a whole is refused", async () => {
+    const { store, pause, refuse } = open()
+    add(store, withKey(hero("A")))
+    await pause()
+    await refuse(0, "blocks.0.type")
+    expect(store.getState()).toMatchObject({
+      progress: "failed",
+      failure: { reason: "refused", error: refusedAt("blocks.0.type") },
+    })
+  })
+})
