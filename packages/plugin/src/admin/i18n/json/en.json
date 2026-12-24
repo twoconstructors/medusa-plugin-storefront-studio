@@ -215,8 +215,7 @@
       "codes": {
         "entry_in_use": "This page is a homepage. Set another homepage first.",
         "invalid_link": "Start the link with https://, http://, a single /, mailto: or tel:.",
-        "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens between them, and at most 255 characters.",
-        "revision_conflict": "Someone else saved this page after you opened it. Open it again to go on from their version."
+        "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens between them, and at most 255 characters."
       },
       "connection": "Check your connection and try again.",
       "unknown": "The server refused the request."

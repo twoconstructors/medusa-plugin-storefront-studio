@@ -436,8 +436,8 @@ test("after an ended login, signing in beside it saves the changes", async ({
   const { entry } = await post(ENTRIES, { type: "page", title: "About" })
   await openAdmin(page, `${PATH}/${entry.id}`)
   await expect(field(page, "Title")).toHaveValue("About")
-  // Medusa's admin keeps its login here, for all tabs. The server refuses this one
-  // as it does one that has expired.
+  // With this store's `ADMIN_AUTH_TYPE=jwt`, the admin keeps its login here, for all
+  // tabs. The server refuses this one as it does one that has expired.
   await page.evaluate(() => localStorage.setItem("medusa_auth_token", "ended"))
 
   await field(page, "Title").fill("About us")

@@ -336,8 +336,8 @@ export class DraftStore<Entry extends { draft: StoredDraft }> {
   }
 
   /** Finds out whether the server has one of the saves without an answer. */
-  private async readAgain(known: Entry): Promise<void> {
-    const result = await this.read(known)
+  private async readAgain(entry: Entry): Promise<void> {
+    const result = await this.read(entry)
     if ("failure" in result) {
       this.failure = result.failure
       return
@@ -345,12 +345,14 @@ export class DraftStore<Entry extends { draft: StoredDraft }> {
     this.failure = undefined
     this.mustRead = false
     const { draft } = result.entry
-    if (draft.revision === known.draft.revision) {
+    if (draft.revision === entry.draft.revision) {
       return
     }
     const stored = toDraft(contentOf(draft))
-    const own = this.unanswered.find((sent) =>
-      isSameDraft(stored, toDraft(sent))
+    // When a save fails halfway, the server puts the draft before it back, with a
+    // new revision. Then the changes on the screen are sent again.
+    const own = [...this.unanswered, this.stored].find((known) =>
+      isSameDraft(stored, toDraft(known))
     )
     if (own) {
       this.accept(result.entry, own)

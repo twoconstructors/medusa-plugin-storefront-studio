@@ -113,29 +113,31 @@ const pathOf = (id: string) => `${ENTRIES}/${encodeURIComponent(id)}`
 /** An entry as it is stored now, and whether it is live or ever was. */
 export type LoadedEntry = { entry: Entry; wasPublished: boolean }
 
+/**
+ * How long loading or saving an entry may take. Without an end, a connection that
+ * is lost without a word would stop the editor for minutes.
+ */
+const ENTRY_TIMEOUT = 60_000
+
 export async function loadEntry(id: string): Promise<LoadedEntry> {
   const path = pathOf(id)
+  const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
   const [{ entry }, { count }] = await Promise.all([
-    sdk.client.fetch<{ entry: Entry }>(path),
+    sdk.client.fetch<{ entry: Entry }>(path, { signal }),
     sdk.client.fetch<{ count: number }>(`${path}/versions`, {
       query: { limit: 1 },
+      signal,
     }),
   ])
   return { entry, wasPublished: count > 0 }
 }
-
-/**
- * How long a save, or the look at what is stored, may take. Without an end, a
- * connection that is lost without a word would stop saving for minutes.
- */
-const SAVE_TIMEOUT = 60_000
 
 /** Creates an entry of the type, or saves the draft of the one that is given. */
 export const sendDraft =
   (type: string): SendDraft<Entry> =>
   async (content, entry) => {
     const wasOffline = !navigator.onLine
-    const signal = AbortSignal.timeout(SAVE_TIMEOUT)
+    const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
     try {
       return await (entry
         ? postWithDetails<{ entry: Entry }>(
@@ -167,7 +169,7 @@ export const sendDraft =
 export const readEntry: ReadEntry<Entry> = async ({ id }) => {
   try {
     return await sdk.client.fetch<{ entry: Entry }>(pathOf(id), {
-      signal: AbortSignal.timeout(SAVE_TIMEOUT),
+      signal: AbortSignal.timeout(ENTRY_TIMEOUT),
     })
   } catch (error) {
     return { failure: toFailure(error, true) }

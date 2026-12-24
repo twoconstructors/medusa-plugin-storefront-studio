@@ -391,6 +391,32 @@ describe("DraftStore without an answer", () => {
     expect(store.getState().progress).toBe("saved")
   })
 
+  it("sends again what the server undid, which has a new revision", async () => {
+    const { store, requests, pause, fail, find, accept } = open({
+      ...HIDDEN,
+      title: "A",
+    })
+    const [block] = store.getState().content.blocks
+    store.change({ title: "B" })
+    store.changeBlocks((blocks) => [withKey(HIDDEN.blocks[0]), ...blocks])
+    store.changeBlocks(([added, ...others]) => [
+      { ...added, id: undefined },
+      ...others,
+    ])
+    await pause()
+    await fail(0, LOST)
+    void store.save()
+    await find(3, { ...HIDDEN, title: "A" }, "Anna")
+
+    expect(store.getState().failure).toBeUndefined()
+    expect(requests).toHaveLength(2)
+    expect(requests[1].entry?.draft.revision).toBe(3)
+    expect(requests[1].content).toEqual(requests[0].content)
+    expect(store.getState().content.blocks[1].key).toBe(block.key)
+    await accept(1)
+    expect(store.getState().progress).toBe("saved")
+  })
+
   it("stops when the one who saved was someone else", async () => {
     const { store, requests, pause, fail, find } = open({ title: "A" })
     store.change({ title: "B" })
