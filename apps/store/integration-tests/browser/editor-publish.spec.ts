@@ -493,6 +493,43 @@ test("closing during a publish that fails shows why", async ({
   await expect(editor(page)).toBeHidden()
 })
 
+test("closing just as a publish is refused stays too", async ({
+  page,
+  post,
+}) => {
+  const { entry } = await post(ENTRIES, { type: "page", slug: "about" })
+  await openAdmin(page, `${PATH}/${entry.id}`)
+  await expect(field(page, "Address")).toHaveValue(/about$/)
+  // Held in the page, so that the answer is there before the next render.
+  await page.evaluate(() => {
+    const send = window.fetch
+    window.fetch = async (input, init) => {
+      const response = await send(input, init)
+      if (String(input).endsWith("/publish")) {
+        const body = await response.json()
+        response.json = async () => body
+        await new Promise<void>((resolve) =>
+          // After the editor's own listener, which starts to leave.
+          window.addEventListener("click", () => resolve(), { once: true })
+        )
+      }
+      return response
+    }
+  })
+
+  const isRefused = page.waitForResponse(/\/publish$/)
+  await publish(page).click()
+  await (await isRefused).finished()
+  await expect(progress(page)).toHaveText("Publishing…")
+  await close(page)
+
+  await expect(listed(page)).toHaveCount(1)
+  // Longer than it takes to close.
+  await page.waitForTimeout(500)
+  await expect(editor(page)).toBeVisible()
+  await expect(page).toHaveURL(OWN_ADDRESS)
+})
+
 test("closing waits for a publish, and stays when it is refused", async ({
   page,
   post,

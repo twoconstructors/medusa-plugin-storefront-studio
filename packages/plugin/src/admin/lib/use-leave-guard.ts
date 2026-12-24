@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useBlocker } from "react-router-dom"
 import type { DraftState, DraftStore } from "./draft-store"
 
@@ -14,24 +14,27 @@ export function useLeaveGuard(
   ownPath: string | undefined
 ) {
   const [isAsking, setAsking] = useState(false)
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
+  const wasPublishing = useRef(false)
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    // Now, because the publish can be answered before the next render.
+    wasPublishing.current = store.getState().progress === "publishing"
+    return (
       nextLocation.pathname !== currentLocation.pathname &&
       nextLocation.pathname !== ownPath &&
       store.isUnsaved()
-  )
+    )
+  })
 
   useEffect(() => {
     if (blocker.state !== "blocked") {
       return
     }
     let isCurrent = true
-    const wasPublishing = store.getState().progress === "publishing"
     void store.finish().then((isSaved) => {
       if (!isCurrent) {
         return
       }
-      if (wasPublishing && store.getState().progress !== "live") {
+      if (wasPublishing.current && store.getState().progress !== "live") {
         // The editor shows why. Outside of it, nobody would know.
         blocker.reset()
       } else if (isSaved) {
