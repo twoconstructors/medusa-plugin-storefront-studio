@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them and edits their titles, addresses and settings; blocks, translations and publishing work through the APIs only so far.
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them and edits their titles, addresses, settings and Hero blocks; rich text, images, translations and publishing work through the APIs only so far.
 
 ## Set up
 
@@ -51,10 +51,12 @@ The editor changes a page's draft, in the original language. Visitors see nothin
 
 - **It saves by itself,** about half a second after you stop typing, and says so at the top. A new page is stored at the first change. When you close the editor, it saves first, and asks only if that fails. When you close the browser tab, the browser asks while something is not saved.
 - **The address** follows the title until you change it yourself or the page is published.
+- **Blocks** are listed below the title, each closed to one line with its first text. Click it to edit its fields. **Add block** opens a drawer with all of them and a search, and puts the new one at the end.
+- **A block's menu** duplicates it with its translations, moves it up or down, or removes it. Removing one asks first when it has any content. With the keyboard on a block's line or its menu button, <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> moves it too.
 - **Settings** has the address, the sales channels and the page's SEO fields. The channels are left out in a store that has only one.
-- **A value that cannot be saved,** such as an address with a space, is marked at its field. The rest is saved without it.
+- **A value that cannot be saved,** such as an address with a space or a link to `example.com` without `https://`, is marked at its field, and at its block while that is closed. The rest is saved without it.
 - **When someone else saved the page** after you opened it, your changes are not saved and theirs stay. Open the page again to go on from their version.
-- **What the editor does not show yet,** such as blocks, translations and images, stays as it is.
+- **What the editor cannot change yet,** such as rich text, translations, images and the languages of a block, stays as it is.
 
 ## Read content in a storefront
 
@@ -337,7 +339,7 @@ Post this to `/admin/content/placements`. `sales_channel_id` is the channel, or 
 {
   "type": "hero",
   "label": "Hero",
-  "description": null,
+  "description": "A large heading for the top of a page, with a text, an image and a button.",
   "fields": [
     {
       "name": "button_label",
@@ -362,7 +364,7 @@ Post this to `/admin/content/placements`. `sales_channel_id` is the channel, or 
 - **`kind`** is `text`, `textarea`, `rich_text`, `link`, `image` or `boolean`. Later versions add more.
 - **`required`** fields must be filled in to publish. A draft can leave them empty.
 - **`together`** has groups of fields that must be all filled in or all empty to publish.
-- **`description`** is `null` when there is none.
+- **`description`** is a sentence that says what a block is for, or `null` when there is none.
 
 ## React to changes
 

@@ -1,52 +1,17 @@
-import type { Page } from "@playwright/test"
+import {
+  close,
+  editor,
+  ENTRIES,
+  field,
+  holdChanges,
+  OWN_ADDRESS,
+  PATH,
+  progress,
+  prompt,
+  tab,
+  watchChanges,
+} from "./editor"
 import { expect, openAdmin, PHONE, test, titles } from "./test"
-
-const PATH = "/storefront/pages"
-const ENTRIES = "/admin/content/entries"
-const OWN_ADDRESS = /\/app\/storefront\/pages\/sfentry_\w+$/
-
-const editor = (page: Page) => page.getByRole("dialog")
-const field = (page: Page, name: string) =>
-  editor(page).getByRole("textbox", { name, exact: true })
-const progress = (page: Page) => editor(page).getByRole("status")
-const tab = (page: Page, name: string) =>
-  editor(page).getByRole("tab", { name })
-const close = (page: Page) =>
-  editor(page).getByRole("button", { name: "Close" }).click()
-const prompt = (page: Page) => page.getByRole("alertdialog")
-
-/** The changes that the browser sends, by their path. */
-function watchChanges(page: Page): string[] {
-  const sent: string[] = []
-  page.on("request", (request) => {
-    const { pathname } = new URL(request.url())
-    if (request.method() !== "GET" && pathname.startsWith(ENTRIES)) {
-      sent.push(pathname)
-    }
-  })
-  return sent
-}
-
-/** Holds each change back until it is let through, one by one. */
-async function holdChanges(page: Page) {
-  const waiting: (() => void)[] = []
-  let count = 0
-  await page.route(`**${ENTRIES}**`, async (route) => {
-    if (route.request().method() === "POST") {
-      count++
-      await new Promise<void>((resolve) => waiting.push(resolve))
-    }
-    await route.continue()
-  })
-  return {
-    /** How many were sent so far. */
-    count: () => count,
-    letOneThrough: async () => {
-      await expect.poll(() => waiting.length).toBeGreaterThan(0)
-      waiting.shift()!()
-    },
-  }
-}
 
 test("opening and closing a new page leaves none", async ({ page, get }) => {
   await openAdmin(page, PATH)

@@ -73,7 +73,8 @@ medusaIntegrationTestRunner({
           {
             type: "hero",
             label: "Hero",
-            description: null,
+            description:
+              "A large heading for the top of a page, with a text, an image and a button.",
             fields: [
               {
                 name: "heading",
@@ -116,7 +117,7 @@ medusaIntegrationTestRunner({
           {
             type: "rich_text",
             label: "Rich text",
-            description: null,
+            description: "Formatted text with headings, lists and links.",
             fields: [
               {
                 name: "content",

@@ -5,7 +5,6 @@ import {
   Button,
   FocusModal,
   Input,
-  Prompt,
   Skeleton,
   Tabs,
   Text,
@@ -37,6 +36,8 @@ import {
 } from "../lib/use-error-text"
 import { useLeaveGuard } from "../lib/use-leave-guard"
 import { usePageTitle } from "../lib/use-page-title"
+import { AskPrompt } from "./ask-prompt"
+import { BlockList } from "./block-list"
 import { ChannelsField } from "./channels-field"
 import { DefinitionFields } from "./definition-fields"
 import { FormField } from "./form-field"
@@ -116,7 +117,7 @@ export const PageEditor = ({
 }
 
 const Editor = ({
-  opened: { definition, empty, entry: openedEntry, wasPublished },
+  opened: { definition, blockTypes, empty, entry: openedEntry, wasPublished },
   onCreated,
 }: {
   opened: OpenedEntry
@@ -150,6 +151,19 @@ const Editor = ({
       titleInput.current?.focus()
     }
   }, [])
+
+  // Here, because the list is gone while another tab is shown.
+  const [openBlocks, setOpenBlocks] = useState<ReadonlySet<string>>(new Set())
+  const openBlock = (key: string, isOpen: boolean) =>
+    setOpenBlocks((current) => {
+      const next = new Set(current)
+      if (isOpen) {
+        next.add(key)
+      } else {
+        next.delete(key)
+      }
+      return next
+    })
 
   const isPublished = wasPublished || entry?.live != null
   // The draft does not say whether its address was changed by hand, so one that
@@ -225,6 +239,14 @@ const Editor = ({
               )}
             </FormField>
             {!isPublished && address}
+            <BlockList
+              blockTypes={blockTypes}
+              blocks={content.blocks}
+              refused={refused}
+              openKeys={openBlocks}
+              onOpenChange={openBlock}
+              store={store}
+            />
           </Tabs.Content>
           <Tabs.Content value="settings" className="sfs-editor-form">
             {address}
@@ -236,6 +258,7 @@ const Editor = ({
               }
             />
             <DefinitionFields
+              group="content_types"
               definition={definition}
               values={content.fields}
               errors={Object.fromEntries(
@@ -371,41 +394,20 @@ const LeavePrompt = ({
 }) => {
   const { t } = useTranslation()
   const failureText = useFailureText()
-  const [focused] = useState(() => document.activeElement)
 
   return (
-    <Prompt open onOpenChange={onStay}>
-      <Prompt.Content
-        onCloseAutoFocus={(event) => {
-          event.preventDefault()
-          if (focused instanceof HTMLElement) {
-            focused.focus()
-          }
-        }}
-      >
-        <Prompt.Header>
-          <Prompt.Title>{t("storefrontStudio.editor.leave.title")}</Prompt.Title>
-          <Prompt.Description>
-            {progress === "failed"
-              ? `${t("storefrontStudio.editor.leave.failed")} ${failureText(failure)}`
-              : t("storefrontStudio.editor.leave.incomplete")}
-          </Prompt.Description>
-        </Prompt.Header>
-        <Prompt.Footer>
-          <Prompt.Cancel type="button">
-            {t("storefrontStudio.editor.leave.stay")}
-          </Prompt.Cancel>
-          <Button
-            type="button"
-            size="small"
-            variant="danger"
-            onClick={onLeave}
-          >
-            {t("storefrontStudio.editor.leave.leave")}
-          </Button>
-        </Prompt.Footer>
-      </Prompt.Content>
-    </Prompt>
+    <AskPrompt
+      title={t("storefrontStudio.editor.leave.title")}
+      text={
+        progress === "failed"
+          ? `${t("storefrontStudio.editor.leave.failed")} ${failureText(failure)}`
+          : t("storefrontStudio.editor.leave.incomplete")
+      }
+      cancel={t("storefrontStudio.editor.leave.stay")}
+      action={t("storefrontStudio.editor.leave.leave")}
+      onCancel={onStay}
+      onConfirm={onLeave}
+    />
   )
 }
 

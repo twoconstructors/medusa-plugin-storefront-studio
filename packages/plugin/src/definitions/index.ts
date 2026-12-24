@@ -10,12 +10,12 @@ export type { FieldKind, FieldValue, StoreFieldValue } from "./fields"
 export { plainText } from "./fields"
 export { isLocaleCode, ORIGINAL } from "./locales"
 export { blockTypes, contentTypes } from "./registry"
+export { withoutReplaces } from "./replaces"
 export type { RichTextDocument } from "./rich-text"
 export { copySlug, suggestSlug } from "./slug"
 export { isTranslatable } from "./translatable"
-export {
-  withoutReplaces,
-  type EntryTranslation,
-  type TranslatedFields,
-  type Translations,
+export type {
+  EntryTranslation,
+  TranslatedFields,
+  Translations,
 } from "./translations"

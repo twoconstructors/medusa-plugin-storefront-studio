@@ -1,6 +1,12 @@
 /// <reference types="jest" />
 import type { ContentError, DraftContent } from "../../../definitions"
-import { DraftStore, SAVE_DELAY, type StoredDraft } from "../draft-store"
+import { moved, withKey, type EditedBlock } from "../blocks"
+import {
+  blockFieldPath,
+  DraftStore,
+  SAVE_DELAY,
+  type StoredDraft,
+} from "../draft-store"
 
 type Entry = { id: string; draft: StoredDraft }
 type Answer = { entry: Entry } | { errors: ContentError[] }
@@ -244,5 +250,140 @@ describe("DraftStore", () => {
     await fail(0, new Error("offline"))
     expect(await finished).toBe(false)
     expect(requests).toHaveLength(1)
+  })
+})
+
+describe("DraftStore with blocks", () => {
+  const hero = (heading: string, id?: string) => ({
+    ...(id !== undefined && { id }),
+    type: "hero",
+    locales: null,
+    fields: { heading, link: "" },
+    translations: {},
+  })
+  /** As the server does: each new block gets an id. */
+  const withIds = (content: DraftContent) => ({
+    blocks: content.blocks.map((block, index) => ({
+      ...block,
+      id: block.id ?? `new${index}`,
+      fields: { ...block.fields, link: block.fields.link ?? "" },
+    })),
+  })
+  const headings = (blocks: { fields: object }[]) =>
+    blocks.map(({ fields }) => (fields as { heading: string }).heading)
+  const shown = (store: DraftStore<Entry>) => store.getState().content.blocks
+  const add = (store: DraftStore<Entry>, block: EditedBlock) =>
+    store.changeBlocks((blocks) => [...blocks, block])
+
+  it("gives a new block its id, and keeps its key and what was typed meanwhile", async () => {
+    const { store, requests, pause, accept } = open()
+    const block = withKey(hero(""))
+    add(store, block)
+    await pause()
+    expect(requests[0].content.blocks).toEqual([hero("")])
+    store.change({ [blockFieldPath(block.key, "heading")]: "Typed" })
+    await accept(0, withIds(requests[0].content))
+    expect(shown(store)).toEqual([{ ...hero("Typed", "new0"), key: block.key }])
+
+    await pause()
+    expect(requests[1].content.blocks).toEqual([hero("Typed", "new0")])
+    await accept(1)
+    expect(store.getState().progress).toBe("saved")
+    expect(requests).toHaveLength(2)
+  })
+
+  it("keeps the order, a new block and a removal from during a save", async () => {
+    const { store, requests, pause, accept } = open({
+      blocks: [hero("A", "a"), hero("B", "b"), hero("C", "c")],
+    })
+    const [a, b] = shown(store)
+    store.change({ title: "T" })
+    await pause()
+    store.changeBlocks((blocks) => moved(blocks, a.key, 1))
+    store.changeBlocks((blocks) => blocks.filter(({ key }) => key !== b.key))
+    add(store, withKey(hero("D")))
+    await accept(0)
+    expect(headings(shown(store))).toEqual(["A", "C", "D"])
+    await pause()
+    expect(requests[1].content.blocks).toEqual([
+      hero("A", "a"),
+      hero("C", "c"),
+      hero("D"),
+    ])
+    await accept(1, withIds(requests[1].content))
+    expect(requests).toHaveLength(2)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("removes a new block also when the save that stores it is under way", async () => {
+    const { store, requests, pause, accept } = open({ title: "A" })
+    const block = withKey(hero("New"))
+    add(store, block)
+    await pause()
+    store.changeBlocks(() => [])
+    expect(store.isUnsaved()).toBe(true)
+    await accept(0, withIds(requests[0].content))
+    expect(shown(store)).toEqual([])
+    await pause()
+    expect(requests[1].content.blocks).toEqual([])
+  })
+
+  it("does not save a move that was undone", async () => {
+    const { store, requests, pause } = open({
+      blocks: [hero("A", "a"), hero("B", "b")],
+    })
+    const [a] = shown(store)
+    store.changeBlocks((blocks) => moved(blocks, a.key, 1))
+    store.changeBlocks((blocks) => moved(blocks, a.key, -1))
+    await pause()
+    expect(requests).toHaveLength(0)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("saves the rest without a block's refused value, by id and by position", async () => {
+    const { store, requests, pause, accept, refuse } = open({
+      blocks: [hero("A", "a")],
+    })
+    const [a] = shown(store)
+    const added = withKey({ ...hero("B"), fields: { heading: "B", link: "no" } })
+    store.change({
+      [blockFieldPath(a.key, "heading")]: "Aa",
+      [blockFieldPath(a.key, "link")]: "bad",
+    })
+    add(store, added)
+    await pause()
+    await refuse(0, "blocks.a.fields.link", "blocks.1.fields.link")
+    expect(requests[1].content.blocks).toEqual([
+      hero("Aa", "a"),
+      { ...hero("B"), fields: { heading: "B", link: null } },
+    ])
+    await accept(1, withIds(requests[1].content))
+    expect(shown(store)).toMatchObject([
+      { id: "a", fields: { heading: "Aa", link: "bad" } },
+      { id: "new1", fields: { heading: "B", link: "no" } },
+    ])
+    expect(store.getState().progress).toBe("incomplete")
+    expect(Object.keys(store.getState().refused)).toEqual([
+      blockFieldPath(a.key, "link"),
+      blockFieldPath(added.key, "link"),
+    ])
+
+    // Without the blocks there is nothing left to refuse.
+    store.changeBlocks(() => [])
+    expect(store.getState().refused).toEqual({})
+    await pause()
+    await accept(2)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("fails when a block as a whole is refused", async () => {
+    const { store, pause, refuse } = open()
+    add(store, withKey(hero("A")))
+    await pause()
+    await refuse(0, "blocks.0.type")
+    expect(store.getState()).toMatchObject({
+      progress: "failed",
+      failure: refusedAt("blocks.0.type"),
+    })
   })
 })

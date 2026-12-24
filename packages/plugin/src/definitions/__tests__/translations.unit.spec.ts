@@ -1,7 +1,7 @@
 import { checkDraft, checkForPublish } from "../content"
 import type { Definition } from "../define"
 import { contentTypes } from "../registry"
-import { withoutReplaces } from "../translations"
+import { withoutReplaces } from "../replaces"
 
 const page = contentTypes.get("page") as Definition
 

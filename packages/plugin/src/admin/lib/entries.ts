@@ -8,7 +8,7 @@ import type {
   DefinitionDescription,
   DraftContent,
 } from "../../definitions"
-import { emptyContent } from "./definitions"
+import { emptyContent, type DefinitionGroup } from "./definitions"
 import type { SendDraft, StoredDraft } from "./draft-store"
 import { DetailedError, postWithDetails, sdk } from "./sdk"
 
@@ -59,6 +59,8 @@ export type Entry = Omit<ListedEntry, "draft"> & {
 /** What an editor starts from. */
 export type OpenedEntry = {
   definition: DefinitionDescription
+  /** The blocks that there are, in the order in which they are offered. */
+  blockTypes: DefinitionDescription[]
   empty: DraftContent
   /** Missing for a new one. */
   entry: Entry | undefined
@@ -71,8 +73,8 @@ export const useOpenedEntry = (type: string, id: string | undefined) =>
   useQuery({
     queryKey: [QUERY_KEY, "opened-entry", type, id],
     queryFn: async (): Promise<OpenedEntry> => {
-      const [{ content_types }, opened] = await Promise.all([
-        sdk.client.fetch<{ content_types: DefinitionDescription[] }>(
+      const [{ content_types, block_types }, opened] = await Promise.all([
+        sdk.client.fetch<Record<DefinitionGroup, DefinitionDescription[]>>(
           "/admin/content/definitions"
         ),
         id === undefined ? undefined : loadEntry(id),
@@ -85,6 +87,7 @@ export const useOpenedEntry = (type: string, id: string | undefined) =>
       }
       return {
         definition,
+        blockTypes: block_types,
         empty: emptyContent(definition),
         entry: opened?.entry,
         wasPublished: opened?.wasPublished ?? false,

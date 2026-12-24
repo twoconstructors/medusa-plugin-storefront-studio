@@ -3,31 +3,48 @@ import type {
   DefinitionDescription,
   DraftContent,
   FieldDescription,
+  FieldValue,
 } from "../../definitions"
 
-/** The content of a new entry of the type, with every field. */
-export const emptyContent = ({
+/** Every field of a new entry or block. */
+export const emptyFields = ({
   fields,
-}: DefinitionDescription): DraftContent => ({
+}: DefinitionDescription): Record<string, FieldValue> =>
+  Object.fromEntries(
+    fields.map(({ name, kind }) => [name, kind === "boolean" ? false : ""])
+  )
+
+/** The content of a new entry of the type, with every field. */
+export const emptyContent = (
+  definition: DefinitionDescription
+): DraftContent => ({
   title: "",
   slug: "",
   sales_channel_ids: null,
-  fields: Object.fromEntries(
-    fields.map(({ name, kind }) => [name, kind === "boolean" ? false : ""])
-  ),
+  fields: emptyFields(definition),
   translations: {},
   blocks: [],
 })
 
+/** As the content API lists the definitions. */
+export type DefinitionGroup = "content_types" | "block_types"
+
 /**
- * What to call a field of a content type. The definition has the English label,
- * also for a type that a store adds; a file with another language can have it
- * under this key.
+ * What to call a content type or a block and its fields. The definition has the
+ * English texts, also for one that a store adds; a file with another language
+ * can have them under these keys.
  */
-export const useFieldLabel = () => {
+export const useDefinitionTexts = (group: DefinitionGroup) => {
   const { t } = useTranslation()
-  return (type: string, { name, label }: FieldDescription): string =>
-    t(`storefrontStudio.definitions.content_types.${type}.fields.${name}`, {
-      defaultValue: label,
-    })
+  const text = (path: string, defaultValue: string): string =>
+    t(`storefrontStudio.definitions.${group}.${path}`, { defaultValue })
+
+  return {
+    labelOf: ({ type, label }: DefinitionDescription) =>
+      text(`${type}.label`, label),
+    descriptionOf: ({ type, description }: DefinitionDescription) =>
+      text(`${type}.description`, description ?? ""),
+    fieldLabelOf: (type: string, { name, label }: FieldDescription) =>
+      text(`${type}.fields.${name}`, label),
+  }
 }

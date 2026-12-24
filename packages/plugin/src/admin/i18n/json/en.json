@@ -110,6 +110,36 @@
         "settings": "Settings"
       },
       "titleField": "Title",
+      "link": "https://… or /page",
+      "richText": "This text can’t be edited here yet. It stays as it is.",
+      "blocks": {
+        "title": "Blocks",
+        "empty": "This page has no blocks yet.",
+        "add": "Add block",
+        "invalid": "Not saved",
+        "unknown": "This block can’t be edited here. It stays as it is.",
+        "moved": "{{name}} is now block {{position}} of {{count}}.",
+        "actions": {
+          "label": "Actions for {{name}}",
+          "duplicate": "Duplicate",
+          "moveUp": "Move up",
+          "moveUpKeys": "Alt ↑",
+          "isFirst": "This is the first block.",
+          "moveDown": "Move down",
+          "moveDownKeys": "Alt ↓",
+          "isLast": "This is the last block.",
+          "remove": "Remove"
+        },
+        "remove": {
+          "title": "Remove this block?",
+          "text": "{{name}} is removed from the page, with its translations. It can’t be undone."
+        },
+        "drawer": {
+          "title": "Add a block",
+          "search": "Search blocks",
+          "noResults": "No block matches your search."
+        }
+      },
       "address": "Address",
       "channels": {
         "title": "Sales channels",
@@ -134,6 +164,7 @@
     "errors": {
       "codes": {
         "entry_in_use": "This page is a homepage. Set another homepage first.",
+        "invalid_link": "Start the link with https://, http://, a single /, mailto: or tel:.",
         "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens between them, and at most 255 characters.",
         "revision_conflict": "Someone else saved this page after you opened it. Open it again to go on from their version."
       },

@@ -175,6 +175,40 @@
   gap: 24px;
 }
 
+.sfs-block-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+}
+
+.sfs-block-name {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sfs-block-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  text-align: left;
+}
+
+.sfs-block-toggle > svg {
+  flex-shrink: 0;
+}
+
+.sfs-block-toggle[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+
+.sfs-block-option {
+  width: 100%;
+  text-align: left;
+}
+
 /* Also on a small laptop, where the menu would leave the table too little. */
 @container sfs-screen (max-width: 960px) {
   .sfs-layout {
@@ -210,6 +244,20 @@
   .sfs-editor-tabs [role="tab"] {
     height: 44px;
     padding-inline: 16px;
+  }
+
+  /* Large enough for a finger. */
+  .sfs-block-bar {
+    padding-block: 0;
+  }
+
+  .sfs-block-toggle {
+    min-height: 44px;
+  }
+
+  .sfs-block-bar > button {
+    width: 44px;
+    height: 44px;
   }
 }
 
