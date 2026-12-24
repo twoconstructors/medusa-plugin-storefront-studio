@@ -36,7 +36,8 @@ export async function GET(
   if (!version) {
     throw notLive()
   }
-  res.json({ entry: toPreviewEntry(version, await languagesOf(req)) })
+  const languages = await languagesOf(req)
+  res.json({ entry: await toPreviewEntry(req.scope, version, languages) })
 }
 
 /** One answer for all cases, so that nobody learns what is wrong with a token. */

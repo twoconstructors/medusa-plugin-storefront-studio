@@ -545,6 +545,43 @@ medusaIntegrationTestRunner({
         })
       })
 
+      it("has the original for a field that is switched off in Medusa", async () => {
+        const { id } = await create(about)
+        await publish(id)
+        const token = await tokenFor(id)
+        const medusa = getContainer().resolve(Modules.TRANSLATION)
+        const switchOn = async (entity_type: string, fields: string[]) => {
+          const [settings] = await medusa.listTranslationSettings({
+            entity_type,
+          })
+          await medusa.updateTranslationSettings({ id: settings.id, fields })
+        }
+        const german = `${id}?locale=de-DE`
+
+        await switchOn("storefront_studio_hero", ["heading"])
+
+        const shown = await preview(german, token)
+        expect(shown).toMatchObject({
+          title: "Über uns",
+          fields: { seo_title: "Über" },
+        })
+        expect(shown.blocks[1].fields).toMatchObject({
+          heading: "Hallo",
+          button_link: { url: "/contact" },
+        })
+        expect(shown).toEqual(await live("ueber-uns?locale=de-DE"))
+
+        await switchOn("storefront_studio_entry", [])
+        await switchOn("storefront_studio_page", ["seo_description"])
+
+        const without = await preview(german, token)
+        expect(without).toMatchObject({
+          title: "About us",
+          fields: { seo_title: "About" },
+        })
+        expect(without).toEqual(await live("ueber-uns?locale=de-DE"))
+      })
+
       it("is the original for one that the store does not have, and its own", async () => {
         const { id } = await create({
           ...about,
@@ -717,7 +754,7 @@ medusaIntegrationTestRunner({
           })
           .catch(({ response }) => response)
 
-        // Medusa's own answer, before any route: the only one without `no-store`.
+        // Medusa's own answer, before the plugin's middleware.
         expect(status).toBe(400)
         expect(data).not.toHaveProperty("entry")
       })

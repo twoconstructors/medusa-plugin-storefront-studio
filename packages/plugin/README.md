@@ -221,10 +221,10 @@ What differs from a published entry:
 
 - **What a publish would refuse is there,** or is empty: `title`, `slug` and any required field can be `""`, and a link or rich text `null`. A value that is broken is in its empty form.
 - **`published_at`** is when the page that is live was published, or `null` when none is. For an earlier version, it is when that one was published.
-- **Texts** are those of the draft, and what is not translated is in the original. A language that is switched off for the page is shown, so that its editor can see it. As on the live page, it is not in `alternates`.
+- **Texts** are those of the draft, and what is not translated is in the original, and so is a field that is switched off in Medusa's translation settings. A language that is switched off for the page is shown, so that its editor can see it. As on the live page, it is not in `alternates`.
 - **The sales channels** are those of the draft too: a page that is in none of the request's channels gives the usual `404`, and so does one that was deleted.
 - **A token that is missing, changed, expired or for another entry** gives a `401` with `code: "invalid_preview_token"`. Get a new one and try again.
-- **Nothing may be kept:** every answer to a request with a valid publishable key has `Cache-Control: no-store`, also an error.
+- **Nothing may be kept:** every answer of this route has `Cache-Control: no-store`, also an error. An error that Medusa gives before the route, such as the `400` for a missing publishable key, does not.
 
 ## Manage content
 

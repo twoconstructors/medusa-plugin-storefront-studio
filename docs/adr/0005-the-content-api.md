@@ -32,7 +32,7 @@ Storefronts, the admin screens and other code in a store will rely on the plugin
 
 `GET /store/content/home` returns the homepage as one entry, and `is_homepage` on every entry says whether it is that one ([0006](0006-sales-channels-and-placements.md)). Amended 2026-12-23 (D2.4).
 
-`GET /store/content/preview/:id` returns a draft or an earlier version in the form of one live entry, only with a preview token ([0009](0009-live-preview.md)). `slug` can be `""` and `published_at` can be `null` there. Amended 2026-12-25 (D6.1).
+`GET /store/content/preview/:id` returns a draft or an earlier version in the form of one live entry, only with a preview token ([0009](0009-live-preview.md)). It is the only store route that shows an entry that is not live, or one in a language that is off for it. `slug` can be `""` and `published_at` can be `null` there. Amended 2026-12-25 (D6.1).
 
 The list has the last published first, and the same limits as the admin's: 20 unless given and at most 100. It includes entries that are hidden from search engines, and `fields` says so. An entry's answer leaves out a block whose `locales` is a list without the language of the answer, which is `"original"` for the original. Amended 2026-12-22 (D1.5). Amended 2026-12-23 (D3.1). Amended 2026-12-23 (D3.4).
 
@@ -97,7 +97,7 @@ Other errors have Medusa's own form, `{ type, message }`, with a `code` where th
 
 - **Response shape.** Return a type's or block's own fields under `fields`, never beside the plugin's keys. Add keys to a published shape; do not rename or remove them.
 - **Routes.** Store routes are under `/store/content`, admin routes under `/admin/content`, one set for every content type, with GET, POST and DELETE only. Every change runs a workflow.
-- **Not live.** On store routes, answer an unknown type, an unknown slug, an entry that is not live, one that is in none of the request's channels, one that is off in the language of the answer and an address of another language with the same 404. Only the homepage's own route falls back to the original. (with: 0007)
+- **Not live.** On store routes, answer an unknown type, an unknown slug, an entry that is not live, one that is in none of the request's channels, one that is off in the language of the answer and an address of another language with the same 404. Only the homepage's own route falls back to the original, and only the preview with its token shows what is not live or off in a language. (with: 0007, 0009)
 - **Live reads.** Read the live tables for one answer in one repeatable-read transaction, so that it is never half old and half new.
 - **Own errors.** Send `revision_conflict` as 409, `invalid_content` as 400 with every error's `path`, `code` and `message`, and `entry_in_use` as 400 with the `placements`, from the route itself. A `slug_in_use` also has `used_by`: the `title` of a live entry that has the address, and the `sales_channel_ids` that both are in, `null` for all.
 - **Events.** Emit `storefront_studio.entry.*` after the commit, with the id, type and slug, the addresses in other languages as `locales`, and `previous_slug` where a publish changed one. (with: 0007)
