@@ -296,18 +296,18 @@ describe("DraftStore with blocks", () => {
     const { store, requests, pause, accept } = open({
       blocks: [hero("A", "a"), hero("B", "b"), hero("C", "c")],
     })
-    const [a, b] = shown(store)
+    const [a, , c] = shown(store)
     store.change({ title: "T" })
     await pause()
     store.changeBlocks((blocks) => moved(blocks, a.key, 1))
-    store.changeBlocks((blocks) => blocks.filter(({ key }) => key !== b.key))
+    store.changeBlocks((blocks) => blocks.filter(({ key }) => key !== c.key))
     add(store, withKey(hero("D")))
     await accept(0)
-    expect(headings(shown(store))).toEqual(["A", "C", "D"])
+    expect(headings(shown(store))).toEqual(["B", "A", "D"])
     await pause()
     expect(requests[1].content.blocks).toEqual([
+      hero("B", "b"),
       hero("A", "a"),
-      hero("C", "c"),
       hero("D"),
     ])
     await accept(1, withIds(requests[1].content))
