@@ -26,14 +26,14 @@ pnpm dev
 
 The admin is at <http://localhost:9000/app>. Sign in with `admin@example.com` and `supersecret`. The storefront is at <http://localhost:8000>, and answers with a 404 until the store has a homepage.
 
-`pnpm dev:setup` is for the first run, and is safe to repeat. It creates `apps/store/.env` if there is none, starts PostgreSQL in Docker, builds the plugin and the React package, creates the tables, adds the demo products and the admin user, and writes the store's publishable API key to `apps/storefront/.env`. `pnpm dev` starts the database if it is not running, then the store and the storefront, and rebuilds the plugin and the React package on each change: the store restarts for server code, and admin screens and the storefront update in place.
+`pnpm dev:setup` is for the first run, and is safe to repeat. It creates `apps/store/.env` if there is none, starts PostgreSQL in Docker, builds the plugin and the React package, creates the tables, adds the demo products, the admin user and two languages to translate into, German and Latvian, and writes the store's publishable API key to `apps/storefront/.env`. `pnpm dev` starts the database if it is not running, then the store and the storefront, and rebuilds the plugin and the React package on each change: the store restarts for server code, and admin screens and the storefront update in place.
 
 | Command | What it does |
 | --- | --- |
 | `pnpm db:up` | Starts the database container, `medusa-plugin-storefront-studio-postgres` |
 | `pnpm db:down` | Stops it and keeps the data |
 | `pnpm db:migrate` | Applies new migrations |
-| `pnpm db:seed` | Adds the demo products, the admin user and the storefront's API key, if they are missing |
+| `pnpm db:seed` | Adds the demo products, the admin user and the storefront's API key, if they are missing, and German and Latvian to a store without languages |
 | `pnpm db:reset` | **Deletes all local data**, then runs `pnpm dev:setup` again |
 
 The database uses port 5432. If Docker says the port is taken, stop the other PostgreSQL first.
