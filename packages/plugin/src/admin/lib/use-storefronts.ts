@@ -1,16 +1,18 @@
 import { useQuery } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
-import { QUERY_KEY, type Entry } from "./entries"
-import { listHomepagePlacements } from "./homepages"
+import { QUERY_KEY, type Entry, type ListedEntry } from "./entries"
+import { findLiveChannels, listHomepagePlacements } from "./homepages"
 import { sdk } from "./sdk"
 import {
   isHomepageOf,
+  livePageOf,
   showsChannels,
   storefrontToShow,
+  type LivePage,
   type Storefront,
 } from "./storefronts"
 
-const useStorefronts = () =>
+export const useStorefronts = () =>
   useQuery({
     queryKey: [QUERY_KEY, "storefronts"],
     queryFn: async () => {
@@ -48,10 +50,15 @@ export function useShownStorefronts(entry: Entry | undefined) {
 export type ShownStorefronts = ReturnType<typeof useShownStorefronts>
 
 /** Whether the entry is at the storefront's own address, and not at its slug. */
-export function useIsHomepageOf(
-  storefront: Storefront,
-  { id, placements }: Entry
-): boolean {
+export function useIsHomepageOf(storefront: Storefront, entry: Entry): boolean {
+  return isHomepageOf(storefront, entry.id, useHomepagesFor(entry))
+}
+
+/**
+ * All homepages when the entry is one of them, and else none. Also none until
+ * they are loaded: a homepage has an address of its own, which works too.
+ */
+function useHomepagesFor({ placements }: Pick<ListedEntry, "placements">) {
   const isAny = placements.length > 0
   const { data } = useQuery({
     queryKey: [QUERY_KEY, "homepage-placements"],
@@ -60,5 +67,40 @@ export function useIsHomepageOf(
     enabled: isAny,
     staleTime: 0,
   })
-  return isAny && data !== undefined && isHomepageOf(storefront, id, data)
+  return isAny && data ? data : []
+}
+
+/**
+ * Where visitors see the entry: on `preferred` when that shows it, and else on
+ * the first storefront in the option that does.
+ */
+export function useLivePage(
+  entry: ListedEntry,
+  preferred?: Storefront
+): LivePage {
+  const { data: storefronts } = useStorefronts()
+  // A draft with changes can have other channels than the live version. It only
+  // matters when a storefront does not show all of them.
+  const isAsked =
+    entry.status === "changed" &&
+    storefronts !== undefined &&
+    storefronts.some(({ sales_channel_ids }) => sales_channel_ids !== null)
+  const { data: asked } = useQuery({
+    queryKey: [QUERY_KEY, "live-channels", entry.id],
+    queryFn: () => findLiveChannels(entry.id),
+    enabled: isAsked,
+    // Never what was live before.
+    staleTime: 0,
+    gcTime: 0,
+    networkMode: "always",
+  })
+  const homepages = useHomepagesFor(entry)
+  const known = entry.status === "changed" ? null : entry.draft.sales_channel_ids
+
+  return livePageOf(entry, {
+    storefronts:
+      storefronts && preferred ? [preferred, ...storefronts] : storefronts,
+    channelIds: isAsked ? asked : known,
+    homepages,
+  })
 }

@@ -1,8 +1,22 @@
-/** What the tests of the storefront's preview share. */
+/** What the tests of the storefront and its preview share. */
+import type { Page } from "@playwright/test"
 import {
   createPreviewToken,
   derivePreviewKey,
 } from "medusa-plugin-storefront-studio/api/utils/preview-token"
+
+export type Storefront = {
+  name: string
+  url: string
+  sales_channel_ids: string[] | null
+  preview_path: string
+}
+
+/** Another option than the one that the test store has. */
+export const setStorefronts = (page: Page, ...storefronts: Storefront[]) =>
+  page.route("**/admin/content/storefronts", (route) =>
+    route.fulfill({ json: { storefronts } })
+  )
 
 const LIFETIME = 15 * 60 * 1000
 

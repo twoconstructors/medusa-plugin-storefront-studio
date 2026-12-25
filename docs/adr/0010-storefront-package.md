@@ -21,7 +21,7 @@ The Store API returns blocks and rich text as data ([0004](0004-block-and-field-
 
 `ContentBlocks` and `RichText` have no state or effects, so that they render on a server. `PreviewConnection` is a client component in an entry point of its own.
 
-**The Next.js parts are an example,** in `apps/storefront`: a private app with the App Router, whose live pages, preview page and security headers a store can copy. It is also what the browser tests and the hosting check use.
+**The Next.js parts are an example,** in `apps/storefront`: a private app with the App Router, whose live pages, preview page and security headers a store can copy. It is also what the browser tests use. Amended 2026-12-25 (D6.4).
 
 ## Consequences
 

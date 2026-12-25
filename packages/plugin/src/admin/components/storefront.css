@@ -185,6 +185,26 @@ body:has(.sfs-editor) [data-sonner-toast] {
   pointer-events: auto;
 }
 
+/* The message that a page is live. */
+.sfs-live-message {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  padding: 12px 12px 12px 14px;
+}
+
+.sfs-live-message > :is(a, button) {
+  flex-shrink: 0;
+}
+
+.sfs-live-message-text {
+  flex: 1 1 200px;
+  width: 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .sfs-editor-header {
   display: flex;
   flex-shrink: 0;
@@ -966,6 +986,7 @@ textarea.sfs-input {
 
   .sfs-changes button,
   .sfs-problems button,
+  .sfs-live-message > :is(a, button),
   .sfs-notice[role="alert"] :is(a, button) {
     min-height: 44px;
   }

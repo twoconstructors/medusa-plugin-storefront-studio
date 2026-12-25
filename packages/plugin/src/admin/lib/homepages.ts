@@ -86,7 +86,7 @@ async function listHomepages(): Promise<Homepage[]> {
  * The sales channels that a live page is in, or `null` for all of them. The
  * draft can have others already; the newest version is the one that is live.
  */
-async function findLiveChannels(entryId: string): Promise<string[] | null> {
+export async function findLiveChannels(entryId: string): Promise<string[] | null> {
   const path = `${ENTRIES}/${entryId}/versions`
   const { versions } = await sdk.client.fetch<{
     versions: { number: number }[]

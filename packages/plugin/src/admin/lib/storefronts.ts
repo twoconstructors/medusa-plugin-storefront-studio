@@ -55,6 +55,55 @@ export const pageAddress = (
   { slug, isHomepage }: { slug: string; isHomepage: boolean }
 ): string => (isHomepage ? url : `${url}/${slug}`)
 
+/** Where visitors see an entry, or why nobody can be sent there. */
+export type LivePage =
+  | { address: string; reason?: undefined }
+  | {
+      address?: undefined
+      reason: "notLive" | "noStorefront" | "notShown" | "unknown"
+    }
+
+/**
+ * Where a live entry is: at its live address, on the first of the storefronts
+ * that shows its live channels. Its draft can have others of both already.
+ */
+export function livePageOf(
+  entry: { id: string; live: { slug: string } | null },
+  {
+    storefronts,
+    channelIds,
+    homepages,
+  }: {
+    /** In the order in which they are tried. `undefined` when not known. */
+    storefronts: Storefront[] | undefined
+    /** `null` for all, and `undefined` when not known. */
+    channelIds: string[] | null | undefined
+    homepages: Homepage[]
+  }
+): LivePage {
+  if (!entry.live) {
+    return { reason: "notLive" }
+  }
+  if (storefronts?.length === 0) {
+    return { reason: "noStorefront" }
+  }
+  if (!storefronts || channelIds === undefined) {
+    return { reason: "unknown" }
+  }
+  const storefront = storefronts.find((storefront) =>
+    showsChannels(storefront, channelIds)
+  )
+  if (!storefront) {
+    return { reason: "notShown" }
+  }
+  return {
+    address: pageAddress(storefront, {
+      slug: entry.live.slug,
+      isHomepage: isHomepageOf(storefront, entry.id, homepages),
+    }),
+  }
+}
+
 /** Its preview page, for as long as the token is valid. */
 export const previewAddress = (
   { url, preview_path }: Storefront,

@@ -24,6 +24,7 @@ import {
   type ListQuery,
 } from "../lib/use-list-query"
 import { asShown, usePageTitle } from "../lib/use-page-title"
+import { useStorefronts } from "../lib/use-storefronts"
 import { HomepageDialog } from "./homepage-dialog"
 import { HomepageMark } from "./homepage-mark"
 import { ListBar } from "./list-bar"
@@ -46,6 +47,8 @@ const EMPTY_HEIGHT = 240
 export const PageList = () => {
   const { t } = useTranslation()
   const channels = useSalesChannels()
+  // For the menus of the rows, which can then say at once where a page is.
+  useStorefronts()
   const filters = usePageFilters(channels)
   const orders = [
     { key: "title", label: t("storefrontStudio.pages.columns.title") },

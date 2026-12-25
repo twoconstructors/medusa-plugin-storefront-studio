@@ -525,7 +525,7 @@ The plugin is developed on its own, without any real store. The repository uses 
 
 ## Risks
 
-- **Preview in a frame** depends on each storefront’s security headers and hosting. It worked between two addresses on one machine; step 2 repeats that on real hosting before more is built on it.
+- **Preview in a frame** depends on each storefront’s security headers and hosting. It worked between two addresses on one machine. It has not been tested on real hosting; that is left for the end of the build, before the first release.
 - **Medusa updates** can affect admin extensions, so the test store should run against each new release.
 - **Form spam** may get past a trap field. A rate limit or captcha may be needed before a public launch.
 - Mostra moves fast: it published 14 npm releases in its first month, and translations and preview are already specified there.

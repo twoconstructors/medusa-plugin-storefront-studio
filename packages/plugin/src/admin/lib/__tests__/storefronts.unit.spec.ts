@@ -1,6 +1,7 @@
 /// <reference types="jest" />
 import {
   isHomepageOf,
+  livePageOf,
   pageAddress,
   previewAddress,
   showsChannels,
@@ -72,6 +73,59 @@ describe("isHomepageOf", () => {
 
   it("is none when there is no homepage", () => {
     expect(isHomepageOf(storefront(), "default", [])).toBe(false)
+  })
+})
+
+describe("livePageOf", () => {
+  const all = storefront()
+  const one = storefront({ url: "https://a.example", sales_channel_ids: ["a"] })
+  const page = { id: "sfentry_1", live: { slug: "about" } }
+  const known = { storefronts: [one, all], channelIds: null, homepages: [] }
+
+  it.each([
+    ["the first that shows it", known, "https://a.example/about"],
+    [
+      "the next one, when the first does not show its channels",
+      { ...known, channelIds: ["b"] },
+      "https://shop.example/lv/about",
+    ],
+    [
+      "the storefront's own address, for its homepage",
+      {
+        ...known,
+        homepages: [{ entry_id: page.id, sales_channel_id: "a" }],
+      },
+      "https://a.example",
+    ],
+  ])("is on %s", (_name, options, address) => {
+    expect(livePageOf(page, options)).toEqual({ address })
+  })
+
+  const offline = { ...page, live: null }
+  it.each([
+    ["notLive", "is not live", offline, known],
+    ["notLive", "is not live, whatever is known", offline, { ...known, storefronts: [] }],
+    ["noStorefront", "has no storefront", page, { ...known, storefronts: [] }],
+    [
+      "notShown",
+      "is in no storefront's channels",
+      page,
+      { ...known, storefronts: [one], channelIds: ["b"] },
+    ],
+    [
+      "unknown",
+      "has storefronts that are not loaded",
+      page,
+      { ...known, storefronts: undefined },
+    ],
+    [
+      "unknown",
+      "has channels that are not loaded",
+      page,
+      { ...known, channelIds: undefined },
+    ],
+  ])("is %s when it %s", (reason, _name, entry, options) => {
+    expect(livePageOf(entry, options)).toEqual({ reason })
   })
 })
 

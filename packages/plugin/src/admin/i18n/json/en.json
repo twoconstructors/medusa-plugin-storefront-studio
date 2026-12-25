@@ -21,6 +21,7 @@
       "actions": {
         "label": "Actions for {{title}}",
         "edit": "Edit",
+        "openLive": "Open live page",
         "duplicate": "Duplicate",
         "homepage": "Set as homepage",
         "unpublish": "Unpublish",
@@ -320,6 +321,15 @@
         "incomplete": "A value with an error is not saved and will be lost. Everything else is saved.",
         "stay": "Keep editing",
         "leave": "Leave without saving"
+      }
+    },
+    "livePage": {
+      "open": "Open page",
+      "reasons": {
+        "notLive": "This page isn’t published.",
+        "noStorefront": "No storefront is set up.",
+        "notShown": "No storefront shows this page.",
+        "unknown": "It isn’t known yet which storefront shows this page."
       }
     },
     "dialog": {

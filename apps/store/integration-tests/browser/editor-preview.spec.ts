@@ -16,15 +16,14 @@ import {
   toggle,
   watchChanges,
 } from "./editor"
-import { hero, longText, tokenFor } from "./preview"
+import {
+  hero,
+  longText,
+  setStorefronts,
+  tokenFor,
+  type Storefront,
+} from "./preview"
 import { expect, openAdmin, PHONE, test as base } from "./test"
-
-type Storefront = {
-  name: string
-  url: string
-  sales_channel_ids: string[] | null
-  preview_path: string
-}
 
 /** Another storefront, written by hand, which shows only its name. */
 type Outlet = {
@@ -90,12 +89,6 @@ const test = base.extend<{
     })
   },
 })
-
-/** Another option than the one that the test store has. */
-const setStorefronts = (page: Page, ...storefronts: Storefront[]) =>
-  page.route("**/admin/content/storefronts", (route) =>
-    route.fulfill({ json: { storefronts } })
-  )
 
 const outletSite = (
   { url }: Outlet,

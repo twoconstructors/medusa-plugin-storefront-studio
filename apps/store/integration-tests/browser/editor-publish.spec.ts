@@ -83,8 +83,8 @@ test("a page goes live with its last letter, and again after a change", async ({
   await expect(publish(page)).toBeFocused()
   // The message is outside the editor, and is read to a screen reader inside.
   await expect(editor(page).getByText("Contact is live")).toBeAttached()
-  await liveMessage(page, "Contact").getByRole("button").click()
-  await expect(liveMessage(page, "Contact")).toBeHidden()
+  // A click on it is not one outside the editor, which would close it.
+  await liveMessage(page, "Contact").getByText("Contact is live").click()
   await expect(editor(page)).toBeVisible()
   await expect(publish(page)).toBeFocused()
   // From now on, visitors know the address.

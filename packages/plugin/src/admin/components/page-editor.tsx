@@ -6,7 +6,6 @@ import {
   Skeleton,
   Tabs,
   Text,
-  toast,
 } from "@medusajs/ui"
 import {
   useEffect,
@@ -47,6 +46,7 @@ import { DefinitionFields } from "./definition-fields"
 import { EditorHeader, EditorState, PUBLISH_BUTTON_ID } from "./editor-header"
 import { EditorViews } from "./editor-views"
 import { focusField, FormField } from "./form-field"
+import { LiveMessage } from "./live-message"
 import { Notice } from "./notice"
 import { Preview } from "./preview"
 import { ProblemList } from "./problem-list"
@@ -271,17 +271,6 @@ const Editor = ({
     setTarget({ path })
   }
 
-  const isJustLive = state.progress === "live"
-  useEffect(() => {
-    if (isJustLive) {
-      toast.success(
-        t("storefrontStudio.editor.publish.done", { title: pageTitle }),
-        // Where it does not cover the header.
-        { position: "bottom-right" }
-      )
-    }
-  }, [isJustLive])
-
   const followsTitle = useRef(hasSuggestedSlug(content))
   const loadNewer = (newer: LoadedEntry) => {
     store.replace(newer.entry)
@@ -468,6 +457,13 @@ const Editor = ({
           </div>
         </Tabs>
       </EditorViews>
+      {entry && state.progress === "live" && (
+        <LiveMessage
+          title={pageTitle}
+          entry={entry}
+          storefront={storefronts.current}
+        />
+      )}
       {/* One question at a time: whoever leaves is asked about that first. */}
       {isShowingChanges && !guard.isLeaving && (
         <ChangesDialog

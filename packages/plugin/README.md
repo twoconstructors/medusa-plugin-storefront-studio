@@ -32,7 +32,7 @@ options: {
 
 ### Storefronts
 
-A storefront can show a draft before it is published, beside the form in [the editor](#the-editor). It gets the draft with [a short-lived token](#preview-a-draft), and needs [a preview page](#the-preview-page) for that. Name each storefront that has one. Without this option there is no preview, and everything else works:
+A storefront can show a draft before it is published, beside the form in [the editor](#the-editor). It gets the draft with [a short-lived token](#preview-a-draft), and needs [a preview page](#the-preview-page) for that. Name each storefront that has one. The option also says where [published pages](#the-storefront-section) can be opened: a homepage at the storefront's `url`, and any other page at `url`, a slash and its address. Without this option there is no preview and no link to a published page, and everything else works:
 
 ```ts
 options: {
@@ -70,6 +70,7 @@ Medusa's menu gets one item, **Storefront**. It opens the list of all pages at `
 
 - **Find pages** by searching their titles and addresses, by filtering on status, sales channel and dates, and by sorting. All of it is in the address, so you can bookmark a list.
 - **Create,** or a click on a title, opens [the editor](#the-editor).
+- **Open live page** opens a published page in a new tab, as visitors see it: at its live address, on the first of your [storefronts](#storefronts) that shows one of its live sales channels. A change that is not published yet makes no difference. When the page is not published, or no storefront shows it, the menu says so.
 - **Duplicate** makes a new draft with the same content and a free address.
 - **Set as homepage** chooses where a published page is the homepage: by default, or only in some sales channels. The dialog says what each of them shows now. The change is live at once. Untick a channel to give it the default homepage back. A page can be the default only when it is published in all sales channels, and the default can only be replaced.
 - **Unpublish** takes a page offline and keeps its draft and history.
@@ -90,7 +91,7 @@ The editor changes a page's draft, in the original language. Visitors see nothin
 - **Rich text** has two sizes of headings, bold, italic, bulleted and numbered lists, line breaks and links. Text that you paste keeps these and loses everything else, such as colours, images and unsafe links; a table becomes a line of text for each row. <kbd>Alt</kbd> with <kbd>F10</kbd> goes from the text to its buttons, and the arrow keys go from one to the next.
 - **Settings** has the address, the sales channels, and the title and description for search engines. The channels are left out in a store that has only one.
 - **A value that cannot be saved,** such as an address with a space or a link to `example.com` without `https://`, is marked at its field, and at its block while that is closed. The rest is saved without it.
-- **Publish** saves what is open and makes it live. The fields cannot be changed until it is done, and a message then says that the page is live. When the button cannot be used, point at it, tap it or go to it with the keyboard to read why: nothing has changed since the last publish, or a change is not saved.
+- **Publish** saves what is open and makes it live. The fields cannot be changed until it is done, and a message then says that the page is live. **Open page** in it opens the page in a new tab, on the storefront that the preview is on. The keyboard cannot reach that message while the editor is open; use **Open live page** in the list's menu instead. When the **Publish** button cannot be used, point at it, tap it or go to it with the keyboard to read why: nothing has changed since the last publish, or a change is not saved.
 - **When something is missing or wrong,** nothing is published, and a list above the form has all of it at once. Click an entry to go to its field. A closed block says how many it has, and names a field that is still empty in place of its text. An entry disappears when you change its field. What the editor does not show, such as an address in another language or a text that was changed in Medusa, cannot be clicked and says where to solve it.
 - **An address that another published page has** is marked while you edit, as soon as it is saved, with the name of that page and the sales channels that both are in. The page can be published only with another one.
 - **When someone else saved the page** in the meantime, nothing is published, and nothing of theirs is overwritten. The editor says who it was and lists your changes that are not saved. Copy the texts that you want to keep, one by one or all at once, and load the other version to go on from there. A rich text is copied without its formatting.

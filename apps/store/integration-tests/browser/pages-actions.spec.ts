@@ -70,6 +70,7 @@ test("a duplicate appears in the list", async ({ page, post }) => {
   await actions(page, "About").click()
   await expect(page.getByRole("menuitem")).toHaveText([
     "Edit",
+    /^Open live page/,
     "Duplicate",
     /^Set as homepage/,
     /^Unpublish/,
@@ -485,7 +486,11 @@ test("the focus returns to the row after each dialog", async ({
     await expect(about).toBeFocused()
     await press("Enter")
     await expect(item(page, "Edit")).toBeFocused()
+    // Where a live page is, is only known a moment later.
+    const isLive = await item(page, "Unpublish").isEnabled()
+    await expect(item(page, "Open live page")).toBeEnabled({ enabled: isLive })
     for (const name of [
+      "Open live page",
       "Duplicate",
       "Set as homepage",
       "Unpublish",
