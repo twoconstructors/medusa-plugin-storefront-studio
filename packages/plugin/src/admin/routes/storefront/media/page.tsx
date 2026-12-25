@@ -1,3 +1,4 @@
+import { Outlet } from "react-router-dom"
 import { MediaLibrary } from "../../../components/media-library"
 import { StorefrontLayout } from "../../../components/storefront-layout"
 import { Translated } from "../../../components/translated"
@@ -5,6 +6,8 @@ import { Translated } from "../../../components/translated"
 const MediaPage = () => (
   <StorefrontLayout>
     <MediaLibrary />
+    {/* An image, over the list. */}
+    <Outlet />
   </StorefrontLayout>
 )
 

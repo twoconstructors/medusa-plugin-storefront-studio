@@ -1,13 +1,21 @@
 import {
   keepPreviousData,
+  useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { useEffect, useLayoutEffect, useSyncExternalStore } from "react"
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from "react"
 import type { ImageType } from "../../images/formats"
 import { QUERY_KEY } from "./entries"
+import { hasChanges, type ImageChanges, type ImageTexts } from "./image-form"
 import { postFile, sdk } from "./sdk"
 import { toUploadFailure, UploadQueue, type SendFile } from "./upload-queue"
+import { isMissing, isRefusal } from "./use-error-text"
 
 /** The parts of a listed image that the screens use. */
 export type ListedImage = {
@@ -35,14 +43,126 @@ export const useImages = (query: { offset: number; limit: number }) =>
     staleTime: 0,
   })
 
-/** How long the other requests of an upload may take, in milliseconds. */
+/** An entry that names an image, with the title of its draft. */
+export type ImageEntry = { id: string; type: string; title: string }
+
+/** An image that is read alone. */
+export type OpenedImage = ListedImage &
+  ImageTexts & {
+    /** In bytes. */
+    size: number
+    /** In pixels. `null`, both of them, for an SVG that does not state them. */
+    width: number | null
+    height: number | null
+    created_at: string
+    /** `null` when no user uploaded it, or one who no longer exists. */
+    created_by: { id: string; name: string } | null
+    /** An image that has some of these cannot be deleted. */
+    used_in: ImageEntry[]
+    /** Those of which only earlier versions name it, and how many of them. */
+    earlier_versions: (ImageEntry & { count: number })[]
+  }
+
+/** How long a request may take that is not an upload, in milliseconds. */
 const REQUEST_TIMEOUT = 60_000
 
+const pathOf = (id: string) => `${IMAGES}/${encodeURIComponent(id)}`
+
+const readImage = async (id: string): Promise<OpenedImage> => {
+  const { image } = await sdk.client.fetch<{ image: OpenedImage }>(pathOf(id), {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+  })
+  return image
+}
+
+const imageKey = (id: string) => [QUERY_KEY, "image", id]
+
+export const useOpenedImage = (id: string) =>
+  useQuery({
+    queryKey: imageKey(id),
+    queryFn: () => readImage(id),
+    // Never what it was the last time. Whoever types could overwrite the rest.
+    staleTime: 0,
+    gcTime: 0,
+    retry: (count, error) => !isRefusal(error) && count < 1,
+    // Without a connection, an error now and not a wait until there is one.
+    networkMode: "always",
+  })
+
+/**
+ * Saves what was changed of an image, which is live at once. When the answer is
+ * lost, the server may have it all the same, so that is looked up before anyone
+ * is told that it failed, or sends it again.
+ */
+export function useSaveImage(id: string) {
+  const client = useQueryClient()
+  const isUnknown = useRef(false)
+  const isStored = async (changes: ImageChanges) => {
+    const image = await readImage(id)
+    isUnknown.current = false
+    return hasChanges(image, changes)
+  }
+
+  return useMutation({
+    mutationFn: async (changes: ImageChanges) => {
+      if (isUnknown.current && (await isStored(changes))) {
+        return
+      }
+      try {
+        await sdk.client.fetch(pathOf(id), {
+          method: "POST",
+          body: changes,
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+        })
+      } catch (error) {
+        if (isRefusal(error)) {
+          throw error
+        }
+        isUnknown.current = true
+        if (!(await isStored(changes).catch(() => false))) {
+          throw error
+        }
+      }
+    },
+    // Also after an error, such as of one that is deleted.
+    onSettled: () =>
+      void client.invalidateQueries({ queryKey: [QUERY_KEY, "images"] }),
+    networkMode: "always",
+  })
+}
+
 const deleteImage = ({ id }: Pick<ListedImage, "id">) =>
-  sdk.client.fetch(`${IMAGES}/${encodeURIComponent(id)}`, {
+  sdk.client.fetch(pathOf(id), {
     method: "DELETE",
     signal: AbortSignal.timeout(REQUEST_TIMEOUT),
   })
+
+/**
+ * Deletes an image for good, unless someone has started to use it. One that is
+ * gone already, or whose answer was lost, counts as deleted too.
+ */
+export async function deleteUnusedImage(
+  id: string
+): Promise<"deleted" | "in_use"> {
+  try {
+    await deleteImage({ id })
+    return "deleted"
+  } catch (error) {
+    if (isRefusal(error) && error.code === "image_in_use") {
+      return "in_use"
+    }
+    if (isMissing(error)) {
+      return "deleted"
+    }
+    if (!isRefusal(error) && (await isGone(id))) {
+      return "deleted"
+    }
+    throw error
+  }
+}
+
+const isGone = (id: string): Promise<boolean> =>
+  readImage(id).then(() => false, isMissing)
 
 const readUser = async (): Promise<string> => {
   const { user } = await sdk.client.fetch<{ user: { id: string } }>(
@@ -54,6 +174,14 @@ const readUser = async (): Promise<string> => {
   )
   return user.id
 }
+
+/** Who is signed in, to say "you" instead of a name. */
+export const useUserId = () =>
+  useQuery({
+    queryKey: [QUERY_KEY, "user-id"],
+    queryFn: readUser,
+    networkMode: "always",
+  })
 
 const sendImage: SendFile<ListedImage> = async (file, options) => {
   const wasOffline = !navigator.onLine

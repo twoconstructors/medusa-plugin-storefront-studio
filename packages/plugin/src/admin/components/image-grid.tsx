@@ -1,19 +1,34 @@
 import { Skeleton } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
+import { Link, useLocation } from "react-router-dom"
 import type { ListedImage } from "../lib/images"
+import { MEDIA_PATH } from "../lib/sections"
 import { asShown } from "../lib/use-page-title"
 
-/** Images of the library, each with its name and how much it is used. */
+/** To find an image again after its drawer, also when the list was loaded again. */
+export const imageLinkId = (imageId: string) => `sfs-image-${imageId}`
+
+/**
+ * Images of the library, each with its name and how much it is used. It opens
+ * over the list, whose search and filters go along for the way back.
+ */
 export const ImageGrid = ({ images }: { images: ListedImage[] }) => {
   const { t } = useTranslation()
+  const { search } = useLocation()
   return (
     <ul
       aria-label={t("storefrontStudio.media.images")}
       className="sfs-image-grid border-t"
     >
       {images.map((image) => (
-        <li key={image.id} className="sfs-image">
-          <ImageTile image={image} />
+        <li key={image.id}>
+          <Link
+            id={imageLinkId(image.id)}
+            to={{ pathname: `${MEDIA_PATH}/${image.id}`, search }}
+            className="sfs-image outline-hidden"
+          >
+            <ImageTile image={image} />
+          </Link>
         </li>
       ))}
     </ul>

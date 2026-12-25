@@ -1,12 +1,4 @@
-import { ExclamationCircle } from "@medusajs/icons"
-import {
-  Button,
-  FocusModal,
-  Input,
-  Skeleton,
-  Tabs,
-  Text,
-} from "@medusajs/ui"
+import { Button, FocusModal, Input, Skeleton, Tabs } from "@medusajs/ui"
 import {
   useEffect,
   useId,
@@ -46,7 +38,6 @@ import { nextMissing, type Place } from "../lib/places"
 import { errorsByPath, problemsOf } from "../lib/problems"
 import { PAGES_PATH } from "../lib/sections"
 import { withShortNames } from "../lib/short-names"
-import { isRefusal, useErrorText } from "../lib/use-error-text"
 import { useFailureText } from "../lib/use-failure-text"
 import { useLeaveGuard } from "../lib/use-leave-guard"
 import { asShown } from "../lib/use-page-title"
@@ -65,6 +56,7 @@ import { focusField, FormField } from "./form-field"
 import { LanguageSelect, LoadLanguages } from "./language-select"
 import { LanguageSwitches } from "./language-switches"
 import { LiveMessage } from "./live-message"
+import { LoadFailure } from "./load-failure"
 import { Notice } from "./notice"
 import { Preview } from "./preview"
 import { ProblemList } from "./problem-list"
@@ -147,6 +139,7 @@ export const PageEditor = ({
             </EditorHeader>
             {opened.isError ? (
               <LoadFailure
+                texts="storefrontStudio.editor"
                 error={opened.error}
                 isFetching={opened.isFetching}
                 onRetry={() => opened.refetch()}
@@ -904,79 +897,6 @@ const LeavePrompt = ({
     />
   )
 }
-
-const LoadFailure = ({
-  error,
-  isFetching,
-  onRetry,
-  onClose,
-}: {
-  error: unknown
-  isFetching: boolean
-  onRetry: () => void
-  onClose: () => void
-}) => {
-  const { t } = useTranslation()
-  const errorText = useErrorText()
-  const isMissing = isRefusal(error) && error.status === 404
-
-  return (
-    <Message
-      title={t(
-        isMissing
-          ? "storefrontStudio.editor.missing.title"
-          : "storefrontStudio.editor.error"
-      )}
-      text={
-        isMissing
-          ? t("storefrontStudio.editor.missing.text")
-          : errorText(error)
-      }
-    >
-      {isMissing ? (
-        <Button size="small" variant="secondary" onClick={onClose}>
-          {t("storefrontStudio.editor.missing.back")}
-        </Button>
-      ) : (
-        <Button
-          size="small"
-          variant="secondary"
-          isLoading={isFetching}
-          onClick={onRetry}
-        >
-          {t("storefrontStudio.list.tryAgain")}
-        </Button>
-      )}
-    </Message>
-  )
-}
-
-const Message = ({
-  title,
-  text,
-  children,
-}: {
-  title: string
-  text: string
-  children: ReactNode
-}) => (
-  <div
-    role="alert"
-    className="flex flex-1 flex-col items-center justify-center gap-y-4 px-6"
-    style={{ textAlign: "center" }}
-  >
-    <div className="flex flex-col items-center gap-y-1">
-      <ExclamationCircle className="text-ui-fg-subtle" />
-      <Text size="small" leading="compact" weight="plus">
-        {title}
-      </Text>
-      <Text size="small" className="text-ui-fg-muted">
-        {text}
-      </Text>
-    </div>
-    {children}
-  </div>
-)
 
 const Loading = () => {
   const { t } = useTranslation()

@@ -7,6 +7,10 @@ export const isRefusal = (error: unknown): error is FetchError =>
   error.status !== undefined &&
   error.status < 500
 
+/** Whether what was asked for does not exist, or not any more. */
+export const isMissing = (error: unknown): boolean =>
+  isRefusal(error) && error.status === 404
+
 /**
  * What to tell about a failed request: our own text for the error's code, or
  * else the server's message. When there was no answer, or the server broke, it

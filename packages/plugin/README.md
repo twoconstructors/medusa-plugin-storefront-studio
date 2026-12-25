@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) uploads images and lists them; describing them, deleting them and putting them on a page work through the APIs only so far.
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) uploads images, describes them in every language and deletes them; putting them on a page works through the APIs only so far.
 
 ## Set up
 
@@ -122,6 +122,16 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 - **You can go on working:** uploads continue when you close the drawer or open another screen of the admin, and Media says how many are left. When you close the browser tab, the browser asks first.
 - **When you sign out,** files that still wait are not sent. You find them in the drawer after you sign in again in the same tab. When someone else signs in there, your uploads end, and that person sees nothing of them.
 - **When one failed,** the drawer says why, and has **Send again** where that can help. When the server's answer was lost, or was an error of the server, the image may be in the library already, so look for it before you send it again.
+
+Click an image to open it. It has an address of its own, such as `/app/storefront/media/sfimage_01…`.
+
+- **The file name** is what the library calls the image. Visitors do not see it.
+- **The alt text** is read out to people who cannot see the image. It is the same everywhere the image is used. There is no draft: visitors get it as soon as you click **Save**.
+- **In a store with several languages,** choose one above the image to translate the alt text. The original is above the field. An empty translation shows the original. The rest of the drawer is only in the original.
+- **Used in** lists the pages that use the image, in a draft or live, in any language. Click one to open it.
+- **What you did not save** is lost when you close the drawer, choose another language or go to another page, so you are asked first.
+- **Delete** removes the image and its file for good. It cannot be used while a page uses the image. When only earlier versions of pages do, you are told which ones, because the image would be missing if you restored one.
+- **When someone was faster:** if a page has started to use the image, it is not deleted, and the drawer shows the page. If someone has deleted the image while it was open, the drawer says so, and you can still copy your texts. When two people change the same text, the last one wins.
 
 ## Read content in a storefront
 

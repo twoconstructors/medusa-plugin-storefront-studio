@@ -8,22 +8,29 @@ import { useOriginalText } from "../lib/use-original-text"
 const ORIGINAL = "original"
 
 /**
- * Chooses what the form and the preview show: the original, or one of the store's
- * other languages, each with how far it is. Without any, there is no choice.
+ * Chooses what a form shows, and in the page editor also the preview: the
+ * original, or one of the store's other languages, each with how far it is.
+ * Without any, there is no choice.
  */
 export const LanguageSelect = ({
   languages: { languages, original },
-  status,
-  refusedIn,
+  status = [],
+  refusedIn = new Set(),
   current,
+  className = "sfs-editor-language",
+  align = "end",
   onChoose,
 }: {
   languages: Languages
-  status: LanguageStatus[]
+  /** Without any, the list has only the names. */
+  status?: LanguageStatus[]
   /** Where a value is not saved. `undefined` stands for the original. */
-  refusedIn: ReadonlySet<string | undefined>
+  refusedIn?: ReadonlySet<string | undefined>
   /** The code of a language. Missing for the original. */
   current: string | undefined
+  className?: string
+  /** The side on which the list starts. */
+  align?: "start" | "end"
   onChoose: (code: string | undefined) => void
 }) => {
   const { t } = useTranslation()
@@ -36,7 +43,7 @@ export const LanguageSelect = ({
     languages.find(({ code }) => code === current)?.name ?? originalLabel
 
   return (
-    <div className="sfs-editor-language" data-translating={current !== undefined}>
+    <div className={className} data-translating={current !== undefined}>
       <Select
         value={current ?? ORIGINAL}
         onValueChange={(code) =>
@@ -51,7 +58,7 @@ export const LanguageSelect = ({
           </span>
         </Select.Trigger>
         <Select.Content
-          align="end"
+          align={align}
           className="sfs-language-menu"
           style={{ maxHeight: "var(--radix-select-content-available-height)" }}
         >

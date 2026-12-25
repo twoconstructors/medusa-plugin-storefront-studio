@@ -3,7 +3,7 @@ export const PAGES_PATH = "/storefront/pages"
 /** Stands where the id would be in the address of a page that is not stored. */
 export const NEW_PAGE = "create"
 
-const MEDIA_PATH = "/storefront/media"
+export const MEDIA_PATH = "/storefront/media"
 
 /** The plugin's own menu. A section is added here when its screen exists. */
 export const sectionGroups = [

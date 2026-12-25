@@ -27,7 +27,7 @@ import {
 import { UploadDrawer } from "./upload-drawer"
 
 /** Of the button above the grid, or of the one in the middle without images. */
-const UPLOAD_BUTTON_ID = "sfs-upload-images"
+export const UPLOAD_BUTTON_ID = "sfs-upload-images"
 
 export const MediaLibrary = () => {
   const { t } = useTranslation()

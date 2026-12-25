@@ -56,6 +56,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Errors in Medusa's JS SDK** have only the `message`, `code` and `type` of the answer. Our `errors` and `saved_by` are dropped; `postWithDetails` keeps them.
 - **`Prompt.Action`** also calls `onOpenChange`, after its own `onClick`. Use a `Button` where closing the prompt means the opposite.
 - **Drawers and focus:** a `Drawer` or `FocusModal` opened from code, without its own `Trigger`, drops the keyboard focus on closing. Remember `document.activeElement` when it opens and focus it in `onCloseAutoFocus`, after `preventDefault()`.
+- **A `Drawer` that is hidden** with `visibility` while a dialog has its place comes back too late for the focus: Medusa's `duration-200` also delays that, as it applies to every property that has no transition of its own. `transition: none` on the drawer helps, and it still slides in.
 - **`DropdownMenu.Trigger`** opens its menu on the arrow down key, also with Alt. A shortcut with that key has to catch it in the capture phase. The key events of an open menu also reach the React parents of its trigger, although the menu is elsewhere in the document.
 - **Typing a name to confirm:** `usePrompt` has this built in, as `verificationText`. It closes before the request is sent, so it cannot show why one was refused. Our `ConfirmDialog` is built from `Prompt` and stays open.
 - **`ActionMenu`** shows why an action is disabled in a tooltip, which needs a mouse. Our `PageActions` has the reason below the label.
