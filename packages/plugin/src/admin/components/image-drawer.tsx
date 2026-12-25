@@ -8,7 +8,7 @@ import {
   Skeleton,
   toast,
 } from "@medusajs/ui"
-import { useEffect, useId, useRef, useState, type ReactNode } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import type { ContentError } from "../../definitions"
@@ -26,7 +26,8 @@ import { MEDIA_PATH, PAGES_PATH } from "../lib/sections"
 import { withShortNames } from "../lib/short-names"
 import { useDiscardGuard } from "../lib/use-discard-guard"
 import { toLocale } from "../lib/use-edited-at"
-import { isMissing, isRefusal, useErrorText } from "../lib/use-error-text"
+import { isMissing, isRefusal } from "../lib/use-error-text"
+import { useImageFailureText } from "../lib/use-image-failure-text"
 import { useOriginalText } from "../lib/use-original-text"
 import { asShown, usePageTitle } from "../lib/use-page-title"
 import { AskPrompt } from "./ask-prompt"
@@ -36,7 +37,7 @@ import { imageLinkId } from "./image-grid"
 import { LanguageSelect, LoadLanguages } from "./language-select"
 import { LoadFailure } from "./load-failure"
 import { UPLOAD_BUTTON_ID } from "./media-library"
-import { Notice } from "./notice"
+import { FocusedNotice } from "./notice"
 
 /**
  * An image of the library, over the list that it was opened from: what it is
@@ -151,7 +152,7 @@ const OpenedImageForm = ({
   onClose: () => void
 }) => {
   const { t } = useTranslation()
-  const errorText = useErrorText()
+  const failureText = useImageFailureText()
   const languages = languagesQuery.data && withShortNames(languagesQuery.data)
   const originalText = useOriginalText(languages?.original?.name)
   const save = useSaveImage(image)
@@ -247,16 +248,7 @@ const OpenedImageForm = ({
   if (isGone) {
     notice = t("storefrontStudio.media.image.deleted")
   } else if (save.error && !nameError) {
-    const reason =
-      isRefusal(save.error) && save.error.status === 401
-        ? t("storefrontStudio.editor.failure.signed_out")
-        : errorText(save.error)
-    const failed = t(
-      save.isUnknown
-        ? "storefrontStudio.media.image.maybeSaved"
-        : "storefrontStudio.editor.failed.save"
-    )
-    notice = `${failed} ${reason}`
+    notice = failureText(save)
   } else if (wasInUse && !language) {
     notice = t("storefrontStudio.media.image.startedUse")
   }
@@ -447,22 +439,6 @@ const OpenedImageForm = ({
         />
       )}
     </>
-  )
-}
-
-/** It takes the focus, because it can be above what is in sight. */
-const FocusedNotice = ({ children }: { children: ReactNode }) => {
-  const notice = useRef<HTMLDivElement>(null)
-  useEffect(() => notice.current?.focus(), [])
-  return (
-    <Notice
-      ref={notice}
-      role="alert"
-      tabIndex={-1}
-      className="sfs-image-notice outline-hidden"
-    >
-      {children}
-    </Notice>
   )
 }
 

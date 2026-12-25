@@ -93,10 +93,10 @@ describe("problemsOf", () => {
     expect(paths(errors)).toEqual([
       "title",
       blockFieldPath(first.key, "heading"),
+      blockFieldPath(first.key, "image"),
       blockFieldPath(second.key, "heading"),
       "sales_channel_ids",
       "fields.seo_title",
-      undefined,
       undefined,
     ])
     expect(

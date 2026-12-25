@@ -88,7 +88,8 @@ export const FormField = ({
   })
   const labelElement = (
     <Label
-      htmlFor={id}
+      // The browser would click on a button, and so open the library.
+      htmlFor={kind === "image" ? undefined : id}
       size="small"
       weight="plus"
       className={isLabelHidden ? "sr-only" : undefined}

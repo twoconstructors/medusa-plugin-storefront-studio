@@ -90,6 +90,8 @@ describe("changesOf", () => {
       expect.objectContaining({ kind: "field", block: changed, text: "Cc" }),
       { kind: "added", block: added },
       expect.objectContaining({ kind: "field", block: added, text: "New" }),
+      // By its id. The list shows its name.
+      expect.objectContaining({ kind: "field", block: added, text: "image_1" }),
       { kind: "removed", block: b },
       { kind: "order" },
     ])

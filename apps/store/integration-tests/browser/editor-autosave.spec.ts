@@ -264,7 +264,9 @@ test("every setting is there after a reload", async ({ page, post, get }) => {
   })
 
   await expect(place("All sales channels")).toBeChecked()
-  await expect(editor(page)).not.toContainText("Sharing image")
+  await expect(
+    editor(page).getByRole("button", { name: "Add image: Sharing image" })
+  ).toBeVisible()
   await field(page, "Address").fill("about-us")
   await place("Only some").click()
   await channel("Shop").click()

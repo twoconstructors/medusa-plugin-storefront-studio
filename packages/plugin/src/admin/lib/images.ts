@@ -1,6 +1,8 @@
 import {
   keepPreviousData,
+  queryOptions,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
@@ -10,6 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
+import { useTranslation } from "react-i18next"
 import type { ImageType } from "../../images/formats"
 import { QUERY_KEY } from "./entries"
 import {
@@ -21,6 +24,7 @@ import {
 import { postFile, sdk } from "./sdk"
 import { toUploadFailure, UploadQueue, type SendFile } from "./upload-queue"
 import { isMissing, isRefusal } from "./use-error-text"
+import { asShown } from "./use-page-title"
 
 /** The parts of a listed image that the screens use. */
 export type ListedImage = {
@@ -82,8 +86,8 @@ const readImage = async (id: string): Promise<OpenedImage> => {
 
 const imageKey = (id: string) => [QUERY_KEY, "image", id]
 
-export const useOpenedImage = (id: string) =>
-  useQuery({
+const imageQuery = (id: string) =>
+  queryOptions({
     queryKey: imageKey(id),
     queryFn: () => readImage(id),
     // Never what it was the last time. Whoever types could overwrite the rest.
@@ -94,20 +98,63 @@ export const useOpenedImage = (id: string) =>
     networkMode: "always",
   })
 
+export const useOpenedImage = (id: string) => useQuery(imageQuery(id))
+
+/** How long an image that a form names is not read again, in milliseconds. */
+const NAMED_FOR = 60_000
+
+/** An image that a field of a form has, or none for `""`. */
+export const useNamedImage = (id: string) =>
+  useQuery({ ...imageQuery(id), staleTime: NAMED_FOR, enabled: id !== "" })
+
+/** What to call images away from their fields, by their ids. */
+export function useImageNames(ids: string[]) {
+  const { t } = useTranslation()
+  const known = [...new Set(ids)].filter((id) => id !== "")
+  const images = useQueries({
+    queries: known.map((id) => ({ ...imageQuery(id), staleTime: NAMED_FOR })),
+  })
+  const find = (id: string) => images[known.indexOf(id)]
+  const isGone = (id: string) => isMissing(find(id)?.error)
+  /** `undefined` while it is not known, or when the image does not exist. */
+  const nameOf = (id: string) => {
+    const name = isGone(id) ? undefined : find(id)?.data?.name
+    return name === undefined ? undefined : asShown(name)
+  }
+  return {
+    isGone,
+    isLoading: (id: string) => find(id)?.isPending ?? false,
+    /** `undefined` when there is no picture to show. */
+    urlOf: (id: string) => (isGone(id) ? undefined : find(id)?.data?.url),
+    nameOf,
+    /** The same for a place that always needs a text. */
+    textOf: (id: string): string =>
+      nameOf(id) ??
+      (isGone(id)
+        ? t("storefrontStudio.editor.image.missing")
+        : find(id)?.isError
+          ? t("storefrontStudio.editor.image.failed")
+          : // It is there in a moment.
+            "…"),
+  }
+}
+
 /**
  * Saves what was changed of an image, which is live at once. When the answer is
  * lost, the server may have it all the same, so that is looked up before anyone
  * is told that it failed, or sends it again. `isUnknown` when the lookup failed
  * too. `image` can then be out of date, so the next save looks again first.
  */
-export function useSaveImage(image: OpenedImage) {
+export function useSaveImage(image: Pick<ListedImage, "id"> & ImageTexts) {
   const { id } = image
   const client = useQueryClient()
-  const [isUnknown, setUnknown] = useState(false)
+  /** The id, because a form can go on to another image. */
+  const [unknown, setUnknown] = useState<string>()
+  const isUnknown = unknown === id
   const lookUp = async () => {
     const stored = await readImage(id)
     client.setQueryData(imageKey(id), stored)
-    setUnknown(false)
+    setUnknown(undefined)
     return stored
   }
 
@@ -137,7 +184,7 @@ export function useSaveImage(image: OpenedImage) {
         if (isRefusal(error) || wasOffline) {
           throw error
         }
-        setUnknown(true)
+        setUnknown(id)
         if (!hasChanges(await lookUp(), changes)) {
           throw error
         }
@@ -228,9 +275,6 @@ const sendImage: SendFile<ListedImage> = async (file, options) => {
 
 export type ImageUploads = UploadQueue<ListedImage>
 
-export const createImageUploads = (): ImageUploads =>
-  new UploadQueue({ send: sendImage, remove: deleteImage, readUser })
-
 /**
  * What the signed-in user has in the queue. Loads the lists of images again when
  * one is stored.
@@ -264,11 +308,15 @@ export function useImageUploads(queue: ImageUploads) {
 }
 
 /**
- * Those of the Media page. They go on while another screen of the admin is open,
- * and the page shows them again. Only closing the tab ends them, or another user
- * who signs in.
+ * Those of the Media page and of the editor. They go on while another screen of
+ * the admin is open, and the Media page shows them again. Only closing the tab
+ * ends them, or another user who signs in.
  */
-export const mediaUploads = createImageUploads()
+export const mediaUploads: ImageUploads = new UploadQueue({
+  send: sendImage,
+  remove: deleteImage,
+  readUser,
+})
 
 window.addEventListener("beforeunload", (event) => {
   if (mediaUploads.isBusy()) {

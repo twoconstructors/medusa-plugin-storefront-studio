@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) uploads images, describes them in every language and deletes them; putting them on a page works through the APIs only so far.
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language.
 
 ## Set up
 
@@ -15,6 +15,10 @@ plugins: [
 ```
 
 It needs Medusa 2.25.1 or later. Its admin screens share packages with Medusa's admin, so that both use the same copy: `@medusajs/dashboard`, `@medusajs/icons`, `@medusajs/js-sdk`, `@medusajs/ui`, `@tanstack/react-query`, `react`, `react-dom`, `react-i18next` and `react-router-dom`. When your package manager reports one of them as a missing peer dependency, add it to your store in the version that your `@medusajs/dashboard` has.
+
+### File storage
+
+The [images](#images) that you upload are in Medusa's own file storage. Its default one is a folder on the server that a new production build empties, so a live store needs [another file provider](https://docs.medusajs.com/resources/infrastructure-modules/file), such as S3. Set it up before you upload the first image: the plugin does not move files, and the address of an image stays as it was stored.
 
 ### Languages
 
@@ -62,7 +66,7 @@ The editor opens the page at `url` and `preview_path` in a frame, with `type`, `
 
 - **fetch [the draft](#preview-a-draft) on its server,** with the `id` and the `token`, and render it like a published page. When the token is refused, it still has to connect to the editor, which can then send a new one;
 - **send three headers:** `Content-Security-Policy: frame-ancestors https://admin.example.com`, with the address of your Medusa admin, so that the admin can show the page in a frame and nobody else can; `Referrer-Policy: no-referrer`, because the page's address has the token; and `X-Robots-Tag: noindex`. It must not be cached either;
-- **talk to the editor** with `postMessage`. Every message is `{ source: "storefront-studio", type }`. The page sends `ready` to `window.parent`, at the admin's exact address, each time it is loaded. The editor sends `refresh` after a save, and `token`, with a new `token`, before the old one expires. The page then fetches the draft again, without a reload. A page that reloads instead says `ready` again each time, and the editor stops answering that after three times in a minute. The page has to check that a message comes from the admin's address and from `window.parent`.
+- **talk to the editor** with `postMessage`. Every message is `{ source: "storefront-studio", type }`. The page sends `ready` to `window.parent`, at the admin's exact address, each time it is loaded. The editor sends `refresh` after a save of the draft or of an image's alt text, and `token`, with a new `token`, before the old one expires. The page then fetches the draft again, without a reload. A page that reloads instead says `ready` again each time, and the editor stops answering that after three times in a minute. The page has to check that a message comes from the admin's address and from `window.parent`.
 
 ## The Storefront section
 
@@ -88,14 +92,17 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 
 - **It saves by itself,** about half a second after you stop typing, and says so at the top. A new page is stored at the first change. When you close the editor, it saves first, and asks only if that fails. When you close the browser tab, the browser asks while something is not saved.
 - **The language** is chosen at the top, in a store that has more than one. The list says for each how many texts are missing or out of date, that it is translated, or that it is off for the page. Blocks are the same in every language, so they are added, moved, duplicated and removed in the original. A country is part of a language's name only where your store has the same language twice.
-- **In a language,** each text has its original above it and says whether it is translated, missing or out of date. What is missing shows in the original on your storefront. **Next missing** leads to the next text without a translation, also in a closed block and under **Settings**. Emptying a translation removes it. A link is the same as in the original until you choose **Change**.
+- **In a language,** each text has its original above it and says whether it is translated, missing or out of date. What is missing shows in the original on your storefront. **Next missing** leads to the next text without a translation, also in a closed block and under **Settings**. Emptying a translation removes it. A link and an image are the same as in the original until you choose **Change**, and count as neither missing nor out of date.
 - **When you change an original,** its translations are out of date, but stay live with the next publish. The language shows the new wording and the old one. Change the translation, or click **Still correct** to keep it.
-- **A text that was changed in Medusa,** under Settings → Translations, is live already but not in the draft. The editor counts these texts above the form, and **Next change** leads from one to the next. In place of its field, each shows the text **In this draft** and the one that is **Live now**. **Keep the draft** puts the draft's text in the place of Medusa's with the next publish, and **Use the live text** takes Medusa's into the draft, as a translation of the original as it is now. A text that is not valid, such as broken rich text or an unsafe link, cannot be taken. The page can be published when all of them are settled, also those in a language that your store does not have any more: the original shows these above its form.
+- **A text that was changed in Medusa,** under Settings → Translations, is live already but not in the draft. The editor counts these texts above the form, and **Next change** leads from one to the next. In place of its field, each shows the text **In this draft** and the one that is **Live now**. **Keep the draft** puts the draft's text in the place of Medusa's with the next publish, and **Use the live text** takes Medusa's into the draft, as a translation of the original as it is now. An image is shown with its picture and its name. What is not valid, such as broken rich text, an unsafe link or an image that does not exist, cannot be taken. The page can be published when all of them are settled, also those in a language that your store does not have any more: the original shows these above its form.
 - **The address** is below the title and follows it until you change it yourself or the page is published. From the first publish on, it is under **Settings**, also when the page is unpublished later.
 - **Blocks** are listed below the title, each closed with its first text below its name, or with what it needs when it has none. Click it to edit its fields. **Add block** opens a drawer with a small drawing of each block and a search, and puts the new one at the end.
 - **A block's menu** duplicates it with its translations, moves it up or down, or removes it. Removing one asks first when it has any content. With the keyboard on the button that opens a block or on its menu button, <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> moves it too.
 - **Rich text** has two sizes of headings, bold, italic, bulleted and numbered lists, line breaks and links. Text that you paste keeps these and loses everything else, such as colours, images and unsafe links; a table becomes a line of text for each row. <kbd>Alt</kbd> with <kbd>F10</kbd> goes from the text to its buttons, and the arrow keys go from one to the next.
-- **Settings** has the address of a page that was ever published, the sales channels, and the title and description for search engines. The channels are left out in a store that has only one. In a store with several languages, it also has the address in each of them and a switch for each. All of it is the same whichever language you chose at the top, except the texts for search engines, which are in that language.
+- **An image** shows its picture, its name and its alt text. **Add image** or **Replace** opens the library of [Media](#media) beside the form, with the same search, filters and sorting. Choose an image and click **Use image**. **Upload** adds new ones there, or drop them on the library; the first of them is then chosen. The bin takes the image off the page and keeps it in the library.
+- **The alt text** of the chosen image can be changed there too. It is saved with the image when you click **Use image**, so it is live at once wherever the image is used. In another language, the field still has the original's alt text; translate it in Media.
+- **An image that was deleted** shows as "Missing image", for example after an earlier version was restored. The page cannot be published until you choose another one or remove it.
+- **Settings** has the address of a page that was ever published, the sales channels, and the title, the description and the image for search engines and shared links. The channels are left out in a store that has only one. In a store with several languages, it also has the address in each of them and a switch for each. All of it is the same whichever language you chose at the top, except what is for search engines and sharing, which is in that language.
 - **An address in another language** is the original's while its field is empty, and the field shows which one that is.
 - **A language that is switched off** gives "page not found" for the page, from the next publish on. Its translations are kept, and so is its address: no other page in the same sales channels can have it in that language. A homepage that is off in a language still opens at `/`, in the original.
 - **A value that cannot be saved,** such as an address with a space or a link to `example.com` without `https://`, is marked at its field, and at its block while that is closed. The rest is saved without it.
@@ -109,7 +116,7 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 - **With several [storefronts](#storefronts),** choose one at the top. It lists those that show one of the draft's sales channels, and changes only the preview.
 - **When there is no preview,** its place says why: no storefront is set up, none shows the page's channels, the page has no blocks yet, or the storefront does not answer, with what to check.
 - **On a phone,** the form and the preview are two tabs, and the preview has no address or buttons above it.
-- **What the editor cannot change yet,** such as images and the languages of a block, stays as it is. An image that was changed in Medusa's translations can still be settled.
+- **What the editor cannot change yet,** such as the languages of a block, stays as it is.
 - **When Medusa's translations could not be read,** the editor says so, with **Try again**, because nobody knows then whether a text was changed there. You can go on editing, and a publish still finds out.
 
 ### Media
@@ -467,7 +474,7 @@ Post this to `/admin/content/placements`. `sales_channel_id` is the channel, or 
 
 ### Images
 
-The media library has the images that content can use. The files are in Medusa's own file storage. Its default one keeps them in a folder that a new production build empties, so set up [another file provider](https://docs.medusajs.com/resources/infrastructure-modules/file) for a live store.
+The media library has the images that content can use. The files are in Medusa's own file storage, and [a live store needs another one than the default](#file-storage).
 
 To upload an image, send it as `file` in a multipart body, one in each request. The answer is `{ image }`:
 

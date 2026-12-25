@@ -18,6 +18,7 @@ import {
   translationPath,
   type EditedContent,
 } from "../lib/draft-parts"
+import { useImageNames } from "../lib/images"
 import type { Language } from "../lib/languages"
 import type { Edit } from "../lib/medusa-edits"
 import { plainTextOf } from "../lib/plain-rich-text"
@@ -25,6 +26,7 @@ import { useOriginalText } from "../lib/use-original-text"
 import { FieldControl, rowsIn } from "./definition-fields"
 import { EditChoice, TwoVersions, type SettleEdit } from "./edit-choice"
 import { focusField, FormField } from "./form-field"
+import { ImageField } from "./image-field"
 
 /** What the form of a language has to know. */
 export type Translating = {
@@ -63,34 +65,27 @@ export const TranslationFields = ({
   isCounted?: boolean
 }) => {
   const { fieldLabelOf } = useDefinitionTexts(group)
-  const editOf = (name: string) =>
-    translating.edits.get(translationPath(pathOf(name), translating.language.code))
-  return (
-    definition.fields
-      // An image has no control yet, but it can be settled.
-      .filter(
-        ({ name, kind, translatable }) =>
-          translatable && (kind !== "image" || isUnsettled(editOf(name)))
-      )
-      .map((field) => (
-        <TranslationField
-          key={field.name}
-          label={fieldLabelOf(definition.type, field)}
-          kind={field.kind}
-          rows={rowsIn(group)}
-          originalPath={pathOf(field.name)}
-          translating={translating}
-          hint={hints[field.name]}
-          isCounted={isCounted}
-        />
-      ))
-  )
+  return definition.fields
+    .filter(({ translatable }) => translatable)
+    .map((field) => (
+      <TranslationField
+        key={field.name}
+        label={fieldLabelOf(definition.type, field)}
+        kind={field.kind}
+        rows={rowsIn(group)}
+        originalPath={pathOf(field.name)}
+        translating={translating}
+        hint={hints[field.name]}
+        isCounted={isCounted}
+      />
+    ))
 }
 
 /**
  * A translation, with its original above it, and how it is: translated, missing
- * or out of date. A link has no such mark. It is the same as in the original until
- * someone changes it. A text that was edited in Medusa has to be settled first.
+ * or out of date. A link and an image have no such mark. They are the same as in
+ * the original until someone changes them. A text that was edited in Medusa has to
+ * be settled first.
  */
 export const TranslationField = ({
   label,
@@ -125,8 +120,11 @@ export const TranslationField = ({
   const original = partOf(content, originalPath) as FieldValue | null
   const translation = translationOf(content, path)
   const isLink = kind === "link"
+  const isImage = kind === "image"
   const state =
-    isCounted && !isLink ? textState(original ?? "", translation) : undefined
+    isCounted && !isLink && !isImage
+      ? textState(original ?? "", translation)
+      : undefined
 
   /** Stays so when it is emptied, because it may be typed anew. */
   const [isChanging, setChanging] = useState(translation !== undefined)
@@ -138,6 +136,8 @@ export const TranslationField = ({
    * whoever only comes across the same text while typing.
    */
   const [typing, setTyping] = useState<{ settled: string | undefined }>()
+  /** For an image, while the library is open over it. */
+  const [isPicking, setPicking] = useState(false)
   const originalOf = (translation?: TranslatedText) => (
     <OriginalText
       kind={kind}
@@ -146,7 +146,7 @@ export const TranslationField = ({
       originalText={originalText}
     />
   )
-  if (isUnsettled(edit) && !typing) {
+  if (isUnsettled(edit) && !typing && !isPicking) {
     return (
       <EditChoice
         label={label}
@@ -157,6 +157,36 @@ export const TranslationField = ({
         originalName={originalName}
         onSettle={onSettle}
       />
+    )
+  }
+  if (isImage) {
+    const own = translation?.value ?? ""
+    const shown = own || String(original ?? "")
+    const isSame = own === "" && shown !== ""
+    return (
+      <FormField
+        label={label}
+        kind={kind}
+        path={path}
+        error={errors[path]}
+        hint={own === "" ? undefined : originalText("imageHint")}
+        original={isSame ? undefined : originalOf()}
+      >
+        {(control) => (
+          <ImageField
+            {...control}
+            label={label}
+            value={shown}
+            same={isSame ? originalText("sameImage") : undefined}
+            hint={hint}
+            locale={language.code}
+            onPicking={setPicking}
+            onChange={(value) =>
+              translate(path, value, edit?.isSettled ? edit.medusa : undefined)
+            }
+          />
+        )}
+      </FormField>
     )
   }
   // One with an error has a field that shows it.
@@ -281,11 +311,16 @@ export const OriginalText = ({
   originalText: ReturnType<typeof useOriginalText>
 }): ReactNode => {
   const { t } = useTranslation()
+  const { textOf } = useImageNames(kind === "image" ? [original] : [])
   const plain = (value: string) =>
-    kind === "rich_text" ? plainTextOf(value) : value
+    kind === "rich_text"
+      ? plainTextOf(value)
+      : kind === "image" && value !== ""
+        ? textOf(value)
+        : value
   const text = plain(original)
   if (text.trim() === "") {
-    return originalText("empty")
+    return originalText(kind === "image" ? "noImage" : "empty")
   }
   const current = originalText("text", { text })
   if (!translation) {

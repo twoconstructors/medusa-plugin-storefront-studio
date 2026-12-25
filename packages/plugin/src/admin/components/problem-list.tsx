@@ -1,8 +1,13 @@
 import type { Ref } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
-import type { EditedBlock } from "../lib/blocks"
-import { originalPath } from "../lib/draft-parts"
+import {
+  originalPath,
+  partOf,
+  translationOf,
+  type EditedContent,
+} from "../lib/draft-parts"
+import { useImageNames } from "../lib/images"
 import type { Place } from "../lib/places"
 import type { Problem } from "../lib/problems"
 import { useContentErrorText } from "../lib/use-content-error-text"
@@ -13,7 +18,7 @@ import { Notice } from "./notice"
 export const ProblemList = ({
   problems,
   blockTypes,
-  blocks,
+  content,
   languageName,
   inert,
   onGoTo,
@@ -21,7 +26,7 @@ export const ProblemList = ({
 }: {
   problems: Problem[]
   blockTypes: DefinitionDescription[]
-  blocks: EditedBlock[]
+  content: EditedContent
   /** Of a language by its code, also of one that the store does not have. */
   languageName: (code: string) => string
   inert: boolean
@@ -30,7 +35,7 @@ export const ProblemList = ({
   ref: Ref<HTMLDivElement>
 }) => {
   const { t } = useTranslation()
-  const textOf = useProblemText(problems, blockTypes, blocks, languageName)
+  const textOf = useProblemText(problems, blockTypes, content, languageName)
 
   return (
     <Notice
@@ -75,14 +80,22 @@ export const ProblemList = ({
 function useProblemText(
   problems: Problem[],
   blockTypes: DefinitionDescription[],
-  blocks: EditedBlock[],
+  content: EditedContent,
   languageName: (code: string) => string
 ) {
   const { t } = useTranslation()
   const errorText = useContentErrorText(problems.map(({ error }) => error))
-  const nameOf = useFieldName(blockTypes, blocks)
+  const nameOf = useFieldName(blockTypes, content.blocks)
+  /** The image at the place of a problem: the language's own, or the original's. */
+  const imageAt = ({ place }: Problem): string =>
+    place?.field?.kind === "image"
+      ? translationOf(content, place.path)?.value ||
+        String(partOf(content, originalPath(place.path)) ?? "")
+      : ""
+  const images = useImageNames(problems.map(imageAt))
 
-  return ({ error, place, hidden }: Problem): string => {
+  return (problem: Problem): string => {
+    const { error, place, hidden } = problem
     const name = nameOf(
       place ? { name: originalPath(place.path), ...place } : { ...hidden }
     )
@@ -100,15 +113,19 @@ function useProblemText(
       })
     }
     const locale = (place ?? hidden)?.locale
+    const full = [name.full, images.nameOf(imageAt(problem))]
+      .filter(Boolean)
+      .join(", ")
     const where =
-      locale === undefined ? name.full : `${name.full} (${languageName(locale)})`
+      locale === undefined ? full : `${full} (${languageName(locale)})`
+    const kind = (place ?? hidden)?.field?.kind
     const isElsewhere =
       hidden?.locale !== undefined && error.code !== "changed_in_medusa"
     const text = isElsewhere
       ? t("storefrontStudio.editor.problems.elsewhere", {
-          problem: errorText(error, { isSentence: true }),
+          problem: errorText(error, { kind, isSentence: true }),
         })
-      : errorText(error)
+      : errorText(error, { kind })
     return where ? `${where}: ${text}` : text
   }
 }

@@ -11,6 +11,7 @@ import {
   type Entry,
   type LoadedEntry,
 } from "../lib/entries"
+import { useImageNames } from "../lib/images"
 import { useErrorText } from "../lib/use-error-text"
 import { useFailureText } from "../lib/use-failure-text"
 import { useFieldName } from "../lib/use-field-name"
@@ -255,7 +256,16 @@ function useNamedChanges(
   const inLanguage = (label: string, locale: string | undefined) =>
     locale === undefined ? label : `${label} (${languageName(locale)})`
 
-  return changesOf(state, definition, blockTypes).map(
+  const changes = changesOf(state, definition, blockTypes)
+  const images = useImageNames(
+    changes.flatMap((change) =>
+      change.kind === "field" && change.field.kind === "image"
+        ? [change.text]
+        : []
+    )
+  )
+
+  return changes.map(
     (change: Change): NamedChange => {
       switch (change.kind) {
         case "title":
@@ -274,8 +284,12 @@ function useNamedChanges(
         case "field":
           return {
             label: inLanguage(nameOf(change).full, change.locale),
-            text: change.text,
-            note: text("emptied"),
+            ...(change.field.kind === "image"
+              ? {
+                  text: change.text && images.textOf(change.text),
+                  note: text("removed"),
+                }
+              : { text: change.text, note: text("emptied") }),
           }
         case "confirmed":
         case "kept":

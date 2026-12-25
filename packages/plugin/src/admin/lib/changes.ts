@@ -26,6 +26,7 @@ export type Change =
       /** Missing for a field of the entry itself. */
       block?: EditedBlock
       locale?: string
+      /** Of an image its id, which is no text to show. */
       text: string
     }
   /**
@@ -164,7 +165,7 @@ function switchChanges(
     : [{ kind: "language", locale, isOn }]
 }
 
-/** Of the fields that the editor shows. A missing value is an empty one. */
+/** A missing value is an empty one. */
 function fieldChanges(
   definition: DefinitionDescription,
   values: EditedBlock["fields"],
@@ -180,7 +181,7 @@ function fieldChanges(
         : [{ kind: "switch", definition, field, block, isOn }]
     }
     const text = String(values[name] ?? "")
-    if (kind === "image" || text === String(before[name] ?? "")) {
+    if (text === String(before[name] ?? "")) {
       return []
     }
     return [

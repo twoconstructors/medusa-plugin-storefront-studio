@@ -38,7 +38,7 @@ storefronts: [
 | From | `type` | Means |
 | --- | --- | --- |
 | page | `ready` | It listens |
-| editor | `refresh` | The draft was saved: fetch it again |
+| editor | `refresh` | The draft was saved, or the alt text of an image: fetch it again (amended 2026-12-25 (D8.7)) |
 | editor | `token`, with `token` | Use this one from now on |
 
 Each side names the other's exact origin when it sends, and checks origin and window when it receives. The page then fetches again without a reload and keeps its scroll position. The editor renews the token before it expires, and goes on trying after a failure. A link in the framed page does not lead away from it. The frame has a `sandbox` that keeps it from replacing the admin. It also keeps the page from sending forms and opening windows, because either would lead away. This holds only for a storefront with another origin than the admin's: the page runs its scripts and keeps its own origin, so on the admin's origin it could reach the admin and remove the `sandbox`. Such a storefront has to be as trusted as the admin. Amended 2026-12-25 (D6.3).

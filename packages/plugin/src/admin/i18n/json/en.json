@@ -172,6 +172,20 @@
           "earlierOfSeveral": "Earlier versions of these pages used it: {{titles}}. If you restore one, the image will be missing.",
           "done": "{{name}} was deleted"
         }
+      },
+      "picker": {
+        "title": "Choose an image",
+        "empty": "Drop images here, or upload them.",
+        "uploaded": "{{name}} was uploaded and is chosen.",
+        "altHint": "Saved with the image, for every place that uses it. Translate it in Media.",
+        "use": "Use image",
+        "noneChosen": "Choose an image first.",
+        "deleted": "This image was deleted in the meantime. Choose another one.",
+        "unsaved": "The alt text is not saved and will be lost.",
+        "other": {
+          "title": "Choose another image without saving?",
+          "action": "Choose without saving"
+        }
       }
     },
     "uploads": {
@@ -383,6 +397,18 @@
         "saveLink": "Save link",
         "removeLink": "Remove link"
       },
+      "image": {
+        "add": "Add image",
+        "addLabel": "Add image: {{label}}",
+        "replace": "Replace",
+        "replaceLabel": "Replace: {{label}}",
+        "removeLabel": "Remove: {{label}}",
+        "alt": "Alt text: {{text}}",
+        "hasAlt": "Has alt text",
+        "noAlt": "No alt text",
+        "missing": "Missing image",
+        "failed": "The image could not be loaded"
+      },
       "blocks": {
         "title": "Blocks",
         "add": "Add block",
@@ -437,7 +463,8 @@
       },
       "search": {
         "title": "Search engines and sharing",
-        "length": "{{used}} of about {{about}} characters"
+        "length": "{{used}} of about {{about}} characters",
+        "image": "Shown when someone shares the link"
       },
       "translate": {
         "label": "Language",
@@ -476,6 +503,14 @@
         "changeLabel": "Change {{label}}",
         "linkHint": "Leave it empty to use the same link as in {{language}}.",
         "linkHint_unnamed": "Leave it empty to use the same link as in the original.",
+        "sameImage": "Same as in {{language}}",
+        "sameImage_unnamed": "Same as in the original",
+        "noImage": "No image in {{language}}",
+        "noImage_unnamed": "No image in the original",
+        "imageHint": "Remove it to use the same image as in {{language}}.",
+        "imageHint_unnamed": "Remove it to use the same image as in the original.",
+        "altText": "Alt text in {{language}}",
+        "altText_unnamed": "Alt text in the original",
         "notShown": "Not shown in {{language}}",
         "notShownText": "This block isn’t shown in {{language}}, so its texts don’t count.",
         "sameAddress": "Same address as in {{language}}",
@@ -500,6 +535,9 @@
         "live": "Live now",
         "take": "Use the live text",
         "takeLabel": "Use the live text: {{label}}",
+        "takeImage": "Use the live image",
+        "takeImageLabel": "Use the live image: {{label}}",
+        "brokenImage": "This image doesn’t exist, so visitors get the original’s instead.",
         "broken": "This text isn’t valid here, so visitors get the original instead.",
         "removed": "Removed",
         "none": "Not translated",
@@ -547,11 +585,15 @@
       "codes": {
         "entry_in_use": "This page is a homepage. Set another homepage first.",
         "changed_in_medusa": "This text was changed in Medusa, under Settings → Translations. Choose which version to keep.",
+        "unknown_image": "This image doesn’t exist any more. Choose another one, or remove it.",
         "unsupported_image": "This is not a JPG, PNG, WebP, GIF or SVG, or the file is damaged.",
         "unsafe_svg": "This SVG has something that is not known to be safe, such as a script or a link. Export it in a simpler form, or as a PNG.",
         "image_too_large": "This file is too large. An image can be up to 20 MB.",
         "invalid_link": "Start the link with https://, http://, a single /, mailto: or tel:.",
         "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens between them, and at most 255 characters."
+      },
+      "images": {
+        "changed_in_medusa": "This image was changed in Medusa, under Settings → Translations. Choose which one to keep."
       },
       "channels": {
         "entry_in_use": "This page is a homepage where these sales channels leave it out. The default homepage needs all of them. Add the missing ones, or set another homepage first.",

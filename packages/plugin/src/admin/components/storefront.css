@@ -688,7 +688,15 @@ body:has(.sfs-editor) [data-sonner-toast] {
   box-shadow: var(--borders-base);
 }
 
+.sfs-version-value {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .sfs-version-text {
+  flex: 1 1 0;
+  min-width: 0;
   max-height: 160px;
   overflow-y: auto;
   white-space: pre-wrap;
@@ -887,7 +895,9 @@ textarea.sfs-input {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  width: 100%;
   min-width: 0;
+  text-align: left;
 }
 
 .sfs-image-frame {
@@ -968,7 +978,7 @@ button.sfs-drop:focus-visible {
   min-height: 0;
 }
 
-.sfs-image-form .sfs-image-notice {
+.sfs-media-drawer .sfs-image-notice {
   margin-bottom: 0;
 }
 
@@ -1048,6 +1058,137 @@ button.sfs-drop:focus-visible {
 
 .sfs-image-delete > .sfs-hint {
   line-height: 20px;
+}
+
+/* An image in a form: its picture, what it is called, and what can be done. */
+.sfs-image-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 6px;
+  padding: 8px;
+  background: var(--bg-field);
+  box-shadow: var(--borders-base);
+}
+
+.sfs-image-card[data-invalid="true"] {
+  box-shadow: var(--borders-error);
+}
+
+.sfs-image-card > .sfs-image-text {
+  flex: 1 1 0;
+}
+
+/* An icon has room around it already, and the text needs the rest. */
+.sfs-image-card > button + button {
+  margin-left: -12px;
+  margin-right: -4px;
+}
+
+.sfs-image-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sfs-phone-text {
+  display: none;
+}
+
+.sfs-image-picture {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.sfs-image-picture > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sfs-add-image {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  border: 1px dashed var(--tag-neutral-icon);
+  border-radius: 6px;
+  padding: 0 8px;
+  background: var(--bg-field);
+  color: var(--fg-subtle);
+}
+
+.sfs-add-image:is(:hover, :focus-visible) {
+  border-color: var(--border-interactive);
+}
+
+.sfs-add-image[data-invalid="true"] {
+  border-color: var(--border-error);
+}
+
+/* The library over the editor, as wide as five images. */
+.sfs-image-picker {
+  max-width: min(800px, calc(100% - 16px));
+}
+
+/* Its bar and its lines go from one side to the other. */
+.sfs-image-picker .sfs-drawer-body {
+  container: sfs-screen / inline-size;
+}
+
+.sfs-image-picker .sfs-drawer-body[data-over="true"] {
+  outline: 2px dashed var(--border-interactive);
+  outline-offset: -6px;
+}
+
+.sfs-image-picker .sfs-list-bar {
+  border-top: 0;
+  padding: 0;
+}
+
+.sfs-image-picker .sfs-image-grid {
+  --least: 120px;
+  gap: 16px;
+  border-top: 0;
+  padding: 0;
+}
+
+.sfs-image-picker .sfs-image-frame {
+  height: 96px;
+}
+
+.sfs-image-picker .sfs-image-pages {
+  margin: 20px -24px 0;
+  border-bottom: 1px solid var(--border-base);
+}
+
+/* The one that is chosen. A ring for the keyboard goes around that. */
+.sfs-image[aria-pressed="true"] > .sfs-image-frame {
+  box-shadow:
+    0 0 0 2px var(--bg-base),
+    0 0 0 4px var(--fg-interactive-hover);
+}
+
+.sfs-image[aria-pressed="true"]:focus-visible > .sfs-image-frame {
+  outline-offset: 5px;
+}
+
+.sfs-picker-text {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* On the left, and the other buttons on the right. */
+.sfs-picker-upload {
+  margin-right: auto;
 }
 
 /* The uploads that go on, or that failed, while their drawer is closed. */
@@ -1468,22 +1609,38 @@ button.sfs-drop:focus-visible {
     gap: 14px;
   }
 
+  .sfs-wide-text {
+    display: none;
+  }
+
+  .sfs-phone-text {
+    display: inline;
+  }
+
+  .sfs-add-image {
+    height: 44px;
+    font-size: 16px;
+  }
+
   .sfs-publish,
   .sfs-add-block,
   .sfs-block-bar > button,
+  .sfs-image-card > button,
   .sfs-editor-tab-bar [role="tab"] {
     position: relative;
     overflow: visible;
   }
 
   .sfs-publish::after,
-  .sfs-add-block::after {
+  .sfs-add-block::after,
+  .sfs-image-card > button::after {
     border-radius: inherit;
   }
 
   .sfs-publish::before,
   .sfs-add-block::before,
   .sfs-block-bar > button::before,
+  .sfs-image-card > button::before,
   .sfs-editor-tab-bar [role="tab"]::before {
     position: absolute;
     inset: -4px 0;
@@ -1496,6 +1653,10 @@ button.sfs-drop:focus-visible {
 
   .sfs-block-bar > button::before {
     inset: -8px -4px;
+  }
+
+  .sfs-image-card > button::before {
+    inset-block: -8px;
   }
 
   .sfs-changes button,
@@ -1518,6 +1679,8 @@ button.sfs-drop:focus-visible {
   .sfs-upload-again,
   .sfs-uploads-notice > button,
   .sfs-image-form button,
+  .sfs-picker-upload,
+  .sfs-picker-upload ~ button,
   .sfs-image-uses a {
     min-height: 44px;
   }

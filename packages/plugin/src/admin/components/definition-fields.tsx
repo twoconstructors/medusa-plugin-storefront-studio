@@ -10,13 +10,13 @@ import type {
 } from "../../definitions"
 import { useDefinitionTexts, type DefinitionGroup } from "../lib/definitions"
 import { FormField, type ControlProps } from "./form-field"
+import { ImageField } from "./image-field"
 import { RichTextField } from "./rich-text-field"
 
 /**
  * The form of a content type's or a block's own fields, built from its
- * definition. A field of a kind that has no control yet is left out, such as an
- * image. Two that belong together, such as a button's label and its link, are
- * side by side.
+ * definition. Two that belong together, such as a button's label and its link,
+ * are side by side.
  */
 export const DefinitionFields = ({
   group,
@@ -102,16 +102,15 @@ const DefinitionField = ({
 }) => {
   const { kind, required } = field
   const label = useDefinitionTexts(group).fieldLabelOf(type, field)
-  if (!hasControl(kind)) {
-    return null
-  }
+  const isFilledImage = kind === "image" && String(value ?? "") !== ""
   return (
     <FormField
       label={label}
       kind={kind}
       path={path}
       error={error}
-      hint={hint}
+      // An image has it beside its picture.
+      hint={isFilledImage ? undefined : hint}
       isOptional={!required && kind !== "boolean"}
       isInline={kind === "boolean"}
     >
@@ -121,6 +120,7 @@ const DefinitionField = ({
           kind={kind}
           label={label}
           rows={rowsIn(group)}
+          hint={hint}
           value={value}
           onChange={onChange}
         />
@@ -128,8 +128,6 @@ const DefinitionField = ({
     </FormField>
   )
 }
-
-const hasControl = (kind: FieldKind) => kind !== "image"
 
 /** How high a longer text is when it is empty. */
 export const rowsIn = (group: DefinitionGroup) =>
@@ -140,6 +138,7 @@ export const FieldControl = ({
   kind,
   label,
   rows,
+  hint,
   value,
   onChange,
   ...control
@@ -148,6 +147,8 @@ export const FieldControl = ({
   label: string
   /** For a `textarea`. */
   rows: number
+  /** For an `image`, what it is for. */
+  hint?: string
   value: FieldValue | undefined
   onChange: (value: FieldValue) => void
 }) => {
@@ -208,7 +209,15 @@ export const FieldControl = ({
           onCheckedChange={onChange}
         />
       )
-    default:
-      return null
+    case "image":
+      return (
+        <ImageField
+          {...control}
+          label={label}
+          value={text}
+          hint={hint}
+          onChange={onChange}
+        />
+      )
   }
 }

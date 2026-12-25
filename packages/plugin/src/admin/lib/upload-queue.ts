@@ -166,7 +166,8 @@ export class UploadQueue<Image> {
     this.startWaiting()
   }
 
-  add(chosen: ChosenFile[]): void {
+  /** Gives the ids of the new uploads, in the order of the files. */
+  add(chosen: ChosenFile[]): string[] {
     const added = chosen.map(
       ({ file, isFolder }): Upload<Image> => ({
         id: String(++this.lastId),
@@ -177,6 +178,7 @@ export class UploadQueue<Image> {
     )
     this.update([...this.all, ...added])
     void this.sendNext()
+    return added.map(({ id }) => id)
   }
 
   /**

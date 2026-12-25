@@ -84,8 +84,9 @@ test("a Hero can be the first thing on a new page, and has its fields after a re
   await expect(field(page, "Text")).toHaveValue("One\ntwo")
   await expect(field(page, "Button label")).toHaveValue("Contact")
   await expect(field(page, "Button link")).toHaveValue("/contact")
-  // Images come later, so there is nothing about them.
-  await expect(editor(page)).not.toContainText("Image")
+  await expect(
+    editor(page).getByRole("button", { name: "Add image: Image" })
+  ).toHaveText("Add image")
   const { entries } = await get(ENTRIES)
   expect(entries).toHaveLength(1)
   const { draft } = (await get(`${ENTRIES}/${entries[0].id}`)).entry

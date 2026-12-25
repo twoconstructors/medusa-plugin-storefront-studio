@@ -32,6 +32,7 @@ import {
   type OpenedEntry,
 } from "../lib/entries"
 import { isHomepage } from "../lib/homepages"
+import { ImageSavedContext } from "../lib/image-saved"
 import { useLanguages } from "../lib/languages"
 import { editsOf } from "../lib/medusa-edits"
 import { nextMissing, type Place } from "../lib/places"
@@ -304,6 +305,11 @@ const Editor = ({
   }, [isLive])
 
   const storefronts = useShownStorefronts(entry)
+  /** How often an alt text was saved here, which the preview shows too. */
+  const [imageSaves, setImageSaves] = useState(0)
+  const [countImageSave] = useState(
+    () => () => setImageSaves((count) => count + 1)
+  )
   /** On a phone, the form and the preview take turns. Elsewhere both are there. */
   const [view, setView] = useState("edit")
   const [tab, setTab] = useState("content")
@@ -419,11 +425,12 @@ const Editor = ({
       used: [...String(searchTitle ?? "")].length,
       about: SEARCH_TITLE_LENGTH,
     }),
+    seo_image: t("storefrontStudio.editor.search.image"),
   }
   const searchTitleId = useId()
 
   return (
-    <>
+    <ImageSavedContext value={countImageSave}>
       <EditorHeader>
         <EditorState
           title={pageTitle}
@@ -468,6 +475,7 @@ const Editor = ({
             entry={entry}
             locale={language?.code}
             storefronts={storefronts}
+            imageSaves={imageSaves}
           />
         }
       >
@@ -510,7 +518,7 @@ const Editor = ({
                 ref={problemList}
                 problems={problems}
                 blockTypes={blockTypes}
-                blocks={content.blocks}
+                content={content}
                 languageName={languageName}
                 inert={isPublishing}
                 onGoTo={goTo}
@@ -719,7 +727,7 @@ const Editor = ({
           onLeave={guard.leave}
         />
       )}
-    </>
+    </ImageSavedContext>
   )
 }
 

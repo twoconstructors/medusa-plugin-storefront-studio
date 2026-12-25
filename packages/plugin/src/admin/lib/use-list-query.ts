@@ -1,3 +1,4 @@
+import { useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { isDateFilter, toDateQuery } from "./date-filter"
 
@@ -18,26 +19,60 @@ export type ActiveFilter = { filter: ListFilter; value: string }
 
 export type ListOrder = { key: string; label: string }
 
-/**
- * What a list shows, kept in the address as Medusa's own lists do: `q`, the
- * filters, `order` and `offset`, each left out when it is the default. What the
- * list does not know is ignored, such as in an old link.
- */
-export function useListQuery({
-  filters,
-  orders,
-  defaultOrder,
-  pageSize = 20,
-}: {
+type ListOptions = {
   filters: ListFilter[]
   orders: ListOrder[]
   /** In Medusa's form: `-` is for descending. */
   defaultOrder: string
   /** How much a page of the list has. */
   pageSize?: number
-}) {
-  const [params, setParams] = useSearchParams()
+}
 
+/** Where a list keeps what it shows. */
+type QueryStore = {
+  params: URLSearchParams
+  /** A copy of the newest one, which is not always shown yet. */
+  latest: () => URLSearchParams
+  set: (query: URLSearchParams, options?: { replace: boolean }) => void
+}
+
+/**
+ * What a list shows, kept in the address as Medusa's own lists do: `q`, the
+ * filters, `order` and `offset`, each left out when it is the default. What the
+ * list does not know is ignored, such as in an old link.
+ */
+export function useListQuery(options: ListOptions) {
+  const [params, setParams] = useSearchParams()
+  return listQuery(options, { params, latest: latestQuery, set: setParams })
+}
+
+export type ListQuery = ReturnType<typeof useListQuery>
+
+/** The same for a list in a dialog, which is not in the address. */
+export function useDialogListQuery(
+  options: ListOptions
+): ListQuery & { reset: () => void } {
+  const [params, setParams] = useState(() => new URLSearchParams())
+  const latest = useRef(params)
+  const set = (query: URLSearchParams) => {
+    latest.current = query
+    setParams(query)
+  }
+  return {
+    ...listQuery(options, {
+      params,
+      latest: () => new URLSearchParams(latest.current),
+      set,
+    }),
+    /** Shows all of it again, from the start. */
+    reset: () => set(new URLSearchParams()),
+  }
+}
+
+function listQuery(
+  { filters, orders, defaultOrder, pageSize = 20 }: ListOptions,
+  { params, latest, set }: QueryStore
+) {
   const search = params.get("q") ?? ""
   const active = [...new Set(params.keys())].flatMap((key): ActiveFilter[] => {
     const filter = filters.find((filter) => filter.key === key)
@@ -62,7 +97,7 @@ export function useListQuery({
    * search as a whole, not each of its options or letters.
    */
   const change = (key: string, edit: Edit) => {
-    const query = latestQuery()
+    const query = latest()
     const value = query.get(key) ?? ""
     const next = edit(value)
     if (next === value) {
@@ -74,7 +109,7 @@ export function useListQuery({
       query.set(key, next)
     }
     query.delete("offset")
-    setParams(query, { replace: next !== "" && value !== "" })
+    set(query, { replace: next !== "" && value !== "" })
   }
 
   /** The filters of the address that have no options yet. */
@@ -114,7 +149,7 @@ export function useListQuery({
       limit: pageSize,
     },
     /** Can be newer than `search`. */
-    latestSearch: () => latestQuery().get("q") ?? "",
+    latestSearch: () => latest().get("q") ?? "",
     setSearch: (text: string) => change("q", () => text),
     setFilter: (filter: ListFilter, edit: Edit) =>
       change(filter.key, (value) => edit(known(filter, value))),
@@ -124,16 +159,16 @@ export function useListQuery({
         return next === defaultOrder ? "" : next
       }),
     clearFilters: () => {
-      const query = latestQuery()
+      const query = latest()
       for (const { key } of filters) {
         query.delete(key)
       }
       query.delete("offset")
-      setParams(query)
+      set(query)
     },
     /** Does nothing when it is a page of a list that has changed since. */
     goToPage: (index: number, options?: { replace: boolean }) => {
-      const query = latestQuery()
+      const query = latest()
       if (query.toString() !== params.toString()) {
         return
       }
@@ -142,12 +177,10 @@ export function useListQuery({
       } else {
         query.delete("offset")
       }
-      setParams(query, options)
+      set(query, options)
     },
   }
 }
-
-export type ListQuery = ReturnType<typeof useListQuery>
 
 /** Makes the new value from the latest one, which is not always shown yet. */
 export type Edit = (value: string) => string
