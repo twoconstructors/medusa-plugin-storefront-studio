@@ -36,7 +36,7 @@ Storefronts, the admin screens and other code in a store will rely on the plugin
 
 The list has the last published first, and the same limits as the admin's: 20 unless given and at most 100. It includes entries that are hidden from search engines, and `fields` says so. An entry's answer leaves out a block whose `locales` is a list without the language of the answer, which is `"original"` for the original. Amended 2026-12-22 (D1.5). Amended 2026-12-23 (D3.1). Amended 2026-12-23 (D3.4).
 
-The live tables are read in one repeatable-read transaction, so a publish in the middle of a request never gives a visitor an old title with new blocks. Translations come from Medusa after it, so around a publish they can be of the other version ([0007](0007-languages-and-translations.md)). Amended 2026-12-22 (D1.5). Amended 2026-12-23 (D3.4).
+The live tables are read in one repeatable-read transaction, so a publish in the middle of a request never gives a visitor an old title with new blocks. Translations come from Medusa after it, so around a publish they can be of the other version ([0007](0007-languages-and-translations.md)). Amended 2026-12-22 (D1.5). Amended 2026-12-23 (D3.4). The images that an answer shows are read last ([0011](0011-media-library.md)). Amended 2026-12-25 (D8.4).
 
 A type's own fields are always under `fields`, on the entry and on each block, so they cannot clash with the plugin's keys. `slug` is the page's whole address and may one day contain a slash; the documentation tells storefronts not to assume one part.
 
@@ -80,9 +80,9 @@ The history is `{ versions, count, offset, limit }`, the last published first, w
 
 Other errors have Medusa's own form, `{ type, message }`, with a `code` where there is one. A slug that leads to more than one entry in the key's channels gets a `400` with the code `sales_channel_required`. [0006](0006-sales-channels-and-placements.md) describes the errors about channels and placements. Amended 2026-12-23 (D2.2).
 
-**Events** are `storefront_studio.entry.published`, `.unpublished` and `.deleted`, with `{ id, type, slug, locales }`. A publish that changed the slug adds `previous_slug`, and `locales` has the addresses in other languages ([0007](0007-languages-and-translations.md)). Deleting a live entry sends its slug; deleting one that is not live sends `null`. They are emitted after the change is committed. [0006](0006-sales-channels-and-placements.md) has the event for placements. Amended 2026-12-23 (D2.3). Amended 2026-12-23 (D3.2).
+**Events** are `storefront_studio.entry.published`, `.unpublished` and `.deleted`, with `{ id, type, slug, locales }`. A publish that changed the slug adds `previous_slug`, and `locales` has the addresses in other languages ([0007](0007-languages-and-translations.md)). Deleting a live entry sends its slug; deleting one that is not live sends `null`. They are emitted after the change is committed. [0006](0006-sales-channels-and-placements.md) has the event for placements. Amended 2026-12-23 (D2.3). Amended 2026-12-23 (D3.2). [0011](0011-media-library.md) has the one for images, whose `entries` have the form of an entry's event. Amended 2026-12-25 (D8.4).
 
-**Extension points** are the workflows, exported from `medusa-plugin-storefront-studio/workflows`, and the publish workflow's `validate` hook, which gets the entry's id, type and content and can stop the publish by throwing a `MedusaError`. The names of the events are exported there too, as `EntryEvents`. Amended 2026-12-22 (D1.4).
+**Extension points** are the workflows, exported from `medusa-plugin-storefront-studio/workflows`, and the publish workflow's `validate` hook, which gets the entry's id, type and content and can stop the publish by throwing a `MedusaError`. The names of the events are exported there too, as `EntryEvents`, `PlacementEvents` and `ImageEvents`. Amended 2026-12-22 (D1.4). Amended 2026-12-25 (D8.4).
 
 ## Consequences
 

@@ -54,25 +54,43 @@ export async function languagesOf(
   return { locale, others, original }
 }
 
-/**
- * The texts of these entries in the language that they are shown in. Medusa
- * leaves out those of a field that is switched off in its settings.
- */
+/** The texts of these entries in the language that they are shown in. */
 export async function liveTextsOf(
   scope: MedusaStoreRequest["scope"],
   entries: LiveEntry[]
 ): Promise<LiveTexts> {
-  const translated = entries.filter(({ locale }) => locale !== null)
-  if (translated.length === 0) {
+  return await textsIn(
+    scope,
+    localeOf(entries),
+    entries.flatMap((entry) =>
+      entry.locale === null ? [] : translatedRowIds(entry.id, entry)
+    )
+  )
+}
+
+/**
+ * The language that the entries of one answer are shown in, which is the same for
+ * all of them. `null` for the original.
+ */
+export function localeOf(entries: Pick<LiveEntry, "locale">[]): string | null {
+  return entries.find(({ locale }) => locale !== null)?.locale ?? null
+}
+
+/**
+ * The texts that Medusa has for these rows in a language. It leaves out those of
+ * a field that is switched off in its settings.
+ */
+export async function textsIn(
+  scope: MedusaStoreRequest["scope"],
+  locale: string | null,
+  rowIds: string[]
+): Promise<LiveTexts> {
+  if (locale === null || rowIds.length === 0) {
     return new Map()
   }
-  const found = await scope.resolve(Modules.TRANSLATION).listTranslations({
-    reference_id: translated.flatMap((entry) =>
-      translatedRowIds(entry.id, entry)
-    ),
-    // The same for all entries of an answer.
-    locale_code: translated[0].locale!,
-  })
+  const found = await scope
+    .resolve(Modules.TRANSLATION)
+    .listTranslations({ reference_id: rowIds, locale_code: locale })
   return new Map(
     found.map(({ reference_id, translations }) => [reference_id, translations])
   )

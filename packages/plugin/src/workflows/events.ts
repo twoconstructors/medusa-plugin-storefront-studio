@@ -12,6 +12,15 @@ export const EntryEvents = {
 } as const
 
 /**
+ * Sent when an alt text of an image was changed, in the original or in another
+ * language. Has `{ id, entries }`. `entries` are those that are live with the
+ * image, each as `{ id, type, slug, locales }`, as an entry's own event has it.
+ */
+export const ImageEvents = {
+  UPDATED: "storefront_studio.image.updated",
+} as const
+
+/**
  * Has `{ role, sales_channel_id, entry_id, previous_entry_id }`. A `null`
  * channel is the default. `entry_id` is `null` when a channel's own placement
  * was removed, and `previous_entry_id` when there was none before.

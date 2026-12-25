@@ -30,6 +30,7 @@ import {
   type LanguageCounts,
   type StoredBlock,
   type StoredContent,
+  type StoreImage,
 } from "../../definitions"
 import { isStorableText } from "../../definitions/storable-text"
 import {
@@ -73,6 +74,7 @@ import {
   type ImageOrder,
   type ImageRow,
   type ImageUse,
+  type LiveImageEntry,
   type NewImage,
 } from "./images"
 import {
@@ -2049,6 +2051,52 @@ export default class StorefrontStudioService extends MedusaService({
     return await existingImages(ids, "", sharedContext)
   }
 
+  /** What a storefront gets of these images, for those that exist. */
+  @InjectManager()
+  async findStoreImages(
+    ids: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<(StoreImage & { id: string })[]> {
+    return await read<StoreImage & { id: string }>(
+      `select id, url, alt, width, height from storefront_studio_image
+       where id in (select jsonb_array_elements_text(?::jsonb))
+         and deleted_at is null`,
+      [JSON.stringify(ids)],
+      sharedContext
+    )
+  }
+
+  /**
+   * The entries that are live with an image, with the addresses where visitors
+   * see it.
+   */
+  @InjectManager()
+  async findLiveImageEntries(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LiveImageEntry[]> {
+    const entries = await read<
+      Omit<LiveImageEntry, "locales"> & { locale_rows: LiveRow[] }
+    >(
+      `select e.id, e.type, e.slug, coalesce((
+         select json_agg(json_build_object('locale', l.locale, 'slug', l.slug))
+         from storefront_studio_entry_locale l
+         where l.entry_id = e.id and l.deleted_at is null
+       ), '[]') as locale_rows
+       from ${imageUse}
+       where u.image_id = ? and u.deleted_at is null and ${isLiveVersion}
+       order by e.id`,
+      [id],
+      sharedContext
+    )
+    return entries.map(({ locale_rows, ...entry }) => ({
+      ...entry,
+      locales: localeAddresses(
+        toAddresses({ slug: entry.slug, rows: { [localeModel]: locale_rows } })
+      ),
+    }))
+  }
+
   /**
    * Changes an image while nobody else can change or delete it. `change` gets it
    * as it is and gives the columns to write; when it fails, nothing is written.
@@ -2399,17 +2447,17 @@ const imageUse = `storefront_studio_image_usage u
     on v.id = u.version_id and v.deleted_at is null
   join storefront_studio_entry e on e.id = u.entry_id and e.deleted_at is null`
 
-/**
- * The condition in SQL that the version `v` of the entry `e` keeps its images
- * from being deleted: it is the draft, or what is live.
- */
-const needsItsImages = `(v.status = 'draft' or (
-  e.published_at is not null and not exists (
+/** The condition in SQL that the version `v` of the entry `e` is what is live. */
+const isLiveVersion = `(
+  v.status = 'published' and e.published_at is not null and not exists (
     select 1 from storefront_studio_entry_version newer
     where newer.entry_id = v.entry_id and newer.status = 'published'
       and newer.number > v.number and newer.deleted_at is null
   )
-))`
+)`
+
+/** The same that it keeps its images from being deleted: the draft does too. */
+const needsItsImages = `(v.status = 'draft' or ${isLiveVersion})`
 
 /** The filters in SQL, for the image `i`. */
 function imageConditions({ q, type, created_at, is_used }: ImageFilters): {

@@ -168,6 +168,7 @@ medusaIntegrationTestRunner({
           fields: {
             seo_title: "",
             seo_description: "",
+            seo_image: null,
             hide_from_search: false,
           },
           blocks: [
@@ -177,6 +178,7 @@ medusaIntegrationTestRunner({
               fields: {
                 heading: "Hello",
                 text: "",
+                image: null,
                 button_label: "",
                 button_link: null,
               },

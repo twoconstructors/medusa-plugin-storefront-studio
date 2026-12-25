@@ -19,6 +19,7 @@ import type {
   EntryList,
   EntrySummary,
   HeroFields,
+  Image,
   PageFields,
   PreviewEntry,
   RichTextDocument,
@@ -47,14 +48,24 @@ const document: RichTextDocument = {
 }
 const stored = JSON.stringify(document)
 
+const image: Image = {
+  url: "https://files.example.com/a.png",
+  alt: "a",
+  width: 300,
+  height: null,
+}
+const images = new Map([["image_1", image]])
+
 const page: PageFields = {
   seo_title: "a",
   seo_description: "b",
+  seo_image: image,
   hide_from_search: true,
 }
 const hero: HeroFields = {
   heading: "a",
   text: "b",
+  image,
   button_label: "c",
   button_link: { url: "/d" },
 }
@@ -63,18 +74,20 @@ const richText: RichTextFields = { content: document }
 const emptyPage: PageFields = {
   seo_title: "",
   seo_description: "",
+  seo_image: null,
   hide_from_search: false,
 }
 const emptyHero: HeroFields = {
   heading: "",
   text: "",
+  image: null,
   button_label: "",
   button_link: null,
 }
 const emptyRichText: RichTextFields = { content: null }
 
 const fieldsOf = (definition: Definition | undefined, row: object) =>
-  toStoreFields(definition!, { ...row })
+  toStoreFields(definition!, { ...row }, images)
 
 describe("the types of the answers", () => {
   it("are those of the plugin", () => {
@@ -84,14 +97,16 @@ describe("the types of the answers", () => {
   it("have the fields of every content type", () => {
     expect([...contentTypes.keys()]).toEqual(["page"])
     const type = contentTypes.get("page")
-    expect(fieldsOf(type, page)).toEqual(page)
+    expect(fieldsOf(type, { ...page, seo_image: "image_1" })).toEqual(page)
     expect(fieldsOf(type, {})).toEqual(emptyPage)
   })
 
   it("have the fields of every block", () => {
     expect([...blockTypes.keys()].sort()).toEqual(["hero", "rich_text"])
     const heroType = blockTypes.get("hero")
-    expect(fieldsOf(heroType, { ...hero, button_link: "/d" })).toEqual(hero)
+    expect(
+      fieldsOf(heroType, { ...hero, image: "image_1", button_link: "/d" })
+    ).toEqual(hero)
     expect(fieldsOf(heroType, {})).toEqual(emptyHero)
     const richTextType = blockTypes.get("rich_text")
     expect(fieldsOf(richTextType, { content: stored })).toEqual(richText)

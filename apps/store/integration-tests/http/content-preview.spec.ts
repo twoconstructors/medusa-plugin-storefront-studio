@@ -337,6 +337,7 @@ medusaIntegrationTestRunner({
           fields: {
             seo_title: "About",
             seo_description: "Who we are",
+            seo_image: null,
             hide_from_search: false,
           },
           blocks: [
@@ -348,10 +349,15 @@ medusaIntegrationTestRunner({
             {
               id: first.id,
               type: "hero",
-              // Without the image, whose id is of no use to a storefront.
               fields: {
                 heading: "Hello",
                 text: "Welcome",
+                image: {
+                  url: "https://files.example.com/image_1.png",
+                  alt: "",
+                  width: 1,
+                  height: 1,
+                },
                 button_label: "Contact",
                 button_link: { url: "/contact" },
               },

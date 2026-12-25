@@ -4,19 +4,28 @@ import {
   blockTypes,
   contentTypes,
   ORIGINAL,
+  storeImageIds,
   toStoreFields,
-  toStoreTitle,
+  toStoreText,
   type Definition,
   type StoreFieldValue,
+  type StoreImages,
 } from "../../../../definitions"
+import {
+  STOREFRONT_STUDIO_MODULE,
+  type StorefrontStudioService,
+} from "../../../../modules/storefront-studio"
 import {
   addressIn,
   isLiveIn,
   toAddresses,
   type LiveEntry,
+  type LiveRow,
 } from "../../../../modules/storefront-studio/live"
 import {
   liveTextsOf,
+  localeOf,
+  textsIn,
   type LiveTexts,
   type StoreLanguages,
 } from "../../../utils/store-languages"
@@ -64,7 +73,8 @@ export async function toStoreEntries(
   languages: StoreLanguages
 ): Promise<StoreEntry[]> {
   const texts = await liveTextsOf(scope, entries)
-  return entries.map((entry) => toStoreEntry(entry, languages, texts))
+  const images = await imagesOf(scope, entries, texts)
+  return entries.map((entry) => toStoreEntry(entry, languages, texts, images))
 }
 
 /** One entry with its blocks, in its language. */
@@ -73,36 +83,80 @@ export async function toWholeStoreEntry(
   entry: LiveEntry,
   languages: StoreLanguages
 ): Promise<WholeStoreEntry> {
-  return withBlocks(entry, languages, await liveTextsOf(scope, [entry]))
+  const texts = await liveTextsOf(scope, [entry])
+  return await withBlocks(scope, entry, languages, texts)
 }
 
 /** The same for an entry whose texts are known, such as that of a preview. */
-export function withBlocks<PublishedAt>(
+export async function withBlocks<PublishedAt>(
+  scope: Scope,
   entry: LiveEntry<PublishedAt>,
   languages: StoreLanguages,
   texts: LiveTexts
-): WholeStoreEntry<PublishedAt> {
+): Promise<WholeStoreEntry<PublishedAt>> {
+  const images = await imagesOf(scope, [entry], texts)
   return {
-    ...toStoreEntry(entry, languages, texts),
-    blocks: toStoreBlocks(entry, texts),
+    ...toStoreEntry(entry, languages, texts, images),
+    blocks: shownBlocks(entry).map(({ definition, row }) => {
+      const id = String(row.id)
+      return {
+        id,
+        type: definition.type,
+        fields: toStoreFields(definition, row, images, texts.get(id)),
+      }
+    }),
   }
+}
+
+/**
+ * The images that the entries of one answer show, by id. Read after the texts,
+ * because a translation can name another image. The alt text is in the language
+ * of the answer, or else in the original.
+ */
+async function imagesOf(
+  scope: Scope,
+  entries: Pick<LiveEntry, "type" | "locale" | "rows">[],
+  texts: LiveTexts
+): Promise<StoreImages> {
+  const ids = entries
+    .flatMap((entry) => [ownFields(entry), ...shownBlocks(entry)])
+    .flatMap(({ definition, row }) =>
+      storeImageIds(definition, row, texts.get(String(row.id)))
+    )
+  if (ids.length === 0) {
+    return new Map()
+  }
+  const images = await scope
+    .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
+    .findStoreImages([...new Set(ids)])
+  const altTexts = await textsIn(
+    scope,
+    localeOf(entries),
+    images.map(({ id }) => id)
+  )
+  return new Map(
+    images.map(({ id, url, alt, width, height }) => [
+      id,
+      { url, alt: toStoreText(alt, altTexts.get(id)?.alt), width, height },
+    ])
+  )
 }
 
 function toStoreEntry<PublishedAt>(
   entry: LiveEntry<PublishedAt>,
   { others, original }: StoreLanguages,
-  texts: LiveTexts
+  texts: LiveTexts,
+  images: StoreImages
 ): StoreEntry<PublishedAt> {
   const { id, title, published_at, is_homepage, locale, rows } = entry
-  const type = contentTypeOf(entry.type)
-  const row = rows[type.model]?.[0] ?? {}
+  const { definition: type, row } = ownFields(entry)
   const addresses = toAddresses(entry)
   const slugIn = (code: string) => addressIn(addresses, code) ?? entry.slug
   return {
     id,
     type: type.type,
     locale,
-    title: toStoreTitle(title, texts.get(id)?.title),
+    title: toStoreText(title, texts.get(id)?.title),
     slug: locale === null ? entry.slug : slugIn(locale),
     alternates: [
       { locale: original, slug: entry.slug },
@@ -112,18 +166,30 @@ function toStoreEntry<PublishedAt>(
     ],
     published_at,
     is_homepage,
-    fields: toStoreFields(type, row, texts.get(String(row.id))),
+    fields: toStoreFields(type, row, images, texts.get(String(row.id))),
   }
+}
+
+/** A live row, with the definition that has its fields. */
+type DefinedRow = { definition: Definition; row: LiveRow }
+
+/** The type's own fields of an entry. */
+function ownFields({
+  type,
+  rows,
+}: Pick<LiveEntry, "type" | "rows">): DefinedRow {
+  const definition = contentTypeOf(type)
+  return { definition, row: rows[definition.model]?.[0] ?? {} }
 }
 
 /**
  * The blocks in their order on the page, without those that are limited to other
- * languages.
+ * languages. None for an entry of a list.
  */
-function toStoreBlocks(
-  { locale, rows }: Pick<LiveEntry, "locale" | "rows">,
-  texts: LiveTexts
-): StoreBlock[] {
+function shownBlocks({
+  locale,
+  rows,
+}: Pick<LiveEntry, "locale" | "rows">): DefinedRow[] {
   return [...blockTypes.values()]
     .flatMap((definition) =>
       (rows[definition.model] ?? [])
@@ -132,20 +198,9 @@ function toStoreBlocks(
             locales === null ||
             (Array.isArray(locales) && locales.includes(locale ?? ORIGINAL))
         )
-        .map((row) => {
-          const id = String(row.id)
-          return {
-            rank: Number(row.rank),
-            block: {
-              id,
-              type: definition.type,
-              fields: toStoreFields(definition, row, texts.get(id)),
-            },
-          }
-        })
+        .map((row) => ({ definition, row }))
     )
-    .sort((a, b) => a.rank - b.rank)
-    .map(({ block }) => block)
+    .sort((a, b) => Number(a.row.rank) - Number(b.row.rank))
 }
 
 export function contentTypeOf(type: string): Definition {

@@ -71,6 +71,13 @@ medusaIntegrationTestRunner({
           height: 1,
           created_by: null,
         })
+    /** The same image in an answer. */
+    const imageOf = (id: string) => ({
+      url: `https://files.example.com/${id}.png`,
+      alt: "",
+      width: 1,
+      height: 1,
+    })
 
     const hero = (heading: string, fields: object = {}) => ({
       type: "hero",
@@ -169,7 +176,6 @@ medusaIntegrationTestRunner({
         const { status, data } = await get("/page/about-us")
 
         expect(status).toBe(200)
-        // The images are left out: their ids say nothing to a storefront.
         expect(data).toEqual({
           entry: {
             id: entry.id,
@@ -183,6 +189,7 @@ medusaIntegrationTestRunner({
             fields: {
               seo_title: "About",
               seo_description: "",
+              seo_image: imageOf("image_1"),
               hide_from_search: true,
             },
             blocks: [
@@ -192,6 +199,7 @@ medusaIntegrationTestRunner({
                 fields: {
                   heading: "Hello",
                   text: "Welcome",
+                  image: imageOf("image_2"),
                   button_label: "Contact",
                   button_link: { url: "/contact" },
                 },
@@ -203,6 +211,7 @@ medusaIntegrationTestRunner({
                 fields: {
                   heading: "Bye",
                   text: "",
+                  image: null,
                   button_label: "",
                   button_link: null,
                 },
@@ -384,6 +393,7 @@ medusaIntegrationTestRunner({
               fields: {
                 seo_title: "",
                 seo_description: "",
+                seo_image: null,
                 hide_from_search: true,
               },
             },
@@ -399,6 +409,7 @@ medusaIntegrationTestRunner({
               fields: {
                 seo_title: "One",
                 seo_description: "",
+                seo_image: imageOf("image_1"),
                 hide_from_search: false,
               },
             },

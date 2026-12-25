@@ -13,12 +13,26 @@ export type FieldKind =
 /** A value as a draft and a column hold it. An empty text is `""`. */
 export type FieldValue = string | boolean
 
+/** An image as the Store API returns it. */
+export type StoreImage = {
+  url: string
+  /** In the language of the answer, or else in the original. */
+  alt: string
+  /** Both `null` for an SVG that does not state them. */
+  width: number | null
+  height: number | null
+}
+
+/** By id. Has only images that exist. */
+export type StoreImages = ReadonlyMap<string, StoreImage>
+
 /** A value as the Store API returns it. */
 export type StoreFieldValue =
   | string
   | boolean
   | RichTextDocument
   | { url: string }
+  | StoreImage
   | null
 
 export type FieldProblem = {
@@ -34,8 +48,8 @@ export type FieldDefinition = {
   empty: FieldValue
   /** Checks a value that is not `null` and returns it as it is stored. */
   parse(value: unknown): { value: FieldValue } | { problem: FieldProblem }
-  /** Without it, the Store API leaves the field out. */
-  toStore?(value: FieldValue): StoreFieldValue
+  /** `undefined` for an image that is not one of `images`. */
+  toStore(value: FieldValue, images: StoreImages): StoreFieldValue | undefined
 }
 
 type TextOptions = { label?: string; required?: boolean }
@@ -44,7 +58,7 @@ function textField(
   kind: FieldKind,
   { label, required = false }: TextOptions,
   parseText: (text: string) => ReturnType<FieldDefinition["parse"]>,
-  toStore?: FieldDefinition["toStore"]
+  toStore: FieldDefinition["toStore"]
 ): FieldDefinition {
   return {
     kind,
@@ -114,11 +128,11 @@ export const field = {
       (value) => (value === "" ? null : { url: String(value) })
     ),
 
-  /**
-   * The id of an image. The Store API leaves it out until the media library can
-   * turn it into an address, so a storefront never sees a bare id.
-   */
-  image: (options: TextOptions = {}) => textField("image", options, plainText),
+  /** The id of an image, which a storefront never sees. */
+  image: (options: TextOptions = {}) =>
+    textField("image", options, plainText, (value, images) =>
+      value === "" ? null : images.get(String(value))
+    ),
 
   boolean: (options: { label?: string } = {}): FieldDefinition => ({
     kind: "boolean",

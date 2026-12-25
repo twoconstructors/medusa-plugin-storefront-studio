@@ -160,6 +160,7 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
     "fields": {
       "seo_title": "",
       "seo_description": "",
+      "seo_image": null,
       "hide_from_search": false
     },
     "blocks": [
@@ -169,6 +170,12 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
         "fields": {
           "heading": "Hallo",
           "text": "",
+          "image": {
+            "url": "https://files.example.com/….jpg",
+            "alt": "Leinen",
+            "width": 1600,
+            "height": 900
+          },
           "button_label": "Kontakt",
           "button_link": { "url": "/kontakt" }
         }
@@ -201,9 +208,9 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
 - **A link** is `{ "url": "…" }`, or `null` when there is none. The address starts with `https://`, `http://`, a single `/`, `mailto:` or `tel:`.
 - **Rich text** is a [Tiptap](https://tiptap.dev) JSON document, or `null` when it is empty. It has only paragraphs, headings of level 2 and 3, bulleted and numbered lists, line breaks, bold, italic and links.
 - **An empty text** is `""`.
-- **Images** are left out until the media library is there.
+- **An image** is `{ "url": "…", "alt": "…", "width": 1600, "height": 900 }`, or `null` when there is none, also when it was deleted. A language can have another image than the original. `alt` is in the language of the answer, or else in the original, and can be `""`. `width` and `height` are in pixels, and both `null` for an SVG that does not state them. A page's `seo_image` is for a link to the page that someone shares.
 - **A block that is limited to other languages** is left out.
-- **New keys can appear** in an entry, a block or a link. Ignore those you do not know, and skip a block whose `type` you have no component for.
+- **New keys can appear** in an entry, a block, a link or an image. Ignore those you do not know, and skip a block whose `type` you have no component for.
 
 A type that does not exist, an address that does not exist in the language, a page that is not published, one that is off in the language and one that is in none of the request's channels all give the same answer, `404`:
 
@@ -243,9 +250,9 @@ It opens the draft of this one entry, as it was last saved, for 15 minutes. With
 
 What differs from a published entry:
 
-- **What a publish would refuse is there,** or is empty: `title`, `slug` and any required field can be `""`, and a link or rich text `null`. A value that is broken is in its empty form.
+- **What a publish would refuse is there,** or is empty: `title`, `slug` and any required field can be `""`, and a link, rich text or an image `null`. A value that is broken is in its empty form.
 - **`published_at`** is when the page that is live was published, or `null` when none is. For an earlier version, it is when that one was published.
-- **Texts** are those of the draft, and what is not translated is in the original, and so is a field that is switched off in Medusa's translation settings. A language that is switched off for the page is shown, so that its editor can see it. As on the live page, it is not in `alternates`.
+- **Texts** are those of the draft, and what is not translated is in the original, and so is a field that is switched off in Medusa's translation settings. A language that is switched off for the page is shown, so that its editor can see it. As on the live page, it is not in `alternates`. The alt text of an image is the one that is live, because an image has no draft.
 - **The sales channels** are those of the draft too: a page that is in none of the request's channels gives the usual `404`, and so does one that was deleted.
 - **A token that is missing, changed, expired or for another entry** gives a `401` with `code: "invalid_preview_token"`. Get a new one and try again.
 - **Nothing may be kept:** every answer of this route has `Cache-Control: no-store`, also an error. An error that Medusa gives before the route, such as the `400` for a missing publishable key, does not.
@@ -466,11 +473,11 @@ To upload an image, send it as `file` in a multipart body, one in each request. 
 - **JPG, PNG, WebP, GIF and SVG** are accepted, up to 20 MB. The server finds out what a file is from its content, whatever its name says, and stores it as it was sent, under a name of its own.
 - **`width` and `height`** are in pixels, as a browser shows the image. Both are `null` for an SVG that does not state them.
 - **A file that is refused** gets a `400` with a `code`: `unsupported_image` for one that is not a whole image of these formats, `unsafe_svg` for an SVG with anything that is not known to be safe, such as a script, or `image_too_large`. Nothing of it is kept.
-- **An image has no draft.** To change it, send any of `name`, `alt` and `translations`, as `{ "alt": "Linen", "translations": { "de-DE": "Leinen" } }`. What you leave out stays, and an empty text removes the translation. When two people change one text, the last one wins.
+- **An image has no draft.** To change it, send any of `name`, `alt` and `translations`, as `{ "alt": "Linen", "translations": { "de-DE": "Leinen" } }`. What you leave out stays, and an empty text removes the translation. When two people change one text, the last one wins. Visitors get a new alt text at once, and [an event](#when-an-image-changes) names the pages that show it.
 - **`translations`** has the alt text in each language of the store. It is also in Medusa, under Settings → Translations. A language that the store does not have is refused with the code `unknown_locale`, and your `defaultLocale` with `original_locale`, because its text is `alt`.
 - **To use an image,** save its `id` in an image field of a draft, such as `seo_image`, or in a translation of one.
 - **`used_in`** lists the entries that use it, as `{ id, type, title }` with the title of the draft: those whose draft names it, and those that are live with it. `usage_count` is their number. An image that was put into a live page through Medusa's own translations is not counted.
-- **`earlier_versions`** lists the entries of which only earlier versions name it, with their number as `count`. Restoring such a version after the image was deleted leaves a gap.
+- **`earlier_versions`** lists the entries of which only earlier versions name it, with their number as `count`. Restoring such a version after the image was deleted leaves a gap, which you have to fill before you publish.
 - **An image in use cannot be deleted.** The answer is a `400` with `code: "image_in_use"`, a `message` and `used_in`.
 - **An image that does not exist** can stay in a draft, for example after you restored a version. A save warns with the code `unknown_image` at the field, and a publish is refused with it, until you choose another image. In a language that the store does not have, and in your `defaultLocale`, it is only a warning.
 - **Deleting** also removes the translations. When the file storage fails, the image is gone all the same, and the server's log names the file that is left over.
@@ -522,6 +529,7 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 | `storefront_studio.entry.unpublished` | A live entry was taken offline |
 | `storefront_studio.entry.deleted` | An entry was deleted |
 | `storefront_studio.placement.changed` | A homepage was set, replaced or removed |
+| `storefront_studio.image.updated` | An alt text of an image was changed, in any language |
 
 The events of an entry have `{ id, type, slug, locales }`. A publish that changed the address adds `previous_slug`, so that a storefront can refresh both. The `slug` of a deleted entry is `null` when it was not live.
 
@@ -566,6 +574,26 @@ export const config: SubscriberConfig = {
 - the default homepage's own address, when `sales_channel_id` is not `null` and either id is. The channel then stops or starts using the default, so the `is_homepage` of that page changes there too. The event does not name the page: it is the first in `GET /admin/content/placements`, with a `sales_channel_id` of `null`, if there is a default.
 
 After a publish, fetch `/` again too when the page is a homepage.
+
+### When an image changes
+
+An alt text is live as soon as it is saved, on every page that uses the image. `storefront_studio.image.updated`, which is `ImageEvents.UPDATED`, says where:
+
+```json
+{
+  "id": "sfimage_01…",
+  "entries": [
+    {
+      "id": "sfentry_01…",
+      "type": "page",
+      "slug": "about-us",
+      "locales": [{ "locale": "de-DE", "slug": "ueber-uns" }]
+    }
+  ]
+}
+```
+
+`entries` are the live entries that use the image, with the same keys as an entry's own event, so refresh their addresses in the same way, and `/` when one of them is a homepage. It is empty when no live page uses the image. An upload, a new name and a delete change nothing that visitors see, so they send no event. Neither does a text that someone changes in Medusa under Settings → Translations.
 
 ## Check a page before it is published
 

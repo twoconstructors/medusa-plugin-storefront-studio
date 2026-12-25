@@ -6,6 +6,7 @@ import {
   type FieldDefinition,
   type FieldValue,
   type StoreFieldValue,
+  type StoreImages,
 } from "./fields"
 import { isRecord } from "./is-record"
 import { blockTypes } from "./registry"
@@ -124,30 +125,58 @@ export function checkForPublish(
  * The Store API form of a type's or a block's own fields, from its live row and
  * the texts that Medusa has for it in the language of the answer. A translation
  * that is missing, or that was broken in Medusa's screen, gives the original, and
- * an original that does not pass its check an empty value.
+ * an original that does not pass its check an empty value. So does an image that
+ * does not exist. `images` has those of `storeImageIds` that do.
  */
 export function toStoreFields(
   definition: Definition,
   row: Record<string, unknown>,
+  images: StoreImages,
   translations: Record<string, unknown> = {}
 ): Record<string, StoreFieldValue> {
   const result: Record<string, StoreFieldValue> = {}
   for (const [name, field] of Object.entries(definition.fields)) {
-    if (field.toStore) {
-      const translated = isTranslatable(definition.model, name)
-        ? usableValue(field, translations[name])
-        : undefined
-      result[name] = field.toStore(
-        translated ?? usableValue(field, row[name]) ?? field.empty
-      )
-    }
+    const values = [
+      ...usableValues(definition, name, row, translations),
+      field.empty,
+    ].map((value) => field.toStore(value, images))
+    result[name] = values.find((value) => value !== undefined) ?? null
   }
   return result
 }
 
-/** The title in the language of the answer, as `toStoreFields` has a field. */
-export function toStoreTitle(title: string, translation: unknown): string {
-  return String(usableValue(titleField, translation) ?? title)
+/** The ids of the images that `toStoreFields` needs, also of those that are gone. */
+export function storeImageIds(
+  definition: Definition,
+  row: Record<string, unknown>,
+  translations: Record<string, unknown> = {}
+): string[] {
+  return Object.entries(definition.fields).flatMap(([name, { kind }]) =>
+    kind === "image"
+      ? usableValues(definition, name, row, translations).map(String)
+      : []
+  )
+}
+
+/**
+ * A text that is in no definition, such as a title, in the language of the
+ * answer, as `toStoreFields` has a field.
+ */
+export function toStoreText(original: string, translation: unknown): string {
+  return String(usableValue(titleField, translation) ?? original)
+}
+
+/** What a field can show: its translation, or else its original. */
+function usableValues(
+  { model, fields }: Definition,
+  name: string,
+  row: Record<string, unknown>,
+  translations: Record<string, unknown>
+): FieldValue[] {
+  const values = isTranslatable(model, name)
+    ? [translations[name], row[name]]
+    : [row[name]]
+  return values.flatMap((value) => usableValue(fields[name], value) ?? [])
 }
 
 /** `undefined` for a value that is empty or does not pass its field's check. */

@@ -2,6 +2,7 @@ import type { InferTypeOf } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
 import type { ImageType } from "../../images/formats"
 import type { DateFilter } from "./entries"
+import type { LocaleAddress } from "./live"
 import type { StorefrontStudioImage } from "./models"
 
 /** What a list is sorted by, in Medusa's form: `-` is for descending. */
@@ -64,6 +65,14 @@ export type Image = {
 
 /** An entry that names an image, with the title of its draft. */
 export type ImageEntry = { id: string; type: string; title: string }
+
+/** An entry that is live with an image, with its addresses as an event has them. */
+export type LiveImageEntry = {
+  id: string
+  type: string
+  slug: string
+  locales: LocaleAddress[]
+}
 
 export type ImageUse = {
   /** An image that has some of these cannot be deleted. */
