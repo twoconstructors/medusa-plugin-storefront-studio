@@ -1,12 +1,18 @@
 import type { ContentError, DefinitionDescription } from "../../definitions"
-import { isSame, partOf, type EditedContent } from "./draft-parts"
+import {
+  addressAt,
+  isSame,
+  originalPath,
+  partOf,
+  type EditedContent,
+} from "./draft-parts"
 import type { DraftState } from "./draft-store"
 import { placesOf, translatedPlaces, type Place } from "./places"
 
 /** Why the draft could not be published. */
 export type Problem = {
   error: ContentError
-  /** Missing for what the editor does not show, such as a translated address. */
+  /** Missing for what the editor does not show, such as an image. */
   place?: Place
   /** What is known of a place that is not shown. */
   hidden?: Hidden
@@ -117,6 +123,10 @@ function isChanged(
   if (block && !blockOf(content, block.key)) {
     return true
   }
+  if (originalPath(path) === "slug") {
+    // The original's can be the one that a language needs another for.
+    return addressAt(content, path) !== addressAt(refused, path)
+  }
   if (!isSame(partOf(content, path), partOf(refused, path))) {
     return true
   }
@@ -133,8 +143,8 @@ function isChanged(
 }
 
 /**
- * Reads what a path is about that is not in the form: a translated address, a
- * language that the store does not have any more, or a whole block.
+ * Reads what a path is about that is not in the form: an image, a language that
+ * the store does not have any more, or a whole block.
  */
 function hiddenOf(
   path: string,

@@ -262,10 +262,9 @@ test.describe("with other languages", () => {
     await expect(tab(page, "Settings")).toHaveAttribute("aria-selected", "true")
     await expect(field(page, "Title")).toBeFocused()
     await page.keyboard.type("Alles über uns")
-    // The address and the channels are the original's.
-    await expect(field(page, "Address")).toHaveCount(0)
-    await expect(editor(page).getByRole("radio")).toHaveCount(0)
-    await expect(editor(page).getByRole("switch")).toHaveCount(0)
+    // Of the original, only what is the same in every language.
+    await expect(field(page, "Title")).toHaveCount(1)
+    await expect(editor(page).getByRole("switch")).toHaveCount(2)
 
     // From the top again, and past the one that is translated now.
     await next(page).click()

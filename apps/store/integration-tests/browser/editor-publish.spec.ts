@@ -296,7 +296,7 @@ test.describe("with a second language", () => {
   test.beforeEach(({ get, post }) => setLocales(get, post, "de-DE"))
   test.afterEach(({ get, post }) => setLocales(get, post))
 
-  test("a problem of a translation leads to it, if the editor shows it", async ({
+  test("a problem of a translation leads to it", async ({
     page,
     get,
     post,
@@ -333,10 +333,10 @@ test.describe("with a second language", () => {
 
     await expect(listed(page)).toHaveText([
       /^Title \(German\): This text was changed in Medusa/,
-      "Address (German): “Team” already uses this address. This can’t be edited here yet, so change it through the API.",
+      "Address (German): “Team” already uses this address",
     ])
     await tab(page, "Settings").click()
-    await problems(page).getByRole("button").click()
+    await problems(page).getByRole("button", { name: /^Title/ }).click()
     await expect(field(page, "Title")).toBeFocused()
     await expect(field(page, "Title")).toHaveValue("Über")
     await expect(editor(page)).toContainText("English: About us")

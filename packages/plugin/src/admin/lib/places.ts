@@ -65,7 +65,9 @@ const fieldsOf = (definition: DefinitionDescription | undefined) =>
 /** What the form has in a language, of the places that it has in the original. */
 export const translatedPlaces = (places: Place[], locale: string): Place[] =>
   places
-    .filter(({ path, field }) => (field ? field.translatable : path === "title"))
+    .filter(({ path, field }) =>
+      field ? field.translatable : path === "title" || path === "slug"
+    )
     .map((place) => ({
       ...place,
       path: translationPath(place.path, locale),
@@ -97,8 +99,8 @@ export function nextMissing(
   const start = places.findIndex(({ path }) => path === after) + 1
   return [...places.slice(start), ...places.slice(0, start)].find(
     ({ path, field, block }) =>
-      // Links are translated too, but they do not count.
-      field?.kind !== "link" &&
+      // A language can have its own links and address too, but they do not count.
+      (field ? field.kind !== "link" : originalPath(path) === "title") &&
       (!block || isShownIn(block, locale)) &&
       textState(
         partOf(content, originalPath(path)) as FieldValue,

@@ -142,6 +142,28 @@ describe("changesOf, in other languages", () => {
       { kind: "confirmed", locale: "lv" },
     ])
   })
+
+  it("lists addresses and switches, but no language that has nothing", () => {
+    const stored = {
+      ...CONTENT,
+      blocks: [],
+      translations: { lv: inLanguage({ slug: "par", is_enabled: false }) },
+    }
+    const content = {
+      ...stored,
+      translations: {
+        lv: inLanguage({}),
+        de: inLanguage({ slug: "wir", is_enabled: false }),
+        fr: inLanguage({}),
+      },
+    }
+    expect(changesOf({ content, stored }, PAGE, [HERO])).toEqual([
+      { kind: "language", locale: "de", isOn: false },
+      { kind: "slug", locale: "de", text: "wir" },
+      { kind: "language", locale: "lv", isOn: true },
+      { kind: "slug", locale: "lv", text: "" },
+    ])
+  })
 })
 
 describe("plainTextOf", () => {

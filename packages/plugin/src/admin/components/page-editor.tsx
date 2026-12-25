@@ -20,8 +20,8 @@ import { useHref, useLocation, useNavigate } from "react-router-dom"
 import type { ContentError } from "../../definitions"
 import { suggestSlug } from "../../definitions/slug"
 import { countTexts } from "../../definitions/translation-counts"
-import { asAddress, readAddress } from "../lib/address-input"
 import {
+  addressAt,
   localeOf,
   originalPath,
   translationOf,
@@ -48,6 +48,7 @@ import { useFailureText } from "../lib/use-failure-text"
 import { useLeaveGuard } from "../lib/use-leave-guard"
 import { asShown } from "../lib/use-page-title"
 import { useShownStorefronts } from "../lib/use-storefronts"
+import { AddressField, AddressSettings } from "./address-field"
 import { AskPrompt } from "./ask-prompt"
 import { BlockList } from "./block-list"
 import { ChangesDialog } from "./changes-dialog"
@@ -57,6 +58,7 @@ import { EditorHeader, EditorState, PUBLISH_BUTTON_ID } from "./editor-header"
 import { EditorViews } from "./editor-views"
 import { focusField, FormField } from "./form-field"
 import { LanguageSelect, LoadLanguages } from "./language-select"
+import { LanguageSwitches } from "./language-switches"
 import { LiveMessage } from "./live-message"
 import { Notice } from "./notice"
 import { Preview } from "./preview"
@@ -211,14 +213,18 @@ const Editor = ({
 
   const problems = problemsOf(state, definition, blockTypes, codes)
   const problemByPath = errorsByPath(problems)
-  /** Told while editing. What is stored is older than what is typed now. */
-  const warning =
-    content.slug === stored.slug
-      ? state.warnings.find(({ path }) => path === "slug")
-      : undefined
+  /**
+   * Of the addresses, told while editing. What is stored is older than what is
+   * typed now.
+   */
+  const warnings = state.warnings.filter(
+    ({ path }) =>
+      originalPath(path) === "slug" &&
+      addressAt(content, path) === addressAt(stored, path)
+  )
   /** By path. A refused value is not even saved, so that comes first. */
   const errors: Record<string, ContentError> = {
-    ...(warning && { slug: warning }),
+    ...Object.fromEntries(warnings.map((warning) => [warning.path, warning])),
     ...problemByPath,
     ...refused,
   }
@@ -299,12 +305,15 @@ const Editor = ({
       return () => cancelAnimationFrame(frame)
     }
   }, [target])
-  const goTo = ({ path, block, locale }: Place) => {
+  const goTo = ({ path, field, block, locale }: Place) => {
     const isInContent =
       block !== undefined ||
       originalPath(path) === "title" ||
       (path === "slug" && !isPublished)
-    setLocale(locale)
+    // The addresses and the channels in Settings are there in every language.
+    if (isInContent || field) {
+      setLocale(locale)
+    }
     setTab(isInContent ? "content" : "settings")
     if (block) {
       openBlock(block.key, true)
@@ -339,14 +348,6 @@ const Editor = ({
       ...(followsTitle.current &&
         !isPublished && { slug: suggestSlug(title) }),
     })
-  const addressProps = {
-    slug: content.slug,
-    error: errors.slug,
-    onChange: (slug: string) => {
-      followsTitle.current = false
-      store.change({ slug })
-    },
-  }
   const translating: Translating | undefined = language && {
     language,
     originalName: languages?.original?.name,
@@ -367,7 +368,6 @@ const Editor = ({
       about: SEARCH_TITLE_LENGTH,
     }),
   }
-  const addressTitleId = useId()
   const searchTitleId = useId()
 
   return (
@@ -514,7 +514,16 @@ const Editor = ({
                   {!isPublished && (
                     <>
                       <AddressField
-                        {...addressProps}
+                        label={t("storefrontStudio.editor.address.title")}
+                        slug={content.slug}
+                        placeholder={t(
+                          "storefrontStudio.editor.address.example"
+                        )}
+                        error={errors.slug}
+                        onChange={(slug) => {
+                          followsTitle.current = false
+                          store.change({ slug })
+                        }}
                         hint={
                           followsTitle.current
                             ? t("storefrontStudio.editor.address.hint")
@@ -544,26 +553,28 @@ const Editor = ({
               className="sfs-editor-form"
               inert={isPublishing}
             >
-              {!translating && (
-                <>
-                  {isPublished && (
-                    <SettingsSection
-                      id={addressTitleId}
-                      title={t("storefrontStudio.editor.address.title")}
-                      text={t("storefrontStudio.editor.address.text")}
-                    >
-                      <AddressField {...addressProps} isLabelHidden />
-                    </SettingsSection>
-                  )}
-                  <ChannelsField
-                    ids={content.sales_channel_ids}
-                    error={errors.sales_channel_ids}
-                    onChange={(sales_channel_ids) =>
-                      store.change({ sales_channel_ids })
-                    }
-                  />
-                </>
-              )}
+              <AddressSettings
+                content={content}
+                languages={languages}
+                isPublished={isPublished}
+                errors={errors}
+                onChange={(path, slug) => store.change({ [path]: slug })}
+              />
+              <LanguageSwitches
+                languages={languages?.languages ?? []}
+                status={statuses}
+                onChange={(code, isOn) =>
+                  store.change({ [translationPath("is_enabled", code)]: isOn })
+                }
+              />
+              <ChannelsField
+                ids={content.sales_channel_ids}
+                error={errors.sales_channel_ids}
+                onChange={(sales_channel_ids) =>
+                  store.change({ sales_channel_ids })
+                }
+              />
+              {/* Only these follow the language that is chosen. */}
               <SettingsSection
                 key={`search-${language?.code}`}
                 id={searchTitleId}
@@ -591,11 +602,6 @@ const Editor = ({
                   />
                 )}
               </SettingsSection>
-              {translating && (
-                <span className="sfs-hint text-ui-fg-muted">
-                  {t("storefrontStudio.editor.translate.settings")}
-                </span>
-              )}
             </Tabs.Content>
           </div>
         </Tabs>
@@ -663,54 +669,6 @@ function reasonNotToPublish({
     return "empty"
   }
   return entry.status === "published" ? "unchanged" : undefined
-}
-
-const AddressField = ({
-  slug,
-  error,
-  hint,
-  isLabelHidden,
-  onChange,
-}: {
-  slug: string
-  error: ContentError | undefined
-  hint?: string
-  isLabelHidden?: boolean
-  onChange: (slug: string) => void
-}) => {
-  const { t } = useTranslation()
-  return (
-    <FormField
-      label={t("storefrontStudio.editor.address.title")}
-      path="slug"
-      error={error}
-      hint={hint}
-      isLabelHidden={isLabelHidden}
-    >
-      {(control) => (
-        <Input
-          {...control}
-          className="sfs-input"
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          placeholder={t("storefrontStudio.editor.address.example")}
-          value={asAddress(slug)}
-          onChange={({ target }) => {
-            const { value, selectionStart } = target
-            const read = readAddress(value, selectionStart ?? value.length, slug)
-            const shown = asAddress(read.slug)
-            if (value !== shown) {
-              // Before React does it, which would move the cursor to the end.
-              target.value = shown
-              target.setSelectionRange(read.caret, read.caret)
-            }
-            onChange(read.slug)
-          }}
-        />
-      )}
-    </FormField>
-  )
 }
 
 /**

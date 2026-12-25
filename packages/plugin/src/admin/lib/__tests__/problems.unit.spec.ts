@@ -74,7 +74,7 @@ const paths = (...args: Parameters<typeof left>) =>
 describe("problemsOf", () => {
   it("lists them in the form's order, and then what is not in the form", () => {
     const errors = [
-      at("translations.de-DE.slug", "slug_in_use"),
+      at("translations.fr-FR.slug", "slug_in_use"),
       at("fields.seo_title"),
       at("sales_channel_ids"),
       at("blocks.b.fields.heading"),
@@ -142,11 +142,10 @@ describe("problemsOf", () => {
     expect(problems.map(({ place }) => place?.path)).toEqual([
       "fields.seo_title",
       "translations.de-DE.title",
+      "translations.de-DE.slug",
       heading,
-      undefined,
     ])
-    expect(problems[2].place).toMatchObject({ block: second, locale: "de-DE" })
-    expect(problems[3].hidden).toMatchObject({ name: "slug", locale: "de-DE" })
+    expect(problems[3].place).toMatchObject({ block: second, locale: "de-DE" })
 
     const typed = { value: "Hallo", original: "" }
     const translated = {
@@ -156,8 +155,20 @@ describe("problemsOf", () => {
     expect(paths(errors, { blocks: [first, translated] })).toEqual([
       "fields.seo_title",
       "translations.de-DE.title",
-      undefined,
+      "translations.de-DE.slug",
     ])
+  })
+
+  it("loses that of a language's address when the page moves there", () => {
+    const errors = [at("translations.de-DE.slug", "slug_in_use")]
+    const german = (slug: string) => ({
+      translations: { "de-DE": { is_enabled: true, slug, fields: {} } },
+    })
+    expect(paths(errors, german("ueber"))).toEqual([])
+    // It had none of its own, so the original's was in use there.
+    expect(paths(errors, { slug: "us" })).toEqual([])
+    expect(paths(errors, german("about"))).toHaveLength(1)
+    expect(paths(errors, { ...german("about"), slug: "us" })).toHaveLength(1)
   })
 
   it("loses one when its value is changed, and only that one", () => {

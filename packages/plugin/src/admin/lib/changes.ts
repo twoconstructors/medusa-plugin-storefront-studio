@@ -1,6 +1,11 @@
 import type { DefinitionDescription, FieldDescription } from "../../definitions"
 import type { EditedBlock } from "./blocks"
-import { translationOf } from "./draft-parts"
+import {
+  originalPath,
+  partOf,
+  translationOf,
+  translationPath,
+} from "./draft-parts"
 import type { DraftState } from "./draft-store"
 import { placesOf, translatedPlaces } from "./places"
 import { plainTextOf } from "./plain-rich-text"
@@ -39,6 +44,8 @@ export type Change =
       block?: EditedBlock
       isOn: boolean
     }
+  /** Whether the page is on in a language. */
+  | { kind: "language"; locale: string; isOn: boolean }
   | { kind: "added" | "removed"; block: EditedBlock }
   | { kind: "channels" | "order" }
 
@@ -105,9 +112,16 @@ function translationChanges(
     )
   )
   const places = placesOf(content, definition, blockTypes)
-  return [...locales].sort().flatMap((locale) =>
-    translatedPlaces(places, locale).flatMap(
+  return [...locales].sort().flatMap((locale) => [
+    ...switchChanges({ content, stored }, locale),
+    ...translatedPlaces(places, locale).flatMap(
       ({ path, definition, field, block }): Change[] => {
+        if (originalPath(path) === "slug") {
+          const text = String(partOf(content, path))
+          return text === partOf(stored, path)
+            ? []
+            : [{ kind: "slug", locale, text }]
+        }
         const now = translationOf(content, path)
         const before = translationOf(stored, path)
         const text = now?.value ?? ""
@@ -129,8 +143,19 @@ function translationChanges(
             : { kind: "title", locale, text },
         ]
       }
-    )
-  )
+    ),
+  ])
+}
+
+function switchChanges(
+  { content, stored }: Pick<DraftState<never>, "content" | "stored">,
+  locale: string
+): Change[] {
+  const path = translationPath("is_enabled", locale)
+  const isOn = partOf(content, path) === true
+  return isOn === partOf(stored, path)
+    ? []
+    : [{ kind: "language", locale, isOn }]
 }
 
 /** Of the fields that the editor shows. A missing value is an empty one. */

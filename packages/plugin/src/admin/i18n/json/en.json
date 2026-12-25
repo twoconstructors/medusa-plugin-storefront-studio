@@ -200,7 +200,7 @@
       "problems": {
         "title_one": "Fix {{count}} thing to publish",
         "title_other": "Fix {{count}} things to publish",
-        "elsewhere": "{{problem}} This can’t be edited here yet, so change it through the API."
+        "elsewhere": "{{problem}} This can’t be edited here, so change it through the API."
       },
       "failed": {
         "save": "Your changes are not saved.",
@@ -312,6 +312,10 @@
         "hint": "Filled in from the title. You can change it.",
         "example": "/about-us"
       },
+      "languages": {
+        "title": "Translations",
+        "text": "A language that is off gets “page not found”."
+      },
       "channels": {
         "title": "Sales channels",
         "loading": "Loading sales channels",
@@ -363,7 +367,10 @@
         "linkHint_unnamed": "Leave it empty to use the same link as in the original.",
         "notShown": "Not shown in {{language}}",
         "notShownText": "This block isn’t shown in {{language}}, so its texts don’t count.",
-        "settings": "The other settings of the page are in the original."
+        "sameAddress": "Same address as in {{language}}",
+        "sameAddress_unnamed": "Same address as in the original",
+        "addressInContent": "Until the first publish, the address in {{language}} is under Content, below the original title.",
+        "addressInContent_unnamed": "Until the first publish, the original address is under Content, below the original title."
       },
       "leave": {
         "title": "Leave without saving?",

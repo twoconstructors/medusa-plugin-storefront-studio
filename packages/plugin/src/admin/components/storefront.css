@@ -349,6 +349,26 @@ body:has(.sfs-editor) [data-sonner-toast] {
   padding: 4px 8px;
 }
 
+.sfs-language-switches {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* All of it can be clicked. */
+.sfs-language-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 20px;
+  cursor: pointer;
+}
+
+.sfs-language-switch > .sfs-cut {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .sfs-storefront-name {
   display: flex;
   align-items: center;
@@ -1053,8 +1073,13 @@ textarea.sfs-input {
     color: var(--fg-interactive);
   }
 
-  .sfs-language-menu [role="option"] {
+  .sfs-language-menu [role="option"],
+  .sfs-language-switch {
     min-height: 44px;
+  }
+
+  .sfs-language-switches {
+    gap: 0;
   }
 
   .sfs-translation-summary button,

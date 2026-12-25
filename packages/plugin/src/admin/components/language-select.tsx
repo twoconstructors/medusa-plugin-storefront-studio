@@ -69,7 +69,9 @@ export const LanguageSelect = ({
                 {refusedIn.has(code) ? (
                   <NotSaved />
                 ) : (
-                  <State status={status.find(({ locale }) => locale === code)} />
+                  <LanguageState
+                    status={status.find(({ locale }) => locale === code)}
+                  />
                 )}
               </span>
             </Select.Item>
@@ -93,7 +95,12 @@ const NotSaved = () => {
   )
 }
 
-const State = ({ status }: { status: LanguageStatus | undefined }) => {
+/** What a language needs, that it is translated, or that the page is off in it. */
+export const LanguageState = ({
+  status,
+}: {
+  status: LanguageStatus | undefined
+}) => {
   const { t } = useTranslation()
   if (!status || (status.is_enabled && status.total === 0)) {
     return null

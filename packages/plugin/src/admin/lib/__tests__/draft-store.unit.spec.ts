@@ -1239,6 +1239,40 @@ describe("DraftStore with translations", () => {
     expect(store.getState()).toMatchObject({ progress: "saved", refused: {} })
   })
 
+  it("saves a language's address and switch, and the rest without a refused one", async () => {
+    const [slug, isEnabled] = ["slug", "is_enabled"].map((name) =>
+      translationPath(name, DE)
+    )
+    const { store, requests, pause, accept, refuse } = open({ title: "A" })
+    store.change({ [slug]: "", [isEnabled]: true })
+    expect(store.getState().content.translations).toEqual({})
+    store.change({ [isEnabled]: false })
+    store.change({ [isEnabled]: true })
+    await pause()
+    expect(requests).toHaveLength(0)
+
+    store.translate(TITLE, "X")
+    store.change({ [slug]: "No!", [isEnabled]: false })
+    await pause()
+    const title = text("X", "A")
+    expect(requests[0].content.translations).toEqual(
+      german({ title, slug: "No!", is_enabled: false })
+    )
+    await refuse(0, slug)
+    expect(requests[1].content.translations).toEqual(
+      german({ title, is_enabled: false })
+    )
+    // Both are kept that are changed while the answer is on its way.
+    store.change({ [isEnabled]: true, [slug]: "ueber" })
+    await accept(1)
+    await pause()
+    expect(requests[2].content.translations).toEqual(
+      german({ title, slug: "ueber" })
+    )
+    await accept(2)
+    expect(store.getState()).toMatchObject({ progress: "saved", refused: {} })
+  })
+
   it("does not refuse a translation for its original", async () => {
     const { store, requests, pause, accept, refuse } = open({ blocks: [hero()] })
     const { key } = store.getState().content.blocks[0]

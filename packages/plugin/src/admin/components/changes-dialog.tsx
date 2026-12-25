@@ -266,7 +266,7 @@ function useNamedChanges(
           }
         case "slug":
           return {
-            label: nameOf({ name: "slug" }).full,
+            label: inLanguage(nameOf({ name: "slug" }).full, change.locale),
             // As in its field, which takes it back with the slash.
             text: change.text && `/${change.text}`,
             note: text("emptied"),
@@ -288,6 +288,14 @@ function useNamedChanges(
         case "switch":
           return {
             label: nameOf(change).full,
+            note: text(change.isOn ? "on" : "off"),
+          }
+        case "language":
+          return {
+            label: inLanguage(
+              t("storefrontStudio.editor.languages.title"),
+              change.locale
+            ),
             note: text(change.isOn ? "on" : "off"),
           }
         case "channels":

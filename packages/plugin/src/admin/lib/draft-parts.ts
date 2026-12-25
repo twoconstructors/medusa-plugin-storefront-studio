@@ -1,5 +1,6 @@
 import type {
   DraftContent,
+  EntryTranslation,
   FieldValue,
   TranslatedFields,
   TranslatedText,
@@ -14,10 +15,10 @@ export type EditedContent = Omit<DraftContent, "blocks"> & {
 
 /**
  * What can be changed, by the path that the server's errors have: `title`,
- * `slug`, `sales_channel_ids`, `fields.<name>`, and the translations of a title
- * and of a field, which `translationPath` gives. What is in a block has the
- * block's key in its path, and not its id. A translation is `null` when it is
- * missing.
+ * `slug`, `sales_channel_ids`, `fields.<name>`, and what `translationPath` gives:
+ * the translations of a title and of a field, and a language's own `slug` and
+ * `is_enabled`. What is in a block has the block's key in its path, and not its
+ * id. A translation is `null` when it is missing.
  */
 export type DraftParts = Record<
   string,
@@ -40,7 +41,10 @@ export function originalPath(path: string): string {
   return key === undefined ? own : `${BLOCK}${key}.${own}`
 }
 
-/** The path of a text's translation, from that of its original. */
+/**
+ * The path of a text's translation, from that of its original. Also of a
+ * language's own `slug` and `is_enabled`.
+ */
 export function translationPath(original: string, locale: string): string {
   const { key, name } = read(original)
   return key === undefined
@@ -90,13 +94,34 @@ export function ownPath(path: string, sent: EditedBlock[]): string {
 const blockOf = ({ blocks }: EditedContent, key: string) =>
   blocks.find((block) => block.key === key)
 
+/** As the server has a language that is not in the draft. */
+const NEW_LANGUAGE: EntryTranslation = {
+  is_enabled: true,
+  slug: "",
+  fields: {},
+}
+
+const languageOf = ({ translations }: EditedContent, locale: string) =>
+  translations[locale] ?? NEW_LANGUAGE
+
+/** What a language has that is no translation of a text. */
+const isOfLanguage = ({ name, isField }: Part): boolean =>
+  !isField && (name === "slug" || name === "is_enabled")
+
+/** Where the entry is, at the path of an address: an empty one is the original's. */
+export const addressAt = (content: EditedContent, path: string): string =>
+  String(partOf(content, path)) || content.slug
+
 export function partOf(
   content: EditedContent,
   path: string
 ): DraftParts[string] {
-  const { key, locale, name, isField } = read(path)
+  const part = read(path)
+  const { key, locale, name, isField } = part
   if (locale !== undefined) {
-    return translationOf(content, path) ?? null
+    return isOfLanguage(part)
+      ? languageOf(content, locale)[name as "slug" | "is_enabled"]
+      : (translationOf(content, path) ?? null)
   }
   if (!isField) {
     return content[name as "title" | "slug" | "sales_channel_ids"]
@@ -147,7 +172,20 @@ function withPart(
   path: string,
   value: DraftParts[string]
 ): EditedContent {
-  const { key, locale, name, isField } = read(path)
+  const part = read(path)
+  const { key, locale, name, isField } = part
+  if (locale !== undefined && isOfLanguage(part)) {
+    return isSame(partOf(content, path), value)
+      ? // Or a language would be added for nothing.
+        content
+      : {
+          ...content,
+          translations: withLanguage(content.translations, locale, {
+            ...languageOf(content, locale),
+            [name]: value,
+          }),
+        }
+  }
   if (locale !== undefined) {
     return withTranslation(content, path, value as TranslatedText | null)
   }
@@ -196,12 +234,7 @@ function withTranslation(
       ),
     }))
   }
-  const { title, ...own } = content.translations[locale] ?? {
-    // As the server has a language that is not there.
-    is_enabled: true,
-    slug: "",
-    fields: {},
-  }
+  const { title, ...own } = languageOf(content, locale)
   const changed = isField
     ? { ...own, ...(title && { title }), fields: withText(own.fields, name, text) }
     : { ...own, ...(text && { title: text }) }
@@ -253,7 +286,9 @@ export function differingValues(
     "slug",
     "sales_channel_ids",
     ...Object.keys(content.fields).map((name) => FIELD + name),
-    ...textPaths(content.translations, other.translations, (own) => [
+    ...translatedPaths(content.translations, other.translations, (own) => [
+      "slug",
+      "is_enabled",
       ...(own.title ? ["title"] : []),
       ...Object.keys(own.fields).map((name) => FIELD + name),
     ]),
@@ -263,7 +298,7 @@ export function differingValues(
         ? []
         : [
             ...Object.keys(block.fields).map((name) => FIELD + name),
-            ...textPaths(
+            ...translatedPaths(
               block.translations,
               before?.translations ?? {},
               Object.keys
@@ -276,8 +311,8 @@ export function differingValues(
   )
 }
 
-/** Of the texts that either one has: one of them can have lost a translation. */
-function textPaths<Translation>(
+/** Of what either one has: one of them can have lost a translation. */
+function translatedPaths<Translation>(
   one: Translations<Translation>,
   other: Translations<Translation>,
   pathsIn: (translation: Translation) => string[]
