@@ -1,4 +1,4 @@
-import { NoRecords, NoResults } from "@medusajs/dashboard/components"
+import { NoResults } from "@medusajs/dashboard/components"
 import { DocumentText, ExclamationCircle } from "@medusajs/icons"
 import {
   Button,
@@ -9,7 +9,13 @@ import {
   Table,
   Text,
 } from "@medusajs/ui"
-import { useEffect, useRef, useState } from "react"
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useEntries, type ListedEntry } from "../lib/entries"
@@ -41,7 +47,7 @@ const dialogs = {
 
 type OpenDialog = (entry: ListedEntry, dialog: PageDialog) => void
 
-/** In pixels, for what stands in for the table. */
+/** In pixels, for what is said when the list cannot be loaded. */
 const EMPTY_HEIGHT = 240
 
 export const PageList = () => {
@@ -68,7 +74,6 @@ export const PageList = () => {
   const [open, setOpen] = useState<{ entry: ListedEntry; dialog: PageDialog }>()
   const Dialog = open && dialogs[open.dialog]
   const heading = useRef<HTMLDivElement>(null)
-  const { search } = useLocation()
 
   return (
     <Container className="p-0">
@@ -76,14 +81,9 @@ export const PageList = () => {
         <div ref={heading} tabIndex={-1} className="outline-hidden">
           <Heading>{t("storefrontStudio.pages.title")}</Heading>
         </div>
-        <Button size="small" variant="secondary" asChild>
-          <Link
-            id={CREATE_BUTTON_ID}
-            to={{ pathname: `${PAGES_PATH}/${NEW_PAGE}`, search }}
-          >
-            {t("storefrontStudio.pages.create")}
-          </Link>
-        </Button>
+        {!isEmpty && (
+          <CreateButton>{t("storefrontStudio.pages.create")}</CreateButton>
+        )}
       </div>
       {!isEmpty && <ListBar list={list} filters={filters} orders={orders} />}
       <Pages
@@ -105,6 +105,52 @@ export const PageList = () => {
         />
       )}
     </Container>
+  )
+}
+
+/** Above the list, or in the middle when there is none. */
+const CreateButton = ({ children }: { children: ReactNode }) => {
+  const { search } = useLocation()
+  return (
+    <Button size="small" variant="secondary" asChild>
+      <Link
+        id={CREATE_BUTTON_ID}
+        to={{ pathname: `${PAGES_PATH}/${NEW_PAGE}`, search }}
+      >
+        {children}
+      </Link>
+    </Button>
+  )
+}
+
+/** Medusa's `NoRecords` cannot have the sizes and spaces that were drawn. */
+const NoPages = () => {
+  const { t } = useTranslation()
+  useLayoutEffect(
+    () => () => {
+      // Such as when the editor of the first page was closed. The button goes,
+      // and the one above the list takes its place.
+      if (document.activeElement?.id === CREATE_BUTTON_ID) {
+        requestAnimationFrame(() =>
+          document.getElementById(CREATE_BUTTON_ID)?.focus()
+        )
+      }
+    },
+    []
+  )
+  return (
+    <div className="sfs-no-pages border-t">
+      <DocumentText aria-hidden className="text-ui-fg-muted" />
+      <div className="flex flex-col">
+        <h2 className="txt-compact-small-plus text-ui-fg-base">
+          {t("storefrontStudio.pages.empty.title")}
+        </h2>
+        <Text size="small" leading="compact" className="text-ui-fg-muted">
+          {t("storefrontStudio.pages.empty.text")}
+        </Text>
+      </div>
+      <CreateButton>{t("storefrontStudio.pages.empty.create")}</CreateButton>
+    </div>
   )
 }
 
@@ -162,7 +208,6 @@ const Pages = ({
 }) => {
   const { t } = useTranslation()
   const errorText = useErrorText()
-  const { search } = useLocation()
   const { data, isFetching, isPlaceholderData } = entries
 
   // Such as in an old link.
@@ -225,22 +270,7 @@ const Pages = ({
     )
   }
   if (data.count === 0) {
-    return (
-      <div
-        className="flex items-center border-t"
-        style={{ minHeight: EMPTY_HEIGHT }}
-      >
-        <NoRecords
-          icon={<DocumentText className="text-ui-fg-muted" />}
-          title={t("storefrontStudio.pages.empty.title")}
-          message={t("storefrontStudio.pages.empty.text")}
-          action={{
-            to: `${PAGES_PATH}/${NEW_PAGE}${search}`,
-            label: t("storefrontStudio.pages.empty.create"),
-          }}
-        />
-      </div>
-    )
+    return <NoPages />
   }
   return (
     <div aria-busy={isFetching}>
@@ -250,6 +280,7 @@ const Pages = ({
         onOpen={onOpen}
       />
       <Table.Pagination
+        className="sfs-pagination"
         count={data.count}
         pageSize={PAGE_SIZE}
         pageIndex={pageIndex}

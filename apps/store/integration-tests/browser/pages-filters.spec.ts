@@ -638,9 +638,11 @@ test("no results are not an empty store", async ({ page, post }) => {
 
   await expect(page.getByText("No results")).toBeVisible()
   await expect(page.getByText("No pages yet")).toBeHidden()
+  await expect(
+    page.getByRole("link", { name: "Create", exact: true })
+  ).toBeVisible()
   await search(page).fill("")
   await expect(titles(page)).toHaveText(["About"])
-
 })
 
 for (const [next, wrong] of [

@@ -51,7 +51,10 @@ export const ConfirmDialog = ({
 
   return (
     <Prompt open onOpenChange={() => !isPending && onClose()}>
-      <Prompt.Content onCloseAutoFocus={onCloseAutoFocus}>
+      <Prompt.Content
+        className="sfs-confirm"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <form
           onSubmit={(event) => {
             event.preventDefault()

@@ -72,6 +72,25 @@
   table-layout: fixed;
 }
 
+/* A store without pages. Medusa's own has a fixed height and less room. */
+.sfs-no-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 96px 24px 112px;
+  text-align: center;
+}
+
+.sfs-no-pages > svg {
+  width: 20px;
+  height: 20px;
+}
+
+.sfs-no-pages > .flex-col {
+  gap: 2px;
+}
+
 .sfs-title-column {
   width: 26%;
 }
@@ -406,15 +425,21 @@ body:has(.sfs-editor) [data-sonner-toast] {
 
 .sfs-preview-area {
   position: relative;
+  display: grid;
   flex: 1 1 0;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   min-height: 0;
   padding: 16px;
   overflow: hidden;
 }
 
-/* A sheet on the grey, as wide as a desktop, a tablet or a phone. */
+/*
+ * A sheet on the grey, as wide as a desktop, a tablet or a phone. The storefront
+ * and what is shown in front of it have the same place.
+ */
 .sfs-preview-page {
   display: block;
+  grid-area: 1 / 1;
   width: 100%;
   max-width: 100%;
   height: 100%;
@@ -436,11 +461,11 @@ body:has(.sfs-editor) [data-sonner-toast] {
   background: #fff;
 }
 
-.sfs-preview-frame[data-ready="false"] {
+.sfs-preview-frame:is([data-ready="false"], [data-empty="true"]) {
   visibility: hidden;
 }
 
-/* In place of a new page, which the storefront cannot show yet. */
+/* In place of a page that has no blocks. */
 .sfs-preview-sheet {
   padding: 120px 32px;
   overflow-y: auto;
@@ -738,6 +763,11 @@ textarea.sfs-input {
 .sfs-channel {
   gap: 10px;
   padding: 10px 12px;
+}
+
+/* Before a page is taken offline or deleted. */
+.sfs-confirm {
+  max-width: min(440px, calc(100% - 32px));
 }
 
 /* The changes that are not saved. A long list scrolls, and so does a long text. */
@@ -1051,6 +1081,20 @@ textarea.sfs-input {
 
   .sfs-search {
     width: 150px;
+  }
+
+  /* How many there are, and below it the pages with their buttons. */
+  .sfs-pagination {
+    flex-wrap: wrap;
+    white-space: nowrap;
+  }
+
+  .sfs-pagination > :last-child {
+    flex: 1 0 auto;
+  }
+
+  .sfs-pagination > :last-child > :first-child {
+    margin-right: auto;
   }
 
   /* Large enough for a finger. */

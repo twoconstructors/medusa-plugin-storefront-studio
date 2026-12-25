@@ -17,7 +17,7 @@ test("a page is created, seen in the preview, published and opened live", async 
 }) => {
   const storefront = process.env.BROWSER_TEST_STOREFRONT_URL!
   await openAdmin(page, PATH)
-  await page.getByRole("link", { name: "Create", exact: true }).click()
+  await page.getByRole("link", { name: "Create page" }).click()
 
   await field(page, "Title").pressSequentially("About us")
   await button(page, "Add block").click()

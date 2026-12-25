@@ -85,7 +85,7 @@
       },
       "empty": {
         "title": "No pages yet",
-        "text": "The pages of your storefront will be listed here.",
+        "text": "Create your homepage first. You can preview it before anyone else sees it.",
         "create": "Create page"
       },
       "error": "The pages could not be loaded"
@@ -129,10 +129,8 @@
           "title": "No preview yet",
           "text": "Add your storefront’s address to the plugin’s options to see drafts here. You can edit and publish without it."
         },
-        "notStored": {
-          "text": "Blocks you add show up here.",
-          "reason": "The page is not saved yet"
-        },
+        "noBlocks": "Blocks you add show up here.",
+        "notStored": "The page is not saved yet",
         "notShown": {
           "title": "No storefront shows this page",
           "text": "It is in none of the sales channels that your storefronts show. You can choose others under Settings."

@@ -87,8 +87,11 @@ test("a page goes live with its last letter, and again after a change", async ({
   await liveMessage(page, "Contact").getByText("Contact is live").click()
   await expect(editor(page)).toBeVisible()
   await expect(publish(page)).toBeFocused()
-  // From now on, visitors know the address.
-  await expect(field(page, "Address")).toBeHidden()
+  // From now on, visitors know the address, and it is a setting.
+  await expect(field(page, "Address")).toHaveCount(0)
+  await tab(page, "Settings").click()
+  await expect(field(page, "Address")).toHaveValue("/contact")
+  await tab(page, "Content").click()
 
   await field(page, "Title").fill("Contact us")
   await expect(progress(page)).toHaveText("Saved")
@@ -207,7 +210,10 @@ test("an address in use is told while typing, and again on publish", async ({
   await publish(page).click()
   await expect(listed(page)).toHaveText([`Address: ${inUse}`])
   await expect(field(page, "Address")).toHaveAttribute("aria-invalid", "true")
-  await problems(page).getByRole("button", { name: /^Address:/ }).click()
+  const link = problems(page).getByRole("button", { name: /^Address:/ })
+  await tab(page, "Settings").click()
+  await link.click()
+  await expect(tab(page, "Content")).toHaveAttribute("aria-selected", "true")
   await expect(field(page, "Address")).toBeFocused()
 
   await field(page, "Address").fill("about-us")
@@ -217,6 +223,17 @@ test("an address in use is told while typing, and again on publish", async ({
   await expect(field(page, "Address")).toHaveAccessibleDescription("")
   await publish(page).click()
   await expectLive(page, "About")
+
+  // Published just now, it has its address in the other tab.
+  await tab(page, "Settings").click()
+  await field(page, "Address").fill("about")
+  await expect(field(page, "Address")).toHaveAccessibleDescription(inUse)
+  await tab(page, "Content").click()
+  await publish(page).click()
+  await expect(listed(page)).toHaveText([`Address: ${inUse}`])
+  await link.click()
+  await expect(tab(page, "Settings")).toHaveAttribute("aria-selected", "true")
+  await expect(field(page, "Address")).toBeFocused()
 })
 
 test("an address in use names the page and the channels that share it", async ({
@@ -239,7 +256,6 @@ test("an address in use names the page and the channels that share it", async ({
     sales_channel_ids: [shop, wholesale],
   })
   await openAdmin(page, `${PATH}/${entry.id}`)
-  await tab(page, "Settings").click()
 
   await field(page, "Address").fill("/team")
 
@@ -247,7 +263,9 @@ test("an address in use names the page and the channels that share it", async ({
     "“Team” already uses this address in Wholesale"
   )
   // It is only taken there.
+  await tab(page, "Settings").click()
   await editor(page).getByRole("checkbox", { name: "Wholesale" }).click()
+  await tab(page, "Content").click()
   await expect(field(page, "Address")).not.toHaveAttribute("aria-invalid")
 })
 

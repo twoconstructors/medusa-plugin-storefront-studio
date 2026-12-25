@@ -538,6 +538,33 @@ test("the focus returns to the row after each dialog", async ({
   await expect(page.locator(":focus")).toHaveText("Pages")
 })
 
+test("the dialogs are as wide as drawn, and fit a phone", async ({
+  page,
+  post,
+}) => {
+  await createLive(post, "About")
+  await openAdmin(page, PATH)
+  const dialog = page.getByRole("alertdialog")
+  const desktop = page.viewportSize()!
+
+  for (const action of ["Unpublish", "Delete"]) {
+    for (const { size, width } of [
+      { size: desktop, width: 440 },
+      { size: PHONE, width: PHONE.width - 32 },
+    ]) {
+      await page.setViewportSize(size)
+      await choose(page, "About", action)
+      // It opens with a movement.
+      await expect
+        .poll(async () => (await dialog.boundingBox())?.width)
+        .toBe(width)
+      expect((await dialog.boundingBox())!.x).toBe((size.width - width) / 2)
+      await page.keyboard.press("Escape")
+      await expect(dialog).toBeHidden()
+    }
+  }
+})
+
 test("without a connection, a dialog says so and can be closed", async ({
   page,
   post,

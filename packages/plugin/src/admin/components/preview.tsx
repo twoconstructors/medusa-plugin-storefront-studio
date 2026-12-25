@@ -98,6 +98,7 @@ export const Preview = ({
           title={title}
           id={entry.id}
           revision={entry.draft.revision}
+          hasBlocks={entry.draft.blocks.length > 0}
           storefront={current}
           width={width}
           onReload={reload}
@@ -106,12 +107,7 @@ export const Preview = ({
       )}
       {current && !entry && (
         <div className="sfs-preview-area">
-          <div
-            className="sfs-preview-page sfs-preview-sheet bg-ui-bg-base shadow-elevation-card-rest text-ui-fg-muted"
-            data-width={width}
-          >
-            {t("storefrontStudio.editor.preview.notStored.text")}
-          </div>
+          <EmptySheet width={width} />
         </div>
       )}
       {hasStorefronts && !current && (
@@ -146,6 +142,19 @@ export const Preview = ({
         <PreviewSetupDrawer onClose={() => setExplaining(false)} />
       )}
     </>
+  )
+}
+
+/** A page without blocks. A storefront has little or nothing to show of it. */
+const EmptySheet = ({ width }: { width: string }) => {
+  const { t } = useTranslation()
+  return (
+    <div
+      className="sfs-preview-page sfs-preview-sheet bg-ui-bg-base shadow-elevation-card-rest text-ui-fg-muted"
+      data-width={width}
+    >
+      {t("storefrontStudio.editor.preview.noBlocks")}
+    </div>
   )
 }
 
@@ -224,7 +233,7 @@ const PreviewBar = ({
     : t("storefrontStudio.editor.preview.notShown.title")
   const reason =
     notShown ??
-    (entry ? undefined : t("storefrontStudio.editor.preview.notStored.reason"))
+    (entry ? undefined : t("storefrontStudio.editor.preview.notStored"))
 
   return (
     <div className="sfs-preview-bar bg-ui-bg-base border-b">
@@ -379,6 +388,7 @@ const PreviewFrame = ({
   id,
   title,
   revision,
+  hasBlocks,
   storefront,
   width,
   onReload,
@@ -389,6 +399,8 @@ const PreviewFrame = ({
   title: string
   /** Of the draft that is stored. Another one is shown after each save. */
   revision: number
+  /** Whether that draft has any. Without, a sheet that says so is in front. */
+  hasBlocks: boolean
   storefront: Storefront
   width: string
   onReload: () => void
@@ -487,6 +499,8 @@ const PreviewFrame = ({
           className="sfs-preview-page sfs-preview-frame shadow-elevation-card-rest"
           data-width={width}
           data-ready={isReady}
+          // It stays connected, so that the first block appears at once.
+          data-empty={!hasBlocks}
           title={t("storefrontStudio.editor.preview.frame", { title })}
           src={previewAddress(storefront, { type, id, token: opened.token })}
           // Its scripts run, with its own cookies. It cannot replace the admin,
@@ -494,7 +508,8 @@ const PreviewFrame = ({
           sandbox="allow-scripts allow-same-origin"
         />
       )}
-      {!isReady && !hasFailed && (
+      {!hasBlocks && !hasFailed && <EmptySheet width={width} />}
+      {hasBlocks && !isReady && !hasFailed && (
         <div className="sfs-no-preview text-ui-fg-muted">
           <Spinner aria-hidden className="animate-spin" />
           <span className="sr-only">

@@ -331,6 +331,7 @@ The editor sends the frame a new token before the old one expires, and keeps try
 
 - **Choosing a storefront:** the selector in the top bar changes only the preview, not the page. It lists the storefronts whose channels show the page, and is hidden when there is only one or no preview. On a phone it is above the preview, in place of the bar with the address and the buttons.
 - **The widths** are 768 pixels for a tablet, 390 for a phone, and for a desktop all the room beside the form, so that the storefront shows what it has for that width.
+- **While a page has no blocks,** the preview says that blocks show up there, in place of the storefront.
 - **When a storefront does not answer** within 10 seconds, its place says so, with what to check, and the page can still be edited and published.
 - **Earlier versions:** History shows them in the same preview, so a token can name a version as well as the draft.
 - **In a new tab,** the preview works until its token runs out, because the editor cannot renew it there.
@@ -340,8 +341,8 @@ The editor sends the frame a new token before the old one expires, and keeps try
 
 Pages, posts, product descriptions and custom types share one full-screen editor with three tabs: Content, Settings and History. Product descriptions have no Settings tab.
 
-- **Content** starts with the title, which menus and search results also use, and then the blocks. A page that has never been published shows its address here too.
-- **Settings** holds the address in each language, the languages that are on, the sales channels and the SEO fields.
+- **Content** starts with the title, which menus and search results also use, and then the blocks. Until a page is published for the first time, its address is here, below the title.
+- **Settings** holds the address in each language, the languages that are on, the sales channels and the SEO fields. The original’s address moves here from Content with the first publish, and stays here when the page is unpublished, so it is never in both.
 - **Adding a block** always opens the same drawer on the right, also on an empty page.
 - **Undo and Redo** sit above the preview. They cover changes made since the page was opened, and each one saves the draft again. History covers older versions. The phone editor leaves them out.
 - **Publishing** opens a summary first: what changed since the live version, block by block, and the state of each language. Errors are listed with links to the fields.
@@ -351,7 +352,7 @@ Pages, posts, product descriptions and custom types share one full-screen editor
 
 ### Lists
 
-Every list works like Medusa’s Products and Orders: “Add filter” on the left, search and the sort button on the right. There are no tabs or select boxes above a list.
+Every list works like Medusa’s Products and Orders: “Add filter” on the left, search and the sort button on the right. There are no tabs or select boxes above a list. While a store has no pages, the only create button is the one in the middle, not one above the list.
 
 - **Pages** can be filtered by status, translations, sales channel, created and edited date, and sorted by title, created or edited date.
 - **Homepages** carry a house icon with a tooltip that names the sales channel. On phones, where there is no tooltip, it is a text badge.

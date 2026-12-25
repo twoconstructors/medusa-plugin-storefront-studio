@@ -55,7 +55,7 @@ import { StorefrontSelect } from "./storefront-select"
 
 const TYPE = "page"
 
-/** The button that opens a new page, which the list always has. */
+/** The button that opens a new page. The list has one, and never two. */
 export const CREATE_BUTTON_ID = "sfs-create-page"
 
 /** About how much of a title a search engine shows. */
@@ -228,6 +228,7 @@ const Editor = ({
 
   const [everPublished, setEverPublished] = useState(wasPublished)
   const isLive = entry?.live != null
+  /** Live now, or ever. The address is in Settings then, and before in Content. */
   const isPublished = everPublished || isLive
   useEffect(() => {
     // It stays so when someone takes the page offline.
@@ -418,13 +419,15 @@ const Editor = ({
               className="sfs-editor-form"
               inert={isPublishing}
             >
-              <SettingsSection
-                id={addressTitleId}
-                title={t("storefrontStudio.editor.address.title")}
-                text={t("storefrontStudio.editor.address.text")}
-              >
-                <AddressField {...addressProps} isLabelHidden />
-              </SettingsSection>
+              {isPublished && (
+                <SettingsSection
+                  id={addressTitleId}
+                  title={t("storefrontStudio.editor.address.title")}
+                  text={t("storefrontStudio.editor.address.text")}
+                >
+                  <AddressField {...addressProps} isLabelHidden />
+                </SettingsSection>
+              )}
               <ChannelsField
                 ids={content.sales_channel_ids}
                 error={errors.sales_channel_ids}

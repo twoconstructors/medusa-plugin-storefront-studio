@@ -109,6 +109,9 @@ const headings = (page: Page) => preview(page).getByRole("heading")
 const frameOf = async (page: Page) =>
   (await (await frameElement(page).elementHandle())!.contentFrame())!
 const addressBar = (page: Page) => editor(page).locator(".sfs-preview-address")
+/** What is in front of the storefront while the page has no blocks. */
+const noBlocks = (page: Page) =>
+  editor(page).getByText("Blocks you add show up here.")
 const selector = (page: Page) =>
   editor(page).getByRole("combobox", { name: "Storefront to preview" })
 const channel = (page: Page, name: string) =>
@@ -659,11 +662,9 @@ test("without a storefront, it is explained how to set one up", async ({
   await expectLive(page, "About us")
 })
 
-test("a new page has a preview once it is stored", async ({ page }) => {
+test("a new page has a preview once it has a block", async ({ page }) => {
   await openAdmin(page, `${PATH}/create`)
-  await expect(
-    editor(page).getByText("Blocks you add show up here.")
-  ).toBeVisible()
+  await expect(noBlocks(page)).toBeVisible()
   await expect(frameElement(page)).toHaveCount(0)
   await expect(addressBar(page)).toHaveText("")
   await expect(button(page, "Open preview in a new tab")).toBeDisabled()
@@ -673,6 +674,11 @@ test("a new page has a preview once it is stored", async ({ page }) => {
   await field(page, "Title").pressSequentially("Contact")
   await expect(addressBar(page)).toContainText("/contact")
   await expect(button(page, "Reload preview")).toBeEnabled()
+  // Stored and connected, but there is nothing to see yet.
+  await expect(frameElement(page)).toHaveAttribute("data-ready", "true")
+  await expect(noBlocks(page)).toBeVisible()
+  await expect(frameElement(page)).toBeHidden()
+  const expectSame = await markPreview(page)
   await button(page, "Add block").click()
   await page
     .getByRole("dialog", { name: "Add a block" })
@@ -682,7 +688,71 @@ test("a new page has a preview once it is stored", async ({ page }) => {
   await page.keyboard.type("Write to us")
 
   await expect(headings(page)).toHaveText("Write to us")
+  await expect(headings(page)).toBeVisible()
+  await expect(noBlocks(page)).toHaveCount(0)
   await expect(field(page, "Heading")).toBeFocused()
+
+  // Without its last block, it is as before, and the next one is there at once.
+  await editor(page)
+    .getByRole("button", { name: "Hero: Write to us actions" })
+    .click()
+  await page.getByRole("menuitem", { name: "Remove" }).click()
+  await prompt(page).getByRole("button", { name: "Remove" }).click()
+  await expect(noBlocks(page)).toBeVisible()
+  await expect(frameElement(page)).toBeHidden()
+  await button(page, "Add block").click()
+  await page
+    .getByRole("dialog", { name: "Add a block" })
+    .getByRole("button", { name: "Hero" })
+    .click()
+  await expect(field(page, "Heading")).toBeFocused()
+  await page.keyboard.type("Call us")
+  await expect(headings(page)).toHaveText("Call us")
+  await expect(headings(page)).toBeVisible()
+  await expectSame()
+})
+
+test("a page without blocks still says that the storefront does not answer", async ({
+  page,
+  outlet,
+  create,
+}) => {
+  outlet.isConnected = false
+  await setStorefronts(page, outletSite(outlet))
+  const id = await create([])
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(noBlocks(page)).toBeVisible()
+
+  await expect(
+    editor(page).getByRole("heading", { name: "Linen Outlet doesn’t answer" })
+  ).toBeVisible()
+  await expect(noBlocks(page)).toHaveCount(0)
+
+  outlet.isConnected = true
+  await button(page, "Reload").click()
+  await expect(noBlocks(page)).toBeVisible()
+  await expect(frameElement(page)).toHaveAttribute("data-ready", "true")
+})
+
+test("on a phone, the preview of a page without blocks says so", async ({
+  page,
+  create,
+}) => {
+  const id = await create([])
+  await page.setViewportSize(PHONE)
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(field(page, "Title")).toHaveValue("About us")
+  await expect(noBlocks(page)).toBeHidden()
+
+  await tab(page, "Preview").click()
+
+  await expect(noBlocks(page)).toBeVisible()
+  await expect(frameElement(page)).toHaveAttribute("data-ready", "true")
+  // It takes the place of the storefront, which is not left behind it.
+  await expect(frameElement(page)).toBeHidden()
+  const box = (await noBlocks(page).boundingBox())!
+  expect(box.x).toBe(12)
+  expect(box.width).toBe(PHONE.width - 24)
 })
 
 test("on a phone, editing and preview are two tabs that lose nothing", async ({
