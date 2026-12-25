@@ -357,6 +357,61 @@ test.describe("with a second language", () => {
     await publish(page).click()
     await expect(listed(page)).toHaveText([/^Address \(German\)/])
   })
+
+  test("a problem leads to a link that has a translation only in Medusa", async ({
+    page,
+    get,
+    post,
+  }) => {
+    const { id, draft } = await createLive(post, {
+      title: "Home",
+      slug: "home",
+      blocks: [
+        {
+          type: "hero",
+          fields: {
+            heading: "Hello",
+            button_label: "Shop",
+            button_link: "/shop",
+          },
+        },
+      ],
+    })
+    const row = {
+      reference: "storefront_studio_hero",
+      reference_id: draft.blocks[0].id,
+      locale_code: "de-DE",
+    }
+    await post("/admin/translations/batch", {
+      create: [{ ...row, translations: { button_link: "/laden" } }],
+    })
+    await openAdmin(page, `${PATH}/${id}`)
+    await field(page, "Title").fill("Welcome")
+    await publish(page).click()
+
+    await expect(listed(page)).toHaveCount(1)
+    await problems(page).getByRole("button").click()
+    await expect(
+      editor(page).getByRole("combobox", { name: "Language" })
+    ).toHaveText("German")
+    const link = field(page, "Button link")
+    await expect(link).toBeFocused()
+    await expect(link).toHaveValue("")
+    await expect(link).toHaveAccessibleDescription(
+      /This text was changed in Medusa/
+    )
+
+    // Once it is solved there, the link is the original's again.
+    const { translations } = await get(
+      `/admin/translations?reference_id=${row.reference_id}&locale_code=de-DE`
+    )
+    await post("/admin/translations/batch", {
+      update: [{ id: translations[0].id, translations: { button_link: "" } }],
+    })
+    await publish(page).click()
+    await expectLive(page, "Welcome")
+    await expect(button(page, "Change Button link")).toBeVisible()
+  })
 })
 
 test("a publish stops when someone else saved, and shows theirs first", async ({

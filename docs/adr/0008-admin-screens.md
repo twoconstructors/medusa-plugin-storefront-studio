@@ -22,7 +22,7 @@ D4 adds the first screens, and every later deliverable of the Editing track adds
 
 **Texts** are keys under `storefrontStudio` in the plugin's translation files, English for now. A message from the server is shown as it is only when there is no key for its `code`. The label of a type, a block or a field, and the description of a type or a block, come from the definition ([0004](0004-block-and-field-definitions.md)), because a store's own have no key here. Each is the default of a key under `storefrontStudio.definitions`, such as `content_types.page.fields.seo_title`, so the English file leaves these keys out and a file for another language can have them. Amended 2026-12-24 (D5.2).
 
-**Actions that cannot be used** stay visible and disabled, with the reason, such as unpublishing a homepage. An action whose feature is not built yet is left out. The bar above the preview is empty while no storefront is set up, as it is drawn: the place below it says why. Amended 2026-12-25 (D6.3).
+**Actions that cannot be used** stay visible and disabled, with the reason, such as unpublishing a homepage. An action whose feature is not built yet is left out. The bar above the preview is empty while no storefront is set up, as it is drawn: the place below it says why. Amended 2026-12-25 (D6.3). While the editor is in a language, it leaves out what only the original has, and the form says that it is there: adding, moving, duplicating and removing blocks, the address and the sales channels. Amended 2026-12-25 (D7.3).
 
 **Browser tests** use Playwright, a development dependency, against a production build of the test store with a database of its own. They are part of `slipway run gate`, and so of CI. Rules that the server enforces are tested through the API; the browser tests prove the screens.
 
@@ -50,5 +50,5 @@ D4 adds the first screens, and every later deliverable of the Editing track adds
 - **Admin data.** Call routes through Medusa's JS SDK, or `postWithDetails` where a screen needs more of an error than its message and code. Add what a screen needs to the content API, not to a route of its own. (with: 0005)
 - **Lost answers.** When the answer to a change is lost, read what is stored before sending it again, and never repeat a create or a publish without asking.
 - **Admin texts.** Write every text of a screen as a key under `storefrontStudio`. Only a definition's label and description come from the definition, as the default of their key. (with: 0004)
-- **Admin actions.** Show an action that cannot be used as disabled, with the reason; leave out one that is not built.
+- **Admin actions.** Show an action that cannot be used as disabled, with the reason; leave out one that is not built. In a language, leave out what only the original has, and say in the form that it is there.
 - **Browser tests.** Prove a screen with Playwright on a production build, as part of the gate.

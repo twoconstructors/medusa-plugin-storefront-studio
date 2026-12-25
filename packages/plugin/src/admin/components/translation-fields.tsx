@@ -109,7 +109,8 @@ export const TranslationField = ({
 
   /** Stays so when it is emptied, because it may be typed anew. */
   const [isChanging, setChanging] = useState(translation !== undefined)
-  if (isLink && !translation && !isChanging) {
+  // One that was changed only in Medusa has an error, which its field shows.
+  if (isLink && !translation && !isChanging && !errors[path]) {
     return (
       <SameLink
         label={label}
