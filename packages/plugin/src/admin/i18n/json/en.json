@@ -101,6 +101,69 @@
       },
       "error": "The pages could not be loaded"
     },
+    "media": {
+      "title": "Media",
+      "text": "Images for your pages. Product photos stay with their products.",
+      "images": "Images",
+      "loading": "Loading images",
+      "error": "The images could not be loaded",
+      "upload": "Upload",
+      "name": "Name",
+      "uploaded": "Uploaded",
+      "used": "Used in {{count}}",
+      "unused": "Not used",
+      "filters": {
+        "use": "Use",
+        "used": "Used",
+        "type": "Type"
+      },
+      "types": {
+        "jpg": "JPG",
+        "png": "PNG",
+        "webp": "WebP",
+        "gif": "GIF",
+        "svg": "SVG"
+      },
+      "empty": {
+        "title": "No images yet",
+        "text": "Drop images here, or upload them. Images you add in the editor show up here too."
+      }
+    },
+    "uploads": {
+      "title": "Upload images",
+      "drop": "Drag and drop images here or click to upload.",
+      "accepted": "JPG, PNG, WebP, GIF or SVG. You can add several at once.",
+      "added_one": "{{added}} of {{count}} image added",
+      "added_other": "{{added}} of {{count}} images added",
+      "noneAdded": "No images added",
+      "altText": "Add alt text by opening an image in Media.",
+      "close": "Done",
+      "running_one": "{{count}} image is being uploaded.",
+      "running_other": "{{count}} images are being uploaded.",
+      "notUploaded_one": "{{count}} upload failed.",
+      "notUploaded_other": "{{count}} uploads failed.",
+      "show": "Show uploads",
+      "cancel": "Cancel {{name}}",
+      "dismiss": "Dismiss {{name}}",
+      "sendAgain": "Send again",
+      "sendAgainLabel": "Send {{name}} again",
+      "status": {
+        "waiting": "Waiting",
+        "storing": "Checking and storing…",
+        "cancelling": "Cancelling…",
+        "done": "Added"
+      },
+      "failure": {
+        "refused": "Not added. {{reason}}",
+        "no_image": "Only images can be uploaded.",
+        "no_answer": "Not added. The connection was lost, or the server has a problem. Send it again.",
+        "may_be_stored": "The answer from the server was lost, so the image may be in the library already. Look for it there first. If you send it again, you can have it twice.",
+        "signed_out": "Not added. Your login has ended. Sign in again in another tab, then come back and send it again.",
+        "server_limit": "Not added. Your server takes no files of this size. The limit is set outside Medusa, such as in a proxy, so ask the developer of your store.",
+        "folder": "Not added. This is a folder. Open it and choose the images inside.",
+        "not_cancelled": "It was stored before you cancelled it, and could not be deleted. Look for it in the library."
+      }
+    },
     "editor": {
       "title": "Page editor",
       "close": "Close editor",
@@ -439,6 +502,9 @@
       "codes": {
         "entry_in_use": "This page is a homepage. Set another homepage first.",
         "changed_in_medusa": "This text was changed in Medusa, under Settings → Translations. Choose which version to keep.",
+        "unsupported_image": "This is not a JPG, PNG, WebP, GIF or SVG, or the file is damaged.",
+        "unsafe_svg": "This SVG has something that is not known to be safe, such as a script or a link. Export it in a simpler form, or as a PNG.",
+        "image_too_large": "This file is too large. An image can be up to 20 MB.",
         "invalid_link": "Start the link with https://, http://, a single /, mailto: or tel:.",
         "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens between them, and at most 255 characters."
       },

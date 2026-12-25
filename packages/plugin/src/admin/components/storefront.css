@@ -19,6 +19,13 @@
 
 .sfs-menu {
   flex: 0 0 200px;
+  padding: 4px 0;
+}
+
+.sfs-menu > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .sfs-selector {
@@ -80,6 +87,11 @@
   gap: 16px;
   padding: 96px 24px 112px;
   text-align: center;
+}
+
+/* The place for the first images, in a dashed box. */
+.sfs-no-images {
+  padding: 88px 24px;
 }
 
 .sfs-no-pages > svg {
@@ -236,6 +248,7 @@
 /* These have a shadow, and were drawn without a border around them. */
 .sfs-editor,
 .sfs-drawer,
+.sfs-upload-drawer,
 .sfs-changes {
   border: 0;
 }
@@ -844,6 +857,127 @@ textarea.sfs-input {
   fill: var(--tag-neutral-icon);
 }
 
+/* The images of the library: five beside each other, or fewer without room. */
+.sfs-image-grid {
+  --least: 140px;
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(var(--least), (100% - 65px) / 5), 1fr)
+  );
+  gap: 20px 16px;
+  padding: 20px 24px;
+}
+
+.sfs-image {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sfs-image-frame {
+  display: block;
+  height: 124px;
+  overflow: hidden;
+}
+
+.sfs-image-frame > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sfs-image-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Where files are dropped. Medusa's own has a line that is hard to see. */
+.sfs-drop {
+  border: 1px dashed var(--tag-neutral-icon);
+  border-radius: 8px;
+}
+
+.sfs-drop[data-over="true"],
+button.sfs-drop:is(:hover, :focus-visible) {
+  border-color: var(--border-interactive);
+}
+
+button.sfs-drop {
+  gap: 4px;
+  padding: 56px 24px;
+}
+
+button.sfs-drop:focus-visible {
+  border-style: solid;
+}
+
+.sfs-upload-drawer kbd {
+  display: none;
+}
+
+/* The uploads that go on, or that failed, while their drawer is closed. */
+.sfs-uploads-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 24px;
+}
+
+.sfs-uploads-notice > button {
+  flex-shrink: 0;
+}
+
+.sfs-uploads {
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.sfs-upload {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--border-base);
+  padding: 10px 12px;
+}
+
+.sfs-upload > :is(svg, button) {
+  flex-shrink: 0;
+}
+
+.sfs-upload-done {
+  color: var(--tag-green-icon);
+}
+
+.sfs-upload-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sfs-upload-again {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+/* What can be done next, with a grey line at its side. */
+.sfs-tip {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+}
+
+.sfs-tip-bar {
+  flex: 0 0 4px;
+  border-radius: 2px;
+  background: var(--tag-neutral-icon);
+}
+
 /* Looks like one of Medusa's text areas, with the buttons inside. */
 .sfs-rich-text {
   border-radius: 6px;
@@ -1232,9 +1366,15 @@ textarea.sfs-input {
     min-height: 44px;
   }
 
-  .sfs-rich-text-toolbar button {
+  .sfs-rich-text-toolbar button,
+  .sfs-upload > button {
     width: 44px;
     height: 44px;
+  }
+
+  .sfs-upload-again,
+  .sfs-uploads-notice > button {
+    min-height: 44px;
   }
 }
 
@@ -1305,8 +1445,18 @@ textarea.sfs-input {
     border-top-width: 0;
   }
 
+  .sfs-uploads-notice + .sfs-list-bar {
+    padding-top: 16px;
+    border-top-width: 1px;
+  }
+
   .sfs-search {
     width: 150px;
+  }
+
+  /* Two beside each other. */
+  .sfs-image-grid {
+    --least: 130px;
   }
 
   /* How many there are, and below it the pages with their buttons. */

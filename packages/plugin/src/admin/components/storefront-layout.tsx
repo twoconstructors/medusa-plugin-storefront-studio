@@ -29,7 +29,7 @@ const SectionMenu = () => {
             size="xsmall"
             weight="plus"
             leading="compact"
-            className="text-ui-fg-muted px-2 py-1.5"
+            className="text-ui-fg-muted px-2 py-1"
           >
             {t(group.label)}
           </Text>

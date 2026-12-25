@@ -224,6 +224,7 @@ const FilterChip = ({
         {filter.type === "select" ? (
           <SelectOptions
             options={filter.options ?? []}
+            isSingle={filter.isSingle}
             value={value}
             onChange={onChange}
           />
@@ -268,10 +269,12 @@ const useValueText = () => {
 
 const SelectOptions = ({
   options,
+  isSingle = false,
   value,
   onChange,
 }: {
   options: { value: string; label: string }[]
+  isSingle?: boolean
   value: string
   onChange: (edit: Edit) => void
 }) => (
@@ -280,14 +283,14 @@ const SelectOptions = ({
       <Option
         key={option.value}
         isOn={readChosen(value).includes(option.value)}
-        icon={<CheckMini />}
+        icon={isSingle ? <EllipseMiniSolid /> : <CheckMini />}
         onClick={() =>
           onChange((value) => {
             const chosen = readChosen(value)
             return (
               chosen.includes(option.value)
                 ? chosen.filter((one) => one !== option.value)
-                : [...chosen, option.value]
+                : [...(isSingle ? [] : chosen), option.value]
             ).join(",")
           })
         }

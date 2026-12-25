@@ -41,6 +41,8 @@ The list is `{ images, count, offset, limit }`, the last uploaded first. It take
 
 A save that is refused has Medusa's form with one `code`: `invalid_locale`, `unknown_locale`, `original_locale` or `duplicate_locale` for a language, `invalid_text` for a text that cannot be stored, and `required` or `too_long` for a name, which has up to 255 characters. A body of the wrong shape, and an upload without exactly one `file`, get a `400` without a `code`. Amended 2026-12-25 (D8.2).
 
+**The Media page** sends each file alone, three at a time, and the others wait. An upload goes on while its drawer is closed or another screen of the admin is open, and closing the tab asks first. One that is cancelled is stopped while it is being sent. When all of it is sent already, the server may have stored it, so its answer is waited for and the image is then deleted. One that failed stays in the list until it is sent again by hand or dismissed. Amended 2026-12-25 (D8.5).
+
 The errors of our own are `unsupported_image`, `unsafe_svg` and `image_too_large` for a file, and `image_in_use` with `used_in` for a delete, all as `400`.
 
 **The event** `storefront_studio.image.updated` is sent after a save that changed an alt text, also a translation. It has `{ id, entries }`, the live entries that use the image as `{ id, type, slug, locales }`, like the events of an entry ([0005](0005-the-content-api.md)). An upload and a delete send none: the first changes nothing that is live, and the second only a page that got the image through Medusa's own screen. Such a page is not in `entries` either, as it is not in `used_in`. `entries` is empty when no other live page uses the image, and the event is sent all the same. It is read after the save is stored: a page that is published later has the new text and sends an event of its own. A page that comes back because an unpublish or a publish is undone sends none, so when it was not live with the image at the moment of the read, no event names it. An alt text that is edited in Medusa's screen sends none, like every other text there. The name is exported as `ImageEvents`. Amended 2026-12-25 (D8.4).
@@ -51,7 +53,7 @@ The errors of our own are `unsupported_image`, `unsafe_svg` and `image_too_large
 
 - Product descriptions, site settings, menus and custom blocks get images, their use and the rules for deleting from the field's kind.
 - Some harmless SVG files are refused, and have to be exported in a simpler form. The list can grow.
-- Each upload is in the server's memory while it is stored, as with Medusa's own route. Nothing limits how many arrive at once, so admins who upload many large files together can fill the memory. Amended 2026-12-25 (D8.2).
+- Each upload is in the server's memory while it is stored, as with Medusa's own route. The Media page sends three at a time (amended 2026-12-25 (D8.5)), but the server does not limit how many arrive at once, so many admins together, or a script, can fill the memory. Amended 2026-12-25 (D8.2).
 - When the plugin's table and the file storage disagree after a crash, a file is left over, never an image without its file.
 - Medusa sends its events after the commit, so a change can fail when it is stored already. An upload and a save are then undone. A delete cannot be: it goes on with the file, and the error is logged. Amended 2026-12-25 (D8.2).
 - A stored `url` stays as it is when a store changes its file storage; moving the files is the store's work.

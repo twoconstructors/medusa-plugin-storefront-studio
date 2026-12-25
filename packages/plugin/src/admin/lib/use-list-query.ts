@@ -1,14 +1,14 @@
 import { useSearchParams } from "react-router-dom"
 import { isDateFilter, toDateQuery } from "./date-filter"
 
-export const PAGE_SIZE = 20
-
 /** `key` is the parameter's name, in the address and in the admin API. */
 export type ListFilter = { key: string; label: string } & (
   | {
       type: "select"
       /** Missing while they load, and when they could not be loaded. */
       options?: { value: string; label: string }[]
+      /** Whether only one option can be on, as with yes and no. */
+      isSingle?: boolean
     }
   | { type: "date" }
 )
@@ -27,11 +27,14 @@ export function useListQuery({
   filters,
   orders,
   defaultOrder,
+  pageSize = 20,
 }: {
   filters: ListFilter[]
   orders: ListOrder[]
   /** In Medusa's form: `-` is for descending. */
   defaultOrder: string
+  /** How much a page of the list has. */
+  pageSize?: number
 }) {
   const [params, setParams] = useSearchParams()
 
@@ -51,7 +54,7 @@ export function useListQuery({
   const offset = Number(params.get("offset"))
   const pageIndex =
     Number.isSafeInteger(offset) && offset > 0
-      ? Math.floor(offset / PAGE_SIZE)
+      ? Math.floor(offset / pageSize)
       : 0
 
   /**
@@ -87,6 +90,7 @@ export function useListQuery({
     active,
     order,
     pageIndex,
+    pageSize,
     /** Whether the list can leave something out. */
     isNarrowed: active.length > 0 || search.trim() !== "",
     waitsFor,
@@ -98,12 +102,16 @@ export function useListQuery({
       ...Object.fromEntries(
         active.map(({ filter, value }) => [
           filter.key,
-          filter.type === "date" ? toDateQuery(value) : value.split(","),
+          filter.type === "date"
+            ? toDateQuery(value)
+            : filter.isSingle
+              ? value
+              : value.split(","),
         ])
       ),
       order,
-      offset: pageIndex * PAGE_SIZE,
-      limit: PAGE_SIZE,
+      offset: pageIndex * pageSize,
+      limit: pageSize,
     },
     /** Can be newer than `search`. */
     latestSearch: () => latestQuery().get("q") ?? "",
@@ -130,7 +138,7 @@ export function useListQuery({
         return
       }
       if (index > 0) {
-        query.set("offset", String(index * PAGE_SIZE))
+        query.set("offset", String(index * pageSize))
       } else {
         query.delete("offset")
       }
@@ -157,7 +165,9 @@ const known = (filter: ListFilter, value: string): string => {
     return isDateFilter(value) ? value : ""
   }
   const given = value.split(",")
-  return (filter.options ?? [])
-    .flatMap((option) => (given.includes(option.value) ? option.value : []))
-    .join(",")
+  const chosen = (filter.options ?? [])
+    .map((option) => option.value)
+    .filter((one) => given.includes(one))
+  // Two that exclude each other, such as in an edited link, say nothing.
+  return filter.isSingle && chosen.length > 1 ? "" : chosen.join(",")
 }

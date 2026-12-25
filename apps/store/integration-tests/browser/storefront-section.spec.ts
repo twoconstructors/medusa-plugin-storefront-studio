@@ -24,11 +24,10 @@ test("the menu item leads to the pages", async ({ page }) => {
     page.getByRole("heading", { name: "Pages", exact: true })
   ).toBeVisible()
   await expect(medusaMenu(page)).toHaveAttribute("aria-current", "page")
-  await expect(ourMenu(page).getByRole("link")).toHaveText(["Pages"])
-  await expect(ourMenu(page).getByRole("link")).toHaveAttribute(
-    "aria-current",
-    "page"
-  )
+  await expect(ourMenu(page).getByRole("link")).toHaveText(["Pages", "Media"])
+  await expect(
+    ourMenu(page).getByRole("link", { name: "Pages" })
+  ).toHaveAttribute("aria-current", "page")
   await expect(selector(page)).toBeHidden()
 
   // The redirect is not a step of its own for the back button.

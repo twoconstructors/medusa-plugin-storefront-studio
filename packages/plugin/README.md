@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront; images work through the APIs only so far.
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) uploads images and lists them; describing them, deleting them and putting them on a page work through the APIs only so far.
 
 ## Set up
 
@@ -66,7 +66,7 @@ The editor opens the page at `url` and `preview_path` in a frame, with `type`, `
 
 ## The Storefront section
 
-Medusa's menu gets one item, **Storefront**. It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
+Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages** and [**Media**](#media). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
 
 - **Translations** says "All ready", "1 of 2 ready" or "Not started", over the languages that are on for the page. A language is ready when no text is missing or out of date. Point at it, tap it or go to it with the keyboard to read which languages need work: how many of their texts are missing or out of date, or that they are not started. A page that is off in every language has nothing left to translate, so it says "All ready".
 - **On a phone,** a page has its title and its status, and its translations only when they need work. In a window that is too narrow for all columns, the list of a store with languages scrolls sideways.
@@ -111,6 +111,16 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 - **On a phone,** the form and the preview are two tabs, and the preview has no address or buttons above it.
 - **What the editor cannot change yet,** such as images and the languages of a block, stays as it is. An image that was changed in Medusa's translations can still be settled.
 - **When Medusa's translations could not be read,** the editor says so, with **Try again**, because nobody knows then whether a text was changed there. You can go on editing, and a publish still finds out.
+
+### Media
+
+**Media** has the [images](#images) of the library at `/app/storefront/media`, each with its name and the number of pages that use it, in a draft or live. The last uploaded comes first.
+
+- **Find images** by searching their names, by filtering on use, type and the date of the upload, and by sorting. All of it is in the address.
+- **Upload** opens a drawer. Drop images there, or click to choose them, several at once. JPG, PNG, WebP, GIF and SVG are accepted, up to 20 MB each. While the library is empty, you can also drop them on the page itself.
+- **Each file has its own progress,** and one that is refused does not keep the others out. Three are sent at a time. Cancel one with its cross, and no image is left of it.
+- **You can go on working:** uploads continue when you close the drawer or open another screen of the admin, and Media says how many are left. When you close the browser tab, the browser asks first.
+- **When one failed,** the drawer says why, and has **Send again** where that can help. When the server's answer was lost, the image may be in the library already, so look for it before you send it again.
 
 ## Read content in a storefront
 
