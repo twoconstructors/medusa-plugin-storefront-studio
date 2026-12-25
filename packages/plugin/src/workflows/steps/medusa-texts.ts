@@ -28,7 +28,8 @@ import {
 /*
  * Medusa's Translation Module has what visitors read in other languages. It is
  * written after the plugin's own transaction, in one of its own, while the
- * entry's row is locked. That takes a second connection to the database.
+ * entry's row is locked. That takes a second connection to the database. The alt
+ * texts of images are in `image-texts.ts`.
  */
 
 const serviceOf = (container: MedusaContainer) =>
@@ -44,7 +45,9 @@ let last: Promise<unknown> = Promise.resolve()
  * hold every connection, and each would wait for its second one. `inTurn` limits
  * the changes that wait for the lock of the entry that is being written.
  */
-function oneAtATime<Result>(run: () => Promise<Result>): Promise<Result> {
+export function oneAtATime<Result>(
+  run: () => Promise<Result>
+): Promise<Result> {
   const result = last.then(run)
   last = last.then(
     () =>
@@ -310,7 +313,7 @@ async function removeGoneTexts(
 }
 
 /** Puts back every text that is still the one that was written. */
-async function putBack(
+export async function putBack(
   container: MedusaContainer,
   changes: TextChange[],
   goneIds: string[]
@@ -343,7 +346,10 @@ function changesTo(texts: ComparedText[]): TextChange[] {
 }
 
 /** The change of deleting the texts of these rows. */
-function removals(texts: MedusaTexts[], goneIds: string[]): TextChange[] {
+export function removals(
+  texts: MedusaTexts[],
+  goneIds: string[]
+): TextChange[] {
   return texts
     .filter(({ reference_id }) => goneIds.includes(reference_id))
     .flatMap((row) =>
@@ -362,7 +368,7 @@ function removals(texts: MedusaTexts[], goneIds: string[]): TextChange[] {
  * switched on in Medusa's settings. Medusa's list leaves the texts of the others
  * out; `whole` includes them.
  */
-async function readMedusa(
+export async function readMedusa(
   container: MedusaContainer,
   ids: string[],
   whole = false
@@ -391,7 +397,7 @@ async function readMedusa(
 }
 
 /** `texts` is what Medusa has of the rows that change or are gone. */
-async function writeMedusa(
+export async function writeMedusa(
   container: MedusaContainer,
   texts: MedusaTexts[],
   changes: TextChange[],

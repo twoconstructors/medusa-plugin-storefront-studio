@@ -274,6 +274,11 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `POST /admin/content/placements` | Sets or replaces a homepage, at once |
 | `DELETE /admin/content/placements/:id` | Removes a channel's own homepage, so that the default takes over |
 | `GET /admin/content/definitions` | [Describes the content types and blocks](#content-types-and-blocks), with their fields |
+| `GET /admin/content/images` | [Lists the images](#images) of the media library, with filters, sorting, `offset` and `limit` |
+| `POST /admin/content/images` | Uploads one image |
+| `GET /admin/content/images/:id` | Returns an image with its translations |
+| `POST /admin/content/images/:id` | Changes its name, its alt text or its translations, at once |
+| `DELETE /admin/content/images/:id` | Deletes an image and its file for good |
 
 A save sends everything, and what is left out becomes empty. Send a block's `id` back to keep the block, and leave the `id` out to add one. Rich text is sent as a JSON text:
 
@@ -431,6 +436,39 @@ Post this to `/admin/content/placements`. `sales_channel_id` is the channel, or 
 - **Each entry** in the admin API has `placements`, a list of `{ id, role, sales_channel_id }` that is empty for a page that is no homepage.
 - **A sales channel that is deleted in Medusa** loses its homepage. Its pages stay.
 
+### Images
+
+The media library has the images that content can use. The files are in Medusa's own file storage. Its default one keeps them in a folder that a new production build empties, so set up [another file provider](https://docs.medusajs.com/resources/infrastructure-modules/file) for a live store.
+
+To upload an image, send it as `file` in a multipart body, one in each request. The answer is `{ image }`:
+
+```json
+{
+  "image": {
+    "id": "sfimage_01…",
+    "url": "https://files.example.com/….jpg",
+    "name": "linen.jpg",
+    "type": "image/jpeg",
+    "size": 240133,
+    "width": 1600,
+    "height": 900,
+    "alt": "",
+    "translations": { "de-DE": "" },
+    "created_at": "2026-12-25T10:00:00.000Z",
+    "created_by": { "id": "user_01…", "name": "Anna Berg" }
+  }
+}
+```
+
+- **JPG, PNG, WebP, GIF and SVG** are accepted, up to 20 MB. The server finds out what a file is from its content, whatever its name says, and stores it as it was sent, under a name of its own.
+- **`width` and `height`** are in pixels, as a browser shows the image. Both are `null` for an SVG that does not state them.
+- **A file that is refused** gets a `400` with a `code`: `unsupported_image` for one that is not a whole image of these formats, `unsafe_svg` for an SVG with anything that is not known to be safe, such as a script, or `image_too_large`. Nothing of it is kept.
+- **An image has no draft.** To change it, send any of `name`, `alt` and `translations`, as `{ "alt": "Linen", "translations": { "de-DE": "Leinen" } }`. What you leave out stays, and an empty text removes the translation. When two people change one text, the last one wins.
+- **`translations`** has the alt text in each language of the store. It is also in Medusa, under Settings → Translations. A language that the store does not have is refused with the code `unknown_locale`, and your `defaultLocale` with `original_locale`, because its text is `alt`.
+- **Deleting** also removes the translations. When the file storage fails, the image is gone all the same, and the server's log names the file that is left over.
+
+`GET /admin/content/images` returns `{ images, count, offset, limit }`, without `translations`. Its parameters have the form of [those for entries](#list-entries): `q` for a text in the name, `type` with one or several, such as `image/png`, `created_at`, and `order` with `name` or `created_at`. The last uploaded comes first when you leave `order` out.
+
 ### Content types and blocks
 
 `GET /admin/content/definitions` returns `{ content_types, block_types }`, which is all that a form for an entry or a block needs. This is the Hero, with two of its five fields:
@@ -538,4 +576,4 @@ storefrontStudioPublishEntryWorkflow.hooks.validate(async ({ type, content }) =>
 })
 ```
 
-The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow` and `storefrontStudioRemoveChannelPlacementsWorkflow`. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
+The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow` and `storefrontStudioDeleteImageWorkflow`. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.

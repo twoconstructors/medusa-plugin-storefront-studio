@@ -14,7 +14,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Translation references** are `toSnakeCase(model.name)`, and `model.name` is PascalCase. Put the `StorefrontStudio` prefix in model names too.
 - **Index names:** the table prefix is long, so check that generated names stay under PostgreSQL's 63 bytes. A unique index over `entry_id` and `sales_channel_id` on the entry channel table gets a 68-character name: give it a `name` of its own.
 - **`deleted_at`** gets an index of its own on every table. Ours are deleted for good, so each model ends with `.skipDeletedAtIndex()`.
-- **Translatable fields** are saved to `translation_settings.fields` once, on first start. A field added later needs a script in the plugin's `src/migration-scripts`, which `db:migrate` runs.
+- **Translatable fields** are saved to `translation_settings.fields` once, on first start. A field added later needs a script in the plugin's `src/migration-scripts`, which `db:migrate` runs. A whole new model needs none.
 - **A migration script** is remembered in `script_migrations` by its file name alone, so one name in the store and all of its plugins together runs once: start it with `storefront-studio-`. It runs after the migrations, and `medusaIntegrationTestRunner` does not run any, so a test calls it itself.
 - **`listTranslations`** hides fields that are switched off in Medusa's settings. Ignore those when looking for edits made outside the plugin.
 - **Latvian and Estonian** are not among Medusa's 52 locales, and the admin cannot add them. `translationService.createLocales({ code, name })` works. Enabling a code with no locale record crashes Settings → Translations.
@@ -79,6 +79,10 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 
 - **`listFiles`** in the File Module throws unless it is filtered by id. The media library therefore needs its own table.
 - **Upload progress:** Medusa's client does not report any, so the upload component sends its own request with `XMLHttpRequest`.
+
+- **The local file provider** adds only the time in milliseconds to a file's name, so two uploads with one name at the same moment overwrite each other. Give each file a name of its own.
+- **`deleteFiles`** with the S3 provider logs a failure and does not throw, so nobody else learns that a file is left over.
+- **`multer`** reads a file's name as Latin-1 unless `defParamCharset` is `"utf8"`. Its errors are no HTTP errors, so Medusa would answer them with a `500`. When it refuses a file, it reads the rest of the request without keeping it, and answers after that.
 
 - **`/admin/uploads`** does not check what a file is. Use our own route with `multer` and a size limit, read the type and size from the bytes, and refuse an SVG with scripts.
 - **Deleting an image:** lock its row, check its use, delete the row and only then the file. Saving content takes a shared lock on the images it uses.

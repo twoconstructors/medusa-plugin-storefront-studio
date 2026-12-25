@@ -43,20 +43,24 @@ medusaIntegrationTestRunner({
           "storefront_studio_entry_translation",
           "storefront_studio_entry_version",
           "storefront_studio_hero",
+          "storefront_studio_image",
           "storefront_studio_page",
           "storefront_studio_placement",
           "storefront_studio_rich_text",
         ])
       })
 
-      it("all carry entry_id, except the entry's own", async () => {
+      it("all carry entry_id, except the entry's own and the library's", async () => {
         const names = await columns()
         const tables = new Set(names.map((name) => name.split(".")[0]))
         const without = [...tables].filter(
           (table) => !names.includes(`${table}.entry_id`)
         )
 
-        expect(without).toEqual(["storefront_studio_entry"])
+        expect(without.sort()).toEqual([
+          "storefront_studio_entry",
+          "storefront_studio_image",
+        ])
       })
 
       it("have index names that PostgreSQL did not have to cut", async () => {
@@ -229,6 +233,7 @@ medusaIntegrationTestRunner({
           "StorefrontStudioEntryTranslation",
           "StorefrontStudioEntryVersion",
           "StorefrontStudioHero",
+          "StorefrontStudioImage",
           "StorefrontStudioPage",
           "StorefrontStudioPlacement",
           "StorefrontStudioRichText",

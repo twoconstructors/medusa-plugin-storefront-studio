@@ -55,6 +55,8 @@ A save sends `{ revision, title, slug, sales_channel_ids, fields, translations, 
 
 The routes under `/admin/content/placements` set, list and remove what an entry is used for, such as a homepage ([0006](0006-sales-channels-and-placements.md)). Amended 2026-12-23 (D2.3).
 
+The routes under `/admin/content/images` are the media library's, which belongs to no content type ([0011](0011-media-library.md)). Amended 2026-12-25 (D8.2).
+
 `GET /admin/content/definitions` returns `{ content_types, block_types }`, from which a form is built. Each has `type`, `label`, `description` (or `null`), `fields` and `together`, the groups of fields that are published all filled in or all empty. A field has `name`, `kind`, `label`, `required` and `translatable`, and the fields are in the definition's order ([0004](0004-block-and-field-definitions.md)). Amended 2026-12-24 (D5.1).
 
 `GET /admin/content/storefronts` returns the storefronts of the plugin's option ([0009](0009-live-preview.md)). Amended 2026-12-25 (D6.1).

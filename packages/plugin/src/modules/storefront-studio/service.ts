@@ -60,6 +60,16 @@ import {
 } from "./errors"
 import { addExtraLocales } from "./extra-locales"
 import {
+  imageNotFound,
+  toImage,
+  type Image,
+  type ImageColumns,
+  type ImageFilters,
+  type ImageOrder,
+  type ImageRow,
+  type NewImage,
+} from "./images"
+import {
   addressIn,
   liveModels,
   localeAddresses,
@@ -139,6 +149,7 @@ type Dependencies = {
   storefrontStudioEntryVersionService: InternalService<
     InferTypeOf<typeof models.StorefrontStudioEntryVersion>
   >
+  storefrontStudioImageService: InternalService<ImageRow>
   storefrontStudioPlacementService: InternalService<PlacementRow>
   storefrontStudioEntryTranslationService: InternalService<
     InferTypeOf<typeof models.StorefrontStudioEntryTranslation>
@@ -188,6 +199,8 @@ export default class StorefrontStudioService extends MedusaService({
   /** Its `upsert` replaces `content` whole; a generated update merges it. */
   protected readonly versions_: Dependencies["storefrontStudioEntryVersionService"]
 
+  protected readonly images_: Dependencies["storefrontStudioImageService"]
+
   protected readonly placements_: Dependencies["storefrontStudioPlacementService"]
 
   protected readonly translations_: Dependencies["storefrontStudioEntryTranslationService"]
@@ -218,6 +231,7 @@ export default class StorefrontStudioService extends MedusaService({
     this.repository_ = container.baseRepository
     this.entries_ = container.storefrontStudioEntryService
     this.versions_ = container.storefrontStudioEntryVersionService
+    this.images_ = container.storefrontStudioImageService
     this.placements_ = container.storefrontStudioPlacementService
     this.translations_ = container.storefrontStudioEntryTranslationService
     const serviceOf = (model: string) =>
@@ -1863,6 +1877,136 @@ export default class StorefrontStudioService extends MedusaService({
     return row
   }
 
+  /** Adds an image whose file is stored. The file must have been checked. */
+  @InjectManager()
+  @EmitEvents()
+  async addImage(
+    input: NewImage,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Image> {
+    return toImage(await this.addImage_(input, sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async addImage_(
+    input: NewImage,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<ImageRow> {
+    return await this.images_.create({ ...input, alt: "" }, sharedContext)
+  }
+
+  /**
+   * A page of the images that pass the filters, and the number of images on all
+   * pages.
+   */
+  @InjectManager()
+  async listImages(
+    filters: ImageFilters,
+    page: { order: ImageOrder; offset: number; limit: number },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ images: Image[]; count: number }> {
+    return await this.listImages_(filters, page, inOneSnapshot(sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async listImages_(
+    filters: ImageFilters,
+    page: { order: ImageOrder; offset: number; limit: number },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ images: Image[]; count: number }> {
+    const { conditions, values } = imageConditions(filters)
+    const from = `from storefront_studio_image i
+      where i.deleted_at is null
+        ${conditions.map((condition) => `and ${condition}`).join(" ")}`
+    const [{ count }] = await read<{ count: string }>(
+      `select count(*) as count ${from}`,
+      values,
+      sharedContext
+    )
+    const rows = await read<ImageRow>(
+      `select i.* ${from}
+       order by ${imagesSortedBy[page.order]}, i.id desc limit ? offset ?`,
+      [...values, page.limit, page.offset],
+      sharedContext
+    )
+    return { images: rows.map(toImage), count: Number(count) }
+  }
+
+  @InjectManager()
+  async retrieveImage(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Image> {
+    const row = await findImage(id, "", sharedContext)
+    if (!row) {
+      throw imageNotFound(id)
+    }
+    return toImage(row)
+  }
+
+  /**
+   * Changes an image while nobody else can change or delete it. `change` gets it
+   * as it is and gives the columns to write; when it fails, nothing is written.
+   * `undefined` when there is no such image.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async changeImage(
+    id: string,
+    change: (image: Image) => Promise<ImageColumns>,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Image | undefined> {
+    const row = await this.changeImage_(id, change, sharedContext)
+    return row && toImage(row)
+  }
+
+  @InjectTransactionManager()
+  protected async changeImage_(
+    id: string,
+    change: (image: Image) => Promise<ImageColumns>,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<ImageRow | undefined> {
+    const row = await findImage(id, "for update", sharedContext)
+    if (!row) {
+      return undefined
+    }
+    const columns = await change(toImage(row))
+    return Object.keys(columns).length > 0
+      ? await this.images_.update({ id, ...columns }, sharedContext)
+      : row
+  }
+
+  /**
+   * Deletes an image for good, and returns the id of its file, which is still
+   * there. `removeTexts` runs before it, while nobody else can change the image,
+   * and removes its translations from Medusa. `undefined` when there is no such
+   * image.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async deleteImage(
+    id: string,
+    removeTexts: () => Promise<void>,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string | undefined> {
+    return await this.deleteImage_(id, removeTexts, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async deleteImage_(
+    id: string,
+    removeTexts: () => Promise<void>,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string | undefined> {
+    const row = await findImage(id, "for update", sharedContext)
+    if (!row) {
+      return undefined
+    }
+    await removeTexts()
+    await this.images_.delete(id, sharedContext)
+    return row.file_id
+  }
+
   /**
    * The entry, which nobody else can publish, unpublish, place or delete until
    * the transaction ends. Always taken before the locks on the draft, on slugs
@@ -2090,7 +2234,7 @@ function entryConditions(
     add("e.type = ?", type)
   }
   if (q) {
-    const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`
+    const pattern = containing(q)
     add("(v.title ilike ? or v.slug ilike ?)", pattern, pattern)
   }
   if (id) {
@@ -2117,18 +2261,56 @@ function entryConditions(
       ...translations
     )
   }
-  for (const [column, filter] of [
-    ["e.created_at", filters.created_at],
-    ["v.updated_at", filters.updated_at],
-  ] as const) {
-    for (const [operator, comparison] of Object.entries(comparisons)) {
-      const date = filter?.[operator as keyof DateFilter]
-      if (date) {
-        add(`${column} ${comparison} ?::timestamptz`, date.toISOString())
-      }
+  addDates("e.created_at", filters.created_at, add)
+  addDates("v.updated_at", filters.updated_at, add)
+  return { conditions, values }
+}
+
+const imagesSortedBy: Record<ImageOrder, string> = {
+  name: "lower(i.name)",
+  "-name": "lower(i.name) desc",
+  created_at: "i.created_at",
+  "-created_at": "i.created_at desc",
+}
+
+/** The filters in SQL, for the image `i`. */
+function imageConditions({ q, type, created_at }: ImageFilters): {
+  conditions: string[]
+  values: string[]
+} {
+  const conditions: string[] = []
+  const values: string[] = []
+  const add = (condition: string, ...itsValues: string[]) => {
+    conditions.push(condition)
+    values.push(...itsValues)
+  }
+  if (q) {
+    // As names are stored.
+    add("i.name ilike ?", containing(q.normalize("NFC")))
+  }
+  if (type) {
+    add(`i.type = any(${textArray(type)})`, ...type)
+  }
+  addDates("i.created_at", created_at, add)
+  return { conditions, values }
+}
+
+/** A pattern in SQL that finds the text anywhere. */
+function containing(text: string): string {
+  return `%${text.replace(/[\\%_]/g, "\\$&")}%`
+}
+
+function addDates(
+  column: string,
+  filter: DateFilter | undefined,
+  add: (condition: string, value: string) => void
+): void {
+  for (const [operator, comparison] of Object.entries(comparisons)) {
+    const date = filter?.[operator as keyof DateFilter]
+    if (date) {
+      add(`${column} ${comparison} ?::timestamptz`, date.toISOString())
     }
   }
-  return { conditions, values }
 }
 
 /** The draft revision that each entry's last published version came from. */
@@ -2325,6 +2507,25 @@ async function findEntry(
     sharedContext
   )
   return entry
+}
+
+/** `lock` is SQL, for a transaction that changes the image. */
+async function findImage(
+  id: string,
+  lock: "" | "for update",
+  sharedContext: Context
+): Promise<ImageRow | undefined> {
+  // PostgreSQL would fail on it, and no image can have it.
+  if (!isStorableText(id)) {
+    return undefined
+  }
+  const [row] = await read<ImageRow>(
+    `select * from storefront_studio_image
+     where id = ? and deleted_at is null ${lock}`,
+    [id],
+    sharedContext
+  )
+  return row
 }
 
 /** The newest version in an entry's history. */

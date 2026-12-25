@@ -1,16 +1,10 @@
+import type { ImageType } from "./formats"
 import { isGif, readGifSize } from "./gif"
 import { isJpeg, readJpegSize } from "./jpeg"
 import { isPng, readPngSize } from "./png"
 import type { Size } from "./size"
 import { hasSvgRoot, readSvg } from "./svg"
 import { isWebp, readWebpSize } from "./webp"
-
-export type ImageType =
-  | "image/jpeg"
-  | "image/png"
-  | "image/webp"
-  | "image/gif"
-  | "image/svg+xml"
 
 /**
  * An image as a browser shows it. The width and the height are `null`, both of
