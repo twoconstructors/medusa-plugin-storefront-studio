@@ -26,7 +26,6 @@
 }
 
 .sfs-content {
-  container: sfs-content / inline-size;
   flex: 1 1 0;
   min-width: 0;
 }
@@ -101,20 +100,45 @@
 }
 
 .sfs-translations-column {
-  width: 140px;
+  width: 120px;
+}
+
+/*
+ * Drawn with a width of its own, below which it moves sideways. A little wider
+ * than drawn, because "Edited" can have a year.
+ */
+.sfs-with-languages {
+  min-width: 960px;
+}
+
+.sfs-table-room {
+  overflow-x: auto;
+}
+
+/* The menu of a row stays in sight then. */
+.sfs-with-languages .sfs-actions-column {
+  position: sticky;
+  right: 0;
+  background: inherit;
+}
+
+.sfs-translations-badge {
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+
+/* A language on the left, and what it needs on the right. */
+.sfs-translations-need {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .sfs-marks {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-}
-
-.sfs-address-below {
-  display: none;
-  font-size: 12px;
-  line-height: 16px;
+  gap: 4px;
 }
 
 /* For a date with its year and its time. */
@@ -1062,29 +1086,12 @@ textarea.sfs-input {
   }
 }
 
-/* With the translations, a laptop has no room for all columns. */
-@container sfs-content (700px < width <= 940px) {
-  .sfs-with-languages .sfs-title-column {
-    width: 22%;
-  }
-
-  .sfs-with-languages .sfs-address-column {
-    display: none;
-  }
-
-  .sfs-address-below {
-    display: block;
-  }
-}
-
-@container sfs-content (700px < width <= 780px) {
-  .sfs-with-languages .sfs-channels-column {
-    display: none;
-  }
-}
-
 /* A phone: a row is one cell, with the status below the title. */
 @container sfs-screen (max-width: 700px) {
+  .sfs-with-languages {
+    min-width: 0;
+  }
+
   /* As high as a finger needs, below it more than above, where the title is. */
   .sfs-translations-mark {
     position: relative;

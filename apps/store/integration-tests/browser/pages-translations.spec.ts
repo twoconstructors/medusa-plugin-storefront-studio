@@ -79,9 +79,9 @@ test.describe("with two languages", () => {
     await openAdmin(page, PATH)
 
     await expect(titles(page)).toHaveCount(6)
-    // At this width, the address is below the title.
     await expect(columns(page)).toHaveText([
       "Title",
+      "Address",
       "Status",
       "Translations",
       "Edited",
@@ -95,7 +95,7 @@ test.describe("with two languages", () => {
       ["French off", "All ready"],
       ["All off", "All ready"],
     ]) {
-      await expect(cells(page, title).nth(2)).toHaveText(text, {
+      await expect(cells(page, title).nth(3)).toHaveText(text, {
         useInnerText: true,
       })
     }
@@ -139,7 +139,7 @@ test.describe("with two languages", () => {
 
     await expect(mark(page, "About us")).toBeFocused()
     await expect(tooltip(page)).toHaveText(
-      "German (Germany): 1 missing, 1 out of date"
+      "German (Germany) 1 missing, 1 out of date"
     )
     await page.keyboard.press("Escape")
     await expect(tooltip(page)).toHaveCount(0)
@@ -161,8 +161,8 @@ test.describe("with two languages", () => {
 
     await mark(page, "Untouched").hover()
 
-    await expect(tooltip(page)).toContainText("German (Germany): 1 missing")
-    await expect(tooltip(page)).toContainText("French (France): 1 missing")
+    await expect(tooltip(page)).toContainText("German (Germany) not started")
+    await expect(tooltip(page)).toContainText("French (France) not started")
     // A click does not close it.
     await mark(page, "Untouched").click()
     await expect(tooltip(page)).toBeAttached()
@@ -240,7 +240,7 @@ test.describe("with two languages", () => {
     // The column has the codes in place of the names, and there is no filter.
     await openAdmin(page, PATH)
     await expect(mark(page, "One of two")).toHaveAccessibleDescription(
-      "fr-FR: 1 missing"
+      "fr-FR: not started"
     )
 
     // Not every page, as if the filter was not in the address.
@@ -255,7 +255,7 @@ test.describe("with two languages", () => {
     await expect(alert).toBeHidden()
   })
 
-  test("a list as wide as a laptop's leaves room for every text", async ({
+  test("all columns have room, and a narrow list moves sideways", async ({
     page,
     post,
   }) => {
@@ -264,16 +264,18 @@ test.describe("with two languages", () => {
     await openAdmin(page, PATH)
     await expect(titles(page)).toHaveCount(6)
 
-    // The address goes below the title where it has no column.
-    for (const [width, hasColumn] of [
-      [1280, false],
-      [1600, true],
+    // The first is the width that the list is drawn at.
+    for (const [width, moves] of [
+      [1440, false],
+      [1280, true],
+      [1000, true],
     ] as const) {
-      await page.setViewportSize({ width, height: 800 })
-      const address = columns(page).filter({ hasText: "Address" })
-      await expect(address).toBeVisible({ visible: hasColumn })
-      const texts = row(page, "Untouched").getByText("/untouched")
-      await expect(texts.filter({ visible: true })).toHaveCount(1)
+      await page.setViewportSize({ width, height: 900 })
+      await expect(columns(page)).toHaveCount(7)
+      const room = page.locator(".sfs-table-room")
+      await expect
+        .poll(() => room.evaluate((one) => one.scrollWidth > one.clientWidth))
+        .toBe(moves)
       for (const text of ["Not started", "All channels"]) {
         const cell = cells(page, "Untouched").filter({
           hasText: new RegExp(`^${text}`),
@@ -283,9 +285,20 @@ test.describe("with two languages", () => {
           `${text} at ${width}`
         ).toBe(true)
       }
-      const table = (await page.getByRole("table").boundingBox())!
-      expect(table.x + table.width).toBeLessThanOrEqual(width)
+      // Only the list moves, not the page, and each row's menu stays in sight.
+      const actions = row(page, "Untouched").getByRole("button", {
+        name: "Actions for Untouched",
+      })
+      const box = (await actions.boundingBox())!
+      const outer = (await room.boundingBox())!
+      expect(outer.x + outer.width).toBeLessThanOrEqual(width)
+      expect(box.x + box.width).toBeLessThanOrEqual(outer.x + outer.width)
     }
+    await page
+      .locator(".sfs-table-room")
+      .evaluate((one) => one.scrollTo({ left: one.scrollWidth }))
+    const edited = columns(page).filter({ hasText: "Edited" })
+    await expect(edited).toBeInViewport({ ratio: 1 })
   })
 
   test.describe("on a phone", () => {
@@ -306,11 +319,16 @@ test.describe("with two languages", () => {
         (await title.boundingBox())!.y + (await title.boundingBox())!.height
       )
       expect(await tapHeight(badge)).toBeGreaterThanOrEqual(43)
-      await expect(cells(page, "Ready").first()).toContainText("All ready")
+      // No column names it here, so it does so itself.
+      await expect(badge).toHaveText("Translations: 1 of 2 ready")
+      // As drawn, only where work is left.
+      await expect(cells(page, "Ready").first()).toHaveText(/^Ready\s+Draft$/, {
+        useInnerText: true,
+      })
 
       await badge.tap()
 
-      await expect(tooltip(page)).toHaveText("French (France): 1 missing")
+      await expect(tooltip(page)).toHaveText("French (France) not started")
       await expect(page).toHaveURL(`/app${PATH}`)
       const table = (await page.getByRole("table").boundingBox())!
       expect(table.x + table.width).toBeLessThanOrEqual(PHONE.width)
@@ -363,7 +381,7 @@ test("a language added meanwhile is seen without a reload", async ({
   await setLocales(get, post, "de-DE")
   try {
     await page.goBack()
-    await expect(columns(page).nth(2)).toHaveText("Translations")
+    await expect(columns(page).nth(3)).toHaveText("Translations")
     await expect(mark(page, "Untouched")).toHaveText("Not started")
   } finally {
     await setLocales(get, post)

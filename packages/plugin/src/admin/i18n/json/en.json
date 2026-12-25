@@ -85,7 +85,8 @@
         "incomplete": "Incomplete",
         "not_started": "Not started",
         "some": "{{ready}} of {{total}} ready",
-        "language": "{{name}}: {{needs}}",
+        "named": "Translations: {{text}}",
+        "untouched": "not started",
         "missing": "{{count}} missing",
         "outdated": "{{count}} out of date"
       },

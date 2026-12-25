@@ -316,12 +316,14 @@ const Pages = ({
   }
   return (
     <div aria-busy={isFetching}>
-      <PageTable
-        entries={data.entries}
-        channels={channels.data}
-        languages={languages.data?.languages}
-        onOpen={onOpen}
-      />
+      <div className="sfs-table-room">
+        <PageTable
+          entries={data.entries}
+          channels={channels.data}
+          languages={languages.data?.languages}
+          onOpen={onOpen}
+        />
+      </div>
       <Table.Pagination
         className="sfs-pagination"
         count={data.count}
@@ -377,7 +379,7 @@ const PageTable = ({
           <Table.HeaderCell className="sfs-title-column">
             {t("storefrontStudio.pages.columns.title")}
           </Table.HeaderCell>
-          <Table.HeaderCell className="sfs-address-column">
+          <Table.HeaderCell>
             {t("storefrontStudio.pages.columns.address")}
           </Table.HeaderCell>
           <Table.HeaderCell className="sfs-status-column">
@@ -389,7 +391,7 @@ const PageTable = ({
             </Table.HeaderCell>
           )}
           {hasChannels && (
-            <Table.HeaderCell className="sfs-channels-column">
+            <Table.HeaderCell>
               {t("storefrontStudio.pages.columns.channels")}
             </Table.HeaderCell>
           )}
@@ -409,13 +411,6 @@ const PageTable = ({
           const title = pageTitle(draft.title)
           const address = draft.slug === "" ? "-" : `/${draft.slug}`
           const badge = <StatusMark status={status} />
-          // Nobody knows it for a draft that the plugin did not write.
-          const translations = translation_status.length > 0 && (
-            <TranslationsMark
-              status={translation_status}
-              languages={languages}
-            />
-          )
           // The list's search and filters go along, for the way back.
           const editor = { pathname: `${PAGES_PATH}/${id}`, search }
           return (
@@ -436,38 +431,33 @@ const PageTable = ({
                   </Link>
                   <HomepageMark placements={placements} channels={channels} />
                 </div>
-                {hasLanguages && (
-                  <div
-                    className="sfs-address-below sfs-cut text-ui-fg-muted"
-                    title={address}
-                  >
-                    {address}
-                  </div>
-                )}
                 <div className="sfs-narrow">
                   <div className="sfs-marks">
                     {badge}
-                    {translations && (
-                      <>
-                        <span className="sr-only">
-                          {t("storefrontStudio.pages.columns.translations")}
-                        </span>
-                        {translations}
-                      </>
-                    )}
+                    <TranslationsMark
+                      status={translation_status}
+                      languages={languages}
+                      isInColumn={false}
+                    />
                   </div>
                 </div>
               </Table.Cell>
-              <Table.Cell
-                className="sfs-wide sfs-cut sfs-address-column"
-                title={address}
-              >
+              <Table.Cell className="sfs-wide sfs-cut" title={address}>
                 {address}
               </Table.Cell>
               <Table.Cell className="sfs-wide">{badge}</Table.Cell>
               {hasLanguages && (
                 <Table.Cell className="sfs-wide">
-                  {translations || "-"}
+                  {translation_status.length > 0 ? (
+                    <TranslationsMark
+                      status={translation_status}
+                      languages={languages}
+                      isInColumn
+                    />
+                  ) : (
+                    // Nobody knows it for a draft that the plugin did not write.
+                    "-"
+                  )}
                 </Table.Cell>
               )}
               {hasChannels && (
@@ -524,7 +514,7 @@ const ChannelsCell = ({
   }
   return (
     <Table.Cell
-      className="sfs-wide sfs-cut sfs-channels-column"
+      className="sfs-wide sfs-cut"
       title={known && names ? names.join(", ") : text}
     >
       {text}

@@ -1,14 +1,12 @@
-import { StatusBadge, Tooltip } from "@medusajs/ui"
+import { Badge, Tooltip } from "@medusajs/ui"
 import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { Language } from "../lib/languages"
-import { sumUp, type LanguageStatus } from "../lib/translation-status"
-
-const stateColors = {
-  ready: "green",
-  incomplete: "orange",
-  not_started: "grey",
-} as const
+import {
+  isNotStarted,
+  sumUp,
+  type LanguageStatus,
+} from "../lib/translation-status"
 
 /**
  * How far an entry's translations are, over all languages. A tooltip has those
@@ -18,40 +16,54 @@ const stateColors = {
 export const TranslationsMark = ({
   status,
   languages,
+  isInColumn,
 }: {
   status: LanguageStatus[]
   languages: Language[] | undefined
+  /** Without a column that names it, it names itself, and only if work is left. */
+  isInColumn: boolean
 }) => {
   const { t } = useTranslation()
   const [isShown, setShown] = useState(false)
   const needsId = useId()
   const { state, ready, on, needWork } = sumUp(status)
 
-  const badge = (
-    <StatusBadge color={stateColors[state]}>
-      {state === "incomplete"
-        ? t("storefrontStudio.pages.translations.some", { ready, total: on })
-        : t(`storefrontStudio.pages.translations.${state}`)}
-    </StatusBadge>
-  )
+  const text =
+    state === "incomplete"
+      ? t("storefrontStudio.pages.translations.some", { ready, total: on })
+      : t(`storefrontStudio.pages.translations.${state}`)
   if (needWork.length === 0) {
-    return badge
+    return isInColumn ? (
+      <Badge size="2xsmall" className="sfs-translations-badge">
+        {text}
+      </Badge>
+    ) : null
   }
 
-  const lines = needWork.map(({ locale, missing, outdated }) => {
-    const needs = Object.entries({ missing, outdated })
+  const needsOf = (language: LanguageStatus) => {
+    if (isNotStarted(language)) {
+      return t("storefrontStudio.pages.translations.untouched")
+    }
+    const { missing, outdated } = language
+    return Object.entries({ missing, outdated })
       .filter(([, count]) => count > 0)
       .map(([need, count]) =>
         t(`storefrontStudio.pages.translations.${need}`, { count })
       )
-    return t("storefrontStudio.pages.translations.language", {
-      name: languages?.find(({ code }) => code === locale)?.name ?? locale,
-      needs: needs.join(", "),
-    })
-  })
+      .join(", ")
+  }
+  const lines = needWork.map((language) => ({
+    code: language.locale,
+    name:
+      languages?.find(({ code }) => code === language.locale)?.name ??
+      language.locale,
+    needs: needsOf(language),
+  }))
   return (
     <>
       <Tooltip
+        align="start"
+        sideOffset={6}
         maxWidth={320}
         collisionPadding={8}
         // With many languages, it can be higher than the screen.
@@ -59,8 +71,11 @@ export const TranslationsMark = ({
           maxHeight: "var(--radix-tooltip-content-available-height)",
           overflowY: "auto",
         }}
-        content={lines.map((line, index) => (
-          <div key={needWork[index].locale}>{line}</div>
+        content={lines.map(({ code, name, needs }) => (
+          <div key={code} className="sfs-translations-need">
+            <span className="text-ui-fg-base">{name}</span>{" "}
+            <span>{needs}</span>
+          </div>
         ))}
         open={isShown}
         onOpenChange={setShown}
@@ -75,11 +90,19 @@ export const TranslationsMark = ({
             setShown(true)
           }}
         >
-          {badge}
+          <Badge
+            size="2xsmall"
+            color="orange"
+            className="sfs-translations-badge"
+          >
+            {isInColumn
+              ? text
+              : t("storefrontStudio.pages.translations.named", { text })}
+          </Badge>
         </button>
       </Tooltip>
       <span id={needsId} hidden>
-        {lines.join("; ")}
+        {lines.map(({ name, needs }) => `${name}: ${needs}`).join("; ")}
       </span>
     </>
   )

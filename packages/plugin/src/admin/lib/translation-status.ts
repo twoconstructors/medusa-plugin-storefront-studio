@@ -15,6 +15,10 @@ export const translationStates = ["ready", "incomplete", "not_started"] as const
 
 export type TranslationState = (typeof translationStates)[number]
 
+/** Whether it has texts, and none of them is translated. */
+export const isNotStarted = ({ total, missing }: LanguageStatus): boolean =>
+  total > 0 && missing === total
+
 /**
  * All languages of an entry in one, by the same rules as the list's filter. A
  * language that is off for the entry does not count, so an entry that is off in
@@ -31,14 +35,11 @@ export function sumUp(status: LanguageStatus[]): {
   const needWork = on.filter(
     ({ missing, outdated }) => missing > 0 || outdated > 0
   )
-  const isUntouched = on.every(
-    ({ total, missing }) => total > 0 && missing === total
-  )
   return {
     state:
       needWork.length === 0
         ? "ready"
-        : isUntouched
+        : on.every(isNotStarted)
           ? "not_started"
           : "incomplete",
     ready: on.length - needWork.length,
