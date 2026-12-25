@@ -154,6 +154,8 @@
         "save": "Save",
         "saved": "{{name}} was saved",
         "unsaved": "Your changes to this image are not saved and will be lost.",
+        "maybeSaved": "Your changes may be saved already, but the answer was lost.",
+        "unsure": "The answer to your last save was lost, so your changes may be live already. Save again to be sure.",
         "changeLanguage": {
           "title": "Change language without saving?",
           "action": "Change without saving"

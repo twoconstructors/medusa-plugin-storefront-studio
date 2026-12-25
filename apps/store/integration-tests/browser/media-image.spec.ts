@@ -220,6 +220,66 @@ test.describe("in a store with languages", () => {
     await expect(field(page, "Alt text")).toHaveValue("")
     expect((await get(`${IMAGES}/${id}`)).image.translations[DE]).toBe("")
   })
+
+  test("languages that are loaded again leave what was typed", async ({
+    page,
+    request,
+  }) => {
+    const id = await store(request, "shirt.png")
+    let isBroken = true
+    let answer = () => {}
+    await page.route("**/admin/content/languages", async (route) => {
+      if (isBroken) {
+        return route.fulfill({ status: 500, json: {} })
+      }
+      await new Promise<void>((resolve) => (answer = resolve))
+      await route.continue()
+    })
+    await openAdmin(page, `${PATH}/${id}`)
+    await field(page, "Alt text").fill("Linen")
+    isBroken = false
+    const again = page.waitForRequest("**/admin/content/languages")
+    await button(page, "Load languages").click()
+    await again
+    await expect(button(page, "Load languages")).toBeDisabled()
+    await expect(field(page, "Alt text")).toHaveValue("Linen")
+    answer()
+    await expect(language(page)).toHaveText("Original (English)")
+    await expect(field(page, "Alt text")).toHaveValue("Linen")
+  })
+
+  test("while a save runs, neither the language nor Delete can be used", async ({
+    page,
+    request,
+    get,
+  }) => {
+    const id = await store(request, "shirt.png")
+    let answer = () => {}
+    await page.route(`**${IMAGES}/${id}`, async (route) => {
+      if (route.request().method() === "POST") {
+        await new Promise<void>((resolve) => (answer = resolve))
+      }
+      await route.fallback()
+    })
+    await openAdmin(page, `${PATH}/${id}`)
+    await field(page, "Alt text").fill("Linen")
+    await expect(language(page)).toBeEnabled()
+    await expect(button(page, "Delete")).not.toHaveClass(/sfs-action/)
+    const sent = page.waitForRequest((request) => request.method() === "POST")
+    await field(page, "Alt text").press("Enter")
+    await sent
+
+    await expect(language(page)).toBeDisabled()
+    await language(page).click({ force: true })
+    await expect(page.getByRole("option")).toHaveCount(0)
+    await expect(button(page, "Delete")).toHaveAttribute("aria-disabled", "true")
+    await expect(button(page, "Delete")).toHaveClass(/sfs-action/)
+
+    answer()
+    await expect(message(page, "shirt.png was saved")).toBeVisible()
+    await expect(drawer(page)).toBeHidden()
+    expect((await get(`${IMAGES}/${id}`)).image.alt).toBe("Linen")
+  })
 })
 
 test("leaving asks before it drops what is not saved", async ({
@@ -395,6 +455,38 @@ test("a delete that is refused shows who has started to use the image", async ({
   await expect(button(page, "Delete")).toHaveAttribute("aria-disabled", "true")
   // What was typed is still there.
   await expect(field(page, "Alt text")).toHaveValue("Linen")
+
+  // It is told once, and does not take the focus from whoever types.
+  await field(page, "Alt text").press("End")
+  await page.keyboard.type(" shirt")
+  await expect(field(page, "Alt text")).toHaveValue("Linen shirt")
+  await expect(field(page, "Alt text")).toBeFocused()
+  await expect(notice).toHaveCount(0)
+})
+
+test("without the names of the types, the form stays as it is", async ({
+  page,
+  request,
+  post,
+}) => {
+  const id = await store(request, "shirt.png")
+  let asked = 0
+  await page.route("**/admin/content/definitions", (route) => {
+    asked++
+    return route.fulfill({ status: 500, json: {} })
+  })
+  await openAdmin(page, `${PATH}/${id}`)
+  await field(page, "Alt text").fill("Linen")
+  await button(page, "Delete").click()
+  await post(ENTRIES, pageWith("Home", "home", id))
+  const before = asked
+  // A refused delete loads everything again, also what failed before.
+  await prompt(page).getByRole("button", { name: "Delete" }).click()
+  await expect(
+    drawer(page).getByRole("link", { name: "Home", exact: true })
+  ).toBeVisible()
+  expect(asked).toBeGreaterThan(before)
+  await expect(field(page, "Alt text")).toHaveValue("Linen")
 })
 
 test("an image that someone else deleted says so", async ({
@@ -471,6 +563,60 @@ test("after a lost answer, it looks whether the save was made", async ({
   await expect(message(page, "shirt.png was saved")).toBeVisible()
   await expect(drawer(page)).toBeHidden()
   expect(sent).toHaveLength(2)
+})
+
+test("when nobody knows whether it is saved, it says so and looks again", async ({
+  page,
+  request,
+  get,
+}) => {
+  const id = await store(request, "shirt.png", { alt: "Shirt" })
+  const alt = async () => (await get(`${IMAGES}/${id}`)).image.alt
+  await openAdmin(page, PATH)
+  const sent = watchSaves(page)
+  const notice = drawer(page).getByRole("alert")
+  let isLost = false
+  await page.route(`**${IMAGES}/${id}`, async (route) => {
+    if (!isLost) {
+      return route.fallback()
+    }
+    // The change arrives. Its answer and every other request do not.
+    if (route.request().method() === "POST") {
+      await route.fetch()
+    }
+    await route.abort("connectionreset")
+  })
+  const loseSave = async (text: string) => {
+    await tile(page).click()
+    await field(page, "Alt text").fill(text)
+    isLost = true
+    await button(page, "Save").click()
+    await expect(notice).toContainText("Your changes may be saved already")
+    await expect(notice).toBeFocused()
+    expect(await alt()).toBe(text)
+  }
+
+  await loseSave("Linen")
+  // The next one looks first, and has nothing left to send.
+  await button(page, "Save").click()
+  await expect(notice).toContainText("Your changes may be saved already")
+  isLost = false
+  await button(page, "Save").click()
+  await expect(message(page, "shirt.png was saved")).toBeVisible()
+  await expect(drawer(page)).toBeHidden()
+  expect(sent).toEqual([{ alt: "Linen" }])
+
+  // Taking it back looks like no change, but the other text is live.
+  await loseSave("Towel")
+  await field(page, "Alt text").fill("Linen")
+  await button(page, "Cancel").click()
+  await expect(prompt(page)).toContainText("your changes may be live already")
+  await prompt(page).getByRole("button", { name: "Keep editing" }).click()
+  isLost = false
+  await button(page, "Save").click()
+  await expect(drawer(page)).toBeHidden()
+  expect(sent).toEqual([{ alt: "Linen" }, { alt: "Towel" }, { alt: "Linen" }])
+  expect(await alt()).toBe("Linen")
 })
 
 test("on a phone, everything fits and is large enough for a finger", async ({

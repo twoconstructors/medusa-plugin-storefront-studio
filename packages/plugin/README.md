@@ -130,6 +130,7 @@ Click an image to open it. It has an address of its own, such as `/app/storefron
 - **In a store with several languages,** choose one above the image to translate the alt text. The original is above the field. An empty translation shows the original. The rest of the drawer is only in the original.
 - **Used in** lists the pages that use the image, in a draft or live, in any language. Click one to open it.
 - **What you did not save** is lost when you close the drawer, choose another language or go to another page, so you are asked first.
+- **When the answer to a save is lost,** the drawer looks whether it was made. When it cannot find out, it says that your changes may be saved already. Click **Save** again: it looks first, and sends only what is missing.
 - **Delete** removes the image and its file for good. It cannot be used while a page uses the image. When only earlier versions of pages do, you are told which ones, because the image would be missing if you restored one.
 - **When someone was faster:** if a page has started to use the image, it is not deleted, and the drawer shows the page. If someone has deleted the image while it was open, the drawer says so, and you can still copy your texts. When two people change the same text, the last one wins.
 

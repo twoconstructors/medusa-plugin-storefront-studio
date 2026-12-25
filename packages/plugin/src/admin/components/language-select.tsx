@@ -19,6 +19,7 @@ export const LanguageSelect = ({
   current,
   className = "sfs-editor-language",
   align = "end",
+  isDisabled = false,
   onChoose,
 }: {
   languages: Languages
@@ -31,6 +32,8 @@ export const LanguageSelect = ({
   className?: string
   /** The side on which the list starts. */
   align?: "start" | "end"
+  /** While the form is being saved. */
+  isDisabled?: boolean
   onChoose: (code: string | undefined) => void
 }) => {
   const { t } = useTranslation()
@@ -46,6 +49,7 @@ export const LanguageSelect = ({
     <div className={className} data-translating={current !== undefined}>
       <Select
         value={current ?? ORIGINAL}
+        disabled={isDisabled}
         onValueChange={(code) =>
           onChoose(code === ORIGINAL ? undefined : code)
         }

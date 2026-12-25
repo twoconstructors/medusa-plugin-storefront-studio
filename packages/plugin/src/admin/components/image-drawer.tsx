@@ -48,12 +48,13 @@ export const ImageDrawer = ({ imageId }: { imageId: string }) => {
   const { search } = useLocation()
   const opened = useOpenedImage(imageId)
   const image = opened.data
-  // What the form says about the image. Without an answer, it does without.
+  // What the form says about the image. Without an answer, it does without, and
+  // stays when they are loaded again: it has what was typed.
   const languages = useLanguages()
   const definitions = useDefinitions()
   const user = useUserId()
   const isLoading = [languages, definitions, user].some(
-    ({ isPending }) => isPending
+    ({ isFetched }) => !isFetched
   )
   /** The dialog takes the drawer's place, and gives it back. */
   const [isDeleting, setDeleting] = useState(false)
@@ -91,6 +92,7 @@ export const ImageDrawer = ({ imageId }: { imageId: string }) => {
             image={image}
             isGone={isMissing(opened.error)}
             languages={languages}
+            types={definitions.data?.content_types}
             userId={user.data}
             isDeleting={isDeleting}
             onDeleting={setDeleting}
@@ -124,10 +126,15 @@ const Loading = () => {
   )
 }
 
+type ContentTypes = NonNullable<
+  ReturnType<typeof useDefinitions>["data"]
+>["content_types"]
+
 const OpenedImageForm = ({
   image,
   isGone: isKnownGone,
   languages: languagesQuery,
+  types,
   userId,
   isDeleting,
   onDeleting,
@@ -137,6 +144,7 @@ const OpenedImageForm = ({
   /** Whether it was deleted after it was opened. */
   isGone: boolean
   languages: ReturnType<typeof useLanguages>
+  types: ContentTypes | undefined
   userId: string | undefined
   isDeleting: boolean
   onDeleting: (isDeleting: boolean) => void
@@ -146,7 +154,7 @@ const OpenedImageForm = ({
   const errorText = useErrorText()
   const languages = languagesQuery.data && withShortNames(languagesQuery.data)
   const originalText = useOriginalText(languages?.original?.name)
-  const save = useSaveImage(image.id)
+  const save = useSaveImage(image)
   const isGone = isKnownGone || isMissing(save.error)
 
   /** `locale` is missing for the original. */
@@ -155,17 +163,36 @@ const OpenedImageForm = ({
   // The store can remove a language at any time. Its text is not the original's.
   const typed: TypedTexts = form.locale === language?.code ? form : {}
   const changes = changesOf(image, typed, language?.code)
-  const isUnsaved = !isGone && Object.keys(changes).length > 0
+  // Without a change, too, when nobody knows what the last save has done.
+  const isUnsaved =
+    !isGone && (save.isUnknown || Object.keys(changes).length > 0)
+  const unsaved = t(
+    save.isUnknown
+      ? "storefrontStudio.media.image.unsure"
+      : "storefrontStudio.media.image.unsaved"
+  )
   const guard = useDiscardGuard({ isUnsaved, isSaving: save.isPending })
   /** The language that someone chose while something is not saved. */
   const [asked, setAsked] = useState<{ locale: string | undefined }>()
+  /** Whether a delete was refused, because someone had started to use it. */
+  const [wasInUse, setWasInUse] = useState(false)
 
   const type = (texts: TypedTexts) => {
     setForm({ ...typed, ...texts, locale: language?.code })
+    setWasInUse(false)
     save.reset()
   }
   const changeLanguage = (locale: string | undefined) => {
+    setAsked(undefined)
+    // The server can have the texts already, and they would seem to be dropped.
+    if (save.isPending) {
+      return
+    }
     setForm({ locale })
+    setWasInUse(false)
+    if (save.isUnknown) {
+      save.refresh()
+    }
     save.reset()
   }
   const submit = () => {
@@ -176,16 +203,21 @@ const OpenedImageForm = ({
       onClose()
       return
     }
-    save.mutate(changes, {
-      onSuccess: () => {
-        toast.success(
-          t("storefrontStudio.media.image.saved", {
-            name: asShown(changes.name ?? image.name),
-          })
-        )
-        guard.finish(onClose)
-      },
-    })
+    setAsked(undefined)
+    setWasInUse(false)
+    save.mutate(
+      { typed, locale: language?.code },
+      {
+        onSuccess: () => {
+          toast.success(
+            t("storefrontStudio.media.image.saved", {
+              name: asShown(typed.name ?? image.name),
+            })
+          )
+          guard.finish(onClose)
+        },
+      }
+    )
   }
 
   const nameInput = useRef<HTMLInputElement>(null)
@@ -207,10 +239,9 @@ const OpenedImageForm = ({
   }, [save.error])
 
   const deleteButton = useRef<HTMLButtonElement>(null)
-  /** Whether a delete was refused, because someone had started to use it. */
-  const [wasInUse, setWasInUse] = useState(false)
   const inUseId = useId()
   const isInUse = image.used_in.length > 0
+  const canDelete = !isInUse && !save.isPending
 
   let notice: string | undefined
   if (isGone) {
@@ -220,7 +251,12 @@ const OpenedImageForm = ({
       isRefusal(save.error) && save.error.status === 401
         ? t("storefrontStudio.editor.failure.signed_out")
         : errorText(save.error)
-    notice = `${t("storefrontStudio.editor.failed.save")} ${reason}`
+    const failed = t(
+      save.isUnknown
+        ? "storefrontStudio.media.image.maybeSaved"
+        : "storefrontStudio.editor.failed.save"
+    )
+    notice = `${failed} ${reason}`
   } else if (wasInUse && !language) {
     notice = t("storefrontStudio.media.image.startedUse")
   }
@@ -247,6 +283,7 @@ const OpenedImageForm = ({
               align="start"
               languages={languages}
               current={language?.code}
+              isDisabled={save.isPending}
               onChoose={(locale) => {
                 if (isUnsaved) {
                   setAsked({ locale })
@@ -256,7 +293,7 @@ const OpenedImageForm = ({
               }}
             />
           )}
-          {!languages && languagesQuery.isError && (
+          {!languages && (
             <div>
               <LoadLanguages
                 isLoading={languagesQuery.isFetching}
@@ -319,7 +356,7 @@ const OpenedImageForm = ({
           </FormField>
           {!language && !isGone && (
             <>
-              <UsedIn entries={image.used_in} />
+              <UsedIn entries={image.used_in} types={types} />
               <Facts image={image} userId={userId} />
             </>
           )}
@@ -331,12 +368,13 @@ const OpenedImageForm = ({
                 ref={deleteButton}
                 type="button"
                 size="small"
-                variant={isInUse ? "secondary" : "transparent"}
-                className={isInUse ? "sfs-action" : "sfs-error"}
-                aria-disabled={isInUse || save.isPending}
+                variant={canDelete ? "transparent" : "secondary"}
+                className={canDelete ? "sfs-error" : "sfs-action"}
+                aria-disabled={!canDelete}
                 aria-describedby={isInUse ? inUseId : undefined}
                 onClick={() => {
-                  if (!isInUse && !save.isPending) {
+                  if (canDelete) {
+                    setWasInUse(false)
                     onDeleting(true)
                   }
                 }}
@@ -390,25 +428,22 @@ const OpenedImageForm = ({
       {guard.isAsking && (
         <AskPrompt
           title={t("storefrontStudio.editor.leave.title")}
-          text={t("storefrontStudio.media.image.unsaved")}
+          text={unsaved}
           cancel={t("storefrontStudio.editor.leave.stay")}
           action={t("storefrontStudio.editor.leave.leave")}
           onCancel={guard.stay}
           onConfirm={guard.leave}
         />
       )}
-      {asked && (
+      {asked && !save.isPending && (
         <AskPrompt
           title={t("storefrontStudio.media.image.changeLanguage.title")}
-          text={t("storefrontStudio.media.image.unsaved")}
+          text={unsaved}
           cancel={t("storefrontStudio.editor.leave.stay")}
           action={t("storefrontStudio.media.image.changeLanguage.action")}
           focusAfter={() => document.querySelector(".sfs-image-language button")}
           onCancel={() => setAsked(undefined)}
-          onConfirm={() => {
-            setAsked(undefined)
-            changeLanguage(asked.locale)
-          }}
+          onConfirm={() => changeLanguage(asked.locale)}
         />
       )}
     </>
@@ -432,11 +467,16 @@ const FocusedNotice = ({ children }: { children: ReactNode }) => {
 }
 
 /** The pages, each with a way to it. They are the only type that there is yet. */
-const UsedIn = ({ entries }: { entries: OpenedImage["used_in"] }) => {
+const UsedIn = ({
+  entries,
+  types,
+}: {
+  entries: OpenedImage["used_in"]
+  types: ContentTypes | undefined
+}) => {
   const { t } = useTranslation()
   const pageTitle = usePageTitle()
   const { labelOf } = useDefinitionTexts("content_types")
-  const types = useDefinitions().data?.content_types
   const titleId = useId()
 
   return (

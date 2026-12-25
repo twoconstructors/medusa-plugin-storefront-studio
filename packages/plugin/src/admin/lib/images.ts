@@ -7,12 +7,17 @@ import {
 import {
   useEffect,
   useLayoutEffect,
-  useRef,
+  useState,
   useSyncExternalStore,
 } from "react"
 import type { ImageType } from "../../images/formats"
 import { QUERY_KEY } from "./entries"
-import { hasChanges, type ImageChanges, type ImageTexts } from "./image-form"
+import {
+  changesOf,
+  hasChanges,
+  type ImageTexts,
+  type TypedTexts,
+} from "./image-form"
 import { postFile, sdk } from "./sdk"
 import { toUploadFailure, UploadQueue, type SendFile } from "./upload-queue"
 import { isMissing, isRefusal } from "./use-error-text"
@@ -92,22 +97,35 @@ export const useOpenedImage = (id: string) =>
 /**
  * Saves what was changed of an image, which is live at once. When the answer is
  * lost, the server may have it all the same, so that is looked up before anyone
- * is told that it failed, or sends it again.
+ * is told that it failed, or sends it again. `isUnknown` when the lookup failed
+ * too. `image` can then be out of date, so the next save looks again first.
  */
-export function useSaveImage(id: string) {
+export function useSaveImage(image: OpenedImage) {
+  const { id } = image
   const client = useQueryClient()
-  const isUnknown = useRef(false)
-  const isStored = async (changes: ImageChanges) => {
-    const image = await readImage(id)
-    isUnknown.current = false
-    return hasChanges(image, changes)
+  const [isUnknown, setUnknown] = useState(false)
+  const lookUp = async () => {
+    const stored = await readImage(id)
+    client.setQueryData(imageKey(id), stored)
+    setUnknown(false)
+    return stored
   }
 
-  return useMutation({
-    mutationFn: async (changes: ImageChanges) => {
-      if (isUnknown.current && (await isStored(changes))) {
+  const mutation = useMutation({
+    mutationFn: async ({
+      typed,
+      locale,
+    }: {
+      typed: TypedTexts
+      /** Missing for the original. */
+      locale: string | undefined
+    }) => {
+      const known = isUnknown ? await lookUp() : image
+      const changes = changesOf(known, typed, locale)
+      if (isUnknown && hasChanges(known, changes)) {
         return
       }
+      const wasOffline = !navigator.onLine
       try {
         await sdk.client.fetch(pathOf(id), {
           method: "POST",
@@ -115,11 +133,12 @@ export function useSaveImage(id: string) {
           signal: AbortSignal.timeout(REQUEST_TIMEOUT),
         })
       } catch (error) {
-        if (isRefusal(error)) {
+        // Without a connection, nothing was sent.
+        if (isRefusal(error) || wasOffline) {
           throw error
         }
-        isUnknown.current = true
-        if (!(await isStored(changes).catch(() => false))) {
+        setUnknown(true)
+        if (!hasChanges(await lookUp(), changes)) {
           throw error
         }
       }
@@ -129,6 +148,12 @@ export function useSaveImage(id: string) {
       void client.invalidateQueries({ queryKey: [QUERY_KEY, "images"] }),
     networkMode: "always",
   })
+  return {
+    ...mutation,
+    isUnknown,
+    /** Shows what is stored, as soon as the server answers. */
+    refresh: () => void client.invalidateQueries({ queryKey: imageKey(id) }),
+  }
 }
 
 const deleteImage = ({ id }: Pick<ListedImage, "id">) =>
