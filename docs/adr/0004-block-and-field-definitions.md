@@ -30,7 +30,7 @@ A block or a content type is a Medusa model plus a description of its form. The 
 
 **A live value that does not pass its field's check** is returned by the Store API in its empty form: `null` for a link or rich text, `""` for a text. This can happen because Medusa's translation screen writes to live content without the plugin's checks. From D3, a translation that does not pass gives the original text instead, and the empty form only when the original does not pass either. Amended 2026-12-22 (D1.1).
 
-**Images are stored as the id of an image** in the media library, which comes with D8. Until then the field is accepted as an optional text, and the Store API leaves it out, so a storefront never sees a bare id.
+**Images are stored as the id of an image** in the media library ([0011](0011-media-library.md)). The field is optional. A save accepts any text as the id and warns when no such image exists, and a publish refuses it, with the exceptions in 0011. The Store API leaves the field out until it returns the image itself, so a storefront never sees a bare id. Amended 2026-12-25 (D8.3).
 
 **Zod** comes from `@medusajs/framework/zod`.
 
