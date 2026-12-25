@@ -40,7 +40,9 @@ storefronts: [
 | editor | `refresh` | The draft was saved: fetch it again |
 | editor | `token`, with `token` | Use this one from now on |
 
-Each side names the other's exact origin when it sends, and checks origin and window when it receives. The page then fetches again without a reload and keeps its scroll position. The editor renews the token before it expires, and goes on trying after a failure. A link in the framed page does not lead away from it. The frame has a `sandbox` that keeps it from replacing the admin.
+Each side names the other's exact origin when it sends, and checks origin and window when it receives. The page then fetches again without a reload and keeps its scroll position. The editor renews the token before it expires, and goes on trying after a failure. A link in the framed page does not lead away from it. The frame has a `sandbox` that keeps it from replacing the admin. It also keeps the page from sending forms and opening windows, because either would lead away. Amended 2026-12-25 (D6.3).
+
+The page says `ready` each time it is loaded, and the editor then sends what it missed: the token if it has a newer one, or else `refresh` if the draft was saved since. A page that does not say it within 10 seconds counts as one that does not answer. It is hidden, and the editor says what to check, until it does. Amended 2026-12-25 (D6.3).
 
 ## Consequences
 

@@ -1,0 +1,79 @@
+/// <reference types="jest" />
+import {
+  isHomepageOf,
+  pageAddress,
+  previewAddress,
+  showsChannels,
+  type Storefront,
+} from "../storefronts"
+
+const storefront = (parts: Partial<Storefront> = {}): Storefront => ({
+  name: "Shop",
+  url: "https://shop.example/lv",
+  sales_channel_ids: null,
+  preview_path: "/preview",
+  ...parts,
+})
+
+describe("showsChannels", () => {
+  it.each([
+    ["all channels", null, "a page in all", null, true],
+    ["all channels", null, "a page in one", ["a"], true],
+    ["all channels", null, "a page in none", [], false],
+    ["one channel", ["a"], "a page in all", null, true],
+    ["one channel", ["a"], "a page in it", ["b", "a"], true],
+    ["one channel", ["a"], "a page in another", ["b"], false],
+    ["one channel", ["a"], "a page in none", [], false],
+  ])("a storefront of %s (%j), and %s (%j)", (_s, own, _p, ids, expected) => {
+    expect(showsChannels(storefront({ sales_channel_ids: own }), ids)).toBe(
+      expected
+    )
+  })
+})
+
+describe("isHomepageOf", () => {
+  const homepages = [
+    { entry_id: "default", sales_channel_id: null },
+    { entry_id: "own", sales_channel_id: "a" },
+  ]
+
+  it.each([
+    ["its channel's own", ["a"], "own", true],
+    ["the default, when its channel has its own", ["a"], "default", false],
+    ["the default, when its channel has none", ["b"], "default", true],
+    ["another channel's own", ["b"], "own", false],
+    // The Store API answers a key with several channels with the default.
+    ["the default, with several channels", ["a", "b"], "default", true],
+    ["one channel's own, with several", ["a", "b"], "own", false],
+    ["the default, with all channels", null, "default", true],
+  ])("is %s", (_name, sales_channel_ids, entryId, expected) => {
+    expect(
+      isHomepageOf(storefront({ sales_channel_ids }), entryId, homepages)
+    ).toBe(expected)
+  })
+
+  it("is none when there is no homepage", () => {
+    expect(isHomepageOf(storefront(), "default", [])).toBe(false)
+  })
+})
+
+describe("the addresses", () => {
+  it("has a page below the storefront's address, and a homepage at it", () => {
+    expect(
+      pageAddress(storefront(), { slug: "about/team", isHomepage: false })
+    ).toBe("https://shop.example/lv/about/team")
+    expect(pageAddress(storefront(), { slug: "home", isHomepage: true })).toBe(
+      "https://shop.example/lv"
+    )
+  })
+
+  it("has the preview page below it too, with what it needs", () => {
+    expect(
+      previewAddress(storefront({ preview_path: "/a/b" }), {
+        type: "page",
+        id: "sfentry_1",
+        token: "x+y",
+      })
+    ).toBe("https://shop.example/lv/a/b?type=page&id=sfentry_1&token=x%2By")
+  })
+})

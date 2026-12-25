@@ -148,6 +148,19 @@ export const sendDraft =
 export const publishDraft: PublishDraft<Entry> = ({ id, draft }) =>
   sendChange(`${pathOf(id)}/publish`, { revision: draft.revision }, true)
 
+/** A token for a storefront to show the entry's draft with, for 15 minutes. */
+export async function createPreviewToken(id: string): Promise<string> {
+  const { token } = await sdk.client.fetch<{ token: string }>(
+    `${pathOf(id)}/preview-token`,
+    {
+      method: "POST",
+      body: {},
+      signal: AbortSignal.timeout(ENTRY_TIMEOUT),
+    }
+  )
+  return token
+}
+
 /** Sends a change to an entry, which `isStored` or is new. It never throws. */
 async function sendChange<Answer extends { entry: Entry }>(
   path: string,

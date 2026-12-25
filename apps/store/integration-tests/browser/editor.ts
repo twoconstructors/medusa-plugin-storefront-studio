@@ -1,5 +1,10 @@
 /** What the tests of the editor share. */
-import type { APIRequestContext, Locator, Page } from "@playwright/test"
+import type {
+  APIRequestContext,
+  Locator,
+  Page,
+  Request,
+} from "@playwright/test"
 import { expect, signIn } from "./test"
 
 export const PATH = "/storefront/pages"
@@ -101,11 +106,21 @@ export async function addUser(
   return await signIn(request, user)
 }
 
+/** Whether it changes an entry. A token for the preview is posted too. */
+const isChange = (request: Request) => {
+  const { pathname } = new URL(request.url())
+  return (
+    request.method() !== "GET" &&
+    pathname.startsWith(ENTRIES) &&
+    !pathname.endsWith("/preview-token")
+  )
+}
+
 /** Lets the next change reach the server, but not its answer the browser. */
 export async function loseNextAnswer(page: Page) {
   let isLost = false
   await page.route(`**${ENTRIES}**`, async (route) => {
-    if (route.request().method() !== "POST" || isLost) {
+    if (!isChange(route.request()) || isLost) {
       await route.fallback()
       return
     }
@@ -119,9 +134,8 @@ export async function loseNextAnswer(page: Page) {
 export function watchChanges(page: Page): string[] {
   const sent: string[] = []
   page.on("request", (request) => {
-    const { pathname } = new URL(request.url())
-    if (request.method() !== "GET" && pathname.startsWith(ENTRIES)) {
-      sent.push(pathname)
+    if (isChange(request)) {
+      sent.push(new URL(request.url()).pathname)
     }
   })
   return sent
@@ -132,7 +146,7 @@ export async function holdChanges(page: Page) {
   const waiting: (() => void)[] = []
   let count = 0
   await page.route(`**${ENTRIES}**`, async (route) => {
-    if (route.request().method() === "POST") {
+    if (isChange(route.request())) {
       count++
       await new Promise<void>((resolve) => waiting.push(resolve))
     }

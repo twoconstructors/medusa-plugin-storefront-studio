@@ -1,0 +1,587 @@
+import { createServer } from "node:http"
+import type { AddressInfo } from "node:net"
+import type { Page } from "@playwright/test"
+import {
+  alert,
+  button,
+  editor,
+  ENTRIES,
+  expectLive,
+  field,
+  PATH,
+  progress,
+  prompt,
+  tab,
+  tapHeight,
+  toggle,
+  watchChanges,
+} from "./editor"
+import { hero, longText, tokenFor } from "./preview"
+import { expect, openAdmin, PHONE, test as base } from "./test"
+
+type Storefront = {
+  name: string
+  url: string
+  sales_channel_ids: string[] | null
+  preview_path: string
+}
+
+/** Another storefront, written by hand, which shows only its name. */
+type Outlet = {
+  url: string
+  /** Whether its preview page says that it listens. */
+  isConnected: boolean
+}
+
+const test = base.extend<{
+  storefront: string
+  outlet: Outlet
+  /** Creates a page with these blocks, and gives back its id. */
+  create: (blocks: object[], draft?: object) => Promise<string>
+}>({
+  storefront: async ({}, use) => {
+    await use(process.env.BROWSER_TEST_STOREFRONT_URL!)
+  },
+  outlet: async ({ baseURL }, use) => {
+    const outlet: Outlet = { url: "", isConnected: true }
+    const ready = `parent.postMessage(
+      { source: "storefront-studio", type: "ready" },
+      ${JSON.stringify(baseURL)}
+    )`
+    const server = createServer((request, response) => {
+      const isPreview = request.url!.startsWith("/shop/drafts?")
+      response.writeHead(isPreview ? 200 : 404, { "content-type": "text/html" })
+      response.end(
+        `<h1>Outlet</h1>${outlet.isConnected ? `<script>${ready}</script>` : ""}`
+      )
+    })
+    await new Promise<void>((done) => server.listen(0, "localhost", done))
+    const { port } = server.address() as AddressInfo
+    outlet.url = `http://localhost:${port}/shop`
+    await use(outlet)
+    server.closeAllConnections()
+    server.close()
+  },
+  create: async ({ post }, use) => {
+    await use(async (blocks, draft) => {
+      const { entry } = await post(ENTRIES, {
+        type: "page",
+        title: "About us",
+        slug: "about-us",
+        blocks,
+        ...draft,
+      })
+      return entry.id
+    })
+  },
+})
+
+/** Another option than the one that the test store has. */
+const setStorefronts = (page: Page, ...storefronts: Storefront[]) =>
+  page.route("**/admin/content/storefronts", (route) =>
+    route.fulfill({ json: { storefronts } })
+  )
+
+const TOKENS = `**${ENTRIES}/*/preview-token`
+
+const frameElement = (page: Page) => editor(page).locator("iframe")
+const preview = (page: Page) => editor(page).frameLocator("iframe")
+const headings = (page: Page) => preview(page).getByRole("heading")
+/** The storefront's own window, once it is there. */
+const frameOf = async (page: Page) =>
+  (await (await frameElement(page).elementHandle())!.contentFrame())!
+const addressBar = (page: Page) => editor(page).locator(".sfs-preview-address")
+const selector = (page: Page) =>
+  editor(page).getByRole("combobox", { name: "Storefront in the preview" })
+
+/** Marks the page in the frame, which a reload would forget. */
+async function markPreview(page: Page) {
+  const frame = await frameOf(page)
+  await frame.evaluate(() => (document.body.dataset.isSame = "true"))
+  return () =>
+    expect(preview(page).locator("body")).toHaveAttribute("data-is-same", "true")
+}
+
+test("what is typed appears in the preview, which stays where it is", async ({
+  page,
+  storefront,
+  create,
+}) => {
+  const id = await create([hero("Before"), longText()])
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(headings(page)).toHaveText("Before")
+  await expect(addressBar(page)).toHaveText(
+    `Address of the page: ${storefront.replace("http://", "")}/about-us`
+  )
+  // There is only one storefront, so there is nothing to choose.
+  await expect(selector(page)).toHaveCount(0)
+  // The form is beside the preview, and not in another tab.
+  await expect(tab(page, "Preview")).toBeHidden()
+  const expectSame = await markPreview(page)
+  const frame = await frameOf(page)
+  await preview(page).getByText("Line 59").scrollIntoViewIfNeeded()
+  const scrolled = await frame.evaluate(() => window.scrollY)
+  expect(scrolled).toBeGreaterThan(300)
+
+  await toggle(page, "Hero: Before").click()
+  await field(page, "Heading").fill("")
+  await field(page, "Heading").pressSequentially("After")
+
+  await expect(headings(page)).toHaveText("After")
+  await expect(field(page, "Heading")).toBeFocused()
+  await expectSame()
+  expect(await frame.evaluate(() => window.scrollY)).toBe(scrolled)
+})
+
+test("a block that is moved or removed is so in the preview", async ({
+  page,
+  create,
+}) => {
+  const id = await create([hero("One"), hero("Two"), hero("Three")])
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(headings(page)).toHaveText(["One", "Two", "Three"])
+  const expectSame = await markPreview(page)
+
+  await toggle(page, "Hero: Three").focus()
+  await page.keyboard.press("Alt+ArrowUp")
+  await expect(headings(page)).toHaveText(["One", "Three", "Two"])
+
+  await editor(page).getByRole("button", { name: "Hero: One actions" }).click()
+  await page.getByRole("menuitem", { name: "Remove" }).click()
+  await prompt(page).getByRole("button", { name: "Remove" }).click()
+  await expect(headings(page)).toHaveText(["Three", "Two"])
+  await expectSame()
+})
+
+test("the preview is on a storefront that shows the page's channels", async ({
+  page,
+  storefront,
+  outlet,
+  create,
+  get,
+  post,
+}) => {
+  const { sales_channels } = await get("/admin/sales-channels")
+  const { sales_channel } = await post("/admin/sales-channels", {
+    name: "Outlet",
+  })
+  await setStorefronts(
+    page,
+    {
+      name: "Baltic Linen",
+      url: storefront,
+      sales_channel_ids: [sales_channels[0].id],
+      preview_path: "/preview",
+    },
+    {
+      name: "Linen Outlet",
+      url: outlet.url,
+      sales_channel_ids: [sales_channel.id],
+      preview_path: "/drafts",
+    }
+  )
+  const id = await create([hero("Hello")])
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(headings(page)).toHaveText("Hello")
+  await expect(selector(page)).toHaveText("Baltic Linen")
+
+  // Only the preview is another one.
+  const sent = watchChanges(page)
+  await selector(page).click()
+  await expect(page.getByRole("option")).toHaveText([
+    "Baltic Linen",
+    "Linen Outlet",
+  ])
+  await page.getByRole("option", { name: "Linen Outlet" }).click()
+  await expect(headings(page)).toHaveText("Outlet")
+  await expect(addressBar(page)).toContainText(
+    `${outlet.url.replace("http://", "")}/about-us`
+  )
+  await expect(progress(page)).toHaveText("Saved")
+  expect(sent).toEqual([])
+
+  // The page leaves the chosen one, and then the other one too.
+  const channel = (name: string) =>
+    editor(page).getByRole("checkbox", { name, exact: true })
+  await tab(page, "Settings").click()
+  await editor(page).getByRole("radio", { name: "Only some" }).click()
+  await channel("Default Sales Channel").click()
+  await expect(headings(page)).toHaveText("Hello")
+  await expect(selector(page)).toHaveCount(0)
+  await channel("Default Sales Channel").click()
+  await expect(
+    editor(page).getByRole("heading", { name: "No storefront shows this page" })
+  ).toBeVisible()
+  await expect(frameElement(page)).toHaveCount(0)
+
+  // Into the one that was chosen before.
+  await channel("Outlet").click()
+  await expect(headings(page)).toHaveText("Outlet")
+})
+
+test("the homepage is at the storefront's own address", async ({
+  page,
+  storefront,
+  create,
+  post,
+}) => {
+  const id = await create([hero("Welcome")])
+  await post(`${ENTRIES}/${id}/publish`, { revision: 1 })
+  await post("/admin/content/placements", {
+    role: "homepage",
+    entry_id: id,
+    sales_channel_id: null,
+  })
+  await openAdmin(page, `${PATH}/${id}`)
+
+  await expect(addressBar(page)).toHaveText(
+    `Address of the page: ${storefront.replace("http://", "")}`
+  )
+})
+
+test("the preview has the width of a desktop, a tablet or a phone", async ({
+  page,
+  create,
+}) => {
+  const id = await create([hero("Hello")])
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(headings(page)).toHaveText("Hello")
+  const expectSame = await markPreview(page)
+  const frame = await frameOf(page)
+  const width = () => frame.evaluate(() => window.innerWidth)
+  const room = await editor(page)
+    .locator(".sfs-preview")
+    .evaluate(({ clientWidth }) => clientWidth)
+  expect(room).toBeGreaterThan(768)
+
+  await expect(button(page, "Desktop")).toHaveAttribute("aria-pressed", "true")
+  expect(await width()).toBe(room)
+  await button(page, "Tablet").click()
+  await expect.poll(width).toBe(768)
+  await button(page, "Phone").click()
+  await expect.poll(width).toBe(390)
+  await expect(button(page, "Phone")).toHaveAttribute("aria-pressed", "true")
+  await expect(button(page, "Desktop")).toHaveAttribute("aria-pressed", "false")
+  await button(page, "Desktop").click()
+  await expect.poll(width).toBe(room)
+  await expectSame()
+
+  // From the start again, but as wide as before.
+  await button(page, "Phone").click()
+  await button(page, "Reload the preview").click()
+  await expect(preview(page).locator("body[data-is-same]")).toHaveCount(0)
+  await expect(headings(page)).toHaveText("Hello")
+  expect(await (await frameOf(page)).evaluate(() => window.innerWidth)).toBe(390)
+})
+
+test("the token is renewed before it expires", async ({ page, create }) => {
+  const id = await create([hero("Before")])
+  let asked = 0
+  page.on("request", (request) => {
+    if (request.url().endsWith("/preview-token")) {
+      asked++
+    }
+  })
+  await page.clock.install()
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(headings(page)).toHaveText("Before")
+  const expectSame = await markPreview(page)
+  const frame = await frameOf(page)
+  const first = frame.url()
+  expect(asked).toBe(1)
+
+  await page.clock.fastForward("09:00")
+  await page.clock.fastForward("02:00")
+
+  await expect.poll(() => frame.url()).not.toBe(first)
+  expect(new URL(frame.url()).searchParams.get("id")).toBe(id)
+  expect(asked).toBe(2)
+  await toggle(page, "Hero: Before").click()
+  await field(page, "Heading").fill("After")
+  await expect(headings(page)).toHaveText("After")
+  await expectSame()
+})
+
+test("the preview comes back after a lost connection that outlasts its token", async ({
+  page,
+  create,
+}) => {
+  const id = await create([hero("Before")])
+  // It runs out soon, but not before the page was shown with it.
+  const lifetime = 15_000
+  const token = tokenFor(id, lifetime)
+  const end = Date.now() + lifetime
+  let isLost = false
+  let refused = 0
+  await page.route(TOKENS, async (route) => {
+    if (isLost) {
+      refused++
+      await route.abort()
+    } else {
+      await route.fulfill({ json: { token, expires_at: "" } })
+    }
+  })
+  await page.clock.install()
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(headings(page)).toHaveText("Before")
+  const expectSame = await markPreview(page)
+
+  isLost = true
+  await page.clock.fastForward("16:00")
+  await expect.poll(() => refused).toBeGreaterThan(1)
+  await page.waitForTimeout(Math.max(0, end - Date.now()) + 100)
+  await toggle(page, "Hero: Before").click()
+  await field(page, "Heading").fill("After")
+  await expect(progress(page)).toHaveText("Saved")
+  await expect(
+    preview(page).getByText("This preview has expired.")
+  ).toBeVisible()
+
+  await page.unroute(TOKENS)
+  await expect(headings(page)).toHaveText("After")
+  await expectSame()
+})
+
+test("the preview opens in a new tab, with a token of its own", async ({
+  page,
+  context,
+  storefront,
+  create,
+}) => {
+  const id = await create([hero("Hello")])
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(headings(page)).toHaveText("Hello")
+  const inFrame = new URL((await frameOf(page)).url())
+
+  const [opened] = await Promise.all([
+    context.waitForEvent("page"),
+    button(page, "Open the preview in a new tab").click(),
+  ])
+  await expect(opened.getByRole("heading")).toHaveText("Hello")
+  const address = new URL(opened.url())
+  expect(address.origin + address.pathname).toBe(`${storefront}/preview`)
+  expect(address.searchParams.get("id")).toBe(id)
+  expect(address.searchParams.get("token")).toBeTruthy()
+  expect(address.searchParams.get("token")).not.toBe(
+    inFrame.searchParams.get("token")
+  )
+  expect(await opened.evaluate(() => window.opener)).toBeNull()
+  await opened.close()
+
+  // Without a token, no empty tab is left behind.
+  await page.route(TOKENS, (route) => route.abort())
+  const [empty] = await Promise.all([
+    context.waitForEvent("page"),
+    button(page, "Open the preview in a new tab").click(),
+  ])
+  await expect(page.locator("[data-sonner-toast]")).toContainText(
+    "The preview could not be opened"
+  )
+  await expect.poll(() => empty.isClosed()).toBe(true)
+  await expect(editor(page)).toBeVisible()
+})
+
+test("a link in the preview does not lead away", async ({ page, create }) => {
+  const id = await create([
+    hero("Hello", { button_label: "Contact", button_link: "/contact" }),
+  ])
+  await openAdmin(page, `${PATH}/${id}`)
+  const frame = await frameOf(page)
+  await expect(headings(page)).toHaveText("Hello")
+  const address = frame.url()
+  const expectSame = await markPreview(page)
+
+  await preview(page).getByRole("link", { name: "Contact" }).click()
+  // What the storefront's own code tries is refused by the frame.
+  const isRefused = await frame.evaluate(() => {
+    try {
+      window.top!.location.href = "/contact"
+      return false
+    } catch {
+      return true
+    }
+  })
+
+  expect(isRefused).toBe(true)
+  await expectSame()
+  expect(frame.url()).toBe(address)
+  await expect(page).toHaveURL(`/app${PATH}/${id}`)
+  // The editor goes on, also after the click in the frame.
+  await toggle(page, "Hero: Hello").click()
+  await field(page, "Heading").fill("Hello again")
+  await expect(headings(page)).toHaveText("Hello again")
+})
+
+test("a storefront that does not answer is told, with what to check", async ({
+  page,
+  baseURL,
+  outlet,
+  create,
+}) => {
+  outlet.isConnected = false
+  await setStorefronts(page, {
+    name: "Linen Outlet",
+    url: outlet.url,
+    sales_channel_ids: null,
+    preview_path: "/drafts",
+  })
+  const id = await create([hero("Hello")])
+  await openAdmin(page, `${PATH}/${id}`)
+
+  await expect(
+    editor(page).getByRole("heading", { name: "Linen Outlet doesn’t answer" })
+  ).toBeVisible()
+  const checks = editor(page).locator(".sfs-preview-checks li")
+  await expect(checks).toHaveCount(3)
+  await expect(checks.first()).toContainText(`${outlet.url}/drafts`)
+  await expect(checks.last()).toContainText(baseURL!)
+  // What it shows could be anything.
+  await expect(frameElement(page)).toBeHidden()
+  // The page can be edited as before.
+  await expect(alert(page)).toHaveCount(0)
+  await field(page, "Title").fill("About")
+  await expect(progress(page)).toHaveText("Saved")
+
+  outlet.isConnected = true
+  await button(page, "Reload").click()
+  await expect(headings(page)).toHaveText("Outlet")
+  await expect(checks).toHaveCount(0)
+})
+
+test("a preview without a token is told, and comes by itself", async ({
+  page,
+  create,
+}) => {
+  await page.route(TOKENS, (route) => route.abort())
+  const id = await create([hero("Hello")])
+  await openAdmin(page, `${PATH}/${id}`)
+
+  await expect(
+    editor(page).getByRole("heading", {
+      name: "The preview could not be loaded",
+    })
+  ).toBeVisible()
+  await expect(editor(page)).toContainText("Check your connection")
+
+  await page.unroute(TOKENS)
+  await expect(headings(page)).toHaveText("Hello")
+})
+
+test("without a storefront, it is explained how to set one up", async ({
+  page,
+  baseURL,
+  create,
+}) => {
+  await setStorefronts(page)
+  const id = await create([hero("Hello")])
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(
+    editor(page).getByRole("heading", { name: "No preview yet" })
+  ).toBeVisible()
+  await expect(frameElement(page)).toHaveCount(0)
+
+  const open = button(page, "How to set up the preview")
+  await open.click()
+  const drawer = page.getByRole("dialog", { name: "Set up the preview" })
+  await expect(drawer.getByRole("listitem")).toHaveCount(4)
+  await expect(drawer).toContainText("storefronts: [")
+  await expect(drawer).toContainText("/store/content/preview/:id")
+  await expect(drawer).toContainText(`frame-ancestors ${baseURL}`)
+  await expect(drawer).toContainText(`adminUrl="${baseURL}"`)
+  await page.keyboard.press("Escape")
+  await expect(drawer).toBeHidden()
+  await expect(open).toBeFocused()
+
+  await button(page, "Publish").click()
+  await expectLive(page, "About us")
+})
+
+test("a new page has a preview once it is stored", async ({ page }) => {
+  await openAdmin(page, `${PATH}/create`)
+  await expect(
+    editor(page).getByRole("heading", { name: "Your blocks show up here" })
+  ).toBeVisible()
+  await expect(frameElement(page)).toHaveCount(0)
+
+  await field(page, "Title").pressSequentially("Contact")
+  await expect(addressBar(page)).toContainText("/contact")
+  await button(page, "Add block").click()
+  await page
+    .getByRole("dialog", { name: "Add a block" })
+    .getByRole("button", { name: "Hero" })
+    .click()
+  await expect(field(page, "Heading")).toBeFocused()
+  await page.keyboard.type("Write to us")
+
+  await expect(headings(page)).toHaveText("Write to us")
+  await expect(field(page, "Heading")).toBeFocused()
+})
+
+test("on a phone, editing and preview are two tabs that lose nothing", async ({
+  page,
+  storefront,
+  outlet,
+  create,
+}) => {
+  await setStorefronts(
+    page,
+    ...[
+      { name: "Baltic Linen", url: storefront, preview_path: "/preview" },
+      { name: "Linen Outlet", url: outlet.url, preview_path: "/drafts" },
+    ].map((site) => ({ ...site, sales_channel_ids: null }))
+  )
+  const id = await create([hero("Before"), longText()], { title: "" })
+  await page.setViewportSize(PHONE)
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(tab(page, "Edit")).toHaveAttribute("aria-selected", "true")
+  await expect(frameElement(page)).toBeHidden()
+
+  await toggle(page, "Hero: Before").click()
+  await field(page, "Heading").fill("After")
+  await tab(page, "Preview").click()
+  await expect(field(page, "Heading")).toBeHidden()
+  await expect(headings(page)).toHaveText("After")
+  const expectSame = await markPreview(page)
+  const frame = await frameOf(page)
+  await preview(page).getByText("Line 59").scrollIntoViewIfNeeded()
+  const scrolled = await frame.evaluate(() => window.scrollY)
+  expect(scrolled).toBeGreaterThan(300)
+
+  // All of it fits, and can be hit with a finger.
+  await expect(button(page, "Tablet")).toBeHidden()
+  for (const target of [
+    tab(page, "Preview"),
+    selector(page),
+    button(page, "Reload the preview"),
+    button(page, "Open the preview in a new tab"),
+  ]) {
+    const box = (await target.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width)
+    expect(await tapHeight(target)).toBeGreaterThanOrEqual(44)
+  }
+  expect(await frame.evaluate(() => window.innerWidth)).toBe(PHONE.width)
+  expect(
+    await editor(page).evaluate(
+      ({ scrollWidth, clientWidth }) => scrollWidth > clientWidth
+    )
+  ).toBe(false)
+
+  await tab(page, "Edit").click()
+  await expect(field(page, "Heading")).toHaveValue("After")
+  await tab(page, "Preview").click()
+  await expect(headings(page)).toHaveText("After")
+  await expectSame()
+  expect(await frame.evaluate(() => window.scrollY)).toBe(scrolled)
+
+  // Why a publish was refused is in the form.
+  await button(page, "Publish").click()
+  const problems = editor(page).getByRole("region", { name: /to publish$/ })
+  await expect(problems).toBeFocused()
+  await expect(tab(page, "Edit")).toHaveAttribute("aria-selected", "true")
+
+  await tab(page, "Preview").click()
+  await selector(page).click()
+  await page.getByRole("option", { name: "Linen Outlet" }).click()
+  await expect(headings(page)).toHaveText("Outlet")
+})

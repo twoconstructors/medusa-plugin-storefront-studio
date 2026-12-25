@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes and publishes them; images and translations work through the APIs only so far.
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes and publishes them, with a live preview on your storefront; images and translations work through the APIs only so far.
 
 ## Set up
 
@@ -32,7 +32,7 @@ options: {
 
 ### Storefronts
 
-A storefront can show a draft before it is published, with [a short-lived token](#preview-a-draft). Name each one that does. Without this option there is no preview, and everything else works:
+A storefront can show a draft before it is published, beside the form in [the editor](#the-editor). It gets the draft with [a short-lived token](#preview-a-draft), and needs [a preview page](#the-preview-page) for that. Name each storefront that has one. Without this option there is no preview, and everything else works:
 
 ```ts
 options: {
@@ -53,6 +53,14 @@ options: {
 - **`preview_path`** is where its preview page is, below `url`. It is `/preview` when you leave it out.
 
 A malformed or misspelt key stops the server with a message that names it.
+
+#### The preview page
+
+The editor opens the page at `url` and `preview_path` in a frame, with `type`, `id` and `token` in the query. [`medusa-storefront-studio-react`](../storefront/README.md#the-preview-page) connects a React storefront to the editor, and [`apps/storefront`](../../apps/storefront) is a complete example for Next.js. The page has to:
+
+- **fetch [the draft](#preview-a-draft) on its server,** with the `id` and the `token`, and render it like a published page. When the token is refused, it still has to connect to the editor, which can then send a new one;
+- **send three headers:** `Content-Security-Policy: frame-ancestors https://admin.example.com`, with the address of your Medusa admin, so that the admin can show the page in a frame and nobody else can; `Referrer-Policy: no-referrer`, because the page's address has the token; and `X-Robots-Tag: noindex`. It must not be cached either;
+- **talk to the editor** with `postMessage`. Every message is `{ source: "storefront-studio", type }`. The page sends `ready` to `window.parent`, at the admin's exact address, each time it is loaded. The editor sends `refresh` after a save, and `token`, with a new `token`, before the old one expires. The page then fetches the draft again, without a reload. It has to check that a message comes from the admin's address and from `window.parent`.
 
 ## The Storefront section
 
@@ -86,6 +94,10 @@ The editor changes a page's draft, in the original language. Visitors see nothin
 - **When someone else saved the page** in the meantime, nothing is published, and nothing of theirs is overwritten. The editor says who it was and lists your changes that are not saved. Copy the texts that you want to keep, one by one or all at once, and load the other version to go on from there. A rich text is copied without its formatting.
 - **Without a connection,** what you typed stays on the screen. The editor says that it is not saved, and tries again by itself until it is. Only when the connection is lost while a new page is being created, it asks you first, because the page may exist already. A publish is never tried again by itself: when its answer was lost, the editor finds out whether the page is live, and otherwise you publish again.
 - **When the page was deleted or your login has ended,** the editor says so, and the texts can still be copied. After an ended login, sign in again in another tab and try again.
+- **The preview** beside the form shows the draft on your real storefront, as soon as each change is saved. It stays where you scrolled to. Above it are the page's address, the widths of a desktop, a tablet and a phone, and buttons that reload it or open it in a new tab. A tab works for 15 minutes. Links in the preview are not followed, and forms are not sent.
+- **With several [storefronts](#storefronts),** choose one at the top. It lists those that show one of the draft's sales channels, and changes only the preview.
+- **When there is no preview,** its place says why: no storefront is set up, none shows the page's channels, the page is not stored yet, or the storefront does not answer, with what to check.
+- **On a phone,** the form and the preview are two tabs.
 - **What the editor cannot change yet,** such as translations, images and the languages of a block, stays as it is.
 
 ## Read content in a storefront

@@ -564,8 +564,8 @@ test("on a phone, the editor fits the screen", async ({ page, post }) => {
   for (const { x, width } of [title, state]) {
     expect(x + width).toBeLessThanOrEqual((await publish.boundingBox())!.x)
   }
-  // There is no room for a preview, and no key to press.
-  await expect(editor(page).getByText("No preview yet")).toBeHidden()
+  // The preview has a tab of its own, and there is no key to press.
+  await expect(editor(page).locator(".sfs-preview")).toBeHidden()
   await expect(editor(page).getByText("esc", { exact: true })).toBeHidden()
   const isScrolledSideways = await editor(page).evaluate((element) =>
     [element, ...element.querySelectorAll(".sfs-editor-body")].some(

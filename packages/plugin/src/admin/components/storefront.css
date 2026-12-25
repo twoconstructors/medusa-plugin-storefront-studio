@@ -239,9 +239,23 @@ body:has(.sfs-editor) [data-sonner-toast] {
   display: none;
 }
 
+.sfs-editor-storefront {
+  flex-shrink: 0;
+  max-width: 200px;
+  margin-right: 6px;
+}
+
 .sfs-editor-main {
   display: flex;
   flex: 1 1 0;
+  min-height: 0;
+}
+
+.sfs-editor-views,
+.sfs-editor-tabs {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
   min-height: 0;
 }
 
@@ -259,6 +273,12 @@ body:has(.sfs-editor) [data-sonner-toast] {
   align-items: center;
   height: 49px;
   padding: 0 16px;
+}
+
+/* Only a phone has no room for the form beside the preview. */
+.sfs-view-bar,
+.sfs-preview-storefront {
+  display: none;
 }
 
 .sfs-editor-tab-bar [role="tablist"] {
@@ -306,14 +326,107 @@ body:has(.sfs-editor) [data-sonner-toast] {
   background: var(--bg-base-hover);
 }
 
+.sfs-preview-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  height: 49px;
+  padding: 0 16px;
+}
+
+.sfs-preview-address {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sfs-preview-widths {
+  display: flex;
+  gap: 4px;
+  margin-inline: 8px 4px;
+  border-right: 1px solid var(--border-base);
+  padding-right: 8px;
+}
+
+.sfs-preview-bar button[aria-pressed="true"] {
+  background: var(--bg-base-pressed);
+  color: var(--fg-base);
+}
+
+.sfs-preview-area {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* White, as a browser shows a page that has no colour of its own. */
+.sfs-preview-frame {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  margin: 0 auto;
+  border: 0;
+  background: #fff;
+}
+
+/* Over the page that is still loading, or that does not answer. */
+.sfs-preview-area .sfs-no-preview {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+}
+
+.sfs-preview-frame[data-ready="false"] {
+  visibility: hidden;
+}
+
+.sfs-preview-frame[data-width="tablet"] {
+  width: 768px;
+}
+
+.sfs-preview-frame[data-width="phone"] {
+  width: 390px;
+}
+
+.sfs-preview-frame:not([data-width="desktop"]) {
+  box-shadow: 0 0 0 1px var(--border-base);
+}
+
+.sfs-preview-checks {
+  margin-top: 4px;
+  padding-left: 18px;
+  list-style: disc;
+  text-align: left;
+}
+
+.sfs-setup-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-left: 18px;
+  font-size: 13px;
+  list-style: decimal;
+}
+
+.sfs-setup-steps pre {
+  margin-top: 8px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  font-size: 12px;
+  line-height: 18px;
+}
+
 .sfs-no-preview {
   gap: 16px;
   padding: 16px;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .sfs-no-preview > * {
-  max-width: 340px;
+  max-width: 380px;
 }
 
 .sfs-no-preview > svg {
@@ -321,7 +434,7 @@ body:has(.sfs-editor) [data-sonner-toast] {
   height: 20px;
 }
 
-.sfs-no-preview > div {
+.sfs-no-preview > .flex-col {
   gap: 4px;
 }
 
@@ -636,8 +749,57 @@ textarea.sfs-input {
   .sfs-editor-esc,
   .sfs-editor-title > :not(h1, .sfs-editor-line),
   .sfs-editor-progress,
-  .sfs-preview {
+  .sfs-editor-storefront,
+  .sfs-preview-widths,
+  .sfs-preview:not([data-state]) {
     display: none;
+  }
+
+  /* One over the other. The hidden one keeps where it was scrolled to. */
+  .sfs-editor-main {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .sfs-editor-main > * {
+    grid-area: 1 / 1;
+    min-height: 0;
+  }
+
+  .sfs-editor-main > [data-state="inactive"] {
+    visibility: hidden;
+  }
+
+  .sfs-preview-storefront {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .sfs-preview-storefront button {
+    height: 44px;
+  }
+
+  .sfs-preview-bar {
+    height: auto;
+    padding: 4px 4px 4px 12px;
+  }
+
+  .sfs-preview-bar:empty {
+    display: none;
+  }
+
+  .sfs-preview-bar > button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .sfs-preview-frame[data-width] {
+    width: 100%;
+  }
+
+  .sfs-no-preview button {
+    min-height: 44px;
   }
 
   .sfs-editor-title {
@@ -663,9 +825,18 @@ textarea.sfs-input {
   }
 
   .sfs-editor-tab-bar {
+    display: flex;
     height: auto;
     border-bottom: 0;
     padding: 12px 12px 0;
+  }
+
+  .sfs-view-bar {
+    padding-bottom: 8px;
+  }
+
+  .sfs-editor-panel .sfs-editor-tab-bar {
+    padding-top: 0;
   }
 
   .sfs-editor-tab-bar [role="tablist"] {

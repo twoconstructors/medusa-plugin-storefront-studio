@@ -1,12 +1,7 @@
 import type { Page } from "@playwright/test"
-import {
-  createPreviewToken,
-  derivePreviewKey,
-} from "medusa-plugin-storefront-studio/api/utils/preview-token"
 import { ENTRIES } from "./editor"
+import { expiredToken, hero, paragraph, textBlock } from "./preview"
 import { expect, test as base } from "./test"
-
-const HOUR = 60 * 60 * 1000
 
 type Draft = { title: string; slug: string; blocks: object[]; fields?: object }
 
@@ -36,31 +31,7 @@ const test = base.extend<{
   },
 })
 
-const hero = (heading: string, fields: object = {}) => ({
-  type: "hero",
-  fields: { heading, ...fields },
-})
-const richText = (...content: object[]) => ({
-  type: "rich_text",
-  fields: { content: JSON.stringify({ type: "doc", content }) },
-})
-const paragraph = (text: string, ...marks: object[]) => ({
-  type: "paragraph",
-  content: [{ type: "text", text, ...(marks.length > 0 && { marks }) }],
-})
 const linkTo = (href: string) => ({ type: "link", attrs: { href } })
-
-/** What the server gave for this entry an hour ago. */
-function expiredToken(entry_id: string): string {
-  const { now } = Date
-  Date.now = () => now() - HOUR
-  try {
-    const key = derivePreviewKey(process.env.JWT_SECRET!)
-    return createPreviewToken(key, { entry_id, version: null }).token
-  } finally {
-    Date.now = now
-  }
-}
 
 /** The address of the store by another name, which makes it another site. */
 const otherSite = (url: string) => url.replace("127.0.0.1", "localhost")
@@ -145,7 +116,7 @@ test("a page is at its address, with its blocks in order", async ({
       hide_from_search: true,
     },
     blocks: [
-      richText(
+      textBlock(
         {
           type: "heading",
           attrs: { level: 2 },
@@ -238,7 +209,7 @@ test("the editor's site can show the preview, and refresh it", async ({
   const lines = Array.from({ length: 40 }, (_, n) => paragraph(`Line ${n}`))
   const blocks = [
     hero("Before", { button_label: "Contact", button_link: "/contact" }),
-    richText(...lines, paragraph("Read more", linkTo("/about-us"))),
+    textBlock(...lines,paragraph("Read more", linkTo("/about-us"))),
   ]
   const id = await create({ blocks })
 

@@ -102,9 +102,69 @@
         "text": "It may have been deleted.",
         "back": "Show all pages"
       },
-      "noPreview": {
-        "title": "No preview yet",
-        "text": "You can edit and publish without it."
+      "views": {
+        "label": "Editor or preview",
+        "edit": "Edit",
+        "preview": "Preview"
+      },
+      "preview": {
+        "storefront": "Storefront in the preview",
+        "address": "Address of the page:",
+        "width": "Width of the preview",
+        "widths": {
+          "desktop": "Desktop",
+          "tablet": "Tablet",
+          "phone": "Phone"
+        },
+        "reload": "Reload",
+        "reloadLabel": "Reload the preview",
+        "newTab": "Open the preview in a new tab",
+        "newTabFailed": "The preview could not be opened",
+        "newTabBlocked": "Allow pop-ups for this admin in your browser, and try again.",
+        "frame": "Preview of {{title}}",
+        "loading": "Loading the preview",
+        "failed": "The preview could not be loaded",
+        "noStorefront": {
+          "title": "No preview yet",
+          "text": "You can edit and publish without it."
+        },
+        "notStored": {
+          "title": "Your blocks show up here",
+          "text": "The preview starts as soon as the page is saved."
+        },
+        "notShown": {
+          "title": "No storefront shows this page",
+          "text": "It is in none of the sales channels that your storefronts show. You can choose others under Settings."
+        },
+        "late": {
+          "title": "{{name}} doesn’t answer",
+          "text": "Check these, and then reload:",
+          "runs": "The storefront runs, and has a preview page at {{address}}.",
+          "allows": "The preview page allows {{adminUrl}} to show it in a frame.",
+          "connects": "The preview page connects to the editor at {{adminUrl}}."
+        },
+        "setup": {
+          "open": "How to set up the preview",
+          "title": "Set up the preview",
+          "text": "The preview shows a draft on your real storefront, beside the form. It needs one option in Medusa and one page in the storefront. This is for the developer of your store.",
+          "option": {
+            "title": "Name the storefront",
+            "text": "Add it to the options of medusa-plugin-storefront-studio in medusa-config.ts, and restart Medusa. A storefront that shows only some sales channels also needs their ids, as sales_channel_ids."
+          },
+          "page": {
+            "title": "Add a preview page",
+            "text": "The editor opens /preview below that address, with the id of the page and a token in the query. Fetch the draft with them on the storefront’s server, and render it like a published page."
+          },
+          "header": {
+            "title": "Let this admin show it",
+            "text": "Browsers show a page inside another site only when it says so. Send this header with the preview page:"
+          },
+          "connection": {
+            "title": "Connect it to the editor",
+            "text": "Render this component of medusa-storefront-studio-react on the preview page. It says when to fetch the draft again, after each save and with each new token."
+          },
+          "more": "The READMEs of both packages have the details."
+        }
       },
       "progress": {
         "untouched": "Nothing to save yet",

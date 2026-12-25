@@ -46,12 +46,15 @@ export const EditorState = ({
   title,
   state,
   reason,
+  selector,
   onPublish,
 }: {
   title: string
   state: DraftState<Entry>
   /** The key of why it cannot be published, if it cannot. */
   reason: string | undefined
+  /** Of the storefront in the preview. */
+  selector: ReactNode
   onPublish: () => void
 }) => {
   const { t } = useTranslation()
@@ -77,6 +80,7 @@ export const EditorState = ({
             : text}
         </span>
       </div>
+      {selector}
       <span
         role="status"
         className={`sfs-editor-progress txt-compact-small ${isError ? "sfs-error" : "text-ui-fg-muted"}`}

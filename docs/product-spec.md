@@ -329,7 +329,8 @@ The storefront needs two things: a preview route, and a security header that let
 
 The editor sends the frame a new token before the old one expires, and keeps trying if the connection is lost. The preview then comes back by itself, for example after a laptop has slept. In Medusa’s starter storefront, every address begins with a country code, so its preview route sits under that code.
 
-- **Choosing a storefront:** the selector in the top bar changes only the preview, not the page. It lists the storefronts whose channels show the page, and is hidden when there is only one or no preview.
+- **Choosing a storefront:** the selector in the top bar changes only the preview, not the page. It lists the storefronts whose channels show the page, and is hidden when there is only one or no preview. On a phone it is above the preview.
+- **When a storefront does not answer** within 10 seconds, its place says so, with what to check, and the page can still be edited and published.
 - **Earlier versions:** History shows them in the same preview, so a token can name a version as well as the draft.
 - **In a new tab,** the preview works until its token runs out, because the editor cannot renew it there.
 - **Address patterns (proposed):** the options also hold a path for each type, such as `/blog/:slug`. The defaults follow Medusa’s starter storefront. “Open live page”, the menu editor and the menu API all use them.

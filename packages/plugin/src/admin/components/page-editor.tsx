@@ -38,17 +38,20 @@ import { isRefusal, useErrorText } from "../lib/use-error-text"
 import { useFailureText } from "../lib/use-failure-text"
 import { useLeaveGuard } from "../lib/use-leave-guard"
 import { asShown } from "../lib/use-page-title"
+import { useShownStorefronts } from "../lib/use-storefronts"
 import { AskPrompt } from "./ask-prompt"
 import { BlockList } from "./block-list"
 import { ChangesDialog } from "./changes-dialog"
 import { ChannelsField } from "./channels-field"
 import { DefinitionFields } from "./definition-fields"
 import { EditorHeader, EditorState, PUBLISH_BUTTON_ID } from "./editor-header"
+import { EditorViews } from "./editor-views"
 import { focusField, FormField } from "./form-field"
-import { NoPreview } from "./no-preview"
 import { Notice } from "./notice"
+import { Preview } from "./preview"
 import { ProblemList } from "./problem-list"
 import { SettingsSection } from "./settings-section"
+import { StorefrontSelect } from "./storefront-select"
 
 const TYPE = "page"
 
@@ -233,13 +236,21 @@ const Editor = ({
     }
   }, [isLive])
 
+  const storefronts = useShownStorefronts(entry)
+  /** On a phone, the form and the preview take turns. Elsewhere both are there. */
+  const [view, setView] = useState("edit")
   const [tab, setTab] = useState("content")
   const problemList = useRef<HTMLDivElement>(null)
+  /** Changes when a publish was refused or failed. */
+  const [refusal, setRefusal] = useState<object>()
   useEffect(() => {
-    if (!isPublishing) {
-      problemList.current?.focus()
+    if (!isPublishing && (failure || problems.length > 0)) {
+      // The form says why, and only what is shown can get the focus.
+      setView("edit")
+      setRefusal({})
     }
   }, [isPublishing])
+  useEffect(() => problemList.current?.focus(), [refusal])
   const [target, setTarget] = useState<{ path: string }>()
   useEffect(() => {
     if (target) {
@@ -302,11 +313,30 @@ const Editor = ({
           title={pageTitle}
           state={state}
           reason={reasonNotToPublish(state)}
+          selector={
+            <StorefrontSelect
+              className="sfs-editor-storefront"
+              storefronts={storefronts.shown}
+              current={storefronts.current}
+              onChoose={storefronts.choose}
+            />
+          }
           onPublish={() => void store.publish()}
         />
       </EditorHeader>
-      <div className="sfs-editor-main">
-        <Tabs value={tab} onValueChange={setTab} className="sfs-editor-panel">
+      <EditorViews
+        view={view}
+        onView={setView}
+        preview={
+          <Preview
+            type={TYPE}
+            title={pageTitle}
+            entry={entry}
+            storefronts={storefronts}
+          />
+        }
+      >
+        <Tabs value={tab} onValueChange={setTab} className="sfs-editor-tabs">
           <div className="sfs-editor-tab-bar border-b">
             <Tabs.List>
               <Tabs.Trigger value="content">
@@ -437,8 +467,7 @@ const Editor = ({
             </Tabs.Content>
           </div>
         </Tabs>
-        <NoPreview />
-      </div>
+      </EditorViews>
       {/* One question at a time: whoever leaves is asked about that first. */}
       {isShowingChanges && !guard.isLeaving && (
         <ChangesDialog
@@ -768,7 +797,9 @@ const Loading = () => {
           <Skeleton style={{ height: 52 }} />
         </div>
       </div>
-      <NoPreview />
+      <div className="sfs-preview">
+        <div className="sfs-preview-bar bg-ui-bg-base border-b" />
+      </div>
     </div>
   )
 }
