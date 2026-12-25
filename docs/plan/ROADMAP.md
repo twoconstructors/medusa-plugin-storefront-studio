@@ -15,14 +15,6 @@ Rows are built in number order. What each delivers is described in the [product 
 
 <!-- One entry per planned row: "### D<n> — <title>", its one-line scope, what it needs, the records it will likely write or touch. -->
 
-### D7 — Translating in the editor
-
-A language switcher with the original beside each field, missing and out-of-date marks, "Still correct", the choice when a text was changed in Medusa, and the Translations column and filter in the Pages list.
-
-- Track: Editing
-- Needs: D3, D6
-- Records: none expected
-
 ### D8 — Media library
 
 Safe image uploads, the Media page, the image picker, translated alt text, where each image is used, and the rules for deleting one.
