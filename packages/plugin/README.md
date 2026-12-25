@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes and publishes them; images and translations work through the APIs only so far.
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes and publishes them, with a live preview on your storefront; images and translations work through the APIs only so far.
 
 ## Set up
 
@@ -30,12 +30,47 @@ options: {
 - **`defaultLocale`** is the language that you write the original texts in. The Store API names the original with it in `alternates`, for your language switcher and `hreflang` tags.
 - **`extraLocales`** adds languages that Medusa's own list does not have, such as Latvian and Estonian. The plugin adds them when the server starts, and you then choose them like any other. A language that is in the list already keeps its name, and taking one out of the option does not remove it from Medusa.
 
+### Storefronts
+
+A storefront can show a draft before it is published, beside the form in [the editor](#the-editor). It gets the draft with [a short-lived token](#preview-a-draft), and needs [a preview page](#the-preview-page) for that. Name each storefront that has one. The option also says where [published pages](#the-storefront-section) can be opened: a homepage at the storefront's `url`, and any other page at `url`, a slash and its address. Without this option there is no preview and no link to a published page, and everything else works:
+
+```ts
+options: {
+  storefronts: [
+    {
+      name: "Baltic Linen",
+      url: "https://balticlinen.example/lv",
+      sales_channel_ids: ["sc_01…"],
+      preview_path: "/preview",
+    },
+  ],
+}
+```
+
+- **`name`** is what editors choose it by.
+- **`url`** is where the storefront's pages begin. It starts with `https://` or `http://` and can have a path, such as a country code, but no query, hash or login. A slash at its end is dropped.
+- **`sales_channel_ids`** are the channels that the storefront shows, the same as those of its publishable key. Leave it out when it shows all of them.
+- **`preview_path`** is where its preview page is, below `url`. It is `/preview` when you leave it out.
+
+A malformed or misspelt key stops the server with a message that names it.
+
+The editor shows the storefront in a frame that cannot replace the admin, send forms or open windows. This protects the admin only from a storefront with another origin, which is its scheme, host and port together. A storefront on the admin's own origin can reach the admin, so name one there only if you trust its code as much as the admin's.
+
+#### The preview page
+
+The editor opens the page at `url` and `preview_path` in a frame, with `type`, `id` and `token` in the query. [`medusa-storefront-studio-react`](../storefront/README.md#the-preview-page) connects a React storefront to the editor, and [`apps/storefront`](../../apps/storefront) is a complete example for Next.js. The page has to:
+
+- **fetch [the draft](#preview-a-draft) on its server,** with the `id` and the `token`, and render it like a published page. When the token is refused, it still has to connect to the editor, which can then send a new one;
+- **send three headers:** `Content-Security-Policy: frame-ancestors https://admin.example.com`, with the address of your Medusa admin, so that the admin can show the page in a frame and nobody else can; `Referrer-Policy: no-referrer`, because the page's address has the token; and `X-Robots-Tag: noindex`. It must not be cached either;
+- **talk to the editor** with `postMessage`. Every message is `{ source: "storefront-studio", type }`. The page sends `ready` to `window.parent`, at the admin's exact address, each time it is loaded. The editor sends `refresh` after a save, and `token`, with a new `token`, before the old one expires. The page then fetches the draft again, without a reload. A page that reloads instead says `ready` again each time, and the editor stops answering that after three times in a minute. The page has to check that a message comes from the admin's address and from `window.parent`.
+
 ## The Storefront section
 
 Medusa's menu gets one item, **Storefront**. It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, sales channels and last edit. The channels are left out in a store that has only one. Titles, addresses and channels are those of the draft.
 
 - **Find pages** by searching their titles and addresses, by filtering on status, sales channel and dates, and by sorting. All of it is in the address, so you can bookmark a list.
 - **Create,** or a click on a title, opens [the editor](#the-editor).
+- **Open live page** opens a published page in a new tab, as visitors see it: at its live address, on the first of your [storefronts](#storefronts) that shows one of its live sales channels. A change that is not published yet makes no difference. When the page is not published, or no storefront shows it, the menu says so.
 - **Duplicate** makes a new draft with the same content and a free address.
 - **Set as homepage** chooses where a published page is the homepage: by default, or only in some sales channels. The dialog says what each of them shows now. The change is live at once. Untick a channel to give it the default homepage back. A page can be the default only when it is published in all sales channels, and the default can only be replaced.
 - **Unpublish** takes a page offline and keeps its draft and history.
@@ -50,23 +85,27 @@ The texts are in English.
 The editor changes a page's draft, in the original language. Visitors see nothing of it until the page is published.
 
 - **It saves by itself,** about half a second after you stop typing, and says so at the top. A new page is stored at the first change. When you close the editor, it saves first, and asks only if that fails. When you close the browser tab, the browser asks while something is not saved.
-- **The address** follows the title until you change it yourself or the page is published.
+- **The address** is below the title and follows it until you change it yourself or the page is published. From the first publish on, it is under **Settings**, also when the page is unpublished later.
 - **Blocks** are listed below the title, each closed with its first text below its name, or with what it needs when it has none. Click it to edit its fields. **Add block** opens a drawer with a small drawing of each block and a search, and puts the new one at the end.
 - **A block's menu** duplicates it with its translations, moves it up or down, or removes it. Removing one asks first when it has any content. With the keyboard on the button that opens a block or on its menu button, <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> moves it too.
 - **Rich text** has two sizes of headings, bold, italic, bulleted and numbered lists, line breaks and links. Text that you paste keeps these and loses everything else, such as colours, images and unsafe links; a table becomes a line of text for each row. <kbd>Alt</kbd> with <kbd>F10</kbd> goes from the text to its buttons, and the arrow keys go from one to the next.
-- **Settings** has the address, the sales channels, and the title and description for search engines. The channels are left out in a store that has only one.
+- **Settings** has the address of a page that was ever published, the sales channels, and the title and description for search engines. The channels are left out in a store that has only one.
 - **A value that cannot be saved,** such as an address with a space or a link to `example.com` without `https://`, is marked at its field, and at its block while that is closed. The rest is saved without it.
-- **Publish** saves what is open and makes it live. The fields cannot be changed until it is done, and a message then says that the page is live. When the button cannot be used, point at it, tap it or go to it with the keyboard to read why: nothing has changed since the last publish, or a change is not saved.
+- **Publish** saves what is open and makes it live. The fields cannot be changed until it is done, and a message then says that the page is live. **Open page** in it opens the page in a new tab, on the storefront that the preview is on. The keyboard cannot reach that message while the editor is open; use **Open live page** in the list's menu instead. When the **Publish** button cannot be used, point at it, tap it or go to it with the keyboard to read why: nothing has changed since the last publish, or a change is not saved.
 - **When something is missing or wrong,** nothing is published, and a list above the form has all of it at once. Click an entry to go to its field. A closed block says how many it has, and names a field that is still empty in place of its text. An entry disappears when you change its field. What the editor does not show, such as an address in another language or a text that was changed in Medusa, cannot be clicked and says where to solve it.
 - **An address that another published page has** is marked while you edit, as soon as it is saved, with the name of that page and the sales channels that both are in. The page can be published only with another one.
 - **When someone else saved the page** in the meantime, nothing is published, and nothing of theirs is overwritten. The editor says who it was and lists your changes that are not saved. Copy the texts that you want to keep, one by one or all at once, and load the other version to go on from there. A rich text is copied without its formatting.
 - **Without a connection,** what you typed stays on the screen. The editor says that it is not saved, and tries again by itself until it is. Only when the connection is lost while a new page is being created, it asks you first, because the page may exist already. A publish is never tried again by itself: when its answer was lost, the editor finds out whether the page is live, and otherwise you publish again.
 - **When the page was deleted or your login has ended,** the editor says so, and the texts can still be copied. After an ended login, sign in again in another tab and try again.
+- **The preview** beside the form shows the draft on your real storefront, as soon as each change is saved. It stays where you scrolled to. Above it are the page's address, the widths of a desktop, a tablet and a phone, and buttons that reload it or open it in a new tab. A tab works for 15 minutes. Links in the preview are not followed, and forms are not sent.
+- **With several [storefronts](#storefronts),** choose one at the top. It lists those that show one of the draft's sales channels, and changes only the preview.
+- **When there is no preview,** its place says why: no storefront is set up, none shows the page's channels, the page has no blocks yet, or the storefront does not answer, with what to check.
+- **On a phone,** the form and the preview are two tabs, and the preview has no address or buttons above it.
 - **What the editor cannot change yet,** such as translations, images and the languages of a block, stays as it is.
 
 ## Read content in a storefront
 
-These routes need the publishable API key, in the header `x-publishable-api-key`, as Medusa's other store routes do. They return published content only. A change to a draft is not visible until it is published.
+These routes need the publishable API key, in the header `x-publishable-api-key`, as Medusa's other store routes do. They return published content only. A change to a draft is not visible until it is published. The one exception is [the preview](#preview-a-draft), which needs a token as well.
 
 ### Sales channels
 
@@ -181,6 +220,27 @@ The published entries of a type, for sitemaps and static builds. They have the f
 
 The list includes pages that are hidden from search engines. Leave those with `fields.hide_from_search` out of a sitemap. Without a `locale`, it has every page, with its address in each language in `alternates`, so a sitemap needs no requests for the other languages. With a `locale`, it has the pages that are on in that language.
 
+### Preview a draft
+
+`GET /store/content/preview/:id` returns a draft, or an earlier version, as `{ "entry": … }` in the form of a published entry with its blocks, so that your storefront can render it with the same code. `:id` is the entry's id. It takes a token in the header `x-storefront-studio-preview-token`, beside the publishable key, and `locale` and `sales_channel_id` like the other routes.
+
+The token comes from `POST /admin/content/entries/:id/preview-token`, for a signed-in admin user:
+
+```json
+{ "token": "…", "expires_at": "2026-12-25T10:15:00.000Z" }
+```
+
+It opens the draft of this one entry, as it was last saved, for 15 minutes. With `{ "version": 3 }` in the request's body, it opens that published version instead. Do not read anything from the token itself: its form can change. It is no login, and cannot be taken back before it expires, except by changing Medusa's `jwtSecret`, which also ends every admin's login. Fetch the preview on your server, and keep the token out of your logs.
+
+What differs from a published entry:
+
+- **What a publish would refuse is there,** or is empty: `title`, `slug` and any required field can be `""`, and a link or rich text `null`. A value that is broken is in its empty form.
+- **`published_at`** is when the page that is live was published, or `null` when none is. For an earlier version, it is when that one was published.
+- **Texts** are those of the draft, and what is not translated is in the original, and so is a field that is switched off in Medusa's translation settings. A language that is switched off for the page is shown, so that its editor can see it. As on the live page, it is not in `alternates`.
+- **The sales channels** are those of the draft too: a page that is in none of the request's channels gives the usual `404`, and so does one that was deleted.
+- **A token that is missing, changed, expired or for another entry** gives a `401` with `code: "invalid_preview_token"`. Get a new one and try again.
+- **Nothing may be kept:** every answer of this route has `Cache-Control: no-store`, also an error. An error that Medusa gives before the route, such as the `400` for a missing publishable key, does not.
+
 ## Manage content
 
 These routes are for a signed-in admin user, and are the same for every content type.
@@ -198,6 +258,8 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/entries/:id/versions` | Lists the published versions, with `offset` and `limit` |
 | `GET /admin/content/entries/:id/versions/:number` | Returns one version with its content |
 | `POST /admin/content/entries/:id/versions/:number/restore` | Copies a version into the draft |
+| `POST /admin/content/entries/:id/preview-token` | Returns a token [to preview the draft](#preview-a-draft) or one version |
+| `GET /admin/content/storefronts` | Returns `{ storefronts }`, [the option](#storefronts) with all four keys: `sales_channel_ids` is `null` for all channels |
 | `GET /admin/content/placements` | Lists the homepages, the default first, with `offset` and `limit` |
 | `POST /admin/content/placements` | Sets or replaces a homepage, at once |
 | `DELETE /admin/content/placements/:id` | Removes a channel's own homepage, so that the default takes over |

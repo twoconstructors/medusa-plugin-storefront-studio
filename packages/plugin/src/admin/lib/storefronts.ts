@@ -1,0 +1,111 @@
+/** A site that can show a draft, as the plugin's option names it. */
+export type Storefront = {
+  name: string
+  /** Where its pages begin, without a slash at the end. */
+  url: string
+  /** `null` for one that shows all sales channels. */
+  sales_channel_ids: string[] | null
+  /** Where its preview page is, below `url`. */
+  preview_path: string
+}
+
+/** Which entry is the homepage of a channel, or the default with `null`. */
+type Homepage = { entry_id: string; sales_channel_id: string | null }
+
+/** Whether it shows an entry that is in these channels, `null` for all. */
+export const showsChannels = (
+  { sales_channel_ids: own }: Storefront,
+  ids: string[] | null
+): boolean =>
+  ids === null || (own === null ? ids.length > 0 : ids.some((id) => own.includes(id)))
+
+/**
+ * Which of those that show the entry the preview is on, by their place in the
+ * option. The chosen one is back as soon as it shows the entry again. Without
+ * one, the preview stays where it is for as long as it can.
+ */
+export const storefrontToShow = <T extends { index: number }>(
+  shown: T[],
+  { chosen, last }: { chosen?: number; last?: number }
+): T | undefined =>
+  shown.find(({ index }) => index === chosen) ??
+  shown.find(({ index }) => index === last) ??
+  shown[0]
+
+/**
+ * Whether the entry is at the storefront's own address. One with several
+ * channels has the default homepage there, as the Store API answers it.
+ */
+export function isHomepageOf(
+  { sales_channel_ids: channels }: Storefront,
+  entryId: string,
+  homepages: Homepage[]
+): boolean {
+  const homepageOf = (channelId: string | null) =>
+    homepages.find(({ sales_channel_id }) => sales_channel_id === channelId)
+  const homepage =
+    (channels?.length === 1 ? homepageOf(channels[0]) : undefined) ??
+    homepageOf(null)
+  return homepage?.entry_id === entryId
+}
+
+/** Where visitors find a page. */
+export const pageAddress = (
+  { url }: Storefront,
+  { slug, isHomepage }: { slug: string; isHomepage: boolean }
+): string => (isHomepage ? url : `${url}/${slug}`)
+
+/** Where visitors see an entry, or why nobody can be sent there. */
+export type LivePage =
+  | { address: string; reason?: undefined }
+  | {
+      address?: undefined
+      reason: "notLive" | "noStorefront" | "notShown" | "unknown"
+    }
+
+/**
+ * Where a live entry is: at its live address, on the first of the storefronts
+ * that shows its live channels. Its draft can have others of both already.
+ */
+export function livePageOf(
+  entry: { id: string; live: { slug: string } | null },
+  {
+    storefronts,
+    channelIds,
+    homepages,
+  }: {
+    /** In the order in which they are tried. `undefined` when not known. */
+    storefronts: Storefront[] | undefined
+    /** `null` for all, and `undefined` when not known. */
+    channelIds: string[] | null | undefined
+    homepages: Homepage[]
+  }
+): LivePage {
+  if (!entry.live) {
+    return { reason: "notLive" }
+  }
+  if (storefronts?.length === 0) {
+    return { reason: "noStorefront" }
+  }
+  if (!storefronts || channelIds === undefined) {
+    return { reason: "unknown" }
+  }
+  const storefront = storefronts.find((storefront) =>
+    showsChannels(storefront, channelIds)
+  )
+  if (!storefront) {
+    return { reason: "notShown" }
+  }
+  return {
+    address: pageAddress(storefront, {
+      slug: entry.live.slug,
+      isHomepage: isHomepageOf(storefront, entry.id, homepages),
+    }),
+  }
+}
+
+/** Its preview page, for as long as the token is valid. */
+export const previewAddress = (
+  { url, preview_path }: Storefront,
+  parameters: { type: string; id: string; token: string }
+): string => `${url}${preview_path}?${new URLSearchParams(parameters)}`

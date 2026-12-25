@@ -1,0 +1,42 @@
+# 0010. Storefront package
+
+- Status: accepted
+- Date: 2026-12-25
+- Supersedes: none
+
+## Context
+
+The Store API returns blocks and rich text as data ([0004](0004-block-and-field-definitions.md), [0005](0005-the-content-api.md)), and the preview needs a page that talks to the editor ([0009](0009-live-preview.md)). Every React storefront would write the same code for these. Once stores import a package, its name, its peers and its components are expensive to change.
+
+## Decision
+
+**A package of its own,** `medusa-storefront-studio-react` in `packages/storefront`, beside the plugin, because a storefront must not install Medusa's server. It is private until the owner decides to publish it.
+
+**React is its only peer dependency,** in version 19, the only one that it is tested with; an older one can be added later without breaking a storefront (amended 2026-12-25 (D6.2)). It has no other runtime dependency. It works in any React framework and has:
+
+- `ContentBlocks`, which takes `blocks` and `components`, a map from a block's type to a component of the storefront. The component gets the block's `id`, `type` and `fields`. A type without a component is left out.
+- `RichText`, which renders the document that the Store API returns: only the nodes and marks that the server accepts, and never raw HTML.
+- `PreviewConnection`, which does the page's side of the messages. The framework's own parts are given to it as functions: what to do on a refresh, and with a new token. It also gets the admin's address, and keeps the links of a page in a frame from being followed. Amended 2026-12-25 (D6.2).
+- The types of the Store API's answers.
+
+`ContentBlocks` and `RichText` have no state or effects, so that they render on a server. `PreviewConnection` is a client component in an entry point of its own.
+
+**The Next.js parts are an example,** in `apps/storefront`: a private app with the App Router, whose live pages, preview page and security headers a store can copy. It is also what the browser tests use. Amended 2026-12-25 (D6.4).
+
+## Consequences
+
+- A storefront keeps its own markup and styles; the package decides neither.
+- Next.js can be upgraded without a release of the package.
+- A Next.js store copies a few files until D16 describes them.
+- The types are written by hand, so a test compares them with what the plugin returns.
+- D9 to D15 add an example component for each block, and D16 completes the package.
+
+## Alternatives
+
+- Next.js helpers in the package: declined by the owner; they add a peer dependency and follow Next.js's releases.
+- An entry point of the plugin: declined, because a storefront would install the plugin with its peers.
+- Finished, styled blocks: declined in the spec; the storefront owns its components.
+
+## Rules
+
+- **Storefront package.** Keep React its only dependency, render on the server without state or effects, and put what needs the browser in the preview's entry point. Leave out unknown block types, and never render raw HTML. Framework code belongs in `apps/storefront`. (with: 0004, 0009)

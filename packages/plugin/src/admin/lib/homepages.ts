@@ -46,41 +46,47 @@ export const useHomepages = (entryId: string) =>
     networkMode: "always",
   })
 
-async function listHomepages(): Promise<Homepage[]> {
-  const homepages: Homepage[] = []
+/** Which page is the homepage of each sales channel that has its own, and which the default. */
+export async function listHomepagePlacements(): Promise<Placement[]> {
+  const found: Placement[] = []
   for (let offset = 0; ; offset += LIMIT) {
     const { placements, count } = await sdk.client.fetch<{
       placements: Placement[]
       count: number
     }>(PLACEMENTS, { query: { offset, limit: LIMIT } })
-    const found = placements.filter(isHomepage)
-    if (found.length > 0) {
-      const id = [...new Set(found.map(({ entry_id }) => entry_id))]
-      const { entries } = await sdk.client.fetch<EntryList>(ENTRIES, {
-        query: { id, limit: LIMIT },
-      })
-      homepages.push(
-        ...found.map((placement) => {
-          const entry = entries.find(({ id }) => id === placement.entry_id)
-          const { title, slug } = entry?.live ?? {
-            title: entry?.draft.title ?? "",
-            slug: null,
-          }
-          return { ...placement, title, slug }
-        })
-      )
-    }
+    found.push(...placements.filter(isHomepage))
     if (offset + LIMIT >= count) {
-      return homepages
+      return found
     }
   }
+}
+
+async function listHomepages(): Promise<Homepage[]> {
+  const placements = await listHomepagePlacements()
+  const ids = [...new Set(placements.map(({ entry_id }) => entry_id))]
+  const entries: EntryList["entries"] = []
+  for (let start = 0; start < ids.length; start += LIMIT) {
+    const id = ids.slice(start, start + LIMIT)
+    const list = await sdk.client.fetch<EntryList>(ENTRIES, {
+      query: { id, limit: LIMIT },
+    })
+    entries.push(...list.entries)
+  }
+  return placements.map((placement) => {
+    const entry = entries.find(({ id }) => id === placement.entry_id)
+    const { title, slug } = entry?.live ?? {
+      title: entry?.draft.title ?? "",
+      slug: null,
+    }
+    return { ...placement, title, slug }
+  })
 }
 
 /**
  * The sales channels that a live page is in, or `null` for all of them. The
  * draft can have others already; the newest version is the one that is live.
  */
-async function findLiveChannels(entryId: string): Promise<string[] | null> {
+export async function findLiveChannels(entryId: string): Promise<string[] | null> {
   const path = `${ENTRIES}/${entryId}/versions`
   const { versions } = await sdk.client.fetch<{
     versions: { number: number }[]

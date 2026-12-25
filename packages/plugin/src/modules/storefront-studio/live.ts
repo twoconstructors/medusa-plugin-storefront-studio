@@ -32,12 +32,13 @@ export type LiveState = {
  * An entry that is live, with its original texts and address. In a list, `rows`
  * has only its type's own fields and its languages.
  */
-export type LiveEntry = {
+export type LiveEntry<PublishedAt = string> = {
   id: string
   type: string
   title: string
   slug: string
-  published_at: string
+  /** Only a preview can have `null`. */
+  published_at: PublishedAt
   /** Of the channel that the answer is for, or the default one for several. */
   is_homepage: boolean
   /** The language to show it in. `null` for the original. */

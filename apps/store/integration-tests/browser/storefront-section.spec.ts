@@ -20,7 +20,9 @@ test("the menu item leads to the pages", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/app\/storefront\/pages$/)
   await expect(page).toHaveTitle("Pages - Medusa")
-  await expect(page.getByRole("heading", { name: "Pages" })).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: "Pages", exact: true })
+  ).toBeVisible()
   await expect(medusaMenu(page)).toHaveAttribute("aria-current", "page")
   await expect(ourMenu(page).getByRole("link")).toHaveText(["Pages"])
   await expect(ourMenu(page).getByRole("link")).toHaveAttribute(
@@ -34,11 +36,37 @@ test("the menu item leads to the pages", async ({ page }) => {
   await expect(page).toHaveURL(/\/app\/orders$/)
 })
 
-test("a store without pages says so", async ({ page }) => {
+test("a store without pages says so, with one way to create the first", async ({
+  page,
+  post,
+}) => {
   await openAdmin(page, "/storefront/pages")
 
-  await expect(page.getByText("No pages yet")).toBeVisible()
+  const title = page.getByRole("heading", { name: "No pages yet" })
+  await expect(title).toBeVisible()
+  await expect(
+    page.getByText(
+      "Create your homepage first. You can preview it before anyone else sees it."
+    )
+  ).toBeVisible()
   await expect(page.getByRole("table")).toBeHidden()
+  await expect(page.getByRole("link", { name: /^Create/ })).toHaveText([
+    "Create page",
+  ])
+  // As drawn: the room above and below, and the icon.
+  const place = page.locator(".sfs-no-pages")
+  const icon = (await place.locator("> svg").boundingBox())!
+  const { y, height } = (await place.boundingBox())!
+  // With the line above it.
+  expect(icon).toMatchObject({ y: y + 97, width: 20, height: 20 })
+  expect(height).toBe(331)
+
+  await post("/admin/content/entries", { type: "page", title: "Home" })
+  await page.reload()
+  await expect(rows(page)).toHaveCount(1)
+  await expect(page.getByRole("link", { name: /^Create/ })).toHaveText([
+    "Create",
+  ])
 })
 
 test("a page shows its draft, its status and when it was edited", async ({
@@ -253,6 +281,19 @@ test("on a phone, the menu is a selector and a row is short", async ({
   // Nothing is wider than the screen.
   const table = await page.getByRole("table").boundingBox()
   expect(table!.x + table!.width).toBeLessThanOrEqual(PHONE.width)
+  // Each text below the list is on one line, and as wide as the list at most.
+  const count = page.getByText("1 of 1 results", { exact: true })
+  const pages = page.getByText("1 of 1 pages", { exact: true })
+  const next = page.getByRole("button", { name: "Next" })
+  for (const part of [count, pages, next]) {
+    const box = (await part.boundingBox())!
+    expect(box.height).toBeLessThanOrEqual(32)
+    expect(box.x).toBeGreaterThanOrEqual(table!.x)
+    expect(box.x + box.width).toBeLessThanOrEqual(table!.x + table!.width)
+  }
+  const lineHeight = (await count.boundingBox())!.height
+  expect(lineHeight).toBeLessThanOrEqual(20)
+  expect((await pages.boundingBox())!.height).toBe(lineHeight)
 
   await selector(page).click()
   await page.getByRole("option", { name: "Pages" }).click()

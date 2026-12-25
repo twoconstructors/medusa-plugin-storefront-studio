@@ -32,6 +32,8 @@ Storefronts, the admin screens and other code in a store will rely on the plugin
 
 `GET /store/content/home` returns the homepage as one entry, and `is_homepage` on every entry says whether it is that one ([0006](0006-sales-channels-and-placements.md)). Amended 2026-12-23 (D2.4).
 
+`GET /store/content/preview/:id` returns a draft or an earlier version in the form of one live entry, only with a preview token ([0009](0009-live-preview.md)). It is the only store route that shows an entry that is not live, or one in a language that is off for it. `slug` can be `""` and `published_at` can be `null` there. Amended 2026-12-25 (D6.1).
+
 The list has the last published first, and the same limits as the admin's: 20 unless given and at most 100. It includes entries that are hidden from search engines, and `fields` says so. An entry's answer leaves out a block whose `locales` is a list without the language of the answer, which is `"original"` for the original. Amended 2026-12-22 (D1.5). Amended 2026-12-23 (D3.1). Amended 2026-12-23 (D3.4).
 
 The live tables are read in one repeatable-read transaction, so a publish in the middle of a request never gives a visitor an old title with new blocks. Translations come from Medusa after it, so around a publish they can be of the other version ([0007](0007-languages-and-translations.md)). Amended 2026-12-22 (D1.5). Amended 2026-12-23 (D3.4).
@@ -47,12 +49,15 @@ A type's own fields are always under `fields`, on the entry and on each block, s
 | `POST /:id/publish`, `/unpublish`, `/duplicate` | As named |
 | `GET /:id/versions`, `GET /:id/versions/:number` | History; one version with its content |
 | `POST /:id/versions/:number/restore` | Copy a version into the draft |
+| `POST /:id/preview-token` | A token to preview the draft or one version ([0009](0009-live-preview.md)). Amended 2026-12-25 (D6.1) |
 
 A save sends `{ revision, title, slug, sales_channel_ids, fields, translations, blocks }`. Saving, publishing and restoring require `revision`. A response with an entry is `{ entry }`, with its `id`, `type`, `status` (`draft`, `published` or `changed`), `created_at`, `published_at`, `live` (`{ title, slug }` of the live version in the original, or `null`), `placements`, `draft` and `medusa_edits`, the live texts that were edited in Medusa, or `null` when they could not be read ([0007](0007-languages-and-translations.md)). The draft holds `revision`, `title`, `slug`, `sales_channel_ids`, `fields`, `translations`, `blocks`, `saved_at` and `saved_by`. A create and a save add `warnings` beside `entry`, in the form of the errors below. The draft in their answer has its blocks in the order they were sent, which is how a client matches a new block to its id. Amended 2026-12-22 (D1.3). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D2.3). Amended 2026-12-23 (D3.1). Amended 2026-12-23 (D3.3). Amended 2026-12-23 (D4.1). Amended 2026-12-24 (D5.3).
 
 The routes under `/admin/content/placements` set, list and remove what an entry is used for, such as a homepage ([0006](0006-sales-channels-and-placements.md)). Amended 2026-12-23 (D2.3).
 
 `GET /admin/content/definitions` returns `{ content_types, block_types }`, from which a form is built. Each has `type`, `label`, `description` (or `null`), `fields` and `together`, the groups of fields that are published all filled in or all empty. A field has `name`, `kind`, `label`, `required` and `translatable`, and the fields are in the definition's order ([0004](0004-block-and-field-definitions.md)). Amended 2026-12-24 (D5.1).
+
+`GET /admin/content/storefronts` returns the storefronts of the plugin's option ([0009](0009-live-preview.md)). Amended 2026-12-25 (D6.1).
 
 The list is `{ entries, count, offset, limit }`. Its entries have no `medusa_edits` (amended 2026-12-23 (D3.3)), and their drafts leave out `fields`, `translations` and `blocks`, the last saved comes first unless `order` says otherwise, and `limit` is 20 unless given and at most 100. The body of a create or a save can be up to 5 MB, and the draft that it gives up to 4.5 MB ([0007](0007-languages-and-translations.md)). Medusa reads it before it checks the login. Amended 2026-12-22 (D1.3). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.1). Amended 2026-12-23 (D4.1).
 
@@ -92,7 +97,7 @@ Other errors have Medusa's own form, `{ type, message }`, with a `code` where th
 
 - **Response shape.** Return a type's or block's own fields under `fields`, never beside the plugin's keys. Add keys to a published shape; do not rename or remove them.
 - **Routes.** Store routes are under `/store/content`, admin routes under `/admin/content`, one set for every content type, with GET, POST and DELETE only. Every change runs a workflow.
-- **Not live.** On store routes, answer an unknown type, an unknown slug, an entry that is not live, one that is in none of the request's channels, one that is off in the language of the answer and an address of another language with the same 404. Only the homepage's own route falls back to the original. (with: 0007)
+- **Not live.** On store routes, answer an unknown type, an unknown slug, an entry that is not live, one that is in none of the request's channels, one that is off in the language of the answer and an address of another language with the same 404. Only the homepage's own route falls back to the original, and only the preview with its token shows what is not live or off in a language. (with: 0007, 0009)
 - **Live reads.** Read the live tables for one answer in one repeatable-read transaction, so that it is never half old and half new.
 - **Own errors.** Send `revision_conflict` as 409, `invalid_content` as 400 with every error's `path`, `code` and `message`, and `entry_in_use` as 400 with the `placements`, from the route itself. A `slug_in_use` also has `used_by`: the `title` of a live entry that has the address, and the `sales_channel_ids` that both are in, `null` for all.
 - **Events.** Emit `storefront_studio.entry.*` after the commit, with the id, type and slug, the addresses in other languages as `locales`, and `previous_slug` where a publish changed one. (with: 0007)

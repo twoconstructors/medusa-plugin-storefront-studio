@@ -70,6 +70,7 @@ test("a duplicate appears in the list", async ({ page, post }) => {
   await actions(page, "About").click()
   await expect(page.getByRole("menuitem")).toHaveText([
     "Edit",
+    /^Open live page/,
     "Duplicate",
     /^Set as homepage/,
     /^Unpublish/,
@@ -206,6 +207,8 @@ test("a channel's homepage is set, replaced and given back", async ({
   )
   await save().click()
 
+  // Until then, everything behind the dialog counts as hidden.
+  await expect(dialog).toBeHidden()
   await expect(house(page, "Winter")).toBeHidden()
   expect(await storedHomepages(sql)).toEqual({ "": home })
   expect(requests).toEqual(["DELETE"])
@@ -483,7 +486,11 @@ test("the focus returns to the row after each dialog", async ({
     await expect(about).toBeFocused()
     await press("Enter")
     await expect(item(page, "Edit")).toBeFocused()
+    // Where a live page is, is only known a moment later.
+    const isLive = await item(page, "Unpublish").isEnabled()
+    await expect(item(page, "Open live page")).toBeEnabled({ enabled: isLive })
     for (const name of [
+      "Open live page",
       "Duplicate",
       "Set as homepage",
       "Unpublish",
@@ -529,6 +536,33 @@ test("the focus returns to the row after each dialog", async ({
   await press("Enter")
   await expect(titles(page)).toHaveText(["Contact"])
   await expect(page.locator(":focus")).toHaveText("Pages")
+})
+
+test("the dialogs are as wide as drawn, and fit a phone", async ({
+  page,
+  post,
+}) => {
+  await createLive(post, "About")
+  await openAdmin(page, PATH)
+  const dialog = page.getByRole("alertdialog")
+  const desktop = page.viewportSize()!
+
+  for (const action of ["Unpublish", "Delete"]) {
+    for (const { size, width } of [
+      { size: desktop, width: 440 },
+      { size: PHONE, width: PHONE.width - 32 },
+    ]) {
+      await page.setViewportSize(size)
+      await choose(page, "About", action)
+      // It opens with a movement.
+      await expect
+        .poll(async () => (await dialog.boundingBox())?.width)
+        .toBe(width)
+      expect((await dialog.boundingBox())!.x).toBe((size.width - width) / 2)
+      await page.keyboard.press("Escape")
+      await expect(dialog).toBeHidden()
+    }
+  }
 })
 
 test("without a connection, a dialog says so and can be closed", async ({

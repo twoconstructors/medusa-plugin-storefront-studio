@@ -72,6 +72,25 @@
   table-layout: fixed;
 }
 
+/* A store without pages. Medusa's own has a fixed height and less room. */
+.sfs-no-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 96px 24px 112px;
+  text-align: center;
+}
+
+.sfs-no-pages > svg {
+  width: 20px;
+  height: 20px;
+}
+
+.sfs-no-pages > .flex-col {
+  gap: 2px;
+}
+
 .sfs-title-column {
   width: 26%;
 }
@@ -185,6 +204,26 @@ body:has(.sfs-editor) [data-sonner-toast] {
   pointer-events: auto;
 }
 
+/* The message that a page is live. */
+.sfs-live-message {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  padding: 12px 12px 12px 14px;
+}
+
+.sfs-live-message > :is(a, button) {
+  flex-shrink: 0;
+}
+
+.sfs-live-message-text {
+  flex: 1 1 200px;
+  width: 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .sfs-editor-header {
   display: flex;
   flex-shrink: 0;
@@ -239,9 +278,36 @@ body:has(.sfs-editor) [data-sonner-toast] {
   display: none;
 }
 
+.sfs-editor-storefront {
+  flex-shrink: 0;
+  width: 160px;
+  margin-right: 2px;
+}
+
+.sfs-storefront-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sfs-storefront-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .sfs-editor-main {
   display: flex;
   flex: 1 1 0;
+  min-height: 0;
+}
+
+.sfs-editor-views,
+.sfs-editor-tabs {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
   min-height: 0;
 }
 
@@ -259,6 +325,12 @@ body:has(.sfs-editor) [data-sonner-toast] {
   align-items: center;
   height: 49px;
   padding: 0 16px;
+}
+
+/* Only a phone has no room for the form beside the preview. */
+.sfs-view-bar,
+.sfs-preview-storefront {
+  display: none;
 }
 
 .sfs-editor-tab-bar [role="tablist"] {
@@ -306,14 +378,148 @@ body:has(.sfs-editor) [data-sonner-toast] {
   background: var(--bg-base-hover);
 }
 
-.sfs-no-preview {
-  gap: 16px;
+.sfs-preview-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: 49px;
+  padding: 0 16px;
+}
+
+.sfs-preview-address {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.sfs-preview-buttons {
+  display: flex;
+  gap: 2px;
+}
+
+.sfs-preview-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--border-base);
+}
+
+.sfs-preview-bar > button {
+  color: var(--fg-muted);
+}
+
+.sfs-preview-bar button[aria-disabled="true"] {
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.sfs-preview-bar button[aria-pressed="true"] {
+  background: var(--bg-base-pressed);
+  color: var(--fg-base);
+}
+
+.sfs-preview-bar button[aria-disabled="true"] > svg {
+  color: var(--fg-disabled);
+}
+
+.sfs-preview-area {
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
   padding: 16px;
+  overflow: hidden;
+}
+
+/*
+ * A sheet on the grey, as wide as a desktop, a tablet or a phone. The storefront
+ * and what is shown in front of it have the same place.
+ */
+.sfs-preview-page {
+  display: block;
+  grid-area: 1 / 1;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 6px;
+}
+
+.sfs-preview-page[data-width="tablet"] {
+  width: 768px;
+}
+
+.sfs-preview-page[data-width="phone"] {
+  width: 390px;
+}
+
+/* White, as a browser shows a page that has no colour of its own. */
+.sfs-preview-frame {
+  background: #fff;
+}
+
+.sfs-preview-frame:is([data-ready="false"], [data-empty="true"]) {
+  visibility: hidden;
+}
+
+/* In place of a page that has no blocks. */
+.sfs-preview-sheet {
+  padding: 120px 32px;
+  overflow-y: auto;
+  font-size: 15px;
   text-align: center;
 }
 
+/* Over the page that is still loading, or that does not answer. */
+.sfs-preview-area .sfs-no-preview {
+  position: absolute;
+  inset: 0;
+}
+
+.sfs-preview-checks {
+  margin-top: 4px;
+  padding-left: 18px;
+  list-style: disc;
+  text-align: left;
+}
+
+.sfs-setup-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-left: 18px;
+  font-size: 13px;
+  list-style: decimal;
+}
+
+.sfs-setup-steps pre {
+  margin-top: 8px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.sfs-no-preview {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  /* Without `safe`, the start of a text that is too long is out of reach. */
+  justify-content: safe center;
+  gap: 16px;
+  padding: 16px;
+  overflow-y: auto;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .sfs-no-preview > * {
-  max-width: 340px;
+  flex-shrink: 0;
+  max-width: min(340px, 100%);
 }
 
 .sfs-no-preview > svg {
@@ -321,7 +527,7 @@ body:has(.sfs-editor) [data-sonner-toast] {
   height: 20px;
 }
 
-.sfs-no-preview > div {
+.sfs-no-preview > .flex-col {
   gap: 4px;
 }
 
@@ -559,6 +765,11 @@ textarea.sfs-input {
   padding: 10px 12px;
 }
 
+/* Before a page is taken offline or deleted. */
+.sfs-confirm {
+  max-width: min(440px, calc(100% - 32px));
+}
+
 /* The changes that are not saved. A long list scrolls, and so does a long text. */
 .sfs-changes {
   max-width: min(480px, calc(100% - 32px));
@@ -636,8 +847,64 @@ textarea.sfs-input {
   .sfs-editor-esc,
   .sfs-editor-title > :not(h1, .sfs-editor-line),
   .sfs-editor-progress,
-  .sfs-preview {
+  .sfs-editor-storefront,
+  .sfs-preview:not([data-state]) {
     display: none;
+  }
+
+  /* Drawn without the bar. Only the choice of a storefront is kept of it. */
+  .sfs-preview-bar > :not(.sfs-preview-storefront),
+  .sfs-preview-bar:not(:has(.sfs-preview-storefront)) {
+    display: none;
+  }
+
+  .sfs-preview {
+    background: transparent;
+  }
+
+  /* One over the other. The hidden one keeps where it was scrolled to. */
+  .sfs-editor-main {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .sfs-editor-main > * {
+    grid-area: 1 / 1;
+    min-height: 0;
+  }
+
+  .sfs-editor-main > [data-state="inactive"] {
+    visibility: hidden;
+  }
+
+  .sfs-preview-storefront {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .sfs-preview-storefront button {
+    height: 44px;
+  }
+
+  .sfs-preview-bar {
+    height: auto;
+    border-bottom: 0;
+    padding: 12px 12px 0;
+    background: transparent;
+  }
+
+  .sfs-preview-area {
+    padding: 12px;
+  }
+
+  .sfs-preview-page[data-width] {
+    width: 100%;
+    border-radius: 8px;
+  }
+
+  .sfs-no-preview button {
+    min-height: 44px;
   }
 
   .sfs-editor-title {
@@ -663,9 +930,14 @@ textarea.sfs-input {
   }
 
   .sfs-editor-tab-bar {
+    display: flex;
     height: auto;
     border-bottom: 0;
     padding: 12px 12px 0;
+  }
+
+  .sfs-editor-panel .sfs-editor-tab-bar {
+    padding-top: 8px;
   }
 
   .sfs-editor-tab-bar [role="tablist"] {
@@ -744,6 +1016,7 @@ textarea.sfs-input {
 
   .sfs-changes button,
   .sfs-problems button,
+  .sfs-live-message > :is(a, button),
   .sfs-notice[role="alert"] :is(a, button) {
     min-height: 44px;
   }
@@ -808,6 +1081,20 @@ textarea.sfs-input {
 
   .sfs-search {
     width: 150px;
+  }
+
+  /* How many there are, and below it the pages with their buttons. */
+  .sfs-pagination {
+    flex-wrap: wrap;
+    white-space: nowrap;
+  }
+
+  .sfs-pagination > :last-child {
+    flex: 1 0 auto;
+  }
+
+  .sfs-pagination > :last-child > :first-child {
+    margin-right: auto;
   }
 
   /* Large enough for a finger. */

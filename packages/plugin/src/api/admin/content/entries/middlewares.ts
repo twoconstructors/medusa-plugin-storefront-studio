@@ -4,9 +4,11 @@ import {
   type MiddlewareRoute,
 } from "@medusajs/framework/http"
 import { MAX_BODY_SIZE } from "../../../../definitions"
+import { noStore } from "../../../utils/no-store"
 import {
   AdminChangeRevision,
   AdminCreateEntry,
+  AdminCreatePreviewToken,
   AdminListEntries,
   AdminListVersions,
   AdminSaveDraft,
@@ -40,6 +42,11 @@ export const adminEntriesMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/admin/content/entries/:id/publish",
     middlewares: [validateAndTransformBody(AdminChangeRevision)],
+  },
+  {
+    method: ["POST"],
+    matcher: "/admin/content/entries/:id/preview-token",
+    middlewares: [noStore, validateAndTransformBody(AdminCreatePreviewToken)],
   },
   {
     method: ["GET"],

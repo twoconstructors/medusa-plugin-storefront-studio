@@ -46,12 +46,15 @@ export const EditorState = ({
   title,
   state,
   reason,
+  selector,
   onPublish,
 }: {
   title: string
   state: DraftState<Entry>
   /** The key of why it cannot be published, if it cannot. */
   reason: string | undefined
+  /** Of the storefront in the preview. */
+  selector: ReactNode
   onPublish: () => void
 }) => {
   const { t } = useTranslation()
@@ -84,6 +87,7 @@ export const EditorState = ({
         {icon}
         {text}
       </span>
+      {selector}
       {/* The message on the screen is outside the editor, where nothing is read. */}
       <span aria-live="polite" className="sr-only">
         {progress === "live" &&

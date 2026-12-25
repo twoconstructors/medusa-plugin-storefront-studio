@@ -1,4 +1,5 @@
 import {
+  ArrowUpRightOnBox,
   EllipsisHorizontal,
   EyeSlash,
   House,
@@ -13,6 +14,7 @@ import { useTranslation } from "react-i18next"
 import { duplicateEntry, useRefresh, type ListedEntry } from "../lib/entries"
 import { useErrorText } from "../lib/use-error-text"
 import { usePageTitle } from "../lib/use-page-title"
+import { useLivePage } from "../lib/use-storefronts"
 import { MenuAction } from "./menu-action"
 
 /** The actions that ask something first. */
@@ -82,6 +84,7 @@ export const PageActions = ({
           label={t("storefrontStudio.pages.actions.edit")}
           onSelect={choose("edit")}
         />
+        <OpenLiveAction entry={entry} />
         <MenuAction
           icon={<SquareTwoStack />}
           label={t("storefrontStudio.pages.actions.duplicate")}
@@ -114,6 +117,21 @@ export const PageActions = ({
         />
       </DropdownMenu.Content>
     </DropdownMenu>
+  )
+}
+
+/** Only there while the menu is open, so that it asks for one page and not for all. */
+const OpenLiveAction = ({ entry }: { entry: ListedEntry }) => {
+  const { t } = useTranslation()
+  const { address, reason } = useLivePage(entry)
+
+  return (
+    <MenuAction
+      icon={<ArrowUpRightOnBox />}
+      label={t("storefrontStudio.pages.actions.openLive")}
+      reason={reason && t(`storefrontStudio.livePage.reasons.${reason}`)}
+      href={address}
+    />
   )
 }
 

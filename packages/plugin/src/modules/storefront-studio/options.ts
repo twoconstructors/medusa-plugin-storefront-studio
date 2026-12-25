@@ -6,12 +6,30 @@ import { isStorableText } from "../../definitions/storable-text"
 
 export type ExtraLocale = { code: string; name: string }
 
+/** A site that can show a draft in the editor's preview. */
+export type Storefront = {
+  name: string
+  /** Where its pages begin, without a slash at the end. */
+  url: string
+  /** `null` for a storefront that shows all sales channels. */
+  sales_channel_ids: string[] | null
+  /** Where its preview page is, below `url`. Starts with a slash. */
+  preview_path: string
+}
+
 export type PluginOptions = {
   /** The language that the originals are in. */
   defaultLocale: string | null
   /** Languages to add to Medusa's list. */
   extraLocales: ExtraLocale[]
+  /** Without one, there is no preview. */
+  storefronts: Storefront[]
 }
+
+const STOREFRONT_KEYS = ["name", "url", "sales_channel_ids", "preview_path"]
+
+/** One or more parts, each after a slash, and none that is `.` or `..`. */
+const PATH = /^(\/(?!\.{1,2}(\/|$))[^/?#\\\s]+)+\/?$/
 
 /**
  * Checks the plugin's options from the store's Medusa config, and names the one
@@ -40,17 +58,103 @@ export function parseOptions(
         throw malformed(`${path}.code`, `there once, but "${code}" is repeated`)
       }
       codes.add(code)
-      const { name } = locale
-      if (
-        typeof name !== "string" ||
-        name.trim() === "" ||
-        !isStorableText(name)
-      ) {
-        throw malformed(`${path}.name`, "the name of the language")
+      return {
+        code,
+        name: parseName(locale.name, `${path}.name`, "the name of the language"),
       }
-      return { code, name: name.trim() }
     }),
+    storefronts: parseStorefronts(options.storefronts ?? []),
   }
+}
+
+function parseStorefronts(storefronts: unknown): Storefront[] {
+  if (!Array.isArray(storefronts)) {
+    throw malformed("storefronts", "a list of { name, url }")
+  }
+  return storefronts.map((storefront: unknown, index) => {
+    const path = `storefronts[${index}]`
+    if (!isRecord(storefront)) {
+      throw malformed(path, "an object with a name and a url")
+    }
+    // A misspelt `sales_channel_ids` would mean all channels.
+    const unknown = Object.keys(storefront).find(
+      (key) => !STOREFRONT_KEYS.includes(key)
+    )
+    if (unknown !== undefined) {
+      throw malformed(
+        `${path}.${unknown}`,
+        `left out: a storefront has only ${STOREFRONT_KEYS.join(", ")}`
+      )
+    }
+    return {
+      name: parseName(
+        storefront.name,
+        `${path}.name`,
+        "the name of the storefront"
+      ),
+      url: parseUrl(storefront.url, `${path}.url`),
+      sales_channel_ids: parseChannels(
+        storefront.sales_channel_ids ?? null,
+        `${path}.sales_channel_ids`
+      ),
+      preview_path: parsePath(
+        storefront.preview_path ?? "/preview",
+        `${path}.preview_path`
+      ),
+    }
+  })
+}
+
+function parseName(value: unknown, path: string, expected: string): string {
+  if (
+    typeof value !== "string" ||
+    value.trim() === "" ||
+    !isStorableText(value)
+  ) {
+    throw malformed(path, expected)
+  }
+  return value.trim()
+}
+
+/** A page's address is added to it, so there can be nothing after its path. */
+function parseUrl(value: unknown, path: string): string {
+  const url =
+    typeof value === "string" &&
+    /^https?:\/\/[^?#]+$/i.test(value) &&
+    URL.canParse(value)
+      ? new URL(value)
+      : null
+  if (!url || url.username !== "" || url.password !== "") {
+    throw malformed(
+      path,
+      "an address that starts with https:// or http://, without a query, hash or login"
+    )
+  }
+  return url.origin + url.pathname.replace(/\/+$/, "")
+}
+
+function parseChannels(value: unknown, path: string): string[] | null {
+  if (value === null) {
+    return null
+  }
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    !value.every((id) => typeof id === "string" && id.trim() !== "")
+  ) {
+    throw malformed(
+      path,
+      "a list of the ids of sales channels, or left out for all of them"
+    )
+  }
+  return [...new Set<string>(value)]
+}
+
+function parsePath(value: unknown, path: string): string {
+  if (typeof value !== "string" || !PATH.test(value)) {
+    throw malformed(path, 'a path that starts with one slash, such as "/preview"')
+  }
+  return value
 }
 
 function parseCode(value: unknown, path: string): string {

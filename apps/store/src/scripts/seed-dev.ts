@@ -1,6 +1,7 @@
 /**
- * Prepares a local store: the admin user and the demo products. The base data
- * (region, sales channel, shipping) comes from `db:migrate`.
+ * Prepares a local store: the admin user, the storefront's API key and the demo
+ * products. The base data (region, sales channel, shipping) comes from
+ * `db:migrate`.
  *
  *   pnpm db:seed
  *
@@ -13,6 +14,7 @@ import {
   Modules,
 } from "@medusajs/framework/utils"
 import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
+import connectStorefront from "./connect-storefront"
 import seedDemoProducts from "./seed-demo-products"
 
 const ADMIN_EMAIL = "admin@example.com"
@@ -20,6 +22,7 @@ const ADMIN_PASSWORD = "supersecret"
 
 export default async function seedDev(args: ExecArgs) {
   await seedAdminUser(args)
+  await connectStorefront(args)
   await buildSearchIndexes(args)
   await seedDemoProducts(args)
 }

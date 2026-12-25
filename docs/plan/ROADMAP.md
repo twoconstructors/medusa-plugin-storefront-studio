@@ -15,14 +15,6 @@ Rows are built in number order. What each delivers is described in the [product 
 
 <!-- One entry per planned row: "### D<n> — <title>", its one-line scope, what it needs, the records it will likely write or touch. -->
 
-### D6 — Live preview
-
-The draft shown by the real storefront beside the editor: preview tokens and route, the Next.js test storefront, the first block renderer in the storefront package, and a check on real hosting.
-
-- Track: Editing
-- Needs: D5; a public host for the hosting check, from the owner
-- Records: preview and its token; the storefront package
-
 ### D7 — Translating in the editor
 
 A language switcher with the original beside each field, missing and out-of-date marks, "Still correct", the choice when a text was changed in Medusa, and the Translations column and filter in the Pages list.
@@ -105,10 +97,10 @@ The React package completed: a renderer and a Next.js example for every built-in
 
 ### D17 — First release
 
-Guides for developers and editors, accessibility checks, and the first npm release.
+Guides for developers and editors, accessibility checks, the check of the live preview on real hosting that [D6](D6.decisions.md) owes, and the first npm release. The check proves on two public HTTPS addresses that typing appears in the preview, that the token is renewed, and that another site cannot show the preview page in a frame.
 
 - Track: Release
-- Needs: D1 to D16; the owner's decision to publish to npm
+- Needs: D1 to D16; `cloudflared` and a Vercel login for the hosting check, from the owner; the owner's decision to publish to npm
 - Records: releases
 
 ## Candidates

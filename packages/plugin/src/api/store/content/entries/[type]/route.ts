@@ -8,12 +8,16 @@ import {
 } from "../../../../../modules/storefront-studio"
 import { channelsOf } from "../../../../utils/store-channels"
 import { languagesOf } from "../../../../utils/store-languages"
-import { contentTypeOf, toStoreEntries } from "../store-entry"
+import {
+  contentTypeOf,
+  toStoreEntries,
+  type StoreEntryList,
+} from "../store-entry"
 import type { StoreListEntries } from "../validators"
 
 export async function GET(
   req: MedusaStoreRequest<unknown, StoreListEntries>,
-  res: MedusaResponse
+  res: MedusaResponse<StoreEntryList>
 ): Promise<void> {
   const query = req.validatedQuery as StoreListEntries
   const { offset, limit } = query

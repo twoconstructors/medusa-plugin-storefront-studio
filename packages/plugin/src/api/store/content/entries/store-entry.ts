@@ -31,7 +31,7 @@ export type StoreBlock = { id: string; type: string; fields: StoreFields }
 export type Alternate = { locale: string | null; slug: string }
 
 /** An entry as a list has it. A single one has its `blocks` as well. */
-export type StoreEntry = {
+export type StoreEntry<PublishedAt = string> = {
   id: string
   type: string
   /** The language of the answer. `null` for the original. */
@@ -40,9 +40,21 @@ export type StoreEntry = {
   slug: string
   /** Where the entry is live: the original first, then the other languages. */
   alternates: Alternate[]
-  published_at: string
+  published_at: PublishedAt
   is_homepage: boolean
   fields: StoreFields
+}
+
+export type WholeStoreEntry<PublishedAt = string> = StoreEntry<PublishedAt> & {
+  blocks: StoreBlock[]
+}
+
+/** The answer with a list of entries. */
+export type StoreEntryList = {
+  entries: StoreEntry[]
+  count: number
+  offset: number
+  limit: number
 }
 
 /** The entries as a list has them, each in its language. */
@@ -60,19 +72,27 @@ export async function toWholeStoreEntry(
   scope: Scope,
   entry: LiveEntry,
   languages: StoreLanguages
-): Promise<StoreEntry & { blocks: StoreBlock[] }> {
-  const texts = await liveTextsOf(scope, [entry])
+): Promise<WholeStoreEntry> {
+  return withBlocks(entry, languages, await liveTextsOf(scope, [entry]))
+}
+
+/** The same for an entry whose texts are known, such as that of a preview. */
+export function withBlocks<PublishedAt>(
+  entry: LiveEntry<PublishedAt>,
+  languages: StoreLanguages,
+  texts: LiveTexts
+): WholeStoreEntry<PublishedAt> {
   return {
     ...toStoreEntry(entry, languages, texts),
     blocks: toStoreBlocks(entry, texts),
   }
 }
 
-function toStoreEntry(
-  entry: LiveEntry,
+function toStoreEntry<PublishedAt>(
+  entry: LiveEntry<PublishedAt>,
   { others, original }: StoreLanguages,
   texts: LiveTexts
-): StoreEntry {
+): StoreEntry<PublishedAt> {
   const { id, title, published_at, is_homepage, locale, rows } = entry
   const type = contentTypeOf(entry.type)
   const row = rows[type.model]?.[0] ?? {}
@@ -101,7 +121,7 @@ function toStoreEntry(
  * languages.
  */
 function toStoreBlocks(
-  { locale, rows }: LiveEntry,
+  { locale, rows }: Pick<LiveEntry, "locale" | "rows">,
   texts: LiveTexts
 ): StoreBlock[] {
   return [...blockTypes.values()]

@@ -15,7 +15,7 @@ import { expect, openAdmin, PHONE, test, titles } from "./test"
 
 test("opening and closing a new page leaves none", async ({ page, get }) => {
   await openAdmin(page, PATH)
-  const create = page.getByRole("link", { name: "Create", exact: true })
+  const create = page.getByRole("link", { name: "Create page" })
 
   await create.click()
   await expect(page).toHaveURL(`/app${PATH}/create`)
@@ -27,9 +27,9 @@ test("opening and closing a new page leaves none", async ({ page, get }) => {
   await expect(page).toHaveURL(`/app${PATH}`)
   await expect(create).toBeFocused()
 
-  // The empty list has a button of its own, which keeps the list's query too.
+  // It keeps the list's query.
   await page.goto(`/app${PATH}?order=title`)
-  await page.getByRole("link", { name: "Create page" }).click()
+  await create.click()
   await expect(page).toHaveURL(`/app${PATH}/create?order=title`)
   // What was undone is no page either.
   await field(page, "Title").pressSequentially("A")
@@ -39,6 +39,16 @@ test("opening and closing a new page leaves none", async ({ page, get }) => {
   await expect(page).toHaveURL(`/app${PATH}?order=title`)
   await expect(create).toBeFocused()
   expect((await get(ENTRIES)).count).toBe(0)
+
+  // After the first page, the button is above the list, and has the focus there.
+  await create.click()
+  await field(page, "Title").pressSequentially("About us")
+  await close(page)
+  await expect(titles(page)).toHaveText(["About us"])
+  await expect(create).toHaveCount(0)
+  await expect(
+    page.getByRole("link", { name: "Create", exact: true })
+  ).toBeFocused()
 })
 
 test("a new page is stored at the first change and gets its address", async ({
@@ -46,7 +56,7 @@ test("a new page is stored at the first change and gets its address", async ({
   get,
 }) => {
   await openAdmin(page, PATH)
-  await page.getByRole("link", { name: "Create", exact: true }).click()
+  await page.getByRole("link", { name: "Create page" }).click()
 
   await field(page, "Title").pressSequentially("About us")
 
@@ -109,12 +119,22 @@ test("the address follows the title until it is changed by hand", async ({
   post,
 }) => {
   await openAdmin(page, `${PATH}/create`)
+  /** Before the first publish, it is only below the title. */
+  const expectNotInSettings = async () => {
+    await tab(page, "Settings").click()
+    await expect(field(page, "Description")).toBeVisible()
+    await expect(field(page, "Address")).toHaveCount(0)
+    await tab(page, "Content").click()
+    await expect(field(page, "Address")).toBeVisible()
+  }
+  await expectNotInSettings()
   await field(page, "Title").fill("Über uns")
   await expect(field(page, "Address")).toHaveValue("/uber-uns")
   await expect(progress(page)).toHaveText("Saved")
 
   // Also when it is opened again.
   await page.reload()
+  await expectNotInSettings()
   await field(page, "Title").fill("Winter sale")
   await expect(field(page, "Address")).toHaveValue("/winter-sale")
 
@@ -126,7 +146,8 @@ test("the address follows the title until it is changed by hand", async ({
   await field(page, "Title").fill("Sale of the year")
   await expect(field(page, "Address")).toHaveValue("/sale")
 
-  // Nor when the page was ever published, also when it is offline again.
+  // Nor when the page was ever published, also when it is offline again. The
+  // address is only under Settings then.
   const { entry } = await post(ENTRIES, {
     type: "page",
     title: "Contact",
@@ -140,7 +161,8 @@ test("the address follows the title until it is changed by hand", async ({
     await expect(progress(page)).toHaveText("Saved")
     await page.goto(`/app${PATH}/${entry.id}`)
     await expect(editor(page)).toContainText(status)
-    await expect(field(page, "Address")).toBeHidden()
+    await expect(field(page, "Title")).toBeVisible()
+    await expect(field(page, "Address")).toHaveCount(0)
     await field(page, "Title").fill(`Contact ${status}`)
     await tab(page, "Settings").click()
     await expect(field(page, "Address")).toHaveValue("/contact")
@@ -225,7 +247,13 @@ test("every setting is there after a reload", async ({ page, post, get }) => {
   const { sales_channel: shop } = await post("/admin/sales-channels", {
     name: "Shop",
   })
-  const { entry } = await post(ENTRIES, { type: "page", title: "About" })
+  const { entry } = await post(ENTRIES, {
+    type: "page",
+    title: "About",
+    slug: "about",
+  })
+  // Only then the address is a setting.
+  await post(`${ENTRIES}/${entry.id}/publish`, { revision: 1 })
   await openAdmin(page, `${PATH}/${entry.id}`)
   await tab(page, "Settings").click()
   const channel = (name: string) =>
@@ -243,6 +271,7 @@ test("every setting is there after a reload", async ({ page, post, get }) => {
   await field(page, "Title").fill("All about us")
   await field(page, "Description").fill("Since 1990.\nAnd still here.")
   await hidden.click()
+  await expect(editor(page)).toContainText("Unpublished changes")
   await expect(progress(page)).toHaveText("Saved")
 
   await page.reload()
@@ -564,8 +593,8 @@ test("on a phone, the editor fits the screen", async ({ page, post }) => {
   for (const { x, width } of [title, state]) {
     expect(x + width).toBeLessThanOrEqual((await publish.boundingBox())!.x)
   }
-  // There is no room for a preview, and no key to press.
-  await expect(editor(page).getByText("No preview yet")).toBeHidden()
+  // The preview has a tab of its own, and there is no key to press.
+  await expect(editor(page).locator(".sfs-preview")).toBeHidden()
   await expect(editor(page).getByText("esc", { exact: true })).toBeHidden()
   const isScrolledSideways = await editor(page).evaluate((element) =>
     [element, ...element.querySelectorAll(".sfs-editor-body")].some(

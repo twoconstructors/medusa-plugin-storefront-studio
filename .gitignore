@@ -10,6 +10,7 @@ uploads/
 .yalc/
 yalc.lock
 *.tsbuildinfo
+next-env.d.ts
 *.log
 
 # Local settings and secrets
