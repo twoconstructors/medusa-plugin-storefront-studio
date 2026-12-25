@@ -31,8 +31,11 @@ const test = base.extend<{
   createLive: (draft: object) => Promise<string>
   /** Gives back the draft that is stored. */
   draftOf: (id: string) => Promise<any>
-  /** The title that a visitor gets at an address, or the status without a page. */
-  visit: (slug: string, locale?: string) => Promise<string | number>
+  /**
+   * The title that a visitor gets at an address, or as the homepage with `null`.
+   * The status without a page.
+   */
+  visit: (slug: string | null, locale?: string) => Promise<string | number>
 }>({
   create: async ({ post }, use) => {
     await use(
@@ -56,7 +59,8 @@ const test = base.extend<{
       "select token from api_key where type = 'publishable' order by created_at limit 1"
     )
     await use(async (slug, locale) => {
-      const answer = await request.get(`/store/content/entries/page/${slug}`, {
+      const path = slug === null ? "home" : `entries/page/${slug}`
+      const answer = await request.get(`/store/content/${path}`, {
         headers: { "x-publishable-api-key": token },
         params: locale === undefined ? {} : { locale },
       })
@@ -246,6 +250,45 @@ test.describe("with other languages", () => {
     await publish(page).click()
     await expectLive(page, "About")
     expect(await visit("ueber", DE)).toBe("Über")
+  })
+
+  test("a homepage that is off in a language is said to stay the homepage", async ({
+    page,
+    post,
+    createLive,
+    visit,
+  }) => {
+    const id = await createLive({
+      ...ABOUT,
+      translations: { [DE]: { title: { value: "Über" } } },
+    })
+    await openSettings(page, id)
+    const languages = section(page, "Translations")
+    await expect(languages).toContainText(
+      "A language that is off gets “page not found”."
+    )
+    await expect(languages).not.toContainText("homepage")
+
+    await post("/admin/content/placements", {
+      role: "homepage",
+      entry_id: id,
+      sales_channel_id: null,
+    })
+    await page.reload()
+    await tab(page, "Settings").click()
+    await expect(languages).toContainText(
+      "“page not found” at this page’s address. As the homepage, it still shows there, in the original."
+    )
+    await languageSwitch(page, "German").click()
+    await selector(page).click()
+    await page.getByRole("option", { name: /^German\s*Off$/ }).click()
+    await expect(editor(page)).toContainText(
+      "visitors see it there only as the homepage, in the original."
+    )
+    await publish(page).click()
+    await expectLive(page, "About")
+    expect(await visit("about", DE)).toBe(404)
+    expect(await visit(null, DE)).toBe("About")
   })
 
   test("an address and a switch that someone else was faster with are listed", async ({

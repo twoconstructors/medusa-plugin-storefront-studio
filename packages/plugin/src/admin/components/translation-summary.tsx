@@ -11,12 +11,15 @@ export const TranslationSummary = ({
   language,
   originalName,
   status: { is_enabled, total, missing, outdated },
+  isHomepage,
   inert,
   onNext,
 }: {
   language: Language
   originalName: string | undefined
   status: LanguageStatus
+  /** A homepage is there in every language, if need be in the original. */
+  isHomepage: boolean
   inert: boolean
   onNext: () => void
 }) => {
@@ -62,7 +65,10 @@ export const TranslationSummary = ({
       </div>
       <span className="sfs-hint text-ui-fg-muted">
         {!is_enabled &&
-          `${t("storefrontStudio.editor.translate.isOff", { language: language.name })} `}
+          `${t("storefrontStudio.editor.translate.isOff", {
+            language: language.name,
+            context: isHomepage ? "homepage" : undefined,
+          })} `}
         {originalText("fallback")}
       </span>
     </section>

@@ -314,7 +314,8 @@
       },
       "languages": {
         "title": "Translations",
-        "text": "A language that is off gets “page not found”."
+        "text": "A language that is off gets “page not found”.",
+        "text_homepage": "A language that is off gets “page not found” at this page’s address. As the homepage, it still shows there, in the original."
       },
       "channels": {
         "title": "Sales channels",
@@ -348,6 +349,7 @@
         "fallback": "Missing texts show in {{language}}. Blocks are the same in every language, so add or move them in the original.",
         "fallback_unnamed": "Missing texts show in the original language. Blocks are the same in every language, so add or move them in the original.",
         "isOff": "This page is off in {{language}}, so visitors don’t see it there.",
+        "isOff_homepage": "This page is off in {{language}}, so visitors see it there only as the homepage, in the original.",
         "text": "{{language}}: {{text}}",
         "text_unnamed": "Original: {{text}}",
         "empty": "Empty in {{language}}",

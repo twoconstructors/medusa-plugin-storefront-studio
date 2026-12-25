@@ -50,5 +50,5 @@ D4 adds the first screens, and every later deliverable of the Editing track adds
 - **Admin data.** Call routes through Medusa's JS SDK, or `postWithDetails` where a screen needs more of an error than its message and code. Add what a screen needs to the content API, not to a route of its own. (with: 0005)
 - **Lost answers.** When the answer to a change is lost, read what is stored before sending it again, and never repeat a create or a publish without asking.
 - **Admin texts.** Write every text of a screen as a key under `storefrontStudio`. Only a definition's label and description come from the definition, as the default of their key. (with: 0004)
-- **Admin actions.** Show an action that cannot be used as disabled, with the reason; leave out one that is not built. In a language, leave out what only the original has, and say in the form that it is there.
+- **Admin actions.** Show an action that cannot be used as disabled, with the reason; leave out one that is not built. In a language, leave out what only the original has, and say in the form that it is there. Settings is the same in every language, except the texts for search engines.
 - **Browser tests.** Prove a screen with Playwright on a production build, as part of the gate.

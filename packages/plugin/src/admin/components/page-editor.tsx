@@ -38,6 +38,7 @@ import {
   type LoadedEntry,
   type OpenedEntry,
 } from "../lib/entries"
+import { isHomepage } from "../lib/homepages"
 import { useLanguages } from "../lib/languages"
 import { nextMissing, type Place } from "../lib/places"
 import { errorsByPath, problemsOf } from "../lib/problems"
@@ -273,6 +274,7 @@ const Editor = ({
 
   const [everPublished, setEverPublished] = useState(wasPublished)
   const isLive = entry?.live != null
+  const isHome = entry?.placements.some(isHomepage) ?? false
   /** Live now, or ever. The address is in Settings then, and before in Content. */
   const isPublished = everPublished || isLive
   useEffect(() => {
@@ -469,6 +471,7 @@ const Editor = ({
                 language={language}
                 originalName={languages?.original?.name}
                 status={status}
+                isHomepage={isHome}
                 inert={isPublishing}
                 onNext={() => goToMissing(language.code)}
               />
@@ -563,6 +566,7 @@ const Editor = ({
               <LanguageSwitches
                 languages={languages?.languages ?? []}
                 status={statuses}
+                isHomepage={isHome}
                 onChange={(code, isOn) =>
                   store.change({ [translationPath("is_enabled", code)]: isOn })
                 }

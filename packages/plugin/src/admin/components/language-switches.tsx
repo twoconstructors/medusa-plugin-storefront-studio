@@ -13,10 +13,13 @@ import { SettingsSection } from "./settings-section"
 export const LanguageSwitches = ({
   languages,
   status,
+  isHomepage,
   onChange,
 }: {
   languages: Language[]
   status: LanguageStatus[]
+  /** A homepage is there in every language, if need be in the original. */
+  isHomepage: boolean
   onChange: (code: string, isOn: boolean) => void
 }) => {
   const { t } = useTranslation()
@@ -29,7 +32,9 @@ export const LanguageSwitches = ({
     <SettingsSection
       id={id}
       title={t("storefrontStudio.editor.languages.title")}
-      text={t("storefrontStudio.editor.languages.text")}
+      text={t("storefrontStudio.editor.languages.text", {
+        context: isHomepage ? "homepage" : undefined,
+      })}
     >
       <div className="sfs-language-switches">
         {languages.map(({ code, name }) => {
