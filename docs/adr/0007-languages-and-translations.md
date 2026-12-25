@@ -36,6 +36,8 @@ They are saved, versioned, restored and duplicated with the rest, except for `re
 
 `original` is the wording that the translation was made from. When it differs from the current original, the translation is out of date. When it is left out, the server fills in the current one, which is also how "Still correct" is saved.
 
+**How far a language is.** The texts that count are the title and every translatable field of the kind text, textarea or rich text whose original is filled in. Links, images and addresses do not, and neither does a block that is not shown in the language. A text is missing without a translation, and out of date as above. A language is ready when nothing is missing or out of date, and not started when it has texts and none is translated. One function, `countTexts`, counts for the server and for the editor. The table `storefront_studio_entry_translation` has the counts of the draft, for lists: a row for each language that the draft names, in its translations or in a block's `locales`, and one with a `null` locale for all others, so that a language which the store adds later has counts at once. The rows are written in the transaction that writes the draft, also when a save is undone, and a script counted the drafts from before there was the table. Amended 2026-12-25 (D7.1).
+
 **Checks.** A translation passes the same check as its field. An empty value is a missing translation, and is stored only beside `replaces`, to remove a text that was edited in Medusa. Amended 2026-12-23 (D3.3). Publishing requires no translation. Refused as `invalid_content`, on a save and on a publish:
 
 - `not_translatable`: a translation of a field whose column is not translatable.
@@ -89,7 +91,7 @@ A translation that does not pass its field's check gives the original, and so do
 - When the server stops between the two transactions of a publish, the page is live with the texts it had before. Publishing it again writes them. When it stops after a delete has removed the texts and before the entry is deleted, the page stays live without translations, and the missing ones are listed as edits; a delete can be repeated, and a publish needs them settled. Amended 2026-12-23 (D3.3).
 - A text cannot be empty in one language and filled in the original.
 - An editor cannot take an address that a switched-off language of another page holds.
-- Counts of missing and out-of-date texts are left to D7, with a table of their own.
+- A draft that was written without the plugin's service has no counts, or old ones, until its next save. Amended 2026-12-25 (D7.1).
 
 ## Alternatives
 
@@ -107,6 +109,7 @@ A translation that does not pass its field's check gives the original, and so do
 
 - **Languages.** Read the store's `supported_locales` for each request and serve only those; anything else gets the original. Normalise codes as Medusa does, and never require `defaultLocale`.
 - **Translations.** Keep a translation in the draft beside its original, as `{ value, original }`. Check it with its field's own check, treat an empty value as missing, and fall back to the original field by field. Never require one to publish. (with: 0004)
+- **Translation counts.** Count missing and out-of-date texts only with `countTexts`. Every write of a draft writes its counts in the same transaction. (with: 0002)
 - **Languages of an entry.** An entry is live in a language unless `is_enabled` is `false` there. A block's `locales` names the original as `"original"`.
 - **Addresses per language.** Within a language, live entries of one type that share a channel never share an address, also when the language is off or removed. Check and lock every address of the entry, old and new. (with: 0003, 0006)
 - **Writing to Medusa.** Write translations only in a step of a publish, an unpublish or a delete that puts the old ones back when it fails, through the Translation Module's service, under the entry's row lock and only if the entry has not changed since; one entry at a time on each server. Keep `texts_version_id` the version whose texts Medusa has. Remove a text by writing `""`. Remove the translations of deleted rows. (with: 0003)

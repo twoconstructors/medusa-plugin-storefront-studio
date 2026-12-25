@@ -1,6 +1,7 @@
 export { StorefrontStudioEntry } from "./entry"
 export { StorefrontStudioEntryChannel } from "./entry-channel"
 export { StorefrontStudioEntryLocale } from "./entry-locale"
+export { StorefrontStudioEntryTranslation } from "./entry-translation"
 export { StorefrontStudioEntryVersion } from "./entry-version"
 export { StorefrontStudioHero } from "./hero"
 export { StorefrontStudioPage } from "./page"

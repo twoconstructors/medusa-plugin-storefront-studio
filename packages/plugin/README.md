@@ -260,6 +260,7 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `POST /admin/content/entries/:id/versions/:number/restore` | Copies a version into the draft |
 | `POST /admin/content/entries/:id/preview-token` | Returns a token [to preview the draft](#preview-a-draft) or one version |
 | `GET /admin/content/storefronts` | Returns `{ storefronts }`, [the option](#storefronts) with all four keys: `sales_channel_ids` is `null` for all channels |
+| `GET /admin/content/languages` | Returns `{ languages, original }`: the store's languages that pages can be translated to, each as `{ code, name }`, and in the same form your `defaultLocale`, or `null` without it |
 | `GET /admin/content/placements` | Lists the homepages, the default first, with `offset` and `limit` |
 | `POST /admin/content/placements` | Sets or replaces a homepage, at once |
 | `DELETE /admin/content/placements/:id` | Removes a channel's own homepage, so that the default takes over |
@@ -305,15 +306,37 @@ Saving, publishing and restoring need the draft's current `revision`, which is i
 | `id` | These entries |
 | `status` | `draft` for not live, `published`, or `changed` for live with changes that are not published |
 | `sales_channel_id` | Entries whose draft is in this channel, also those in all channels |
+| `translations` | `ready` for entries with every text translated and up to date in every language, `not_started` for those without any translation, or `incomplete` for all between |
 | `created_at`, `updated_at` | Entries created, or last saved, in a period: `updated_at[$gte]=2026-12-01&updated_at[$lt]=2027-01-01` |
 
-- **Several values:** `id`, `status` and `sales_channel_id` also take a list, as `status[]=draft&status[]=changed`, which finds the entries with any of them. More than 100 different values get a `400`.
+- **Several values:** `id`, `status`, `sales_channel_id` and `translations` also take a list, as `status[]=draft&status[]=changed`, which finds the entries with any of them. More than 100 different values get a `400`.
 - **Dates** take `$gte`, `$gt`, `$lte` and `$lt`, and are written as `2026-12-24`, which is its start in UTC, or with a time and a time zone, as `2026-12-24T10:00:00Z`. Encode the `+` of a time zone as `%2B`.
 - **`order`** is `title`, `created_at` or `updated_at`, with a `-` before it for descending. The last saved comes first when you leave it out.
 - **Pages:** `limit` is 20 unless you give another, and at most 100. `count` is the number of entries on all pages.
 - **Anything unknown,** such as another status, column or operator, gets a `400`.
 
 An entry in the list has the keys of an entry elsewhere but `medusa_edits`, and its `draft` has no `fields`, `translations` and `blocks`. `live` is what visitors see, as `{ title, slug }` in the original, or `null` when the entry is not live. When a new address is not published yet, `live.slug` is the one that works and `draft.slug` the one to come.
+
+Only an entry in the list has `translation_status`, which tells how far the draft's translations are in each language that the store has now:
+
+```json
+{
+  "translation_status": [
+    {
+      "locale": "de-DE",
+      "is_enabled": true,
+      "total": 7,
+      "missing": 2,
+      "outdated": 1
+    }
+  ]
+}
+```
+
+- **What counts:** the title and every other text and rich text that is filled in in the original, also for search engines. Links, images and addresses do not count, and neither does a block that is not shown in the language.
+- **`missing`** texts have no translation, and **`outdated`** ones were translated from a text that has changed since. With none of either, the language is ready.
+- **`is_enabled`** is `false` where the page is off. The parameter `translations` ignores such a language, and finds a page that is off in every language as `ready`.
+- **The language of the original** is not in the list, and a store without other languages has an empty one.
 
 ### Translations
 

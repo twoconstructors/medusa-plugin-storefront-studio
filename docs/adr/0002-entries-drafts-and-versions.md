@@ -18,6 +18,7 @@ Pages come first, but settings, menus, product descriptions, posts and types a s
 | `storefront_studio_entry_version` | `entry_id`, `number`, `status`, `revision`, `title`, `slug`, `content`, `created_by`, `updated_by`: the draft and every published version |
 | `storefront_studio_entry_locale` | `entry_id`, `locale`, `slug`, `is_enabled` |
 | `storefront_studio_entry_channel` | `entry_id`, `sales_channel_id` |
+| `storefront_studio_entry_translation` | `entry_id`, `locale`, `total`, `missing`, `outdated`, `is_enabled`: how far the draft's translations are ([0007](0007-languages-and-translations.md)). Amended 2026-12-25 (D7.1) |
 | `storefront_studio_page` | `entry_id`, `seo_title`, `seo_description`, `seo_image`, `hide_from_search` |
 
 Each block type has a table too: `entry_id`, `rank`, `locales` and its own fields. An entry that is not in all channels has a row in the channel table for each of its own ([0006](0006-sales-channels-and-placements.md)). A live entry has a row in the locale table for each language in its `translations`, with a `null` slug where the original's address is used; a language without a row is on, at that address ([0007](0007-languages-and-translations.md)). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.2). Amended 2026-12-23 (D3.3).

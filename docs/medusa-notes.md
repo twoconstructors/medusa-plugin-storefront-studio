@@ -15,6 +15,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Index names:** the table prefix is long, so check that generated names stay under PostgreSQL's 63 bytes. A unique index over `entry_id` and `sales_channel_id` on the entry channel table gets a 68-character name: give it a `name` of its own.
 - **`deleted_at`** gets an index of its own on every table. Ours are deleted for good, so each model ends with `.skipDeletedAtIndex()`.
 - **Translatable fields** are saved to `translation_settings.fields` once, on first start. A field added later needs a script in the plugin's `src/migration-scripts`, which `db:migrate` runs.
+- **A migration script** is remembered in `script_migrations` by its file name alone, so one name in the store and all of its plugins together runs once: start it with `storefront-studio-`. It runs after the migrations, and `medusaIntegrationTestRunner` does not run any, so a test calls it itself.
 - **`listTranslations`** hides fields that are switched off in Medusa's settings. Ignore those when looking for edits made outside the plugin.
 - **Latvian and Estonian** are not among Medusa's 52 locales, and the admin cannot add them. `translationService.createLocales({ code, name })` works. Enabling a code with no locale record crashes Settings → Translations.
 - **`updateTranslations` merges** into the stored translation, so a text that is left out stays live. Send an empty string to remove one (the API refuses `null`); Medusa then serves the original. Undoing a failed publish must do the same.

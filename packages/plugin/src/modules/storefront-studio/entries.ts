@@ -1,5 +1,9 @@
 import type { InferTypeOf } from "@medusajs/framework/types"
-import type { DraftContent, StoredContent } from "../../definitions"
+import type {
+  DraftContent,
+  LanguageCounts,
+  StoredContent,
+} from "../../definitions"
 import type {
   StorefrontStudioEntry,
   StorefrontStudioEntryVersion,
@@ -21,6 +25,13 @@ export const entryOrders = [
 ] as const
 export type EntryOrder = (typeof entryOrders)[number]
 
+/**
+ * How far an entry's translations are, over the languages that are on for it:
+ * all ready, none of them started, or anything between.
+ */
+export const translationStates = ["ready", "incomplete", "not_started"] as const
+export type TranslationState = (typeof translationStates)[number]
+
 /** A time has to pass every comparison that is there. */
 export type DateFilter = Partial<Record<"$gte" | "$gt" | "$lte" | "$lt", Date>>
 
@@ -33,6 +44,7 @@ export type EntryFilters = {
   status?: EntryStatus[]
   /** Finds the drafts that include one of the channels, or are in all. */
   sales_channel_id?: string[]
+  translations?: TranslationState[]
   created_at?: DateFilter
   /** When the draft was last saved. */
   updated_at?: DateFilter
@@ -69,6 +81,14 @@ export type EntryWith<DraftForm> = {
   placements: PlacementSummary[]
   draft: DraftForm
 }
+
+export type ListedEntry = EntryWith<ListedDraft> & {
+  /** For each language that the store has now, besides the original's. */
+  translation_status: TranslationStatus[]
+}
+
+/** The texts of a draft in a language of the store. */
+export type TranslationStatus = LanguageCounts & { locale: string }
 
 /** A version that was published. */
 export type VersionSummary = {
