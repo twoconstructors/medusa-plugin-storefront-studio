@@ -33,6 +33,7 @@ import { AddBlockDrawer } from "./add-block-drawer"
 import { AskPrompt } from "./ask-prompt"
 import { BlockIcon } from "./block-picture"
 import { DefinitionFields } from "./definition-fields"
+import { TwoVersions } from "./edit-choice"
 import { CONTROL } from "./form-field"
 import { Needs } from "./language-select"
 import { MenuAction } from "./menu-action"
@@ -302,6 +303,10 @@ const Block = ({
   const countOf = (errors: Record<string, ContentError>) =>
     Object.keys(fields).filter((field) => errors[shownPathOf(field)]).length
   const problemCount = countOf(problems)
+  /** Whether a text has to be settled that was edited in Medusa. */
+  const hasVersions = [...(translating?.edits.values() ?? [])].some(
+    ({ place, isSettled }) => !isSettled && place.block?.key === key
+  )
   // An open block has the error at its field.
   const hiddenErrors = isOpen
     ? ""
@@ -402,7 +407,8 @@ const Block = ({
             })}
           </Badge>
         )}
-        {status && !isOpen && <Needs {...status} />}
+        {!isOpen &&
+          (hasVersions ? <TwoVersions /> : status && <Needs {...status} />)}
         {!translating && (
           <BlockMenu
             id={menuId(key)}

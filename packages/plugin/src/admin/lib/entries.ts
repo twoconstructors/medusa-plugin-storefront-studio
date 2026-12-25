@@ -16,6 +16,7 @@ import type {
   SendDraft,
   StoredDraft,
 } from "./draft-store"
+import type { MedusaEdit } from "./medusa-edits"
 import { DetailedError, postWithDetails, sdk } from "./sdk"
 import type { LanguageStatus } from "./translation-status"
 import { isRefusal } from "./use-error-text"
@@ -68,6 +69,7 @@ export const useEntries = (
 /** An entry with its whole draft. */
 export type Entry = Omit<ListedEntry, "draft"> & {
   draft: ListedEntry["draft"] & StoredDraft
+  medusa_edits: MedusaEdit[] | null
 }
 
 /** What an editor starts from. */

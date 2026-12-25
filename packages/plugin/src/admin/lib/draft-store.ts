@@ -13,6 +13,7 @@ import {
   type DraftParts,
   type EditedContent,
 } from "./draft-parts"
+import type { MedusaEdit } from "./medusa-edits"
 import { isSameDraft } from "./same-draft"
 
 /** How long a pause in typing starts a save, in milliseconds. */
@@ -36,6 +37,8 @@ export type StoredDraft = DraftContent & {
 type StoredEntry = {
   status: "draft" | "published" | "changed"
   draft: StoredDraft
+  /** `null` when it is not known what was edited in Medusa. */
+  medusa_edits: MedusaEdit[] | null
 }
 
 /** Why a draft is not saved, or not published. */
@@ -227,10 +230,13 @@ export class DraftStore<Entry extends StoredEntry> {
    * Changes the translation at a path of `translationPath`. It is then made from
    * the original as that is now, so the value that it has already is only marked
    * as still correct. An empty one is removed, unless it takes the place of a text
-   * in Medusa.
+   * in Medusa: of the one that is given, or else of the one that it did before.
    */
-  translate(path: string, value: string): void {
-    const { replaces } = translationOf(this.content, path) ?? {}
+  translate(
+    path: string,
+    value: string,
+    replaces = translationOf(this.content, path)?.replaces
+  ): void {
     const isMissing = value.trim() === "" && !replaces
     this.change({
       [path]: isMissing
@@ -241,6 +247,45 @@ export class DraftStore<Entry extends StoredEntry> {
             ...(replaces !== undefined && { replaces }),
           },
     })
+  }
+
+  /**
+   * Settles a text that was edited in Medusa: what the draft has there, or that it
+   * has nothing, stays as it is and takes the place of `medusa` on a publish.
+   */
+  keepOver(path: string, medusa: string): void {
+    const { value, original } = translationOf(this.content, path) ?? {
+      value: "",
+      original: this.savedOriginal(path),
+    }
+    this.change({ [path]: { value, original, replaces: medusa } })
+  }
+
+  /**
+   * Settles it the other way round: Medusa's text, as a draft stores it, is the
+   * translation of the original as that is now. An empty one is none.
+   */
+  takeOver(path: string, text: string): void {
+    this.change({
+      [path]:
+        text === "" ? null : { value: text, original: this.savedOriginal(path) },
+    })
+  }
+
+  /** Reads again what was edited in Medusa, and nothing else of the entry. */
+  async readEdits(): Promise<void> {
+    const { entry } = this
+    if (!entry) {
+      return
+    }
+    const result = await this.read(entry)
+    // The answer to a save has them too, and is newer.
+    if (this.entry === entry) {
+      const medusa_edits =
+        "entry" in result ? result.entry.medusa_edits : null
+      this.entry = { ...entry, medusa_edits }
+      this.update()
+    }
   }
 
   /** As it is on the screen, or as it is stored while that one is refused. */
@@ -405,6 +450,10 @@ export class DraftStore<Entry extends StoredEntry> {
     }
     if ("errors" in result) {
       this.unpublished = { errors: result.errors, content }
+      if (result.errors.some(({ code }) => code === "changed_in_medusa")) {
+        // It can be newer than the last save, and has to be shown to be settled.
+        await this.readEdits()
+      }
       return true
     }
     const { failure } = result

@@ -19,9 +19,11 @@ import {
   type EditedContent,
 } from "../lib/draft-parts"
 import type { Language } from "../lib/languages"
+import type { Edit } from "../lib/medusa-edits"
 import { plainTextOf } from "../lib/plain-rich-text"
 import { useOriginalText } from "../lib/use-original-text"
 import { FieldControl, rowsIn } from "./definition-fields"
+import { EditChoice, TwoVersions, type SettleEdit } from "./edit-choice"
 import { focusField, FormField } from "./form-field"
 
 /** What the form of a language has to know. */
@@ -32,9 +34,14 @@ export type Translating = {
   content: EditedContent
   /** By path, why the server refused a translation or could not publish it. */
   errors: Record<string, ContentError>
-  /** As `DraftStore` has it. */
+  /** By path, the texts that were edited in Medusa, also those that are settled. */
+  edits: ReadonlyMap<string, Edit>
+  onSettle: SettleEdit
   translate: (path: string, value: string) => void
 }
+
+const isUnsettled = (edit: Edit | undefined): edit is Edit =>
+  edit !== undefined && !edit.isSettled
 
 /** Those fields of a content type or a block that are translated. */
 export const TranslationFields = ({
@@ -55,10 +62,15 @@ export const TranslationFields = ({
   isCounted?: boolean
 }) => {
   const { fieldLabelOf } = useDefinitionTexts(group)
+  const editOf = (name: string) =>
+    translating.edits.get(translationPath(pathOf(name), translating.language.code))
   return (
     definition.fields
-      // An image has no control yet.
-      .filter(({ kind, translatable }) => translatable && kind !== "image")
+      // An image has no control yet, but it can be settled.
+      .filter(
+        ({ name, kind, translatable }) =>
+          translatable && (kind !== "image" || isUnsettled(editOf(name)))
+      )
       .map((field) => (
         <TranslationField
           key={field.name}
@@ -77,14 +89,22 @@ export const TranslationFields = ({
 /**
  * A translation, with its original above it, and how it is: translated, missing
  * or out of date. A link has no such mark. It is the same as in the original until
- * someone changes it.
+ * someone changes it. A text that was edited in Medusa has to be settled first.
  */
 export const TranslationField = ({
   label,
   kind,
   rows = 2,
   originalPath,
-  translating: { language, originalName, content, errors, translate },
+  translating: {
+    language,
+    originalName,
+    content,
+    errors,
+    edits,
+    onSettle,
+    translate,
+  },
   hint,
   isCounted = true,
 }: {
@@ -109,10 +129,35 @@ export const TranslationField = ({
 
   /** Stays so when it is emptied, because it may be typed anew. */
   const [isChanging, setChanging] = useState(translation !== undefined)
-  // One that was changed only in Medusa has an error, which its field shows.
+  /** An edit can be found out by any save, and must not take the field away then. */
+  const [isTyping, setTyping] = useState(false)
+  const edit = edits.get(path)
+  const originalOf = (translation?: TranslatedText) => (
+    <OriginalText
+      kind={kind}
+      original={String(original ?? "")}
+      translation={translation}
+      originalText={originalText}
+    />
+  )
+  if (isUnsettled(edit) && !isTyping) {
+    return (
+      <EditChoice
+        label={label}
+        kind={kind}
+        edit={edit}
+        original={originalOf()}
+        originalLink={String(original ?? "")}
+        originalName={originalName}
+        onSettle={onSettle}
+      />
+    )
+  }
+  // One with an error has a field that shows it.
   if (isLink && !translation && !isChanging && !errors[path]) {
     return (
       <SameLink
+        path={path}
         label={label}
         text={
           original
@@ -135,15 +180,10 @@ export const TranslationField = ({
       path={path}
       error={errors[path]}
       hint={isLink ? originalText("linkHint") : hint}
-      mark={state && <Mark state={state} />}
-      original={
-        <OriginalText
-          kind={kind}
-          original={String(original ?? "")}
-          translation={state === "outdated" ? translation : undefined}
-          originalText={originalText}
-        />
+      mark={
+        isUnsettled(edit) ? <TwoVersions /> : state && <Mark state={state} />
       }
+      original={originalOf(state === "outdated" ? translation : undefined)}
       action={
         state === "outdated" && (
           <Button
@@ -167,17 +207,28 @@ export const TranslationField = ({
       }
     >
       {(control) => (
-        <FieldControl
-          {...control}
-          kind={kind}
-          label={label}
-          rows={rows}
-          value={translation?.value}
-          onChange={(value) => {
-            setChanging(true)
-            translate(path, String(value))
+        <div
+          onFocus={() => setTyping(true)}
+          onBlur={({ currentTarget, relatedTarget }) => {
+            // The form of a link in a rich text is elsewhere in the document.
+            const isStillIn =
+              currentTarget.contains(relatedTarget) ||
+              relatedTarget?.closest(".sfs-link-form") != null
+            setTyping(isStillIn)
           }}
-        />
+        >
+          <FieldControl
+            {...control}
+            kind={kind}
+            label={label}
+            rows={rows}
+            value={translation?.value}
+            onChange={(value) => {
+              setChanging(true)
+              translate(path, String(value))
+            }}
+          />
+        </div>
       )}
     </FormField>
   )
@@ -196,7 +247,7 @@ const Mark = ({ state }: { state: "ready" | "missing" | "outdated" }) => {
 }
 
 /** The original, and for a translation that is out of date the old wording. */
-const OriginalText = ({
+export const OriginalText = ({
   kind,
   original,
   translation,
@@ -225,17 +276,19 @@ const OriginalText = ({
 }
 
 const SameLink = ({
+  path,
   label,
   text,
   onChange,
 }: {
+  path: string
   label: string
   text: string
   onChange: () => void
 }) => {
   const { t } = useTranslation()
   return (
-    <div className="flex items-center gap-x-2">
+    <div className="flex items-center gap-x-2" data-path={path}>
       <div className="sfs-same-link">
         <Text size="small" leading="compact" weight="plus">
           {label}

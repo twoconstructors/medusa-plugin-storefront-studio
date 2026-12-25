@@ -16,11 +16,18 @@ export type ControlProps = {
 export const CONTROL =
   "input, textarea, [role=switch], [role=textbox], [role=radio][aria-checked=true]"
 
-/** Moves the focus to a field in the editor, by its `data-path`. */
-export function focusField(path: string): void {
+/**
+ * Moves the focus to a field in the editor, by its `data-path`, or to its first
+ * button when it has only those. Tells whether there is one.
+ */
+export function focusField(path: string): boolean {
   const field = document.querySelector(`.sfs-editor [data-path="${path}"]`)
-  field?.querySelector<HTMLElement>(CONTROL)?.focus()
+  const control =
+    field?.querySelector<HTMLElement>(CONTROL) ??
+    field?.querySelector<HTMLElement>("button")
+  control?.focus()
   field?.scrollIntoView({ block: "nearest" })
+  return control != null
 }
 
 /** A control with its label, and below it a hint, or why its value is refused. */

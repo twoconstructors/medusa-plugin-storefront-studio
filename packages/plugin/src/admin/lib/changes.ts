@@ -28,9 +28,12 @@ export type Change =
       locale?: string
       text: string
     }
-  /** A translation that is the same, but was marked as still correct. */
+  /**
+   * A translation that is the same, but was marked as still correct, or was kept
+   * over a text that was edited in Medusa.
+   */
   | {
-      kind: "confirmed"
+      kind: "confirmed" | "kept"
       /** Missing for the title. */
       definition?: DefinitionDescription
       field?: FieldDescription
@@ -126,6 +129,9 @@ function translationChanges(
         const before = translationOf(stored, path)
         const text = now?.value ?? ""
         if (text === (before?.value ?? "")) {
+          if (now?.replaces !== undefined && now.replaces !== before?.replaces) {
+            return [{ kind: "kept", definition, field, block, locale }]
+          }
           return now && now.original !== before?.original
             ? [{ kind: "confirmed", definition, field, block, locale }]
             : []

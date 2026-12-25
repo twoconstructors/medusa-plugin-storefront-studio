@@ -138,7 +138,7 @@ Decided on 22 December 2026: page translations are edited in the plugin’s own 
 - **Out of date** means the original changed after it was translated. The draft keeps the original text that each translation was made from, so the editor can show the old wording. “Still correct” clears the mark without changing the translation.
 - **Drafts:** translations edited in the plugin stay in the page’s draft until it is published.
 - **Medusa’s screen:** published page and block texts also appear there, and edits made there go live at once. Medusa’s code suggests that turning them off there would also stop them from being served, so the plugin does not hide them.
-- **Conflicts:** if a text was changed in Medusa’s screen, the page editor shows the difference and asks which version to keep. Publishing never overwrites such a change silently. Fields switched off in Medusa’s translation settings are left out of this check.
+- **Conflicts:** if a text was changed in Medusa’s screen, the page editor shows both versions, without a date or an author, and asks which one to keep. That includes texts in a language that the store has removed, which stop a publish too. Publishing never overwrites such a change silently. Fields switched off in Medusa’s translation settings are left out of this check.
 - **Rich text** appears in Medusa’s screen as raw JSON, so it should be translated in the plugin’s editor. If a translation is broken there, the Store API returns the original text instead.
 
 ### Why one table per block type

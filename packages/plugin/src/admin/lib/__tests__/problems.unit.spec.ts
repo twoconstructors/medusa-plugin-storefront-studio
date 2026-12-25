@@ -6,6 +6,7 @@ import {
   translationPath,
   type EditedContent,
 } from "../draft-parts"
+import { editsOf, type MedusaEdit } from "../medusa-edits"
 import { errorsByPath, problemsOf } from "../problems"
 
 const define = (
@@ -61,13 +62,20 @@ const at = (
 const LOCALES = ["de-DE"]
 
 /** The problems of a refused publish, after `change`. */
-const left = (errors: ContentError[], change: Partial<EditedContent> = {}) =>
-  problemsOf(
-    { content: { ...CONTENT, ...change }, unpublished: { errors, content: CONTENT } },
+const left = (
+  errors: ContentError[],
+  change: Partial<EditedContent> = {},
+  medusaEdits?: MedusaEdit[]
+) => {
+  const content = { ...CONTENT, ...change }
+  return problemsOf(
+    { content, unpublished: { errors, content: CONTENT } },
     PAGE,
     [HERO],
-    LOCALES
+    LOCALES,
+    medusaEdits && editsOf(medusaEdits, content, PAGE, [HERO], LOCALES)
   )
+}
 const paths = (...args: Parameters<typeof left>) =>
   left(...args).map(({ place }) => place?.path)
 
@@ -96,9 +104,53 @@ describe("problemsOf", () => {
         { content: CONTENT, unpublished: undefined },
         PAGE,
         [HERO],
-        LOCALES
+        LOCALES,
+        []
       )
     ).toEqual([])
+  })
+
+  it("keeps a text that was edited in Medusa until that is settled", () => {
+    const path = "translations.de-DE.title"
+    const errors = [at(path, "changed_in_medusa")]
+    const edit = { path, locale: "de-DE", published: "Alt", medusa: "Neu" }
+    const german = (value: string, replaces?: string) => ({
+      translations: {
+        "de-DE": {
+          is_enabled: true,
+          slug: "",
+          title: { value, original: "", ...(replaces && { replaces }) },
+          fields: {},
+        },
+      },
+    })
+    expect(paths(errors, {}, [edit])).toEqual([path])
+    expect(paths(errors, german("Ganz neu"), [edit])).toEqual([path])
+    expect(paths(errors, german("Neu"), [edit])).toEqual([])
+    expect(paths(errors, german("Alt", "Neu"), [edit])).toEqual([])
+    // It was changed back in Medusa.
+    expect(paths(errors, {}, [])).toEqual([])
+    // Not known: any other text counts, as for every other problem.
+    expect(paths(errors, german("Ganz neu"))).toEqual([])
+  })
+
+  it("has a place for every text that was edited in Medusa", () => {
+    const edits = [
+      ["blocks.b.translations.de-DE.image", "de-DE"],
+      ["translations.fr-FR.title", "fr-FR"],
+    ].map(([path, locale]) => ({ path, locale, published: "", medusa: "X" }))
+    const errors = [
+      ...edits.map(({ path }) => at(path, "changed_in_medusa")),
+      at("translations.fr-FR.slug", "slug_in_use"),
+    ]
+    const problems = left(errors, {}, edits)
+    expect(problems.map(({ place }) => place?.path)).toEqual([
+      translationPath(blockFieldPath(second.key, "image"), "de-DE"),
+      "translations.fr-FR.title",
+      undefined,
+    ])
+    expect(problems[0].place?.block).toBe(second)
+    expect(left(errors, { blocks: [first] }, edits)).toHaveLength(2)
   })
 
   it("says what is known of a place that is not in the form", () => {

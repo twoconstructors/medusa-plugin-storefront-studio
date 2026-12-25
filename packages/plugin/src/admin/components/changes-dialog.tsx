@@ -278,12 +278,13 @@ function useNamedChanges(
             note: text("emptied"),
           }
         case "confirmed":
+        case "kept":
           return {
             label: inLanguage(
               nameOf({ name: "title", ...change }).full,
               change.locale
             ),
-            note: text("confirmed"),
+            note: text(change.kind),
           }
         case "switch":
           return {

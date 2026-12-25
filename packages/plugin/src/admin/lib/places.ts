@@ -28,12 +28,22 @@ export type Place = {
   locale?: string
 }
 
-/** From top to bottom, as in the form of a page that was never published. */
+/**
+ * From top to bottom, as in the form of a page that was never published. That has
+ * no images, so they are there only when they are asked for.
+ */
 export function placesOf(
   { blocks }: Pick<EditedContent, "blocks">,
   definition: DefinitionDescription,
-  blockTypes: DefinitionDescription[]
+  blockTypes: DefinitionDescription[],
+  { withImages = false }: { withImages?: boolean } = {}
 ): Place[] {
+  const fieldsOf = (definition: DefinitionDescription | undefined) =>
+    definition
+      ? definition.fields
+          .filter(({ kind }) => withImages || kind !== "image")
+          .map((field) => ({ field, definition }))
+      : []
   return [
     { path: "title" },
     { path: "slug" },
@@ -53,14 +63,6 @@ export function placesOf(
     })),
   ]
 }
-
-/** The fields that the editor shows, which are not the images. */
-const fieldsOf = (definition: DefinitionDescription | undefined) =>
-  definition
-    ? definition.fields
-        .filter(({ kind }) => kind !== "image")
-        .map((field) => ({ field, definition }))
-    : []
 
 /** What the form has in a language, of the places that it has in the original. */
 export const translatedPlaces = (places: Place[], locale: string): Place[] =>

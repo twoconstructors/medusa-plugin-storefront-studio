@@ -10,9 +10,15 @@ import {
   type SaveFailure,
   type StoredDraft,
 } from "../draft-store"
+import type { MedusaEdit } from "../medusa-edits"
 
 type Status = "draft" | "published" | "changed"
-type Entry = { id: string; status: Status; draft: StoredDraft }
+type Entry = {
+  id: string
+  status: Status
+  draft: StoredDraft
+  medusa_edits: MedusaEdit[] | null
+}
 type Answer =
   | { entry: Entry; warnings?: ContentError[] }
   | { errors: ContentError[] }
@@ -59,6 +65,7 @@ function open(draft?: Partial<DraftContent>) {
       id: "e1",
       status: "draft",
       draft: { ...EMPTY, ...draft, revision: 1, saved_by: null },
+      medusa_edits: [],
     },
     empty: EMPTY,
     send: (content, entry) =>
@@ -90,6 +97,7 @@ function open(draft?: Partial<DraftContent>) {
           id: "e1",
           status: entry && entry.status !== "draft" ? "changed" : "draft",
           draft: { ...content, ...change, revision, saved_by: null },
+          medusa_edits: [],
         },
         warnings,
       })
@@ -113,7 +121,8 @@ function open(draft?: Partial<DraftContent>) {
       revision: number,
       content: Partial<DraftContent>,
       savedBy?: string,
-      status: Status = "draft"
+      status: Status = "draft",
+      medusa_edits: MedusaEdit[] = []
     ) => {
       const saved_by = savedBy === undefined ? null : { name: savedBy }
       reads.at(-1)!({
@@ -121,6 +130,7 @@ function open(draft?: Partial<DraftContent>) {
           id: "e1",
           status,
           draft: { ...EMPTY, ...content, revision, saved_by },
+          medusa_edits,
         },
       })
       await settle()
@@ -557,6 +567,7 @@ describe("DraftStore after a conflict", () => {
         revision: 5,
         saved_by: null,
       },
+      medusa_edits: [],
     })
     expect(store.getState()).toMatchObject({
       content: { title: "Theirs", slug: "" },
@@ -1182,6 +1193,75 @@ describe("DraftStore with translations", () => {
     })
     await accept(0)
     expect(store.getState().progress).toBe("saved")
+  })
+
+  it("settles a text that was edited in Medusa, one way or the other", () => {
+    const { store } = open({
+      title: "New",
+      translations: german({ title: text("Alt", "Old") }),
+    })
+    const title = () => store.getState().content.translations[DE]?.title
+    // What was kept can still be out of date.
+    store.keepOver(TITLE, "In Medusa")
+    expect(title()).toEqual(text("Alt", "Old", "In Medusa"))
+    store.takeOver(TITLE, "In Medusa")
+    expect(title()).toEqual(text("In Medusa", "New"))
+    store.translate(TITLE, "In Medusa!", "In Medusa")
+    expect(title()).toEqual(text("In Medusa!", "New", "In Medusa"))
+
+    // Medusa has none any more, or the draft has none.
+    store.takeOver(TITLE, "")
+    expect(title()).toBeUndefined()
+    store.keepOver(TITLE, "In Medusa")
+    expect(title()).toEqual(text("", "New", "In Medusa"))
+  })
+
+  it("reads what was edited in Medusa when that stops a publish", async () => {
+    const { store, publishes, answerPublish, find, failToFind, readCount } = open({
+      title: "A",
+      translations: german({ title: text("X", "A") }),
+    })
+    const edit = { path: TITLE, locale: DE, published: "X", medusa: "Y" }
+    const refused = { ...refusedAt(TITLE), code: "changed_in_medusa" as const }
+    void store.publish()
+    await answerPublish(0, { errors: [refused] })
+    expect(store.getState().progress).toBe("publishing")
+    // Only that is taken from it, so a newer draft is still a conflict.
+    await find(2, { title: "Theirs" }, "Ben", "changed", [edit])
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      entry: { medusa_edits: [edit], draft: { revision: 1, title: "A" } },
+      content: { title: "A" },
+    })
+
+    void store.publish()
+    await answerPublish(1, { errors: [refused] })
+    await failToFind(OFFLINE)
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      failure: undefined,
+      entry: { medusa_edits: null },
+    })
+
+    void store.publish()
+    await answerPublish(2, { errors: [refusedAt("slug")] })
+    expect(publishes).toHaveLength(3)
+    expect(readCount()).toBe(2)
+  })
+
+  it("does not read over the answer to a save", async () => {
+    const { store, pause, accept, find } = open({ title: "A" })
+    const reading = store.readEdits()
+    store.change({ title: "B" })
+    await pause()
+    await accept(0)
+    const edit = { path: TITLE, locale: DE, published: "X", medusa: "Y" }
+    await find(1, { title: "A" }, undefined, "draft", [edit])
+    await reading
+    expect(store.getState().entry).toMatchObject({
+      draft: { revision: 2 },
+      medusa_edits: [],
+    })
   })
 
   it("adds no language when nothing was typed in it", async () => {

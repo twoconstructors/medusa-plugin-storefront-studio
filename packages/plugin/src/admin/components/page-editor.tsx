@@ -15,6 +15,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react"
+import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { useHref, useLocation, useNavigate } from "react-router-dom"
 import type { ContentError } from "../../definitions"
@@ -40,6 +41,7 @@ import {
 } from "../lib/entries"
 import { isHomepage } from "../lib/homepages"
 import { useLanguages } from "../lib/languages"
+import { editsOf } from "../lib/medusa-edits"
 import { nextMissing, type Place } from "../lib/places"
 import { errorsByPath, problemsOf } from "../lib/problems"
 import { PAGES_PATH } from "../lib/sections"
@@ -55,8 +57,10 @@ import { BlockList } from "./block-list"
 import { ChangesDialog } from "./changes-dialog"
 import { ChannelsField } from "./channels-field"
 import { DefinitionFields } from "./definition-fields"
+import type { SettleEdit } from "./edit-choice"
 import { EditorHeader, EditorState, PUBLISH_BUTTON_ID } from "./editor-header"
 import { EditorViews } from "./editor-views"
+import { EditsNotice, OtherEdits, UnknownEdits } from "./edits-notice"
 import { focusField, FormField } from "./form-field"
 import { LanguageSelect, LoadLanguages } from "./language-select"
 import { LanguageSwitches } from "./language-switches"
@@ -200,9 +204,11 @@ const Editor = ({
     // Medusa's settings can remove it at any time.
     ({ code }) => code === chosenLocale
   )
+  /** Also of the original's, in which Medusa can have texts too. */
   const languageName = (code: string) =>
-    languages?.languages.find((language) => language.code === code)?.name ??
-    code
+    [...(languages?.languages ?? []), languages?.original].find(
+      (language) => language?.code === code
+    )?.name ?? code
   const statuses = countTexts(content, codes, {
     type: definition,
     blockTypes,
@@ -212,7 +218,27 @@ const Editor = ({
   }))
   const status = statuses.find(({ locale }) => locale === language?.code)
 
-  const problems = problemsOf(state, definition, blockTypes, codes)
+  /** `null` when Medusa's texts could not be read. */
+  const medusaEdits = entry?.medusa_edits
+  const edits = editsOf(
+    medusaEdits ?? [],
+    content,
+    definition,
+    blockTypes,
+    codes
+  )
+  const unsettled = edits.filter(({ isSettled }) => !isSettled)
+  const shownEdits = language
+    ? unsettled.filter(({ locale }) => locale === language.code)
+    : unsettled
+
+  const problems = problemsOf(
+    state,
+    definition,
+    blockTypes,
+    codes,
+    medusaEdits ? edits : undefined
+  )
   const problemByPath = errorsByPath(problems)
   /**
    * Of the addresses, told while editing. What is stored is older than what is
@@ -308,6 +334,12 @@ const Editor = ({
     }
   }, [target])
   const goTo = ({ path, field, block, locale }: Place) => {
+    if (locale !== undefined && !codes.includes(locale)) {
+      // It is above the form of the original, whichever tab is open.
+      setLocale(undefined)
+      setTarget({ path })
+      return
+    }
     const isInContent =
       block !== undefined ||
       originalPath(path) === "title" ||
@@ -336,6 +368,29 @@ const Editor = ({
       goTo(place)
     }
   }
+  const goToEdit = () => {
+    const last = shownEdits.findIndex(
+      ({ place }) => place.path === lastPath.current
+    )
+    goTo((shownEdits[last + 1] ?? shownEdits[0]).place)
+  }
+  const settle: SettleEdit = ({ place: { path }, medusa, usable }, choice) => {
+    // The field has to be there to get the focus.
+    flushSync(() => {
+      if (choice === "draft") {
+        store.keepOver(path, medusa)
+      } else if (usable !== undefined) {
+        store.takeOver(path, usable)
+      }
+    })
+    if (!focusField(path)) {
+      // It has none: on to what is left to settle, or to what comes after that.
+      const next =
+        document.querySelector<HTMLElement>(".sfs-edit button") ??
+        document.getElementById(PUBLISH_BUTTON_ID)
+      next?.focus()
+    }
+  }
 
   const followsTitle = useRef(hasSuggestedSlug(content))
   const loadNewer = (newer: LoadedEntry) => {
@@ -350,12 +405,20 @@ const Editor = ({
       ...(followsTitle.current &&
         !isPublished && { slug: suggestSlug(title) }),
     })
+  const editByPath = new Map(edits.map((edit) => [edit.place.path, edit]))
   const translating: Translating | undefined = language && {
     language,
     originalName: languages?.original?.name,
     content,
     errors,
-    translate: store.translate.bind(store),
+    edits: editByPath,
+    onSettle: settle,
+    translate: (path, value) => {
+      const edit = editByPath.get(path)
+      // Whoever goes on typing in a text that is settled has seen Medusa's, so
+      // the choice does not come back with each letter.
+      store.translate(path, value, edit?.isSettled ? edit.medusa : undefined)
+    },
   }
   /** Of the title for search engines, as the form shows it. */
   const searchTitle = translating
@@ -464,6 +527,40 @@ const Editor = ({
                 languageName={languageName}
                 inert={isPublishing}
                 onGoTo={goTo}
+              />
+            )}
+            {medusaEdits === null && (
+              <UnknownEdits
+                inert={isPublishing}
+                onRetry={() => store.readEdits()}
+              />
+            )}
+            {/* Until the languages are known, it is not known where they are. */}
+            {!languagesQuery.isPending && shownEdits.length > 0 && (
+              <EditsNotice
+                edits={shownEdits}
+                languages={
+                  language
+                    ? []
+                    : [
+                        ...new Set(
+                          shownEdits.map(({ locale }) => languageName(locale))
+                        ),
+                      ]
+                }
+                inert={isPublishing}
+                onNext={goToEdit}
+              />
+            )}
+            {!languagesQuery.isPending && !language && (
+              <OtherEdits
+                edits={unsettled.filter(({ locale }) => !codes.includes(locale))}
+                content={content}
+                blockTypes={blockTypes}
+                languageName={languageName}
+                originalName={languages?.original?.name}
+                inert={isPublishing}
+                onSettle={settle}
               />
             )}
             {language && status && (

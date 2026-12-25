@@ -143,6 +143,22 @@ describe("changesOf, in other languages", () => {
     ])
   })
 
+  it("lists a text that was kept over the one in Medusa", () => {
+    const withTitle = (title: object) => ({
+      ...CONTENT,
+      blocks: [],
+      translations: { de: inLanguage({ title }) },
+    })
+    const stored = withTitle(text("Wir", "Us"))
+    const content = withTitle({ ...text("Wir", "Us"), replaces: "Uns" })
+    expect(changesOf({ content, stored }, PAGE, [HERO])).toMatchObject([
+      { kind: "kept", locale: "de" },
+    ])
+    expect(
+      changesOf({ content, stored: { ...CONTENT, blocks: [] } }, PAGE, [HERO])
+    ).toMatchObject([{ kind: "title", locale: "de", text: "Wir" }])
+  })
+
   it("lists addresses and switches, but no language that has nothing", () => {
     const stored = {
       ...CONTENT,

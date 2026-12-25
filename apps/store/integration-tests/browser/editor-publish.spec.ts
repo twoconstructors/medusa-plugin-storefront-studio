@@ -337,8 +337,9 @@ test.describe("with a second language", () => {
     ])
     await tab(page, "Settings").click()
     await problems(page).getByRole("button", { name: /^Title/ }).click()
-    await expect(field(page, "Title")).toBeFocused()
-    await expect(field(page, "Title")).toHaveValue("Über")
+    // Its field is there again when one of the two texts is chosen.
+    await expect(button(page, "Keep the draft: Title")).toBeFocused()
+    await expect(field(page, "Title")).toHaveCount(0)
     await expect(editor(page)).toContainText("English: About us")
     await expect(
       editor(page).getByRole("combobox", { name: "Language" })
@@ -394,12 +395,10 @@ test.describe("with a second language", () => {
     await expect(
       editor(page).getByRole("combobox", { name: "Language" })
     ).toHaveText("German")
-    const link = field(page, "Button link")
-    await expect(link).toBeFocused()
-    await expect(link).toHaveValue("")
-    await expect(link).toHaveAccessibleDescription(
-      /This text was changed in Medusa/
-    )
+    await expect(button(page, "Keep the draft: Button link")).toBeFocused()
+    const versions = editor(page).getByRole("group", { name: "Button link" })
+    await expect(versions).toContainText("In this draft/shop, same as in English")
+    await expect(versions).toContainText("Live now/laden")
 
     // Once it is solved there, the link is the original's again.
     const { translations } = await get(

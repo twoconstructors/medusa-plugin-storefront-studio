@@ -3,16 +3,18 @@ import {
   addressAt,
   isSame,
   originalPath,
+  ownPath,
   partOf,
   type EditedContent,
 } from "./draft-parts"
 import type { DraftState } from "./draft-store"
+import type { Edit } from "./medusa-edits"
 import { placesOf, translatedPlaces, type Place } from "./places"
 
 /** Why the draft could not be published. */
 export type Problem = {
   error: ContentError
-  /** Missing for what the editor does not show, such as an image. */
+  /** Missing for what the editor does not show, such as the address in a removed language. */
   place?: Place
   /** What is known of a place that is not shown. */
   hidden?: Hidden
@@ -27,20 +29,32 @@ type Hidden = Partial<Place> & {
  * The problems of the last publish that are still there: first those in the form,
  * from top to bottom, then in the same way those in each of the languages, and
  * then the others. One in the form is gone when its value is another than the one
- * that was refused.
+ * that was refused, and that of a text that was edited in Medusa when it is
+ * settled.
  */
 export function problemsOf(
   { content, unpublished }: Pick<DraftState<never>, "content" | "unpublished">,
   definition: DefinitionDescription,
   blockTypes: DefinitionDescription[],
   /** The codes of those that the editor can translate into. */
-  locales: string[]
+  locales: string[],
+  /** Missing when it is not known what was edited in Medusa. */
+  edits: Edit[] | undefined
 ): Problem[] {
   if (!unpublished) {
     return []
   }
   const left = new Set(withoutRepeats(unpublished.errors))
   const problems: Problem[] = []
+  const isSolved = (place: Place, error: ContentError): boolean => {
+    const isOther = isChanged(place, error, content, unpublished.content)
+    if (error.code !== "changed_in_medusa" || !edits) {
+      return isOther
+    }
+    const edit = edits.find((edit) => edit.place.path === place.path)
+    // The server's word counts for the draft that it refused.
+    return !edit || (isOther && edit.isSettled)
+  }
   // As it was then: a block that is gone since has no problems any more.
   const places = placesOf(unpublished.content, definition, blockTypes)
   for (const place of [
@@ -54,7 +68,21 @@ export function problemsOf(
     for (const error of left) {
       if (error.path === path) {
         left.delete(error)
-        if (!isChanged(place, error, content, unpublished.content)) {
+        if (!isSolved(place, error)) {
+          problems.push({ error, place })
+        }
+      }
+    }
+  }
+  if (edits) {
+    // An image, or in a language that cannot be chosen: only to settle it, the
+    // editor has a place for these too.
+    for (const error of left) {
+      const path = ownPath(error.path, unpublished.content.blocks)
+      const place = edits.find((edit) => edit.place.path === path)?.place
+      if (error.code === "changed_in_medusa") {
+        left.delete(error)
+        if (place && !isSolved(place, error)) {
           problems.push({ error, place })
         }
       }
