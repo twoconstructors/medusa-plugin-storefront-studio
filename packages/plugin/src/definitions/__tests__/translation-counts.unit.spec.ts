@@ -185,13 +185,30 @@ describe("counting", () => {
         { type: "gone", locales: null, fields: { heading: "Hello" } },
       ],
     }
-    expect(countTexts(content, "de-DE", definitions)).toEqual({
-      total: 3,
-      missing: 3,
-      outdated: 0,
-    })
+    expect(countTexts(content, ["de-DE"], definitions)).toEqual([
+      { locale: "de-DE", total: 3, missing: 3, outdated: 0 },
+    ])
     expect(
-      countTexts(content, null, { ...definitions, type: undefined }).total
-    ).toBe(2)
+      countTexts(content, [null], { ...definitions, type: undefined })
+    ).toMatchObject([{ total: 2 }])
+  })
+
+  it("gives at most 200 languages counts of their own, the page's first", () => {
+    const content = contentOf({
+      title: "About us",
+      translations: { "zz-ZZ": { is_enabled: false } },
+      blocks: Array.from({ length: 5000 }, (_, index) => ({
+        type: "hero",
+        fields: { heading: "Hello" },
+        locales: [`aa-${index}`],
+      })),
+    })
+
+    const counts = countByLanguage(content, definitions)
+
+    expect(counts).toHaveLength(201)
+    expect(counts.at(-2)).toMatchObject({ locale: "zz-ZZ", is_enabled: false })
+    expect(counts.at(-1)).toMatchObject({ locale: null, total: 1, missing: 1 })
+    expect(counts[0]).toMatchObject({ locale: "aa-0", total: 2, missing: 2 })
   })
 })

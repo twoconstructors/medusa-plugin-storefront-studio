@@ -350,6 +350,50 @@ medusaIntegrationTestRunner({
 
         expect(await rowsOf()).toMatchObject([{ entry_id: other.id }])
       })
+
+      it("is gone with a page that is deleted during a save", async () => {
+        const { id } = await create({ title: "About us" })
+        const waitFor = async (count: number) => {
+          let waiting = 0
+          for (let tries = 0; waiting < count && tries < 100; tries++) {
+            await new Promise((resolve) => setTimeout(resolve, 50))
+            const { rows } = await dbConnection.raw(
+              `select count(*)::int as count from pg_stat_activity
+               where datname = current_database() and wait_event_type = 'Lock'`
+            )
+            waiting = rows[0].count
+          }
+          expect(waiting).toBe(count)
+        }
+        // The save has to wait for this row, which its own would repeat. It has
+        // locked the draft by then.
+        const holder = await dbConnection.transaction()
+        await holder.raw(
+          `insert into storefront_studio_entry_translation
+             (id, entry_id, locale, total, missing, outdated, is_enabled)
+           values ('sftrans_held', ?, 'de-DE', 1, 1, 0, true)`,
+          [id]
+        )
+        let save: Promise<unknown> | undefined
+        let removal: Promise<{ status: number }> | undefined
+        try {
+          save = post(`/${id}`, {
+            revision: 1,
+            title: "About us",
+            translations: german("Über uns"),
+          })
+          await waitFor(1)
+          removal = api.delete(`${URL}/${id}`, admin)
+          await waitFor(2)
+        } finally {
+          await holder.rollback()
+          await Promise.allSettled([save, removal])
+        }
+
+        await save
+        expect((await removal)?.status).toBe(200)
+        expect(await rowsOf()).toEqual([])
+      })
     })
 
     describe("the filter", () => {
@@ -487,6 +531,12 @@ medusaIntegrationTestRunner({
         const { rows: before } = await dbConnection.raw(
           "select id from storefront_studio_entry_translation"
         )
+        // Until then nobody knows how far they are, so no value finds them.
+        expect(await statusOf(id)).toEqual([])
+        expect(await found(["ready", "incomplete", "not_started"])).toEqual([
+          1,
+          ["Kept"],
+        ])
 
         await countTranslations({ container: getContainer() })
         expect(await rowsOf()).toEqual(expected)
@@ -499,6 +549,28 @@ medusaIntegrationTestRunner({
           [kept.id]
         )
         expect(after).toEqual(before)
+      })
+
+      it("gives a draft with very many languages at most 201 rows", async () => {
+        const { id } = await create({ title: "About us" })
+        await dbConnection.raw(
+          `update storefront_studio_entry_version
+           set content = jsonb_set(content, '{blocks}', (
+             select jsonb_agg(jsonb_build_object(
+               'id', 'block_' || n, 'type', 'hero', 'fields', '{}'::jsonb,
+               'locales', jsonb_build_array('aa-X' || n)
+             )) from generate_series(1, 1000) n
+           )) where entry_id = ?`,
+          [id]
+        )
+        await dbConnection.raw(
+          "delete from storefront_studio_entry_translation"
+        )
+
+        await countTranslations({ container: getContainer() })
+
+        expect(await rowsOf(id)).toHaveLength(201)
+        expect(await service().addTranslationCounts()).toBe(0)
       })
 
       it("goes on until every draft is counted", async () => {

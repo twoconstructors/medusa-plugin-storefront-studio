@@ -394,8 +394,8 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   /**
-   * Deletes the entry and its rows in every table, under the locks of the entry
-   * and its live addresses. Returns its type and those, if there was one.
+   * Deletes the entry and its rows in every table, under the locks of the entry,
+   * its draft and its live addresses. Returns its type and those, if there was one.
    */
   @InjectTransactionManager()
   protected async deleteEntryRows_(
@@ -420,6 +420,10 @@ export default class StorefrontStudioService extends MedusaService({
       // of it is live.
       gone_ids: [...new Set([id, ...translatedRowIds(id, live)])],
     })
+    // A save holds only this lock, and one that is not done yet would leave its
+    // new rows behind. Not before `removeTexts`, which needs a connection while
+    // saves that wait for the lock hold theirs.
+    await this.lockDraft_(id, sharedContext)
     await lockAddresses(type, [addresses], sharedContext)
     for (const service of this.owned_) {
       await service.delete({ entry_id: id }, sharedContext)
@@ -2042,10 +2046,16 @@ const comparisons: Record<keyof DateFilter, string> = {
  * In SQL, the `TranslationState` of `v`'s entry over these languages, with a
  * place for each of them. The row without a language counts when at least one of
  * them has none of its own. With no language on, nothing is left to translate.
+ * `null` for a draft without counts, of which nobody knows.
  */
 function translationState(locales: string[]): string {
   return `(
     select case
+      when not exists (
+        select 1 from storefront_studio_entry_translation counted
+        where counted.entry_id = v.entry_id and counted.locale is null
+          and counted.deleted_at is null
+      ) then null
       when coalesce(bool_and(t.missing = 0 and t.outdated = 0), true) then 'ready'
       when bool_and(t.total > 0 and t.missing = t.total) then 'not_started'
       else 'incomplete'
