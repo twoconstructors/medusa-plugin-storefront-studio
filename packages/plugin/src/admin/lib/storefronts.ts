@@ -104,8 +104,18 @@ export function livePageOf(
   }
 }
 
-/** Its preview page, for as long as the token is valid. */
+/**
+ * Its preview page, for as long as the token is valid. Without a language, it
+ * shows the original.
+ */
 export const previewAddress = (
   { url, preview_path }: Storefront,
-  parameters: { type: string; id: string; token: string }
-): string => `${url}${preview_path}?${new URLSearchParams(parameters)}`
+  {
+    locale,
+    ...parameters
+  }: { type: string; id: string; token: string; locale?: string | undefined }
+): string =>
+  `${url}${preview_path}?${new URLSearchParams({
+    ...parameters,
+    ...(locale !== undefined && { locale }),
+  })}`

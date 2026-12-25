@@ -1,5 +1,18 @@
-import type { ContentError, DraftContent, FieldValue } from "../../definitions"
+import type { ContentError, DraftContent } from "../../definitions"
 import { withKey, type EditedBlock } from "./blocks"
+import {
+  differingPaths,
+  differingValues,
+  isSame,
+  originalPath,
+  ownPath,
+  partOf,
+  partsOf,
+  translationOf,
+  withParts,
+  type DraftParts,
+  type EditedContent,
+} from "./draft-parts"
 import { isSameDraft } from "./same-draft"
 
 /** How long a pause in typing starts a save, in milliseconds. */
@@ -64,18 +77,6 @@ export type PublishDraft<Entry> = (
 export type ReadEntry<Entry> = (
   entry: Entry
 ) => Promise<{ entry: Entry } | { failure: SaveFailure }>
-
-/** A draft on the screen, where a block has a key also before it has an id. */
-export type EditedContent = Omit<DraftContent, "blocks"> & {
-  blocks: EditedBlock[]
-}
-
-/**
- * What can be changed, by the path that the server's errors have: `title`,
- * `slug`, `sales_channel_ids` and `fields.<name>`. A block's field has the one
- * that `blockFieldPath` gives, with the block's key and not its id.
- */
-export type DraftParts = Record<string, FieldValue | string[] | null>
 
 export type DraftState<Entry> = {
   /** As the server last answered. Missing until it is stored. */
@@ -220,6 +221,33 @@ export class DraftStore<Entry extends StoredEntry> {
   /** Changes what the screen shows, and saves it after a pause. */
   change(parts: DraftParts): void {
     this.show(withParts(this.content, parts))
+  }
+
+  /**
+   * Changes the translation at a path of `translationPath`. It is then made from
+   * the original as that is now, so the value that it has already is only marked
+   * as still correct. An empty one is removed, unless it takes the place of a text
+   * in Medusa.
+   */
+  translate(path: string, value: string): void {
+    const { replaces } = translationOf(this.content, path) ?? {}
+    const isMissing = value.trim() === "" && !replaces
+    this.change({
+      [path]: isMissing
+        ? null
+        : {
+            value,
+            original: this.savedOriginal(path),
+            ...(replaces !== undefined && { replaces }),
+          },
+    })
+  }
+
+  /** As it is on the screen, or as it is stored while that one is refused. */
+  private savedOriginal(path: string): string {
+    const original = originalPath(path)
+    const source = this.isRefused(original) ? this.stored : this.content
+    return String(partOf(source, original) ?? "")
   }
 
   /** Adds, moves or removes blocks, and saves that after a pause. */
@@ -658,6 +686,14 @@ export class DraftStore<Entry extends StoredEntry> {
     const changed = differingValues(sent, this.stored)
     for (const error of errors) {
       const path = ownPath(error.path, sent.blocks)
+      const translation = /^(.+)\.original$/.exec(path)?.[1]
+      if (
+        translation !== undefined &&
+        changed.includes(translation) &&
+        this.takeStoredOriginal(translation, sent)
+      ) {
+        continue
+      }
       if (!changed.includes(path)) {
         // It cannot be left out, such as when the whole draft is too large.
         this.failure = { reason: "refused", error }
@@ -666,6 +702,21 @@ export class DraftStore<Entry extends StoredEntry> {
       }
       this.refusals.set(path, { value: partOf(sent, path), error })
     }
+  }
+
+  /**
+   * When a translation was typed beside an original that the server refuses,
+   * nothing is wrong with the translation, so it is sent again beside the last
+   * original that was stored. Only once: `false` when that is what was refused.
+   */
+  private takeStoredOriginal(path: string, sent: EditedContent): boolean {
+    const refused = translationOf(sent, path)?.original
+    const original = String(partOf(this.stored, originalPath(path)) ?? "")
+    const text = translationOf(this.content, path)
+    if (text && text.original === refused) {
+      this.content = withParts(this.content, { [path]: { ...text, original } })
+    }
+    return refused !== original
   }
 
   private changedPaths(): string[] {
@@ -763,107 +814,3 @@ const toDraft = (content: EditedContent): DraftContent => ({
   ...content,
   blocks: content.blocks.map(({ key: _key, ...block }) => block),
 })
-
-const FIELD = "fields."
-/** The path of the order of the blocks, and of which there are. */
-const BLOCKS = "blocks"
-
-export const blockFieldPath = (key: string, name: string) =>
-  `${BLOCKS}.${key}.${FIELD}${name}`
-
-/** The key and the field's name in a path of `blockFieldPath`. */
-function inBlock(path: string): { key: string; name: string } | undefined {
-  const match = /^blocks\.(\w+)\.fields\.(.+)$/.exec(path)
-  return match ? { key: match[1], name: match[2] } : undefined
-}
-
-/**
- * The server names a block by its id, or by its position when it has none. A path
- * that is not one of a block's field stays as it is.
- */
-function ownPath(path: string, sent: EditedBlock[]): string {
-  for (const [index, { id, key }] of sent.entries()) {
-    const start = `${BLOCKS}.${id ?? index}.${FIELD}`
-    if (path.startsWith(start)) {
-      return blockFieldPath(key, path.slice(start.length))
-    }
-  }
-  return path
-}
-
-export function partOf(
-  content: EditedContent,
-  path: string
-): DraftParts[string] {
-  // A field is missing when it is newer than the draft, or its block is.
-  const place = inBlock(path)
-  if (place) {
-    const block = content.blocks.find(({ key }) => key === place.key)
-    return block?.fields[place.name] ?? null
-  }
-  return path.startsWith(FIELD)
-    ? (content.fields[path.slice(FIELD.length)] ?? null)
-    : content[path as "title" | "slug" | "sales_channel_ids"]
-}
-
-const partsOf = (content: EditedContent, paths: string[]): DraftParts =>
-  Object.fromEntries(paths.map((path) => [path, partOf(content, path)]))
-
-function withParts(content: EditedContent, parts: DraftParts): EditedContent {
-  const own: DraftParts = {}
-  const fields: DraftParts = {}
-  const inBlocks = new Map<string, DraftParts>()
-  for (const [path, value] of Object.entries(parts)) {
-    const place = inBlock(path)
-    if (place) {
-      inBlocks.set(place.key, {
-        ...inBlocks.get(place.key),
-        [place.name]: value,
-      })
-    } else if (path.startsWith(FIELD)) {
-      fields[path.slice(FIELD.length)] = value
-    } else {
-      own[path] = value
-    }
-  }
-  return {
-    ...content,
-    ...own,
-    fields: { ...content.fields, ...fields },
-    blocks: content.blocks.map((block) => {
-      const changed = inBlocks.get(block.key)
-      return changed
-        ? { ...block, fields: { ...block.fields, ...changed } }
-        : block
-    }),
-  } as EditedContent
-}
-
-/** Where `content` has another value. It has every field that `other` has. */
-const differingValues = (
-  content: EditedContent,
-  other: EditedContent
-): string[] =>
-  [
-    "title",
-    "slug",
-    "sales_channel_ids",
-    ...Object.keys(content.fields).map((name) => FIELD + name),
-    ...content.blocks.flatMap(({ key, fields }) =>
-      Object.keys(fields).map((name) => blockFieldPath(key, name))
-    ),
-  ].filter((path) => !isSame(partOf(content, path), partOf(other, path)))
-
-const keysOf = ({ blocks }: EditedContent) => blocks.map(({ key }) => key)
-
-/** Also whether a block was added, moved or removed. */
-const differingPaths = (
-  content: EditedContent,
-  other: EditedContent
-): string[] => [
-  ...differingValues(content, other),
-  ...(isSame(keysOf(content), keysOf(other)) ? [] : [BLOCKS]),
-]
-
-export const isSame = (one: unknown, other: unknown) =>
-  JSON.stringify(one) === JSON.stringify(other)

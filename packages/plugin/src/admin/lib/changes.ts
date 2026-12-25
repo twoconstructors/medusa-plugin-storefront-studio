@@ -1,12 +1,16 @@
 import type { DefinitionDescription, FieldDescription } from "../../definitions"
 import type { EditedBlock } from "./blocks"
+import { translationOf } from "./draft-parts"
 import type { DraftState } from "./draft-store"
+import { placesOf, translatedPlaces } from "./places"
 import { plainTextOf } from "./plain-rich-text"
 
 /** What differs between the screen and what the changes are based on. */
 export type Change =
   | {
       kind: "title" | "slug"
+      /** Missing for the original. */
+      locale?: string
       /** As it can be copied. `""` when it was emptied. */
       text: string
     }
@@ -16,7 +20,17 @@ export type Change =
       field: FieldDescription
       /** Missing for a field of the entry itself. */
       block?: EditedBlock
+      locale?: string
       text: string
+    }
+  /** A translation that is the same, but was marked as still correct. */
+  | {
+      kind: "confirmed"
+      /** Missing for the title. */
+      definition?: DefinitionDescription
+      field?: FieldDescription
+      block?: EditedBlock
+      locale: string
     }
   | {
       kind: "switch"
@@ -28,7 +42,10 @@ export type Change =
   | { kind: "added" | "removed"; block: EditedBlock }
   | { kind: "channels" | "order" }
 
-/** The changes that are not saved, from top to bottom. */
+/**
+ * The changes that are not saved: first those of the original from top to bottom,
+ * and then those of each language.
+ */
 export function changesOf(
   { content, stored }: Pick<DraftState<never>, "content" | "stored">,
   definition: DefinitionDescription,
@@ -70,7 +87,50 @@ export function changesOf(
   if (order.some(({ key }, index) => key !== oldOrder[index].key)) {
     changes.push({ kind: "order" })
   }
+  changes.push(...translationChanges({ content, stored }, definition, blockTypes))
   return changes
+}
+
+/** Also in a language that the store does not have any more. */
+function translationChanges(
+  { content, stored }: Pick<DraftState<never>, "content" | "stored">,
+  definition: DefinitionDescription,
+  blockTypes: DefinitionDescription[]
+): Change[] {
+  const locales = new Set(
+    [content, stored].flatMap(({ translations, blocks }) =>
+      [translations, ...blocks.map((block) => block.translations)].flatMap(
+        Object.keys
+      )
+    )
+  )
+  const places = placesOf(content, definition, blockTypes)
+  return [...locales].sort().flatMap((locale) =>
+    translatedPlaces(places, locale).flatMap(
+      ({ path, definition, field, block }): Change[] => {
+        const now = translationOf(content, path)
+        const before = translationOf(stored, path)
+        const text = now?.value ?? ""
+        if (text === (before?.value ?? "")) {
+          return now && now.original !== before?.original
+            ? [{ kind: "confirmed", definition, field, block, locale }]
+            : []
+        }
+        return [
+          definition && field
+            ? {
+                kind: "field",
+                definition,
+                field,
+                block,
+                locale,
+                text: field.kind === "rich_text" ? plainTextOf(text) : text,
+              }
+            : { kind: "title", locale, text },
+        ]
+      }
+    )
+  )
 }
 
 /** Of the fields that the editor shows. A missing value is an empty one. */

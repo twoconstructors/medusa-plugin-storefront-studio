@@ -1,8 +1,8 @@
 /// <reference types="jest" />
 import type { ContentError, DraftContent } from "../../../definitions"
 import { moved, withKey, type EditedBlock } from "../blocks"
+import { blockFieldPath, translationPath } from "../draft-parts"
 import {
-  blockFieldPath,
   DraftStore,
   FIRST_RETRY_DELAY,
   LAST_RETRY_DELAY,
@@ -1097,6 +1097,217 @@ describe("DraftStore with blocks", () => {
     expect(store.getState()).toMatchObject({
       progress: "failed",
       failure: { reason: "refused", error: refusedAt("blocks.0.type") },
+    })
+  })
+})
+
+describe("DraftStore with translations", () => {
+  const DE = "de-DE"
+  const TITLE = translationPath("title", DE)
+  const SEO = translationPath("fields.seo_title", DE)
+  const text = (value: string, original: string, replaces?: string) => ({
+    value,
+    original,
+    ...(replaces !== undefined && { replaces }),
+  })
+  const german = (parts: object = {}) => ({
+    [DE]: { is_enabled: true, slug: "", fields: {}, ...parts },
+  })
+  const hero = (translations = {}) => ({
+    id: "a",
+    type: "hero",
+    locales: null,
+    fields: { heading: "Hello", link: "/shop" },
+    translations,
+  })
+  /** The path of the block's heading or link in German. */
+  const inBlock = (store: DraftStore<Entry>, name: string) =>
+    translationPath(
+      blockFieldPath(store.getState().content.blocks[0].key, name),
+      DE
+    )
+
+  it("saves a title, a field and a text of a block, each beside its original", async () => {
+    const { store, requests, pause, accept } = open({
+      title: "About",
+      fields: { seo_title: "Us", hide_from_search: false },
+      blocks: [hero()],
+    })
+    store.translate(TITLE, "Über uns")
+    store.translate(SEO, "Wir")
+    store.translate(inBlock(store, "heading"), "Hallo")
+    await pause()
+    expect(requests[0].content).toMatchObject({
+      translations: german({
+        title: text("Über uns", "About"),
+        fields: { seo_title: text("Wir", "Us") },
+      }),
+      blocks: [hero({ [DE]: { heading: text("Hallo", "Hello") } })],
+    })
+    await accept(0)
+    expect(store.getState().progress).toBe("saved")
+    expect(requests).toHaveLength(1)
+  })
+
+  it("makes a translation up to date by typing in it, or without a change", async () => {
+    const { store } = open({
+      title: "New",
+      translations: german({ title: text("Alt", "Old", "In Medusa") }),
+    })
+    store.translate(TITLE, "Alt")
+    expect(store.getState().content.translations[DE].title).toEqual(
+      text("Alt", "New", "In Medusa")
+    )
+    expect(store.isUnsaved()).toBe(true)
+    store.change({ title: "Newer" })
+    store.translate(TITLE, "Neuer")
+    expect(store.getState().content.translations[DE].title).toEqual(
+      text("Neuer", "Newer", "In Medusa")
+    )
+  })
+
+  it("removes an emptied one, but not one that replaces a text in Medusa", async () => {
+    const { store, requests, pause, accept } = open({
+      title: "A",
+      translations: german({ title: text("X", "A"), fields: { seo_title: text("Y", "") } }),
+      blocks: [hero({ [DE]: { heading: text("Hallo", "Hello", "Hi") } })],
+    })
+    store.translate(TITLE, " ")
+    store.translate(SEO, "")
+    store.translate(inBlock(store, "heading"), "")
+    await pause()
+    expect(requests[0].content.translations).toEqual(german())
+    expect(requests[0].content.blocks[0].translations).toEqual({
+      [DE]: { heading: text("", "Hello", "Hi") },
+    })
+    await accept(0)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("adds no language when nothing was typed in it", async () => {
+    const { store, requests, pause } = open({ title: "A" })
+    store.translate(TITLE, "")
+    store.translate(TITLE, "X")
+    store.translate(TITLE, "")
+    await pause()
+    expect(requests).toHaveLength(0)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("keeps what is typed or emptied while an answer is on its way", async () => {
+    const { store, requests, pause, accept } = open({
+      title: "A",
+      translations: german({ title: text("X", "A") }),
+      blocks: [hero()],
+    })
+    store.translate(SEO, "S")
+    await pause()
+    store.translate(TITLE, "")
+    store.translate(inBlock(store, "heading"), "Hallo")
+    await accept(0)
+    const { content } = store.getState()
+    expect(content.translations[DE].title).toBeUndefined()
+    expect(content.translations[DE].fields.seo_title.value).toBe("S")
+    await pause()
+    expect(requests[1].content.translations[DE]).not.toHaveProperty("title")
+    expect(requests[1].content.blocks[0].translations[DE].heading.value).toBe(
+      "Hallo"
+    )
+  })
+
+  it("saves the rest without a refused one, also in a block without an id", async () => {
+    const { store, requests, pause, accept, refuse } = open({ title: "A" })
+    const { id: _id, ...block } = hero()
+    store.changeBlocks(() => [withKey(block)])
+    const link = inBlock(store, "link")
+    store.translate(link, "bad")
+    store.translate(TITLE, "X")
+    await pause()
+    await refuse(0, `blocks.0.translations.${DE}.link`)
+    expect(requests[1].content.translations[DE].title?.value).toBe("X")
+    expect(requests[1].content.blocks[0].translations).toEqual({
+      [DE]: {},
+    })
+    await accept(1, { blocks: [{ ...requests[1].content.blocks[0], id: "a" }] })
+    expect(store.getState().progress).toBe("incomplete")
+    expect(Object.keys(store.getState().refused)).toEqual([link])
+    expect(
+      store.getState().content.blocks[0].translations[DE].link.value
+    ).toBe("bad")
+
+    store.translate(link, "")
+    expect(store.getState()).toMatchObject({ progress: "saved", refused: {} })
+  })
+
+  it("does not refuse a translation for its original", async () => {
+    const { store, requests, pause, accept, refuse } = open({ blocks: [hero()] })
+    const { key } = store.getState().content.blocks[0]
+    const original = blockFieldPath(key, "link")
+    const link = inBlock(store, "link")
+    store.change({ [original]: "bad" })
+    store.translate(link, "/laden")
+    await pause()
+    expect(
+      requests[0].content.blocks[0].translations[DE].link
+    ).toEqual(text("/laden", "bad"))
+    await refuse(
+      0,
+      "blocks.a.fields.link",
+      `blocks.a.translations.${DE}.link.original`
+    )
+    expect(requests[1].content.blocks).toEqual([
+      hero({ [DE]: { link: text("/laden", "/shop") } }),
+    ])
+    await accept(1)
+    expect(Object.keys(store.getState().refused)).toEqual([original])
+
+    // By now it is known that the original is not stored.
+    store.translate(link, "/shop-de")
+    await pause()
+    expect(
+      requests[2].content.blocks[0].translations[DE].link
+    ).toEqual(text("/shop-de", "/shop"))
+  })
+
+  it("does not send again and again when a stored original is refused", async () => {
+    const { store, requests, pause, refuse } = open({ title: "A" })
+    store.translate(TITLE, "X")
+    await pause()
+    await refuse(0, `${TITLE}.original`)
+    expect(requests).toHaveLength(1)
+    expect(store.getState()).toMatchObject({
+      progress: "failed",
+      failure: { reason: "refused" },
+    })
+  })
+
+  it("knows its own save after a lost answer, and someone else's", async () => {
+    const { store, pause, fail, find } = open({ title: "A" })
+    store.translate(TITLE, "X ")
+    await pause()
+    await fail(0, LOST)
+    const save = store.save()
+    await find(2, { title: "A", translations: german({ title: text("X", "A") }) })
+    await save
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      failure: undefined,
+    })
+
+    store.translate(TITLE, "Y")
+    await pause()
+    await fail(1, LOST)
+    const again = store.save()
+    await find(
+      3,
+      { title: "A", translations: german({ title: text("Z", "A") }) },
+      "Jane"
+    )
+    await again
+    expect(store.getState()).toMatchObject({
+      progress: "failed",
+      failure: { reason: "conflict", savedBy: "Jane" },
+      content: { translations: german({ title: text("Y", "A") }) },
     })
   })
 })

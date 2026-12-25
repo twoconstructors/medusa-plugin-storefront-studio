@@ -200,7 +200,7 @@
       "problems": {
         "title_one": "Fix {{count}} thing to publish",
         "title_other": "Fix {{count}} things to publish",
-        "elsewhere": "{{problem}} Translations can’t be edited here yet, so change it through the API."
+        "elsewhere": "{{problem}} This can’t be edited here yet, so change it through the API."
       },
       "failed": {
         "save": "Your changes are not saved.",
@@ -241,6 +241,7 @@
         "order": "Order of the blocks",
         "changed": "Changed",
         "emptied": "Emptied",
+        "confirmed": "Marked as still correct",
         "on": "Switched on",
         "off": "Switched off",
         "copy": "Copy",
@@ -323,6 +324,46 @@
       "search": {
         "title": "Search engines and sharing",
         "length": "{{used}} of about {{about}} characters"
+      },
+      "translate": {
+        "label": "Language",
+        "original": "Original ({{language}})",
+        "original_unnamed": "Original",
+        "from": "Languages come from Medusa’s Settings, Store.",
+        "load": "Load languages",
+        "off": "Off",
+        "ready": "Translated",
+        "missing": "Missing",
+        "outdated": "Out of date",
+        "summary": "Translation into {{language}}",
+        "count_one": "{{done}} of {{count}} text translated",
+        "count_other": "{{done}} of {{count}} texts translated",
+        "nothing": "No texts to translate yet",
+        "next": "Next missing",
+        "noneMissing": "No text is missing.",
+        "fallback": "Missing texts show in {{language}}. Blocks are the same in every language, so add or move them in the original.",
+        "fallback_unnamed": "Missing texts show in the original language. Blocks are the same in every language, so add or move them in the original.",
+        "isOff": "This page is off in {{language}}, so visitors don’t see it there.",
+        "text": "{{language}}: {{text}}",
+        "text_unnamed": "Original: {{text}}",
+        "empty": "Empty in {{language}}",
+        "empty_unnamed": "Empty in the original",
+        "was": "(was “{{text}}”)",
+        "wasEmpty": "(was empty)",
+        "reformatted": "(only its formatting changed)",
+        "stillCorrect": "Still correct",
+        "stillCorrectLabel": "Still correct: {{label}}",
+        "same": "{{link}}, same as in {{language}}",
+        "same_unnamed": "{{link}}, same as in the original",
+        "noLink": "No link in {{language}}",
+        "noLink_unnamed": "No link in the original",
+        "change": "Change",
+        "changeLabel": "Change {{label}}",
+        "linkHint": "Leave it empty to use the same link as in {{language}}.",
+        "linkHint_unnamed": "Leave it empty to use the same link as in the original.",
+        "notShown": "Not shown in {{language}}",
+        "notShownText": "This block isn’t shown in {{language}}, so its texts don’t count.",
+        "settings": "The other settings of the page are in the original."
       },
       "leave": {
         "title": "Leave without saving?",

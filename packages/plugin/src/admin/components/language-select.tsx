@@ -1,0 +1,162 @@
+import { Language as LanguageIcon } from "@medusajs/icons"
+import { Badge, Button, Select, Tooltip } from "@medusajs/ui"
+import { useTranslation } from "react-i18next"
+import type { Languages } from "../lib/languages"
+import type { LanguageStatus } from "../lib/translation-status"
+import { useOriginalText } from "../lib/use-original-text"
+
+const ORIGINAL = "original"
+
+/**
+ * Chooses what the form and the preview show: the original, or one of the store's
+ * other languages, each with how far it is. Without any, there is no choice.
+ */
+export const LanguageSelect = ({
+  languages: { languages, original },
+  status,
+  refusedIn,
+  current,
+  onChoose,
+}: {
+  languages: Languages
+  status: LanguageStatus[]
+  /** Where a value is not saved. `undefined` stands for the original. */
+  refusedIn: ReadonlySet<string | undefined>
+  /** The code of a language. Missing for the original. */
+  current: string | undefined
+  onChoose: (code: string | undefined) => void
+}) => {
+  const { t } = useTranslation()
+  const originalText = useOriginalText(original?.name)
+  if (languages.length === 0) {
+    return null
+  }
+  const originalLabel = originalText("original")
+  const name =
+    languages.find(({ code }) => code === current)?.name ?? originalLabel
+
+  return (
+    <div className="sfs-editor-language" data-translating={current !== undefined}>
+      <Select
+        value={current ?? ORIGINAL}
+        onValueChange={(code) =>
+          onChoose(code === ORIGINAL ? undefined : code)
+        }
+      >
+        <Select.Trigger aria-label={t("storefrontStudio.editor.translate.label")}>
+          <span className="sfs-storefront-name">
+            <LanguageIcon aria-hidden className="shrink-0 text-ui-fg-muted" />
+            {/* Without the state, which only the list has. */}
+            <Select.Value>{name}</Select.Value>
+          </span>
+        </Select.Trigger>
+        <Select.Content
+          align="end"
+          className="sfs-language-menu"
+          style={{ maxHeight: "var(--radix-select-content-available-height)" }}
+        >
+          <Select.Item value={ORIGINAL}>
+            <span className="sfs-language">
+              <span className="sfs-cut">{originalLabel}</span>
+              {refusedIn.has(undefined) && <NotSaved />}
+            </span>
+          </Select.Item>
+          <Select.Separator />
+          {languages.map(({ code, name }) => (
+            <Select.Item key={code} value={code}>
+              <span className="sfs-language">
+                <span className="sfs-cut">{name}</span>{" "}
+                {refusedIn.has(code) ? (
+                  <NotSaved />
+                ) : (
+                  <State status={status.find(({ locale }) => locale === code)} />
+                )}
+              </span>
+            </Select.Item>
+          ))}
+          <Select.Separator />
+          <div className="sfs-hint sfs-language-note text-ui-fg-muted">
+            {t("storefrontStudio.editor.translate.from")}
+          </div>
+        </Select.Content>
+      </Select>
+    </div>
+  )
+}
+
+const NotSaved = () => {
+  const { t } = useTranslation()
+  return (
+    <Badge size="2xsmall" color="red" className="sfs-translations-badge">
+      {t("storefrontStudio.editor.blocks.invalid")}
+    </Badge>
+  )
+}
+
+const State = ({ status }: { status: LanguageStatus | undefined }) => {
+  const { t } = useTranslation()
+  if (!status || (status.is_enabled && status.total === 0)) {
+    return null
+  }
+  const needs = status.is_enabled ? <Needs {...status} /> : null
+  return (
+    needs ?? (
+      <Badge size="2xsmall" className="sfs-translations-badge">
+        {t("storefrontStudio.editor.translate.off")}
+      </Badge>
+    )
+  )
+}
+
+/** What texts need in a language, or that they are translated. */
+export const Needs = ({
+  total,
+  missing,
+  outdated,
+}: Pick<LanguageStatus, "total" | "missing" | "outdated">) => {
+  const { t } = useTranslation()
+  if (total === 0) {
+    return null
+  }
+  const text = Object.entries({ missing, outdated })
+    .filter(([, count]) => count > 0)
+    .map(([need, count]) =>
+      t(`storefrontStudio.pages.translations.${need}`, { count })
+    )
+    .join(", ")
+  return (
+    <Badge
+      size="2xsmall"
+      color={text ? "orange" : "grey"}
+      className="sfs-translations-badge shrink-0"
+    >
+      {text || t("storefrontStudio.editor.translate.ready")}
+    </Badge>
+  )
+}
+
+/** In place of the choice, when it is not known which languages there are. */
+export const LoadLanguages = ({
+  isLoading,
+  onLoad,
+}: {
+  isLoading: boolean
+  onLoad: () => void
+}) => {
+  const { t } = useTranslation()
+  return (
+    <Tooltip side="bottom" content={t("storefrontStudio.languages.error")}>
+      <Button
+        type="button"
+        size="small"
+        variant="secondary"
+        className="shrink-0"
+        isLoading={isLoading}
+        onClick={onLoad}
+      >
+        <LanguageIcon aria-hidden />
+        {t("storefrontStudio.editor.translate.load")}
+      </Button>
+    </Tooltip>
+  )
+}

@@ -18,5 +18,6 @@ export { countByLanguage, type LanguageCounts } from "./translation-counts"
 export type {
   EntryTranslation,
   TranslatedFields,
+  TranslatedText,
   Translations,
 } from "./translations"

@@ -19,7 +19,14 @@ import { useTranslation } from "react-i18next"
 import { useHref, useLocation, useNavigate } from "react-router-dom"
 import type { ContentError } from "../../definitions"
 import { suggestSlug } from "../../definitions/slug"
+import { countTexts } from "../../definitions/translation-counts"
 import { asAddress, readAddress } from "../lib/address-input"
+import {
+  localeOf,
+  originalPath,
+  translationOf,
+  translationPath,
+} from "../lib/draft-parts"
 import { DraftStore, type DraftState } from "../lib/draft-store"
 import {
   publishDraft,
@@ -31,8 +38,11 @@ import {
   type LoadedEntry,
   type OpenedEntry,
 } from "../lib/entries"
-import { errorsByPath, problemsOf, type Place } from "../lib/problems"
+import { useLanguages } from "../lib/languages"
+import { nextMissing, type Place } from "../lib/places"
+import { errorsByPath, problemsOf } from "../lib/problems"
 import { PAGES_PATH } from "../lib/sections"
+import { withShortNames } from "../lib/short-names"
 import { isRefusal, useErrorText } from "../lib/use-error-text"
 import { useFailureText } from "../lib/use-failure-text"
 import { useLeaveGuard } from "../lib/use-leave-guard"
@@ -46,12 +56,19 @@ import { DefinitionFields } from "./definition-fields"
 import { EditorHeader, EditorState, PUBLISH_BUTTON_ID } from "./editor-header"
 import { EditorViews } from "./editor-views"
 import { focusField, FormField } from "./form-field"
+import { LanguageSelect, LoadLanguages } from "./language-select"
 import { LiveMessage } from "./live-message"
 import { Notice } from "./notice"
 import { Preview } from "./preview"
 import { ProblemList } from "./problem-list"
 import { SettingsSection } from "./settings-section"
 import { StorefrontSelect } from "./storefront-select"
+import {
+  TranslationField,
+  TranslationFields,
+  type Translating,
+} from "./translation-fields"
+import { TranslationSummary } from "./translation-summary"
 
 const TYPE = "page"
 
@@ -170,7 +187,29 @@ const Editor = ({
   const pageTitle =
     asShown(content.title) || t("storefrontStudio.editor.untitled")
   const isPublishing = state.progress === "publishing"
-  const problems = problemsOf(state, definition, blockTypes)
+
+  const languagesQuery = useLanguages()
+  const languages = languagesQuery.data && withShortNames(languagesQuery.data)
+  const codes = languages?.languages.map(({ code }) => code) ?? []
+  const [chosenLocale, setLocale] = useState<string>()
+  /** The one that is translated into. It is the original's turn without one. */
+  const language = languages?.languages.find(
+    // Medusa's settings can remove it at any time.
+    ({ code }) => code === chosenLocale
+  )
+  const languageName = (code: string) =>
+    languages?.languages.find((language) => language.code === code)?.name ??
+    code
+  const statuses = countTexts(content, codes, {
+    type: definition,
+    blockTypes,
+  }).map((counts) => ({
+    ...counts,
+    is_enabled: content.translations[counts.locale]?.is_enabled ?? true,
+  }))
+  const status = statuses.find(({ locale }) => locale === language?.code)
+
+  const problems = problemsOf(state, definition, blockTypes, codes)
   const problemByPath = errorsByPath(problems)
   /** Told while editing. What is stored is older than what is typed now. */
   const warning =
@@ -260,16 +299,31 @@ const Editor = ({
       return () => cancelAnimationFrame(frame)
     }
   }, [target])
-  const goTo = ({ path, block }: Place) => {
+  const goTo = ({ path, block, locale }: Place) => {
     const isInContent =
       block !== undefined ||
-      path === "title" ||
+      originalPath(path) === "title" ||
       (path === "slug" && !isPublished)
+    setLocale(locale)
     setTab(isInContent ? "content" : "settings")
     if (block) {
       openBlock(block.key, true)
     }
     setTarget({ path })
+  }
+  /** Where the next missing text is looked for from. */
+  const lastPath = useRef<string>(undefined)
+  const goToMissing = (locale: string) => {
+    const place = nextMissing(
+      content,
+      definition,
+      blockTypes,
+      locale,
+      lastPath.current
+    )
+    if (place) {
+      goTo(place)
+    }
   }
 
   const followsTitle = useRef(hasSuggestedSlug(content))
@@ -293,6 +347,26 @@ const Editor = ({
       store.change({ slug })
     },
   }
+  const translating: Translating | undefined = language && {
+    language,
+    originalName: languages?.original?.name,
+    content,
+    errors,
+    translate: store.translate.bind(store),
+  }
+  /** Of the title for search engines, as the form shows it. */
+  const searchTitle = translating
+    ? translationOf(
+        content,
+        translationPath(fieldPath("seo_title"), translating.language.code)
+      )?.value
+    : content.fields.seo_title
+  const searchHints = {
+    seo_title: t("storefrontStudio.editor.search.length", {
+      used: [...String(searchTitle ?? "")].length,
+      about: SEARCH_TITLE_LENGTH,
+    }),
+  }
   const addressTitleId = useId()
   const searchTitleId = useId()
 
@@ -303,13 +377,31 @@ const Editor = ({
           title={pageTitle}
           state={state}
           reason={reasonNotToPublish(state)}
-          selector={
-            <StorefrontSelect
-              className="sfs-editor-storefront"
-              storefronts={storefronts.shown}
-              current={storefronts.current}
-              onChoose={storefronts.choose}
-            />
+          selectors={
+            <>
+              <StorefrontSelect
+                className="sfs-editor-storefront"
+                storefronts={storefronts.shown}
+                current={storefronts.current}
+                onChoose={storefronts.choose}
+              />
+              {languages ? (
+                <LanguageSelect
+                  languages={languages}
+                  status={statuses}
+                  refusedIn={new Set(Object.keys(refused).map(localeOf))}
+                  current={language?.code}
+                  onChoose={setLocale}
+                />
+              ) : (
+                languagesQuery.isError && (
+                  <LoadLanguages
+                    isLoading={languagesQuery.isFetching}
+                    onLoad={() => void languagesQuery.refetch()}
+                  />
+                )
+              )}
+            </>
           }
           onPublish={() => void store.publish()}
         />
@@ -322,6 +414,7 @@ const Editor = ({
             type={TYPE}
             title={pageTitle}
             entry={entry}
+            locale={language?.code}
             storefronts={storefronts}
           />
         }
@@ -337,7 +430,14 @@ const Editor = ({
               </Tabs.Trigger>
             </Tabs.List>
           </div>
-          <div className="sfs-editor-body">
+          <div
+            className="sfs-editor-body"
+            onFocusCapture={({ target }) => {
+              lastPath.current =
+                target.closest<HTMLElement>("[data-path]")?.dataset.path ??
+                lastPath.current
+            }}
+          >
             {/* The dialog says the same, and offers the same. */}
             {failure && !(isShowingChanges && failure.reason === "conflict") && (
               <FailureNotice
@@ -359,8 +459,18 @@ const Editor = ({
                 problems={problems}
                 blockTypes={blockTypes}
                 blocks={content.blocks}
+                languageName={languageName}
                 inert={isPublishing}
                 onGoTo={goTo}
+              />
+            )}
+            {language && status && (
+              <TranslationSummary
+                language={language}
+                originalName={languages?.original?.name}
+                status={status}
+                inert={isPublishing}
+                onNext={() => goToMissing(language.code)}
               />
             )}
             <Tabs.Content
@@ -368,47 +478,62 @@ const Editor = ({
               className="sfs-editor-form"
               inert={isPublishing}
             >
-              <FormField
-                label={t("storefrontStudio.editor.titleField")}
-                path="title"
-                error={errors.title}
-                hint={
-                  isPublished
-                    ? undefined
-                    : t("storefrontStudio.editor.titleHint")
-                }
-              >
-                {(control) => (
-                  <Input
-                    {...control}
-                    ref={titleInput}
-                    className="sfs-input"
-                    autoComplete="off"
-                    placeholder={t("storefrontStudio.editor.titleExample")}
-                    value={content.title}
-                    onChange={(event) => changeTitle(event.target.value)}
-                  />
-                )}
-              </FormField>
-              {!isPublished && (
+              {translating ? (
+                <TranslationField
+                  // Each language has its own, and what is done there stays there.
+                  key={`title-${translating.language.code}`}
+                  label={t("storefrontStudio.editor.titleField")}
+                  kind="text"
+                  originalPath="title"
+                  translating={translating}
+                />
+              ) : (
                 <>
-                  <AddressField
-                    {...addressProps}
+                  <FormField
+                    label={t("storefrontStudio.editor.titleField")}
+                    path="title"
+                    error={errors.title}
                     hint={
-                      followsTitle.current
-                        ? t("storefrontStudio.editor.address.hint")
-                        : undefined
+                      isPublished
+                        ? undefined
+                        : t("storefrontStudio.editor.titleHint")
                     }
-                  />
-                  <div className="sfs-editor-line-between border-b" />
+                  >
+                    {(control) => (
+                      <Input
+                        {...control}
+                        ref={titleInput}
+                        className="sfs-input"
+                        autoComplete="off"
+                        placeholder={t("storefrontStudio.editor.titleExample")}
+                        value={content.title}
+                        onChange={(event) => changeTitle(event.target.value)}
+                      />
+                    )}
+                  </FormField>
+                  {!isPublished && (
+                    <>
+                      <AddressField
+                        {...addressProps}
+                        hint={
+                          followsTitle.current
+                            ? t("storefrontStudio.editor.address.hint")
+                            : undefined
+                        }
+                      />
+                      <div className="sfs-editor-line-between border-b" />
+                    </>
+                  )}
                 </>
               )}
               <BlockList
+                key={`blocks-${language?.code}`}
                 blockTypes={blockTypes}
                 blocks={content.blocks}
                 refused={refused}
                 problems={problemByPath}
                 hasTitle={!isPublished}
+                translating={translating}
                 openKeys={openBlocks}
                 onOpenChange={openBlock}
                 store={store}
@@ -419,43 +544,58 @@ const Editor = ({
               className="sfs-editor-form"
               inert={isPublishing}
             >
-              {isPublished && (
-                <SettingsSection
-                  id={addressTitleId}
-                  title={t("storefrontStudio.editor.address.title")}
-                  text={t("storefrontStudio.editor.address.text")}
-                >
-                  <AddressField {...addressProps} isLabelHidden />
-                </SettingsSection>
+              {!translating && (
+                <>
+                  {isPublished && (
+                    <SettingsSection
+                      id={addressTitleId}
+                      title={t("storefrontStudio.editor.address.title")}
+                      text={t("storefrontStudio.editor.address.text")}
+                    >
+                      <AddressField {...addressProps} isLabelHidden />
+                    </SettingsSection>
+                  )}
+                  <ChannelsField
+                    ids={content.sales_channel_ids}
+                    error={errors.sales_channel_ids}
+                    onChange={(sales_channel_ids) =>
+                      store.change({ sales_channel_ids })
+                    }
+                  />
+                </>
               )}
-              <ChannelsField
-                ids={content.sales_channel_ids}
-                error={errors.sales_channel_ids}
-                onChange={(sales_channel_ids) =>
-                  store.change({ sales_channel_ids })
-                }
-              />
               <SettingsSection
+                key={`search-${language?.code}`}
                 id={searchTitleId}
                 title={t("storefrontStudio.editor.search.title")}
               >
-                <DefinitionFields
-                  group="content_types"
-                  definition={definition}
-                  values={content.fields}
-                  pathOf={fieldPath}
-                  errors={errors}
-                  hints={{
-                    seo_title: t("storefrontStudio.editor.search.length", {
-                      used: [...String(content.fields.seo_title ?? "")].length,
-                      about: SEARCH_TITLE_LENGTH,
-                    }),
-                  }}
-                  onChange={(name, value) =>
-                    store.change({ [fieldPath(name)]: value })
-                  }
-                />
+                {translating ? (
+                  <TranslationFields
+                    group="content_types"
+                    definition={definition}
+                    pathOf={fieldPath}
+                    translating={translating}
+                    hints={searchHints}
+                  />
+                ) : (
+                  <DefinitionFields
+                    group="content_types"
+                    definition={definition}
+                    values={content.fields}
+                    pathOf={fieldPath}
+                    errors={errors}
+                    hints={searchHints}
+                    onChange={(name, value) =>
+                      store.change({ [fieldPath(name)]: value })
+                    }
+                  />
+                )}
               </SettingsSection>
+              {translating && (
+                <span className="sfs-hint text-ui-fg-muted">
+                  {t("storefrontStudio.editor.translate.settings")}
+                </span>
+              )}
             </Tabs.Content>
           </div>
         </Tabs>
@@ -473,6 +613,7 @@ const Editor = ({
           state={state}
           definition={definition}
           blockTypes={blockTypes}
+          languageName={languageName}
           onLoad={loadNewer}
           onClose={() => setShowingChanges(false)}
         />

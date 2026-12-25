@@ -306,17 +306,17 @@ body:has(.sfs-editor) [data-sonner-toast] {
 }
 
 /* As Medusa's own disabled buttons, but this one can keep the focus. */
-.sfs-publish[aria-disabled="true"] {
+.sfs-action[aria-disabled="true"] {
   background: var(--bg-disabled);
   color: var(--fg-muted);
   cursor: not-allowed;
 }
 
-.sfs-publish[aria-disabled="true"]:not(:focus-visible) {
+.sfs-action[aria-disabled="true"]:not(:focus-visible) {
   box-shadow: 0 0 0 1px var(--border-base);
 }
 
-.sfs-publish[aria-disabled="true"]::after {
+.sfs-action[aria-disabled="true"]::after {
   display: none;
 }
 
@@ -324,6 +324,29 @@ body:has(.sfs-editor) [data-sonner-toast] {
   flex-shrink: 0;
   width: 160px;
   margin-right: 2px;
+}
+
+.sfs-editor-language {
+  flex-shrink: 0;
+  width: 176px;
+  margin-right: 2px;
+}
+
+.sfs-language-menu {
+  width: 270px;
+  max-width: calc(100vw - 16px);
+}
+
+/* The name of a language on the left, and its state on the right. */
+.sfs-language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sfs-language-note {
+  padding: 4px 8px;
 }
 
 .sfs-storefront-name {
@@ -608,6 +631,48 @@ textarea.sfs-input {
   max-height: 320px;
   line-height: 20px;
   resize: none;
+}
+
+/* What is translated. It can be a whole article. */
+.sfs-original {
+  max-height: 160px;
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sfs-same-link {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sfs-still-correct {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.sfs-translation-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 12px;
+}
+
+.sfs-translation-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--border-base);
+}
+
+.sfs-translation-bar > div {
+  height: 100%;
+  background: var(--bg-interactive);
 }
 
 .sfs-field-pair {
@@ -964,6 +1029,38 @@ textarea.sfs-input {
 
   .sfs-publish {
     padding: 8px 14px;
+  }
+
+  /* Only its icon, which has a colour while the form is in a language. */
+  .sfs-editor-language {
+    width: 44px;
+    margin-right: 0;
+  }
+
+  .sfs-editor-language button {
+    justify-content: center;
+    height: 44px;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .sfs-editor-language .sfs-storefront-name > span,
+  .sfs-editor-language button > svg {
+    display: none;
+  }
+
+  .sfs-editor-language[data-translating="true"] svg {
+    color: var(--fg-interactive);
+  }
+
+  .sfs-language-menu [role="option"] {
+    min-height: 44px;
+  }
+
+  .sfs-translation-summary button,
+  .sfs-same-link + button,
+  .sfs-still-correct {
+    min-height: 44px;
   }
 
   .sfs-editor-panel {

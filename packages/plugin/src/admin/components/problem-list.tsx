@@ -2,7 +2,9 @@ import type { Ref } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
 import type { EditedBlock } from "../lib/blocks"
-import type { Place, Problem } from "../lib/problems"
+import { originalPath } from "../lib/draft-parts"
+import type { Place } from "../lib/places"
+import type { Problem } from "../lib/problems"
 import { useContentErrorText } from "../lib/use-content-error-text"
 import { useFieldName } from "../lib/use-field-name"
 import { Notice } from "./notice"
@@ -12,6 +14,7 @@ export const ProblemList = ({
   problems,
   blockTypes,
   blocks,
+  languageName,
   inert,
   onGoTo,
   ref,
@@ -19,13 +22,15 @@ export const ProblemList = ({
   problems: Problem[]
   blockTypes: DefinitionDescription[]
   blocks: EditedBlock[]
+  /** Of a language by its code, also of one that the store does not have. */
+  languageName: (code: string) => string
   inert: boolean
   onGoTo: (place: Place) => void
   /** To give it the focus. */
   ref: Ref<HTMLDivElement>
 }) => {
   const { t } = useTranslation()
-  const textOf = useProblemText(problems, blockTypes, blocks)
+  const textOf = useProblemText(problems, blockTypes, blocks, languageName)
 
   return (
     <Notice
@@ -70,14 +75,17 @@ export const ProblemList = ({
 function useProblemText(
   problems: Problem[],
   blockTypes: DefinitionDescription[],
-  blocks: EditedBlock[]
+  blocks: EditedBlock[],
+  languageName: (code: string) => string
 ) {
   const { t } = useTranslation()
   const errorText = useContentErrorText(problems.map(({ error }) => error))
   const nameOf = useFieldName(blockTypes, blocks)
 
   return ({ error, place, hidden }: Problem): string => {
-    const name = nameOf(place ? { name: place.path, ...place } : { ...hidden })
+    const name = nameOf(
+      place ? { name: originalPath(place.path), ...place } : { ...hidden }
+    )
     if (
       place &&
       name.label !== undefined &&
@@ -91,8 +99,9 @@ function useProblemText(
         block: name.block,
       })
     }
+    const locale = (place ?? hidden)?.locale
     const where =
-      hidden?.locale === undefined ? name.full : `${name.full} (${hidden.locale})`
+      locale === undefined ? name.full : `${name.full} (${languageName(locale)})`
     const isElsewhere =
       hidden?.locale !== undefined && error.code !== "changed_in_medusa"
     const text = isElsewhere

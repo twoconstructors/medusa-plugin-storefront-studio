@@ -296,7 +296,7 @@ test.describe("with a second language", () => {
   test.beforeEach(({ get, post }) => setLocales(get, post, "de-DE"))
   test.afterEach(({ get, post }) => setLocales(get, post))
 
-  test("what the editor does not show is listed without a link", async ({
+  test("a problem of a translation leads to it, if the editor shows it", async ({
     page,
     get,
     post,
@@ -331,18 +331,23 @@ test.describe("with a second language", () => {
 
     await publish(page).click()
 
-    await expect(listed(page)).toHaveCount(2)
+    await expect(listed(page)).toHaveText([
+      /^Title \(German\): This text was changed in Medusa/,
+      "Address (German): “Team” already uses this address. This can’t be edited here yet, so change it through the API.",
+    ])
+    await tab(page, "Settings").click()
+    await problems(page).getByRole("button").click()
+    await expect(field(page, "Title")).toBeFocused()
+    await expect(field(page, "Title")).toHaveValue("Über")
+    await expect(editor(page)).toContainText("English: About us")
     await expect(
-      listed(page).filter({ hasText: "Title (de-DE)" })
-    ).toContainText("Settings → Translations")
-    await expect(
-      listed(page).filter({ hasText: "Address (de-DE)" })
-    ).toHaveText(
-      "Address (de-DE): “Team” already uses this address. Translations can’t be edited here yet, so change it through the API."
-    )
-    await expect(problems(page).getByRole("button")).toHaveCount(0)
+      editor(page).getByRole("combobox", { name: "Language" })
+    ).toHaveText("German")
 
-    // They stay after a change here, until a publish says that they are solved.
+    // They stay after a change of the original, until a publish says that they
+    // are solved.
+    await editor(page).getByRole("combobox", { name: "Language" }).click()
+    await page.getByRole("option", { name: "Original" }).click()
     await field(page, "Title").fill("All about us")
     await expect(progress(page)).toHaveText("Saved")
     await expect(listed(page)).toHaveCount(2)
@@ -350,7 +355,7 @@ test.describe("with a second language", () => {
       update: [{ id: translations[0].id, translations: { title: "Über" } }],
     })
     await publish(page).click()
-    await expect(listed(page)).toHaveText([/^Address \(de-DE\)/])
+    await expect(listed(page)).toHaveText([/^Address \(German\)/])
   })
 })
 

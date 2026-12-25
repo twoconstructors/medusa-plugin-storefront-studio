@@ -50,12 +50,15 @@ export const Preview = ({
   type,
   title,
   entry,
+  locale,
   storefronts: { query, shown, current, choose },
 }: {
   type: string
   title: string
   /** As it is stored. Missing for a new one. */
   entry: Entry | undefined
+  /** The language that it is shown in. Missing for the original. */
+  locale: string | undefined
   storefronts: ShownStorefronts
 }) => {
   const { t } = useTranslation()
@@ -73,6 +76,7 @@ export const Preview = ({
         <PreviewBar
           type={type}
           entry={entry}
+          locale={locale}
           storefront={current}
           selector={
             <StorefrontSelect
@@ -92,11 +96,12 @@ export const Preview = ({
       )}
       {current && entry && (
         <PreviewFrame
-          // Another storefront, or the same one from the start.
-          key={`${current.index}-${current.url}${current.preview_path}-${reloads}`}
+          // Another storefront or language, or the same one from the start.
+          key={`${current.index}-${current.url}${current.preview_path}-${locale}-${reloads}`}
           type={type}
           title={title}
           id={entry.id}
+          locale={locale}
           revision={entry.draft.revision}
           hasBlocks={entry.draft.blocks.length > 0}
           storefront={current}
@@ -209,6 +214,7 @@ const ReloadButton = (props: ComponentProps<typeof Button>) => {
 const PreviewBar = ({
   type,
   entry,
+  locale,
   storefront,
   selector,
   width,
@@ -218,6 +224,7 @@ const PreviewBar = ({
   type: string
   /** Missing for a new one, of which there is nothing to load yet. */
   entry: Entry | undefined
+  locale: string | undefined
   /** Missing when none shows the entry. */
   storefront: Storefront | undefined
   /** For a phone, whose header has no room for it. */
@@ -274,7 +281,7 @@ const PreviewBar = ({
         onClick={() =>
           storefront &&
           entry &&
-          void openTab(storefront, { type, id: entry.id })
+          void openTab(storefront, { type, id: entry.id, locale })
         }
       >
         <ArrowUpRightOnBox />
@@ -361,7 +368,10 @@ function useOpenTab() {
       position: "bottom-right",
     })
 
-  return async (storefront: Storefront, page: { type: string; id: string }) => {
+  return async (
+    storefront: Storefront,
+    page: { type: string; id: string; locale: string | undefined }
+  ) => {
     // Before the token is there, or the browser takes it for a pop-up.
     const tab = window.open("", "_blank")
     if (!tab) {
@@ -386,6 +396,7 @@ type Told = { token: string; revision: number }
 const PreviewFrame = ({
   type,
   id,
+  locale,
   title,
   revision,
   hasBlocks,
@@ -396,6 +407,7 @@ const PreviewFrame = ({
 }: {
   type: string
   id: string
+  locale: string | undefined
   title: string
   /** Of the draft that is stored. Another one is shown after each save. */
   revision: number
@@ -502,7 +514,12 @@ const PreviewFrame = ({
           // It stays connected, so that the first block appears at once.
           data-empty={!hasBlocks}
           title={t("storefrontStudio.editor.preview.frame", { title })}
-          src={previewAddress(storefront, { type, id, token: opened.token })}
+          src={previewAddress(storefront, {
+            type,
+            id,
+            token: opened.token,
+            locale,
+          })}
           // Its scripts run, with its own cookies. It cannot replace the admin,
           // open windows or send forms, which would lead away from the preview.
           sandbox="allow-scripts allow-same-origin"

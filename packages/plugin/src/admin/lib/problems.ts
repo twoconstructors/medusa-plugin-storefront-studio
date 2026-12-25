@@ -1,32 +1,12 @@
-import type {
-  ContentError,
-  DefinitionDescription,
-  FieldDescription,
-} from "../../definitions"
-import type { EditedBlock } from "./blocks"
-import {
-  blockFieldPath,
-  isSame,
-  partOf,
-  type DraftState,
-  type EditedContent,
-} from "./draft-store"
-
-/** A place in the form that a problem can be at. */
-export type Place = {
-  /** As `DraftStore` has it, with a block's key and not its id. */
-  path: string
-  /** Missing for the title, the address and the sales channels. */
-  field?: FieldDescription
-  definition?: DefinitionDescription
-  /** Missing for what is the entry's own. */
-  block?: EditedBlock
-}
+import type { ContentError, DefinitionDescription } from "../../definitions"
+import { isSame, partOf, type EditedContent } from "./draft-parts"
+import type { DraftState } from "./draft-store"
+import { placesOf, translatedPlaces, type Place } from "./places"
 
 /** Why the draft could not be published. */
 export type Problem = {
   error: ContentError
-  /** Missing for what the editor does not show, such as a translation. */
+  /** Missing for what the editor does not show, such as a translated address. */
   place?: Place
   /** What is known of a place that is not shown. */
   hidden?: Hidden
@@ -35,18 +15,20 @@ export type Problem = {
 type Hidden = Partial<Place> & {
   /** `title` or `slug`, for a translation of those. */
   name?: string
-  locale?: string
 }
 
 /**
  * The problems of the last publish that are still there: first those in the form,
- * from top to bottom, and then the others. One in the form is gone when its value
- * is another than the one that was refused.
+ * from top to bottom, then in the same way those in each of the languages, and
+ * then the others. One in the form is gone when its value is another than the one
+ * that was refused.
  */
 export function problemsOf(
   { content, unpublished }: Pick<DraftState<never>, "content" | "unpublished">,
   definition: DefinitionDescription,
-  blockTypes: DefinitionDescription[]
+  blockTypes: DefinitionDescription[],
+  /** The codes of those that the editor can translate into. */
+  locales: string[]
 ): Problem[] {
   if (!unpublished) {
     return []
@@ -54,9 +36,14 @@ export function problemsOf(
   const left = new Set(withoutRepeats(unpublished.errors))
   const problems: Problem[] = []
   // As it was then: a block that is gone since has no problems any more.
-  for (const place of placesOf(unpublished.content, definition, blockTypes)) {
-    const path = place.block
-      ? `blocks.${place.block.id}.fields.${place.field?.name}`
+  const places = placesOf(unpublished.content, definition, blockTypes)
+  for (const place of [
+    ...places,
+    ...locales.flatMap((locale) => translatedPlaces(places, locale)),
+  ]) {
+    const { block } = place
+    const path = block
+      ? place.path.replace(`blocks.${block.key}.`, `blocks.${block.id}.`)
       : place.path
     for (const error of left) {
       if (error.path === path) {
@@ -117,40 +104,6 @@ const withBlockOf = <Any extends Partial<Place>>(
     ? { ...place, block: blockOf(content, place.block.key) }
     : place
 
-/** From top to bottom, as in the form of a page that was never published. */
-function placesOf(
-  { blocks }: EditedContent,
-  definition: DefinitionDescription,
-  blockTypes: DefinitionDescription[]
-): Place[] {
-  return [
-    { path: "title" },
-    { path: "slug" },
-    ...blocks.flatMap((block) =>
-      fieldsOf(blockTypes.find(({ type }) => type === block.type)).map(
-        (place) => ({
-          ...place,
-          path: blockFieldPath(block.key, place.field.name),
-          block,
-        })
-      )
-    ),
-    { path: "sales_channel_ids" },
-    ...fieldsOf(definition).map((place) => ({
-      ...place,
-      path: `fields.${place.field.name}`,
-    })),
-  ]
-}
-
-/** The fields that the editor shows, which are not the images. */
-const fieldsOf = (definition: DefinitionDescription | undefined) =>
-  definition
-    ? definition.fields
-        .filter(({ kind }) => kind !== "image")
-        .map((field) => ({ field, definition }))
-    : []
-
 /**
  * Whether the value at the place is another one now, or the block is gone. A
  * field that is needed only beside others is not when those are empty.
@@ -179,7 +132,10 @@ function isChanged(
   )
 }
 
-/** Reads what the path of a translation, or of a whole block, is about. */
+/**
+ * Reads what a path is about that is not in the form: a translated address, a
+ * language that the store does not have any more, or a whole block.
+ */
 function hiddenOf(
   path: string,
   { blocks }: EditedContent,
