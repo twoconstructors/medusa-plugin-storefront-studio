@@ -14,6 +14,7 @@
         "title": "Title",
         "address": "Address",
         "status": "Status",
+        "translations": "Translations",
         "channels": "Channels",
         "edited": "Edited",
         "actions": "Actions"
@@ -78,6 +79,15 @@
         "done": "The homepage was changed",
         "changed": "Changed: {{names}}.",
         "notChanged": "Not changed: {{name}}. {{reason}}"
+      },
+      "translations": {
+        "ready": "All ready",
+        "incomplete": "Incomplete",
+        "not_started": "Not started",
+        "some": "{{ready}} of {{total}} ready",
+        "language": "{{name}}: {{needs}}",
+        "missing": "{{count}} missing",
+        "outdated": "{{count}} out of date"
       },
       "filters": {
         "channel": "Sales channel",
@@ -375,6 +385,9 @@
       "more": "{{names}} + {{count}} more",
       "number_one": "{{count}} sales channel",
       "number_other": "{{count}} sales channels"
+    },
+    "languages": {
+      "error": "The languages could not be loaded"
     },
     "date": {
       "today": "Today, {{time}}"

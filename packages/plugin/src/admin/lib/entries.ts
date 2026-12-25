@@ -17,6 +17,7 @@ import type {
   StoredDraft,
 } from "./draft-store"
 import { DetailedError, postWithDetails, sdk } from "./sdk"
+import type { LanguageStatus } from "./translation-status"
 import { isRefusal } from "./use-error-text"
 
 /** The parts of a listed entry that the screens use. */
@@ -36,7 +37,10 @@ export type ListedEntry = {
   }
 }
 
-export type EntryList = { entries: ListedEntry[]; count: number }
+/** Only a list has the status of the translations, for each language of the store. */
+export type EntryInList = ListedEntry & { translation_status: LanguageStatus[] }
+
+export type EntryList = { entries: EntryInList[]; count: number }
 
 /** Begins the key of every query of ours. */
 export const QUERY_KEY = "storefront-studio"
@@ -56,6 +60,9 @@ export const useEntries = (
     queryFn: () => sdk.client.fetch<EntryList>(ENTRIES, { query }),
     placeholderData: keepPreviousData,
     enabled,
+    // It has a status for each language of the store, which Medusa's own
+    // settings change without telling this query.
+    staleTime: 0,
   })
 
 /** An entry with its whole draft. */

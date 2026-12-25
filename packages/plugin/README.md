@@ -66,9 +66,11 @@ The editor opens the page at `url` and `preview_path` in a frame, with `type`, `
 
 ## The Storefront section
 
-Medusa's menu gets one item, **Storefront**. It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, sales channels and last edit. The channels are left out in a store that has only one. Titles, addresses and channels are those of the draft.
+Medusa's menu gets one item, **Storefront**. It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
 
-- **Find pages** by searching their titles and addresses, by filtering on status, sales channel and dates, and by sorting. All of it is in the address, so you can bookmark a list.
+- **Translations** says "All ready", "1 of 2 ready" or "Not started", over the languages that are on for the page. A language is ready when no text is missing or out of date. Point at it, tap it or go to it with the keyboard to read which languages need work, and how many of their texts are missing or out of date. A page that is off in every language has nothing left to translate, so it says "All ready".
+- **In a narrow window,** a store with languages has the address below the title, and then no channels. On a phone, only the title, the status and the translations are left.
+- **Find pages** by searching their titles and addresses, by filtering on status, translations, sales channel and dates, and by sorting. "Incomplete" finds the pages between "All ready" and "Not started". All of it is in the address, so you can bookmark a list.
 - **Create,** or a click on a title, opens [the editor](#the-editor).
 - **Open live page** opens a published page in a new tab, as visitors see it: at its live address, on the first of your [storefronts](#storefronts) that shows one of its live sales channels. A change that is not published yet makes no difference. When the page is not published, or no storefront shows it, the menu says so.
 - **Duplicate** makes a new draft with the same content and a free address.

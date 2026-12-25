@@ -23,7 +23,7 @@ import {
   toggle,
   watchChanges,
 } from "./editor"
-import { expect, openAdmin, PHONE, test, titles } from "./test"
+import { expect, openAdmin, PHONE, setLocales, test, titles } from "./test"
 
 type Post = (path: string, body: object) => Promise<any>
 
@@ -35,18 +35,6 @@ const listed = (page: Page) => problems(page).getByRole("listitem")
 async function createLive(post: Post, content: object) {
   const { entry } = await post(ENTRIES, { type: "page", ...content })
   return (await post(`${ENTRIES}/${entry.id}/publish`, { revision: 1 })).entry
-}
-
-/** Chooses the store's languages, as an admin does in Medusa. */
-const setLocales = async (
-  get: (path: string) => Promise<any>,
-  post: Post,
-  ...codes: string[]
-) => {
-  const { stores } = await get("/admin/stores")
-  await post(`/admin/stores/${stores[0].id}`, {
-    supported_locales: codes.map((locale_code) => ({ locale_code })),
-  })
 }
 
 test("a page goes live with its last letter, and again after a change", async ({

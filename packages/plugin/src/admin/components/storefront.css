@@ -26,6 +26,7 @@
 }
 
 .sfs-content {
+  container: sfs-content / inline-size;
   flex: 1 1 0;
   min-width: 0;
 }
@@ -97,6 +98,23 @@
 
 .sfs-status-column {
   width: 175px;
+}
+
+.sfs-translations-column {
+  width: 140px;
+}
+
+.sfs-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sfs-address-below {
+  display: none;
+  font-size: 12px;
+  line-height: 16px;
 }
 
 /* For a date with its year and its time. */
@@ -1044,8 +1062,40 @@ textarea.sfs-input {
   }
 }
 
+/* With the translations, a laptop has no room for all columns. */
+@container sfs-content (700px < width <= 940px) {
+  .sfs-with-languages .sfs-title-column {
+    width: 22%;
+  }
+
+  .sfs-with-languages .sfs-address-column {
+    display: none;
+  }
+
+  .sfs-address-below {
+    display: block;
+  }
+}
+
+@container sfs-content (700px < width <= 780px) {
+  .sfs-with-languages .sfs-channels-column {
+    display: none;
+  }
+}
+
 /* A phone: a row is one cell, with the status below the title. */
 @container sfs-screen (max-width: 700px) {
+  /* As high as a finger needs, below it more than above, where the title is. */
+  .sfs-translations-mark {
+    position: relative;
+  }
+
+  .sfs-translations-mark::before {
+    position: absolute;
+    inset: -6px 0 -18px;
+    content: "";
+  }
+
   .sfs-wide {
     display: none;
   }
