@@ -328,16 +328,49 @@ test.describe("with two languages", () => {
       post,
     }) => {
       await createPages(post)
+      // Its line is full, so its homepage badge is on a second one.
+      const LONG = "A title that is much too long for the width of any phone"
+      const { entry } = await post(ENTRIES, {
+        type: "page",
+        title: LONG,
+        slug: "long",
+        translations: { "de-DE": translated("Lang") },
+      })
+      await post(`${ENTRIES}/${entry.id}/publish`, { revision: 1 })
+      await post("/admin/content/placements", {
+        role: "homepage",
+        entry_id: entry.id,
+        sales_channel_id: null,
+      })
       await openAdmin(page, PATH)
-      await expect(titles(page)).toHaveCount(6)
+      await expect(titles(page)).toHaveCount(7)
       await expect(columns(page)).toHaveCount(0)
+      await expect(row(page, LONG)).toContainText(/phone\s+Homepage\s/, {
+        useInnerText: true,
+      })
       const badge = mark(page, "One of two")
       const title = row(page, "One of two").getByRole("link")
       const below = (await badge.boundingBox())!
       expect(below.y).toBeGreaterThanOrEqual(
         (await title.boundingBox())!.y + (await title.boundingBox())!.height
       )
-      expect(await tapHeight(badge)).toBeGreaterThanOrEqual(43)
+      // Down to the end of the row, and up to the title, which opens the page.
+      for (const name of ["One of two", LONG]) {
+        expect(await tapHeight(mark(page, name))).toBeGreaterThanOrEqual(36)
+        const line = await row(page, name).getByRole("link").boundingBox()
+        const { x, width } = (await mark(page, name).boundingBox())!
+        const hits = await page.evaluate(
+          ({ at, top, height }) =>
+            Array.from({ length: Math.floor(height) }, (_, index) =>
+              document
+                .elementFromPoint(at, top + index + 0.5)!
+                .closest("a, button")
+                ?.tagName.toLowerCase()
+            ),
+          { at: x + width / 2, top: line!.y, height: line!.height }
+        )
+        expect(hits, name).toEqual(Array(20).fill("a"))
+      }
       // No column names it here, so it does so itself.
       await expect(badge).toHaveText("Translations: 1 of 2 ready")
       // As drawn, only where work is left.

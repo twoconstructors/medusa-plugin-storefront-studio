@@ -371,7 +371,7 @@ Medusa’s left menu gets one item, Storefront. Opening it shows the plugin’s 
 | Configuration | Site settings |
 
 - **Address:** `/app/storefront` goes to `/app/storefront/pages`, and the open item is highlighted. Every section has its own address.
-- **Phones:** the menu becomes a selector above the content, there and wherever else there is no room for a menu, such as on a small laptop.
+- **Phones:** the menu becomes a button above the content that opens a sheet with the sections at the bottom of the screen. Where else there is no room for a menu, such as on a small laptop, it becomes a selector above the content.
 - **Why not replace Medusa’s menu:** Medusa has no official way for a plugin to do it. A workaround passed its tests, but a Medusa update could break it.
 - **Releases:** the Blog and Your content groups appear with the second release.
 

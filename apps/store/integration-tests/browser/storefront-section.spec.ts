@@ -363,6 +363,48 @@ test("on a phone, the menu is a sheet and a row is short", async ({
   await expect(page).toHaveURL(/\/app\/storefront\/media$/)
   await expect(sheet).toBeHidden()
   await expect(sectionButton(page)).toHaveText("Media")
+
+  // It opens at the section that is shown, which is not the first here.
+  await sectionButton(page).focus()
+  await page.keyboard.press("Enter")
+  await expect(section("Media")).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(sheet).toBeHidden()
+  await expect(page).toHaveURL(/\/app\/storefront\/media$/)
+})
+
+test("the sheet of a phone closes when what is behind it changes", async ({
+  page,
+}) => {
+  const sheet = page.getByRole("dialog", { name: "Storefront sections" })
+  await page.setViewportSize(PHONE)
+  await openAdmin(page, "/storefront/pages?q=winter")
+  await sectionButton(page).click()
+  await sheet.getByRole("link", { name: "Pages" }).click()
+  await expect(page).toHaveURL(/\/storefront\/pages$/)
+  await expect(sheet).toBeHidden()
+
+  // Going back in the same section.
+  await sectionButton(page).click()
+  await expect(sheet).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/storefront\/pages\?q=winter$/)
+  await expect(sheet).toBeHidden()
+  await expect(sectionButton(page)).toBeFocused()
+
+  // A phone that is turned has the selector, and a wide window the menu.
+  await sectionButton(page).click()
+  await expect(sheet).toBeVisible()
+  await page.setViewportSize({ width: PHONE.height, height: PHONE.width })
+  await expect(sheet).toBeHidden()
+  await expect(selector(page)).toBeFocused()
+
+  await page.setViewportSize(PHONE)
+  await sectionButton(page).click()
+  await expect(sheet).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(sheet).toBeHidden()
+  await expect(ourMenu(page).getByRole("link", { name: "Pages" })).toBeFocused()
 })
 
 test.describe("with a finger", () => {
