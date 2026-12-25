@@ -81,11 +81,17 @@ export async function answerOf(
 }
 
 /** Adds another user, and gives back the headers for a request of theirs. */
-export async function addUser(
+export const addUser = async (
+  ...args: Parameters<typeof createUser>
+): Promise<{ authorization: string }> =>
+  await signIn(args[0], await createUser(...args))
+
+/** Adds another user, and gives back what they sign in with. */
+export async function createUser(
   request: APIRequestContext,
   first_name: string,
   last_name: string
-) {
+): Promise<{ email: string; password: string }> {
   const email = `${first_name}-${Date.now()}@example.com`.toLowerCase()
   const user = { email, password: "supersecret" }
   const { invite } = await answerOf(
@@ -103,7 +109,7 @@ export async function addUser(
       headers: { authorization: `Bearer ${token}` },
     })
   )
-  return await signIn(request, user)
+  return user
 }
 
 /** Whether it changes an entry. A token for the preview is posted too. */

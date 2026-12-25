@@ -857,6 +857,19 @@ textarea.sfs-input {
   fill: var(--tag-neutral-icon);
 }
 
+/* Lower than Medusa's, as it was drawn. Its buttons have the room between them. */
+.sfs-pagination {
+  padding-block: 8px;
+}
+
+.sfs-pagination > :last-child {
+  gap: 0;
+}
+
+.sfs-pagination button:disabled {
+  color: var(--fg-muted);
+}
+
 /* The images of the library: five beside each other, or fewer without room. */
 .sfs-image-grid {
   --least: 140px;
@@ -1462,11 +1475,13 @@ button.sfs-drop:focus-visible {
   /* How many there are, and below it the pages with their buttons. */
   .sfs-pagination {
     flex-wrap: wrap;
+    padding-block: 16px;
     white-space: nowrap;
   }
 
   .sfs-pagination > :last-child {
     flex: 1 0 auto;
+    gap: 8px;
   }
 
   .sfs-pagination > :last-child > :first-child {

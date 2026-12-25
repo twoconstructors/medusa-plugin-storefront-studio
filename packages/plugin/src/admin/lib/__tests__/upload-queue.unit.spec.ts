@@ -16,6 +16,8 @@ type Answer = Awaited<ReturnType<SendFile<Image>>>
 const LOST: UploadFailure = { reason: "no_answer", mayBeStored: true }
 const NOT_STORED: UploadFailure = { reason: "no_answer", mayBeStored: false }
 
+const errorOf = (status: number) => new FetchError("text", "text", status)
+
 const fileOf = (name: string, size = 3): File => {
   const file = new File(["abc"], name)
   Object.defineProperty(file, "size", { value: size })
@@ -25,7 +27,17 @@ const fileOf = (name: string, size = 3): File => {
 /** Lets everything run that waits for nothing else. */
 const settle = () => new Promise((resolve) => setImmediate(resolve))
 
-function setUp(remove = jest.fn(async (_image: Image): Promise<unknown> => null)) {
+function setUp(
+  remove = jest.fn(async (_image: Image): Promise<unknown> => null)
+) {
+  /** Who is signed in. Nobody is without it. */
+  const login: { user?: string } = { user: "ann" }
+  const readUser = async () => {
+    if (login.user === undefined) {
+      throw errorOf(401)
+    }
+    return login.user
+  }
   /** The requests, in the order in which they were made. */
   const sent: {
     name: string
@@ -46,13 +58,16 @@ function setUp(remove = jest.fn(async (_image: Image): Promise<unknown> => null)
         },
       })
     })
-  const queue = new UploadQueue<Image>({ send, remove })
+  const queue = new UploadQueue<Image>({ send, remove, readUser })
   return {
     queue,
+    login,
     sent,
     remove,
-    add: (...names: string[]) =>
-      queue.add(names.map((name) => ({ file: fileOf(name) }))),
+    add: (...names: string[]) => {
+      queue.add(names.map((name) => ({ file: fileOf(name) })))
+      return settle()
+    },
     names: () => sent.map(({ name }) => name),
     rows: () =>
       queue
@@ -65,8 +80,8 @@ function setUp(remove = jest.fn(async (_image: Image): Promise<unknown> => null)
 describe("UploadQueue", () => {
   it("sends a few at a time, in the order in which they were added", async () => {
     const { queue, sent, add, names, rows } = setUp()
-    add("a", "b", "c", "d")
-    add("e")
+    await add("a", "b", "c", "d")
+    await add("e")
     expect(SENT_AT_ONCE).toBe(3)
     expect(names()).toEqual(["a", "b", "c"])
     expect(rows()).toEqual([
@@ -90,9 +105,9 @@ describe("UploadQueue", () => {
     expect(queue.isBusy()).toBe(false)
   })
 
-  it("says how much is sent, and when the server has all of it", () => {
+  it("says how much is sent, and when the server has all of it", async () => {
     const { sent, add, first } = setUp()
-    add("a")
+    await add("a")
     expect(first()).toMatchObject({ status: "sending", sent: 0 })
     sent[0].onProgress(0.4)
     expect(first()).toMatchObject({ status: "sending", sent: 0.4 })
@@ -100,13 +115,14 @@ describe("UploadQueue", () => {
     expect(first().status).toBe("storing")
   })
 
-  it("does not send what the browser knows to be refused", () => {
+  it("does not send what the browser knows to be refused", async () => {
     const { queue, names } = setUp()
     queue.add([
       { file: fileOf("largest", MAX_IMAGE_SIZE) },
       { file: fileOf("larger", MAX_IMAGE_SIZE + 1) },
       { file: fileOf("folder"), isFolder: true },
     ])
+    await settle()
     expect(names()).toEqual(["largest"])
     expect(queue.getState().uploads.slice(1)).toMatchObject([
       { failure: { reason: "refused", error: { code: "image_too_large" } } },
@@ -116,7 +132,7 @@ describe("UploadQueue", () => {
 
   it("stops one that is being sent, and forgets one that waits", async () => {
     const { queue, sent, remove, add, names, rows } = setUp()
-    add("a", "b", "c", "d", "e")
+    await add("a", "b", "c", "d", "e")
     const [a, , , d] = queue.getState().uploads
 
     queue.cancel(d.id)
@@ -133,7 +149,7 @@ describe("UploadQueue", () => {
 
   it("deletes the image when it was cancelled too late", async () => {
     const { queue, sent, remove, add, first, rows } = setUp()
-    add("a")
+    await add("a")
     sent[0].onProgress(1)
     queue.cancel(first().id)
     expect(sent[0].signal.aborted).toBe(false)
@@ -151,7 +167,7 @@ describe("UploadQueue", () => {
       throw new Error("lost")
     })
     const { queue, sent, add, first } = setUp(remove)
-    add("a")
+    await add("a")
     sent[0].onProgress(1)
     queue.cancel(first().id)
     await sent[0].answer({ image: { id: "stored" } })
@@ -163,7 +179,7 @@ describe("UploadQueue", () => {
     ["it may be stored", LOST, ["a: failed"]],
   ])("after a late cancel, %s", async (_, failure, left) => {
     const { queue, sent, add, first, rows } = setUp()
-    add("a")
+    await add("a")
     sent[0].onProgress(1)
     queue.cancel(first().id)
     await sent[0].answer({ failure })
@@ -172,7 +188,7 @@ describe("UploadQueue", () => {
 
   it("sends one that failed again only when it is told to", async () => {
     const { queue, sent, add, names, first } = setUp()
-    add("a")
+    await add("a")
     await sent[0].answer({ failure: LOST })
     expect(first()).toMatchObject({ status: "failed", failure: LOST })
     expect(names()).toEqual(["a"])
@@ -180,6 +196,7 @@ describe("UploadQueue", () => {
     expect(queue.getState().changes).toBe(1)
 
     queue.sendAgain(first().id)
+    await settle()
     expect(names()).toEqual(["a", "a"])
     await sent[1].answer({ image: { id: "1" } })
     expect(first()).toMatchObject({ status: "done", image: { id: "1" } })
@@ -187,7 +204,7 @@ describe("UploadQueue", () => {
 
   it("keeps what failed until it is dismissed", async () => {
     const { queue, sent, add, rows } = setUp()
-    add("a", "b", "c")
+    await add("a", "b", "c")
     await sent[0].answer({ image: { id: "1" } })
     await sent[1].answer({ failure: NOT_STORED })
 
@@ -201,16 +218,110 @@ describe("UploadQueue", () => {
   })
 })
 
-describe("toUploadFailure", () => {
-  const status = (code: number) => new FetchError("text", "text", code)
+describe("UploadQueue, when the user signs out", () => {
+  it("sends nothing that waited, and keeps it for the same user", async () => {
+    const { queue, login, sent, add, names, rows, first } = setUp()
+    await add("a", "b", "c", "d")
+    login.user = undefined
+    await sent[0].answer({ image: { id: "1" } })
+    await sent[1].answer({ image: { id: "2" } })
+    expect(names()).toEqual(["a", "b", "c"])
 
+    // A screen opens, and nobody has said yet who that is.
+    queue.hide()
+    expect(rows()).toEqual([])
+    await expect(queue.checkUser()).rejects.toThrow()
+    expect(rows()).toEqual([])
+
+    login.user = "ann"
+    await queue.checkUser()
+    expect(rows()).toEqual(["a: done", "b: done", "c: sending", "d: failed"])
+    expect(queue.getState().uploads[3]).toMatchObject({
+      failure: { reason: "signed_out" },
+    })
+    // Not by itself, also now.
+    await settle()
+    expect(names()).toEqual(["a", "b", "c"])
+
+    queue.clearDone()
+    queue.cancel(first().id)
+    queue.sendAgain(queue.getState().uploads[0].id)
+    await settle()
+    expect(names()).toEqual(["a", "b", "c", "d"])
+  })
+
+  it("stops and forgets everything for another user", async () => {
+    const { queue, login, sent, remove, add, names, rows, first } = setUp()
+    await add("failed")
+    await sent[0].answer({ failure: NOT_STORED })
+    await add("a", "b", "c", "waiting")
+
+    login.user = "bea"
+    queue.hide()
+    expect(rows()).toEqual([])
+    // One of hers does not wait for the others, or go with them.
+    await add("hers")
+
+    expect(sent.slice(1, 4).map(({ signal }) => signal.aborted)).toEqual([
+      true,
+      true,
+      true,
+    ])
+    await settle()
+    expect(names()).toEqual(["failed", "a", "b", "c", "hers"])
+    expect(rows()).toEqual(["hers: sending"])
+    expect(first().user).toBe("bea")
+    expect(remove).not.toHaveBeenCalled()
+  })
+
+  it("does not send again for another user, who signed in elsewhere", async () => {
+    const { queue, login, sent, add, names, rows, first } = setUp()
+    await add("a")
+    await sent[0].answer({ failure: NOT_STORED })
+    login.user = "bea"
+    queue.sendAgain(first().id)
+    await settle()
+    expect(names()).toEqual(["a"])
+    expect(rows()).toEqual([])
+  })
+
+  it.each([undefined, "bea"])(
+    "deletes no image that was cancelled too late, as %s",
+    async (user) => {
+      const { queue, login, sent, remove, add, first, rows } = setUp()
+      await add("a")
+      sent[0].onProgress(1)
+      queue.cancel(first().id)
+      login.user = user
+      await sent[0].answer({ image: { id: "stored" } })
+      expect(remove).not.toHaveBeenCalled()
+      expect(rows()).toEqual(user ? [] : ["a: failed"])
+    }
+  )
+
+  it("forgets what nobody can be named for", async () => {
+    const { queue, login, add, rows } = setUp()
+    login.user = undefined
+    await add("a")
+    expect(rows()).toEqual(["a: failed"])
+    queue.hide()
+    login.user = "bea"
+    await queue.checkUser()
+    expect(rows()).toEqual([])
+  })
+})
+
+describe("toUploadFailure", () => {
   it.each([
     ["a lost connection", new TypeError("lost"), false, LOST],
     ["one that was cut off", new TypeError("lost"), true, NOT_STORED],
-    ["an error in Medusa, which undoes it", status(500), false, NOT_STORED],
-    ["a proxy without Medusa's answer", status(504), false, LOST],
-    ["an ended login", status(401), false, { reason: "signed_out" }],
-    ["a proxy's limit", status(413), false, { reason: "server_limit" }],
+    // Both can come after the image was stored.
+    ["an error in Medusa", errorOf(500), false, LOST],
+    ["a proxy without Medusa's answer", errorOf(504), false, LOST],
+    ["a proxy with a code of its own", errorOf(524), false, LOST],
+    ["an error before all was sent", errorOf(502), true, NOT_STORED],
+    ["an ended login", errorOf(401), false, { reason: "signed_out" }],
+    ["a proxy's limit", errorOf(413), false, { reason: "server_limit" }],
   ])("tells %s", (_, error, isCutOff, failure) => {
     expect(toUploadFailure(error, isCutOff)).toEqual(failure)
   })
@@ -221,6 +332,6 @@ describe("toUploadFailure", () => {
     expect(failure).toEqual({ reason: "refused", error })
     // The same file would be refused again.
     expect(canSendAgain(failure)).toBe(false)
-    expect(canSendAgain(toUploadFailure(status(403), false))).toBe(true)
+    expect(canSendAgain(toUploadFailure(errorOf(403), false))).toBe(true)
   })
 })

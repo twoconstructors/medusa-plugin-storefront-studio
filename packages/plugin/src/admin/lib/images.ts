@@ -3,7 +3,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { useEffect, useSyncExternalStore } from "react"
+import { useEffect, useLayoutEffect, useSyncExternalStore } from "react"
 import type { ImageType } from "../../images/formats"
 import { QUERY_KEY } from "./entries"
 import { postFile, sdk } from "./sdk"
@@ -35,14 +35,25 @@ export const useImages = (query: { offset: number; limit: number }) =>
     staleTime: 0,
   })
 
-/** How long deleting an image may take, in milliseconds. */
-const DELETE_TIMEOUT = 60_000
+/** How long the other requests of an upload may take, in milliseconds. */
+const REQUEST_TIMEOUT = 60_000
 
 const deleteImage = ({ id }: Pick<ListedImage, "id">) =>
   sdk.client.fetch(`${IMAGES}/${encodeURIComponent(id)}`, {
     method: "DELETE",
-    signal: AbortSignal.timeout(DELETE_TIMEOUT),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT),
   })
+
+const readUser = async (): Promise<string> => {
+  const { user } = await sdk.client.fetch<{ user: { id: string } }>(
+    "/admin/users/me",
+    {
+      query: { fields: "id" },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+    }
+  )
+  return user.id
+}
 
 const sendImage: SendFile<ListedImage> = async (file, options) => {
   const wasOffline = !navigator.onLine
@@ -65,14 +76,31 @@ const sendImage: SendFile<ListedImage> = async (file, options) => {
 export type ImageUploads = UploadQueue<ListedImage>
 
 export const createImageUploads = (): ImageUploads =>
-  new UploadQueue({ send: sendImage, remove: deleteImage })
+  new UploadQueue({ send: sendImage, remove: deleteImage, readUser })
 
-/** What is in the queue. Loads the lists of images again when one is stored. */
+/**
+ * What the signed-in user has in the queue. Loads the lists of images again when
+ * one is stored.
+ */
 export function useImageUploads(queue: ImageUploads) {
   const { uploads, changes } = useSyncExternalStore(
     queue.subscribe,
     queue.getState
   )
+  // Before the browser shows anything of someone who has signed out.
+  useLayoutEffect(() => queue.hide(), [queue])
+  useEffect(() => {
+    // Without an answer, they stay hidden until the next one.
+    const check = () => void queue.checkUser().catch(() => {})
+    check()
+    // Someone else can have signed in in another tab.
+    window.addEventListener("focus", check)
+    window.addEventListener("online", check)
+    return () => {
+      window.removeEventListener("focus", check)
+      window.removeEventListener("online", check)
+    }
+  }, [queue])
   const client = useQueryClient()
   useEffect(() => {
     if (changes > 0) {
@@ -84,7 +112,8 @@ export function useImageUploads(queue: ImageUploads) {
 
 /**
  * Those of the Media page. They go on while another screen of the admin is open,
- * and the page shows them again. Only closing the tab ends them.
+ * and the page shows them again. Only closing the tab ends them, or another user
+ * who signs in.
  */
 export const mediaUploads = createImageUploads()
 

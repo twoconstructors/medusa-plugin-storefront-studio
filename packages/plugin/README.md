@@ -118,9 +118,10 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 
 - **Find images** by searching their names, by filtering on use, type and the date of the upload, and by sorting. All of it is in the address.
 - **Upload** opens a drawer. Drop images there, or click to choose them, several at once. JPG, PNG, WebP, GIF and SVG are accepted, up to 20 MB each. While the library is empty, you can also drop them on the page itself.
-- **Each file has its own progress,** and one that is refused does not keep the others out. Three are sent at a time. Cancel one with its cross, and no image is left of it.
+- **Each file has its own progress,** and one that is refused does not keep the others out. Three are sent at a time. Cancel one with its cross. An image that was stored already is deleted again. When that fails, or nobody can say whether it was stored, the file stays in the drawer, which tells you to look in the library. If you cancel in the very last moment, an image can show up in the library without a message.
 - **You can go on working:** uploads continue when you close the drawer or open another screen of the admin, and Media says how many are left. When you close the browser tab, the browser asks first.
-- **When one failed,** the drawer says why, and has **Send again** where that can help. When the server's answer was lost, the image may be in the library already, so look for it before you send it again.
+- **When you sign out,** files that still wait are not sent. You find them in the drawer after you sign in again in the same tab. When someone else signs in there, your uploads end, and that person sees nothing of them.
+- **When one failed,** the drawer says why, and has **Send again** where that can help. When the server's answer was lost, or was an error of the server, the image may be in the library already, so look for it before you send it again.
 
 ## Read content in a storefront
 

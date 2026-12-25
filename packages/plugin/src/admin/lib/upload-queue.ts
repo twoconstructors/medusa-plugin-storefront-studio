@@ -1,4 +1,3 @@
-import { FetchError } from "@medusajs/js-sdk"
 import { IMAGE_TOO_LARGE, MAX_IMAGE_SIZE } from "../../images/formats"
 import { isRefusal } from "./use-error-text"
 
@@ -23,20 +22,17 @@ export type UploadFailure =
   /** It was stored already, and could not be deleted again. */
   | { reason: "not_cancelled" }
 
-/** What stands before Medusa answers so when it lost Medusa's own answer. */
-const GATEWAY_ERRORS = [502, 503, 504]
-
-/** `isCutOff` when the server cannot have the whole file. */
+/**
+ * `isCutOff` when the server cannot have the whole file. An error of the server
+ * does not say whether the image is stored: it can come after that, and also
+ * from a proxy.
+ */
 export function toUploadFailure(
   error: unknown,
   isCutOff: boolean
 ): UploadFailure {
   if (!isRefusal(error)) {
-    // An upload that broke in Medusa itself is undone.
-    const isUndone =
-      error instanceof FetchError &&
-      !GATEWAY_ERRORS.includes(error.status ?? 0)
-    return { reason: "no_answer", mayBeStored: !isUndone && !isCutOff }
+    return { reason: "no_answer", mayBeStored: !isCutOff }
   }
   if (error.status === 401) {
     return { reason: "signed_out" }
@@ -65,10 +61,15 @@ type Progress<Image> =
   | { status: "done"; image: Image }
   | { status: "failed"; failure: UploadFailure }
 
-export type Upload<Image> = { id: string; file: File } & Progress<Image>
+export type Upload<Image> = {
+  id: string
+  file: File
+  /** The id of who chose it. Missing until the server has said who that is. */
+  user?: string
+} & Progress<Image>
 
 export type UploadState<Image> = {
-  /** In the order in which they were added. */
+  /** Those of the signed-in user, in the order in which they were added. */
   uploads: readonly Upload<Image>[]
   /** How often the library changed, or may have. */
   changes: number
@@ -97,23 +98,38 @@ export function canSendAgain(failure: UploadFailure): boolean {
 /**
  * Sends files to the media library, each alone and a few at a time. It never
  * sends one again by itself, because the first could be stored already.
+ *
+ * Someone else can sign in while it exists, because Medusa does not load the
+ * admin again for that. So it asks the server who is signed in before it sends
+ * or deletes anything, and forgets the files of everyone else.
  */
 export class UploadQueue<Image> {
   private readonly send: SendFile<Image>
   private readonly remove: (image: Image) => Promise<unknown>
+  private readonly readUser: () => Promise<string>
+  /** Also those that are not shown, as long as it is not sure whose they are. */
+  private all: readonly Upload<Image>[] = []
   private state: UploadState<Image> = { uploads: [], changes: 0 }
   private readonly listeners = new Set<() => void>()
   /** Of the requests that run. */
   private readonly stops = new Map<string, AbortController>()
   private lastId = 0
+  /** Who is signed in, as far as it is known. */
+  private user: string | undefined
+  /** How often the server was asked for that, and which answer counts. */
+  private asked = 0
+  private answered = 0
 
   constructor(options: {
     send: SendFile<Image>
     /** Deletes an image that was stored before it was cancelled. */
     remove: (image: Image) => Promise<unknown>
+    /** Gives the id of the signed-in user, or throws. */
+    readUser: () => Promise<string>
   }) {
     this.send = options.send
     this.remove = options.remove
+    this.readUser = options.readUser
   }
 
   readonly subscribe = (listener: () => void) => {
@@ -126,7 +142,28 @@ export class UploadQueue<Image> {
   readonly getState = (): UploadState<Image> => this.state
 
   isBusy(): boolean {
-    return this.state.uploads.some(isRunning)
+    return this.all.some(isRunning)
+  }
+
+  /**
+   * Shows nothing that is there until `checkUser` says whose it is. Call it when
+   * a screen opens, because someone else can have signed in meanwhile.
+   */
+  hide(): void {
+    this.user = undefined
+    // An answer that is on its way is from before.
+    this.answered = ++this.asked
+    // Of the others, nobody can say any more who chose them.
+    this.update(this.all.filter(({ user }) => user !== undefined))
+  }
+
+  /**
+   * Asks who is signed in, and goes on with their files. Those of another user
+   * are stopped and forgotten. It throws when there is no answer.
+   */
+  async checkUser(): Promise<void> {
+    await this.identify()
+    this.startWaiting()
   }
 
   add(chosen: ChosenFile[]): void {
@@ -134,17 +171,18 @@ export class UploadQueue<Image> {
       ({ file, isFolder }): Upload<Image> => ({
         id: String(++this.lastId),
         file,
+        user: this.user,
         ...firstProgress(file, isFolder),
       })
     )
-    this.update([...this.state.uploads, ...added])
-    this.sendNext()
+    this.update([...this.all, ...added])
+    void this.sendNext()
   }
 
   /**
    * Leaves no image behind. A file that is not sent completely is not stored.
    * One that is could be, whatever happens to the request, so its answer is
-   * waited for and the image deleted.
+   * waited for and the image deleted. When that cannot be done, the list says so.
    */
   cancel(id: string): void {
     const upload = this.find(id)
@@ -167,30 +205,82 @@ export class UploadQueue<Image> {
     const upload = this.find(id)
     if (upload?.status === "failed" && canSendAgain(upload.failure)) {
       this.set(id, { status: "waiting" })
-      this.sendNext()
+      void this.sendNext()
     }
   }
 
   /** Takes those out of the list that are in the library. */
   clearDone(): void {
-    const left = this.state.uploads.filter(({ status }) => status !== "done")
-    if (left.length < this.state.uploads.length) {
+    const left = this.all.filter(({ status }) => status !== "done")
+    if (left.length < this.all.length) {
       this.update(left)
     }
   }
 
-  private sendNext(): void {
-    for (const { id, file, status } of this.state.uploads) {
+  /** Without knowing the user, what waits fails and is not sent later. */
+  private async sendNext(): Promise<void> {
+    if (!this.all.some(({ status }) => status === "waiting")) {
+      return
+    }
+    try {
+      await this.checkUser()
+    } catch (error) {
+      const failure = toUploadFailure(error, true)
+      this.update(
+        this.all.map((upload) =>
+          upload.status === "waiting"
+            ? { ...upload, status: "failed", failure }
+            : upload
+        )
+      )
+    }
+  }
+
+  private async identify(): Promise<void> {
+    const turn = ++this.asked
+    let user: string
+    try {
+      user = await this.readUser()
+    } catch (error) {
+      if (turn < this.answered) {
+        return
+      }
+      throw error
+    }
+    if (turn < this.answered) {
+      return
+    }
+    this.answered = turn
+    this.user = user
+
+    const isOthers = (upload: Upload<Image>) =>
+      upload.user !== undefined && upload.user !== user
+    const others = this.all.filter(isOthers)
+    this.update(
+      this.all
+        .filter((upload) => !isOthers(upload))
+        .map((upload) => ({ ...upload, user }))
+    )
+    others.forEach(({ id }) => this.stops.get(id)?.abort())
+  }
+
+  /** Right after the user is known, and not later. */
+  private startWaiting(): void {
+    for (const upload of this.all) {
       if (this.stops.size >= SENT_AT_ONCE) {
         return
       }
-      if (status === "waiting") {
-        void this.run(id, file)
+      if (
+        upload.status === "waiting" &&
+        upload.user !== undefined &&
+        upload.user === this.user
+      ) {
+        void this.run(upload)
       }
     }
   }
 
-  private async run(id: string, file: File): Promise<void> {
+  private async run({ id, file, user }: Upload<Image>): Promise<void> {
     const stop = new AbortController()
     this.stops.set(id, stop)
     this.set(id, { status: "sending", sent: 0 })
@@ -205,13 +295,14 @@ export class UploadQueue<Image> {
         }
       },
     })
-    await this.finish(id, answer)
+    await this.finish(id, user, answer)
     this.stops.delete(id)
-    this.sendNext()
+    void this.sendNext()
   }
 
   private async finish(
     id: string,
+    user: string | undefined,
     answer: Awaited<ReturnType<SendFile<Image>>>
   ): Promise<void> {
     const status = this.find(id)?.status
@@ -236,46 +327,65 @@ export class UploadQueue<Image> {
 
     if (!isCancelled) {
       this.set(id, { status: "done", image: answer.image })
+    } else if (await this.removeFor(user, answer.image)) {
+      this.drop(id)
     } else {
-      const isRemoved = await this.remove(answer.image).then(
-        () => true,
-        () => false
-      )
-      if (isRemoved) {
-        this.drop(id)
-      } else {
-        this.set(id, { status: "failed", failure: { reason: "not_cancelled" } })
-      }
+      this.set(id, { status: "failed", failure: { reason: "not_cancelled" } })
     }
     this.countChange()
   }
 
+  /** Only as the user who uploaded it. */
+  private async removeFor(
+    user: string | undefined,
+    image: Image
+  ): Promise<boolean> {
+    try {
+      await this.identify()
+      if (user !== this.user) {
+        return false
+      }
+      await this.remove(image)
+      return true
+    } catch {
+      return false
+    }
+  }
+
   private find(id: string): Upload<Image> | undefined {
-    return this.state.uploads.find((upload) => upload.id === id)
+    return this.all.find((upload) => upload.id === id)
   }
 
   /** Does nothing for one that is not in the list any more. */
   private set(id: string, progress: Progress<Image>): void {
     this.update(
-      this.state.uploads.map((upload) =>
-        upload.id === id ? { id, file: upload.file, ...progress } : upload
+      this.all.map((upload) =>
+        upload.id === id
+          ? { id, file: upload.file, user: upload.user, ...progress }
+          : upload
       )
     )
   }
 
   private drop(id: string): void {
-    this.update(this.state.uploads.filter((upload) => upload.id !== id))
+    this.update(this.all.filter((upload) => upload.id !== id))
   }
 
   private countChange(): void {
-    this.update(this.state.uploads, this.state.changes + 1)
+    this.update(this.all, this.state.changes + 1)
   }
 
   private update(
-    uploads: readonly Upload<Image>[],
+    all: readonly Upload<Image>[],
     changes = this.state.changes
   ): void {
-    this.state = { uploads, changes }
+    this.all = all
+    this.state = {
+      uploads: all.filter(
+        ({ user }) => user === undefined || user === this.user
+      ),
+      changes,
+    }
     this.listeners.forEach((listener) => listener())
   }
 }

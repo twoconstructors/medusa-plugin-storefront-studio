@@ -63,6 +63,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **`Copy`** says "Copied", in English, also when the browser refused it. Our `ChangesDialog` calls `navigator.clipboard` itself.
 - **`DatePicker`** calls `onChange` while a year is typed, with the years 2, 20 and 202 first. Once it has a date, it does not follow another one in `value`, only `null`.
 - **The admin's login** is a session cookie by default. With `ADMIN_AUTH_TYPE=jwt`, as in our store's `.env.template`, it is a token under `medusa_auth_token` in the browser's `localStorage`. All tabs share either one, so signing in again in one is enough for the others.
+- **Medusa's logout and login** do not load the admin again. They empty the query cache, but what a module of the plugin keeps outside React stays for the next user. Our upload queue asks `/admin/users/me` before it does anything.
 - **Medusa's login** goes back to the address that was opened, but without its query. A link to a filtered list shows the whole list to someone who has to sign in first.
 - **Escape in an open `FocusModal` or `Drawer`** closes it whatever the element with the focus does, because it listens in the capture phase. A small form inside, such as the address of a link, belongs in a `Popover`, which is then the only one that closes.
 - **`FocusModal.Header`** names its button only "Close", in English, and always shows the Esc key, also on a phone. Our `EditorHeader` is built from `FocusModal.Close` instead.

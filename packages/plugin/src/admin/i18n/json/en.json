@@ -157,7 +157,7 @@
         "refused": "Not added. {{reason}}",
         "no_image": "Only images can be uploaded.",
         "no_answer": "Not added. The connection was lost, or the server has a problem. Send it again.",
-        "may_be_stored": "The answer from the server was lost, so the image may be in the library already. Look for it there first. If you send it again, you can have it twice.",
+        "may_be_stored": "The connection was lost, or the server has a problem, so the image may be in the library already. Look for it there first. If you send it again, you can have it twice.",
         "signed_out": "Not added. Your login has ended. Sign in again in another tab, then come back and send it again.",
         "server_limit": "Not added. Your server takes no files of this size. The limit is set outside Medusa, such as in a proxy, so ask the developer of your store.",
         "folder": "Not added. This is a folder. Open it and choose the images inside.",

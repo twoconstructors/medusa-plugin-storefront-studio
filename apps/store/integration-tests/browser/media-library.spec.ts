@@ -1,5 +1,6 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test"
-import { expect, openAdmin, PHONE, signIn, test } from "./test"
+import { createUser } from "./editor"
+import { expect, fillLogin, openAdmin, PHONE, signIn, test } from "./test"
 
 const PATH = "/storefront/media"
 const IMAGES = "/admin/content/images"
@@ -213,6 +214,8 @@ test("a library without images takes the first ones by a click", async ({
 
 test("one bad file does not keep the others out", async ({ page, get }) => {
   await openAdmin(page, PATH)
+  // While the list loads, the button is the one that opens the drawer.
+  await expect(page.getByText("No images yet")).toBeVisible()
   const uploads = countUploads(page)
 
   const chooser = page.waitForEvent("filechooser")
@@ -442,6 +445,121 @@ test("an upload goes on when the drawer is closed or the page left", async ({
   await expect(names(page)).toHaveCount(3)
 })
 
+/** With Medusa's own menu, which does not load the admin again. */
+async function signOut(page: Page) {
+  await page.getByRole("button", { name: "admin@example.com" }).click()
+  await page.getByRole("menuitem", { name: "Log out" }).click()
+  await expect(page).toHaveURL(/\/app\/login$/)
+}
+
+/** Without a reload, which would empty every list. */
+async function goToMedia(page: Page) {
+  await page.getByRole("link", { name: "Storefront", exact: true }).click()
+  await page
+    .getByRole("navigation", { name: "Storefront" })
+    .getByRole("link", { name: "Media" })
+    .click()
+  await expect(names(page).first()).toBeVisible()
+}
+
+test("another user neither sees nor sends the files of the one before", async ({
+  page,
+  request,
+}) => {
+  await store(request, "first.png")
+  const other = await createUser(request, "Bea", "Berg")
+  await openAdmin(page, PATH)
+  await uploadButton(page).click()
+  await holdAnswers(page)
+  const uploads = countUploads(page)
+  await choose(
+    page,
+    fileOf("large.png", pngOf(20 * MB + 1)),
+    ...["a.png", "b.png", "c.png", "waiting.png"].map((name) => fileOf(name))
+  )
+  await expect(row(page, "large.png")).toContainText("Not added.")
+  await expect(row(page, "waiting.png")).toContainText("Waiting")
+  await expect.poll(uploads).toBe(3)
+  await page.keyboard.press("Escape")
+  await expect(page.getByText("4 images are being uploaded.")).toBeVisible()
+
+  await signOut(page)
+  await fillLogin(page, other)
+  await goToMedia(page)
+
+  await expect(page.getByText("being uploaded")).toBeHidden()
+  await expect(page.getByText("upload failed")).toBeHidden()
+  await uploadButton(page).click()
+  await expect(drop(page)).toBeVisible()
+  await expect(drawer(page).getByRole("listitem")).toHaveCount(0)
+  // The places of the three are free now, so give the fourth time to go.
+  await page.waitForTimeout(1_000)
+  expect(uploads()).toBe(3)
+})
+
+test("after a logout, the same user can send what waited", async ({
+  page,
+  request,
+}) => {
+  await store(request, "first.png")
+  await openAdmin(page, PATH)
+  await uploadButton(page).click()
+  const answers = await holdAnswers(page)
+  const uploads = countUploads(page)
+  await choose(
+    page,
+    ...["a.png", "b.png", "c.png", "waiting.png"].map((name) => fileOf(name))
+  )
+  await expect.poll(uploads).toBe(3)
+  await page.keyboard.press("Escape")
+
+  await signOut(page)
+  const refused = page.waitForResponse(
+    (answer) =>
+      answer.url().includes("/admin/users/me?fields=id") &&
+      answer.status() === 401
+  )
+  for (let index = 0; index < 3; index++) {
+    await answers.letThrough()
+  }
+  await refused
+  await fillLogin(page)
+  await goToMedia(page)
+
+  await expect(page.getByText("1 upload failed.")).toBeVisible()
+  await page.getByRole("button", { name: "Show uploads" }).click()
+  await expect(row(page, "waiting.png")).toContainText("Your login has ended")
+  expect(uploads()).toBe(3)
+  await drawer(page)
+    .getByRole("button", { name: "Send waiting.png again" })
+    .click()
+  await answers.letThrough()
+  await expect(row(page, "waiting.png")).toContainText("Added")
+})
+
+test("an error of the server does not say that nothing was stored", async ({
+  page,
+}) => {
+  await openAdmin(page, PATH)
+  await expect(page.getByText("No images yet")).toBeVisible()
+  // The image is stored, and the answer breaks after that.
+  await page.route(`**${IMAGES}`, async (route) => {
+    await route.fetch()
+    await route.fulfill({
+      status: 500,
+      json: { type: "unknown_error", message: "An unknown error occurred." },
+    })
+  })
+  const chooser = page.waitForEvent("filechooser")
+  await uploadButton(page).click()
+  await (await chooser).setFiles([fileOf("broken.png")])
+
+  await expect(row(page, "broken.png")).toContainText(
+    "the image may be in the library already"
+  )
+  await expect(names(page)).toHaveText(["broken.png"])
+})
+
 test("closing the tab during an upload asks first", async ({ page }) => {
   await openAdmin(page, PATH)
   await expect(page.getByText("No images yet")).toBeVisible()
@@ -548,6 +666,9 @@ test("a large library has pages, and can be loaded again after an error", async 
   }
   await openAdmin(page, PATH)
   await expect(names(page)).toHaveCount(15)
+  // As drawn, and lower than Medusa's own.
+  const pages = (await page.locator(".sfs-pagination").boundingBox())!
+  expect(pages.height).toBe(48)
   await page.getByRole("button", { name: "Next" }).click()
   await expect(names(page)).toHaveText(["1.png"])
   await expect(page).toHaveURL(/\?offset=15$/)
