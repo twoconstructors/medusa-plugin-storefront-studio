@@ -1,0 +1,68 @@
+# 0011. Media library
+
+- Status: proposed
+- Date: 2026-12-25
+- Supersedes: none
+
+## Context
+
+Blocks and pages have had image fields since D1, which hold the id of an image that could not exist yet ([0004](0004-block-and-field-definitions.md)). Medusa's File Module stores and deletes files but cannot list them, and its upload route does not check what a file is. Storefronts will read the form of an image, and other code the routes and the event, so these are expensive to change. With Medusa's local storage, an uploaded file opens on the admin's own address, so a script in an SVG could act as the admin who is signed in there.
+
+## Decision
+
+**The library is a table of the plugin,** `storefront_studio_image`: `file_id`, `url`, `name`, `type`, `size`, `width`, `height`, `alt`, `created_by`. The file itself is in Medusa's File Module, with public access. An image belongs to no entry and has no draft: a change to it is live when it is saved.
+
+**The server decides what a file is** from its bytes, never from its name or the type that was sent. JPG, PNG, WebP, GIF and SVG are accepted, up to 20 MB. The width and height are those that a browser shows, so a rotation stored in a JPG counts; they are `null` for an SVG that does not state them. The name under which the file is stored is made by the server, with the extension of the type that it found.
+
+**An SVG is refused unless all of it is known to be safe.** It is read by a strict XML parser, `saxes`, and compared with a list of allowed elements and attributes. What is not on the list refuses the file, and so do a document type, a processing instruction, and an address that leads out of the file. Nothing is removed from a file: it is stored as it was sent, or not at all.
+
+**Alt text** is the image's own, for every place that uses it. `alt` is translatable and `""` when empty. Its translations are written straight to Medusa's Translation Module when the image is saved. They have no `original` and are never out of date, they do not count for how far a page is translated, and one that was edited in Medusa's screen is simply the current one. A save changes only what it names, and the last one wins.
+
+**Where an image is used** is in `storefront_studio_image_usage`: `image_id`, `entry_id`, `version_id`. A version has a row for each image that it names, in a field or a translation of one, written in the transaction that writes the version. An image is in use when a draft names it, or the live version of an entry that is live. An image that was put into a live text through Medusa's own screen is not counted.
+
+**Deleting** is for good, and is refused while the image is in use. The transaction locks the image's row, checks the use and deletes the row; the file is deleted after the commit, and one that could not be deleted is logged. A write of a version takes a shared lock on the rows of its images, in sorted order, so that no server deletes an image while another starts to use it. When only earlier versions name the image, the answers say which, so that the editor can be warned.
+
+**An image that does not exist** can be named by a draft, for example after an earlier version was restored. A save keeps it and warns with `unknown_image` at the field. A publish refuses it with the same code. In a translation in a language that the store does not have, it only warns, because no editor could reach it there. On a live page, a translation that names one gives the original's image, and an original gives `null`.
+
+**The Store API returns an image as** `{ url, alt, width, height }`, or `null`. `alt` is in the language of the answer and falls back to the original.
+
+**Admin routes** are under `/admin/content/images`:
+
+| Route | Does |
+| --- | --- |
+| `GET /`, `POST /` | List; upload one file as `file`, in a multipart body |
+| `GET /:id`, `POST /:id`, `DELETE /:id` | Read; save any of `name`, `alt` and `translations`; delete |
+
+An image is `{ id, url, name, type, size, width, height, alt, usage_count, created_at, created_by }`. One that is read alone also has `translations`, a text for each language that the store has, `used_in`, the entries that use it as `{ id, type, title }`, and `earlier_versions`, the entries of which only earlier versions do, with their number as `count`. `usage_count` is the number of entries in `used_in`. The errors of our own are `unsupported_image`, `unsafe_svg` and `image_too_large` for a file, and `image_in_use` with `used_in` for a delete, all as `400`.
+
+**The event** `storefront_studio.image.updated` is sent after a save that changed an alt text, also a translation. It has `{ id, entries }`, the live entries that use the image as `{ id, type, slug, locales }`, like the events of an entry ([0005](0005-the-content-api.md)). An upload and a delete change nothing that is live and send none.
+
+**Two dependencies** of the plugin come with this: `multer`, which Medusa uses for its own uploads, and `saxes`.
+
+## Consequences
+
+- Product descriptions, site settings, menus and custom blocks get images, their use and the rules for deleting from the field's kind.
+- Some harmless SVG files are refused, and have to be exported in a simpler form. The list can grow.
+- Each upload is in the server's memory while it is stored, as with Medusa's own route.
+- When the plugin's table and the file storage disagree after a crash, a file is left over, never an image without its file.
+- A stored `url` stays as it is when a store changes its file storage; moving the files is the store's work.
+- Two people who edit the same alt text at once are not told of each other.
+
+## Alternatives
+
+- `id`, name and type in the Store API: declined by the owner; they can be added later.
+- Refusing only known dangers in an SVG, or no SVG at all: declined by the owner; the first is easier to get around, the second departs from the spec.
+- Removing what is unsafe from an SVG: not taken at scope, because a cleaned file can still be read differently by a browser, and the editor would not know that it changed.
+- `image-size` for the measures: declined by the owner; the bytes are read for the type anyway.
+- An XML parser of our own: declined by the owner, because the check is about security.
+- Publishing a page with a deleted image: declined by the owner; the gap would be seen by visitors first.
+- Alt texts in translations of our own, with marks for out of date: declined by the owner; Medusa's screen would not show them.
+- An event with only the image's id: declined by the owner; each storefront would have to find the pages.
+- Several files in one request: declined by the owner; each file has its own progress, cancelling and error.
+
+## Rules
+
+- **Uploads.** Take the type and the measures of a file from its bytes, never from its name or the type that was sent. Refuse an SVG with anything that is not on the list of allowed parts, and never repair one. Make the stored file's name on the server.
+- **Image use.** Every write of a version writes its rows in the usage table in the same transaction, under a shared lock on its images in sorted order. Delete an image only under its row's lock, never while a draft or a live version names it, and the file after the commit. (with: 0003)
+- **Missing images.** Keep an image that does not exist in a draft with the warning `unknown_image`, refuse it on a publish, and never let it break an answer of the Store API.
+- **Alt text.** Write an image's translations only when the image is saved, and put them back when the save fails. Send `storefront_studio.image.updated` with the live entries that use it when an alt text has changed. (with: 0005, 0007)

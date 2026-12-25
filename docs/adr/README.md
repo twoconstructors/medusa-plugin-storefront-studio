@@ -14,3 +14,4 @@ Decisions that would be expensive to reverse, one file each, named `<number>-<sl
 | [0008](0008-admin-screens.md) | Admin screens | accepted |
 | [0009](0009-live-preview.md) | Live preview | accepted |
 | [0010](0010-storefront-package.md) | Storefront package | accepted |
+| [0011](0011-media-library.md) | Media library | proposed |
