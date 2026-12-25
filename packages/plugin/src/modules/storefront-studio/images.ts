@@ -21,6 +21,8 @@ export type ImageFilters = {
   created_at?: DateFilter
 }
 
+export const IMAGE_ID_PREFIX = "sfimage"
+
 export type ImageRow = InferTypeOf<typeof StorefrontStudioImage>
 
 /** What an editor can change of an image, besides its translations. */
@@ -29,6 +31,7 @@ export type ImageColumns = Partial<Pick<ImageRow, "name" | "alt">>
 /** An image that is about to be added. Its file is stored already. */
 export type NewImage = Pick<
   ImageRow,
+  | "id"
   | "file_id"
   | "url"
   | "name"

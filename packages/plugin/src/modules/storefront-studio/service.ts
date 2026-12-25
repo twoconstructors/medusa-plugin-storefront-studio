@@ -1979,14 +1979,14 @@ export default class StorefrontStudioService extends MedusaService({
   /**
    * Deletes an image for good, and returns the id of its file, which is still
    * there. `removeTexts` runs before it, while nobody else can change the image,
-   * and removes its translations from Medusa. `undefined` when there is no such
-   * image.
+   * and removes its translations from Medusa. It gets the file's id too.
+   * `undefined` when there is no such image.
    */
   @InjectManager()
   @EmitEvents()
   async deleteImage(
     id: string,
-    removeTexts: () => Promise<void>,
+    removeTexts: (fileId: string) => Promise<void>,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string | undefined> {
     return await this.deleteImage_(id, removeTexts, sharedContext)
@@ -1995,14 +1995,14 @@ export default class StorefrontStudioService extends MedusaService({
   @InjectTransactionManager()
   protected async deleteImage_(
     id: string,
-    removeTexts: () => Promise<void>,
+    removeTexts: (fileId: string) => Promise<void>,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string | undefined> {
     const row = await findImage(id, "for update", sharedContext)
     if (!row) {
       return undefined
     }
-    await removeTexts()
+    await removeTexts(row.file_id)
     await this.images_.delete(id, sharedContext)
     return row.file_id
   }

@@ -71,7 +71,7 @@ export async function saveImage(
 ): Promise<{ image: ImageWithTranslations; undo: SavedImage }> {
   const undo: SavedImage = { id, previous: {}, saved: columns, changes: [] }
   let texts: Record<string, string> = {}
-  const image = await withTexts(container, id, (onChange) =>
+  const image = await withTexts(container, (onChange) =>
     serviceOf(container).changeImage(id, async ({ name, alt }) => {
       undo.previous = { name, alt }
       const medusa = await readMedusa(container, [id], true)
@@ -86,7 +86,7 @@ export async function saveImage(
           to,
         }))
         .filter(({ from, to }) => from !== to)
-      onChange(undo.changes)
+      onChange(undo)
       await writeMedusa(container, medusa.texts, undo.changes, [])
       texts = { ...byLocale(medusa.texts, locales), ...translations }
       return columns
@@ -121,43 +121,73 @@ export async function undoSaveImage(
 /**
  * Deletes an image and its translations, or nothing of either. Its file is still
  * there, because a file cannot be put back: the answer is the file's id, or
- * `undefined` when there is no such image.
+ * `undefined` when there is no such image. An error after the image is gone is
+ * logged and not thrown, because nothing can undo that, and the file is next.
  */
 export async function deleteImageWithTexts(
   container: MedusaContainer,
   id: string
 ): Promise<string | undefined> {
-  return await withTexts(container, id, (onChange) =>
-    serviceOf(container).deleteImage(id, async () => {
-      const { texts } = await readMedusa(container, [id], true)
-      onChange(removals(texts, [id]))
-      await writeMedusa(container, texts, [], [id])
-    })
-  )
-}
-
-/**
- * Runs a change that writes to Medusa inside the plugin's transaction. When that
- * fails, what it wrote is put back. `onChange` takes it before it is written,
- * because writing can fail halfway.
- */
-async function withTexts<Result>(
-  container: MedusaContainer,
-  id: string,
-  run: (onChange: (changes: TextChange[]) => void) => Promise<Result>
-): Promise<Result> {
-  let changes: TextChange[] = []
+  let fileId: string | undefined
   try {
-    return await oneAtATime(() =>
-      run((all) => {
-        changes = all
+    return await withTexts(container, (onChange) =>
+      serviceOf(container).deleteImage(id, async (file) => {
+        fileId = file
+        const { texts } = await readMedusa(container, [id], true)
+        const changes = removals(texts, [id])
+        onChange({ id, previous: {}, saved: {}, changes })
+        await writeMedusa(container, texts, [], [id])
       })
     )
   } catch (error) {
-    if (changes.length > 0) {
-      const undo = { id, previous: {}, saved: {}, changes }
+    if (fileId === undefined || !(await isGone(container, id, fileId))) {
+      throw error
+    }
+    container
+      .resolve(ContainerRegistrationKeys.LOGGER)
+      .error(
+        `The image "${id}" was deleted, but Medusa's event about it may not have been sent: ${messageOf(error)}`
+      )
+    return fileId
+  }
+}
+
+/** Whether a delete that failed was committed all the same. */
+async function isGone(
+  container: MedusaContainer,
+  id: string,
+  fileId: string
+): Promise<boolean> {
+  try {
+    const found = await serviceOf(container).listStorefrontStudioImages({ id })
+    return found.length === 0
+  } catch (error) {
+    container
+      .resolve(ContainerRegistrationKeys.LOGGER)
+      .error(
+        `Deleting the image "${id}" failed, but it may be gone. Then its file "${fileId}" is left over: ${messageOf(error)}`
+      )
+    return false
+  }
+}
+
+/**
+ * Runs a change that writes to Medusa inside the plugin's transaction. When it
+ * fails, it is undone, the image's own columns too: Medusa sends its events after
+ * the commit, so a change that failed can be stored. `onChange` takes what to
+ * undo before anything is written, because writing can fail halfway.
+ */
+async function withTexts<Result>(
+  container: MedusaContainer,
+  run: (onChange: (undo: SavedImage) => void) => Promise<Result>
+): Promise<Result> {
+  const started: SavedImage[] = []
+  try {
+    return await oneAtATime(() => run((undo) => started.push(undo)))
+  } catch (error) {
+    for (const undo of started) {
       await undoSaveImage(container, undo).catch((failure) =>
-        logFailedUndo(container, id, failure)
+        logFailedUndo(container, undo.id, failure)
       )
     }
     throw error
@@ -187,7 +217,7 @@ function logFailedUndo(
   container
     .resolve(ContainerRegistrationKeys.LOGGER)
     .error(
-      `The alt texts of the image "${id}" in Medusa may not be the ones from before, because undoing a change failed: ${messageOf(error)}`
+      `The image "${id}" and its translations may not be as they were before, because undoing a change failed: ${messageOf(error)}`
     )
 }
 

@@ -1,9 +1,10 @@
 import { model } from "@medusajs/framework/utils"
+import { IMAGE_ID_PREFIX } from "../images"
 
 /** An image of the media library. The file itself is in Medusa's File Module. */
 export const StorefrontStudioImage = model
   .define("storefront_studio_image", {
-    id: model.id({ prefix: "sfimage" }).primaryKey(),
+    id: model.id({ prefix: IMAGE_ID_PREFIX }).primaryKey(),
     /** The File Module's id. */
     file_id: model.text(),
     url: model.text(),

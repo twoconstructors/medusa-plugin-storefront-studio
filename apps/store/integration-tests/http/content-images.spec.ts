@@ -228,6 +228,32 @@ medusaIntegrationTestRunner({
         })
     }
 
+    /**
+     * Lets Medusa fail when it sends an event about an image, which it does after
+     * the commit. Returns the images that the table had each time.
+     */
+    const failingEvents = (times = Infinity) => {
+      const bus = getContainer().resolve(Modules.EVENT_BUS)
+      const emit = bus.emit.bind(bus)
+      const committed: Row[][] = []
+      jest.spyOn(bus, "emit").mockImplementation(async (...args: any[]) => {
+        const isOurs = [args[0]]
+          .flat()
+          .some(({ name }) => name.includes("storefront-studio-image"))
+        if (isOurs && committed.length < times) {
+          committed.push(await rows())
+          throw new Error("Events failed")
+        }
+        return await (emit as any)(...args)
+      })
+      return committed
+    }
+
+    const logged = () =>
+      jest
+        .spyOn(logger(), "error")
+        .mockImplementation(() => undefined as never)
+
     beforeEach(async () => {
       meanwhile = async () => undefined
       filesBefore = await readdir(FOLDER).catch(() => [])
@@ -404,6 +430,32 @@ medusaIntegrationTestRunner({
         expect(await rows()).toEqual([])
       })
 
+      it("leaves nothing when Medusa fails after the image was added", async () => {
+        const committed = failingEvents()
+
+        expect((await send([{}])).status).toBe(500)
+
+        // It was there when the upload failed, and gone after the undo.
+        expect(committed.map((images) => images.length)).toEqual([1, 0])
+        expect(await rows()).toEqual([])
+        expect(await newFiles()).toEqual([])
+      })
+
+      it("keeps the file of an image that cannot be removed again", async () => {
+        const error = logged()
+        failingEvents(1)
+        await refusing("delete", async () => {
+          expect((await send([{}])).status).toBe(500)
+        })
+
+        const [image, ...others] = await rows()
+        expect(others).toEqual([])
+        expect(await newFiles()).toEqual([image.file_id])
+        expect(error).toHaveBeenCalledWith(
+          expect.stringContaining(image.file_id)
+        )
+      })
+
       it("adds nothing when the file cannot be stored", async () => {
         jest
           .spyOn(files(), "createFiles")
@@ -452,6 +504,24 @@ medusaIntegrationTestRunner({
           name: "image.gif",
           created_by: null,
         })
+      })
+
+      it("stores the bytes that were checked, however the base64 is written", async () => {
+        const content = PNG.toString("base64")
+        for (const written of [
+          content.replace(/.{20}/g, "$&\r\n"),
+          content.replace(/=+$/, ""),
+          PNG.toString("base64url"),
+        ]) {
+          expect(written).not.toBe(content)
+          const { result } = await storefrontStudioUploadImageWorkflow(
+            getContainer()
+          ).run({
+            input: { name: "photo.png", content: written, user_id: null },
+          })
+          const fileId = await fileIdOf(result.image.id)
+          expect(await files().getAsBuffer(fileId)).toEqual(PNG)
+        }
       })
     })
 
@@ -783,6 +853,31 @@ medusaIntegrationTestRunner({
         expect(await read(id)).toEqual(before)
       })
 
+      it.each([
+        ["with translations", { translations: { "de-DE": "Neu" } }],
+        ["without translations", {}],
+      ])(
+        "changes nothing when Medusa fails after a save %s",
+        async (_, texts) => {
+          const { id } = await upload()
+          const before = await save(id, {
+            alt: "Linen",
+            translations: { "de-DE": "Leinen" },
+          })
+          const committed = failingEvents()
+
+          const { status } = await post(`/${id}`, {
+            name: "New.png",
+            alt: "New",
+            ...texts,
+          })
+
+          expect(status).toBe(500)
+          expect(committed[0]).toMatchObject([{ name: "New.png", alt: "New" }])
+          expect(await read(id)).toEqual(before)
+        }
+      )
+
       it("is undone when a later step fails, but not what changed since", async () => {
         const { id } = await upload()
         const before = await save(id, {
@@ -858,9 +953,7 @@ medusaIntegrationTestRunner({
       it("succeeds when the file cannot be deleted, and logs it", async () => {
         const { id } = await upload()
         const fileId = await fileIdOf(id)
-        const error = jest
-          .spyOn(logger(), "error")
-          .mockImplementation(() => undefined as never)
+        const error = logged()
         jest
           .spyOn(files(), "deleteFiles")
           .mockRejectedValue(new Error("Storage failed"))
@@ -870,6 +963,20 @@ medusaIntegrationTestRunner({
         expect(error).toHaveBeenCalledWith(expect.stringContaining(fileId))
         expect(await rows()).toEqual([])
         expect(await newFiles()).toEqual([fileId])
+      })
+
+      it("deletes the file too when Medusa fails after the image is gone", async () => {
+        const { id } = await upload()
+        await save(id, { translations: { "de-DE": "Leinen" } })
+        const error = logged()
+        const committed = failingEvents()
+
+        expect((await remove(id)).status).toBe(200)
+
+        expect(committed).toEqual([[]])
+        expect(error).toHaveBeenCalledWith(expect.stringContaining(id))
+        expect(await stored()).toEqual([])
+        expect(await newFiles()).toEqual([])
       })
 
       it("removes nothing when the image itself cannot be deleted", async () => {

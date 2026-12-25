@@ -467,6 +467,8 @@ To upload an image, send it as `file` in a multipart body, one in each request. 
 - **`translations`** has the alt text in each language of the store. It is also in Medusa, under Settings → Translations. A language that the store does not have is refused with the code `unknown_locale`, and your `defaultLocale` with `original_locale`, because its text is `alt`.
 - **Deleting** also removes the translations. When the file storage fails, the image is gone all the same, and the server's log names the file that is left over.
 
+In a store with Medusa's roles and permissions, a role needs Medusa's permissions on files for this: `file:read`, `file:create` to upload, `file:update` to change an image and `file:delete`.
+
 `GET /admin/content/images` returns `{ images, count, offset, limit }`, without `translations`. Its parameters have the form of [those for entries](#list-entries): `q` for a text in the name, `type` with one or several, such as `image/png`, `created_at`, and `order` with `name` or `created_at`. The last uploaded comes first when you leave `order` out.
 
 ### Content types and blocks

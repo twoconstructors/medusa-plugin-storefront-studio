@@ -8,7 +8,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Writes:** use the module's services with `@EmitEvents()`. Raw SQL does not invalidate the cache.
 - **Names of generated methods:** Medusa's types and its code form some plurals differently. The Hero's methods end in `Heroes`, but the types only know `Heros`, which compiles and then fails.
 - **JSON columns:** a generated `update…` method merges a JSON object into the stored one, so a key that is left out stays. To replace a draft's `content` whole, call `upsert({ id, content, … }, sharedContext)` on the module's internal service, `storefrontStudioEntryVersionService`, inside a method of our own service. `content-tables.spec.ts` tests both.
-- **Any generated method inside an open transaction,** also a `list…`, emits the model events collected so far when it returns: before the commit, and also when the transaction is rolled back after it. A cache could then keep the old row. Inside a transaction, write with the module's internal services, such as `storefrontStudioEntryService`, and read with generated methods only before the first write. The `@EmitEvents()` on the public method around it emits the events after the commit.
+- **Any generated method inside an open transaction,** also a `list…`, emits the model events collected so far when it returns: before the commit, and also when the transaction is rolled back after it. A cache could then keep the old row. Inside a transaction, write with the module's internal services, such as `storefrontStudioEntryService`, and read with generated methods only before the first write. The `@EmitEvents()` on the public method around it emits the events after the commit. An error of the event bus there reaches the caller, although the change is stored.
 - **A generated `create…` inside an open transaction** returns the row before it is written, so a nullable column that was not given is missing, not `null`.
 - **Reading several tables as of one moment:** give a method with `@InjectTransactionManager()` a context with `isolationLevel: "repeatable read"`. Without it, each query sees what was committed when it started. Inside a transaction that is already open, the level has no effect.
 - **Translation references** are `toSnakeCase(model.name)`, and `model.name` is PascalCase. Put the `StorefrontStudio` prefix in model names too.
@@ -81,6 +81,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Upload progress:** Medusa's client does not report any, so the upload component sends its own request with `XMLHttpRequest`.
 
 - **The local file provider** adds only the time in milliseconds to a file's name, so two uploads with one name at the same moment overwrite each other. Give each file a name of its own.
+- **A file's `content`** is read as base64 only when it is written exactly as Node writes it. With line breaks, without padding or as base64url, its characters are stored instead.
 - **`deleteFiles`** with the S3 provider logs a failure and does not throw, so nobody else learns that a file is left over.
 - **`multer`** reads a file's name as Latin-1 unless `defParamCharset` is `"utf8"`. Its errors are no HTTP errors, so Medusa would answer them with a `500`. When it refuses a file, it reads the rest of the request without keeping it, and answers after that.
 
