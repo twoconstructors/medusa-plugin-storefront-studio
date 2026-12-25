@@ -303,9 +303,10 @@ const Block = ({
   const countOf = (errors: Record<string, ContentError>) =>
     Object.keys(fields).filter((field) => errors[shownPathOf(field)]).length
   const problemCount = countOf(problems)
-  /** Whether a text has to be settled that was edited in Medusa. */
+  /** Whether a text in this language has to be settled that was edited in Medusa. */
   const hasVersions = [...(translating?.edits.values() ?? [])].some(
-    ({ place, isSettled }) => !isSettled && place.block?.key === key
+    ({ place, isSettled }) =>
+      !isSettled && place.block?.key === key && place.locale === locale
   )
   // An open block has the error at its field.
   const hiddenErrors = isOpen

@@ -398,6 +398,81 @@ test("a save that finds an edit does not take away the field that is typed in", 
   await expect(versions(page, "Title")).toContainText("In this draftÜber mich")
 })
 
+test("typing the same text as Medusa's by chance settles nothing", async ({
+  page,
+  createLive,
+  draftOf,
+  editInMedusa,
+  visit,
+}) => {
+  const id = await createLive()
+  await openAdmin(page, `${PATH}/${id}`)
+  await choose(page, /^German/)
+  await expect(selector(page)).toBeFocused()
+  await editInMedusa(id, "entry", { title: "Wir" })
+  await field(page, "Title").fill("Wi")
+  await expect(notice(page)).toContainText("1 text was changed")
+  await page.keyboard.type("r")
+  await expect(notice(page)).toBeHidden()
+  await expect(progress(page)).toHaveText("Saved")
+  await page.keyboard.type(" alle")
+  await expect(notice(page)).toContainText("1 text was changed")
+  await expect(field(page, "Title")).toHaveAccessibleDescription(
+    /^Two versions/
+  )
+  await toggle(page, "Hero: Hallo").focus()
+  await expect(versions(page, "Title")).toContainText("In this draftWir alle")
+  await expect(progress(page)).toHaveText("Saved")
+  expect((await draftOf(id)).translations[DE].title).not.toHaveProperty(
+    "replaces"
+  )
+  await publish(page)
+  await expect(problems(page).getByRole("listitem")).toHaveCount(1)
+  expect((await visit(DE)).title).toBe("Wir")
+})
+
+test("clearing a field to type anew does not settle a text removed in Medusa", async ({
+  page,
+  createLive,
+  draftOf,
+  editInMedusa,
+}) => {
+  const id = await createLive()
+  await openAdmin(page, `${PATH}/${id}`)
+  await choose(page, /^German/)
+  await expect(selector(page)).toBeFocused()
+  await editInMedusa(id, "entry", { title: "" })
+  await field(page, "Title").fill("Über")
+  await expect(notice(page)).toContainText("1 text was changed")
+  await field(page, "Title").fill("")
+  await expect(notice(page)).toBeHidden()
+  await page.keyboard.type("Neu")
+  await expect(notice(page)).toContainText("1 text was changed")
+  await toggle(page, "Hero: Hallo").focus()
+  await expect(versions(page, "Title")).toContainText("In this draftNeu")
+  await expect(versions(page, "Title")).toContainText("Live nowRemoved")
+  await expect(progress(page)).toHaveText("Saved")
+  expect((await draftOf(id)).translations[DE].title).not.toHaveProperty(
+    "replaces"
+  )
+})
+
+test("a closed block has the mark only in the language of the edit", async ({
+  page,
+  createLive,
+  editInMedusa,
+}) => {
+  const id = await createLive()
+  await editInMedusa(id, "hero", { heading: "Servus" })
+  await openAdmin(page, `${PATH}/${id}`)
+  const block = editor(page).getByRole("listitem").filter({ hasText: "Hero" })
+  await choose(page, /^Latvian/)
+  await expect(block).toContainText("2 missing")
+  await expect(block).not.toContainText("Two versions")
+  await choose(page, /^German/)
+  await expect(block).toContainText("Two versions")
+})
+
 test("a text in a language that the store has removed can be settled", async ({
   page,
   get,

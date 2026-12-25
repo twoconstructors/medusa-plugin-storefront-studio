@@ -405,20 +405,14 @@ const Editor = ({
       ...(followsTitle.current &&
         !isPublished && { slug: suggestSlug(title) }),
     })
-  const editByPath = new Map(edits.map((edit) => [edit.place.path, edit]))
   const translating: Translating | undefined = language && {
     language,
     originalName: languages?.original?.name,
     content,
     errors,
-    edits: editByPath,
+    edits: new Map(edits.map((edit) => [edit.place.path, edit])),
     onSettle: settle,
-    translate: (path, value) => {
-      const edit = editByPath.get(path)
-      // Whoever goes on typing in a text that is settled has seen Medusa's, so
-      // the choice does not come back with each letter.
-      store.translate(path, value, edit?.isSettled ? edit.medusa : undefined)
-    },
+    translate: store.translate.bind(store),
   }
   /** Of the title for search engines, as the form shows it. */
   const searchTitle = translating

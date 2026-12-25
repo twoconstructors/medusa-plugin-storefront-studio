@@ -37,7 +37,8 @@ export type Translating = {
   /** By path, the texts that were edited in Medusa, also those that are settled. */
   edits: ReadonlyMap<string, Edit>
   onSettle: SettleEdit
-  translate: (path: string, value: string) => void
+  /** As `DraftStore` has it. */
+  translate: (path: string, value: string, replaces?: string) => void
 }
 
 const isUnsettled = (edit: Edit | undefined): edit is Edit =>
@@ -129,9 +130,14 @@ export const TranslationField = ({
 
   /** Stays so when it is emptied, because it may be typed anew. */
   const [isChanging, setChanging] = useState(translation !== undefined)
-  /** An edit can be found out by any save, and must not take the field away then. */
-  const [isTyping, setTyping] = useState(false)
   const edit = edits.get(path)
+  /**
+   * Set while the field has the focus: an edit can be found out by any save, and
+   * must not take the field away then. `settled` is the text in Medusa that was
+   * settled before. Whoever goes on from there replaces it knowingly, but not
+   * whoever only comes across the same text while typing.
+   */
+  const [typing, setTyping] = useState<{ settled: string | undefined }>()
   const originalOf = (translation?: TranslatedText) => (
     <OriginalText
       kind={kind}
@@ -140,7 +146,7 @@ export const TranslationField = ({
       originalText={originalText}
     />
   )
-  if (isUnsettled(edit) && !isTyping) {
+  if (isUnsettled(edit) && !typing) {
     return (
       <EditChoice
         label={label}
@@ -208,13 +214,23 @@ export const TranslationField = ({
     >
       {(control) => (
         <div
-          onFocus={() => setTyping(true)}
+          onFocus={() =>
+            // Not again when it moves inside, such as to a button of a rich text.
+            setTyping(
+              (current) =>
+                current ?? {
+                  settled: edit?.isSettled ? edit.medusa : undefined,
+                }
+            )
+          }
           onBlur={({ currentTarget, relatedTarget }) => {
             // The form of a link in a rich text is elsewhere in the document.
             const isStillIn =
               currentTarget.contains(relatedTarget) ||
               relatedTarget?.closest(".sfs-link-form") != null
-            setTyping(isStillIn)
+            if (!isStillIn) {
+              setTyping(undefined)
+            }
           }}
         >
           <FieldControl
@@ -225,7 +241,13 @@ export const TranslationField = ({
             value={translation?.value}
             onChange={(value) => {
               setChanging(true)
-              translate(path, String(value))
+              translate(
+                path,
+                String(value),
+                edit && edit.medusa === typing?.settled
+                  ? edit.medusa
+                  : undefined
+              )
             }}
           />
         </div>
