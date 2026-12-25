@@ -5,8 +5,10 @@ import {
 } from "../../modules/storefront-studio"
 
 /**
- * The entries that are live with an image. Runs after the image is saved: one
- * that goes live later has the new texts, and sends an event of its own.
+ * The entries that are live with an image, by the table of where images are used.
+ * Runs after the image is saved: one that is published later has the new texts,
+ * and sends an event of its own. One that comes back because an unpublish or a
+ * publish is undone sends none, so it can be missed.
  */
 export const findLiveImageEntriesStep = createStep(
   "find-live-image-entries",

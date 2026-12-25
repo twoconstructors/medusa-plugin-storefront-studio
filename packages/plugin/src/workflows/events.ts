@@ -13,8 +13,9 @@ export const EntryEvents = {
 
 /**
  * Sent when an alt text of an image was changed, in the original or in another
- * language. Has `{ id, entries }`. `entries` are those that are live with the
- * image, each as `{ id, type, slug, locales }`, as an entry's own event has it.
+ * language, but not in Medusa's own screen. Has `{ id, entries }`. `entries` are
+ * those that are live with the image, each as `{ id, type, slug, locales }`, as an
+ * entry's own event has it, without one that got the image in Medusa's screen.
  */
 export const ImageEvents = {
   UPDATED: "storefront_studio.image.updated",

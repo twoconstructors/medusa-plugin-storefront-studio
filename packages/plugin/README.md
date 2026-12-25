@@ -473,7 +473,7 @@ To upload an image, send it as `file` in a multipart body, one in each request. 
 - **JPG, PNG, WebP, GIF and SVG** are accepted, up to 20 MB. The server finds out what a file is from its content, whatever its name says, and stores it as it was sent, under a name of its own.
 - **`width` and `height`** are in pixels, as a browser shows the image. Both are `null` for an SVG that does not state them.
 - **A file that is refused** gets a `400` with a `code`: `unsupported_image` for one that is not a whole image of these formats, `unsafe_svg` for an SVG with anything that is not known to be safe, such as a script, or `image_too_large`. Nothing of it is kept.
-- **An image has no draft.** To change it, send any of `name`, `alt` and `translations`, as `{ "alt": "Linen", "translations": { "de-DE": "Leinen" } }`. What you leave out stays, and an empty text removes the translation. When two people change one text, the last one wins. Visitors get a new alt text at once, and [an event](#when-an-image-changes) names the pages that show it.
+- **An image has no draft.** To change it, send any of `name`, `alt` and `translations`, as `{ "alt": "Linen", "translations": { "de-DE": "Leinen" } }`. What you leave out stays, and an empty text removes the translation. When two people change one text, the last one wins. Visitors get a new alt text at once, and [an event](#when-an-image-changes) names the live pages that use the image, as `used_in` counts them.
 - **`translations`** has the alt text in each language of the store. It is also in Medusa, under Settings → Translations. A language that the store does not have is refused with the code `unknown_locale`, and your `defaultLocale` with `original_locale`, because its text is `alt`.
 - **To use an image,** save its `id` in an image field of a draft, such as `seo_image`, or in a translation of one.
 - **`used_in`** lists the entries that use it, as `{ id, type, title }` with the title of the draft: those whose draft names it, and those that are live with it. `usage_count` is their number. An image that was put into a live page through Medusa's own translations is not counted.
@@ -593,7 +593,9 @@ An alt text is live as soon as it is saved, on every page that uses the image. `
 }
 ```
 
-`entries` are the live entries that use the image, with the same keys as an entry's own event, so refresh their addresses in the same way, and `/` when one of them is a homepage. It is empty when no live page uses the image. An upload, a new name and a delete change nothing that visitors see, so they send no event. Neither does a text that someone changes in Medusa under Settings → Translations.
+`entries` are the live entries that use the image, with the same keys as an entry's own event, so refresh their addresses in the same way, and `/` when one of them is a homepage. It is empty when no live page uses the image. A page that got the image through Medusa's own translations is left out, as it is in `used_in`.
+
+An upload, a new name and a delete send no event. They change nothing that visitors see, except that a deleted image goes from a page that got it through Medusa's own translations. A text that someone changes in Medusa under Settings → Translations sends none either.
 
 ## Check a page before it is published
 
