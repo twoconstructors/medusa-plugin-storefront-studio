@@ -1,6 +1,6 @@
 import { ExclamationCircle, Photo, Trash } from "@medusajs/icons"
-import { Button, IconButton, Skeleton } from "@medusajs/ui"
-import { useEffect, useState } from "react"
+import { Button, clx, IconButton, Skeleton } from "@medusajs/ui"
+import { useEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { useNamedImage } from "../lib/images"
@@ -44,10 +44,25 @@ export const ImageField = ({
     setPicking(isPicking)
     onPicking?.(isPicking)
   }
-  const { data, error, isError, isFetching, refetch } = useNamedImage(value)
+  const { data, error, isFetching, refetch } = useNamedImage(value)
   const isGone = isMissing(error)
   const image = isGone ? undefined : data
+  const hasFailed = error !== null && !isGone && !image
   const textId = `${id}-image`
+
+  const retryButton = useRef<HTMLButtonElement>(null)
+  const isRetrying = useRef(false)
+  useEffect(() => {
+    if (isFetching || !isRetrying.current) {
+      return
+    }
+    isRetrying.current = false
+    // A browser takes the focus from a button that loads. Not from elsewhere.
+    if (!document.activeElement || document.activeElement === document.body) {
+      const target = retryButton.current ?? document.getElementById(id)
+      target?.focus()
+    }
+  }, [isFetching])
 
   useEffect(() => {
     // The server can know better, such as of one that was deleted meanwhile.
@@ -77,7 +92,7 @@ export const ImageField = ({
     ? asShown(image.name)
     : isGone
       ? t("storefrontStudio.editor.image.missing")
-      : isError && t("storefrontStudio.editor.image.failed")
+      : hasFailed && t("storefrontStudio.editor.image.failed")
 
   return (
     <>
@@ -85,6 +100,7 @@ export const ImageField = ({
         <button
           id={id}
           type="button"
+          data-control
           aria-describedby={describedBy}
           aria-label={t("storefrontStudio.editor.image.addLabel", { label })}
           data-invalid={isInvalid}
@@ -101,12 +117,20 @@ export const ImageField = ({
             {name ? (
               <>
                 <span
-                  title={name}
-                  className="sfs-cut txt-compact-small-plus text-ui-fg-base"
+                  title={image && name}
+                  // A name can be of any length. What is wrong is said in full.
+                  className={clx(
+                    image && "sfs-cut",
+                    "txt-compact-small-plus text-ui-fg-base"
+                  )}
                 >
                   {name}
                 </span>
-                <span className="sfs-image-line sfs-hint text-ui-fg-muted">
+                <span
+                  // The whole of it, where two lines are not enough.
+                  title={same === undefined && !hint ? alt : undefined}
+                  className="sfs-image-line sfs-hint text-ui-fg-muted"
+                >
                   {same ??
                     (isGone
                       ? t("storefrontStudio.media.image.missing.text")
@@ -119,14 +143,18 @@ export const ImageField = ({
               </span>
             )}
           </div>
-          {isError && !isGone && !image && (
+          {hasFailed && (
             <Button
+              ref={retryButton}
               type="button"
               size="small"
               variant="transparent"
               className="shrink-0"
               isLoading={isFetching}
-              onClick={() => void refetch()}
+              onClick={() => {
+                isRetrying.current = true
+                void refetch()
+              }}
             >
               {t("storefrontStudio.list.tryAgain")}
             </Button>
@@ -137,6 +165,7 @@ export const ImageField = ({
             size="small"
             variant="secondary"
             className="shrink-0"
+            data-control
             aria-label={
               same === undefined
                 ? t("storefrontStudio.editor.image.replaceLabel", { label })
@@ -156,7 +185,7 @@ export const ImageField = ({
               type="button"
               size="small"
               variant="transparent"
-              className="shrink-0 text-ui-fg-muted"
+              className="sfs-image-bin shrink-0 text-ui-fg-muted"
               aria-label={t("storefrontStudio.editor.image.removeLabel", {
                 label,
               })}

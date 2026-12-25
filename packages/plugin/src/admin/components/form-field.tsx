@@ -12,9 +12,12 @@ export type ControlProps = {
   "aria-describedby"?: string
 }
 
-/** What a field can be changed with, and so what gets the focus. */
+/**
+ * What a field can be changed with, and so what gets the focus. `data-control`
+ * is on the button that does so, where a field has several.
+ */
 export const CONTROL =
-  "input, textarea, [role=switch], [role=textbox], [role=radio][aria-checked=true]"
+  "input, textarea, [role=switch], [role=textbox], [role=radio][aria-checked=true], [data-control]"
 
 /**
  * Moves the focus to a field in the editor, by its `data-path`, or to its first

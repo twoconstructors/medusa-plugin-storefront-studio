@@ -7,6 +7,7 @@ import {
   useState,
   type ComponentProps,
 } from "react"
+import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { useBlocker } from "react-router-dom"
 import { ImageSavedContext } from "../lib/image-saved"
@@ -345,7 +346,11 @@ export const ImagePicker = ({
           />
         )}
         {(isUnsaved || save.isPending) && (
-          <BackGuard isSaving={save.isPending} text={unsaved} />
+          <BackGuard
+            isSaving={save.isPending}
+            text={unsaved}
+            onLeave={leave}
+          />
         )}
       </Drawer.Content>
     </Drawer>
@@ -381,9 +386,19 @@ const UnsavedPrompt = ({
 /**
  * Asks before the browser's own ways out drop what is not saved. Every other way
  * is under the drawer, and a new page only gets its address. Render it only while
- * there is something to lose: it takes the place of the editor's own guard.
+ * there is something to lose: it takes the place of the editor's own guard, as
+ * React Router asks only the one that came last.
  */
-const BackGuard = ({ isSaving, text }: { isSaving: boolean; text: string }) => {
+const BackGuard = ({
+  isSaving,
+  text,
+  onLeave,
+}: {
+  isSaving: boolean
+  text: string
+  /** Has to close the picker, for the editor's guard to have its turn. */
+  onLeave: () => void
+}) => {
   const blocker = useBlocker(
     ({ currentLocation, nextLocation, historyAction }) =>
       historyAction === "POP" &&
@@ -401,7 +416,11 @@ const BackGuard = ({ isSaving, text }: { isSaving: boolean; text: string }) => {
         kind="leave"
         text={text}
         onCancel={blocker.reset}
-        onConfirm={blocker.proceed}
+        onConfirm={() => {
+          // The browser goes only after this, and then the page is asked about.
+          blocker.proceed()
+          flushSync(onLeave)
+        }}
       />
     )
   )

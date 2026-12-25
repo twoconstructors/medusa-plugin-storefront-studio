@@ -310,6 +310,148 @@ test("an alt text that is not saved is not lost without a question", async ({
   await expect(imageCard(page, "Image")).toContainText("Alt text: Bath towel")
 })
 
+test("going back without the alt text still asks about the page", async ({
+  page,
+  store,
+  openHero,
+  get,
+  draftOf,
+}) => {
+  const image = await store("shirt.png", { alt: "Shirt" })
+  const id = await openHero({ image })
+  const own = page.url()
+  const openFromList = async () => {
+    await titles(page).click()
+    await toggle(page, "Hero: Hello").click()
+  }
+  /** Types an alt text, goes back, and drops the alt text. */
+  const goBack = async () => {
+    await replace(page).click()
+    await altField(page).fill("Linen")
+    await page.goBack()
+    await expect(prompt(page)).toContainText(
+      "The alt text is not saved and will be lost."
+    )
+    await prompt(page)
+      .getByRole("button", { name: "Leave without saving" })
+      .click()
+    await expect(picker(page)).toBeHidden()
+  }
+  // From the list, so that there is a way back.
+  await close(page)
+  await openFromList()
+
+  // An address that is refused is not saved, so the page has a question too.
+  await field(page, "Address").fill("About us!")
+  await expect(progress(page)).toHaveText("Not everything is saved")
+  await goBack()
+  await expect(prompt(page)).toContainText(
+    "A value with an error is not saved and will be lost."
+  )
+  await prompt(page).getByRole("button", { name: "Keep editing" }).click()
+  await expect(prompt(page)).toBeHidden()
+  await expect(page).toHaveURL(own)
+  await expect(field(page, "Address")).toHaveValue("/About us!")
+
+  // With nothing else to lose, there is no second question.
+  await field(page, "Address").fill("/about")
+  await expect(progress(page)).toHaveText("Saved")
+  await goBack()
+  await expect(editor(page)).toBeHidden()
+  await expect(prompt(page)).toHaveCount(0)
+  await expect(page).toHaveURL(`/app${PATH}`)
+  expect((await draftOf(id)).slug).toBe("about")
+  expect((await get(`${IMAGES}/${image}`)).image.alt).toBe("Shirt")
+})
+
+test("an image that could not be loaded is loaded again with the keyboard", async ({
+  page,
+  store,
+  openHero,
+}) => {
+  const image = await store("shirt.png", { alt: "Shirt" })
+  let isBroken = true
+  const waiting: (() => void)[] = []
+  let isHeld = false
+  await page.route(`**${IMAGES}/${image}`, async (route) => {
+    if (isHeld) {
+      await new Promise<void>((resolve) => waiting.push(resolve))
+    }
+    if (isBroken) {
+      // A refusal, which is not tried a second time by itself.
+      return route.fulfill({ status: 400, json: { message: "Broken" } })
+    }
+    await route.fallback()
+  })
+  await openHero({ image })
+  const card = imageCard(page, "Image")
+  const again = card.getByRole("button", { name: "Try again" })
+  await expect(card).toContainText("The image could not be loaded")
+  // The bin is beside "Replace", and not over it.
+  const [replaceBox, binBox] = [
+    (await replace(page).boundingBox())!,
+    (await remove(page).boundingBox())!,
+  ]
+  expect(binBox.x).toBeGreaterThanOrEqual(replaceBox.x + replaceBox.width)
+
+  // The library gives the focus back to what opened it.
+  await replace(page).click()
+  await page.keyboard.press("Escape")
+  await expect(replace(page)).toBeFocused()
+
+  await page.keyboard.press("Shift+Tab")
+  await expect(again).toBeFocused()
+  isHeld = true
+  for (const isLast of [false, true]) {
+    isBroken = !isLast
+    await page.keyboard.press("Enter")
+    await expect.poll(() => waiting.length).toBe(1)
+    // It says that it loads, and nothing of the card goes away meanwhile.
+    await expect(card.getByRole("button").first()).toBeDisabled()
+    await expect(card).toContainText("The image could not be loaded")
+    waiting.pop()!()
+    if (!isLast) {
+      await expect(again).toBeEnabled()
+      await expect(again).toBeFocused()
+    }
+  }
+  await expect(card).toContainText("shirt.png")
+  await expect(again).toHaveCount(0)
+  await expect(replace(page)).toBeFocused()
+})
+
+test("dragging an image of the library does not upload it again", async ({
+  page,
+  store,
+  openHero,
+}) => {
+  await store("shirt.png")
+  // Its address is another one in these tests, and only a loaded image is dragged.
+  await page.route("**/static/**", (route) =>
+    route.fulfill({
+      contentType: "image/png",
+      body: fileOf("shirt.png").buffer,
+    })
+  )
+  await openHero()
+  await add(page).click()
+  const image = tile(page, "shirt.png").locator("img")
+  await expect
+    .poll(() => image.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0)
+  // The drag of an image has the image as a file, which the drawer would take.
+  // Playwright's own drop leaves the file out, so the test is that none starts.
+  await page.evaluate(() =>
+    window.addEventListener("dragstart", () => (document.title = "Dragged"))
+  )
+  const box = (await image.boundingBox())!
+  await page.mouse.move(box.x + 30, box.y + 30)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 60, box.y + 45, { steps: 8 })
+  await page.mouse.up()
+  await expect(page).not.toHaveTitle("Dragged")
+})
+
 test("a language has the original's image until it gets its own, and can go back", async ({
   page,
   get,

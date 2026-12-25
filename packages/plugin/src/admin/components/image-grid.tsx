@@ -57,8 +57,15 @@ export const ImageTile = ({
   return (
     <>
       <span className="sfs-image-frame bg-ui-bg-component shadow-elevation-card-rest rounded-lg">
-        {/* An SVG runs no scripts in an `img`. */}
-        <img src={url} alt={alt} loading="lazy" decoding="async" />
+        {/* An SVG runs no scripts in an `img`. A dragged image is a file to a
+            browser, so a slip of the mouse in the picker would upload a copy. */}
+        <img
+          src={url}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+        />
       </span>
       <span className="sfs-image-text">
         <span

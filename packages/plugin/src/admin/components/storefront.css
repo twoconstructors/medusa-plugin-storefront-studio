@@ -1080,15 +1080,17 @@ button.sfs-drop:focus-visible {
 }
 
 /* An icon has room around it already, and the text needs the rest. */
-.sfs-image-card > button + button {
+.sfs-image-card > .sfs-image-bin {
   margin-left: -12px;
   margin-right: -4px;
 }
 
 .sfs-image-line {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .sfs-phone-text {

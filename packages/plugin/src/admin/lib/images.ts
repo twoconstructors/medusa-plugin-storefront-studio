@@ -103,9 +103,29 @@ export const useOpenedImage = (id: string) => useQuery(imageQuery(id))
 /** How long an image that a form names is not read again, in milliseconds. */
 const NAMED_FOR = 60_000
 
-/** An image that a field of a form has, or none for `""`. */
-export const useNamedImage = (id: string) =>
-  useQuery({ ...imageQuery(id), staleTime: NAMED_FOR, enabled: id !== "" })
+/**
+ * An image that a field of a form has, or none for `""`. While it is loaded again
+ * after an error, `error` is still that one, which TanStack Query forgets when
+ * there is no data.
+ */
+export function useNamedImage(id: string) {
+  const { data, error, isPending, isFetching, refetch } = useQuery({
+    ...imageQuery(id),
+    staleTime: NAMED_FOR,
+    enabled: id !== "",
+  })
+  const [last, setLast] = useState<{ id: string; error: Error | null }>()
+  const isSame = last?.id === id
+  if (!isPending && !(isSame && last.error === error)) {
+    setLast({ id, error })
+  }
+  return {
+    data,
+    error: isPending && isSame ? last.error : error,
+    isFetching,
+    refetch,
+  }
+}
 
 /** What to call images away from their fields, by their ids. */
 export function useImageNames(ids: string[]) {
