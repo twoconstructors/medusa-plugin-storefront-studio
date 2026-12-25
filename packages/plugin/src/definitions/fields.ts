@@ -137,3 +137,21 @@ export const field = {
     toStore: (value) => value,
   }),
 }
+
+const HELPERS: Record<FieldKind, () => FieldDefinition> = {
+  text: field.text,
+  textarea: field.textarea,
+  rich_text: field.richText,
+  boolean: field.boolean,
+  image: field.image,
+  link: field.link,
+}
+
+/**
+ * A text as a draft stores it in a field of the kind, for who has no definition.
+ * `undefined` when it does not pass the field's check.
+ */
+export function storedText(kind: FieldKind, text: string): string | undefined {
+  const parsed = HELPERS[kind]().parse(text)
+  return "value" in parsed ? String(parsed.value) : undefined
+}

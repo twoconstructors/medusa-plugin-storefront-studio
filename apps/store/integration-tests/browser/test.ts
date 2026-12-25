@@ -76,6 +76,21 @@ export const test = base.extend<Fixtures>({
   ],
 })
 
+/**
+ * Chooses the store's languages, as an admin does in Medusa. The tests start
+ * without any, so one that chooses some takes them out again.
+ */
+export async function setLocales(
+  get: Fixtures["get"],
+  post: Fixtures["post"],
+  ...codes: string[]
+): Promise<void> {
+  const { stores } = await get("/admin/stores")
+  await post(`/admin/stores/${stores[0].id}`, {
+    supported_locales: codes.map((locale_code) => ({ locale_code })),
+  })
+}
+
 /** The titles in the Pages list, without what stands beside them. */
 export const titles = (page: Page) => page.locator("tbody .sfs-title > a")
 

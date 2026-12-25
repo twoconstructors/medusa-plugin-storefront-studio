@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes and publishes them, with a live preview on your storefront; images and translations work through the APIs only so far.
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront; images work through the APIs only so far.
 
 ## Set up
 
@@ -66,9 +66,11 @@ The editor opens the page at `url` and `preview_path` in a frame, with `type`, `
 
 ## The Storefront section
 
-Medusa's menu gets one item, **Storefront**. It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, sales channels and last edit. The channels are left out in a store that has only one. Titles, addresses and channels are those of the draft.
+Medusa's menu gets one item, **Storefront**. It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
 
-- **Find pages** by searching their titles and addresses, by filtering on status, sales channel and dates, and by sorting. All of it is in the address, so you can bookmark a list.
+- **Translations** says "All ready", "1 of 2 ready" or "Not started", over the languages that are on for the page. A language is ready when no text is missing or out of date. Point at it, tap it or go to it with the keyboard to read which languages need work: how many of their texts are missing or out of date, or that they are not started. A page that is off in every language has nothing left to translate, so it says "All ready".
+- **On a phone,** a page has its title and its status, and its translations only when they need work. In a window that is too narrow for all columns, the list of a store with languages scrolls sideways.
+- **Find pages** by searching their titles and addresses, by filtering on status, translations, sales channel and dates, and by sorting. "Incomplete" finds the pages between "All ready" and "Not started". All of it is in the address, so you can bookmark a list.
 - **Create,** or a click on a title, opens [the editor](#the-editor).
 - **Open live page** opens a published page in a new tab, as visitors see it: at its live address, on the first of your [storefronts](#storefronts) that shows one of its live sales channels. A change that is not published yet makes no difference. When the page is not published, or no storefront shows it, the menu says so.
 - **Duplicate** makes a new draft with the same content and a free address.
@@ -82,26 +84,33 @@ The texts are in English.
 
 ### The editor
 
-The editor changes a page's draft, in the original language. Visitors see nothing of it until the page is published.
+The editor changes a page's draft, in the original and in the [languages](#languages) of your store. Visitors see nothing of it until the page is published.
 
 - **It saves by itself,** about half a second after you stop typing, and says so at the top. A new page is stored at the first change. When you close the editor, it saves first, and asks only if that fails. When you close the browser tab, the browser asks while something is not saved.
+- **The language** is chosen at the top, in a store that has more than one. The list says for each how many texts are missing or out of date, that it is translated, or that it is off for the page. Blocks are the same in every language, so they are added, moved, duplicated and removed in the original. A country is part of a language's name only where your store has the same language twice.
+- **In a language,** each text has its original above it and says whether it is translated, missing or out of date. What is missing shows in the original on your storefront. **Next missing** leads to the next text without a translation, also in a closed block and under **Settings**. Emptying a translation removes it. A link is the same as in the original until you choose **Change**.
+- **When you change an original,** its translations are out of date, but stay live with the next publish. The language shows the new wording and the old one. Change the translation, or click **Still correct** to keep it.
+- **A text that was changed in Medusa,** under Settings → Translations, is live already but not in the draft. The editor counts these texts above the form, and **Next change** leads from one to the next. In place of its field, each shows the text **In this draft** and the one that is **Live now**. **Keep the draft** puts the draft's text in the place of Medusa's with the next publish, and **Use the live text** takes Medusa's into the draft, as a translation of the original as it is now. A text that is not valid, such as broken rich text or an unsafe link, cannot be taken. The page can be published when all of them are settled, also those in a language that your store does not have any more: the original shows these above its form.
 - **The address** is below the title and follows it until you change it yourself or the page is published. From the first publish on, it is under **Settings**, also when the page is unpublished later.
 - **Blocks** are listed below the title, each closed with its first text below its name, or with what it needs when it has none. Click it to edit its fields. **Add block** opens a drawer with a small drawing of each block and a search, and puts the new one at the end.
 - **A block's menu** duplicates it with its translations, moves it up or down, or removes it. Removing one asks first when it has any content. With the keyboard on the button that opens a block or on its menu button, <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> moves it too.
 - **Rich text** has two sizes of headings, bold, italic, bulleted and numbered lists, line breaks and links. Text that you paste keeps these and loses everything else, such as colours, images and unsafe links; a table becomes a line of text for each row. <kbd>Alt</kbd> with <kbd>F10</kbd> goes from the text to its buttons, and the arrow keys go from one to the next.
-- **Settings** has the address of a page that was ever published, the sales channels, and the title and description for search engines. The channels are left out in a store that has only one.
+- **Settings** has the address of a page that was ever published, the sales channels, and the title and description for search engines. The channels are left out in a store that has only one. In a store with several languages, it also has the address in each of them and a switch for each. All of it is the same whichever language you chose at the top, except the texts for search engines, which are in that language.
+- **An address in another language** is the original's while its field is empty, and the field shows which one that is.
+- **A language that is switched off** gives "page not found" for the page, from the next publish on. Its translations are kept, and so is its address: no other page in the same sales channels can have it in that language. A homepage that is off in a language still opens at `/`, in the original.
 - **A value that cannot be saved,** such as an address with a space or a link to `example.com` without `https://`, is marked at its field, and at its block while that is closed. The rest is saved without it.
 - **Publish** saves what is open and makes it live. The fields cannot be changed until it is done, and a message then says that the page is live. **Open page** in it opens the page in a new tab, on the storefront that the preview is on. The keyboard cannot reach that message while the editor is open; use **Open live page** in the list's menu instead. When the **Publish** button cannot be used, point at it, tap it or go to it with the keyboard to read why: nothing has changed since the last publish, or a change is not saved.
-- **When something is missing or wrong,** nothing is published, and a list above the form has all of it at once. Click an entry to go to its field. A closed block says how many it has, and names a field that is still empty in place of its text. An entry disappears when you change its field. What the editor does not show, such as an address in another language or a text that was changed in Medusa, cannot be clicked and says where to solve it.
-- **An address that another published page has** is marked while you edit, as soon as it is saved, with the name of that page and the sales channels that both are in. The page can be published only with another one.
+- **When something is missing or wrong,** nothing is published, and a list above the form has all of it at once. Click an entry to go to its field. A closed block says how many it has, and names a field that is still empty in place of its text. An entry disappears when you change its field. For a text in another language, that changes the language too. What the editor does not show, such as an address in a language that your store does not have any more, cannot be clicked and says where to solve it. A text that was changed in Medusa while the editor was open is listed too, and its entry leads to the choice.
+- **An address that another published page has** is marked while you edit, as soon as it is saved, with the name of that page and the sales channels that both are in. The page can be published only with another one. Each language is checked by itself: the German address of one page can be the Latvian one of another. When the original's address is in use in one language only, give the page an address of its own there.
 - **When someone else saved the page** in the meantime, nothing is published, and nothing of theirs is overwritten. The editor says who it was and lists your changes that are not saved. Copy the texts that you want to keep, one by one or all at once, and load the other version to go on from there. A rich text is copied without its formatting.
 - **Without a connection,** what you typed stays on the screen. The editor says that it is not saved, and tries again by itself until it is. Only when the connection is lost while a new page is being created, it asks you first, because the page may exist already. A publish is never tried again by itself: when its answer was lost, the editor finds out whether the page is live, and otherwise you publish again.
 - **When the page was deleted or your login has ended,** the editor says so, and the texts can still be copied. After an ended login, sign in again in another tab and try again.
-- **The preview** beside the form shows the draft on your real storefront, as soon as each change is saved. It stays where you scrolled to. Above it are the page's address, the widths of a desktop, a tablet and a phone, and buttons that reload it or open it in a new tab. A tab works for 15 minutes. Links in the preview are not followed, and forms are not sent.
+- **The preview** beside the form shows the draft on your real storefront, as soon as each change is saved, in the language that you edit. It stays where you scrolled to. Above it are the page's address in the original, the widths of a desktop, a tablet and a phone, and buttons that reload it or open it in a new tab. A tab works for 15 minutes. Links in the preview are not followed, and forms are not sent.
 - **With several [storefronts](#storefronts),** choose one at the top. It lists those that show one of the draft's sales channels, and changes only the preview.
 - **When there is no preview,** its place says why: no storefront is set up, none shows the page's channels, the page has no blocks yet, or the storefront does not answer, with what to check.
 - **On a phone,** the form and the preview are two tabs, and the preview has no address or buttons above it.
-- **What the editor cannot change yet,** such as translations, images and the languages of a block, stays as it is.
+- **What the editor cannot change yet,** such as images and the languages of a block, stays as it is. An image that was changed in Medusa's translations can still be settled.
+- **When Medusa's translations could not be read,** the editor says so, with **Try again**, because nobody knows then whether a text was changed there. You can go on editing, and a publish still finds out.
 
 ## Read content in a storefront
 
@@ -260,6 +269,7 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `POST /admin/content/entries/:id/versions/:number/restore` | Copies a version into the draft |
 | `POST /admin/content/entries/:id/preview-token` | Returns a token [to preview the draft](#preview-a-draft) or one version |
 | `GET /admin/content/storefronts` | Returns `{ storefronts }`, [the option](#storefronts) with all four keys: `sales_channel_ids` is `null` for all channels |
+| `GET /admin/content/languages` | Returns `{ languages, original }`: the store's languages that pages can be translated to, each as `{ code, name }`, and in the same form your `defaultLocale`, or `null` without it |
 | `GET /admin/content/placements` | Lists the homepages, the default first, with `offset` and `limit` |
 | `POST /admin/content/placements` | Sets or replaces a homepage, at once |
 | `DELETE /admin/content/placements/:id` | Removes a channel's own homepage, so that the default takes over |
@@ -305,15 +315,37 @@ Saving, publishing and restoring need the draft's current `revision`, which is i
 | `id` | These entries |
 | `status` | `draft` for not live, `published`, or `changed` for live with changes that are not published |
 | `sales_channel_id` | Entries whose draft is in this channel, also those in all channels |
+| `translations` | `ready` for entries with every text translated and up to date in every language, `not_started` for those without any translation, or `incomplete` for all between |
 | `created_at`, `updated_at` | Entries created, or last saved, in a period: `updated_at[$gte]=2026-12-01&updated_at[$lt]=2027-01-01` |
 
-- **Several values:** `id`, `status` and `sales_channel_id` also take a list, as `status[]=draft&status[]=changed`, which finds the entries with any of them. More than 100 different values get a `400`.
+- **Several values:** `id`, `status`, `sales_channel_id` and `translations` also take a list, as `status[]=draft&status[]=changed`, which finds the entries with any of them. More than 100 different values get a `400`.
 - **Dates** take `$gte`, `$gt`, `$lte` and `$lt`, and are written as `2026-12-24`, which is its start in UTC, or with a time and a time zone, as `2026-12-24T10:00:00Z`. Encode the `+` of a time zone as `%2B`.
 - **`order`** is `title`, `created_at` or `updated_at`, with a `-` before it for descending. The last saved comes first when you leave it out.
 - **Pages:** `limit` is 20 unless you give another, and at most 100. `count` is the number of entries on all pages.
 - **Anything unknown,** such as another status, column or operator, gets a `400`.
 
 An entry in the list has the keys of an entry elsewhere but `medusa_edits`, and its `draft` has no `fields`, `translations` and `blocks`. `live` is what visitors see, as `{ title, slug }` in the original, or `null` when the entry is not live. When a new address is not published yet, `live.slug` is the one that works and `draft.slug` the one to come.
+
+Only an entry in the list has `translation_status`, which tells how far the draft's translations are in each language that the store has now:
+
+```json
+{
+  "translation_status": [
+    {
+      "locale": "de-DE",
+      "is_enabled": true,
+      "total": 7,
+      "missing": 2,
+      "outdated": 1
+    }
+  ]
+}
+```
+
+- **What counts:** the title and every other text and rich text that is filled in in the original, also for search engines. Links, images and addresses do not count, and neither does a block that is not shown in the language.
+- **`missing`** texts have no translation, and **`outdated`** ones were translated from a text that has changed since. With none of either, the language is ready.
+- **`is_enabled`** is `false` where the page is off. The parameter `translations` ignores such a language, and finds a page that is off in every language as `ready`.
+- **The language of the original** is not in the list, and a store without other languages has an empty one.
 
 ### Translations
 
@@ -374,7 +406,7 @@ The texts of published pages are also in Medusa under Settings → Translations.
 }
 ```
 
-An empty text is one that is missing. `medusa_edits` is `null` when Medusa's texts could not be read, so that nobody knows; the rest of the answer is right, and a change that you sent is saved. A publish does not overwrite these texts unseen: it is refused with the code `changed_in_medusa` at each path, until the draft settles it in one of these ways:
+An empty text is one that is missing. `medusa_edits` is `null` when Medusa's texts could not be read, so that nobody knows; the rest of the answer is right, and a change that you sent is saved. A publish does not overwrite these texts unseen: it is refused with the code `changed_in_medusa` at each path, until the draft settles it. [The editor](#the-editor) offers that at the text. Through the API, there are these ways:
 
 - **Keep Medusa's text:** save it as the translation's `value`.
 - **Keep the draft's:** save the text from `medusa` as `replaces`, beside the `value`: `{ "value": "Über uns", "replaces": "Wir über uns" }`. An empty `value` removes the text. When the text changes in Medusa again after that, the publish is refused again. A publish uses `replaces` up, and the draft is returned without it. Load the draft again after a publish: a `replaces` in an older copy counts as a new decision.

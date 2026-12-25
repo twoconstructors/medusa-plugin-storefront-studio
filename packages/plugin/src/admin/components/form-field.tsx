@@ -6,7 +6,7 @@ import type { ContentError, FieldKind } from "../../definitions"
 import { useContentErrorText } from "../lib/use-content-error-text"
 
 /** What ties a control to its label and to what is below it. */
-type ControlProps = {
+export type ControlProps = {
   id: string
   "aria-invalid"?: true
   "aria-describedby"?: string
@@ -16,11 +16,18 @@ type ControlProps = {
 export const CONTROL =
   "input, textarea, [role=switch], [role=textbox], [role=radio][aria-checked=true]"
 
-/** Moves the focus to a field in the editor, by its `data-path`. */
-export function focusField(path: string): void {
+/**
+ * Moves the focus to a field in the editor, by its `data-path`, or to its first
+ * button when it has only those. Tells whether there is one.
+ */
+export function focusField(path: string): boolean {
   const field = document.querySelector(`.sfs-editor [data-path="${path}"]`)
-  field?.querySelector<HTMLElement>(CONTROL)?.focus()
+  const control =
+    field?.querySelector<HTMLElement>(CONTROL) ??
+    field?.querySelector<HTMLElement>("button")
+  control?.focus()
   field?.scrollIntoView({ block: "nearest" })
+  return control != null
 }
 
 /** A control with its label, and below it a hint, or why its value is refused. */
@@ -33,6 +40,9 @@ export const FormField = ({
   isOptional = false,
   isLabelHidden = false,
   isInline = false,
+  mark,
+  original,
+  action,
   children,
 }: {
   label: string
@@ -49,17 +59,32 @@ export const FormField = ({
   isLabelHidden?: boolean
   /** With the label beside the control, such as for a switch. */
   isInline?: boolean
+  /** For a translation: how it is, beside the label. */
+  mark?: ReactNode
+  /** For a translation: what it translates, above the control. */
+  original?: ReactNode
+  /** A button below all of it. */
+  action?: ReactNode
   children: (control: ControlProps) => ReactNode
 }) => {
   const { t } = useTranslation()
   const errorText = useContentErrorText([error])
   const id = useId()
   const hintId = `${id}-hint`
+  const markId = `${id}-mark`
+  const originalId = `${id}-original`
+  const describedBy = [
+    mark && markId,
+    original && originalId,
+    (error || hint) && hintId,
+  ]
+    .filter(Boolean)
+    .join(" ")
 
   const control = children({
     id,
     ...(error && { "aria-invalid": true }),
-    ...((error || hint) && { "aria-describedby": hintId }),
+    ...(describedBy && { "aria-describedby": describedBy }),
   })
   const labelElement = (
     <Label
@@ -88,7 +113,21 @@ export const FormField = ({
         </div>
       ) : (
         <>
-          {labelElement}
+          {mark ? (
+            <div className="flex items-center justify-between gap-x-2">
+              {labelElement}
+              <span id={markId} className="flex shrink-0">
+                {mark}
+              </span>
+            </div>
+          ) : (
+            labelElement
+          )}
+          {original && (
+            <span id={originalId} className="sfs-original text-ui-fg-muted">
+              {original}
+            </span>
+          )}
           {control}
         </>
       )}
@@ -101,6 +140,7 @@ export const FormField = ({
           </span>
         )
       )}
+      {action}
     </div>
   )
 }

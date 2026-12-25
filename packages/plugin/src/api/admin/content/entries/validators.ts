@@ -2,6 +2,7 @@ import { z } from "@medusajs/framework/zod"
 import {
   entryOrders,
   entryStatuses,
+  translationStates,
 } from "../../../../modules/storefront-studio/entries"
 import { dateFilter, oneOrSeveral, searchText } from "../../../utils/filter-query"
 import { pageQuery } from "../../../utils/page-query"
@@ -18,6 +19,10 @@ export const AdminListEntries = z.object({
     `A status is one of: ${entryStatuses.join(", ")}.`
   ).optional(),
   sales_channel_id: ids.optional(),
+  translations: oneOrSeveral(
+    z.enum(translationStates),
+    `Translations are one of: ${translationStates.join(", ")}.`
+  ).optional(),
   created_at: dateFilter.optional(),
   /** When the draft was last saved. */
   updated_at: dateFilter.optional(),

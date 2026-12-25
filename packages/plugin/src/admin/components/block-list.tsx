@@ -20,15 +20,24 @@ import {
   type EditedBlock,
 } from "../lib/blocks"
 import { useDefinitionTexts } from "../lib/definitions"
-import { blockFieldPath, type DraftStore } from "../lib/draft-store"
+import {
+  blockFieldPath,
+  translationPath,
+  withTranslatedTexts,
+} from "../lib/draft-parts"
+import type { DraftStore } from "../lib/draft-store"
+import { countBlock, isShownIn } from "../lib/places"
 import { useBlockName } from "../lib/use-block-name"
 import { inSentence } from "../lib/use-content-error-text"
 import { AddBlockDrawer } from "./add-block-drawer"
 import { AskPrompt } from "./ask-prompt"
 import { BlockIcon } from "./block-picture"
 import { DefinitionFields } from "./definition-fields"
+import { TwoVersions } from "./edit-choice"
 import { CONTROL } from "./form-field"
+import { Needs } from "./language-select"
 import { MenuAction } from "./menu-action"
+import { TranslationFields, type Translating } from "./translation-fields"
 
 const ADD_BUTTON_ID = "sfs-add-block"
 const toggleId = (key: string) => `sfs-block-${key}`
@@ -46,13 +55,17 @@ type Action = "duplicate" | "up" | "down" | "remove"
 
 const isApple = /mac|iphone|ipad/i.test(navigator.platform)
 
-/** The blocks of an entry, each closed to one line or open to its fields. */
+/**
+ * The blocks of an entry, each closed to one line or open to its fields. They are
+ * the same in every language, so a language has only their texts.
+ */
 export const BlockList = ({
   blockTypes,
   blocks,
   refused,
   problems,
   hasTitle,
+  translating,
   openKeys,
   onOpenChange,
   store,
@@ -65,6 +78,8 @@ export const BlockList = ({
   problems: Record<string, ContentError>
   /** Whether "Blocks" stands above them, and not only for a screen reader. */
   hasTitle: boolean
+  /** Missing for the original. */
+  translating?: Translating
   openKeys: ReadonlySet<string>
   onOpenChange: (key: string, isOpen: boolean) => void
   store: Pick<DraftStore<never>, "change" | "changeBlocks">
@@ -149,6 +164,13 @@ export const BlockList = ({
   }
 
   const removing = blocks.find(({ key }) => key === removingKey)
+  const shownAs = (block: EditedBlock) =>
+    translating
+      ? withTranslatedTexts(block, translating.language.code)
+      : block
+  if (translating && blocks.length === 0) {
+    return null
+  }
 
   return (
     <section className="flex flex-col gap-y-3" aria-labelledby="sfs-blocks">
@@ -167,9 +189,14 @@ export const BlockList = ({
               key={block.key}
               block={block}
               definition={definitionOf(block)}
-              {...nameOf(block)}
+              {...nameOf(shownAs(block))}
               refused={refused}
               problems={problems}
+              translating={translating}
+              status={
+                translating &&
+                countBlock(block, blockTypes, translating.language.code)
+              }
               isOpen={openKeys.has(block.key)}
               isFirst={index === 0}
               isLast={index === blocks.length - 1}
@@ -183,16 +210,18 @@ export const BlockList = ({
           ))}
         </ol>
       )}
-      <Button
-        id={ADD_BUTTON_ID}
-        type="button"
-        variant="secondary"
-        className="sfs-add-block"
-        onClick={() => setAdding(true)}
-      >
-        <Plus />
-        {t("storefrontStudio.editor.blocks.add")}
-      </Button>
+      {!translating && (
+        <Button
+          id={ADD_BUTTON_ID}
+          type="button"
+          variant="secondary"
+          className="sfs-add-block"
+          onClick={() => setAdding(true)}
+        >
+          <Plus />
+          {t("storefrontStudio.editor.blocks.add")}
+        </Button>
+      )}
       <div aria-live="polite" className="sr-only">
         {announcement}
       </div>
@@ -223,13 +252,15 @@ export const BlockList = ({
 }
 
 const Block = ({
-  block: { key, type, fields },
+  block,
   definition,
   label,
   summary,
   name,
   refused,
   problems,
+  translating,
+  status,
   isOpen,
   isFirst,
   isLast,
@@ -247,6 +278,10 @@ const Block = ({
   name: string
   refused: Record<string, ContentError>
   problems: Record<string, ContentError>
+  /** Missing for the original. */
+  translating: Translating | undefined
+  /** How far its texts are translated. */
+  status: ReturnType<typeof countBlock> | undefined
   isOpen: boolean
   isFirst: boolean
   isLast: boolean
@@ -257,10 +292,22 @@ const Block = ({
 }) => {
   const { t } = useTranslation()
   const { fieldLabelOf } = useDefinitionTexts("block_types")
+  const { key, type, fields } = block
+  const locale = translating?.language.code
   const pathOf = (field: string) => blockFieldPath(key, field)
+  const shownPathOf = (field: string) =>
+    locale === undefined
+      ? pathOf(field)
+      : translationPath(pathOf(field), locale)
+  const isShown = locale === undefined || isShownIn(block, locale)
   const countOf = (errors: Record<string, ContentError>) =>
-    Object.keys(fields).filter((field) => errors[pathOf(field)]).length
+    Object.keys(fields).filter((field) => errors[shownPathOf(field)]).length
   const problemCount = countOf(problems)
+  /** Whether a text in this language has to be settled that was edited in Medusa. */
+  const hasVersions = [...(translating?.edits.values() ?? [])].some(
+    ({ place, isSettled }) =>
+      !isSettled && place.block?.key === key && place.locale === locale
+  )
   // An open block has the error at its field.
   const hiddenErrors = isOpen
     ? ""
@@ -278,15 +325,17 @@ const Block = ({
    * What the last publish missed is told instead of the text. A block without
    * any text says what it needs first.
    */
-  const needed =
-    definition?.fields.find(
-      ({ name }) => problems[pathOf(name)]?.code === "required"
-    ) ??
-    (summary === ""
-      ? definition?.fields.find(
-          ({ name, required }) => required && fields[name] === ""
-        )
-      : undefined)
+  const needed = translating
+    ? // A translation is never required.
+      undefined
+    : (definition?.fields.find(
+        ({ name }) => problems[pathOf(name)]?.code === "required"
+      ) ??
+      (summary === ""
+        ? definition?.fields.find(
+            ({ name, required }) => required && fields[name] === ""
+          )
+        : undefined))
   const neededLabel =
     definition && needed ? fieldLabelOf(definition.type, needed) : undefined
   const summaryText =
@@ -320,7 +369,10 @@ const Block = ({
 
   return (
     <li className="bg-ui-bg-component shadow-elevation-card-rest rounded-lg">
-      <div className="sfs-block-bar" onKeyDownCapture={moveWithKeys}>
+      <div
+        className="sfs-block-bar"
+        onKeyDownCapture={translating ? undefined : moveWithKeys}
+      >
         <BlockIcon type={type} />
         {/* A larger target for a mouse or a finger than the button at the end. */}
         <h3 className="sfs-block-name" onClick={onToggle}>
@@ -349,13 +401,24 @@ const Block = ({
             {hiddenErrors}
           </Badge>
         )}
-        <BlockMenu
-          id={menuId(key)}
-          name={name}
-          isFirst={isFirst}
-          isLast={isLast}
-          onAction={onAction}
-        />
+        {translating && !isShown && (
+          <Badge size="2xsmall" className="sfs-translations-badge shrink-0">
+            {t("storefrontStudio.editor.translate.notShown", {
+              language: translating.language.name,
+            })}
+          </Badge>
+        )}
+        {!isOpen &&
+          (hasVersions ? <TwoVersions /> : status && <Needs {...status} />)}
+        {!translating && (
+          <BlockMenu
+            id={menuId(key)}
+            name={name}
+            isFirst={isFirst}
+            isLast={isLast}
+            onAction={onAction}
+          />
+        )}
         <IconButton
           type="button"
           id={toggleId(key)}
@@ -369,7 +432,9 @@ const Block = ({
           aria-expanded={isOpen}
           aria-controls={isOpen ? fieldsId(key) : undefined}
           aria-describedby={hiddenErrors ? `${toggleId(key)}-error` : undefined}
-          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+          aria-keyshortcuts={
+            translating ? undefined : "Alt+ArrowUp Alt+ArrowDown"
+          }
           onClick={onToggle}
         >
           {isOpen ? <ChevronDown /> : <ChevronRight />}
@@ -382,7 +447,24 @@ const Block = ({
           aria-label={name}
           className="sfs-block-fields"
         >
-          {definition ? (
+          {definition && translating ? (
+            <>
+              {!isShown && (
+                <Text size="small" leading="compact" className="text-ui-fg-muted">
+                  {t("storefrontStudio.editor.translate.notShownText", {
+                    language: translating.language.name,
+                  })}
+                </Text>
+              )}
+              <TranslationFields
+                group="block_types"
+                definition={definition}
+                pathOf={pathOf}
+                translating={translating}
+                isCounted={isShown}
+              />
+            </>
+          ) : definition ? (
             <DefinitionFields
               group="block_types"
               definition={definition}

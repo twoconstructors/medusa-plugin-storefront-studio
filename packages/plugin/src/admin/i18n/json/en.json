@@ -14,6 +14,7 @@
         "title": "Title",
         "address": "Address",
         "status": "Status",
+        "translations": "Translations",
         "channels": "Channels",
         "edited": "Edited",
         "actions": "Actions"
@@ -78,6 +79,16 @@
         "done": "The homepage was changed",
         "changed": "Changed: {{names}}.",
         "notChanged": "Not changed: {{name}}. {{reason}}"
+      },
+      "translations": {
+        "ready": "All ready",
+        "incomplete": "Incomplete",
+        "not_started": "Not started",
+        "some": "{{ready}} of {{total}} ready",
+        "named": "Translations: {{text}}",
+        "untouched": "not started",
+        "missing": "{{count}} missing",
+        "outdated": "{{count}} out of date"
       },
       "filters": {
         "channel": "Sales channel",
@@ -189,7 +200,7 @@
       "problems": {
         "title_one": "Fix {{count}} thing to publish",
         "title_other": "Fix {{count}} things to publish",
-        "elsewhere": "{{problem}} Translations can’t be edited here yet, so change it through the API."
+        "elsewhere": "{{problem}} This can’t be edited here, so change it through the API."
       },
       "failed": {
         "save": "Your changes are not saved.",
@@ -230,6 +241,8 @@
         "order": "Order of the blocks",
         "changed": "Changed",
         "emptied": "Emptied",
+        "confirmed": "Marked as still correct",
+        "kept": "Kept over the text in Medusa",
         "on": "Switched on",
         "off": "Switched off",
         "copy": "Copy",
@@ -300,6 +313,11 @@
         "hint": "Filled in from the title. You can change it.",
         "example": "/about-us"
       },
+      "languages": {
+        "title": "Translations",
+        "text": "A language that is off gets “page not found”.",
+        "text_homepage": "A language that is off gets “page not found” at this page’s address. As the homepage, it still shows there, in the original."
+      },
       "channels": {
         "title": "Sales channels",
         "loading": "Loading sales channels",
@@ -312,6 +330,76 @@
       "search": {
         "title": "Search engines and sharing",
         "length": "{{used}} of about {{about}} characters"
+      },
+      "translate": {
+        "label": "Language",
+        "original": "Original ({{language}})",
+        "original_unnamed": "Original",
+        "from": "Languages come from Medusa’s Settings, Store.",
+        "load": "Load languages",
+        "off": "Off",
+        "ready": "Translated",
+        "missing": "Missing",
+        "outdated": "Out of date",
+        "summary": "Translation into {{language}}",
+        "count_one": "{{done}} of {{count}} text translated",
+        "count_other": "{{done}} of {{count}} texts translated",
+        "nothing": "No texts to translate yet",
+        "next": "Next missing",
+        "noneMissing": "No text is missing.",
+        "fallback": "Missing texts show in {{language}}. Blocks are the same in every language, so add or move them in the original.",
+        "fallback_unnamed": "Missing texts show in the original language. Blocks are the same in every language, so add or move them in the original.",
+        "isOff": "This page is off in {{language}}, so visitors don’t see it there.",
+        "isOff_homepage": "This page is off in {{language}}, so visitors see it there only as the homepage, in the original.",
+        "text": "{{language}}: {{text}}",
+        "text_unnamed": "Original: {{text}}",
+        "empty": "Empty in {{language}}",
+        "empty_unnamed": "Empty in the original",
+        "was": "(was “{{text}}”)",
+        "wasEmpty": "(was empty)",
+        "reformatted": "(only its formatting changed)",
+        "stillCorrect": "Still correct",
+        "stillCorrectLabel": "Still correct: {{label}}",
+        "same": "{{link}}, same as in {{language}}",
+        "same_unnamed": "{{link}}, same as in the original",
+        "noLink": "No link in {{language}}",
+        "noLink_unnamed": "No link in the original",
+        "change": "Change",
+        "changeLabel": "Change {{label}}",
+        "linkHint": "Leave it empty to use the same link as in {{language}}.",
+        "linkHint_unnamed": "Leave it empty to use the same link as in the original.",
+        "notShown": "Not shown in {{language}}",
+        "notShownText": "This block isn’t shown in {{language}}, so its texts don’t count.",
+        "sameAddress": "Same address as in {{language}}",
+        "sameAddress_unnamed": "Same address as in the original",
+        "addressInContent": "Until the first publish, the address in {{language}} is under Content, below the original title.",
+        "addressInContent_unnamed": "Until the first publish, the original address is under Content, below the original title."
+      },
+      "edits": {
+        "label": "Texts changed in Medusa",
+        "title_one": "{{count}} text was changed in Medusa’s translation screen.",
+        "title_other": "{{count}} texts were changed in Medusa’s translation screen.",
+        "titleIn_one": "{{count}} text was changed in Medusa’s translation screen ({{languages}}).",
+        "titleIn_other": "{{count}} texts were changed in Medusa’s translation screen ({{languages}}).",
+        "choose_one": "That change is already live. Choose which version to keep before you publish.",
+        "choose_other": "Those changes are already live. Choose which versions to keep before you publish.",
+        "next": "Next change",
+        "unknown": "Medusa’s translations could not be read, so it isn’t known whether a text was changed there.",
+        "mark": "Two versions",
+        "draft": "In this draft",
+        "keep": "Keep the draft",
+        "keepLabel": "Keep the draft: {{label}}",
+        "live": "Live now",
+        "take": "Use the live text",
+        "takeLabel": "Use the live text: {{label}}",
+        "broken": "This text isn’t valid here, so visitors get the original instead.",
+        "removed": "Removed",
+        "none": "Not translated",
+        "reformatted": "Only the formatting differs.",
+        "others": {
+          "title": "Texts in other languages",
+          "text": "These languages can’t be chosen above. Settle their texts too before you publish."
+        }
       },
       "leave": {
         "title": "Leave without saving?",
@@ -350,7 +438,7 @@
       "usedIn_sentence": "“{{title}}” already uses this address in {{channels}}.",
       "codes": {
         "entry_in_use": "This page is a homepage. Set another homepage first.",
-        "changed_in_medusa": "This text was changed in Medusa, under Settings → Translations. Change it back there, or choose one of the two texts through the API.",
+        "changed_in_medusa": "This text was changed in Medusa, under Settings → Translations. Choose which version to keep.",
         "invalid_link": "Start the link with https://, http://, a single /, mailto: or tel:.",
         "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens between them, and at most 255 characters."
       },
@@ -375,6 +463,9 @@
       "more": "{{names}} + {{count}} more",
       "number_one": "{{count}} sales channel",
       "number_other": "{{count}} sales channels"
+    },
+    "languages": {
+      "error": "The languages could not be loaded"
     },
     "date": {
       "today": "Today, {{time}}"

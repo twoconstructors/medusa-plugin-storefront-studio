@@ -148,4 +148,14 @@ describe("the addresses", () => {
       })
     ).toBe("https://shop.example/lv/a/b?type=page&id=sfentry_1&token=x%2By")
   })
+
+  it("has the language in it, but not for the original", () => {
+    const page = { type: "page", id: "1", token: "x" }
+    expect(previewAddress(storefront(), { ...page, locale: "lv-LV" })).toBe(
+      "https://shop.example/lv/preview?type=page&id=1&token=x&locale=lv-LV"
+    )
+    expect(previewAddress(storefront(), { ...page, locale: undefined })).toBe(
+      "https://shop.example/lv/preview?type=page&id=1&token=x"
+    )
+  })
 })

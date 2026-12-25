@@ -24,12 +24,15 @@ export const ChangesDialog = ({
   state,
   definition,
   blockTypes,
+  languageName,
   onLoad,
   onClose,
 }: {
   state: DraftState<Entry>
   definition: DefinitionDescription
   blockTypes: DefinitionDescription[]
+  /** Of a language by its code, also of one that the store does not have. */
+  languageName: (code: string) => string
   onLoad: (newer: LoadedEntry) => void
   onClose: () => void
 }) => {
@@ -43,7 +46,12 @@ export const ChangesDialog = ({
   const { entry, failure, failed } = state
   const conflict = failure?.reason === "conflict" ? failure : undefined
   const name = conflict?.savedBy
-  const changes = useNamedChanges(state, definition, blockTypes)
+  const changes = useNamedChanges(
+    state,
+    definition,
+    blockTypes,
+    languageName
+  )
   const texts = changes
     .filter(({ text }) => text)
     .map(({ label, text }) => `${label}\n${text}`)
@@ -233,7 +241,8 @@ type NamedChange = {
 function useNamedChanges(
   state: DraftState<Entry>,
   definition: DefinitionDescription,
-  blockTypes: DefinitionDescription[]
+  blockTypes: DefinitionDescription[],
+  languageName: (code: string) => string
 ): NamedChange[] {
   const { t } = useTranslation()
   const { content, stored } = state
@@ -243,32 +252,51 @@ function useNamedChanges(
     ...stored.blocks.filter(({ key }) => !kept.has(key)),
   ])
   const text = (key: string) => t(`storefrontStudio.editor.changes.${key}`)
+  const inLanguage = (label: string, locale: string | undefined) =>
+    locale === undefined ? label : `${label} (${languageName(locale)})`
 
   return changesOf(state, definition, blockTypes).map(
     (change: Change): NamedChange => {
       switch (change.kind) {
         case "title":
           return {
-            label: nameOf({ name: "title" }).full,
+            label: inLanguage(nameOf({ name: "title" }).full, change.locale),
             text: change.text,
             note: text("emptied"),
           }
         case "slug":
           return {
-            label: nameOf({ name: "slug" }).full,
+            label: inLanguage(nameOf({ name: "slug" }).full, change.locale),
             // As in its field, which takes it back with the slash.
             text: change.text && `/${change.text}`,
             note: text("emptied"),
           }
         case "field":
           return {
-            label: nameOf(change).full,
+            label: inLanguage(nameOf(change).full, change.locale),
             text: change.text,
             note: text("emptied"),
+          }
+        case "confirmed":
+        case "kept":
+          return {
+            label: inLanguage(
+              nameOf({ name: "title", ...change }).full,
+              change.locale
+            ),
+            note: text(change.kind),
           }
         case "switch":
           return {
             label: nameOf(change).full,
+            note: text(change.isOn ? "on" : "off"),
+          }
+        case "language":
+          return {
+            label: inLanguage(
+              t("storefrontStudio.editor.languages.title"),
+              change.locale
+            ),
             note: text(change.isOn ? "on" : "off"),
           }
         case "channels":

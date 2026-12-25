@@ -14,8 +14,10 @@ export { withoutReplaces } from "./replaces"
 export type { RichTextDocument } from "./rich-text"
 export { copySlug, suggestSlug } from "./slug"
 export { isTranslatable } from "./translatable"
+export { countByLanguage, type LanguageCounts } from "./translation-counts"
 export type {
   EntryTranslation,
   TranslatedFields,
+  TranslatedText,
   Translations,
 } from "./translations"

@@ -127,6 +127,8 @@ const AddFilter = ({
       </DropdownMenu.Trigger>
       <DropdownMenu.Content
         align="start"
+        // As wide as the options that follow it.
+        style={{ width: 300 }}
         // The options open after the menu is gone, so that it takes no focus.
         onCloseAutoFocus={(event) => {
           if (chosen.current) {

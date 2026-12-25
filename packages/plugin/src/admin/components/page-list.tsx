@@ -9,6 +9,7 @@ import {
   Table,
   Text,
 } from "@medusajs/ui"
+import type { UseQueryResult } from "@tanstack/react-query"
 import {
   useEffect,
   useLayoutEffect,
@@ -18,9 +19,15 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
-import { useEntries, type ListedEntry } from "../lib/entries"
+import {
+  useEntries,
+  type EntryInList,
+  type ListedEntry,
+} from "../lib/entries"
+import { useLanguages, type Language } from "../lib/languages"
 import { useSalesChannels, type SalesChannel } from "../lib/sales-channels"
 import { NEW_PAGE, PAGES_PATH } from "../lib/sections"
+import { translationStates } from "../lib/translation-status"
 import { useEditedAt } from "../lib/use-edited-at"
 import { useErrorText } from "../lib/use-error-text"
 import {
@@ -38,6 +45,7 @@ import { actionsButtonId, PageActions, type PageDialog } from "./page-actions"
 import { DeleteDialog, UnpublishDialog } from "./page-dialogs"
 import { CREATE_BUTTON_ID } from "./page-editor"
 import { statusColors, StatusMark } from "./status-mark"
+import { TranslationsMark } from "./translations-mark"
 
 const dialogs = {
   homepage: HomepageDialog,
@@ -53,9 +61,10 @@ const EMPTY_HEIGHT = 240
 export const PageList = () => {
   const { t } = useTranslation()
   const channels = useSalesChannels()
+  const languages = useLanguages()
   // For the menus of the rows, which can then say at once where a page is.
   useStorefronts()
-  const filters = usePageFilters(channels)
+  const filters = usePageFilters(channels, languages)
   const orders = [
     { key: "title", label: t("storefrontStudio.pages.columns.title") },
     { key: "created_at", label: t("storefrontStudio.pages.filters.created") },
@@ -90,6 +99,7 @@ export const PageList = () => {
         list={list}
         entries={entries}
         channels={channels}
+        languages={languages}
         onOpen={(entry, dialog) => setOpen({ entry, dialog })}
       />
       {Dialog && (
@@ -154,8 +164,12 @@ const NoPages = () => {
   )
 }
 
+const TRANSLATIONS = "translations"
+const SALES_CHANNEL = "sales_channel_id"
+
 const usePageFilters = (
-  channels: ReturnType<typeof useSalesChannels>
+  channels: ReturnType<typeof useSalesChannels>,
+  { data: known }: ReturnType<typeof useLanguages>
 ): ListFilter[] => {
   const { t } = useTranslation()
   const filters: ListFilter[] = [
@@ -168,6 +182,35 @@ const usePageFilters = (
         label: t(`storefrontStudio.status.${status}`),
       })),
     },
+  ]
+  // Without another language, there is nothing to translate. Without an answer,
+  // the filter has no options, and the list waits if the address has it.
+  if (!known || known.languages.length > 0) {
+    filters.push({
+      key: TRANSLATIONS,
+      label: t("storefrontStudio.pages.columns.translations"),
+      type: "select",
+      options:
+        known &&
+        translationStates.map((state) => ({
+          value: state,
+          label: t(`storefrontStudio.pages.translations.${state}`),
+        })),
+    })
+  }
+  // The same with one sales channel, where there is nothing to choose from.
+  if (!channels.data || channels.data.length > 1) {
+    filters.push({
+      key: SALES_CHANNEL,
+      label: t("storefrontStudio.pages.filters.channel"),
+      type: "select",
+      options: channels.data?.map(({ id, name }) => ({
+        value: id,
+        label: name,
+      })),
+    })
+  }
+  filters.push(
     {
       key: "created_at",
       label: t("storefrontStudio.pages.filters.created"),
@@ -177,33 +220,25 @@ const usePageFilters = (
       key: "updated_at",
       label: t("storefrontStudio.pages.columns.edited"),
       type: "date",
-    },
-  ]
-  // With one sales channel, there is nothing to choose from. Without an answer,
-  // the filter has no options, and the list waits if the address has it.
-  if (!channels.data || channels.data.length > 1) {
-    filters.splice(1, 0, {
-      key: "sales_channel_id",
-      label: t("storefrontStudio.pages.filters.channel"),
-      type: "select",
-      options: channels.data?.map(({ id, name }) => ({
-        value: id,
-        label: name,
-      })),
-    })
-  }
+    }
+  )
   return filters
 }
 
+/** What can be loaded again when it failed. */
+type Failable = Pick<UseQueryResult, "error" | "isFetching" | "refetch">
+
 const Pages = ({
-  list: { pageIndex, goToPage, isNarrowed, isReady },
+  list: { pageIndex, goToPage, isNarrowed, waitsFor },
   entries,
   channels,
+  languages,
   onOpen,
 }: {
   list: ListQuery
   entries: ReturnType<typeof useEntries>
   channels: ReturnType<typeof useSalesChannels>
+  languages: ReturnType<typeof useLanguages>
   onOpen: OpenDialog
 }) => {
   const { t } = useTranslation()
@@ -220,10 +255,21 @@ const Pages = ({
     }
   }, [isPastEnd])
 
-  // Without the channels, a filter by one cannot be shown or trusted.
-  const needsChannels = !isReady && channels.isError
-  if (needsChannels || (!data && entries.isError)) {
-    const failed = needsChannels ? channels : entries
+  // Without the channels, a filter by one cannot be shown or trusted, and the
+  // same goes for the languages.
+  let failed: Failable | undefined
+  let failedText = "storefrontStudio.pages.error"
+  if (waitsFor.includes(SALES_CHANNEL) && channels.isError) {
+    failed = channels
+    failedText = "storefrontStudio.channels.error"
+  } else if (waitsFor.includes(TRANSLATIONS) && languages.isError) {
+    failed = languages
+    failedText = "storefrontStudio.languages.error"
+  } else if (!data && entries.isError) {
+    failed = entries
+  }
+  if (failed) {
+    const { refetch } = failed
     return (
       <div
         role="alert"
@@ -233,11 +279,7 @@ const Pages = ({
         <div className="flex flex-col items-center gap-y-1">
           <ExclamationCircle className="text-ui-fg-subtle" />
           <Text size="small" leading="compact" weight="plus">
-            {t(
-              needsChannels
-                ? "storefrontStudio.channels.error"
-                : "storefrontStudio.pages.error"
-            )}
+            {t(failedText)}
           </Text>
           <Text size="small" className="text-ui-fg-muted">
             {errorText(failed.error)}
@@ -247,7 +289,7 @@ const Pages = ({
           size="small"
           variant="secondary"
           isLoading={failed.isFetching}
-          onClick={() => failed.refetch()}
+          onClick={() => refetch()}
         >
           {t("storefrontStudio.list.tryAgain")}
         </Button>
@@ -274,11 +316,14 @@ const Pages = ({
   }
   return (
     <div aria-busy={isFetching}>
-      <PageTable
-        entries={data.entries}
-        channels={channels.data}
-        onOpen={onOpen}
-      />
+      <div className="sfs-table-room">
+        <PageTable
+          entries={data.entries}
+          channels={channels.data}
+          languages={languages.data?.languages}
+          onOpen={onOpen}
+        />
+      </div>
       <Table.Pagination
         className="sfs-pagination"
         count={data.count}
@@ -301,14 +346,16 @@ const Pages = ({
   )
 }
 
-/** `channels` is missing when they could not be loaded. */
+/** `channels` and `languages` are missing when they could not be loaded. */
 const PageTable = ({
   entries,
   channels,
+  languages,
   onOpen,
 }: {
-  entries: ListedEntry[]
+  entries: EntryInList[]
   channels: SalesChannel[] | undefined
+  languages: Language[] | undefined
   onOpen: OpenDialog
 }) => {
   const { t } = useTranslation()
@@ -318,9 +365,15 @@ const PageTable = ({
   const { search } = useLocation()
   // With one sales channel, there is nothing to tell apart.
   const hasChannels = channels === undefined || channels.length > 1
+  // The list has a status for each language that the store has.
+  const hasLanguages = entries.some(
+    ({ translation_status }) => translation_status.length > 0
+  )
 
   return (
-    <Table className="sfs-table border-t">
+    <Table
+      className={clx("sfs-table border-t", hasLanguages && "sfs-with-languages")}
+    >
       <Table.Header className="sfs-wide">
         <Table.Row>
           <Table.HeaderCell className="sfs-title-column">
@@ -332,6 +385,11 @@ const PageTable = ({
           <Table.HeaderCell className="sfs-status-column">
             {t("storefrontStudio.pages.columns.status")}
           </Table.HeaderCell>
+          {hasLanguages && (
+            <Table.HeaderCell className="sfs-translations-column">
+              {t("storefrontStudio.pages.columns.translations")}
+            </Table.HeaderCell>
+          )}
           {hasChannels && (
             <Table.HeaderCell>
               {t("storefrontStudio.pages.columns.channels")}
@@ -349,7 +407,7 @@ const PageTable = ({
       </Table.Header>
       <Table.Body>
         {entries.map((entry) => {
-          const { id, status, draft, placements } = entry
+          const { id, status, draft, placements, translation_status } = entry
           const title = pageTitle(draft.title)
           const address = draft.slug === "" ? "-" : `/${draft.slug}`
           const badge = <StatusMark status={status} />
@@ -373,12 +431,35 @@ const PageTable = ({
                   </Link>
                   <HomepageMark placements={placements} channels={channels} />
                 </div>
-                <div className="sfs-narrow">{badge}</div>
+                <div className="sfs-narrow">
+                  <div className="sfs-marks">
+                    {badge}
+                    <TranslationsMark
+                      status={translation_status}
+                      languages={languages}
+                      isInColumn={false}
+                    />
+                  </div>
+                </div>
               </Table.Cell>
               <Table.Cell className="sfs-wide sfs-cut" title={address}>
                 {address}
               </Table.Cell>
               <Table.Cell className="sfs-wide">{badge}</Table.Cell>
+              {hasLanguages && (
+                <Table.Cell className="sfs-wide">
+                  {translation_status.length > 0 ? (
+                    <TranslationsMark
+                      status={translation_status}
+                      languages={languages}
+                      isInColumn
+                    />
+                  ) : (
+                    // Nobody knows it for a draft that the plugin did not write.
+                    "-"
+                  )}
+                </Table.Cell>
+              )}
               {hasChannels && (
                 <ChannelsCell ids={draft.sales_channel_ids} known={channels} />
               )}

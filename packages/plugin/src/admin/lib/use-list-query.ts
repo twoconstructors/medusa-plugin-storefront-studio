@@ -74,6 +74,14 @@ export function useListQuery({
     setParams(query, { replace: next !== "" && value !== "" })
   }
 
+  /** The filters of the address that have no options yet. */
+  const waitsFor = filters
+    .filter(
+      (filter) =>
+        filter.type === "select" && !filter.options && params.has(filter.key)
+    )
+    .map(({ key }) => key)
+
   return {
     search,
     active,
@@ -81,11 +89,9 @@ export function useListQuery({
     pageIndex,
     /** Whether the list can leave something out. */
     isNarrowed: active.length > 0 || search.trim() !== "",
+    waitsFor,
     /** Not while a filter of the address waits for its options. */
-    isReady: !filters.some(
-      (filter) =>
-        filter.type === "select" && !filter.options && params.has(filter.key)
-    ),
+    isReady: waitsFor.length === 0,
     /** For the admin API. */
     request: {
       q: search.trim() || undefined,

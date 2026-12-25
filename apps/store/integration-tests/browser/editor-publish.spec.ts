@@ -23,7 +23,7 @@ import {
   toggle,
   watchChanges,
 } from "./editor"
-import { expect, openAdmin, PHONE, test, titles } from "./test"
+import { expect, openAdmin, PHONE, setLocales, test, titles } from "./test"
 
 type Post = (path: string, body: object) => Promise<any>
 
@@ -35,18 +35,6 @@ const listed = (page: Page) => problems(page).getByRole("listitem")
 async function createLive(post: Post, content: object) {
   const { entry } = await post(ENTRIES, { type: "page", ...content })
   return (await post(`${ENTRIES}/${entry.id}/publish`, { revision: 1 })).entry
-}
-
-/** Chooses the store's languages, as an admin does in Medusa. */
-const setLocales = async (
-  get: (path: string) => Promise<any>,
-  post: Post,
-  ...codes: string[]
-) => {
-  const { stores } = await get("/admin/stores")
-  await post(`/admin/stores/${stores[0].id}`, {
-    supported_locales: codes.map((locale_code) => ({ locale_code })),
-  })
 }
 
 test("a page goes live with its last letter, and again after a change", async ({
@@ -308,7 +296,7 @@ test.describe("with a second language", () => {
   test.beforeEach(({ get, post }) => setLocales(get, post, "de-DE"))
   test.afterEach(({ get, post }) => setLocales(get, post))
 
-  test("what the editor does not show is listed without a link", async ({
+  test("a problem of a translation leads to it", async ({
     page,
     get,
     post,
@@ -343,18 +331,24 @@ test.describe("with a second language", () => {
 
     await publish(page).click()
 
-    await expect(listed(page)).toHaveCount(2)
+    await expect(listed(page)).toHaveText([
+      /^Title \(German\): This text was changed in Medusa/,
+      "Address (German): “Team” already uses this address",
+    ])
+    await tab(page, "Settings").click()
+    await problems(page).getByRole("button", { name: /^Title/ }).click()
+    // Its field is there again when one of the two texts is chosen.
+    await expect(button(page, "Keep the draft: Title")).toBeFocused()
+    await expect(field(page, "Title")).toHaveCount(0)
+    await expect(editor(page)).toContainText("English: About us")
     await expect(
-      listed(page).filter({ hasText: "Title (de-DE)" })
-    ).toContainText("Settings → Translations")
-    await expect(
-      listed(page).filter({ hasText: "Address (de-DE)" })
-    ).toHaveText(
-      "Address (de-DE): “Team” already uses this address. Translations can’t be edited here yet, so change it through the API."
-    )
-    await expect(problems(page).getByRole("button")).toHaveCount(0)
+      editor(page).getByRole("combobox", { name: "Language" })
+    ).toHaveText("German")
 
-    // They stay after a change here, until a publish says that they are solved.
+    // They stay after a change of the original, until a publish says that they
+    // are solved.
+    await editor(page).getByRole("combobox", { name: "Language" }).click()
+    await page.getByRole("option", { name: "Original" }).click()
     await field(page, "Title").fill("All about us")
     await expect(progress(page)).toHaveText("Saved")
     await expect(listed(page)).toHaveCount(2)
@@ -362,7 +356,60 @@ test.describe("with a second language", () => {
       update: [{ id: translations[0].id, translations: { title: "Über" } }],
     })
     await publish(page).click()
-    await expect(listed(page)).toHaveText([/^Address \(de-DE\)/])
+    await expect(listed(page)).toHaveText([/^Address \(German\)/])
+  })
+
+  test("a problem leads to a link that has a translation only in Medusa", async ({
+    page,
+    get,
+    post,
+  }) => {
+    const { id, draft } = await createLive(post, {
+      title: "Home",
+      slug: "home",
+      blocks: [
+        {
+          type: "hero",
+          fields: {
+            heading: "Hello",
+            button_label: "Shop",
+            button_link: "/shop",
+          },
+        },
+      ],
+    })
+    const row = {
+      reference: "storefront_studio_hero",
+      reference_id: draft.blocks[0].id,
+      locale_code: "de-DE",
+    }
+    await post("/admin/translations/batch", {
+      create: [{ ...row, translations: { button_link: "/laden" } }],
+    })
+    await openAdmin(page, `${PATH}/${id}`)
+    await field(page, "Title").fill("Welcome")
+    await publish(page).click()
+
+    await expect(listed(page)).toHaveCount(1)
+    await problems(page).getByRole("button").click()
+    await expect(
+      editor(page).getByRole("combobox", { name: "Language" })
+    ).toHaveText("German")
+    await expect(button(page, "Keep the draft: Button link")).toBeFocused()
+    const versions = editor(page).getByRole("group", { name: "Button link" })
+    await expect(versions).toContainText("In this draft/shop, same as in English")
+    await expect(versions).toContainText("Live now/laden")
+
+    // Once it is solved there, the link is the original's again.
+    const { translations } = await get(
+      `/admin/translations?reference_id=${row.reference_id}&locale_code=de-DE`
+    )
+    await post("/admin/translations/batch", {
+      update: [{ id: translations[0].id, translations: { button_link: "" } }],
+    })
+    await publish(page).click()
+    await expectLive(page, "Welcome")
+    await expect(button(page, "Change Button link")).toBeVisible()
   })
 })
 

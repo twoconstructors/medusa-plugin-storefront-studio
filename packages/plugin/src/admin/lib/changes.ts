@@ -1,12 +1,21 @@
 import type { DefinitionDescription, FieldDescription } from "../../definitions"
 import type { EditedBlock } from "./blocks"
+import {
+  originalPath,
+  partOf,
+  translationOf,
+  translationPath,
+} from "./draft-parts"
 import type { DraftState } from "./draft-store"
+import { placesOf, translatedPlaces } from "./places"
 import { plainTextOf } from "./plain-rich-text"
 
 /** What differs between the screen and what the changes are based on. */
 export type Change =
   | {
       kind: "title" | "slug"
+      /** Missing for the original. */
+      locale?: string
       /** As it can be copied. `""` when it was emptied. */
       text: string
     }
@@ -16,7 +25,20 @@ export type Change =
       field: FieldDescription
       /** Missing for a field of the entry itself. */
       block?: EditedBlock
+      locale?: string
       text: string
+    }
+  /**
+   * A translation that is the same, but was marked as still correct, or was kept
+   * over a text that was edited in Medusa.
+   */
+  | {
+      kind: "confirmed" | "kept"
+      /** Missing for the title. */
+      definition?: DefinitionDescription
+      field?: FieldDescription
+      block?: EditedBlock
+      locale: string
     }
   | {
       kind: "switch"
@@ -25,10 +47,15 @@ export type Change =
       block?: EditedBlock
       isOn: boolean
     }
+  /** Whether the page is on in a language. */
+  | { kind: "language"; locale: string; isOn: boolean }
   | { kind: "added" | "removed"; block: EditedBlock }
   | { kind: "channels" | "order" }
 
-/** The changes that are not saved, from top to bottom. */
+/**
+ * The changes that are not saved: first those of the original from top to bottom,
+ * and then those of each language.
+ */
 export function changesOf(
   { content, stored }: Pick<DraftState<never>, "content" | "stored">,
   definition: DefinitionDescription,
@@ -70,7 +97,71 @@ export function changesOf(
   if (order.some(({ key }, index) => key !== oldOrder[index].key)) {
     changes.push({ kind: "order" })
   }
+  changes.push(...translationChanges({ content, stored }, definition, blockTypes))
   return changes
+}
+
+/** Also in a language that the store does not have any more. */
+function translationChanges(
+  { content, stored }: Pick<DraftState<never>, "content" | "stored">,
+  definition: DefinitionDescription,
+  blockTypes: DefinitionDescription[]
+): Change[] {
+  const locales = new Set(
+    [content, stored].flatMap(({ translations, blocks }) =>
+      [translations, ...blocks.map((block) => block.translations)].flatMap(
+        Object.keys
+      )
+    )
+  )
+  const places = placesOf(content, definition, blockTypes)
+  return [...locales].sort().flatMap((locale) => [
+    ...switchChanges({ content, stored }, locale),
+    ...translatedPlaces(places, locale).flatMap(
+      ({ path, definition, field, block }): Change[] => {
+        if (originalPath(path) === "slug") {
+          const text = String(partOf(content, path))
+          return text === partOf(stored, path)
+            ? []
+            : [{ kind: "slug", locale, text }]
+        }
+        const now = translationOf(content, path)
+        const before = translationOf(stored, path)
+        const text = now?.value ?? ""
+        if (text === (before?.value ?? "")) {
+          if (now?.replaces !== undefined && now.replaces !== before?.replaces) {
+            return [{ kind: "kept", definition, field, block, locale }]
+          }
+          return now && now.original !== before?.original
+            ? [{ kind: "confirmed", definition, field, block, locale }]
+            : []
+        }
+        return [
+          definition && field
+            ? {
+                kind: "field",
+                definition,
+                field,
+                block,
+                locale,
+                text: field.kind === "rich_text" ? plainTextOf(text) : text,
+              }
+            : { kind: "title", locale, text },
+        ]
+      }
+    ),
+  ])
+}
+
+function switchChanges(
+  { content, stored }: Pick<DraftState<never>, "content" | "stored">,
+  locale: string
+): Change[] {
+  const path = translationPath("is_enabled", locale)
+  const isOn = partOf(content, path) === true
+  return isOn === partOf(stored, path)
+    ? []
+    : [{ kind: "language", locale, isOn }]
 }
 
 /** Of the fields that the editor shows. A missing value is an empty one. */

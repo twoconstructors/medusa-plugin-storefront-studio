@@ -3,7 +3,7 @@ import { checkSlug, refuseUnknownKeys, type ContentError } from "./checks"
 import type { Definition } from "./define"
 import { field, type FieldDefinition, type FieldValue } from "./fields"
 import { isRecord } from "./is-record"
-import { isLocaleCode } from "./locales"
+import { isLocaleCode, MAX_LOCALES } from "./locales"
 import { isStorableText } from "./storable-text"
 import { isTranslatable } from "./translatable"
 
@@ -33,9 +33,6 @@ export type EntryTranslation = {
 
 /** By language code, in the form that Medusa gives it. */
 export type Translations<Translation> = Record<string, Translation>
-
-/** In one `translations` object. Medusa's own list has about 50 languages. */
-const MAX_LOCALES = 200
 
 /** Every type has a title, so no definition has a field for it. */
 export const titleField = field.text()

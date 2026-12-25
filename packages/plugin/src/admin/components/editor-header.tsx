@@ -4,15 +4,15 @@ import {
   Spinner,
   XMark,
 } from "@medusajs/icons"
-import { Button, FocusModal, IconButton, Kbd, Tooltip } from "@medusajs/ui"
-import { useState, type ReactNode } from "react"
+import { FocusModal, IconButton, Kbd } from "@medusajs/ui"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { DraftState } from "../lib/draft-store"
 import type { Entry } from "../lib/entries"
+import { ActionButton } from "./action-button"
 import { StatusMark } from "./status-mark"
 
 export const PUBLISH_BUTTON_ID = "sfs-publish"
-const PUBLISH_REASON_ID = "sfs-publish-reason"
 
 /**
  * The bar at the top. It is not the `Header` of `FocusModal`, whose button to
@@ -46,15 +46,15 @@ export const EditorState = ({
   title,
   state,
   reason,
-  selector,
+  selectors,
   onPublish,
 }: {
   title: string
   state: DraftState<Entry>
   /** The key of why it cannot be published, if it cannot. */
   reason: string | undefined
-  /** Of the storefront in the preview. */
-  selector: ReactNode
+  /** Of the storefront in the preview, and of the language. */
+  selectors: ReactNode
   onPublish: () => void
 }) => {
   const { t } = useTranslation()
@@ -87,17 +87,21 @@ export const EditorState = ({
         {icon}
         {text}
       </span>
-      {selector}
+      {selectors}
       {/* The message on the screen is outside the editor, where nothing is read. */}
       <span aria-live="polite" className="sr-only">
         {progress === "live" &&
           t("storefrontStudio.editor.publish.done", { title })}
       </span>
-      <PublishButton
-        isPublishing={progress === "publishing"}
+      <ActionButton
+        id={PUBLISH_BUTTON_ID}
+        className="sfs-publish"
+        isBusy={progress === "publishing"}
         reason={reason && t(`storefrontStudio.editor.publish.reasons.${reason}`)}
-        onPublish={onPublish}
-      />
+        onClick={onPublish}
+      >
+        {t("storefrontStudio.editor.publish.action")}
+      </ActionButton>
     </>
   )
 }
@@ -127,59 +131,4 @@ function useProgress({ entry, progress }: DraftState<Entry>) {
     ),
     isError,
   }
-}
-
-/**
- * It stays a button that has the focus, also when it cannot be used. The reason
- * is shown beside it to a mouse and to the keyboard, and to a finger that tries.
- */
-const PublishButton = ({
-  isPublishing,
-  reason,
-  onPublish,
-}: {
-  isPublishing: boolean
-  reason: string | undefined
-  onPublish: () => void
-}) => {
-  const { t } = useTranslation()
-  const [isShown, setShown] = useState(false)
-  const isDisabled = isPublishing || reason !== undefined
-
-  return (
-    <>
-      <Tooltip
-        side="bottom"
-        content={reason}
-        open={isShown && reason !== undefined}
-        onOpenChange={(isOpen) => setShown(isOpen && reason !== undefined)}
-      >
-        <Button
-          type="button"
-          id={PUBLISH_BUTTON_ID}
-          size="small"
-          className="sfs-publish shrink-0"
-          aria-disabled={isDisabled}
-          // While it is shown, the tooltip adds its own text.
-          aria-describedby={
-            reason === undefined || isShown ? undefined : PUBLISH_REASON_ID
-          }
-          onClick={(event) => {
-            if (reason !== undefined) {
-              // Or the click would hide it again.
-              event.preventDefault()
-              setShown(true)
-            } else if (!isPublishing) {
-              onPublish()
-            }
-          }}
-        >
-          {t("storefrontStudio.editor.publish.action")}
-        </Button>
-      </Tooltip>
-      <span id={PUBLISH_REASON_ID} className="sr-only">
-        {reason}
-      </span>
-    </>
-  )
 }

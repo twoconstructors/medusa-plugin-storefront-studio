@@ -101,6 +101,87 @@ describe("changesOf", () => {
   })
 })
 
+describe("changesOf, in other languages", () => {
+  const text = (value: string, original: string) => ({ value, original })
+  const inLanguage = (parts: object) => ({ is_enabled: true, slug: "", fields: {}, ...parts })
+
+  it("lists what was typed, emptied and marked as correct, by language", () => {
+    const block = withKey(hero({ heading: "A", link: "/a" }))
+    const stored = {
+      ...CONTENT,
+      translations: {
+        lv: inLanguage({ title: text("Par", "Old") }),
+        de: inLanguage({ fields: { seo_title: text("Wir", "Us") } }),
+      },
+      blocks: [block],
+    }
+    const changed = {
+      ...block,
+      translations: { de: { link: text("/de", "/a") } },
+    }
+    const content = {
+      ...stored,
+      title: "Us",
+      translations: {
+        lv: inLanguage({ title: text("Par", "Us") }),
+        de: inLanguage({ title: text("Wir", "Us") }),
+      },
+      blocks: [changed],
+    }
+    expect(changesOf({ content, stored }, PAGE, [HERO])).toMatchObject([
+      { kind: "title", text: "Us" },
+      { kind: "title", locale: "de", text: "Wir" },
+      {
+        kind: "field",
+        locale: "de",
+        block: changed,
+        field: { name: "link" },
+        text: "/de",
+      },
+      { kind: "field", locale: "de", field: { name: "seo_title" }, text: "" },
+      { kind: "confirmed", locale: "lv" },
+    ])
+  })
+
+  it("lists a text that was kept over the one in Medusa", () => {
+    const withTitle = (title: object) => ({
+      ...CONTENT,
+      blocks: [],
+      translations: { de: inLanguage({ title }) },
+    })
+    const stored = withTitle(text("Wir", "Us"))
+    const content = withTitle({ ...text("Wir", "Us"), replaces: "Uns" })
+    expect(changesOf({ content, stored }, PAGE, [HERO])).toMatchObject([
+      { kind: "kept", locale: "de" },
+    ])
+    expect(
+      changesOf({ content, stored: { ...CONTENT, blocks: [] } }, PAGE, [HERO])
+    ).toMatchObject([{ kind: "title", locale: "de", text: "Wir" }])
+  })
+
+  it("lists addresses and switches, but no language that has nothing", () => {
+    const stored = {
+      ...CONTENT,
+      blocks: [],
+      translations: { lv: inLanguage({ slug: "par", is_enabled: false }) },
+    }
+    const content = {
+      ...stored,
+      translations: {
+        lv: inLanguage({}),
+        de: inLanguage({ slug: "wir", is_enabled: false }),
+        fr: inLanguage({}),
+      },
+    }
+    expect(changesOf({ content, stored }, PAGE, [HERO])).toEqual([
+      { kind: "language", locale: "de", isOn: false },
+      { kind: "slug", locale: "de", text: "wir" },
+      { kind: "language", locale: "lv", isOn: true },
+      { kind: "slug", locale: "lv", text: "" },
+    ])
+  })
+})
+
 describe("plainTextOf", () => {
   it("keeps lines, lists and the addresses of links", () => {
     expect(

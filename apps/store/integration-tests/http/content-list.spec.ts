@@ -99,7 +99,7 @@ medusaIntegrationTestRunner({
             },
           },
         ])
-        // The answer with one entry has the same, and more.
+        // The answer with one entry has the same but the status, and more.
         const { data: one } = await api.get(`${URL}/${id}`, admin)
         const { medusa_edits: _edits, draft, ...rest } = one.entry
         const {
@@ -108,7 +108,11 @@ medusaIntegrationTestRunner({
           blocks: _blocks,
           ...summary
         } = draft
-        expect(data.entries[1]).toEqual({ ...rest, draft: summary })
+        expect(data.entries[1]).toEqual({
+          ...rest,
+          draft: summary,
+          translation_status: expect.any(Array),
+        })
       })
 
       it("is never half old and half new", async () => {

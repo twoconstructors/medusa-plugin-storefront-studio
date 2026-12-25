@@ -1,4 +1,7 @@
-import type { MedusaStoreRequest } from "@medusajs/framework/http"
+import type {
+  MedusaRequest,
+  MedusaStoreRequest,
+} from "@medusajs/framework/http"
 import { Modules } from "@medusajs/framework/utils"
 import {
   STOREFRONT_STUDIO_MODULE,
@@ -10,17 +13,32 @@ import {
 } from "../../modules/storefront-studio/live"
 import { supportedLocales } from "../../workflows/steps/locale-warnings"
 
-export type StoreLanguages = {
-  /** The language to answer in. `null` for the original. */
-  locale: string | null
+type Languages = {
   /** The languages that the store has besides that of the original, sorted. */
   others: string[]
   /** The code of the original's language, if the store named it. */
   original: string | null
 }
 
+export type StoreLanguages = Languages & {
+  /** The language to answer in. `null` for the original. */
+  locale: string | null
+}
+
 /** The live texts in one language, by the id of the row that they translate. */
 export type LiveTexts = ReadonlyMap<string, Record<string, unknown>>
+
+/** The languages of the store now. */
+export async function storeLanguages(
+  scope: MedusaRequest["scope"]
+): Promise<Languages> {
+  const original = await scope
+    .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
+    .getDefaultLocale()
+  const supported = await supportedLocales(scope)
+  const others = [...supported].filter((code) => code !== original).sort()
+  return { others, original }
+}
 
 /**
  * The languages of the store now, and the one that the request names in `locale`
@@ -31,11 +49,7 @@ export type LiveTexts = ReadonlyMap<string, Record<string, unknown>>
 export async function languagesOf(
   req: MedusaStoreRequest
 ): Promise<StoreLanguages> {
-  const original = await req.scope
-    .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    .getDefaultLocale()
-  const supported = await supportedLocales(req.scope)
-  const others = [...supported].filter((code) => code !== original).sort()
+  const { others, original } = await storeLanguages(req.scope)
   const locale = others.find((code) => code === req.locale) ?? null
   return { locale, others, original }
 }

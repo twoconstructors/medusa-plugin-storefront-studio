@@ -10,6 +10,7 @@ import { storefrontStudioCreateEntryWorkflow } from "../../../../workflows/creat
 import { toAdminEntry } from "../../../utils/admin-entry"
 import { sendOwnErrors } from "../../../utils/own-errors"
 import { userIdOf, withSavers } from "../../../utils/saved-by"
+import { storeLanguages } from "../../../utils/store-languages"
 import type { AdminCreateEntry, AdminListEntries } from "./validators"
 
 export async function GET(
@@ -21,11 +22,12 @@ export async function GET(
   const service = req.scope.resolve<StorefrontStudioService>(
     STOREFRONT_STUDIO_MODULE
   )
-  const { entries, count } = await service.listEntries(filters, {
-    order,
-    offset,
-    limit,
-  })
+  const { others } = await storeLanguages(req.scope)
+  const { entries, count } = await service.listEntries(
+    filters,
+    { order, offset, limit },
+    others
+  )
   res.json({
     entries: await withSavers(req.scope, entries),
     count,

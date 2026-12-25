@@ -5,10 +5,11 @@ import type {
   ContentError,
   DefinitionDescription,
   FieldDescription,
+  FieldKind,
   FieldValue,
 } from "../../definitions"
 import { useDefinitionTexts, type DefinitionGroup } from "../lib/definitions"
-import { FormField } from "./form-field"
+import { FormField, type ControlProps } from "./form-field"
 import { RichTextField } from "./rich-text-field"
 
 /**
@@ -99,88 +100,113 @@ const DefinitionField = ({
   hint: string | undefined
   onChange: (value: FieldValue) => void
 }) => {
-  const { t } = useTranslation()
-  const { kind } = field
+  const { kind, required } = field
   const label = useDefinitionTexts(group).fieldLabelOf(type, field)
-  const props = { label, kind, path, error, hint, isOptional: !field.required }
+  if (!hasControl(kind)) {
+    return null
+  }
+  return (
+    <FormField
+      label={label}
+      kind={kind}
+      path={path}
+      error={error}
+      hint={hint}
+      isOptional={!required && kind !== "boolean"}
+      isInline={kind === "boolean"}
+    >
+      {(control) => (
+        <FieldControl
+          {...control}
+          kind={kind}
+          label={label}
+          rows={rowsIn(group)}
+          value={value}
+          onChange={onChange}
+        />
+      )}
+    </FormField>
+  )
+}
+
+const hasControl = (kind: FieldKind) => kind !== "image"
+
+/** How high a longer text is when it is empty. */
+export const rowsIn = (group: DefinitionGroup) =>
+  group === "block_types" ? 2 : 3
+
+/** What a field of the kind is changed with. */
+export const FieldControl = ({
+  kind,
+  label,
+  rows,
+  value,
+  onChange,
+  ...control
+}: ControlProps & {
+  kind: FieldKind
+  label: string
+  /** For a `textarea`. */
+  rows: number
+  value: FieldValue | undefined
+  onChange: (value: FieldValue) => void
+}) => {
+  const { t } = useTranslation()
+  const text = String(value ?? "")
 
   switch (kind) {
     case "text":
       return (
-        <FormField {...props}>
-          {(control) => (
-            <Input
-              {...control}
-              className="sfs-input"
-              autoComplete="off"
-              value={String(value ?? "")}
-              onChange={(event) => onChange(event.target.value)}
-            />
-          )}
-        </FormField>
+        <Input
+          {...control}
+          className="sfs-input"
+          autoComplete="off"
+          value={text}
+          onChange={(event) => onChange(event.target.value)}
+        />
       )
     case "textarea":
       return (
-        <FormField {...props}>
-          {(control) => (
-            <Textarea
-              {...control}
-              className="sfs-input"
-              // It grows with its text from there, because it has no handle.
-              style={
-                {
-                  "--sfs-rows": group === "block_types" ? 2 : 3,
-                } as CSSProperties
-              }
-              autoComplete="off"
-              value={String(value ?? "")}
-              onChange={(event) => onChange(event.target.value)}
-            />
-          )}
-        </FormField>
+        <Textarea
+          {...control}
+          className="sfs-input"
+          // It grows with its text from there, because it has no handle.
+          style={{ "--sfs-rows": rows } as CSSProperties}
+          autoComplete="off"
+          value={text}
+          onChange={(event) => onChange(event.target.value)}
+        />
       )
     case "link":
       return (
-        <FormField {...props}>
-          {(control) => (
-            <Input
-              {...control}
-              className="sfs-input"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              inputMode="url"
-              placeholder={t("storefrontStudio.editor.link")}
-              value={String(value ?? "")}
-              onChange={(event) => onChange(event.target.value)}
-            />
-          )}
-        </FormField>
+        <Input
+          {...control}
+          className="sfs-input"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          inputMode="url"
+          placeholder={t("storefrontStudio.editor.link")}
+          value={text}
+          onChange={(event) => onChange(event.target.value)}
+        />
       )
     case "rich_text":
       return (
-        <FormField {...props}>
-          {(control) => (
-            <RichTextField
-              {...control}
-              label={label}
-              value={String(value ?? "")}
-              onChange={onChange}
-            />
-          )}
-        </FormField>
+        <RichTextField
+          {...control}
+          label={label}
+          value={text}
+          onChange={onChange}
+        />
       )
     case "boolean":
       return (
-        <FormField {...props} isOptional={false} isInline>
-          {(control) => (
-            <Switch
-              {...control}
-              checked={value === true}
-              onCheckedChange={onChange}
-            />
-          )}
-        </FormField>
+        <Switch
+          {...control}
+          checked={value === true}
+          onCheckedChange={onChange}
+        />
       )
     default:
       return null

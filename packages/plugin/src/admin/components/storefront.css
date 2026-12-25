@@ -99,6 +99,48 @@
   width: 175px;
 }
 
+.sfs-translations-column {
+  width: 120px;
+}
+
+/*
+ * Drawn with a width of its own, below which it moves sideways. A little wider
+ * than drawn, because "Edited" can have a year.
+ */
+.sfs-with-languages {
+  min-width: 960px;
+}
+
+.sfs-table-room {
+  overflow-x: auto;
+}
+
+/* The menu of a row stays in sight then. */
+.sfs-with-languages .sfs-actions-column {
+  position: sticky;
+  right: 0;
+  background: inherit;
+}
+
+.sfs-translations-badge {
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+
+/* A language on the left, and what it needs on the right. */
+.sfs-translations-need {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sfs-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
 /* For a date with its year and its time. */
 .sfs-edited-column {
   width: 155px;
@@ -264,17 +306,17 @@ body:has(.sfs-editor) [data-sonner-toast] {
 }
 
 /* As Medusa's own disabled buttons, but this one can keep the focus. */
-.sfs-publish[aria-disabled="true"] {
+.sfs-action[aria-disabled="true"] {
   background: var(--bg-disabled);
   color: var(--fg-muted);
   cursor: not-allowed;
 }
 
-.sfs-publish[aria-disabled="true"]:not(:focus-visible) {
+.sfs-action[aria-disabled="true"]:not(:focus-visible) {
   box-shadow: 0 0 0 1px var(--border-base);
 }
 
-.sfs-publish[aria-disabled="true"]::after {
+.sfs-action[aria-disabled="true"]::after {
   display: none;
 }
 
@@ -282,6 +324,49 @@ body:has(.sfs-editor) [data-sonner-toast] {
   flex-shrink: 0;
   width: 160px;
   margin-right: 2px;
+}
+
+.sfs-editor-language {
+  flex-shrink: 0;
+  width: 176px;
+  margin-right: 2px;
+}
+
+.sfs-language-menu {
+  width: 270px;
+  max-width: calc(100vw - 16px);
+}
+
+/* The name of a language on the left, and its state on the right. */
+.sfs-language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sfs-language-note {
+  padding: 4px 8px;
+}
+
+.sfs-language-switches {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* All of it can be clicked. */
+.sfs-language-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 20px;
+  cursor: pointer;
+}
+
+.sfs-language-switch > .sfs-cut {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .sfs-storefront-name {
@@ -551,6 +636,51 @@ body:has(.sfs-editor) [data-sonner-toast] {
   min-width: 0;
 }
 
+/* Quieter than what is wrong: with a line at its side, and grey. */
+.sfs-edits-notice {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px;
+}
+
+.sfs-edits-bar {
+  flex: 0 0 4px;
+  border-radius: 2px;
+  background: var(--tag-orange-icon);
+}
+
+.sfs-other-edits {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+/* The two versions of a text that was edited in Medusa. */
+.sfs-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sfs-version {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--bg-base);
+  box-shadow: var(--borders-base);
+}
+
+.sfs-version-text {
+  max-height: 160px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .sfs-problems button:hover {
   text-decoration: underline;
 }
@@ -566,6 +696,48 @@ textarea.sfs-input {
   max-height: 320px;
   line-height: 20px;
   resize: none;
+}
+
+/* What is translated. It can be a whole article. */
+.sfs-original {
+  max-height: 160px;
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sfs-same-link {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sfs-still-correct {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.sfs-translation-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 12px;
+}
+
+.sfs-translation-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--border-base);
+}
+
+.sfs-translation-bar > div {
+  height: 100%;
+  background: var(--bg-interactive);
 }
 
 .sfs-field-pair {
@@ -924,6 +1096,45 @@ textarea.sfs-input {
     padding: 8px 14px;
   }
 
+  /* Only its icon, which has a colour while the form is in a language. */
+  .sfs-editor-language {
+    width: 44px;
+    margin-right: 0;
+  }
+
+  .sfs-editor-language button {
+    justify-content: center;
+    height: 44px;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .sfs-editor-language .sfs-storefront-name > span,
+  .sfs-editor-language button > svg {
+    display: none;
+  }
+
+  .sfs-editor-language[data-translating="true"] svg {
+    color: var(--fg-interactive);
+  }
+
+  .sfs-language-menu [role="option"],
+  .sfs-language-switch {
+    min-height: 44px;
+  }
+
+  .sfs-language-switches {
+    gap: 0;
+  }
+
+  .sfs-translation-summary button,
+  .sfs-same-link + button,
+  .sfs-still-correct,
+  .sfs-edits-notice button,
+  .sfs-edit button {
+    min-height: 44px;
+  }
+
   .sfs-editor-panel {
     flex: 1 1 0;
     border-right: 0;
@@ -1046,6 +1257,21 @@ textarea.sfs-input {
 
 /* A phone: a row is one cell, with the status below the title. */
 @container sfs-screen (max-width: 700px) {
+  .sfs-with-languages {
+    min-width: 0;
+  }
+
+  /* As high as a finger needs, below it more than above, where the title is. */
+  .sfs-translations-mark {
+    position: relative;
+  }
+
+  .sfs-translations-mark::before {
+    position: absolute;
+    inset: -6px 0 -18px;
+    content: "";
+  }
+
   .sfs-wide {
     display: none;
   }

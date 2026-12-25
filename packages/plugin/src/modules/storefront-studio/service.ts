@@ -20,10 +20,13 @@ import {
   blockTypes,
   contentTypes,
   copySlug,
+  countByLanguage,
+  describeDefinition,
   withoutReplaces,
   type ContentError,
   type DraftBlock,
   type DraftContent,
+  type LanguageCounts,
   type StoredBlock,
   type StoredContent,
 } from "../../definitions"
@@ -42,7 +45,9 @@ import {
   type EntryStatus,
   type EntryWith,
   type ListedDraft,
+  type ListedEntry,
   type PreviewVersion,
+  type TranslationStatus,
   type Version,
   type VersionRow,
   type VersionSummary,
@@ -135,9 +140,15 @@ type Dependencies = {
     InferTypeOf<typeof models.StorefrontStudioEntryVersion>
   >
   storefrontStudioPlacementService: InternalService<PlacementRow>
+  storefrontStudioEntryTranslationService: InternalService<
+    InferTypeOf<typeof models.StorefrontStudioEntryTranslation>
+  >
 }
 
 type PlacementRow = InferTypeOf<typeof models.StorefrontStudioPlacement>
+
+/** The drafts that `addTranslationCounts` locks at once. */
+const DRAFTS_AT_ONCE = 100
 
 /** The largest number that the column can hold. */
 const MAX_INTEGER = 2 ** 31 - 1
@@ -152,6 +163,15 @@ const idPrefixes = new Map(
     buildIdPrefixToEntityNameFromDmlObjects(Object.values(models))
   ).map(([prefix, model]) => [model, prefix])
 )
+
+/** What says which fields are texts, for the counts of translations. */
+const typeDescriptions = new Map(
+  [...contentTypes].map(([type, definition]) => [
+    type,
+    describeDefinition(definition),
+  ])
+)
+const blockDescriptions = [...blockTypes.values()].map(describeDefinition)
 
 /*
  * Inside a transaction, rows are written with the internal services. A
@@ -169,6 +189,8 @@ export default class StorefrontStudioService extends MedusaService({
   protected readonly versions_: Dependencies["storefrontStudioEntryVersionService"]
 
   protected readonly placements_: Dependencies["storefrontStudioPlacementService"]
+
+  protected readonly translations_: Dependencies["storefrontStudioEntryTranslationService"]
 
   /** The services of every table that carries `entry_id`. */
   protected readonly owned_: InternalService[]
@@ -197,6 +219,7 @@ export default class StorefrontStudioService extends MedusaService({
     this.entries_ = container.storefrontStudioEntryService
     this.versions_ = container.storefrontStudioEntryVersionService
     this.placements_ = container.storefrontStudioPlacementService
+    this.translations_ = container.storefrontStudioEntryTranslationService
     const serviceOf = (model: string) =>
       container[`${lowerCaseFirst(model)}Service`]
     this.owned_ = ownedModels.map((name) => serviceOf(name) as InternalService)
@@ -254,7 +277,76 @@ export default class StorefrontStudioService extends MedusaService({
       },
       sharedContext
     )
+    await this.writeTranslationCounts_(entry, content, sharedContext)
     return { entry, version }
+  }
+
+  /**
+   * Replaces the counts of an entry's translations with those of its new draft,
+   * in the transaction that writes the draft and under the draft's lock.
+   */
+  @InjectTransactionManager()
+  protected async writeTranslationCounts_(
+    { id: entry_id, type }: Pick<EntryRow, "id" | "type">,
+    content: StoredContent,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<void> {
+    const current = await this.translations_.list(
+      { entry_id },
+      {},
+      sharedContext
+    )
+    const ids = new Map(current.map(({ locale, id }) => [locale, id]))
+    const rows = countByLanguage(content, {
+      type: typeDescriptions.get(type),
+      blockTypes: blockDescriptions,
+    }).map((counts) => ({ ...counts, id: ids.get(counts.locale), entry_id }))
+    const kept = new Set(rows.map(({ id }) => id))
+    await this.translations_.delete(
+      current.flatMap(({ id }) => (kept.has(id) ? [] : [id])),
+      sharedContext
+    )
+    await this.translations_.upsert(rows, sharedContext)
+  }
+
+  /**
+   * Counts the translations of some drafts that were last saved before there was
+   * a table for it. Returns how many there were: none when all are done.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async addTranslationCounts(
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<number> {
+    return await this.addTranslationCounts_(sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async addTranslationCounts_(
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<number> {
+    // With a lock, which gives the content that the last save left.
+    const drafts = await read<{
+      id: string
+      type: string
+      content: StoredContent
+    }>(
+      `select e.id, e.type, v.content from storefront_studio_entry_version v
+       join storefront_studio_entry e on e.id = v.entry_id and e.deleted_at is null
+       where v.status = 'draft' and v.deleted_at is null
+         and not exists (
+           select 1 from storefront_studio_entry_translation t
+           where t.entry_id = v.entry_id and t.locale is null
+             and t.deleted_at is null
+         )
+       order by v.entry_id limit ? for update of v`,
+      [DRAFTS_AT_ONCE],
+      sharedContext
+    )
+    for (const { content, ...entry } of drafts) {
+      await this.writeTranslationCounts_(entry, content, sharedContext)
+    }
+    return drafts.length
   }
 
   /**
@@ -302,8 +394,8 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   /**
-   * Deletes the entry and its rows in every table, under the locks of the entry
-   * and its live addresses. Returns its type and those, if there was one.
+   * Deletes the entry and its rows in every table, under the locks of the entry,
+   * its draft and its live addresses. Returns its type and those, if there was one.
    */
   @InjectTransactionManager()
   protected async deleteEntryRows_(
@@ -328,6 +420,10 @@ export default class StorefrontStudioService extends MedusaService({
       // of it is live.
       gone_ids: [...new Set([id, ...translatedRowIds(id, live)])],
     })
+    // A save holds only this lock, and one that is not done yet would leave its
+    // new rows behind. Not before `removeTexts`, which needs a connection while
+    // saves that wait for the lock hold theirs.
+    await this.lockDraft_(id, sharedContext)
     await lockAddresses(type, [addresses], sharedContext)
     for (const service of this.owned_) {
       await service.delete({ entry_id: id }, sharedContext)
@@ -869,6 +965,7 @@ export default class StorefrontStudioService extends MedusaService({
       },
       sharedContext
     )
+    await this.writeTranslationCounts_(entry, content, sharedContext)
     return {
       entry,
       publishedRevision: published.get(input.id),
@@ -904,7 +1001,8 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
     const draft = await this.lockDraft_(previous.entry_id, sharedContext)
-    if (draft?.revision !== previous.saved_revision) {
+    const entry = await findEntry(this, previous.entry_id, sharedContext)
+    if (!entry || draft?.revision !== previous.saved_revision) {
       return
     }
     await this.versions_.upsert(
@@ -918,6 +1016,7 @@ export default class StorefrontStudioService extends MedusaService({
       },
       sharedContext
     )
+    await this.writeTranslationCounts_(entry, previous.content, sharedContext)
   }
 
   /**
@@ -1087,24 +1186,32 @@ export default class StorefrontStudioService extends MedusaService({
 
   /**
    * A page of the entries that pass the filters, without the content of their
-   * drafts but the channels, and the number of entries on all pages.
+   * drafts but the channels, and the number of entries on all pages. `locales`
+   * are the languages that the store has now, besides the original's.
    */
   @InjectManager()
   async listEntries(
     filters: EntryFilters,
     page: { order: EntryOrder; offset: number; limit: number },
+    locales: string[],
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ entries: EntryWith<ListedDraft>[]; count: number }> {
-    return await this.listEntries_(filters, page, inOneSnapshot(sharedContext))
+  ): Promise<{ entries: ListedEntry[]; count: number }> {
+    return await this.listEntries_(
+      filters,
+      page,
+      locales,
+      inOneSnapshot(sharedContext)
+    )
   }
 
   @InjectTransactionManager()
   protected async listEntries_(
     filters: EntryFilters,
     page: { order: EntryOrder; offset: number; limit: number },
+    locales: string[],
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ entries: EntryWith<ListedDraft>[]; count: number }> {
-    const { conditions, values } = entryConditions(filters)
+  ): Promise<{ entries: ListedEntry[]; count: number }> {
+    const { conditions, values } = entryConditions(filters, locales)
     const from = `from storefront_studio_entry_version v
       join storefront_studio_entry e on e.id = v.entry_id and e.deleted_at is null
       where v.status = 'draft' and v.deleted_at is null
@@ -1146,6 +1253,7 @@ export default class StorefrontStudioService extends MedusaService({
     )
     const published = await publishedRevisions(ids, sharedContext)
     const placements = await placementsByEntry(ids, sharedContext)
+    const statuses = await translationStatuses(ids, locales, sharedContext)
 
     const entryById = new Map(entries.map((entry) => [entry.id, entry]))
     const draftById = new Map(drafts.map((draft) => [draft.entry_id, draft]))
@@ -1156,12 +1264,15 @@ export default class StorefrontStudioService extends MedusaService({
         const draft = draftById.get(id)
         return entry && draft
           ? [
-              toEntry(
-                entry,
-                { ...toDraftSummary(draft), sales_channel_ids },
-                published.get(id),
-                placements.get(id) ?? []
-              ),
+              {
+                ...toEntry(
+                  entry,
+                  { ...toDraftSummary(draft), sales_channel_ids },
+                  published.get(id),
+                  placements.get(id) ?? []
+                ),
+                translation_status: statuses.get(id) ?? [],
+              },
             ]
           : []
       }),
@@ -1931,8 +2042,40 @@ const comparisons: Record<keyof DateFilter, string> = {
   $lt: "<",
 }
 
+/**
+ * In SQL, the `TranslationState` of `v`'s entry over these languages, with a
+ * place for each of them. The row without a language counts when at least one of
+ * them has none of its own. With no language on, nothing is left to translate.
+ * `null` for a draft without counts, of which nobody knows.
+ */
+function translationState(locales: string[]): string {
+  return `(
+    select case
+      when not exists (
+        select 1 from storefront_studio_entry_translation counted
+        where counted.entry_id = v.entry_id and counted.locale is null
+          and counted.deleted_at is null
+      ) then null
+      when coalesce(bool_and(t.missing = 0 and t.outdated = 0), true) then 'ready'
+      when bool_and(t.total > 0 and t.missing = t.total) then 'not_started'
+      else 'incomplete'
+    end
+    from (select ${textArray(locales)} as locales) store
+    join storefront_studio_entry_translation t
+      on t.entry_id = v.entry_id and t.is_enabled and t.deleted_at is null
+        and (t.locale = any(store.locales) or (t.locale is null and (
+          select count(*) from storefront_studio_entry_translation named
+          where named.entry_id = v.entry_id and named.deleted_at is null
+            and named.locale = any(store.locales)
+        ) < cardinality(store.locales)))
+  )`
+}
+
 /** The filters in SQL, for the entry `e` and its draft `v`. */
-function entryConditions(filters: EntryFilters): {
+function entryConditions(
+  filters: EntryFilters,
+  locales: string[]
+): {
   conditions: string[]
   values: string[]
 } {
@@ -1942,7 +2085,7 @@ function entryConditions(filters: EntryFilters): {
     conditions.push(condition)
     values.push(...itsValues)
   }
-  const { type, q, id, status, sales_channel_id } = filters
+  const { type, q, id, status, sales_channel_id, translations } = filters
   if (type) {
     add("e.type = ?", type)
   }
@@ -1965,6 +2108,13 @@ function entryConditions(filters: EntryFilters): {
           select to_jsonb(channel) from unnest(${textArray(sales_channel_id)}) channel
         ))`,
       ...sales_channel_id
+    )
+  }
+  if (translations) {
+    add(
+      `${translationState(locales)} = any(${textArray(translations)})`,
+      ...locales,
+      ...translations
     )
   }
   for (const [column, filter] of [
@@ -1999,6 +2149,40 @@ async function publishedRevisions(
     sharedContext
   )
   return new Map(rows.map(({ entry_id, revision }) => [entry_id, revision]))
+}
+
+/** Each entry's status in these languages, in their order. */
+async function translationStatuses(
+  entryIds: string[],
+  locales: string[],
+  sharedContext: Context
+): Promise<Map<string, TranslationStatus[]>> {
+  if (locales.length === 0) {
+    return new Map()
+  }
+  const rows = await read<{ entry_id: string } & LanguageCounts>(
+    `select entry_id, locale, is_enabled, total, missing, outdated
+     from storefront_studio_entry_translation
+     where entry_id = any(${textArray(entryIds)}) and deleted_at is null
+       and (locale is null or locale = any(${textArray(locales)}))`,
+    [...entryIds, ...locales],
+    sharedContext
+  )
+  const byEntry = new Map(
+    entryIds.map((id) => [id, new Map<string | null, LanguageCounts>()])
+  )
+  for (const { entry_id, ...counts } of rows) {
+    byEntry.get(entry_id)?.set(counts.locale, counts)
+  }
+  return new Map(
+    [...byEntry].map(([id, counts]) => [
+      id,
+      locales.flatMap((locale) => {
+        const found = counts.get(locale) ?? counts.get(null)
+        return found ? [{ ...found, locale }] : []
+      }),
+    ])
+  )
 }
 
 /** Whether Medusa was given the texts of this revision of the draft. */

@@ -1,32 +1,20 @@
-import type {
-  ContentError,
-  DefinitionDescription,
-  FieldDescription,
-} from "../../definitions"
-import type { EditedBlock } from "./blocks"
+import type { ContentError, DefinitionDescription } from "../../definitions"
 import {
-  blockFieldPath,
+  addressAt,
   isSame,
+  originalPath,
+  ownPath,
   partOf,
-  type DraftState,
   type EditedContent,
-} from "./draft-store"
-
-/** A place in the form that a problem can be at. */
-export type Place = {
-  /** As `DraftStore` has it, with a block's key and not its id. */
-  path: string
-  /** Missing for the title, the address and the sales channels. */
-  field?: FieldDescription
-  definition?: DefinitionDescription
-  /** Missing for what is the entry's own. */
-  block?: EditedBlock
-}
+} from "./draft-parts"
+import type { DraftState } from "./draft-store"
+import type { Edit } from "./medusa-edits"
+import { placesOf, translatedPlaces, type Place } from "./places"
 
 /** Why the draft could not be published. */
 export type Problem = {
   error: ContentError
-  /** Missing for what the editor does not show, such as a translation. */
+  /** Missing for what the editor does not show, such as the address in a removed language. */
   place?: Place
   /** What is known of a place that is not shown. */
   hidden?: Hidden
@@ -35,33 +23,66 @@ export type Problem = {
 type Hidden = Partial<Place> & {
   /** `title` or `slug`, for a translation of those. */
   name?: string
-  locale?: string
 }
 
 /**
  * The problems of the last publish that are still there: first those in the form,
- * from top to bottom, and then the others. One in the form is gone when its value
- * is another than the one that was refused.
+ * from top to bottom, then in the same way those in each of the languages, and
+ * then the others. One in the form is gone when its value is another than the one
+ * that was refused, and that of a text that was edited in Medusa when it is
+ * settled.
  */
 export function problemsOf(
   { content, unpublished }: Pick<DraftState<never>, "content" | "unpublished">,
   definition: DefinitionDescription,
-  blockTypes: DefinitionDescription[]
+  blockTypes: DefinitionDescription[],
+  /** The codes of those that the editor can translate into. */
+  locales: string[],
+  /** Missing when it is not known what was edited in Medusa. */
+  edits: Edit[] | undefined
 ): Problem[] {
   if (!unpublished) {
     return []
   }
   const left = new Set(withoutRepeats(unpublished.errors))
   const problems: Problem[] = []
+  const isSolved = (place: Place, error: ContentError): boolean => {
+    const isOther = isChanged(place, error, content, unpublished.content)
+    if (error.code !== "changed_in_medusa" || !edits) {
+      return isOther
+    }
+    const edit = edits.find((edit) => edit.place.path === place.path)
+    // The server's word counts for the draft that it refused.
+    return !edit || (isOther && edit.isSettled)
+  }
   // As it was then: a block that is gone since has no problems any more.
-  for (const place of placesOf(unpublished.content, definition, blockTypes)) {
-    const path = place.block
-      ? `blocks.${place.block.id}.fields.${place.field?.name}`
+  const places = placesOf(unpublished.content, definition, blockTypes)
+  for (const place of [
+    ...places,
+    ...locales.flatMap((locale) => translatedPlaces(places, locale)),
+  ]) {
+    const { block } = place
+    const path = block
+      ? place.path.replace(`blocks.${block.key}.`, `blocks.${block.id}.`)
       : place.path
     for (const error of left) {
       if (error.path === path) {
         left.delete(error)
-        if (!isChanged(place, error, content, unpublished.content)) {
+        if (!isSolved(place, error)) {
+          problems.push({ error, place })
+        }
+      }
+    }
+  }
+  if (edits) {
+    // An image, or in a language that cannot be chosen: only to settle it, the
+    // editor has a place for these too.
+    for (const error of left) {
+      const path = ownPath(error.path, unpublished.content.blocks)
+      const place = edits.find((edit) => edit.place.path === path)?.place
+      if (error.code === "changed_in_medusa") {
+        left.delete(error)
+        if (place && !isSolved(place, error)) {
           problems.push({ error, place })
         }
       }
@@ -117,40 +138,6 @@ const withBlockOf = <Any extends Partial<Place>>(
     ? { ...place, block: blockOf(content, place.block.key) }
     : place
 
-/** From top to bottom, as in the form of a page that was never published. */
-function placesOf(
-  { blocks }: EditedContent,
-  definition: DefinitionDescription,
-  blockTypes: DefinitionDescription[]
-): Place[] {
-  return [
-    { path: "title" },
-    { path: "slug" },
-    ...blocks.flatMap((block) =>
-      fieldsOf(blockTypes.find(({ type }) => type === block.type)).map(
-        (place) => ({
-          ...place,
-          path: blockFieldPath(block.key, place.field.name),
-          block,
-        })
-      )
-    ),
-    { path: "sales_channel_ids" },
-    ...fieldsOf(definition).map((place) => ({
-      ...place,
-      path: `fields.${place.field.name}`,
-    })),
-  ]
-}
-
-/** The fields that the editor shows, which are not the images. */
-const fieldsOf = (definition: DefinitionDescription | undefined) =>
-  definition
-    ? definition.fields
-        .filter(({ kind }) => kind !== "image")
-        .map((field) => ({ field, definition }))
-    : []
-
 /**
  * Whether the value at the place is another one now, or the block is gone. A
  * field that is needed only beside others is not when those are empty.
@@ -163,6 +150,10 @@ function isChanged(
 ): boolean {
   if (block && !blockOf(content, block.key)) {
     return true
+  }
+  if (originalPath(path) === "slug") {
+    // The original's can be the one that a language needs another for.
+    return addressAt(content, path) !== addressAt(refused, path)
   }
   if (!isSame(partOf(content, path), partOf(refused, path))) {
     return true
@@ -179,7 +170,10 @@ function isChanged(
   )
 }
 
-/** Reads what the path of a translation, or of a whole block, is about. */
+/**
+ * Reads what a path is about that is not in the form: an image, a language that
+ * the store does not have any more, or a whole block.
+ */
 function hiddenOf(
   path: string,
   { blocks }: EditedContent,

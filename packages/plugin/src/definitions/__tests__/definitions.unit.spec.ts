@@ -6,7 +6,7 @@ import {
 } from "../content"
 import { define, type Definition } from "../define"
 import { describeDefinition } from "../describe"
-import { field } from "../fields"
+import { field, storedText } from "../fields"
 import { blockTypes, contentTypes } from "../registry"
 
 const page = contentTypes.get("page") as Definition
@@ -460,6 +460,23 @@ describe("toStoreFields", () => {
         { hide_from_search: true }
       )
     ).toMatchObject({ hide_from_search: false })
+  })
+})
+
+describe("storedText", () => {
+  it("gives a text as a draft stores it in a field of the kind", () => {
+    expect(storedText("text", " Hi ")).toBe(" Hi ")
+    expect(storedText("textarea", "  ")).toBe("")
+    expect(storedText("link", " /shop ")).toBe("/shop")
+    expect(storedText("image", "image_1")).toBe("image_1")
+    const stored = JSON.stringify(document)
+    expect(storedText("rich_text", stored)).toBe(stored)
+  })
+
+  it("gives none for one that does not pass the field's check", () => {
+    expect(storedText("link", "shop")).toBeUndefined()
+    expect(storedText("rich_text", "Hi")).toBeUndefined()
+    expect(storedText("text", "\0")).toBeUndefined()
   })
 })
 

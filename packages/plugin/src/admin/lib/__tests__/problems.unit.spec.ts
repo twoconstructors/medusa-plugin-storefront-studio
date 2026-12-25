@@ -1,7 +1,12 @@
 /// <reference types="jest" />
 import type { ContentError, DefinitionDescription } from "../../../definitions"
 import { withKey } from "../blocks"
-import { blockFieldPath, type EditedContent } from "../draft-store"
+import {
+  blockFieldPath,
+  translationPath,
+  type EditedContent,
+} from "../draft-parts"
+import { editsOf, type MedusaEdit } from "../medusa-edits"
 import { errorsByPath, problemsOf } from "../problems"
 
 const define = (
@@ -53,20 +58,31 @@ const at = (
   code: ContentError["code"] = "required"
 ): ContentError => ({ path, code, message: "" })
 
+/** The languages of the store. */
+const LOCALES = ["de-DE"]
+
 /** The problems of a refused publish, after `change`. */
-const left = (errors: ContentError[], change: Partial<EditedContent> = {}) =>
-  problemsOf(
-    { content: { ...CONTENT, ...change }, unpublished: { errors, content: CONTENT } },
+const left = (
+  errors: ContentError[],
+  change: Partial<EditedContent> = {},
+  medusaEdits?: MedusaEdit[]
+) => {
+  const content = { ...CONTENT, ...change }
+  return problemsOf(
+    { content, unpublished: { errors, content: CONTENT } },
     PAGE,
-    [HERO]
+    [HERO],
+    LOCALES,
+    medusaEdits && editsOf(medusaEdits, content, PAGE, [HERO], LOCALES)
   )
+}
 const paths = (...args: Parameters<typeof left>) =>
   left(...args).map(({ place }) => place?.path)
 
 describe("problemsOf", () => {
   it("lists them in the form's order, and then what is not in the form", () => {
     const errors = [
-      at("translations.de-DE.slug", "slug_in_use"),
+      at("translations.fr-FR.slug", "slug_in_use"),
       at("fields.seo_title"),
       at("sales_channel_ids"),
       at("blocks.b.fields.heading"),
@@ -83,24 +99,74 @@ describe("problemsOf", () => {
       undefined,
       undefined,
     ])
-    expect(problemsOf({ content: CONTENT, unpublished: undefined }, PAGE, [HERO]))
-      .toEqual([])
+    expect(
+      problemsOf(
+        { content: CONTENT, unpublished: undefined },
+        PAGE,
+        [HERO],
+        LOCALES,
+        []
+      )
+    ).toEqual([])
+  })
+
+  it("keeps a text that was edited in Medusa until that is settled", () => {
+    const path = "translations.de-DE.title"
+    const errors = [at(path, "changed_in_medusa")]
+    const edit = { path, locale: "de-DE", published: "Alt", medusa: "Neu" }
+    const german = (value: string, replaces?: string) => ({
+      translations: {
+        "de-DE": {
+          is_enabled: true,
+          slug: "",
+          title: { value, original: "", ...(replaces && { replaces }) },
+          fields: {},
+        },
+      },
+    })
+    expect(paths(errors, {}, [edit])).toEqual([path])
+    expect(paths(errors, german("Ganz neu"), [edit])).toEqual([path])
+    expect(paths(errors, german("Neu"), [edit])).toEqual([])
+    expect(paths(errors, german("Alt", "Neu"), [edit])).toEqual([])
+    // It was changed back in Medusa.
+    expect(paths(errors, {}, [])).toEqual([])
+    // Not known: any other text counts, as for every other problem.
+    expect(paths(errors, german("Ganz neu"))).toEqual([])
+  })
+
+  it("has a place for every text that was edited in Medusa", () => {
+    const edits = [
+      ["blocks.b.translations.de-DE.image", "de-DE"],
+      ["translations.fr-FR.title", "fr-FR"],
+    ].map(([path, locale]) => ({ path, locale, published: "", medusa: "X" }))
+    const errors = [
+      ...edits.map(({ path }) => at(path, "changed_in_medusa")),
+      at("translations.fr-FR.slug", "slug_in_use"),
+    ]
+    const problems = left(errors, {}, edits)
+    expect(problems.map(({ place }) => place?.path)).toEqual([
+      translationPath(blockFieldPath(second.key, "image"), "de-DE"),
+      "translations.fr-FR.title",
+      undefined,
+    ])
+    expect(problems[0].place?.block).toBe(second)
+    expect(left(errors, { blocks: [first] }, edits)).toHaveLength(2)
   })
 
   it("says what is known of a place that is not in the form", () => {
     const [title, field, inBlock, whole, all] = left([
-      at("translations.de-DE.title", "changed_in_medusa"),
-      at("translations.de-DE.fields.seo_title"),
+      at("translations.fr-FR.title", "changed_in_medusa"),
+      at("translations.fr-FR.fields.seo_title"),
       at("blocks.b.translations.fr-FR.heading"),
       at("blocks.a.type"),
       at(""),
     ]).map(({ hidden }) => hidden)
-    expect(title).toMatchObject({ name: "title", locale: "de-DE" })
+    expect(title).toMatchObject({ name: "title", locale: "fr-FR" })
     expect(title?.block).toBeUndefined()
     expect(field).toMatchObject({
       field: { name: "seo_title" },
       definition: PAGE,
-      locale: "de-DE",
+      locale: "fr-FR",
     })
     expect(inBlock).toMatchObject({
       block: second,
@@ -111,6 +177,50 @@ describe("problemsOf", () => {
     expect(whole).toMatchObject({ block: first })
     expect(whole?.locale).toBeUndefined()
     expect(all).toBeDefined()
+  })
+
+  it("has a place for a translation, after all of the original", () => {
+    const errors = [
+      at("translations.de-DE.slug", "slug_in_use"),
+      at("blocks.b.translations.de-DE.heading", "changed_in_medusa"),
+      at("translations.de-DE.title", "changed_in_medusa"),
+      at("fields.seo_title"),
+    ]
+    const heading = translationPath(
+      blockFieldPath(second.key, "heading"),
+      "de-DE"
+    )
+    const problems = left(errors)
+    expect(problems.map(({ place }) => place?.path)).toEqual([
+      "fields.seo_title",
+      "translations.de-DE.title",
+      "translations.de-DE.slug",
+      heading,
+    ])
+    expect(problems[3].place).toMatchObject({ block: second, locale: "de-DE" })
+
+    const typed = { value: "Hallo", original: "" }
+    const translated = {
+      ...second,
+      translations: { "de-DE": { heading: typed } },
+    }
+    expect(paths(errors, { blocks: [first, translated] })).toEqual([
+      "fields.seo_title",
+      "translations.de-DE.title",
+      "translations.de-DE.slug",
+    ])
+  })
+
+  it("loses that of a language's address when the page moves there", () => {
+    const errors = [at("translations.de-DE.slug", "slug_in_use")]
+    const german = (slug: string) => ({
+      translations: { "de-DE": { is_enabled: true, slug, fields: {} } },
+    })
+    expect(paths(errors, german("ueber"))).toEqual([])
+    // It had none of its own, so the original's was in use there.
+    expect(paths(errors, { slug: "us" })).toEqual([])
+    expect(paths(errors, german("about"))).toHaveLength(1)
+    expect(paths(errors, { ...german("about"), slug: "us" })).toHaveLength(1)
   })
 
   it("loses one when its value is changed, and only that one", () => {
@@ -127,7 +237,7 @@ describe("problemsOf", () => {
   it("loses those of a block with the block, also the hidden ones", () => {
     const errors = [
       at("blocks.a.fields.heading"),
-      at("blocks.a.translations.de-DE.heading"),
+      at("blocks.a.translations.fr-FR.heading"),
       at("blocks.b.fields.heading"),
     ]
     expect(left(errors, { blocks: [second] })).toHaveLength(1)

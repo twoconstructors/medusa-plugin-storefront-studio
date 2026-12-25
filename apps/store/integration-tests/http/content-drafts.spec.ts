@@ -647,6 +647,8 @@ medusaIntegrationTestRunner({
             saved_at: expect.any(String),
             saved_by: { id: expect.any(String), name: "Ben" },
           },
+          // The store has no languages.
+          translation_status: [],
         })
       })
 
@@ -765,7 +767,7 @@ medusaIntegrationTestRunner({
            where table_schema = 'public' and column_name = 'entry_id'
              and starts_with(table_name, 'storefront_studio_')`
         )
-        expect(tables).toHaveLength(7)
+        expect(tables).toHaveLength(8)
         for (const { name } of tables) {
           const { rows } = await dbConnection.raw(
             "select entry_id from ??",

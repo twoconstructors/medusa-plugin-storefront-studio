@@ -1,6 +1,12 @@
 /** Stands for the original language in the list of a block's languages. */
 export const ORIGINAL = "original"
 
+/**
+ * In one `translations` object, and with counts of their own in one draft.
+ * Medusa's own list has about 50 languages.
+ */
+export const MAX_LOCALES = 200
+
 /** The code is repeated in the path of each error. Real ones are far shorter. */
 const MAX_LOCALE_LENGTH = 35
 
