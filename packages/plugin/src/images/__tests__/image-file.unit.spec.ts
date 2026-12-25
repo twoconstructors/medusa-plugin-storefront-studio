@@ -359,6 +359,16 @@ describe("readImageFile", () => {
     expect(readImageFile(file)).toMatchObject({ image: { width: 300 } })
   })
 
+  it("reads a WebP with a million empty chunks in a moment", () => {
+    const empty = Buffer.alloc(8 * 1_000_000)
+    const start = performance.now()
+
+    expect(readImageFile(webp(lossy(300, 200), empty))).toEqual({
+      image: { type: "image/webp", width: 300, height: 200 },
+    })
+    expect(performance.now() - start).toBeLessThan(5000)
+  })
+
   it("reads only the bytes that it is given", () => {
     const pool = Buffer.concat([text("<svg"), png(300, 200), text("rest")])
     const file = new Uint8Array(pool).subarray(4, pool.length - 4)

@@ -14,77 +14,105 @@ export function isWebp(file: Buffer): boolean {
 /** Reads all chunks of the file; `null` when it is not whole. */
 export function readWebpSize(file: Buffer): Size | null {
   const end = 8 + file.readUInt32LE(4)
-  const chunks = end <= file.length ? readChunks(file.subarray(12, end)) : null
-  const first = chunks?.[0]
-  if (!chunks || !first) {
+  if (end > file.length) {
     return null
   }
-  if (first.type !== "VP8X") {
-    return readPixelsSize(first)
+  let size: Size | null = null
+  let isAnimated = false
+  let hasPixels = false
+
+  for (const chunk of chunksOf(file.subarray(12, end))) {
+    if (!chunk) {
+      return null
+    }
+    if (!size) {
+      const isExtended = chunk.type === "VP8X"
+      size = isExtended ? readCanvasSize(chunk.data) : readPixelsSize(chunk)
+      if (!size) {
+        return null
+      }
+      isAnimated = isExtended && (chunk.data[0] & ANIMATED) !== 0
+      hasPixels = !isExtended
+    } else if (isAnimated && chunk.type === "ANMF") {
+      if (!isFrameOf(size, chunk.data)) {
+        return null
+      }
+      hasPixels = true
+    } else if (!isAnimated && !hasPixels && isPixels(chunk)) {
+      if (!isSame(readPixelsSize(chunk), size)) {
+        return null
+      }
+      hasPixels = true
+    }
   }
-  if (first.data.length < 10) {
-    return null
-  }
-  const canvas = {
-    width: first.data.readUIntLE(4, 3) + 1,
-    height: first.data.readUIntLE(7, 3) + 1,
-  }
-  const isWhole =
-    first.data[0] & ANIMATED
-      ? hasFrames(chunks, canvas)
-      : hasPixels(chunks, canvas)
-  return isWhole ? canvas : null
+  return hasPixels ? size : null
 }
 
-function readChunks(file: Buffer): Chunk[] | null {
-  const chunks: Chunk[] = []
+/**
+ * The chunks one by one, and `null` in place of one that is not whole. They are
+ * not kept: a file of 20 MB can have millions of empty ones.
+ */
+function* chunksOf(file: Buffer): Generator<Chunk | null> {
   let at = 0
   while (at < file.length) {
     if (at + 8 > file.length) {
-      return null
+      yield null
+      return
     }
     const length = file.readUInt32LE(at + 4)
     const data = at + 8
     // A chunk of an odd length is followed by one empty byte.
     const next = data + length + (length % 2)
     if (next > file.length) {
-      return null
+      yield null
+      return
     }
-    chunks.push({
+    yield {
       type: file.toString("latin1", at, at + 4),
       data: file.subarray(data, data + length),
-    })
+    }
     at = next
   }
-  return chunks
 }
 
-function hasFrames(chunks: Chunk[], canvas: Size): boolean {
-  const frames = chunks.filter(({ type }) => type === "ANMF")
-  return (
-    frames.length > 0 &&
-    frames.every(({ data }) => {
-      if (data.length < 16) {
+function readCanvasSize(data: Buffer): Size | null {
+  return data.length < 10
+    ? null
+    : { width: data.readUIntLE(4, 3) + 1, height: data.readUIntLE(7, 3) + 1 }
+}
+
+/** Whether a frame is whole and lies inside the canvas. */
+function isFrameOf(canvas: Size, data: Buffer): boolean {
+  if (data.length < 16) {
+    return false
+  }
+  const x = data.readUIntLE(0, 3) * 2
+  const y = data.readUIntLE(3, 3) * 2
+  const width = data.readUIntLE(6, 3) + 1
+  const height = data.readUIntLE(9, 3) + 1
+  if (x + width > canvas.width || y + height > canvas.height) {
+    return false
+  }
+  let hasPixels = false
+  for (const chunk of chunksOf(data.subarray(16))) {
+    if (!chunk) {
+      return false
+    }
+    if (!hasPixels && isPixels(chunk)) {
+      if (!isSame(readPixelsSize(chunk), { width, height })) {
         return false
       }
-      const x = data.readUIntLE(0, 3) * 2
-      const y = data.readUIntLE(3, 3) * 2
-      const width = data.readUIntLE(6, 3) + 1
-      const height = data.readUIntLE(9, 3) + 1
-      const parts = readChunks(data.subarray(16))
-      return (
-        x + width <= canvas.width &&
-        y + height <= canvas.height &&
-        parts !== null &&
-        hasPixels(parts, { width, height })
-      )
-    })
-  )
+      hasPixels = true
+    }
+  }
+  return hasPixels
 }
 
-function hasPixels(chunks: Chunk[], expected: Size): boolean {
-  const pixels = chunks.find(({ type }) => type === "VP8 " || type === "VP8L")
-  const size = pixels ? readPixelsSize(pixels) : null
+function isPixels({ type }: Chunk): boolean {
+  return type === "VP8 " || type === "VP8L"
+}
+
+function isSame(size: Size | null, expected: Size): boolean {
   return size?.width === expected.width && size.height === expected.height
 }
 

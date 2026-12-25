@@ -26,6 +26,10 @@ export function findUnsafeCss(css: string): string | null {
     while (start > 0 && NAME_CHARACTER.test(css[start - 1])) {
       start -= 1
     }
+    // `@media(` is a rule, which was checked above, and not a function.
+    if (css[start - 1] === "@") {
+      continue
+    }
     const name = css.slice(start, at).toLowerCase()
     if (name !== "" && !CSS_FUNCTIONS.has(name)) {
       return `${name}()`

@@ -21,6 +21,9 @@ export type SvgSize = Size | { width: null; height: null }
 /** Deeper than drawings get; the parser slows down with every level. */
 const MAX_DEPTH = 100
 
+/** Far more than an element gets; the parser keeps all of one element's. */
+const MAX_ATTRIBUTES = 1000
+
 /** What a browser takes one of each to be, in pixels. */
 const UNITS = new Map([
   ["", 1],
@@ -76,6 +79,7 @@ export function readSvg(text: string): SvgSize | { message: string } {
   const parser = new SaxesParser({ xmlns: true, position: false })
   let size: SvgSize | null = null
   let depth = 0
+  let attributeCount = 0
   /** The text of the `style` element that is open. */
   let css: string | null = null
 
@@ -96,7 +100,15 @@ export function readSvg(text: string): SvgSize | { message: string } {
   parser.on("processinginstruction", () => {
     throw new SvgError("An SVG must not have processing instructions.")
   })
+  // Comes for each attribute, before the element is read to its end.
+  parser.on("attribute", () => {
+    attributeCount += 1
+    if (attributeCount > MAX_ATTRIBUTES) {
+      throw new SvgError("An element of the SVG has too many attributes.")
+    }
+  })
   parser.on("opentag", (tag) => {
+    attributeCount = 0
     depth += 1
     if (depth > MAX_DEPTH) {
       throw new SvgError("The SVG is nested too deeply.")
@@ -188,7 +200,10 @@ function checkAttribute(
   checkCss(value)
 }
 
-/** A photo that is part of the drawing. Another SVG would need its own check. */
+/**
+ * A photo that is part of the drawing. Its label is believed and its bytes are
+ * not read. Another SVG would need its own check.
+ */
 function isEmbeddedImage(address: string): boolean {
   const start = /^data:image\/(png|jpe?g|gif|webp);base64,/.exec(address)
   return (
@@ -210,7 +225,8 @@ function notAllowed(part: string): SvgError {
 
 /**
  * A browser works out a missing side from the other one and the `viewBox`. The
- * `viewBox` alone states only the proportions.
+ * `viewBox` alone states only the proportions. A `width` or `height` in CSS is
+ * left out, because Chromium does not count it for the size of an image.
  */
 function readSize({ attributes }: SaxesTagNS): SvgSize {
   const width = readLength(attributes.width?.value)

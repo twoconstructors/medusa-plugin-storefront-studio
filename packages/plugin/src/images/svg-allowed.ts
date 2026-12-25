@@ -11,8 +11,9 @@ export const XML = "http://www.w3.org/XML/1998/namespace"
 export const XMLNS = "http://www.w3.org/2000/xmlns/"
 
 /**
- * Notes that drawing programs leave for themselves. To a browser, elements and
- * attributes in these namespaces are unknown and do nothing.
+ * Notes that drawing programs leave for themselves. Their names and values are
+ * not compared with a list, so an address in them may lead anywhere. That is
+ * safe only as long as browsers do not know these namespaces.
  */
 export const NOTES = new Set([
   "http://www.inkscape.org/namespaces/inkscape",

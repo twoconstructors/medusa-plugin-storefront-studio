@@ -95,6 +95,14 @@ describe("readImageFile, with an SVG", () => {
     ["a mark for UTF-8", null],
     ["an address inside the file", '<use href="#a"/><use xlink:href="#a"/>'],
     ["quoted addresses", `<path style="fill:url( '#a' )" mask='url("#a")'/>`],
+    [
+      "rules without a space",
+      "<style>@media(prefers-color-scheme:dark){a{fill:red}}@supports(fill:url(#a)){a{fill:red}}</style>",
+    ],
+    [
+      "a photo in the file",
+      '<image href="data:image/jpeg;base64,/9j/4AAQ"/>',
+    ],
     ["harmless text", "<text>javascript: &lt;script&gt; https://a.b</text>"],
     ["a comment", "<!-- <script>alert(1)</script> -->"],
   ])("accepts %s", (_, content) => {
@@ -170,6 +178,15 @@ describe("readImageFile, with an SVG", () => {
   it.each([
     ["an import", "<style>@import 'https://a.b/c.css';</style>"],
     ["a font", "<style>@font-face{src:url(https://a.b)}</style>"],
+    ["an import that looks like a function", "<style>@import(a)</style>"],
+    [
+      "a rule without a space that has an address",
+      "<style>@supports(fill:url(https://a.b)){}</style>",
+    ],
+    [
+      "a url after an @",
+      "<style>@url(https://a.b){}</style>",
+    ],
     [
       "an address that a comment splits",
       "<style>path{fill:u<!-- -->rl(https://a.b)}</style>",
@@ -251,6 +268,22 @@ describe("readImageFile, with an SVG", () => {
     expect(read(file)).toEqual(UNSAFE)
   })
 
+  it("limits the attributes of one element, not those of the file", () => {
+    const attributes = (count: number) =>
+      Array.from({ length: count }, (_, index) => ` data-${index}=""`).join("")
+
+    expect(read(svg(`<g${attributes(1000)}/>`.repeat(3)))).toEqual(
+      accepted(10, 10)
+    )
+    // The end is missing, so it was refused before it was read.
+    expect(read(svg(`<g${attributes(1001)}`))).toEqual({
+      problem: {
+        code: "unsafe_svg",
+        message: "An element of the SVG has too many attributes.",
+      },
+    })
+  })
+
   it("refuses an SVG that is not in UTF-8", () => {
     const utf16 = Buffer.from(`\ufeff${svg("")}`, "utf16le")
     const latin1 = Buffer.from(svg("<title>\u00e9</title>"), "latin1")
@@ -291,7 +324,19 @@ describe("readImageFile, with an SVG", () => {
     ["a size and a viewBox", 'width="30" height="20" viewBox="0 0 9 9"', 30, 20],
     ["a width and a viewBox", 'width="30" viewBox="0 0 200 100"', 30, 15],
     ["a height and a viewBox", 'height="30" viewBox="0,0,200,100"', 60, 30],
-    ["only a viewBox", 'viewBox="0 0 200 100"', null, null],
+    [
+      "another size in its style, which Chromium ignores",
+      'width="30" height="20" style="width:5px;height:5px"',
+      30,
+      20,
+    ],
+    [
+      "a size only in its style",
+      'style="width:5px;height:5px"',
+      null,
+      null,
+    ],
+    ["only a viewBox",'viewBox="0 0 200 100"', null, null],
     ["only a width", 'width="30"', null, null],
     ["nothing", "", null, null],
     [
