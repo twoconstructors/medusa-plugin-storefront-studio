@@ -80,7 +80,7 @@ export const PageList = () => {
 
   return (
     <Container className="p-0">
-      <div className="flex items-center justify-between px-6 py-4">
+      <div className="sfs-list-header">
         <div ref={heading} tabIndex={-1} className="outline-hidden">
           <Heading>{t("storefrontStudio.pages.title")}</Heading>
         </div>
@@ -311,7 +311,7 @@ const PageTable = ({
           <Table.HeaderCell className="sfs-title-column">
             {t("storefrontStudio.pages.columns.title")}
           </Table.HeaderCell>
-          <Table.HeaderCell>
+          <Table.HeaderCell className="sfs-address-column">
             {t("storefrontStudio.pages.columns.address")}
           </Table.HeaderCell>
           <Table.HeaderCell className="sfs-status-column">
@@ -323,7 +323,7 @@ const PageTable = ({
             </Table.HeaderCell>
           )}
           {hasChannels && (
-            <Table.HeaderCell>
+            <Table.HeaderCell className="sfs-channels-column">
               {t("storefrontStudio.pages.columns.channels")}
             </Table.HeaderCell>
           )}
@@ -395,7 +395,7 @@ const PageTable = ({
               {hasChannels && (
                 <ChannelsCell ids={draft.sales_channel_ids} known={channels} />
               )}
-              <Table.Cell className="sfs-wide sfs-cut">
+              <Table.Cell className="sfs-wide">
                 <time dateTime={draft.saved_at}>
                   {editedAt(new Date(draft.saved_at))}
                 </time>

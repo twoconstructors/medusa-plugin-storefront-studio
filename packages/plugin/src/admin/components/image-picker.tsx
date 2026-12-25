@@ -199,7 +199,7 @@ export const ImagePicker = ({
   return (
     <Drawer open onOpenChange={() => unlessUnsaved("leave", leave)}>
       <Drawer.Content
-        className="sfs-media-drawer sfs-image-picker"
+        className="sfs-side-drawer sfs-image-picker"
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => {
           event.preventDefault()

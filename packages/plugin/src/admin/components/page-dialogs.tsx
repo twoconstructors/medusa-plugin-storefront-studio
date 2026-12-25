@@ -62,7 +62,7 @@ export const DeleteDialog = ({ entry, ...props }: PageDialogProps) => {
         toast.success(t("storefrontStudio.pages.delete.done", { title }))
       }
     >
-      <div className="flex flex-col gap-y-2">
+      <div className="flex flex-col gap-y-1">
         <Label htmlFor={inputId} size="small" weight="plus">
           {t("storefrontStudio.pages.delete.confirm", { title })}
         </Label>

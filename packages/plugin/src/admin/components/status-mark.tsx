@@ -12,7 +12,7 @@ export const statusColors = {
 export const StatusMark = ({ status }: { status: ListedEntry["status"] }) => {
   const { t } = useTranslation()
   return (
-    <StatusBadge color={statusColors[status]}>
+    <StatusBadge className="sfs-status" color={statusColors[status]}>
       {t(`storefrontStudio.status.${status}`)}
     </StatusBadge>
   )

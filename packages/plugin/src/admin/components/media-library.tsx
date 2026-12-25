@@ -42,7 +42,7 @@ export const MediaLibrary = () => {
 
   return (
     <Container className="p-0">
-      <div className="flex items-center justify-between gap-x-4 px-6 py-4">
+      <div className="sfs-list-header">
         <div>
           <Heading>{t("storefrontStudio.media.title")}</Heading>
           {!isEmpty && (

@@ -261,8 +261,20 @@ test.describe("with two languages", () => {
   }) => {
     await post("/admin/sales-channels", { name: "Web" })
     await createPages(post)
+    // The longest status.
+    const { entry } = await post(ENTRIES, {
+      type: "page",
+      title: "Changed",
+      slug: "changed",
+    })
+    await post(`${ENTRIES}/${entry.id}/publish`, { revision: 1 })
+    await post(`${ENTRIES}/${entry.id}`, {
+      revision: 1,
+      title: "Changed",
+      slug: "changed-too",
+    })
     await openAdmin(page, PATH)
-    await expect(titles(page)).toHaveCount(6)
+    await expect(titles(page)).toHaveCount(7)
 
     // The first is the width that the list is drawn at.
     for (const [width, moves] of [
@@ -285,6 +297,13 @@ test.describe("with two languages", () => {
           `${text} at ${width}`
         ).toBe(true)
       }
+      // On one line, and beside the next column.
+      const status = row(page, "Changed").locator(".sfs-wide .sfs-status")
+      await expect(status).toHaveText("Unpublished changes")
+      const badge = (await status.boundingBox())!
+      expect(Math.round(badge.height)).toBe(20)
+      const next = (await mark(page, "Changed").boundingBox())!
+      expect(badge.x + badge.width).toBeLessThan(next.x)
       // Only the list moves, not the page, and each row's menu stays in sight.
       const actions = row(page, "Untouched").getByRole("button", {
         name: "Actions for Untouched",

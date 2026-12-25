@@ -1,7 +1,10 @@
 import { clx, DropdownMenu } from "@medusajs/ui"
 import type { ReactNode } from "react"
 
-/** An action in a menu, which stays there with the reason when it is disabled. */
+/**
+ * An action in a menu, which stays there with the reason when it is disabled. The
+ * menu has the class `sfs-dropdown`, for the colours.
+ */
 export const MenuAction = ({
   icon,
   label,
@@ -54,9 +57,7 @@ export const MenuAction = ({
         "flex items-center gap-x-2",
         reason !== undefined
           ? "[&_svg]:text-ui-fg-disabled"
-          : isDangerous
-            ? "text-ui-fg-error"
-            : "[&_svg]:text-ui-fg-subtle"
+          : isDangerous && "sfs-error"
       )}
     >
       {isLink ? (

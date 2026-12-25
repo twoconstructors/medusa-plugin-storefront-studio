@@ -63,7 +63,11 @@ export const PageActions = ({
         </IconButton>
       </DropdownMenu.Trigger>
       <DropdownMenu.Content
+        className="sfs-dropdown"
         align="end"
+        // Below the row, and a little to the left, as it was drawn.
+        alignOffset={10}
+        sideOffset={17}
         // What was chosen opens after the menu is gone, so that it takes no focus.
         onCloseAutoFocus={(event) => {
           const action = chosen.current

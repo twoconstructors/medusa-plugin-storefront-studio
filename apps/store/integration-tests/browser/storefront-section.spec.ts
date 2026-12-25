@@ -9,6 +9,9 @@ const ourMenu = (page: Page) =>
   page.getByRole("navigation", { name: "Storefront" })
 const selector = (page: Page) =>
   page.getByRole("combobox", { name: "Storefront section" })
+/** On a phone, in place of the selector. */
+const sectionButton = (page: Page) =>
+  page.getByRole("button", { name: /^Storefront section: / })
 const rows = (page: Page) => page.locator("tbody").getByRole("row")
 const columns = (page: Page) => page.getByRole("columnheader")
 
@@ -255,22 +258,63 @@ test("a list that the server refuses says why", async ({ page }) => {
   await expect(alert).not.toContainText("Check your connection")
 })
 
-test("on a phone, the menu is a selector and a row is short", async ({
-  page,
-  post,
-}) => {
-  await post("/admin/sales-channels", { name: "Web" })
-  await post("/admin/content/entries", {
-    type: "page",
-    title: "A title that is much too long for the width of any phone",
-    slug: "about-us",
-  })
-  await page.setViewportSize(PHONE)
-
+test("on a small laptop, the menu is a selector", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 800 })
   await openAdmin(page, "/storefront/pages")
 
   await expect(selector(page)).toHaveText("Pages")
   await expect(ourMenu(page)).toBeHidden()
+  await expect(sectionButton(page)).toBeHidden()
+
+  await selector(page).click()
+  await page.getByRole("option", { name: "Media" }).click()
+  await expect(page).toHaveURL(/\/app\/storefront\/media$/)
+  await expect(selector(page)).toHaveText("Media")
+})
+
+test("the list has the sizes that were drawn", async ({ page, post }) => {
+  await post("/admin/content/entries", { type: "page", title: "Home" })
+  await post("/admin/content/entries", { type: "page", title: "About us" })
+  await openAdmin(page, "/storefront/pages")
+  await expect(rows(page)).toHaveCount(2)
+
+  const heights = () =>
+    page
+      .getByRole("row")
+      .evaluateAll((all) =>
+        all.map((one) => Math.round(one.getBoundingClientRect().height))
+      )
+  expect(await heights()).toEqual([54, 57, 57])
+
+  await page.setViewportSize(PHONE)
+  await expect(columns(page)).toHaveCount(0)
+  expect(await heights()).toEqual([71, 71])
+  expect((await sectionButton(page).boundingBox())!.height).toBe(44)
+  const create = page.getByRole("link", { name: "Create" })
+  expect((await create.boundingBox())!.height).toBe(36)
+  // With one page of the list, there is nothing below it.
+  await expect(page.getByRole("button", { name: "Next" })).toBeHidden()
+})
+
+test("on a phone, the menu is a sheet and a row is short", async ({
+  page,
+  post,
+}) => {
+  await post("/admin/sales-channels", { name: "Web" })
+  for (let number = 1; number <= 21; number++) {
+    await post("/admin/content/entries", {
+      type: "page",
+      title: `A title that is much too long for the width of any phone ${number}`,
+      slug: `about-us-${number}`,
+    })
+  }
+  await page.setViewportSize(PHONE)
+
+  await openAdmin(page, "/storefront/pages?offset=20")
+
+  await expect(sectionButton(page)).toHaveText("Pages")
+  await expect(ourMenu(page)).toBeHidden()
+  await expect(selector(page)).toBeHidden()
   // The status is below the title, so there are no columns to name.
   await expect(columns(page)).toHaveCount(0)
   await expect(rows(page).getByRole("cell")).toHaveText(
@@ -281,8 +325,8 @@ test("on a phone, the menu is a selector and a row is short", async ({
   const table = await page.getByRole("table").boundingBox()
   expect(table!.x + table!.width).toBeLessThanOrEqual(PHONE.width)
   // Each text below the list is on one line, and as wide as the list at most.
-  const count = page.getByText("1 of 1 results", { exact: true })
-  const pages = page.getByText("1 of 1 pages", { exact: true })
+  const count = page.getByText("21 of 21 results", { exact: true })
+  const pages = page.getByText("2 of 2 pages", { exact: true })
   const next = page.getByRole("button", { name: "Next" })
   for (const part of [count, pages, next]) {
     const box = (await part.boundingBox())!
@@ -294,7 +338,59 @@ test("on a phone, the menu is a selector and a row is short", async ({
   expect(lineHeight).toBeLessThanOrEqual(20)
   expect((await pages.boundingBox())!.height).toBe(lineHeight)
 
-  await selector(page).click()
-  await page.getByRole("option", { name: "Pages" }).click()
-  await expect(page).toHaveURL(/\/app\/storefront\/pages$/)
+  // With the keyboard, and closed without choosing.
+  const sheet = page.getByRole("dialog", { name: "Storefront sections" })
+  const section = (name: string) => sheet.getByRole("link", { name })
+  await sectionButton(page).focus()
+  await page.keyboard.press("Enter")
+  await expect(section("Pages")).toBeFocused()
+  await expect(section("Pages")).toHaveAttribute("aria-current", "page")
+  await page.keyboard.press("Escape")
+  await expect(sheet).toBeHidden()
+  await expect(sectionButton(page)).toBeFocused()
+
+  await sectionButton(page).click()
+  await expect(sheet.getByRole("link")).toHaveText(["Pages", "Media"])
+  // At the bottom of the screen, once it stopped moving.
+  await expect
+    .poll(async () => {
+      const { x, y, width, height } = (await sheet.boundingBox())!
+      return { x, width, bottom: y + height }
+    })
+    .toEqual({ x: 8, width: PHONE.width - 16, bottom: PHONE.height - 8 })
+  expect((await section("Media").boundingBox())!.height).toBe(44)
+  await section("Media").click()
+  await expect(page).toHaveURL(/\/app\/storefront\/media$/)
+  await expect(sheet).toBeHidden()
+  await expect(sectionButton(page)).toHaveText("Media")
+})
+
+test.describe("with a finger", () => {
+  test.use({ viewport: PHONE, hasTouch: true })
+
+  test("all of a row opens its page, and its menu is beside it", async ({
+    page,
+    post,
+  }) => {
+    await post("/admin/content/entries", { type: "page", title: "Home" })
+    await openAdmin(page, "/storefront/pages")
+
+    await page.getByRole("button", { name: "Actions for Home" }).tap()
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "Edit",
+      /^Open live page/,
+      "Duplicate",
+      /^Set as homepage/,
+      /^Unpublish/,
+      "Delete",
+    ])
+    await expect(page).toHaveURL(/\/pages$/)
+    await page.keyboard.press("Escape")
+    await expect(page.getByRole("menu")).toBeHidden()
+
+    // Far from the title, at the end of the line below it.
+    const box = (await rows(page).boundingBox())!
+    await page.touchscreen.tap(box.x + box.width - 80, box.y + box.height - 16)
+    await expect(page).toHaveURL(/\/pages\/sfentry_\w+$/)
+  })
 })

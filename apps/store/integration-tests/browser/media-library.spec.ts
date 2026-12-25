@@ -732,7 +732,7 @@ test("on a phone, everything is as wide as the screen", async ({
   await openAdmin(page, PATH)
 
   await expect(
-    page.getByRole("combobox", { name: "Storefront section" })
+    page.getByRole("button", { name: "Storefront section: Media" })
   ).toHaveText("Media")
   const [first, second] = await Promise.all(
     [0, 1].map(async (index) => (await tiles(page).nth(index).boundingBox())!)

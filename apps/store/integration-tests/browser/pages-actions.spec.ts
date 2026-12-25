@@ -114,7 +114,7 @@ test("the default homepage is set and replaced", async ({
     dialog.getByRole("radio", { name: "Default homepage" })
   const save = () => dialog.getByRole("button", { name: "Set homepage" })
   await expect(byDefault()).toBeChecked()
-  await expect(dialog).toContainText("There is none now.")
+  await expect(dialog).toContainText("There is none now")
   await save().click()
 
   await expect(dialog).toBeHidden()
@@ -123,7 +123,9 @@ test("the default homepage is set and replaced", async ({
   expect(await storedHomepages(sql)).toEqual({ "": home })
 
   dialog = await openHomepage(page, "About")
-  await expect(dialog).toContainText("Now: Home.")
+  await expect(byDefault()).toHaveAccessibleDescription(
+    "Used by every sales channel that doesn’t have its own. Now: Home"
+  )
   await save().click()
 
   await expect(house(page, "About")).toBeVisible()
@@ -134,7 +136,7 @@ test("the default homepage is set and replaced", async ({
   dialog = await openHomepage(page, "About")
   await expect(byDefault()).toBeChecked()
   await expect(dialog).toContainText(
-    "To change that, set another page as the default."
+    "To change that, set another page as the default"
   )
   await expect(save()).toBeDisabled()
   await dialog.getByRole("radio", { name: "Only some" }).click()
@@ -166,7 +168,7 @@ test("a channel's homepage is set, replaced and given back", async ({
   const save = () => dialog.getByRole("button", { name: "Set homepage" })
   await dialog.getByRole("radio", { name: "Only some" }).click()
   await expect(channel(DEFAULT)).toHaveAccessibleDescription(
-    "Now shows Home (default)."
+    "Now shows Home (default)"
   )
   await expect(save()).toBeDisabled()
   await channel("Shop").click()
@@ -182,7 +184,7 @@ test("a channel's homepage is set, replaced and given back", async ({
   dialog = await openHomepage(page, "Winter")
   await dialog.getByRole("radio", { name: "Only some" }).click()
   await expect(channel("Shop")).toHaveAccessibleDescription(
-    "Now shows Wholesale home."
+    "Now shows Wholesale home"
   )
   await channel("Shop").click()
   await expect(channel("Shop")).toHaveAccessibleDescription(
@@ -199,7 +201,7 @@ test("a channel's homepage is set, replaced and given back", async ({
   dialog = await openHomepage(page, "Winter")
   await expect(channel("Shop")).toBeChecked()
   await expect(channel("Shop")).toHaveAccessibleDescription(
-    "Now shows this page."
+    "Now shows this page"
   )
   await channel("Shop").click()
   await expect(channel("Shop")).toHaveAccessibleDescription(
@@ -268,11 +270,11 @@ test("when the second of two requests fails, the dialog says what changed", asyn
   await expect(alert).toBeFocused()
   await expect(channel("Shop")).toBeChecked()
   await expect(channel("Shop")).toHaveAccessibleDescription(
-    "Now shows this page."
+    "Now shows this page"
   )
   await expect(channel("Web")).not.toBeChecked()
   await expect(channel("Web")).toHaveAccessibleDescription(
-    "Now shows Home (default)."
+    "Now shows Home (default)"
   )
   expect(await storedHomepages(sql)).toEqual({ "": home, [shop]: about })
 
@@ -547,7 +549,10 @@ test("the dialogs are as wide as drawn, and fit a phone", async ({
   const dialog = page.getByRole("alertdialog")
   const desktop = page.viewportSize()!
 
-  for (const action of ["Unpublish", "Delete"]) {
+  for (const [action, drawnHeight] of [
+    ["Unpublish", 228],
+    ["Delete", 264],
+  ] as const) {
     for (const { size, width } of [
       { size: desktop, width: 440 },
       { size: PHONE, width: PHONE.width - 32 },
@@ -558,7 +563,11 @@ test("the dialogs are as wide as drawn, and fit a phone", async ({
       await expect
         .poll(async () => (await dialog.boundingBox())?.width)
         .toBe(width)
-      expect((await dialog.boundingBox())!.x).toBe((size.width - width) / 2)
+      const box = (await dialog.boundingBox())!
+      expect(box.x).toBe((size.width - width) / 2)
+      if (size === desktop) {
+        expect(box.height).toBe(drawnHeight)
+      }
       await page.keyboard.press("Escape")
       await expect(dialog).toBeHidden()
     }
@@ -672,7 +681,7 @@ test("no homepage can be set before the dialog knows the ones there are", async 
   await dialog.getByRole("button", { name: "Try again" }).click()
   await cannotSave()
   answer()
-  await expect(dialog).toContainText("Now: Home.")
+  await expect(dialog).toContainText("Now: Home")
   await expect(
     dialog.getByRole("button", { name: "Set homepage" })
   ).toBeEnabled()

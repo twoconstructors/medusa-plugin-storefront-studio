@@ -524,7 +524,7 @@ const BlockMenu = ({
         </IconButton>
       </DropdownMenu.Trigger>
       <DropdownMenu.Content
-        className="sfs-block-menu"
+        className="sfs-dropdown"
         // Beside the panel, so that the block can still be seen.
         side="right"
         align="start"

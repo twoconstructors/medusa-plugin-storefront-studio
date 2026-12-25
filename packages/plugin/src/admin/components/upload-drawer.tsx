@@ -25,7 +25,7 @@ export const UploadDrawer = ({
   return (
     <Drawer open onOpenChange={onClose}>
       <Drawer.Content
-        className="sfs-media-drawer"
+        className="sfs-side-drawer"
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => {
           event.preventDefault()

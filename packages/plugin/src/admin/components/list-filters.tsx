@@ -126,6 +126,7 @@ const AddFilter = ({
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Content
+        className="sfs-dropdown"
         align="start"
         // As wide as the options that follow it.
         style={{ width: 300 }}

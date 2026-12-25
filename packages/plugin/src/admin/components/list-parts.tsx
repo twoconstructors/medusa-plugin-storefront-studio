@@ -1,6 +1,6 @@
 import { NoResults } from "@medusajs/dashboard/components"
 import { ExclamationCircle } from "@medusajs/icons"
-import { Button, Table, Text } from "@medusajs/ui"
+import { Button, clx, Table, Text } from "@medusajs/ui"
 import type { UseQueryResult } from "@tanstack/react-query"
 import { useEffect } from "react"
 import { useTranslation } from "react-i18next"
@@ -98,7 +98,7 @@ export const ListPagination = ({
   const { t } = useTranslation()
   return (
     <Table.Pagination
-      className="sfs-pagination"
+      className={clx("sfs-pagination", lastPage === 0 && "sfs-only-page")}
       count={count}
       pageSize={pageSize}
       pageIndex={pageIndex}

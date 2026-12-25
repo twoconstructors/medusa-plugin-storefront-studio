@@ -67,7 +67,7 @@ export const ImageDrawer = ({ imageId }: { imageId: string }) => {
   return (
     <Drawer open onOpenChange={close}>
       <Drawer.Content
-        className={clx("sfs-media-drawer", hidden)}
+        className={clx("sfs-side-drawer", hidden)}
         overlayProps={{ className: hidden }}
         aria-describedby={undefined}
         onCloseAutoFocus={(event) => {
