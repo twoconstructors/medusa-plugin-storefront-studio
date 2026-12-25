@@ -19,6 +19,8 @@ export type ImageFilters = {
   q?: string
   type?: ImageType[]
   created_at?: DateFilter
+  /** Whether a draft names it, or an entry that is live. */
+  is_used?: boolean
 }
 
 export const IMAGE_ID_PREFIX = "sfimage"
@@ -53,18 +55,36 @@ export type Image = {
   height: number | null
   /** In the original language. */
   alt: string
+  /** The entries that use it, in the draft or live. */
+  usage_count: number
   created_at: string
   /** A user's id. `null` when an API key or other code uploaded it. */
   created_by: string | null
 }
 
+/** An entry that names an image, with the title of its draft. */
+export type ImageEntry = { id: string; type: string; title: string }
+
+export type ImageUse = {
+  /** An image that has some of these cannot be deleted. */
+  used_in: ImageEntry[]
+  /** Those of which only earlier versions name it, and how many of them. */
+  earlier_versions: (ImageEntry & { count: number })[]
+}
+
 /** One that is read alone. */
-export type ImageWithTranslations = Image & {
+export type ImageDetails = Image & ImageUse
+
+export type ImageWithTranslations = ImageDetails & {
   /** The alt text in each language of the store. `""` where there is none. */
   translations: Record<string, string>
 }
 
-export function toImage(row: ImageRow): Image {
+export function toImageDetails(row: ImageRow, use: ImageUse): ImageDetails {
+  return { ...toImage(row, use.used_in.length), ...use }
+}
+
+export function toImage(row: ImageRow, usageCount: number): Image {
   return {
     id: row.id,
     url: row.url,
@@ -74,6 +94,7 @@ export function toImage(row: ImageRow): Image {
     width: row.width,
     height: row.height,
     alt: row.alt,
+    usage_count: usageCount,
     created_at: new Date(row.created_at).toISOString(),
     created_by: row.created_by,
   }

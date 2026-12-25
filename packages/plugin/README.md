@@ -276,9 +276,9 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/definitions` | [Describes the content types and blocks](#content-types-and-blocks), with their fields |
 | `GET /admin/content/images` | [Lists the images](#images) of the media library, with filters, sorting, `offset` and `limit` |
 | `POST /admin/content/images` | Uploads one image |
-| `GET /admin/content/images/:id` | Returns an image with its translations |
+| `GET /admin/content/images/:id` | Returns an image with its translations and where it is used |
 | `POST /admin/content/images/:id` | Changes its name, its alt text or its translations, at once |
-| `DELETE /admin/content/images/:id` | Deletes an image and its file for good |
+| `DELETE /admin/content/images/:id` | Deletes an image and its file for good, unless it is in use |
 
 A save sends everything, and what is left out becomes empty. Send a block's `id` back to keep the block, and leave the `id` out to add one. Rich text is sent as a JSON text:
 
@@ -306,7 +306,7 @@ A save sends everything, and what is left out becomes empty. Send a block's `id`
 Saving, publishing and restoring need the draft's current `revision`, which is in `entry.draft` of every answer with an entry. Some answers have details of their own:
 
 - **`409`, `code: "revision_conflict"`:** someone saved the draft in the meantime. `revision`, `saved_at` and `saved_by` say which revision is current, and who saved it and when. Nothing was changed.
-- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. `slug_in_use` also has `used_by`, with the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage.
+- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. `slug_in_use` also has `used_by`, with the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage. `unknown_image` is at a field with [an image that does not exist](#images).
 - **`400`, `code: "entry_in_use"`:** the page is a homepage, so it cannot be unpublished or deleted. `placements` says where.
 
 ### List entries
@@ -454,6 +454,9 @@ To upload an image, send it as `file` in a multipart body, one in each request. 
     "height": 900,
     "alt": "",
     "translations": { "de-DE": "" },
+    "usage_count": 0,
+    "used_in": [],
+    "earlier_versions": [],
     "created_at": "2026-12-25T10:00:00.000Z",
     "created_by": { "id": "user_01…", "name": "Anna Berg" }
   }
@@ -465,11 +468,16 @@ To upload an image, send it as `file` in a multipart body, one in each request. 
 - **A file that is refused** gets a `400` with a `code`: `unsupported_image` for one that is not a whole image of these formats, `unsafe_svg` for an SVG with anything that is not known to be safe, such as a script, or `image_too_large`. Nothing of it is kept.
 - **An image has no draft.** To change it, send any of `name`, `alt` and `translations`, as `{ "alt": "Linen", "translations": { "de-DE": "Leinen" } }`. What you leave out stays, and an empty text removes the translation. When two people change one text, the last one wins.
 - **`translations`** has the alt text in each language of the store. It is also in Medusa, under Settings → Translations. A language that the store does not have is refused with the code `unknown_locale`, and your `defaultLocale` with `original_locale`, because its text is `alt`.
+- **To use an image,** save its `id` in an image field of a draft, such as `seo_image`, or in a translation of one.
+- **`used_in`** lists the entries that use it, as `{ id, type, title }` with the title of the draft: those whose draft names it, and those that are live with it. `usage_count` is their number. An image that was put into a live page through Medusa's own translations is not counted.
+- **`earlier_versions`** lists the entries of which only earlier versions name it, with their number as `count`. Restoring such a version after the image was deleted leaves a gap.
+- **An image in use cannot be deleted.** The answer is a `400` with `code: "image_in_use"`, a `message` and `used_in`.
+- **An image that does not exist** can stay in a draft, for example after you restored a version. A save warns with the code `unknown_image` at the field, and a publish is refused with it, until you choose another image. In a language that the store does not have, and in your `defaultLocale`, it is only a warning.
 - **Deleting** also removes the translations. When the file storage fails, the image is gone all the same, and the server's log names the file that is left over.
 
 In a store with Medusa's roles and permissions, a role needs Medusa's permissions on files for this: `file:read`, `file:create` to upload, `file:update` to change an image and `file:delete`.
 
-`GET /admin/content/images` returns `{ images, count, offset, limit }`, without `translations`. Its parameters have the form of [those for entries](#list-entries): `q` for a text in the name, `type` with one or several, such as `image/png`, `created_at`, and `order` with `name` or `created_at`. The last uploaded comes first when you leave `order` out.
+`GET /admin/content/images` returns `{ images, count, offset, limit }`, without `translations`, `used_in` and `earlier_versions`. Its parameters have the form of [those for entries](#list-entries): `q` for a text in the name, `type` with one or several, such as `image/png`, `is_used` with `true` or `false`, `created_at`, and `order` with `name` or `created_at`. The last uploaded comes first when you leave `order` out.
 
 ### Content types and blocks
 

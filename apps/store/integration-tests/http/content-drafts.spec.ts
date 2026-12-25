@@ -746,6 +746,11 @@ medusaIntegrationTestRunner({
             entry_id,
             sales_channel_id: "sc_1",
           })
+          await service().createStorefrontStudioImageUsages({
+            entry_id,
+            image_id: "image_1",
+            version_id: `version_of_${entry_id}`,
+          })
           await dbConnection.raw(
             `insert into storefront_studio_hero (id, entry_id, rank, heading)
              values (?, ?, 1, '')`,
@@ -767,7 +772,7 @@ medusaIntegrationTestRunner({
            where table_schema = 'public' and column_name = 'entry_id'
              and starts_with(table_name, 'storefront_studio_')`
         )
-        expect(tables).toHaveLength(8)
+        expect(tables).toHaveLength(9)
         for (const { name } of tables) {
           const { rows } = await dbConnection.raw(
             "select entry_id from ??",

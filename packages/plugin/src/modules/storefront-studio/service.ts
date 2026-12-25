@@ -22,6 +22,7 @@ import {
   copySlug,
   countByLanguage,
   describeDefinition,
+  imageReferences,
   withoutReplaces,
   type ContentError,
   type DraftBlock,
@@ -54,6 +55,7 @@ import {
 } from "./entries"
 import {
   EntryInUseError,
+  ImageInUseError,
   InvalidContentError,
   RevisionConflictError,
   SALES_CHANNEL_REQUIRED,
@@ -62,11 +64,15 @@ import { addExtraLocales } from "./extra-locales"
 import {
   imageNotFound,
   toImage,
+  toImageDetails,
   type Image,
   type ImageColumns,
+  type ImageDetails,
+  type ImageEntry,
   type ImageFilters,
   type ImageOrder,
   type ImageRow,
+  type ImageUse,
   type NewImage,
 } from "./images"
 import {
@@ -150,6 +156,9 @@ type Dependencies = {
     InferTypeOf<typeof models.StorefrontStudioEntryVersion>
   >
   storefrontStudioImageService: InternalService<ImageRow>
+  storefrontStudioImageUsageService: InternalService<
+    InferTypeOf<typeof models.StorefrontStudioImageUsage>
+  >
   storefrontStudioPlacementService: InternalService<PlacementRow>
   storefrontStudioEntryTranslationService: InternalService<
     InferTypeOf<typeof models.StorefrontStudioEntryTranslation>
@@ -201,6 +210,8 @@ export default class StorefrontStudioService extends MedusaService({
 
   protected readonly images_: Dependencies["storefrontStudioImageService"]
 
+  protected readonly imageUsage_: Dependencies["storefrontStudioImageUsageService"]
+
   protected readonly placements_: Dependencies["storefrontStudioPlacementService"]
 
   protected readonly translations_: Dependencies["storefrontStudioEntryTranslationService"]
@@ -232,6 +243,7 @@ export default class StorefrontStudioService extends MedusaService({
     this.entries_ = container.storefrontStudioEntryService
     this.versions_ = container.storefrontStudioEntryVersionService
     this.images_ = container.storefrontStudioImageService
+    this.imageUsage_ = container.storefrontStudioImageUsageService
     this.placements_ = container.storefrontStudioPlacementService
     this.translations_ = container.storefrontStudioEntryTranslationService
     const serviceOf = (model: string) =>
@@ -262,15 +274,20 @@ export default class StorefrontStudioService extends MedusaService({
     input: { type: string; content: DraftContent; user_id: string | null },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<EntryWith<Draft>> {
-    const { entry, version } = await this.createEntry_(input, sharedContext)
+    const imageIds = imageIdsIn(input.type, input.content)
+    const { entry, version } = await inTurn(imageIds, () =>
+      this.createEntry_(input, imageIds, sharedContext)
+    )
     return toEntry(entry, toDraft(version), undefined, [])
   }
 
   @InjectTransactionManager()
   protected async createEntry_(
     input: { type: string; content: DraftContent; user_id: string | null },
+    imageIds: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryRow; version: VersionRow }> {
+    const images = await lockImages(imageIds, sharedContext)
     // There is no earlier draft that an id could come from.
     refuseBlockIds(input.content.blocks, () => true)
     const content = withBlockIds(input.content)
@@ -292,7 +309,42 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     await this.writeTranslationCounts_(entry, content, sharedContext)
+    await this.writeImageUse_(entry.id, version.id, images, sharedContext)
     return { entry, version }
+  }
+
+  /**
+   * Replaces the images that a version names with these, in the transaction that
+   * writes the version. `lockImages` must have returned them.
+   */
+  @InjectTransactionManager()
+  protected async writeImageUse_(
+    entryId: string,
+    versionId: string,
+    imageIds: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<void> {
+    const current = await this.imageUsage_.list(
+      { version_id: versionId },
+      {},
+      sharedContext
+    )
+    const named = new Set(imageIds)
+    await this.imageUsage_.delete(
+      current.flatMap(({ id, image_id }) => (named.has(image_id) ? [] : [id])),
+      sharedContext
+    )
+    const known = new Set(current.map(({ image_id }) => image_id))
+    await this.imageUsage_.upsert(
+      imageIds
+        .filter((id) => !known.has(id))
+        .map((image_id) => ({
+          image_id,
+          entry_id: entryId,
+          version_id: versionId,
+        })),
+      sharedContext
+    )
   }
 
   /**
@@ -438,6 +490,8 @@ export default class StorefrontStudioService extends MedusaService({
     // new rows behind. Not before `removeTexts`, which needs a connection while
     // saves that wait for the lock hold theirs.
     await this.lockDraft_(id, sharedContext)
+    // Someone who deletes one of its images deletes the same rows of its use.
+    await lockImagesOf(id, sharedContext)
     await lockAddresses(type, [addresses], sharedContext)
     for (const service of this.owned_) {
       await service.delete({ entry_id: id }, sharedContext)
@@ -461,9 +515,10 @@ export default class StorefrontStudioService extends MedusaService({
     },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive }> {
+    const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
     const { row, draft, version, live, placements } = await inTurn(
-      input.id,
-      () => this.publishEntry_(input, sharedContext)
+      [input.id, ...imageIds],
+      () => this.publishEntry_(input, imageIds, sharedContext)
     )
     return {
       // As `retrieveEntry` returns it once its texts are in Medusa.
@@ -491,6 +546,7 @@ export default class StorefrontStudioService extends MedusaService({
       content: DraftContent
       user_id: string | null
     },
+    imageIds: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{
     row: EntryRow
@@ -500,6 +556,7 @@ export default class StorefrontStudioService extends MedusaService({
     placements: PlacementSummary[]
   }> {
     const { id, revision, content, user_id } = input
+    const images = await lockImages(imageIds, sharedContext)
     const entry = await this.lockEntry_(id, sharedContext)
     const draft = entry && (await this.lockDraft_(id, sharedContext))
     if (!entry || !draft) {
@@ -542,6 +599,7 @@ export default class StorefrontStudioService extends MedusaService({
       },
       sharedContext
     )
+    await this.writeImageUse_(id, version.id, images, sharedContext)
     const row = await this.writeLive_(
       id,
       live.rows,
@@ -570,7 +628,7 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive | null }> {
-    const { row, draft, live, placements } = await inTurn(id, () =>
+    const { row, draft, live, placements } = await inTurn([id], () =>
       this.unpublishEntry_(id, sharedContext)
     )
     return {
@@ -674,6 +732,9 @@ export default class StorefrontStudioService extends MedusaService({
       return
     }
 
+    // Otherwise an image that is only in the old version could be deleted while
+    // this makes it live again. One that is gone already stays gone.
+    await lockImagesOf(id, sharedContext)
     const old = toAddresses(live)
     await lockAddresses(type, [toAddresses(current), old], sharedContext)
     const taken = await takenLanguages(
@@ -694,6 +755,7 @@ export default class StorefrontStudioService extends MedusaService({
     await this.writeLive_(id, current.rows, next, sharedContext)
     if (version_id !== null) {
       await this.versions_.delete(version_id, sharedContext)
+      await this.imageUsage_.delete({ version_id }, sharedContext)
     }
     await this.changeTexts_(
       entry,
@@ -924,8 +986,11 @@ export default class StorefrontStudioService extends MedusaService({
     },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousDraft }> {
+    const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
     const { entry, publishedRevision, version, previous, placements } =
-      await this.saveDraft_(input, sharedContext)
+      await inTurn(imageIds, () =>
+        this.saveDraft_(input, imageIds, sharedContext)
+      )
     // Nothing is read after the commit: a failure there could not be undone.
     return {
       entry: toEntry(entry, toDraft(version), publishedRevision, placements),
@@ -941,6 +1006,7 @@ export default class StorefrontStudioService extends MedusaService({
       content: DraftContent
       user_id: string | null
     },
+    imageIds: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{
     entry: EntryRow
@@ -949,6 +1015,7 @@ export default class StorefrontStudioService extends MedusaService({
     previous: PreviousDraft
     placements: PlacementSummary[]
   }> {
+    const images = await lockImages(imageIds, sharedContext)
     const draft = await this.lockDraft_(input.id, sharedContext)
     const entry = await findEntry(this, input.id, sharedContext)
     if (!draft || !entry) {
@@ -980,6 +1047,7 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     await this.writeTranslationCounts_(entry, content, sharedContext)
+    await this.writeImageUse_(entry.id, version.id, images, sharedContext)
     return {
       entry,
       publishedRevision: published.get(input.id),
@@ -1006,14 +1074,23 @@ export default class StorefrontStudioService extends MedusaService({
     previous: PreviousDraft,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
-    await this.undoSaveDraft_(previous, sharedContext)
+    const imageIds = await imageIdsOf(
+      previous.entry_id,
+      previous.content,
+      sharedContext
+    )
+    await inTurn(imageIds, () =>
+      this.undoSaveDraft_(previous, imageIds, sharedContext)
+    )
   }
 
   @InjectTransactionManager()
   protected async undoSaveDraft_(
     previous: PreviousDraft,
+    imageIds: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
+    const images = await lockImages(imageIds, sharedContext)
     const draft = await this.lockDraft_(previous.entry_id, sharedContext)
     const entry = await findEntry(this, previous.entry_id, sharedContext)
     if (!entry || draft?.revision !== previous.saved_revision) {
@@ -1031,6 +1108,7 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     await this.writeTranslationCounts_(entry, previous.content, sharedContext)
+    await this.writeImageUse_(entry.id, draft.id, images, sharedContext)
   }
 
   /**
@@ -1660,7 +1738,7 @@ export default class StorefrontStudioService extends MedusaService({
     input: PlacementSlot & { entry_id: string },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ placement: Placement; previous: PreviousPlacement }> {
-    const { row, replaced } = await inTurn(input.entry_id, () =>
+    const { row, replaced } = await inTurn([input.entry_id], () =>
       this.setPlacement_(input, sharedContext)
     )
     const placement = toPlacement(row)
@@ -1805,7 +1883,7 @@ export default class StorefrontStudioService extends MedusaService({
   ): Promise<void> {
     const undo = () => this.undoPlacementChange_(previous, sharedContext)
     await (previous.placement
-      ? inTurn(previous.placement.entry_id, undo)
+      ? inTurn([previous.placement.entry_id], undo)
       : undo())
   }
 
@@ -1883,8 +1961,11 @@ export default class StorefrontStudioService extends MedusaService({
   async addImage(
     input: NewImage,
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<Image> {
-    return toImage(await this.addImage_(input, sharedContext))
+  ): Promise<ImageDetails> {
+    return toImageDetails(await this.addImage_(input, sharedContext), {
+      used_in: [],
+      earlier_versions: [],
+    })
   }
 
   @InjectTransactionManager()
@@ -1929,19 +2010,43 @@ export default class StorefrontStudioService extends MedusaService({
       [...values, page.limit, page.offset],
       sharedContext
     )
-    return { images: rows.map(toImage), count: Number(count) }
+    const usageCounts = await countImageUse(
+      rows.map(({ id }) => id),
+      sharedContext
+    )
+    return {
+      images: rows.map((row) => toImage(row, usageCounts.get(row.id) ?? 0)),
+      count: Number(count),
+    }
   }
 
   @InjectManager()
   async retrieveImage(
     id: string,
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<Image> {
+  ): Promise<ImageDetails> {
+    return await this.retrieveImage_(id, inOneSnapshot(sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async retrieveImage_(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<ImageDetails> {
     const row = await findImage(id, "", sharedContext)
     if (!row) {
       throw imageNotFound(id)
     }
-    return toImage(row)
+    return toImageDetails(row, await findImageUse(id, sharedContext))
+  }
+
+  /** The ones of these images that exist. */
+  @InjectManager()
+  async findImageIds(
+    ids: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string[]> {
+    return await existingImages(ids, "", sharedContext)
   }
 
   /**
@@ -1953,34 +2058,42 @@ export default class StorefrontStudioService extends MedusaService({
   @EmitEvents()
   async changeImage(
     id: string,
-    change: (image: Image) => Promise<ImageColumns>,
+    change: (image: Required<ImageColumns>) => Promise<ImageColumns>,
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<Image | undefined> {
-    const row = await this.changeImage_(id, change, sharedContext)
-    return row && toImage(row)
+  ): Promise<ImageDetails | undefined> {
+    const changed = await this.changeImage_(id, change, sharedContext)
+    return changed && toImageDetails(changed.row, changed.use)
   }
 
   @InjectTransactionManager()
   protected async changeImage_(
     id: string,
-    change: (image: Image) => Promise<ImageColumns>,
+    change: (image: Required<ImageColumns>) => Promise<ImageColumns>,
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<ImageRow | undefined> {
-    const row = await findImage(id, "for update", sharedContext)
+  ): Promise<{ row: ImageRow; use: ImageUse } | undefined> {
+    // Not `for update`, so that content that uses the image can still be saved.
+    const row = await findImage(id, "for no key update", sharedContext)
     if (!row) {
       return undefined
     }
-    const columns = await change(toImage(row))
-    return Object.keys(columns).length > 0
-      ? await this.images_.update({ id, ...columns }, sharedContext)
-      : row
+    // Not after the commit: a failure there could not be undone.
+    const use = await findImageUse(id, sharedContext)
+    const columns = await change({ name: row.name, alt: row.alt })
+    return {
+      row:
+        Object.keys(columns).length > 0
+          ? await this.images_.update({ id, ...columns }, sharedContext)
+          : row,
+      use,
+    }
   }
 
   /**
    * Deletes an image for good, and returns the id of its file, which is still
-   * there. `removeTexts` runs before it, while nobody else can change the image,
-   * and removes its translations from Medusa. It gets the file's id too.
-   * `undefined` when there is no such image.
+   * there. One that is in use is refused. `removeTexts` runs before it, while
+   * nobody else can change the image or start to use it, and removes its
+   * translations from Medusa. It gets the file's id too. `undefined` when there
+   * is no such image.
    */
   @InjectManager()
   @EmitEvents()
@@ -2002,7 +2115,14 @@ export default class StorefrontStudioService extends MedusaService({
     if (!row) {
       return undefined
     }
+    // After the lock, so this has what the last save left.
+    const { used_in } = await findImageUse(id, sharedContext)
+    if (used_in.length > 0) {
+      throw new ImageInUseError(used_in)
+    }
     await removeTexts(row.file_id)
+    // Those of earlier versions.
+    await this.imageUsage_.delete({ image_id: id }, sharedContext)
     await this.images_.delete(id, sharedContext)
     return row.file_id
   }
@@ -2273,8 +2393,26 @@ const imagesSortedBy: Record<ImageOrder, string> = {
   "-created_at": "i.created_at desc",
 }
 
+/** In SQL, each use `u` of an image by a version `v` of the entry `e`. */
+const imageUse = `storefront_studio_image_usage u
+  join storefront_studio_entry_version v
+    on v.id = u.version_id and v.deleted_at is null
+  join storefront_studio_entry e on e.id = u.entry_id and e.deleted_at is null`
+
+/**
+ * The condition in SQL that the version `v` of the entry `e` keeps its images
+ * from being deleted: it is the draft, or what is live.
+ */
+const needsItsImages = `(v.status = 'draft' or (
+  e.published_at is not null and not exists (
+    select 1 from storefront_studio_entry_version newer
+    where newer.entry_id = v.entry_id and newer.status = 'published'
+      and newer.number > v.number and newer.deleted_at is null
+  )
+))`
+
 /** The filters in SQL, for the image `i`. */
-function imageConditions({ q, type, created_at }: ImageFilters): {
+function imageConditions({ q, type, created_at, is_used }: ImageFilters): {
   conditions: string[]
   values: string[]
 } {
@@ -2290,6 +2428,14 @@ function imageConditions({ q, type, created_at }: ImageFilters): {
   }
   if (type) {
     add(`i.type = any(${textArray(type)})`, ...type)
+  }
+  if (is_used !== undefined) {
+    add(
+      `${is_used ? "" : "not "}exists (
+        select 1 from ${imageUse}
+        where u.image_id = i.id and u.deleted_at is null and ${needsItsImages}
+      )`
+    )
   }
   addDates("i.created_at", created_at, add)
   return { conditions, values }
@@ -2509,10 +2655,130 @@ async function findEntry(
   return entry
 }
 
-/** `lock` is SQL, for a transaction that changes the image. */
+/** The images that content names, also those that do not exist. */
+function imageIdsIn(type: string, content: StoredContent): string[] {
+  return [...new Set(imageReferences(type, content).map(({ id }) => id))]
+}
+
+/** The same for an entry's content. None when there is no such entry. */
+async function imageIdsOf(
+  entryId: string,
+  content: StoredContent,
+  sharedContext: Context
+): Promise<string[]> {
+  if (!isStorableText(entryId)) {
+    return []
+  }
+  const [entry] = await read<{ type: string }>(
+    `select type from storefront_studio_entry
+     where id = ? and deleted_at is null`,
+    [entryId],
+    sharedContext
+  )
+  return entry ? imageIdsIn(entry.type, content) : []
+}
+
+/** The ones of these images that exist. `lock` is SQL. */
+async function existingImages(
+  ids: string[],
+  lock: "" | "for key share",
+  sharedContext: Context
+): Promise<string[]> {
+  if (ids.length === 0) {
+    return []
+  }
+  const rows = await read<{ id: string }>(
+    `select id from storefront_studio_image
+     where id in (select jsonb_array_elements_text(?::jsonb))
+       and deleted_at is null
+     order by id ${lock}`,
+    // One value, because a draft can name more than a query takes values.
+    [JSON.stringify(ids)],
+    sharedContext
+  )
+  return rows.map(({ id }) => id)
+}
+
+/**
+ * Before a version that names these images is written: returns the ones that
+ * exist, which nobody can delete until the transaction ends. Others can still use
+ * them, and change their name and alt text. They are locked in sorted order and
+ * before anything else, because whoever deletes one can take a while, and the
+ * entry and its draft stay free then.
+ */
+async function lockImages(
+  ids: string[],
+  sharedContext: Context
+): Promise<string[]> {
+  return await existingImages(ids, "for key share", sharedContext)
+}
+
+/** Locks the images of an entry's draft and of all its versions in the same way. */
+async function lockImagesOf(
+  entryId: string,
+  sharedContext: Context
+): Promise<void> {
+  await read(
+    `select id from storefront_studio_image
+     where id in (
+         select image_id from storefront_studio_image_usage
+         where entry_id = ? and deleted_at is null
+       ) and deleted_at is null
+     order by id for key share`,
+    [entryId],
+    sharedContext
+  )
+}
+
+/** The entries that name an image, by title. */
+async function findImageUse(
+  id: string,
+  sharedContext: Context
+): Promise<ImageUse> {
+  const entries = await read<ImageEntry & { is_used: boolean; count: number }>(
+    `select e.id, e.type, draft.title,
+       bool_or(${needsItsImages}) as is_used, count(*)::int as count
+     from ${imageUse}
+     join storefront_studio_entry_version draft
+       on draft.entry_id = e.id and draft.status = 'draft'
+         and draft.deleted_at is null
+     where u.image_id = ? and u.deleted_at is null
+     group by e.id, e.type, draft.title
+     order by lower(draft.title), e.id`,
+    [id],
+    sharedContext
+  )
+  return {
+    used_in: entries.flatMap(({ is_used, count: _count, ...entry }) =>
+      is_used ? [entry] : []
+    ),
+    earlier_versions: entries.flatMap(({ is_used, ...entry }) =>
+      is_used ? [] : [entry]
+    ),
+  }
+}
+
+/** The number of entries that use each image, for those that have some. */
+async function countImageUse(
+  ids: string[],
+  sharedContext: Context
+): Promise<Map<string, number>> {
+  const rows = await read<{ image_id: string; count: number }>(
+    `select u.image_id, count(distinct u.entry_id)::int as count
+     from ${imageUse}
+     where u.image_id = any(${textArray(ids)}) and u.deleted_at is null
+       and ${needsItsImages}
+     group by u.image_id`,
+    ids,
+    sharedContext
+  )
+  return new Map(rows.map(({ image_id, count }) => [image_id, count]))
+}
+
+/** `lock` is SQL, for a transaction that changes or deletes the image. */
 async function findImage(
   id: string,
-  lock: "" | "for update",
+  lock: "" | "for no key update" | "for update",
   sharedContext: Context
 ): Promise<ImageRow | undefined> {
   // PostgreSQL would fail on it, and no image can have it.

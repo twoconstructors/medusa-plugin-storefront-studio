@@ -7,6 +7,10 @@ import {
   linkSalesChannelsToApiKeyWorkflow,
 } from "@medusajs/medusa/core-flows"
 import {
+  STOREFRONT_STUDIO_MODULE,
+  type StorefrontStudioService,
+} from "medusa-plugin-storefront-studio/modules/storefront-studio"
+import {
   storefrontStudioCreateEntryWorkflow,
   storefrontStudioDeleteEntryWorkflow,
   storefrontStudioPublishEntryWorkflow,
@@ -191,6 +195,21 @@ medusaIntegrationTestRunner({
         (name) => channels.find((channel) => channel.name === name)!.id
       )
       storefront = await createKey([webshop])
+
+      // The one in the page above.
+      await container
+        .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
+        .addImage({
+          id: "image_1",
+          file_id: "image_1.png",
+          url: "https://files.example.com/image_1.png",
+          name: "image_1.png",
+          type: "image/png",
+          size: 70,
+          width: 1,
+          height: 1,
+          created_by: null,
+        })
 
       const stores = container.resolve(Modules.STORE)
       const [{ id }] = await stores.listStores()

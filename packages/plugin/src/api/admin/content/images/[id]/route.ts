@@ -9,6 +9,7 @@ import {
 import { storefrontStudioDeleteImageWorkflow } from "../../../../../workflows/delete-image"
 import { storefrontStudioSaveImageWorkflow } from "../../../../../workflows/save-image"
 import { imageTranslations } from "../../../../../workflows/steps/image-texts"
+import { sendOwnErrors } from "../../../../utils/own-errors"
 import { withUploaders } from "../../../../utils/saved-by"
 import { storeLanguages } from "../../../../utils/store-languages"
 import type { AdminSaveImage } from "../validators"
@@ -42,8 +43,10 @@ export async function DELETE(
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse
 ): Promise<void> {
-  const { result } = await storefrontStudioDeleteImageWorkflow(req.scope).run({
-    input: { id: req.params.id },
+  await sendOwnErrors(req, res, async () => {
+    const { result } = await storefrontStudioDeleteImageWorkflow(
+      req.scope
+    ).run({ input: { id: req.params.id } })
+    res.json({ id: result.id, object: "image", deleted: true })
   })
-  res.json({ id: result.id, object: "image", deleted: true })
 }

@@ -30,7 +30,7 @@ Unpublishing, deleting and undoing run under the same locks. When an operation n
 
 **Checks.** A draft save refuses content of the wrong shape, such as an unknown block type, an unsafe link or a malformed slug, but accepts missing required fields and only warns about an address in use, an empty list of channels, a channel that does not exist and what [0007](0007-languages-and-translations.md) says of languages. Publishing also requires every required field, a free address in each language, channels that exist and that no text edited in Medusa is overwritten unseen ([0007](0007-languages-and-translations.md)), and reports all problems at once. Amended 2026-12-23 (D3.3). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.1). Amended 2026-12-23 (D3.2).
 
-Publishing also refuses channels that leave out one of the entry's placements ([0006](0006-sales-channels-and-placements.md)). Amended 2026-12-23 (D2.3).
+Publishing also refuses channels that leave out one of the entry's placements ([0006](0006-sales-channels-and-placements.md)). Amended 2026-12-23 (D2.3). It refuses an image that does not exist too, which a save only warns about. Every write of a version also locks the images that it names, before its other locks, and writes which ones they are ([0011](0011-media-library.md)). Amended 2026-12-25 (D8.3).
 
 **Unpublishing** removes the live rows and frees the addresses, and keeps the draft and the history. A live entry that is placed cannot be unpublished, and a placed one cannot be deleted, live or not. Amended 2026-12-23 (D2.3). Amended 2026-12-23 (D3.2). **Restoring** a version copies it into the draft as a normal save, with a revision check, and leaves the live page as it is.
 
@@ -60,4 +60,4 @@ Publishing also refuses channels that leave out one of the entry's placements ([
 - **Writing rows.** Write rows with the module's internal services inside a public method with `@EmitEvents()`, never with raw SQL. Do not call a generated method after a write in the same transaction: it emits the events before the commit. Write a version's `content` with `upsert`, because an update merges it.
 - **Compensation.** Each publish step that writes has a compensation that restores the previous live state, and a test that makes a later step fail. It leaves alone what was changed since, and never gives two live entries that share a channel one address in a language. (with: 0007)
 - **Block ids.** A block keeps its id across saves and publishes; only a duplicate gets new ones. The server gives the id, with the prefix of the block type's table, and refuses any other.
-- **When to check.** A draft save refuses a wrong shape; required fields, free addresses and existing channels are checked on publish, which reports every problem at once.
+- **When to check.** A draft save refuses a wrong shape; required fields, free addresses, and channels and images that exist are checked on publish, which reports every problem at once. (with: 0011)

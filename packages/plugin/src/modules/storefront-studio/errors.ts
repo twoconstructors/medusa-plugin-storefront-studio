@@ -1,9 +1,12 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import type { ContentError } from "../../definitions"
+import type { ImageEntry } from "./images"
 import type { PlacementSummary } from "./placements"
 
 /** A placement needs the entry live, or in a channel that it would leave. */
 export const ENTRY_IN_USE = "entry_in_use"
+/** A draft names the image, or an entry that is live. */
+export const IMAGE_IN_USE = "image_in_use"
 export const INVALID_CONTENT = "invalid_content"
 export const INVALID_PREVIEW_TOKEN = "invalid_preview_token"
 export const REVISION_CONFLICT = "revision_conflict"
@@ -40,6 +43,20 @@ export class EntryInUseError extends MedusaError {
       ENTRY_IN_USE
     )
     this.placements = placements
+  }
+}
+
+/** The image cannot be deleted while content uses it. Lists the entries. */
+export class ImageInUseError extends MedusaError {
+  readonly used_in: ImageEntry[]
+
+  constructor(usedIn: ImageEntry[]) {
+    super(
+      MedusaError.Types.NOT_ALLOWED,
+      "This image is in use. Take it out of the content that uses it first.",
+      IMAGE_IN_USE
+    )
+    this.used_in = usedIn
   }
 }
 

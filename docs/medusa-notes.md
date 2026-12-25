@@ -86,7 +86,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **`multer`** reads a file's name as Latin-1 unless `defParamCharset` is `"utf8"`. Its errors are no HTTP errors, so Medusa would answer them with a `500`. When it refuses a file, it reads the rest of the request without keeping it, and answers after that.
 
 - **`/admin/uploads`** does not check what a file is. Use our own route with `multer` and a size limit, read the type and size from the bytes, and refuse an SVG with scripts.
-- **Deleting an image:** lock its row, check its use, delete the row and only then the file. Saving content takes a shared lock on the images it uses.
+- **Deleting an image:** lock its row, check its use, delete the row and only then the file. Saving content takes a shared lock on the images it uses: `for key share`, which waits for the `for update` of a delete, but not for the `for no key update` of a change to the image.
 - **Local file storage** in production writes to `static` inside `.medusa/server`, and a new build empties it. Live stores need another file provider.
 
 ## Tools

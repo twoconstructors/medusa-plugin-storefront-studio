@@ -119,7 +119,8 @@ export async function undoSaveImage(
 }
 
 /**
- * Deletes an image and its translations, or nothing of either. Its file is still
+ * Deletes an image and its translations, or nothing of either. One that is in
+ * use is refused. Its file is still
  * there, because a file cannot be put back: the answer is the file's id, or
  * `undefined` when there is no such image. An error after the image is gone is
  * logged and not thrown, because nothing can undo that, and the file is next.

@@ -10,8 +10,9 @@ export type DeleteImageWorkflowInput = {
 }
 
 /**
- * Deletes an image with its translations and its file. This is permanent: a
- * workflow that runs this one and fails later cannot undo it.
+ * Deletes an image with its translations and its file. One that a draft or a live
+ * entry uses is refused. This is permanent: a workflow that runs this one and
+ * fails later cannot undo it.
  */
 export const storefrontStudioDeleteImageWorkflow = createWorkflow(
   "storefront-studio-delete-image",

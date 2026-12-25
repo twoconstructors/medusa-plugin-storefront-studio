@@ -6,11 +6,13 @@ import {
   Modules,
 } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
+import { isRecord } from "../../definitions/is-record"
 import { imageExtensions, type ImageType } from "../../images/formats"
 import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
+import { IMAGE_IN_USE } from "../../modules/storefront-studio/errors"
 import {
   IMAGE_ID_PREFIX,
   type NewImage,
@@ -60,12 +62,29 @@ export const createImageStep = createStep(
     }
   },
   async (id, { container }) => {
-    const fileId = id && (await deleteImageWithTexts(container, id))
-    if (fileId) {
-      await deleteImageFile(container, fileId)
+    if (!id) {
+      return
+    }
+    try {
+      const fileId = await deleteImageWithTexts(container, id)
+      if (fileId) {
+        await deleteImageFile(container, fileId)
+      }
+    } catch (error) {
+      if (!isImageInUse(error)) {
+        throw error
+      }
+      container
+        .resolve(ContainerRegistrationKeys.LOGGER)
+        .warn(
+          `The image "${id}" stays, although its upload is undone: content uses it since.`
+        )
     }
   }
 )
+
+const isImageInUse = (error: unknown): boolean =>
+  isRecord(error) && error.code === IMAGE_IN_USE
 
 /**
  * The image can be there all the same, because Medusa sends its events after the

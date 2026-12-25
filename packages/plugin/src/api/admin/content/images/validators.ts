@@ -11,6 +11,11 @@ export const AdminListImages = z.object({
     z.enum(imageTypes),
     `A type is one of: ${imageTypes.join(", ")}.`
   ).optional(),
+  /** Whether a draft names it, or an entry that is live. */
+  is_used: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
   created_at: dateFilter.optional(),
   order: z.enum(imageOrders).default("-created_at"),
   ...pageQuery,

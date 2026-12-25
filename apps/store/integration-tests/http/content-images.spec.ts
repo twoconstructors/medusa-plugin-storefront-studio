@@ -14,6 +14,7 @@ import {
 } from "@medusajs/framework/workflows-sdk"
 import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
 import {
+  storefrontStudioCreateEntryWorkflow,
   storefrontStudioSaveImageWorkflow,
   storefrontStudioUploadImageWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
@@ -314,8 +315,11 @@ medusaIntegrationTestRunner({
           width,
           height,
           alt: "",
+          usage_count: 0,
           created_at: expect.any(String),
           created_by: { id: expect.any(String), name: "Anna" },
+          used_in: [],
+          earlier_versions: [],
           translations: { "de-DE": "", "fr-FR": "" },
         })
         const fileId = await fileIdOf(image.id)
@@ -480,6 +484,36 @@ medusaIntegrationTestRunner({
         expect(await rows()).toEqual([])
       })
 
+      it("is not undone when a page uses the image already", async () => {
+        const warn = jest
+          .spyOn(logger(), "warn")
+          .mockImplementation(() => undefined as never)
+        meanwhile = async () => {
+          const [{ id }] = await rows()
+          await storefrontStudioCreateEntryWorkflow(getContainer()).run({
+            input: {
+              type: "page",
+              content: { fields: { seo_image: id } },
+              user_id: null,
+            },
+          })
+        }
+
+        await expect(
+          failingUploadWorkflow(getContainer()).run({
+            input: {
+              name: "photo.png",
+              content: PNG.toString("base64"),
+              user_id: null,
+            },
+          })
+        ).rejects.toMatchObject({ message: "A later step" })
+
+        const [image] = await rows()
+        expect(await newFiles()).toEqual([image.file_id])
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining(image.id))
+      })
+
       it("is checked in the workflow too, which other code can run", async () => {
         for (const [content, code] of [
           [pngOf(MAX_SIZE + 1), "image_too_large"],
@@ -553,14 +587,18 @@ medusaIntegrationTestRunner({
         }
       }
 
-      it("has the last uploaded first, each as it is without translations", async () => {
+      it("has the last uploaded first, without what only one read alone has", async () => {
+        const listed = ({
+          translations: _translations,
+          used_in: _used,
+          earlier_versions: _earlier,
+          ...image
+        }: Row) => image
         const first = await upload(PNG, "first.png")
         const second = await upload(GIF, "second.gif")
-        const { translations: _first, ...one } = first
-        const { translations: _second, ...two } = second
 
         expect(await list()).toEqual({
-          images: [two, one],
+          images: [listed(second), listed(first)],
           count: 2,
           offset: 0,
           limit: 20,

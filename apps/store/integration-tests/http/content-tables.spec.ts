@@ -44,6 +44,7 @@ medusaIntegrationTestRunner({
           "storefront_studio_entry_version",
           "storefront_studio_hero",
           "storefront_studio_image",
+          "storefront_studio_image_usage",
           "storefront_studio_page",
           "storefront_studio_placement",
           "storefront_studio_rich_text",
@@ -79,6 +80,8 @@ medusaIntegrationTestRunner({
             "IDX_storefront_studio_entry_channel_sales_channel_id",
             // For an address in a language.
             "IDX_storefront_studio_entry_locale_slug_locale",
+            // For where an image is used.
+            "IDX_storefront_studio_image_usage_image_id",
           ])
         )
         // PostgreSQL cuts a longer name to 63 bytes and gives no error, so a
@@ -234,6 +237,7 @@ medusaIntegrationTestRunner({
           "StorefrontStudioEntryVersion",
           "StorefrontStudioHero",
           "StorefrontStudioImage",
+          "StorefrontStudioImageUsage",
           "StorefrontStudioPage",
           "StorefrontStudioPlacement",
           "StorefrontStudioRichText",
