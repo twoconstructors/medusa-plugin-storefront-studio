@@ -18,6 +18,7 @@ import {
   type ReactNode,
 } from "react"
 import { useTranslation } from "react-i18next"
+import { createLimit } from "../lib/create-limit"
 import { createPreviewToken, type Entry } from "../lib/entries"
 import { keepToken } from "../lib/keep-token"
 import { pageAddress, previewAddress, type Storefront } from "../lib/storefronts"
@@ -31,6 +32,12 @@ const SOURCE = "storefront-studio"
 
 /** How long a preview page has to say that it listens, in milliseconds. */
 const READY_WITHIN = 10_000
+
+/**
+ * How often in a minute a page's `ready` is answered with what it missed. One
+ * that wrongly reloads for each message would otherwise do so without end.
+ */
+const MOST_ANSWERS = 3
 
 const WIDTHS = [
   { name: "desktop", icon: <ComputerDesktop /> },
@@ -57,94 +64,88 @@ export const Preview = ({
   const [reloads, setReloads] = useState(0)
   const [isExplaining, setExplaining] = useState(false)
   const explain = () => setExplaining(true)
+  const reload = () => setReloads((count) => count + 1)
+  const hasStorefronts = query.data !== undefined && query.data.length > 0
 
   return (
     <>
-      {entry && current ? (
-        <>
-          <PreviewBar
-            type={type}
-            entry={entry}
-            storefront={current}
-            selector={
-              <StorefrontSelect
-                className="sfs-preview-storefront"
-                storefronts={shown}
-                current={current}
-                onChoose={choose}
-              />
-            }
-            width={width}
-            onWidth={setWidth}
-            onReload={() => setReloads((count) => count + 1)}
-          />
-          <PreviewFrame
-            // Another storefront, or the same one from the start.
-            key={`${current.index}-${current.url}${current.preview_path}-${reloads}`}
-            type={type}
-            title={title}
-            id={entry.id}
-            revision={entry.draft.revision}
-            storefront={current}
-            width={width}
-            onReload={() => setReloads((count) => count + 1)}
-            onExplain={explain}
-          />
-        </>
-      ) : (
-        <>
-          <div className="sfs-preview-bar bg-ui-bg-base border-b" />
-          {query.data ? (
-            <NoPreview
-              reason={
-                query.data.length === 0
-                  ? "noStorefront"
-                  : entry
-                    ? "notShown"
-                    : "notStored"
-              }
-              onExplain={explain}
+      {hasStorefronts ? (
+        <PreviewBar
+          type={type}
+          entry={entry}
+          storefront={current}
+          selector={
+            <StorefrontSelect
+              className="sfs-preview-storefront"
+              storefronts={shown}
+              current={current}
+              onChoose={choose}
             />
-          ) : (
-            query.isError && (
-              <Place
-                icon={<ExclamationCircle aria-hidden />}
-                title={t("storefrontStudio.editor.preview.failed")}
-                text={errorText(query.error)}
-              >
-                <ReloadButton
-                  isLoading={query.isFetching}
-                  onClick={() => query.refetch()}
-                />
-              </Place>
-            )
-          )}
-        </>
+          }
+          width={width}
+          onWidth={setWidth}
+          onReload={reload}
+        />
+      ) : (
+        // Drawn so. Nothing in it is of use before a storefront is set up.
+        <div className="sfs-preview-bar bg-ui-bg-base border-b" />
+      )}
+      {current && entry && (
+        <PreviewFrame
+          // Another storefront, or the same one from the start.
+          key={`${current.index}-${current.url}${current.preview_path}-${reloads}`}
+          type={type}
+          title={title}
+          id={entry.id}
+          revision={entry.draft.revision}
+          storefront={current}
+          width={width}
+          onReload={reload}
+          onExplain={explain}
+        />
+      )}
+      {current && !entry && (
+        <div className="sfs-preview-area">
+          <div
+            className="sfs-preview-page sfs-preview-sheet bg-ui-bg-base shadow-elevation-card-rest text-ui-fg-muted"
+            data-width={width}
+          >
+            {t("storefrontStudio.editor.preview.notStored.text")}
+          </div>
+        </div>
+      )}
+      {hasStorefronts && !current && (
+        <Place
+          icon={<EyeSlash aria-hidden />}
+          title={t("storefrontStudio.editor.preview.notShown.title")}
+          text={t("storefrontStudio.editor.preview.notShown.text")}
+        />
+      )}
+      {query.data?.length === 0 && (
+        <Place
+          icon={<EyeSlash aria-hidden />}
+          title={t("storefrontStudio.editor.preview.noStorefront.title")}
+          text={t("storefrontStudio.editor.preview.noStorefront.text")}
+        >
+          <ExplainButton onClick={explain} />
+        </Place>
+      )}
+      {!query.data && query.isError && (
+        <Place
+          icon={<ExclamationCircle aria-hidden />}
+          title={t("storefrontStudio.editor.preview.failed")}
+          text={errorText(query.error)}
+        >
+          <ReloadButton
+            isLoading={query.isFetching}
+            onClick={() => query.refetch()}
+          />
+        </Place>
       )}
       {isExplaining && (
         <PreviewSetupDrawer onClose={() => setExplaining(false)} />
       )}
     </>
-  )
-}
-
-const NoPreview = ({
-  reason,
-  onExplain,
-}: {
-  /** The key of its texts. */
-  reason: "noStorefront" | "notShown" | "notStored"
-  onExplain: () => void
-}) => {
-  const { t } = useTranslation()
-  return (
-    <Place
-      icon={<EyeSlash aria-hidden />}
-      title={t(`storefrontStudio.editor.preview.${reason}.title`)}
-      text={t(`storefrontStudio.editor.preview.${reason}.text`)}
-    >
-      {reason === "noStorefront" && <ExplainButton onClick={onExplain} />}
-    </Place>
   )
 }
 
@@ -160,7 +161,7 @@ const Place = ({
   text: ReactNode
   children?: ReactNode
 }) => (
-  <div className="sfs-no-preview flex flex-1 flex-col items-center justify-center text-ui-fg-muted">
+  <div className="sfs-no-preview text-ui-fg-muted">
     {icon}
     <div className="flex flex-col items-center">
       <h2 className="txt-compact-medium-plus text-ui-fg-base">{title}</h2>
@@ -180,6 +181,7 @@ const ExplainButton = ({ onClick }: { onClick: () => void }) => {
   const { t } = useTranslation()
   return (
     <Button type="button" size="small" variant="secondary" onClick={onClick}>
+      <ArrowUpRightOnBox aria-hidden />
       {t("storefrontStudio.editor.preview.setup.open")}
     </Button>
   )
@@ -205,8 +207,10 @@ const PreviewBar = ({
   onReload,
 }: {
   type: string
-  entry: Entry
-  storefront: Storefront
+  /** Missing for a new one, of which there is nothing to load yet. */
+  entry: Entry | undefined
+  /** Missing when none shows the entry. */
+  storefront: Storefront | undefined
   /** For a phone, whose header has no room for it. */
   selector: ReactNode
   width: string
@@ -214,34 +218,32 @@ const PreviewBar = ({
   onReload: () => void
 }) => {
   const { t } = useTranslation()
-  const isHomepage = useIsHomepageOf(storefront, entry)
   const openTab = useOpenTab()
-  const address = pageAddress(storefront, {
-    slug: entry.draft.slug,
-    isHomepage,
-  }).replace(/^https?:\/\//, "")
+  const notShown = storefront
+    ? undefined
+    : t("storefrontStudio.editor.preview.notShown.title")
+  const reason =
+    notShown ??
+    (entry ? undefined : t("storefrontStudio.editor.preview.notStored.reason"))
 
   return (
     <div className="sfs-preview-bar bg-ui-bg-base border-b">
-      <span
-        className="sfs-preview-address sfs-cut txt-compact-small text-ui-fg-subtle"
-        title={address}
-      >
-        <span className="sr-only">
-          {t("storefrontStudio.editor.preview.address")}{" "}
-        </span>
-        {address}
+      <span className="sfs-preview-address sfs-cut text-ui-fg-muted">
+        {storefront && entry && (
+          <PageAddress storefront={storefront} entry={entry} />
+        )}
       </span>
       {selector}
       <div
         role="group"
         aria-label={t("storefrontStudio.editor.preview.width")}
-        className="sfs-preview-widths"
+        className="sfs-preview-buttons"
       >
         {WIDTHS.map(({ name, icon }) => (
           <BarButton
             key={name}
             label={t(`storefrontStudio.editor.preview.widths.${name}`)}
+            reason={notShown}
             aria-pressed={name === width}
             onClick={() => onWidth(name)}
           >
@@ -249,15 +251,22 @@ const PreviewBar = ({
           </BarButton>
         ))}
       </div>
+      <span className="sfs-preview-divider" />
       <BarButton
         label={t("storefrontStudio.editor.preview.reloadLabel")}
+        reason={reason}
         onClick={onReload}
       >
         <ArrowPath />
       </BarButton>
       <BarButton
         label={t("storefrontStudio.editor.preview.newTab")}
-        onClick={() => void openTab(storefront, { type, id: entry.id })}
+        reason={reason}
+        onClick={() =>
+          storefront &&
+          entry &&
+          void openTab(storefront, { type, id: entry.id })
+        }
       >
         <ArrowUpRightOnBox />
       </BarButton>
@@ -265,21 +274,69 @@ const PreviewBar = ({
   )
 }
 
+const PageAddress = ({
+  storefront,
+  entry,
+}: {
+  storefront: Storefront
+  entry: Entry
+}) => {
+  const { t } = useTranslation()
+  const isHomepage = useIsHomepageOf(storefront, entry)
+  const address = pageAddress(storefront, {
+    slug: entry.draft.slug,
+    isHomepage,
+  }).replace(/^https?:\/\//, "")
+
+  return (
+    <span title={address}>
+      <span className="sr-only">
+        {t("storefrontStudio.editor.preview.address")}{" "}
+      </span>
+      {address}
+    </span>
+  )
+}
+
 const BarButton = ({
   label,
+  reason,
+  onClick,
   ...props
-}: ComponentProps<typeof IconButton> & { label: string }) => (
-  <Tooltip content={label} side="bottom">
-    <IconButton
-      {...props}
-      type="button"
-      size="small"
-      variant="transparent"
-      className="text-ui-fg-muted"
-      aria-label={label}
-    />
-  </Tooltip>
-)
+}: Omit<ComponentProps<typeof IconButton>, "onClick"> & {
+  label: string
+  /** Why it cannot be used, if it cannot. It can still get the focus. */
+  reason?: string
+  onClick: () => void
+}) => {
+  const [isShown, setShown] = useState(false)
+  return (
+    <Tooltip
+      side="bottom"
+      content={reason ?? label}
+      open={isShown}
+      onOpenChange={setShown}
+    >
+      <IconButton
+        {...props}
+        type="button"
+        size="small"
+        variant="transparent"
+        aria-label={label}
+        aria-disabled={reason === undefined ? undefined : true}
+        onClick={(event) => {
+          if (reason === undefined) {
+            onClick()
+          } else {
+            // Or the click would hide it again.
+            event.preventDefault()
+            setShown(true)
+          }
+        }}
+      />
+    </Tooltip>
+  )
+}
 
 /**
  * Opens the preview in a tab of its own. Its token is a new one, because nobody
@@ -384,20 +441,28 @@ const PreviewFrame = ({
     return () => window.removeEventListener("message", receive)
   }, [opened, origin])
 
+  const answered = useRef(0)
+  const [mayAnswer] = useState(() => createLimit(MOST_ANSWERS, 60_000))
   useEffect(() => {
     if (!told.current || token === undefined) {
       return
     }
-    const send = (message: object) =>
+    const isAnswer = answered.current !== readies
+    answered.current = readies
+    const message =
+      token !== told.current.token
+        ? // It fetches the draft with it at once, so it needs no `refresh` too.
+          { type: "token", token }
+        : revision !== told.current.revision && { type: "refresh" }
+    if (message) {
+      if (isAnswer && !mayAnswer()) {
+        // It stays as it was opened, and the next save tells it what it misses.
+        return
+      }
       frame.current?.contentWindow?.postMessage(
         { source: SOURCE, ...message },
         origin
       )
-    if (token !== told.current.token) {
-      // It fetches the draft with it at once, so it needs no `refresh` too.
-      send({ type: "token", token })
-    } else if (revision !== told.current.revision) {
-      send({ type: "refresh" })
     }
     told.current = { token, revision }
   }, [readies, token, revision])
@@ -419,7 +484,7 @@ const PreviewFrame = ({
       {opened && (
         <iframe
           ref={frame}
-          className="sfs-preview-frame"
+          className="sfs-preview-page sfs-preview-frame shadow-elevation-card-rest"
           data-width={width}
           data-ready={isReady}
           title={t("storefrontStudio.editor.preview.frame", { title })}
@@ -430,7 +495,7 @@ const PreviewFrame = ({
         />
       )}
       {!isReady && !hasFailed && (
-        <div className="sfs-no-preview flex flex-1 flex-col items-center justify-center text-ui-fg-muted">
+        <div className="sfs-no-preview text-ui-fg-muted">
           <Spinner aria-hidden className="animate-spin" />
           <span className="sr-only">
             {t("storefrontStudio.editor.preview.loading")}

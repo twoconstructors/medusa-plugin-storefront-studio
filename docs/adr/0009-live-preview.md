@@ -40,9 +40,9 @@ storefronts: [
 | editor | `refresh` | The draft was saved: fetch it again |
 | editor | `token`, with `token` | Use this one from now on |
 
-Each side names the other's exact origin when it sends, and checks origin and window when it receives. The page then fetches again without a reload and keeps its scroll position. The editor renews the token before it expires, and goes on trying after a failure. A link in the framed page does not lead away from it. The frame has a `sandbox` that keeps it from replacing the admin. It also keeps the page from sending forms and opening windows, because either would lead away. Amended 2026-12-25 (D6.3).
+Each side names the other's exact origin when it sends, and checks origin and window when it receives. The page then fetches again without a reload and keeps its scroll position. The editor renews the token before it expires, and goes on trying after a failure. A link in the framed page does not lead away from it. The frame has a `sandbox` that keeps it from replacing the admin. It also keeps the page from sending forms and opening windows, because either would lead away. This holds only for a storefront with another origin than the admin's: the page runs its scripts and keeps its own origin, so on the admin's origin it could reach the admin and remove the `sandbox`. Such a storefront has to be as trusted as the admin. Amended 2026-12-25 (D6.3).
 
-The page says `ready` each time it is loaded, and the editor then sends what it missed: the token if it has a newer one, or else `refresh` if the draft was saved since. A page that does not say it within 10 seconds counts as one that does not answer. It is hidden, and the editor says what to check, until it does. Amended 2026-12-25 (D6.3).
+The page says `ready` each time it is loaded, and the editor then sends what it missed: the token if it has a newer one, or else `refresh` if the draft was saved since. It answers so at most three times a minute, because a page that wrongly reloads for each message says `ready` again each time. A page that does not say it within 10 seconds counts as one that does not answer. It is hidden, and the editor says what to check, until it does. Amended 2026-12-25 (D6.3).
 
 ## Consequences
 
@@ -65,4 +65,4 @@ The page says `ready` each time it is loaded, and the editor then sends what it 
 
 - **Preview token.** Sign it with a key derived from `jwtSecret` for previews only, for one entry and its draft or one version, for 15 minutes. Take it from the header, answer every unusable one with the same `401`, and never log it. (with: 0002)
 - **Preview answers.** Return a version in the shape of a live entry, only to a key that has one of its channels, and always with `no-store`. (with: 0005, 0006)
-- **Preview messages.** Send to the other window's exact origin, and check origin and window on receipt. Add message types; do not change the ones there are.
+- **Preview messages.** Send to the other window's exact origin, and check origin and window on receipt. Do not loosen the frame's `sandbox`. Add message types; do not change the ones there are.

@@ -1,9 +1,14 @@
 import { useQuery } from "@tanstack/react-query"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { QUERY_KEY, type Entry } from "./entries"
 import { listHomepagePlacements } from "./homepages"
 import { sdk } from "./sdk"
-import { isHomepageOf, showsChannels, type Storefront } from "./storefronts"
+import {
+  isHomepageOf,
+  showsChannels,
+  storefrontToShow,
+  type Storefront,
+} from "./storefronts"
 
 const useStorefronts = () =>
   useQuery({
@@ -18,24 +23,26 @@ const useStorefronts = () =>
     networkMode: "always",
   })
 
-/** The storefronts that show the entry as it is stored, and the chosen one. */
+/**
+ * The storefronts that show the entry as it is stored, and the one that the
+ * preview is on. A new entry is in all channels until it is stored.
+ */
 export function useShownStorefronts(entry: Entry | undefined) {
   const query = useStorefronts()
-  const [chosen, setChosen] = useState(0)
+  const [chosen, setChosen] = useState<number>()
+  const last = useRef<number>(undefined)
+  const channelIds = entry ? entry.draft.sales_channel_ids : null
   const shown = (query.data ?? [])
     // Two can have the same name.
     .map((storefront, index) => ({ ...storefront, index }))
-    .filter(
-      (storefront) =>
-        entry && showsChannels(storefront, entry.draft.sales_channel_ids)
-    )
-  return {
-    query,
-    shown,
-    // The chosen one is back as soon as it shows the entry again.
-    current: shown.find(({ index }) => index === chosen) ?? shown[0],
-    choose: setChosen,
-  }
+    .filter((storefront) => showsChannels(storefront, channelIds))
+  const current = storefrontToShow(shown, { chosen, last: last.current })
+  useEffect(() => {
+    if (current) {
+      last.current = current.index
+    }
+  })
+  return { query, shown, current, choose: setChosen }
 }
 
 export type ShownStorefronts = ReturnType<typeof useShownStorefronts>

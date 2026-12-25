@@ -4,6 +4,7 @@ import {
   pageAddress,
   previewAddress,
   showsChannels,
+  storefrontToShow,
   type Storefront,
 } from "../storefronts"
 
@@ -28,6 +29,23 @@ describe("showsChannels", () => {
     expect(showsChannels(storefront({ sales_channel_ids: own }), ids)).toBe(
       expected
     )
+  })
+})
+
+describe("storefrontToShow", () => {
+  it.each([
+    ["the first, to begin with", [0, 1], {}, 0],
+    ["the one it was on, which nobody chose", [0, 1], { last: 1 }, 1],
+    ["the chosen one, once it is back", [0, 1], { chosen: 0, last: 1 }, 0],
+    ["the one it was on, without the chosen one", [1, 2], { chosen: 0, last: 2 }, 2],
+    ["the first, without both", [1, 2], { chosen: 0, last: 0 }, 1],
+    ["none, when none shows the entry", [], { chosen: 0, last: 0 }, undefined],
+  ])("is %s", (_name, shown, before, expected) => {
+    const found = storefrontToShow(
+      shown.map((index) => ({ index })),
+      before
+    )
+    expect(found?.index).toBe(expected)
   })
 })
 

@@ -1,5 +1,11 @@
 /// <reference types="jest" />
-import { keepToken, RENEW_AFTER, RETRY_AFTER } from "../keep-token"
+import { FetchError } from "@medusajs/js-sdk"
+import {
+  keepToken,
+  RENEW_AFTER,
+  RETRY_AFTER,
+  RETRY_REFUSED_AFTER,
+} from "../keep-token"
 
 const MINUTE = 60_000
 
@@ -47,6 +53,20 @@ describe("keepToken", () => {
 
     await jest.advanceTimersByTimeAsync(5 * MINUTE)
     expect(onToken.mock.calls).toEqual([["one"], ["two"]])
+  })
+
+  it("waits longer when the server said no", async () => {
+    const { ask, onToken } = start(
+      new FetchError("Unauthorized", "Unauthorized", 401),
+      new FetchError("Broken", "Internal Server Error", 500),
+      "one"
+    )
+    await jest.advanceTimersByTimeAsync(RETRY_REFUSED_AFTER - 1_000)
+    expect(ask).toHaveBeenCalledTimes(1)
+
+    // A server that broke is no refusal.
+    await jest.advanceTimersByTimeAsync(1_000 + RETRY_AFTER)
+    expect(onToken.mock.calls).toEqual([["one"]])
   })
 
   it("asks as soon as a laptop wakes up", async () => {

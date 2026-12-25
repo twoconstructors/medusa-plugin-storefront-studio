@@ -80,7 +80,6 @@ export const EditorState = ({
             : text}
         </span>
       </div>
-      {selector}
       <span
         role="status"
         className={`sfs-editor-progress txt-compact-small ${isError ? "sfs-error" : "text-ui-fg-muted"}`}
@@ -88,6 +87,7 @@ export const EditorState = ({
         {icon}
         {text}
       </span>
+      {selector}
       {/* The message on the screen is outside the editor, where nothing is read. */}
       <span aria-live="polite" className="sr-only">
         {progress === "live" &&

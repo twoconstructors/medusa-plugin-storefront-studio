@@ -20,8 +20,11 @@ x-publishable-api-key: pk_…
 x-storefront-studio-preview-token: …`,
   },
   {
-    name: "header",
-    code: `Content-Security-Policy: frame-ancestors ${adminUrl}`,
+    name: "headers",
+    code: `Content-Security-Policy: frame-ancestors ${adminUrl}
+Referrer-Policy: no-referrer
+X-Robots-Tag: noindex
+Cache-Control: no-store`,
   },
   {
     name: "connection",

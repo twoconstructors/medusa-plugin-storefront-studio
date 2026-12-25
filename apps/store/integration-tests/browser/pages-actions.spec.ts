@@ -206,6 +206,8 @@ test("a channel's homepage is set, replaced and given back", async ({
   )
   await save().click()
 
+  // Until then, everything behind the dialog counts as hidden.
+  await expect(dialog).toBeHidden()
   await expect(house(page, "Winter")).toBeHidden()
   expect(await storedHomepages(sql)).toEqual({ "": home })
   expect(requests).toEqual(["DELETE"])

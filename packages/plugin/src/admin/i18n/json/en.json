@@ -108,7 +108,7 @@
         "preview": "Preview"
       },
       "preview": {
-        "storefront": "Storefront in the preview",
+        "storefront": "Storefront to preview",
         "address": "Address of the page:",
         "width": "Width of the preview",
         "widths": {
@@ -117,8 +117,8 @@
           "phone": "Phone"
         },
         "reload": "Reload",
-        "reloadLabel": "Reload the preview",
-        "newTab": "Open the preview in a new tab",
+        "reloadLabel": "Reload preview",
+        "newTab": "Open preview in a new tab",
         "newTabFailed": "The preview could not be opened",
         "newTabBlocked": "Allow pop-ups for this admin in your browser, and try again.",
         "frame": "Preview of {{title}}",
@@ -126,11 +126,11 @@
         "failed": "The preview could not be loaded",
         "noStorefront": {
           "title": "No preview yet",
-          "text": "You can edit and publish without it."
+          "text": "Add your storefront’s address to the plugin’s options to see drafts here. You can edit and publish without it."
         },
         "notStored": {
-          "title": "Your blocks show up here",
-          "text": "The preview starts as soon as the page is saved."
+          "text": "Blocks you add show up here.",
+          "reason": "The page is not saved yet"
         },
         "notShown": {
           "title": "No storefront shows this page",
@@ -153,11 +153,11 @@
           },
           "page": {
             "title": "Add a preview page",
-            "text": "The editor opens /preview below that address, with the id of the page and a token in the query. Fetch the draft with them on the storefront’s server, and render it like a published page."
+            "text": "The editor opens /preview below that address, with the id of the page and a token in the query. Fetch the draft with them on the storefront’s server, and render it like a published page. Whoever has the token can see the draft, so load no analytics there."
           },
-          "header": {
-            "title": "Let this admin show it",
-            "text": "Browsers show a page inside another site only when it says so. Send this header with the preview page:"
+          "headers": {
+            "title": "Send its headers",
+            "text": "Send these headers with the preview page. The first lets this admin show it in a frame, and no other site. The others keep its address, which has the token, from other sites, and the draft out of search engines and caches."
           },
           "connection": {
             "title": "Connect it to the editor",

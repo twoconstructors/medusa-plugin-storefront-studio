@@ -31,7 +31,13 @@ type Outlet = {
   url: string
   /** Whether its preview page says that it listens. */
   isConnected: boolean
+  /** Whether it reloads for each message, as it should not. */
+  isReloading: boolean
+  /** How often its preview page was loaded. */
+  loads: number
 }
+
+const READY = { source: "storefront-studio", type: "ready" }
 
 const test = base.extend<{
   storefront: string
@@ -43,17 +49,26 @@ const test = base.extend<{
     await use(process.env.BROWSER_TEST_STOREFRONT_URL!)
   },
   outlet: async ({ baseURL }, use) => {
-    const outlet: Outlet = { url: "", isConnected: true }
+    const outlet: Outlet = {
+      url: "",
+      isConnected: true,
+      isReloading: false,
+      loads: 0,
+    }
+    const reload = `addEventListener("message", () => location.reload())`
     const ready = `parent.postMessage(
-      { source: "storefront-studio", type: "ready" },
+      ${JSON.stringify(READY)},
       ${JSON.stringify(baseURL)}
     )`
     const server = createServer((request, response) => {
       const isPreview = request.url!.startsWith("/shop/drafts?")
+      outlet.loads += isPreview ? 1 : 0
+      const script = [
+        ...(outlet.isReloading ? [reload] : []),
+        ...(outlet.isConnected ? [ready] : []),
+      ].join(";")
       response.writeHead(isPreview ? 200 : 404, { "content-type": "text/html" })
-      response.end(
-        `<h1>Outlet</h1>${outlet.isConnected ? `<script>${ready}</script>` : ""}`
-      )
+      response.end(`<h1>Outlet</h1><script>${script}</script>`)
     })
     await new Promise<void>((done) => server.listen(0, "localhost", done))
     const { port } = server.address() as AddressInfo
@@ -82,6 +97,16 @@ const setStorefronts = (page: Page, ...storefronts: Storefront[]) =>
     route.fulfill({ json: { storefronts } })
   )
 
+const outletSite = (
+  { url }: Outlet,
+  sales_channel_ids: string[] | null = null
+): Storefront => ({
+  name: "Linen Outlet",
+  url,
+  sales_channel_ids,
+  preview_path: "/drafts",
+})
+
 const TOKENS = `**${ENTRIES}/*/preview-token`
 
 const frameElement = (page: Page) => editor(page).locator("iframe")
@@ -92,7 +117,9 @@ const frameOf = async (page: Page) =>
   (await (await frameElement(page).elementHandle())!.contentFrame())!
 const addressBar = (page: Page) => editor(page).locator(".sfs-preview-address")
 const selector = (page: Page) =>
-  editor(page).getByRole("combobox", { name: "Storefront in the preview" })
+  editor(page).getByRole("combobox", { name: "Storefront to preview" })
+const channel = (page: Page, name: string) =>
+  editor(page).getByRole("checkbox", { name, exact: true })
 
 /** Marks the page in the frame, which a reload would forget. */
 async function markPreview(page: Page) {
@@ -173,12 +200,7 @@ test("the preview is on a storefront that shows the page's channels", async ({
       sales_channel_ids: [sales_channels[0].id],
       preview_path: "/preview",
     },
-    {
-      name: "Linen Outlet",
-      url: outlet.url,
-      sales_channel_ids: [sales_channel.id],
-      preview_path: "/drafts",
-    }
+    outletSite(outlet, [sales_channel.id])
   )
   const id = await create([hero("Hello")])
   await openAdmin(page, `${PATH}/${id}`)
@@ -201,22 +223,63 @@ test("the preview is on a storefront that shows the page's channels", async ({
   expect(sent).toEqual([])
 
   // The page leaves the chosen one, and then the other one too.
-  const channel = (name: string) =>
-    editor(page).getByRole("checkbox", { name, exact: true })
   await tab(page, "Settings").click()
   await editor(page).getByRole("radio", { name: "Only some" }).click()
-  await channel("Default Sales Channel").click()
+  await channel(page, "Default Sales Channel").click()
   await expect(headings(page)).toHaveText("Hello")
   await expect(selector(page)).toHaveCount(0)
-  await channel("Default Sales Channel").click()
+  await channel(page, "Default Sales Channel").click()
   await expect(
     editor(page).getByRole("heading", { name: "No storefront shows this page" })
   ).toBeVisible()
   await expect(frameElement(page)).toHaveCount(0)
+  for (const name of ["Tablet", "Reload preview", "Open preview in a new tab"]) {
+    await expect(button(page, name)).toBeDisabled()
+  }
+  await button(page, "Reload preview").hover()
+  await expect(page.getByRole("tooltip")).toHaveText(
+    "No storefront shows this page"
+  )
 
   // Into the one that was chosen before.
-  await channel("Outlet").click()
+  await channel(page, "Outlet").click()
   await expect(headings(page)).toHaveText("Outlet")
+})
+
+test("another storefront is shown only when the page leaves this one", async ({
+  page,
+  storefront,
+  outlet,
+  create,
+  get,
+  post,
+}) => {
+  const { sales_channels } = await get("/admin/sales-channels")
+  const { sales_channel } = await post("/admin/sales-channels", {
+    name: "Outlet",
+  })
+  await setStorefronts(
+    page,
+    {
+      name: "Baltic Linen",
+      url: storefront,
+      sales_channel_ids: [sales_channels[0].id],
+      preview_path: "/preview",
+    },
+    outletSite(outlet, [sales_channel.id])
+  )
+  const id = await create([hero("Hello")], {
+    sales_channel_ids: [sales_channel.id],
+  })
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(headings(page)).toHaveText("Outlet")
+  const expectSame = await markPreview(page)
+
+  // The first in the option shows it now too, but nobody chose that.
+  await tab(page, "Settings").click()
+  await channel(page, "Default Sales Channel").click()
+  await expect(selector(page)).toHaveText("Linen Outlet")
+  await expectSame()
 })
 
 test("the homepage is at the storefront's own address", async ({
@@ -251,7 +314,8 @@ test("the preview has the width of a desktop, a tablet or a phone", async ({
   const width = () => frame.evaluate(() => window.innerWidth)
   const room = await editor(page)
     .locator(".sfs-preview")
-    .evaluate(({ clientWidth }) => clientWidth)
+    // Without what is left free around it.
+    .evaluate(({ clientWidth }) => clientWidth - 32)
   expect(room).toBeGreaterThan(768)
 
   await expect(button(page, "Desktop")).toHaveAttribute("aria-pressed", "true")
@@ -268,7 +332,7 @@ test("the preview has the width of a desktop, a tablet or a phone", async ({
 
   // From the start again, but as wide as before.
   await button(page, "Phone").click()
-  await button(page, "Reload the preview").click()
+  await button(page, "Reload preview").click()
   await expect(preview(page).locator("body[data-is-same]")).toHaveCount(0)
   await expect(headings(page)).toHaveText("Hello")
   expect(await (await frameOf(page)).evaluate(() => window.innerWidth)).toBe(390)
@@ -355,7 +419,7 @@ test("the preview opens in a new tab, with a token of its own", async ({
 
   const [opened] = await Promise.all([
     context.waitForEvent("page"),
-    button(page, "Open the preview in a new tab").click(),
+    button(page, "Open preview in a new tab").click(),
   ])
   await expect(opened.getByRole("heading")).toHaveText("Hello")
   const address = new URL(opened.url())
@@ -372,7 +436,7 @@ test("the preview opens in a new tab, with a token of its own", async ({
   await page.route(TOKENS, (route) => route.abort())
   const [empty] = await Promise.all([
     context.waitForEvent("page"),
-    button(page, "Open the preview in a new tab").click(),
+    button(page, "Open preview in a new tab").click(),
   ])
   await expect(page.locator("[data-sonner-toast]")).toContainText(
     "The preview could not be opened"
@@ -419,12 +483,7 @@ test("a storefront that does not answer is told, with what to check", async ({
   create,
 }) => {
   outlet.isConnected = false
-  await setStorefronts(page, {
-    name: "Linen Outlet",
-    url: outlet.url,
-    sales_channel_ids: null,
-    preview_path: "/drafts",
-  })
+  await setStorefronts(page, outletSite(outlet))
   const id = await create([hero("Hello")])
   await openAdmin(page, `${PATH}/${id}`)
 
@@ -442,10 +501,111 @@ test("a storefront that does not answer is told, with what to check", async ({
   await field(page, "Title").fill("About")
   await expect(progress(page)).toHaveText("Saved")
 
+  // In a window that is not as high as the text, its start can be scrolled to.
+  const size = page.viewportSize()!
+  await page.setViewportSize({ ...size, height: 300 })
+  const place = await editor(page)
+    .locator(".sfs-preview-area .sfs-no-preview")
+    .evaluate((element) => {
+      element.scrollTop = 0
+      const { top } = element.getBoundingClientRect()
+      return {
+        isCut: element.scrollHeight > element.clientHeight,
+        start: element.firstElementChild!.getBoundingClientRect().top - top,
+      }
+    })
+  expect(place.isCut).toBe(true)
+  expect(place.start).toBeGreaterThanOrEqual(0)
+  await page.setViewportSize(size)
+
   outlet.isConnected = true
   await button(page, "Reload").click()
   await expect(headings(page)).toHaveText("Outlet")
   await expect(checks).toHaveCount(0)
+})
+
+test("only the page in the frame can say that it listens", async ({
+  page,
+  outlet,
+  create,
+}) => {
+  outlet.isConnected = false
+  await setStorefronts(page, outletSite(outlet))
+  const id = await create([hero("Hello")])
+  await openAdmin(page, `${PATH}/${id}`)
+  const frame = await frameOf(page)
+  await frame.waitForLoadState()
+  const address = frame.url()
+
+  // After the editor's own listener, so the editor has had what is counted.
+  await page.evaluate(() => {
+    document.body.dataset.received = "0"
+    window.addEventListener("message", ({ data }) => {
+      if (data?.source === "storefront-studio") {
+        const count = Number(document.body.dataset.received) + 1
+        document.body.dataset.received = String(count)
+      }
+    })
+  })
+  const expectUnanswered = async (received: number) => {
+    await expect(page.locator("body")).toHaveAttribute(
+      "data-received",
+      String(received)
+    )
+    await page.waitForTimeout(100)
+    await expect(frameElement(page)).toHaveAttribute("data-ready", "false")
+  }
+
+  // The admin's own window.
+  await page.evaluate((message) => window.postMessage(message, "*"), READY)
+  await expectUnanswered(1)
+
+  // The storefront's origin, but another frame.
+  await page.evaluate(async (src) => {
+    const other = document.createElement("iframe")
+    other.name = "other"
+    other.src = src
+    await new Promise((done) => {
+      other.onload = done
+      document.body.append(other)
+    })
+  }, `${outlet.url}/other`)
+  const post = (message: object) => window.parent.postMessage(message, "*")
+  await page.frame({ name: "other" })!.evaluate(post, READY)
+  await expectUnanswered(2)
+
+  // The right frame, but another page in it.
+  await frame.goto("data:text/html,<p>Elsewhere</p>")
+  await frame.evaluate(post, READY)
+  await expectUnanswered(3)
+
+  await frame.goto(address)
+  await frame.evaluate(post, READY)
+  await expect(frameElement(page)).toHaveAttribute("data-ready", "true")
+})
+
+test("a storefront that reloads for each message does not do so forever", async ({
+  page,
+  outlet,
+  create,
+}) => {
+  outlet.isReloading = true
+  await setStorefronts(page, outletSite(outlet))
+  const id = await create([hero("Hello")])
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(headings(page)).toHaveText("Outlet")
+  expect(outlet.loads).toBe(1)
+
+  // It is told of the save, and then as often as its `ready` is answered.
+  await field(page, "Title").fill("About")
+  await expect.poll(() => outlet.loads).toBe(5)
+  await page.waitForTimeout(1_000)
+  expect(outlet.loads).toBe(5)
+
+  // It is still told of the next one.
+  await field(page, "Title").fill("Contact")
+  await expect.poll(() => outlet.loads).toBe(6)
+  await expect(headings(page)).toHaveText("Outlet")
 })
 
 test("a preview without a token is told, and comes by itself", async ({
@@ -479,6 +639,9 @@ test("without a storefront, it is explained how to set one up", async ({
     editor(page).getByRole("heading", { name: "No preview yet" })
   ).toBeVisible()
   await expect(frameElement(page)).toHaveCount(0)
+  await expect(
+    editor(page).locator(".sfs-preview-bar").getByRole("button")
+  ).toHaveCount(0)
 
   const open = button(page, "How to set up the preview")
   await open.click()
@@ -486,7 +649,14 @@ test("without a storefront, it is explained how to set one up", async ({
   await expect(drawer.getByRole("listitem")).toHaveCount(4)
   await expect(drawer).toContainText("storefronts: [")
   await expect(drawer).toContainText("/store/content/preview/:id")
-  await expect(drawer).toContainText(`frame-ancestors ${baseURL}`)
+  for (const header of [
+    `Content-Security-Policy: frame-ancestors ${baseURL}`,
+    "Referrer-Policy: no-referrer",
+    "X-Robots-Tag: noindex",
+    "Cache-Control: no-store",
+  ]) {
+    await expect(drawer).toContainText(header)
+  }
   await expect(drawer).toContainText(`adminUrl="${baseURL}"`)
   await page.keyboard.press("Escape")
   await expect(drawer).toBeHidden()
@@ -499,12 +669,17 @@ test("without a storefront, it is explained how to set one up", async ({
 test("a new page has a preview once it is stored", async ({ page }) => {
   await openAdmin(page, `${PATH}/create`)
   await expect(
-    editor(page).getByRole("heading", { name: "Your blocks show up here" })
+    editor(page).getByText("Blocks you add show up here.")
   ).toBeVisible()
   await expect(frameElement(page)).toHaveCount(0)
+  await expect(addressBar(page)).toHaveText("")
+  await expect(button(page, "Open preview in a new tab")).toBeDisabled()
+  await button(page, "Reload preview").hover()
+  await expect(page.getByRole("tooltip")).toHaveText("The page is not saved yet")
 
   await field(page, "Title").pressSequentially("Contact")
   await expect(addressBar(page)).toContainText("/contact")
+  await expect(button(page, "Reload preview")).toBeEnabled()
   await button(page, "Add block").click()
   await page
     .getByRole("dialog", { name: "Add a block" })
@@ -549,18 +724,15 @@ test("on a phone, editing and preview are two tabs that lose nothing", async ({
 
   // All of it fits, and can be hit with a finger.
   await expect(button(page, "Tablet")).toBeHidden()
-  for (const target of [
-    tab(page, "Preview"),
-    selector(page),
-    button(page, "Reload the preview"),
-    button(page, "Open the preview in a new tab"),
-  ]) {
+  await expect(button(page, "Reload preview")).toBeHidden()
+  await expect(addressBar(page)).toBeHidden()
+  for (const target of [tab(page, "Preview"), selector(page)]) {
     const box = (await target.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width)
     expect(await tapHeight(target)).toBeGreaterThanOrEqual(44)
   }
-  expect(await frame.evaluate(() => window.innerWidth)).toBe(PHONE.width)
+  expect(await frame.evaluate(() => window.innerWidth)).toBe(PHONE.width - 24)
   expect(
     await editor(page).evaluate(
       ({ scrollWidth, clientWidth }) => scrollWidth > clientWidth

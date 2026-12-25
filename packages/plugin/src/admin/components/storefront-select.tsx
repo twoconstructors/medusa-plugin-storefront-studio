@@ -1,3 +1,4 @@
+import { BuildingStorefront } from "@medusajs/icons"
 import { Select } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
 import type { ShownStorefronts } from "../lib/use-storefronts"
@@ -21,14 +22,19 @@ export const StorefrontSelect = ({
   return (
     <div className={className}>
       <Select
-        size="small"
         value={String(current?.index)}
         onValueChange={(index) => onChoose(Number(index))}
       >
         <Select.Trigger
           aria-label={t("storefrontStudio.editor.preview.storefront")}
         >
-          <Select.Value />
+          <span className="sfs-storefront-name">
+            <BuildingStorefront
+              aria-hidden
+              className="shrink-0 text-ui-fg-muted"
+            />
+            <Select.Value />
+          </span>
         </Select.Trigger>
         <Select.Content>
           {storefronts.map(({ index, name }) => (

@@ -1,3 +1,5 @@
+import { isRefusal } from "./use-error-text"
+
 /**
  * How old a token gets before the next one is asked for, in milliseconds. It is
  * valid for 15 minutes, so there is time to try again.
@@ -5,6 +7,8 @@
 export const RENEW_AFTER = 10 * 60_000
 /** How long after a failure it is asked for again. */
 export const RETRY_AFTER = 5_000
+/** The same when the server said no, as it does until someone signs in again. */
+export const RETRY_REFUSED_AFTER = 60_000
 const CHECK_EVERY = 1_000
 
 /**
@@ -39,7 +43,7 @@ export function keepToken({
         onToken(token)
       }
     } catch (error) {
-      wait = RETRY_AFTER
+      wait = isRefusal(error) ? RETRY_REFUSED_AFTER : RETRY_AFTER
       if (!isOver) {
         onFailure(error)
       }

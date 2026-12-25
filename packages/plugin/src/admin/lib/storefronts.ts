@@ -20,6 +20,19 @@ export const showsChannels = (
   ids === null || (own === null ? ids.length > 0 : ids.some((id) => own.includes(id)))
 
 /**
+ * Which of those that show the entry the preview is on, by their place in the
+ * option. The chosen one is back as soon as it shows the entry again. Without
+ * one, the preview stays where it is for as long as it can.
+ */
+export const storefrontToShow = <T extends { index: number }>(
+  shown: T[],
+  { chosen, last }: { chosen?: number; last?: number }
+): T | undefined =>
+  shown.find(({ index }) => index === chosen) ??
+  shown.find(({ index }) => index === last) ??
+  shown[0]
+
+/**
  * Whether the entry is at the storefront's own address. One with several
  * channels has the default homepage there, as the Store API answers it.
  */

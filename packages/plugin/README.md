@@ -54,13 +54,15 @@ options: {
 
 A malformed or misspelt key stops the server with a message that names it.
 
+The editor shows the storefront in a frame that cannot replace the admin, send forms or open windows. This protects the admin only from a storefront with another origin, which is its scheme, host and port together. A storefront on the admin's own origin can reach the admin, so name one there only if you trust its code as much as the admin's.
+
 #### The preview page
 
 The editor opens the page at `url` and `preview_path` in a frame, with `type`, `id` and `token` in the query. [`medusa-storefront-studio-react`](../storefront/README.md#the-preview-page) connects a React storefront to the editor, and [`apps/storefront`](../../apps/storefront) is a complete example for Next.js. The page has to:
 
 - **fetch [the draft](#preview-a-draft) on its server,** with the `id` and the `token`, and render it like a published page. When the token is refused, it still has to connect to the editor, which can then send a new one;
 - **send three headers:** `Content-Security-Policy: frame-ancestors https://admin.example.com`, with the address of your Medusa admin, so that the admin can show the page in a frame and nobody else can; `Referrer-Policy: no-referrer`, because the page's address has the token; and `X-Robots-Tag: noindex`. It must not be cached either;
-- **talk to the editor** with `postMessage`. Every message is `{ source: "storefront-studio", type }`. The page sends `ready` to `window.parent`, at the admin's exact address, each time it is loaded. The editor sends `refresh` after a save, and `token`, with a new `token`, before the old one expires. The page then fetches the draft again, without a reload. It has to check that a message comes from the admin's address and from `window.parent`.
+- **talk to the editor** with `postMessage`. Every message is `{ source: "storefront-studio", type }`. The page sends `ready` to `window.parent`, at the admin's exact address, each time it is loaded. The editor sends `refresh` after a save, and `token`, with a new `token`, before the old one expires. The page then fetches the draft again, without a reload. A page that reloads instead says `ready` again each time, and the editor stops answering that after three times in a minute. The page has to check that a message comes from the admin's address and from `window.parent`.
 
 ## The Storefront section
 
@@ -97,7 +99,7 @@ The editor changes a page's draft, in the original language. Visitors see nothin
 - **The preview** beside the form shows the draft on your real storefront, as soon as each change is saved. It stays where you scrolled to. Above it are the page's address, the widths of a desktop, a tablet and a phone, and buttons that reload it or open it in a new tab. A tab works for 15 minutes. Links in the preview are not followed, and forms are not sent.
 - **With several [storefronts](#storefronts),** choose one at the top. It lists those that show one of the draft's sales channels, and changes only the preview.
 - **When there is no preview,** its place says why: no storefront is set up, none shows the page's channels, the page is not stored yet, or the storefront does not answer, with what to check.
-- **On a phone,** the form and the preview are two tabs.
+- **On a phone,** the form and the preview are two tabs, and the preview has no address or buttons above it.
 - **What the editor cannot change yet,** such as translations, images and the languages of a block, stays as it is.
 
 ## Read content in a storefront

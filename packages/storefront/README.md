@@ -37,7 +37,7 @@ import { PreviewConnection } from "medusa-storefront-studio-react/preview"
 ```
 
 - **`adminUrl`** is where Medusa's admin is. Messages from any other address are ignored.
-- **`onRefresh`** is called after each save. Fetch the draft again, without a reload, so that the page does not scroll.
+- **`onRefresh`** is called after each save. Fetch the draft again, without a reload, so that the page does not scroll. A reload would also lose the newest token.
 - **`onToken`** is called with a new token before the old one expires. Fetch with it at once, and from then on.
 
 Render it also when the token is refused, because only the editor can send a new one. It tells the editor that the page is there; without it, the editor hides the page after 10 seconds and says that the storefront does not answer. While the page is in the editor's frame, its links are not followed, its forms are not sent, and it cannot open windows. Outside a frame, the component does nothing.
