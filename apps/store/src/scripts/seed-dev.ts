@@ -1,7 +1,7 @@
 /**
- * Prepares a local store: the admin user, the storefront's API key and the demo
- * products. The base data (region, sales channel, shipping) comes from
- * `db:migrate`.
+ * Prepares a local store: the admin user, the storefront's API key, the
+ * languages to translate into and the demo products. The base data (region,
+ * sales channel, shipping) comes from `db:migrate`.
  *
  *   pnpm db:seed
  *
@@ -13,16 +13,26 @@ import {
   MedusaError,
   Modules,
 } from "@medusajs/framework/utils"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
+import {
+  createUserAccountWorkflow,
+  updateStoresWorkflow,
+} from "@medusajs/medusa/core-flows"
 import connectStorefront from "./connect-storefront"
 import seedDemoProducts from "./seed-demo-products"
 
 const ADMIN_EMAIL = "admin@example.com"
 const ADMIN_PASSWORD = "supersecret"
 
+/**
+ * Without a language besides the original, the admin shows nothing to translate
+ * with. Latvian comes from `extraLocales` in `medusa-config.ts`.
+ */
+const LANGUAGES = ["de-DE", "lv-LV"]
+
 export default async function seedDev(args: ExecArgs) {
   await seedAdminUser(args)
   await connectStorefront(args)
+  await addLanguages(args)
   await buildSearchIndexes(args)
   await seedDemoProducts(args)
 }
@@ -58,6 +68,29 @@ async function seedAdminUser({ container }: ExecArgs) {
     },
   })
   logger.info(`Created admin user ${ADMIN_EMAIL}.`)
+}
+
+/** Leaves a store that has languages already as it is. */
+async function addLanguages({ container }: ExecArgs) {
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+  const [store] = await container
+    .resolve(Modules.STORE)
+    .listStores({}, { relations: ["supported_locales"] })
+
+  if (store.supported_locales?.length) {
+    logger.info("The store has languages already.")
+    return
+  }
+
+  await updateStoresWorkflow(container).run({
+    input: {
+      selector: { id: store.id },
+      update: {
+        supported_locales: LANGUAGES.map((locale_code) => ({ locale_code })),
+      },
+    },
+  })
+  logger.info(`Added the languages ${LANGUAGES.join(" and ")} to the store.`)
 }
 
 /**
