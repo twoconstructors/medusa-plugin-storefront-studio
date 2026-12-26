@@ -258,16 +258,18 @@ A block is a Medusa model plus a definition that describes its form. Built-in bl
 | Contact form | Heading, message after sending | Intro |
 | Call to action | Heading, button | Text |
 
-A store adds a custom block in four steps: write the model, add it to a module in the store’s project, generate the migration with `medusa db:generate`, and register it in the plugin’s options. `blockColumns()` adds the columns every block needs. Its argument is the id prefix, which must be different for each block type: with a shared prefix, Medusa’s cache confuses one type with another.
+A store adds a custom block in four steps: write the model, add it to a module in the store’s project, generate the migration with `medusa db:generate`, and register it in the plugin’s options. `blockColumns()` adds the columns every block needs. Its argument is the id prefix, which must be different for each block type: with a shared prefix, Medusa’s cache confuses one type with another. The helpers `blockColumns`, `itemColumns`, `defineBlock` and `field` come from `medusa-plugin-storefront-studio/blocks`. A wrong definition stops the start of the server, with a message that names it.
 
 ```ts
 // src/modules/blocks/models/testimonial.ts
-export const Testimonial = model.define("testimonial", {
-  ...blockColumns("testi"),
-  quote: model.text().translatable(),
-  author: model.text().nullable(),
-  photo: model.text().nullable(),
-})
+export const Testimonial = model
+  .define("testimonial", {
+    ...blockColumns("testi"),
+    quote: model.text().translatable(),
+    author: model.text().translatable().default(""),
+    photo: model.text().translatable().default(""),
+  })
+  .indexes([{ on: ["entry_id"] }])
 
 // src/modules/blocks/index.ts
 class BlocksService extends MedusaService({ Testimonial }) {}

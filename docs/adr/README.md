@@ -15,4 +15,4 @@ Decisions that would be expensive to reverse, one file each, named `<number>-<sl
 | [0009](0009-live-preview.md) | Live preview | accepted |
 | [0010](0010-storefront-package.md) | Storefront package | accepted |
 | [0011](0011-media-library.md) | Media library | accepted |
-| [0012](0012-custom-blocks.md) | Custom blocks | proposed |
+| [0012](0012-custom-blocks.md) | Custom blocks | accepted |

@@ -18,10 +18,9 @@ import {
 } from "./fields"
 import { isRecord } from "./is-record"
 import { listsIn, MAX_ITEMS } from "./items"
-import { blockTypes } from "./registry"
-import { isStorableText } from "./storable-text"
 import { isLocaleCode, ORIGINAL } from "./locales"
-import { isTranslatable } from "./translatable"
+import { blockTypes, isTranslatable } from "./registry"
+import { isStorableText } from "./storable-text"
 import {
   checkBlockTranslations,
   checkEntryTranslations,

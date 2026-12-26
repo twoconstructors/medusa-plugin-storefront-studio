@@ -318,6 +318,82 @@ medusaIntegrationTestRunner({
             ],
             together: [["button_label", "button_link"]],
           },
+          // The store's own, which are in its Medusa config.
+          {
+            type: "testimonial",
+            label: "Testimonial",
+            description: "A quote with a name and photo",
+            fields: [
+              {
+                name: "quote",
+                kind: "textarea",
+                label: "Quote",
+                required: true,
+                translatable: true,
+              },
+              {
+                name: "author",
+                kind: "text",
+                label: "Name",
+                required: false,
+                translatable: true,
+              },
+              {
+                name: "photo",
+                kind: "image",
+                label: "Photo",
+                required: false,
+                translatable: true,
+              },
+            ],
+            together: [],
+          },
+          {
+            type: "team",
+            label: "Team",
+            description: "People with their role and photo",
+            fields: [
+              {
+                name: "heading",
+                kind: "text",
+                label: "Heading",
+                required: false,
+                translatable: true,
+              },
+              {
+                name: "members",
+                kind: "list",
+                label: "Members",
+                required: true,
+                translatable: false,
+                item_label: "Member",
+                fields: [
+                  {
+                    name: "name",
+                    kind: "text",
+                    label: "Name",
+                    required: true,
+                    translatable: true,
+                  },
+                  {
+                    name: "role",
+                    kind: "text",
+                    label: "Role",
+                    required: false,
+                    translatable: true,
+                  },
+                  {
+                    name: "photo",
+                    kind: "image",
+                    label: "Photo",
+                    required: false,
+                    translatable: true,
+                  },
+                ],
+              },
+            ],
+            together: [],
+          },
         ],
       })
     })

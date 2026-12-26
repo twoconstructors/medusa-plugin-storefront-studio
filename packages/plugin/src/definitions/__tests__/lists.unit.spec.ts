@@ -4,17 +4,12 @@ import {
   storeImageIds,
   toStoreFields,
 } from "../content"
-import {
-  define,
-  listsOf,
-  type ContentTypeDefinition,
-  type Definition,
-} from "../define"
+import { define, listsOf, type ContentTypeDefinition } from "../define"
 import { describeDefinition } from "../describe"
 import { field } from "../fields"
 import { imageReferences } from "../images"
 import { withoutIds } from "../items"
-import { blockTypes, contentTypes } from "../registry"
+import { blockTypes, contentTypes, fillRegistry } from "../registry"
 import { withoutReplaces } from "../replaces"
 import { countByLanguage } from "../translation-counts"
 
@@ -41,9 +36,8 @@ const gallery = define({
     heading: field.text(),
   },
 })
-const types = blockTypes as Map<string, Definition>
-beforeAll(() => types.set("gallery", gallery))
-afterAll(() => types.delete("gallery"))
+beforeAll(() => fillRegistry([{ definition: gallery, models: [] }]))
+afterAll(() => fillRegistry([]))
 
 type Question = {
   id?: unknown

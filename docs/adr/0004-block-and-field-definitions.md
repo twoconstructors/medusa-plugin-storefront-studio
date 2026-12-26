@@ -10,7 +10,7 @@ A block or a content type is a Medusa model plus a description of its form. The 
 
 ## Decision
 
-**One definition per block and per content type.** It names the type, a label, an optional description, the model and its fields, each made with a helper: `field.text({ required: true })`. A field without a label gets one from its name. The checks for a draft and for publishing, and the Store API's form of a value, come from the definition; no block has checks of its own. Whether a field is translatable is read from the model and not repeated. In this version the definitions are internal. The public `defineBlock` and `defineContentType` are settled with custom blocks (D10). The admin API describes the definitions, without their models and functions ([0005](0005-the-content-api.md)). Amended 2026-12-24 (D5.1).
+**One definition per block and per content type.** It names the type, a label, an optional description, the model and its fields, each made with a helper: `field.text({ required: true })`. A field without a label gets one from its name. The checks for a draft and for publishing, and the Store API's form of a value, come from the definition; no block has checks of its own. Whether a field is translatable is read from the model and not repeated. A store defines blocks of its own with the public `defineBlock` ([0012](0012-custom-blocks.md)); content types are still internal. Amended 2026-12-26 (D10.2). The admin API describes the definitions, without their models and functions ([0005](0005-the-content-api.md)). Amended 2026-12-24 (D5.1).
 
 **A block in a draft** is `{ id, type, locales, fields, translations }`; `locales` is `null` for "all languages". [0007](0007-languages-and-translations.md) describes both. Amended 2026-12-23 (D3.1).
 
@@ -61,7 +61,7 @@ A block or a content type is a Medusa model plus a description of its form. The 
 
 ## Consequences
 
-- A new block needs a model, a migration and a definition, and gets its checks and its API form from them. One of the plugin's own also needs a picture for the editor, in `src/admin/lib/block-pictures.ts`; without one it would be listed under "Your blocks". Amended 2026-12-24 (D5.7).
+- A new block needs a model, a migration and a definition, and gets its checks and its API form from them. One of the plugin's own also needs a picture for the editor, in `src/admin/lib/block-pictures.ts`; without one it would be listed under "Your blocks". Amended 2026-12-24 (D5.7). A block of a store is in its Medusa config and needs no picture. Amended 2026-12-26 (D10.2).
 - Rich text loads into the editor without a conversion, and storefronts need a renderer for a small, fixed set of nodes.
 - Medusa's translation screen shows rich text as raw JSON, but links as plain text.
 - Allowing more formatting later is a change to the accepted set and to the storefront renderer, not to stored content.

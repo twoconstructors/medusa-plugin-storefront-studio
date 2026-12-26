@@ -90,8 +90,8 @@ export const localeModel = StorefrontStudioEntryLocale.name
  * The names of the models with the rows of a live entry: its channels, its
  * languages, and the fields of its type, its blocks and the items in them.
  */
-export const liveModels = [
-  ...new Set([
+export function liveModels(): string[] {
+  return [
     channelModel,
     localeModel,
     ...[...contentTypes.values()].map(({ model }) => model),
@@ -99,8 +99,8 @@ export const liveModels = [
       definition.model,
       ...listsOf(definition).map(([, { model }]) => model),
     ]),
-  ]),
-]
+  ]
+}
 
 /**
  * The live rows of checked content. A block and an item of a list have the id that

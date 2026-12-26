@@ -131,6 +131,8 @@ test("the drawer finds a block by its name or description, and adds it at the en
     /^Rich text.*Headings, paragraphs, lists and links$/,
     /^FAQ.*Questions that open to show the answer$/,
     /^Call to action.*A short heading and one button$/,
+    /^Testimonial.*A quote with a name and photo$/,
+    /^Team.*People with their role and photo$/,
   ])
   await search.fill("LISTS")
   await expect(offered).toHaveText([/^Rich text/])
@@ -168,32 +170,11 @@ test("the store's own blocks are offered below the others", async ({
   post,
 }) => {
   const { entry } = await post(ENTRIES, { type: "page", title: "About" })
-  // As if the store had one. Registering it is not possible yet.
-  await page.route("**/admin/content/definitions", async (route) => {
-    const answer = await route.fetch()
-    const definitions = await answer.json()
-    definitions.block_types.unshift({
-      type: "testimonial",
-      label: "Testimonial",
-      description: "A quote with a name",
-      fields: [
-        {
-          name: "quote",
-          kind: "textarea",
-          label: "Quote",
-          required: true,
-          translatable: true,
-        },
-      ],
-      together: [],
-    })
-    await route.fulfill({ response: answer, json: definitions })
-  })
   await openAdmin(page, `${PATH}/${entry.id}`)
 
   await addButton(page).click()
   const own = drawer(page).getByRole("region", { name: "Your blocks" })
-  await expect(own.getByRole("listitem")).toHaveText([/^Testimonial/])
+  await expect(own.getByRole("listitem")).toHaveText([/^Testimonial/, /^Team/])
   await expect(drawer(page).getByRole("listitem")).toHaveText([
     /^Hero/,
     /^Product grid/,
@@ -202,6 +183,7 @@ test("the store's own blocks are offered below the others", async ({
     /^FAQ/,
     /^Call to action/,
     /^Testimonial/,
+    /^Team/,
   ])
   await own.getByRole("button", { name: "Testimonial" }).click()
   await expect(field(page, "Quote")).toBeFocused()

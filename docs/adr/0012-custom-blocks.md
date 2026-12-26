@@ -1,6 +1,6 @@
 # 0012. Custom blocks
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-26
 - Supersedes: none
 
@@ -41,6 +41,14 @@ disabledBlocks: ["call_to_action"],
 **The plugin's own blocks and a store's are one registry.** Everything that works from definitions reads that registry: checks, live rows, translations, images, products, the preview, the Store API and the admin API. No code asks whether a block is the plugin's own, except for its picture in the editor.
 
 **A wrong definition stops the start,** and the error names the option and what is wrong with it: a type that is malformed, there twice or one of the plugin's own; a field without a column, or whose column does not fit its kind; an id prefix or a model name that another one has; a module that the store's config does not have; and a module with a database of its own. A type of the plugin's own is refused also when that block is switched off, because stored pages would be read with the wrong fields.
+
+What that means in detail, amended 2026-12-26 (D10.2):
+
+- **A column fits** when it is `model.text()` for a text, textarea, rich text, image, link, select or collection, `model.array()` for products, `model.number()` for a number and `model.boolean()` for a boolean. It can be `nullable()`. Whether a text, an image or a link is `translatable()` is the store's choice; the column of any other kind cannot be.
+- **An id prefix** has only lower-case letters and digits, because Medusa's cache reads it up to the first underscore.
+- **A field's name** is in snake case and is not a column that every block, item or model has, such as `rank` or `created_at`.
+- **A column without a field** has to be `nullable()` or have a `default()`, or the database would refuse every publish.
+- **What could never work is refused too:** a key that a block does not have, such as a misspelt `together`, a select without options, a number whose default is out of its range, an `onlyWhen` with a value that the other field cannot have, and a group in `together` with fewer than two fields that can be empty.
 
 **A store's rows are written in the plugin's transaction.** Medusa's modules share one database connection. The service takes a fresh manager of the other module, gives it the context of the open transaction and writes with that module's internal services. It flushes that manager before the transaction ends. Reading works in the same way, so an answer is still of one snapshot. This was tried on Medusa 2.25.1 on 2026-12-26: both modules commit and roll back together, a read has one snapshot, and the model events of both are collected, each with the name of its own module. Medusa does not document it, so a test holds each of these.
 

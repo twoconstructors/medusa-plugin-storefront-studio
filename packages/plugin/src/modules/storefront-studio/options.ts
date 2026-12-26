@@ -34,6 +34,7 @@ const PATH = /^(\/(?!\.{1,2}(\/|$))[^/?#\\\s]+)+\/?$/
 /**
  * Checks the plugin's options from the store's Medusa config, and names the one
  * that is wrong. Medusa adds keys of its own to them, so others are ignored.
+ * `registerStoreBlocks` checks `blocks`, which takes the store's modules too.
  */
 export function parseOptions(
   options: Record<string, unknown> = {}
@@ -105,7 +106,11 @@ function parseStorefronts(storefronts: unknown): Storefront[] {
   })
 }
 
-function parseName(value: unknown, path: string, expected: string): string {
+export function parseName(
+  value: unknown,
+  path: string,
+  expected: string
+): string {
   if (
     typeof value !== "string" ||
     value.trim() === "" ||
@@ -164,7 +169,7 @@ function parseCode(value: unknown, path: string): string {
   return normalizeLocale(value)
 }
 
-function malformed(path: string, expected: string): MedusaError {
+export function malformed(path: string, expected: string): MedusaError {
   return new MedusaError(
     MedusaError.Types.INVALID_ARGUMENT,
     `The option "${path}" of ${PLUGIN_NAME} must be ${expected}.`

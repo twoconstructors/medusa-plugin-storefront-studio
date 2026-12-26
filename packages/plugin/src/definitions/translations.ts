@@ -4,8 +4,8 @@ import type { ContentTypeDefinition, Definition } from "./define"
 import { field, type FieldDefinition, type FieldValue } from "./fields"
 import { isRecord } from "./is-record"
 import { isLocaleCode, MAX_LOCALES } from "./locales"
+import { isTranslatable } from "./registry"
 import { isStorableText } from "./storable-text"
-import { isTranslatable } from "./translatable"
 
 export type TranslatedText = {
   /**

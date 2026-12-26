@@ -4,7 +4,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 
 ## Data and translations
 
-- **Ids:** give each model its own id prefix. With a shared one, caching tags the wrong entity.
+- **Ids:** give each model its own id prefix. With a shared one, caching tags the wrong entity. It takes what is before the first `_` of an id for the prefix, so a prefix has no underscore.
 - **Writes:** use the module's services with `@EmitEvents()`. Raw SQL does not invalidate the cache.
 - **Names of generated methods:** Medusa's types and its code form some plurals differently. The Hero's methods end in `Heroes`, but the types only know `Heros`, which compiles and then fails.
 - **JSON columns:** a generated `update…` method merges a JSON object into the stored one, so a key that is left out stays. To replace a draft's `content` whole, call `upsert({ id, content, … }, sharedContext)` on the module's internal service, `storefrontStudioEntryVersionService`, inside a method of our own service. `content-tables.spec.ts` tests both.
@@ -25,7 +25,8 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Empty originals:** a `null` original is never translated, but an empty string is. Store optional translated fields, such as alt text, as `""`.
 - **Which fields are translatable** can be read from the model itself, so block definitions never have to repeat it.
 - **Extra locales** can be added when the application starts, with `createLocales`. Two servers starting together make no duplicates, but `createLocales` fails on one of them, because the code is unique.
-- **When the application starts,** Medusa runs `__hooks.onApplicationStart` of each module's service, and ignores an error in it without a word: log it there. Check the plugin's options in the service's constructor instead, where an error stops the start. Medusa adds a key `database` to them. A module's own container has no other modules, so the hook takes them from `container` in `@medusajs/framework`.
+- **When the application starts,** Medusa runs `__hooks.onApplicationStart` of each module's service, and ignores an error in it without a word: log it there. Check the plugin's options in the service's constructor instead, where an error stops the start. Medusa adds a key `database` to them. A module's own container has no other modules, so the hook takes them from `container` in `@medusajs/framework`. It does have the store's config, as `configModule`, with every module under its name in `modules`.
+- **A module with a database of its own** has `database` or `manager` in its options. Medusa also adds the shared `database` to the options of every other module, and marks those with `isSharedConnectionSymbol`.
 - **Removed languages:** Medusa keeps serving their translations. Check `store.supported_locales`.
 
 - **Raw SQL** must filter on `deleted_at is null`, or PostgreSQL cannot use Medusa's partial indexes. The list of 5,000 pages went from over 5 seconds to 0.1.

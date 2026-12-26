@@ -68,6 +68,91 @@ The editor opens the page at `url` and `preview_path` in a frame, with `type`, `
 - **send three headers:** `Content-Security-Policy: frame-ancestors https://admin.example.com`, with the address of your Medusa admin, so that the admin can show the page in a frame and nobody else can; `Referrer-Policy: no-referrer`, because the page's address has the token; and `X-Robots-Tag: noindex`. It must not be cached either;
 - **talk to the editor** with `postMessage`. Every message is `{ source: "storefront-studio", type }`. The page sends `ready` to `window.parent`, at the admin's exact address, each time it is loaded. The editor sends `refresh` after a save of the draft or of an image's alt text, and `token`, with a new `token`, before the old one expires. The page then fetches the draft again, without a reload. A page that reloads instead says `ready` again each time, and the editor stops answering that after three times in a minute. The page has to check that a message comes from the admin's address and from `window.parent`.
 
+### Your own blocks
+
+A block of your own has a model in a module of your store and a definition in the plugin's options. The definition gives it a form in the editor and the checks on the server, so it needs no admin code.
+
+> **Not finished yet.** Such a block can be added to a draft, translated and saved. A page with one cannot be published yet.
+
+Write the model. `blockColumns` adds the columns that every block needs, and takes the prefix of the block's ids:
+
+```ts
+// src/modules/blocks/models/testimonial.ts
+import { model } from "@medusajs/framework/utils"
+import { blockColumns } from "medusa-plugin-storefront-studio/blocks"
+
+export const Testimonial = model
+  .define("testimonial", {
+    ...blockColumns("testi"),
+    quote: model.text().translatable(),
+    author: model.text().translatable().default(""),
+    photo: model.text().translatable().default(""),
+  })
+  .indexes([{ on: ["entry_id"] }])
+```
+
+Put it in [a module](https://docs.medusajs.com/learn/fundamentals/modules) of your store, here `blocks`, whose service extends `MedusaService({ Testimonial })`. Create its table with `npx medusa db:generate blocks` and `npx medusa db:migrate`. Then add the module and the block to `medusa-config.ts`:
+
+```ts
+import { defineBlock, field } from "medusa-plugin-storefront-studio/blocks"
+import { Testimonial } from "./src/modules/blocks/models/testimonial"
+
+modules: [{ resolve: "./src/modules/blocks" }],
+
+// in the plugin's options
+blocks: [
+  defineBlock({
+    type: "testimonial",
+    label: "Testimonial",
+    description: "A quote with a name and photo",
+    module: "blocks",
+    model: Testimonial,
+    fields: {
+      quote: field.textarea({ required: true }),
+      author: field.text({ label: "Name" }),
+      photo: field.image(),
+    },
+  }),
+],
+```
+
+- **`type`** is what the block is called in the API. It has lower-case letters, digits and underscores, and cannot be that of one of the plugin's own blocks.
+- **`label` and `description`** are what editors see. The description can be left out.
+- **`module`** is the name of the module with the model. It has to use the store's own database.
+- **`fields`** are in the order of the form. Each has the name of its column, and a label that is made from the name unless you give one.
+- **`together`** can name groups of fields that must be all filled in or all empty to publish, as `[["button_label", "button_link"]]`.
+
+| Field | Column |
+| --- | --- |
+| `field.text()`, `field.textarea()`, `field.richText()`, `field.image()`, `field.link()` | `model.text()`, with `.translatable()` when it can be translated |
+| `field.select({ options })`, `field.collection()` | `model.text()` |
+| `field.products()` | `model.array()` |
+| `field.number({ min, max, default })` | `model.number()` |
+| `field.boolean()` | `model.boolean()` |
+| `field.list({ itemLabel, model, fields })` | None: its items have a model of their own |
+
+The model of a list's items is in the same module, and has `itemColumns` in place of `blockColumns`:
+
+```ts
+export const TeamMember = model
+  .define("team_member", {
+    ...itemColumns("teammember"),
+    name: model.text().translatable(),
+  })
+  .indexes([{ on: ["entry_id"] }])
+
+// in the fields of the block
+members: field.list({
+  itemLabel: "Member",
+  model: TeamMember,
+  fields: { name: field.text({ required: true }) },
+}),
+```
+
+An id prefix has only lower-case letters and digits, and no other model has the same. A column that has no field needs `.nullable()` or a `.default()`. A wrong definition stops the server with a message that names it.
+
+[The example store](../../apps/store/src/modules/blocks) has this block, and a Team with a list of members.
+
 ## The Storefront section
 
 Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages** and [**Media**](#media). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.

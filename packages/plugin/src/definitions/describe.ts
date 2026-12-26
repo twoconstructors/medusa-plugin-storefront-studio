@@ -5,7 +5,7 @@ import type {
   FieldKind,
   SelectOption,
 } from "./fields"
-import { isTranslatable } from "./translatable"
+import { isTranslatable } from "./registry"
 
 export type FieldDescription = {
   name: string

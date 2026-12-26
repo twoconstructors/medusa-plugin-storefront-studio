@@ -26,11 +26,15 @@ export { imageReferences, type ImageReference } from "./images"
 export { itemsIn, listsIn, mapItems, withoutIds } from "./items"
 export { isLocaleCode, ORIGINAL } from "./locales"
 export { productReferences, type ProductReference } from "./products"
-export { blockTypes, contentTypes } from "./registry"
+export {
+  blockTypes,
+  contentTypes,
+  idPrefixOf,
+  isTranslatable,
+} from "./registry"
 export { withoutReplaces } from "./replaces"
 export type { RichTextDocument } from "./rich-text"
 export { copySlug, suggestSlug } from "./slug"
-export { isTranslatable } from "./translatable"
 export { countByLanguage, type LanguageCounts } from "./translation-counts"
 export type {
   EntryTranslation,

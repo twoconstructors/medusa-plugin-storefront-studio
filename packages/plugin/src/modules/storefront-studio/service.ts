@@ -6,7 +6,6 @@ import type {
 } from "@medusajs/framework/types"
 import type { SqlEntityManager } from "@medusajs/framework/mikro-orm/postgresql"
 import {
-  buildIdPrefixToEntityNameFromDmlObjects,
   EmitEvents,
   generateEntityId,
   InjectManager,
@@ -22,6 +21,7 @@ import {
   copySlug,
   countByLanguage,
   describeDefinition,
+  idPrefixOf,
   imageReferences,
   itemsIn,
   listsIn,
@@ -37,6 +37,7 @@ import {
   type StoreImage,
 } from "../../definitions"
 import { isStorableText } from "../../definitions/storable-text"
+import { registerStoreBlocks } from "../../definitions/store-blocks"
 import {
   toDraft,
   toDraftSummary,
@@ -156,6 +157,8 @@ type InternalService<Row extends object = object> =
 
 type Dependencies = {
   logger: Logger
+  /** Medusa gives it to every module, but not when a module is tested alone. */
+  configModule?: { modules?: Record<string, unknown> }
   baseRepository: { serialize<Result>(data: unknown): Promise<Result> }
   storefrontStudioEntryService: InternalService<EntryRow>
   storefrontStudioEntryVersionService: InternalService<
@@ -184,21 +187,6 @@ const ownedModels = Object.values(models)
   .filter((model) => "entry_id" in model.parse().schema)
   .map((model) => model.name)
 
-const idPrefixes = new Map(
-  Object.entries(
-    buildIdPrefixToEntityNameFromDmlObjects(Object.values(models))
-  ).map(([prefix, model]) => [model, prefix])
-)
-
-/** What says which fields are texts, for the counts of translations. */
-const typeDescriptions = new Map(
-  [...contentTypes].map(([type, definition]) => [
-    type,
-    describeDefinition(definition),
-  ])
-)
-const blockDescriptions = [...blockTypes.values()].map(describeDefinition)
-
 /*
  * Inside a transaction, rows are written with the internal services. A
  * generated method emits all events collected so far when it returns, which is
@@ -225,7 +213,10 @@ export default class StorefrontStudioService extends MedusaService({
   /** The services of every table that carries `entry_id`. */
   protected readonly owned_: InternalService[]
 
-  /** The services of the live tables but the entry's own, by the model's name. */
+  /**
+   * The services of the live tables but the entry's own, by the model's name. Not
+   * yet those of a store's blocks.
+   */
   protected readonly live_: Map<string, InternalService<LiveRow>>
 
   protected readonly options_: PluginOptions
@@ -244,6 +235,7 @@ export default class StorefrontStudioService extends MedusaService({
   ) {
     super(...arguments)
     this.options_ = parseOptions(options)
+    registerStoreBlocks(options?.blocks, container.configModule?.modules ?? {})
     this.logger_ = container.logger
     this.repository_ = container.baseRepository
     this.entries_ = container.storefrontStudioEntryService
@@ -255,11 +247,11 @@ export default class StorefrontStudioService extends MedusaService({
     const serviceOf = (model: string) =>
       container[`${lowerCaseFirst(model)}Service`]
     this.owned_ = ownedModels.map((name) => serviceOf(name) as InternalService)
+    const own = new Set<string>(Object.values(models).map(({ name }) => name))
     this.live_ = new Map(
-      liveModels.map((name) => [
-        name,
-        serviceOf(name) as InternalService<LiveRow>,
-      ])
+      liveModels()
+        .filter((name) => own.has(name))
+        .map((name) => [name, serviceOf(name) as InternalService<LiveRow>])
     )
   }
 
@@ -369,9 +361,10 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     const ids = new Map(current.map(({ locale, id }) => [locale, id]))
+    const definition = contentTypes.get(type)
     const rows = countByLanguage(content, {
-      type: typeDescriptions.get(type),
-      blockTypes: blockDescriptions,
+      type: definition && describeDefinition(definition),
+      blockTypes: [...blockTypes.values()].map(describeDefinition),
     }).map((counts) => ({ ...counts, id: ids.get(counts.locale), entry_id }))
     const kept = new Set(rows.map(({ id }) => id))
     await this.translations_.delete(
@@ -955,6 +948,16 @@ export default class StorefrontStudioService extends MedusaService({
     next: LiveState,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<EntryRow> {
+    // Otherwise a part of the page would be missing without a word.
+    const unwritable = Object.keys(next.rows).find(
+      (model) => !this.live_.has(model)
+    )
+    if (unwritable !== undefined) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        `A block with the model "${unwritable}" cannot be published yet.`
+      )
+    }
     for (const [model, service] of this.live_) {
       const rows = (next.rows[model] ?? []).map((row) => toRowData(row))
       const kept = new Set(rows.map((row) => row.id))
@@ -2321,9 +2324,9 @@ function refuseBlockIds(
     return path
   }
   blocks.forEach((block, index) => {
-    const path = check(block.id, idPrefixOf(block.type), "blocks", index)
+    const path = check(block.id, rowPrefixOf(block.type), "blocks", index)
     for (const [list, items] of listsIn(block)) {
-      const prefix = idPrefixOf(block.type, list)
+      const prefix = rowPrefixOf(block.type, list)
       items.forEach((item, itemIndex) =>
         check(item.id, prefix, `${path}.fields.${list}`, itemIndex)
       )
@@ -2352,14 +2355,14 @@ function withBlockIds(content: DraftContent): DraftContent {
 }
 
 function newId(type: string, list?: string): string {
-  return generateEntityId(undefined, idPrefixOf(type, list))
+  return generateEntityId(undefined, rowPrefixOf(type, list))
 }
 
 /** Of a block's table, or of the table of one of its lists. */
-function idPrefixOf(type: string, list?: string): string {
+function rowPrefixOf(type: string, list?: string): string {
   const definition = blockTypes.get(type)
   const field = list === undefined ? definition : definition?.fields[list]
-  const prefix = field && "model" in field && idPrefixes.get(field.model)
+  const prefix = field && "model" in field && idPrefixOf(field.model)
   if (!prefix) {
     throw new MedusaError(
       MedusaError.Types.UNEXPECTED_STATE,
