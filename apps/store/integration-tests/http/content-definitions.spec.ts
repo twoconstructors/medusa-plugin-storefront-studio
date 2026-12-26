@@ -132,14 +132,22 @@ medusaIntegrationTestRunner({
                 required: true,
                 translatable: false,
                 options: [
-                  { value: "products", label: "Chosen products" },
-                  { value: "collection", label: "A collection" },
+                  {
+                    value: "products",
+                    label: "Chosen products",
+                    description: "You pick them and set their order",
+                  },
+                  {
+                    value: "collection",
+                    label: "A collection",
+                    description: "Always shows what’s in it now",
+                  },
                 ],
               },
               {
                 name: "products",
                 kind: "products",
-                label: "Chosen products",
+                label: "Chosen",
                 required: true,
                 translatable: false,
                 only_when: { field: "source", value: "products" },
@@ -156,6 +164,7 @@ medusaIntegrationTestRunner({
                 name: "limit",
                 kind: "number",
                 label: "Limit",
+                description: "Most products to show",
                 required: true,
                 translatable: false,
                 min: 1,

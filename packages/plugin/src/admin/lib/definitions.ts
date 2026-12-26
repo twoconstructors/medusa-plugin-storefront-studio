@@ -4,7 +4,6 @@ import type {
   DefinitionDescription,
   DraftContent,
   FieldDescription,
-  FieldKind,
   FieldValue,
   SelectOption,
 } from "../../definitions"
@@ -26,16 +25,11 @@ export function emptyValue(field: FieldDescription): FieldValue {
   }
 }
 
-/** Kinds that the editor cannot change yet. It keeps their values as they are. */
-const WITHOUT_CONTROL: readonly FieldKind[] = [
-  "number",
-  "products",
-  "collection",
-]
-
-/** Whether the field is in the form. */
-export const hasControl = ({ kind }: FieldDescription): boolean =>
-  !WITHOUT_CONTROL.includes(kind)
+/** Whether it says which others are in the form, so that it has room for more. */
+export const isDeciding = (
+  { fields }: Pick<DefinitionDescription, "fields">,
+  { name }: FieldDescription
+): boolean => fields.some(({ only_when }) => only_when?.field === name)
 
 /** Whether a field counts beside the values that the others have. */
 export function isInUse(
@@ -109,6 +103,17 @@ export const useDefinitionTexts = (group: DefinitionGroup) => {
       text(`${type}.description`, description ?? ""),
     fieldLabelOf: (type: string, { name, label }: FieldDescription) =>
       text(`${type}.fields.${name}`, label),
+    /** What the field is for, or `""`. */
+    fieldDescriptionOf: (
+      type: string,
+      { name, description }: FieldDescription
+    ) => text(`${type}.fieldDescriptions.${name}`, description ?? ""),
+    optionDescriptionOf: (
+      type: string,
+      { name }: FieldDescription,
+      { value, description }: SelectOption
+    ) =>
+      text(`${type}.optionDescriptions.${name}.${value}`, description ?? ""),
     /** Not below the field's own key, which is a text. */
     optionLabelOf: (
       type: string,

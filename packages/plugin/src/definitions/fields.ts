@@ -18,7 +18,12 @@ export type ValueKind =
 export type FieldKind = ValueKind | "list"
 
 /** One of the values that a `select` can have, and what an editor calls it. */
-export type SelectOption = { value: string; label: string }
+export type SelectOption = {
+  value: string
+  label: string
+  /** What it does, for a form that has room for it. */
+  description?: string
+}
 
 /** Another field beside it, and the value that this one has to have. */
 export type FieldCondition = { field: string; value: string | boolean }
@@ -90,6 +95,8 @@ export type FieldProblem = {
 export type FieldDefinition = {
   kind: ValueKind
   label?: string
+  /** Only of a `number`: what it is for, below it in a form. */
+  description?: string
   /** Must have a value to publish. A draft may leave it empty. */
   required: boolean
   /** The value of a field that nobody has filled in, also in a new block. */
@@ -299,17 +306,20 @@ export const field = {
   /** A whole number, and `default` until another one is chosen. */
   number: ({
     label,
+    description,
     min,
     max,
     default: empty,
   }: {
     label?: string
+    description?: string
     min: number
     max: number
     default: number
   }): FieldDefinition => ({
     kind: "number",
     label,
+    description,
     required: true,
     empty,
     range: { min, max },

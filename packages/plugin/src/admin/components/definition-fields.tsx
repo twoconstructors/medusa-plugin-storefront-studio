@@ -1,4 +1,4 @@
-import { Input, Select, Switch, Textarea } from "@medusajs/ui"
+import { Input, RadioGroup, Select, Switch, Textarea } from "@medusajs/ui"
 import { Fragment, type CSSProperties, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type {
@@ -12,19 +12,23 @@ import type {
 } from "../../definitions"
 import {
   emptyValue,
-  hasControl,
+  isDeciding,
+  isInUse,
   useDefinitionTexts,
   type DefinitionGroup,
 } from "../lib/definitions"
 import { fieldRows } from "../lib/field-rows"
+import { idsIn } from "../lib/references"
+import { CollectionField } from "./collection-field"
 import { FormField, type ControlProps } from "./form-field"
 import { ImageField } from "./image-field"
+import { ProductsField } from "./products-field"
 import { RichTextField } from "./rich-text-field"
 
 /**
  * The form of a content type's, a block's or an item's own fields, built from its
- * definition, in the rows of `fieldRows`. It leaves out those of a kind that it has
- * no control for.
+ * definition, in the rows of `fieldRows`. It leaves out those that do not count
+ * beside what the others have now, which keep their values.
  */
 export const DefinitionFields = ({
   group,
@@ -52,10 +56,11 @@ export const DefinitionFields = ({
   listOf?: (field: FieldDescription) => ReactNode
   onChange: (name: string, value: FieldValue) => void
 }) =>
-  fieldRows({
-    ...definition,
-    fields: definition.fields.filter(hasControl),
-  }).map((row) => {
+  fieldRows(definition).map((wholeRow) => {
+    const row = wholeRow.filter((field) => isInUse(definition, field, values))
+    if (row.length === 0) {
+      return null
+    }
     if (row[0].kind === "list") {
       return <Fragment key={row[0].name}>{listOf?.(row[0])}</Fragment>
     }
@@ -66,16 +71,18 @@ export const DefinitionFields = ({
         type={definition.type}
         field={field}
         rows={rows}
+        isDeciding={isDeciding(definition, field)}
         // Missing when the field is newer than the draft. It is no list.
         value={(values[field.name] as FieldValue) ?? emptyValue(field)}
         path={pathOf(field.name)}
-        error={errors[pathOf(field.name)]}
+        error={errorAt(errors, pathOf(field.name), field)}
         hint={hints[field.name]}
         onChange={(value) => onChange(field.name, value)}
       />
     ))
     const [{ name, kind }] = row
-    return row.length === 1 ? (
+    // A number is short, so that it has half a row also when it is alone.
+    return row.length === 1 && kind !== "number" ? (
       elements
     ) : (
       <div key={name} className="sfs-field-pair" data-first={kind}>
@@ -84,11 +91,24 @@ export const DefinitionFields = ({
     )
   })
 
+/** Of a field with several products also that of the first of them that has one. */
+const errorAt = (
+  errors: Record<string, ContentError>,
+  path: string,
+  { kind }: FieldDescription
+): ContentError | undefined => {
+  const ofProduct =
+    kind === "products" &&
+    Object.keys(errors).find((error) => error.startsWith(`${path}.`))
+  return errors[path] ?? (ofProduct ? errors[ofProduct] : undefined)
+}
+
 const DefinitionField = ({
   group,
   type,
   field,
   rows,
+  isDeciding,
   value,
   path,
   error,
@@ -99,6 +119,8 @@ const DefinitionField = ({
   type: string
   field: FieldDescription
   rows: number
+  /** Whether other fields depend on it. */
+  isDeciding: boolean
   value: FieldValue
   path: string
   error: ContentError | undefined
@@ -106,7 +128,12 @@ const DefinitionField = ({
   onChange: (value: FieldValue) => void
 }) => {
   const { kind, required, options } = field
-  const { fieldLabelOf, optionLabelOf } = useDefinitionTexts(group)
+  const {
+    fieldLabelOf,
+    fieldDescriptionOf,
+    optionLabelOf,
+    optionDescriptionOf,
+  } = useDefinitionTexts(group)
   const label = fieldLabelOf(type, field)
   const isFilledImage = kind === "image" && value !== ""
   return (
@@ -116,7 +143,11 @@ const DefinitionField = ({
       path={path}
       error={error}
       // An image has it beside its picture.
-      hint={isFilledImage ? undefined : hint}
+      hint={
+        isFilledImage
+          ? undefined
+          : (hint ?? (fieldDescriptionOf(type, field) || undefined))
+      }
       isOptional={!required && kind !== "boolean"}
       isInline={kind === "boolean"}
     >
@@ -126,9 +157,12 @@ const DefinitionField = ({
           kind={kind}
           label={label}
           rows={rows}
+          path={path}
+          hasCards={isDeciding}
           options={options?.map((option) => ({
             value: option.value,
             label: optionLabelOf(type, field, option),
+            description: optionDescriptionOf(type, field, option),
           }))}
           hint={hint}
           value={value}
@@ -139,6 +173,10 @@ const DefinitionField = ({
   )
 }
 
+/** What is no whole number stays as it was typed, for the server to refuse. */
+const typedNumber = (text: string): FieldValue =>
+  /^\s*\d{1,15}\s*$/.test(text) ? Number(text) : text
+
 /** How high a longer text is when it is empty. */
 export const rowsIn = (group: DefinitionGroup) =>
   group === "block_types" ? 2 : 3
@@ -148,7 +186,9 @@ export const FieldControl = ({
   kind,
   label,
   rows,
+  path = "",
   options = [],
+  hasCards = false,
   hint,
   value,
   onChange,
@@ -158,8 +198,12 @@ export const FieldControl = ({
   label: string
   /** For a `textarea`. */
   rows: number
+  /** For `products`, as `DraftStore` has it. */
+  path?: string
   /** For a `select`. */
   options?: readonly SelectOption[]
+  /** Whether a `select` shows its options as cards, with what each one does. */
+  hasCards?: boolean
   /** For an `image`, what it is for. */
   hint?: string
   value: FieldValue | undefined
@@ -222,8 +266,55 @@ export const FieldControl = ({
           onCheckedChange={onChange}
         />
       )
-    case "select":
+    case "number":
       return (
+        <Input
+          {...control}
+          className="sfs-input"
+          autoComplete="off"
+          inputMode="numeric"
+          value={text}
+          onChange={(event) => onChange(typedNumber(event.target.value))}
+        />
+      )
+    case "products":
+      return (
+        <ProductsField
+          {...control}
+          label={label}
+          path={path}
+          value={idsIn(value)}
+          onChange={onChange}
+        />
+      )
+    case "collection":
+      return (
+        <CollectionField
+          {...control}
+          label={label}
+          value={text}
+          onChange={onChange}
+        />
+      )
+    case "select":
+      return hasCards ? (
+        <RadioGroup
+          {...control}
+          aria-label={label}
+          value={text}
+          onValueChange={onChange}
+        >
+          {options.map((option) => (
+            <RadioGroup.ChoiceBox
+              key={option.value}
+              className="sfs-choice"
+              value={option.value}
+              label={option.label}
+              description={option.description ?? ""}
+            />
+          ))}
+        </RadioGroup>
+      ) : (
         <Select value={text} onValueChange={onChange}>
           <Select.Trigger {...control} className="sfs-input" aria-label={label}>
             <Select.Value />

@@ -59,6 +59,30 @@ describe("fieldRows", () => {
     ])
   })
 
+  it("puts nothing beside a field that others depend on", () => {
+    const own = { required: true, translatable: false }
+    const rows = fieldRows({
+      fields: [
+        { ...own, name: "side", kind: "select", label: "Side" },
+        { ...own, name: "limit", kind: "number", label: "Limit" },
+        { ...own, name: "source", kind: "select", label: "Source" },
+        {
+          ...own,
+          name: "size",
+          kind: "number",
+          label: "Size",
+          only_when: { field: "source", value: "a" },
+        },
+      ],
+      together: [],
+    })
+    expect(rows.map((row) => row.map(({ name }) => name))).toEqual([
+      ["side", "limit"],
+      ["source"],
+      ["size"],
+    ])
+  })
+
   it("puts nothing beside a list", () => {
     const kinds = { a: "select", b: "list", c: "text" } as const
     expect(rowsOf(kinds, [["b", "c"]])).toEqual([["a"], ["b"], ["c"]])

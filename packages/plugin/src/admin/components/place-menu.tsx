@@ -1,11 +1,18 @@
 import {
   ArrowDownMini,
+  ArrowLeftMini,
+  ArrowRightMini,
   ArrowUpMini,
   SquareTwoStack,
   Trash,
 } from "@medusajs/icons"
 import { DropdownMenu, IconButton } from "@medusajs/ui"
-import { useRef, type KeyboardEvent, type ReactNode } from "react"
+import {
+  useRef,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from "react"
 import { useTranslation } from "react-i18next"
 import { MenuAction } from "./menu-action"
 
@@ -44,12 +51,18 @@ export const moveWithKeys =
     onMove(by, target.id)
   }
 
-/** The menu of a block or an item in its list. Both move, and a block does more. */
+/**
+ * The menu of a block, an item or a chosen product in its list. All of them move,
+ * and some do more.
+ */
 export const PlaceMenu = ({
   id,
   name,
   icon,
-  hasAll = false,
+  trigger,
+  canDuplicate = false,
+  canRemove = false,
+  isInLine = false,
   whyNotUp,
   whyNotDown,
   side,
@@ -58,9 +71,14 @@ export const PlaceMenu = ({
 }: {
   id: string
   name: string
-  icon: ReactNode
-  /** Whether it also duplicates and removes. */
-  hasAll?: boolean
+  /** Of the button that opens it. */
+  icon?: ReactNode
+  /** A button of its own look, in place of one with an icon. */
+  trigger?: ReactElement
+  canDuplicate?: boolean
+  canRemove?: boolean
+  /** Whether they stand beside each other, so that none is above another. */
+  isInLine?: boolean
   /** Why it cannot be moved up, if it cannot. */
   whyNotUp: string | undefined
   whyNotDown: string | undefined
@@ -80,20 +98,24 @@ export const PlaceMenu = ({
 
   return (
     <DropdownMenu>
-      <DropdownMenu.Trigger asChild>
-        <IconButton
-          id={id}
-          type="button"
-          size="small"
-          variant="transparent"
-          className="text-ui-fg-muted"
-          aria-label={t("storefrontStudio.editor.blocks.actions.label", {
-            name,
-          })}
-          aria-keyshortcuts={MOVE_KEYS}
-        >
-          {icon}
-        </IconButton>
+      <DropdownMenu.Trigger
+        asChild
+        id={id}
+        aria-label={t("storefrontStudio.editor.blocks.actions.label", {
+          name,
+        })}
+        aria-keyshortcuts={MOVE_KEYS}
+      >
+        {trigger ?? (
+          <IconButton
+            type="button"
+            size="small"
+            variant="transparent"
+            className="text-ui-fg-muted"
+          >
+            {icon}
+          </IconButton>
+        )}
       </DropdownMenu.Trigger>
       <DropdownMenu.Content
         className="sfs-dropdown"
@@ -112,7 +134,7 @@ export const PlaceMenu = ({
           }
         }}
       >
-        {hasAll && (
+        {canDuplicate && (
           <MenuAction
             icon={<SquareTwoStack />}
             label={text("duplicate")}
@@ -120,20 +142,20 @@ export const PlaceMenu = ({
           />
         )}
         <MenuAction
-          icon={<ArrowUpMini />}
-          label={text("moveUp")}
+          icon={isInLine ? <ArrowLeftMini /> : <ArrowUpMini />}
+          label={text(isInLine ? "moveEarlier" : "moveUp")}
           reason={whyNotUp}
           shortcut={{ text: text("moveUpKeys"), keys: "Alt+ArrowUp" }}
           onSelect={choose("up")}
         />
         <MenuAction
-          icon={<ArrowDownMini />}
-          label={text("moveDown")}
+          icon={isInLine ? <ArrowRightMini /> : <ArrowDownMini />}
+          label={text(isInLine ? "moveLater" : "moveDown")}
           reason={whyNotDown}
           shortcut={{ text: text("moveDownKeys"), keys: "Alt+ArrowDown" }}
           onSelect={choose("down")}
         />
-        {hasAll && (
+        {canRemove && (
           <>
             <DropdownMenu.Separator />
             <MenuAction

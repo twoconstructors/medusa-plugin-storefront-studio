@@ -13,6 +13,8 @@ import {
   type LoadedEntry,
 } from "../lib/entries"
 import { useImageNames } from "../lib/images"
+import { useReferenceNames } from "../lib/products"
+import type { ReferenceKind } from "../lib/references"
 import { useErrorText } from "../lib/use-error-text"
 import { useFailureText } from "../lib/use-failure-text"
 import { useFieldName } from "../lib/use-field-name"
@@ -268,9 +270,22 @@ function useNamedChanges(
     )
   )
 
+  const idsOf = (kind: ReferenceKind) =>
+    changes.flatMap((change) =>
+      change.kind === "field" && change.field.kind === kind
+        ? (change.ids ?? [])
+        : []
+    )
+  const products = useReferenceNames("products", idsOf("products"))
+  const collections = useReferenceNames("collection", idsOf("collection"))
+
   /** Of a choice what its form calls it, unless its option is gone. */
   const textOf = (change: Extract<Change, { kind: "field" }>) => {
-    const { definition: owner, field, block } = change
+    const { definition: owner, field, block, ids } = change
+    if (ids) {
+      const names = field.kind === "products" ? products : collections
+      return ids.map(names.textOf).join(", ")
+    }
     const option = field.options?.find(({ value }) => value === change.text)
     const { optionLabelOf } = block ? blockTexts : typeTexts
     return option ? optionLabelOf(owner.type, field, option) : change.text

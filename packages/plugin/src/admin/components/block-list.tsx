@@ -28,6 +28,7 @@ import {
 } from "../lib/draft-parts"
 import type { DraftStore } from "../lib/draft-store"
 import { countBlock, isShownIn } from "../lib/places"
+import { idsIn } from "../lib/references"
 import { useBlockName } from "../lib/use-block-name"
 import { inSentence } from "../lib/use-content-error-text"
 import { useNextFocus } from "../lib/use-next-focus"
@@ -343,13 +344,32 @@ const Block = ({
         : undefined))
   const neededLabel =
     definition && needed ? fieldLabelOf(definition.type, needed) : undefined
+  /** How many products are chosen, where they count. */
+  const productCount = (definition?.fields ?? [])
+    .filter(
+      (field) =>
+        field.kind === "products" &&
+        definition &&
+        isInUse(definition, field, fields)
+    )
+    .flatMap(({ name }) => idsIn(fields[name])).length
   const summaryText =
     neededLabel === undefined
-      ? summary
-      : t("storefrontStudio.editor.blocks.without", {
-          field: inSentence(neededLabel),
-          label: neededLabel,
-        })
+      ? [
+          summary,
+          productCount > 0 &&
+            t("storefrontStudio.editor.products.count", {
+              count: productCount,
+            }),
+        ]
+          .filter(Boolean)
+          .join(", ")
+      : needed?.kind === "products"
+        ? t("storefrontStudio.editor.products.none")
+        : t("storefrontStudio.editor.blocks.without", {
+            field: inSentence(neededLabel),
+            label: neededLabel,
+          })
 
   return (
     <li className="bg-ui-bg-component shadow-elevation-card-rest rounded-lg">
@@ -400,7 +420,8 @@ const Block = ({
             id={menuId(key)}
             name={name}
             icon={<EllipsisHorizontal />}
-            hasAll
+            canDuplicate
+            canRemove
             whyNotUp={
               isFirst
                 ? t("storefrontStudio.editor.blocks.actions.isFirst")

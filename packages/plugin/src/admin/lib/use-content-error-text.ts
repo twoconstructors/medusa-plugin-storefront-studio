@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next"
 import type { ContentError, FieldKind } from "../../definitions"
+import { isReference } from "./references"
 import { useSalesChannels } from "./sales-channels"
 import { useCodeText } from "./use-error-text"
 
@@ -26,8 +27,9 @@ export const inSentence = (label: string) =>
 /**
  * What to tell about a value that the server refused, or that it warned of. A
  * field that is empty is named, and so is the page that has an address already.
- * The sales channels and images have texts of their own, because they are chosen
- * and not typed. `errors` are those that the text is wanted of.
+ * The sales channels, images, products and collections have texts of their own,
+ * because they are chosen and not typed. `errors` are those that the text is wanted
+ * of.
  */
 export const useContentErrorText = (errors: (ContentError | undefined)[]) => {
   const { t, i18n } = useTranslation()
@@ -59,6 +61,17 @@ export const useContentErrorText = (errors: (ContentError | undefined)[]) => {
     const imageKey = `storefrontStudio.errors.images.${code}`
     if (place.kind === "image" && i18n.exists(imageKey)) {
       return t(imageKey)
+    }
+    const referenceKey = `storefrontStudio.errors.${place.kind}.${code}`
+    if (
+      place.kind &&
+      isReference(place.kind) &&
+      i18n.exists(referenceKey)
+    ) {
+      return t(referenceKey, {
+        block: place.block,
+        context: place.block === undefined ? undefined : "inBlock",
+      })
     }
     if (code === "required" && place.label) {
       return addText(place)

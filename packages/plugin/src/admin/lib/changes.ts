@@ -6,8 +6,9 @@ import {
   type EditedItem,
   type EditedValues,
 } from "./blocks"
-import { emptyValue, hasControl, itemDefinition } from "./definitions"
+import { emptyValue, itemDefinition } from "./definitions"
 import {
+  isSame,
   originalPath,
   partOf,
   translationOf,
@@ -16,6 +17,7 @@ import {
 import type { DraftState } from "./draft-store"
 import { placesOf, translatedPlaces } from "./places"
 import { plainTextOf } from "./plain-rich-text"
+import { idsIn, isReference } from "./references"
 
 /** What differs between the screen and what the changes are based on. */
 export type Change =
@@ -37,6 +39,8 @@ export type Change =
       locale?: string
       /** Of an image its id, and of a choice its value: neither is one to show. */
       text: string
+      /** Only of products and of a collection, which are shown by their names. */
+      ids?: string[]
     }
   /**
    * A translation that is the same, but was marked as still correct, or was kept
@@ -238,10 +242,7 @@ function switchChanges(
     : [{ kind: "language", locale, isOn }]
 }
 
-/**
- * A missing value is an empty one. A list has changes of its own, and nobody
- * changes what is not in the form.
- */
+/** A missing value is an empty one. A list has changes of its own. */
 function fieldChanges(
   definition: DefinitionDescription,
   values: EditedValues,
@@ -251,7 +252,7 @@ function fieldChanges(
 ): Change[] {
   return definition.fields.flatMap((field): Change[] => {
     const { name, kind } = field
-    if (kind === "list" || !hasControl(field)) {
+    if (kind === "list") {
       return []
     }
     if (kind === "boolean") {
@@ -260,10 +261,11 @@ function fieldChanges(
         ? []
         : [{ kind: "switch", definition, field, block, item, isOn }]
     }
-    const text = String(values[name] ?? emptyValue(field))
-    if (text === String(before[name] ?? emptyValue(field))) {
+    const value = values[name] ?? emptyValue(field)
+    if (isSame(value, before[name] ?? emptyValue(field))) {
       return []
     }
+    const text = String(value)
     return [
       {
         kind: "field",
@@ -272,6 +274,7 @@ function fieldChanges(
         block,
         item,
         text: kind === "rich_text" ? plainTextOf(text) : text,
+        ...(isReference(kind) && { ids: idsIn(value) }),
       },
     ]
   })

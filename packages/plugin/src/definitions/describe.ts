@@ -11,6 +11,8 @@ export type FieldDescription = {
   name: string
   kind: FieldKind
   label: string
+  /** Only where the definition has one: what the field is for. */
+  description?: string
   required: boolean
   /** `false` for a list: its items have translations of their own. */
   translatable: boolean
@@ -69,11 +71,13 @@ function describeFields(
 
 /** The keys that only some kinds of a field have. */
 const describeValue = ({
+  description,
   options,
   range,
   empty,
   onlyWhen,
 }: FieldDefinition): Partial<FieldDescription> => ({
+  ...(description && { description }),
   ...(options && { options }),
   ...(range && { ...range, default: Number(empty) }),
   ...(onlyWhen && { only_when: onlyWhen }),

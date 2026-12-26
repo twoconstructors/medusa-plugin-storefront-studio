@@ -3,14 +3,16 @@ import type {
   FieldDescription,
   FieldKind,
 } from "../../definitions"
+import { isDeciding } from "./definitions"
 
 /** Those that are as high as a choice, so that they fit beside one. */
-const ONE_LINE: readonly FieldKind[] = ["text", "link", "select"]
+const ONE_LINE: readonly FieldKind[] = ["text", "link", "select", "number"]
 
 /**
  * The fields of a form from top to bottom, one or two in a row. Side by side are
  * two that belong together, such as a button's label and its link, and a choice
- * with the short field after it. A list is always alone.
+ * with the short field after it. A list is always alone, and so is a field that
+ * others depend on.
  */
 export function fieldRows({
   fields,
@@ -26,7 +28,9 @@ export function fieldRows({
   const rows: FieldDescription[][] = []
   for (const field of fields) {
     const last = rows.at(-1)
-    const isAlone = [last?.[0], field].some((one) => one?.kind === "list")
+    const isAlone = [last?.[0], field].some(
+      (one) => one && (one.kind === "list" || isDeciding({ fields }, one))
+    )
     if (last?.length === 1 && !isAlone && isPair(last[0], field)) {
       last.push(field)
     } else {

@@ -21,7 +21,7 @@ import { itemDefinition, useDefinitionTexts } from "../lib/definitions"
 import {
   blockFieldPath,
   itemFieldPath,
-  translationPath,
+  localeOf,
   withTranslatedTexts,
 } from "../lib/draft-parts"
 import type { DraftStore } from "../lib/draft-store"
@@ -308,11 +308,12 @@ const Item = ({
   const { t } = useTranslation()
   const pathOf = (field: string) => itemFieldPath(path, key, field)
   const locale = translating?.language.code
+  /** Also those of a single product in one of its fields. */
   const countOf = (errors: Record<string, ContentError>) =>
-    definition.fields.filter(({ name }) => {
-      const path = pathOf(name)
-      return errors[locale === undefined ? path : translationPath(path, locale)]
-    }).length
+    Object.keys(errors).filter(
+      (error) =>
+        error.startsWith(`${path}.${key}.`) && localeOf(error) === locale
+    ).length
   const problemCount = countOf(problems)
   // An open item has the error at its field.
   const hiddenErrors = isOpen

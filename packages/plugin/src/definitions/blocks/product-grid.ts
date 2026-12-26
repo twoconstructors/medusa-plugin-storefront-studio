@@ -11,12 +11,20 @@ export const productGridBlock = define({
     source: field.select({
       label: "Products",
       options: [
-        { value: "products", label: "Chosen products" },
-        { value: "collection", label: "A collection" },
+        {
+          value: "products",
+          label: "Chosen products",
+          description: "You pick them and set their order",
+        },
+        {
+          value: "collection",
+          label: "A collection",
+          description: "Always shows what’s in it now",
+        },
       ],
     }),
     products: field.products({
-      label: "Chosen products",
+      label: "Chosen",
       required: true,
       onlyWhen: { field: "source", value: "products" },
     }),
@@ -24,6 +32,11 @@ export const productGridBlock = define({
       required: true,
       onlyWhen: { field: "source", value: "collection" },
     }),
-    limit: field.number({ min: 1, max: 100, default: 8 }),
+    limit: field.number({
+      description: "Most products to show",
+      min: 1,
+      max: 100,
+      default: 8,
+    }),
   },
 })

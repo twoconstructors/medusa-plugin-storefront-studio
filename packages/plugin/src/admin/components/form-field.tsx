@@ -19,12 +19,23 @@ export type ControlProps = {
 export const CONTROL =
   "input, textarea, [role=switch], [role=textbox], [role=combobox], [role=radio][aria-checked=true], [data-control]"
 
+/** The kinds of a field whose control is a button that opens something. */
+const WITH_BUTTON: readonly FieldKind[] = [
+  "image",
+  "select",
+  "products",
+  "collection",
+]
+
 /**
  * Moves the focus to a field in the editor, by its `data-path`, or to its first
  * button when it has only those. Tells whether there is one.
  */
 export function focusField(path: string): boolean {
-  const field = document.querySelector(`.sfs-editor [data-path="${path}"]`)
+  const field = document.querySelector(
+    // The path of a product has its id, which can have any characters.
+    `.sfs-editor [data-path="${CSS.escape(path)}"]`
+  )
   const control =
     field?.querySelector<HTMLElement>(CONTROL) ??
     field?.querySelector<HTMLElement>("button")
@@ -92,7 +103,7 @@ export const FormField = ({
   const labelElement = (
     <Label
       // The browser would click on a button, and so open the library or the list.
-      htmlFor={kind === "image" || kind === "select" ? undefined : id}
+      htmlFor={kind && WITH_BUTTON.includes(kind) ? undefined : id}
       size="small"
       weight="plus"
       className={isLabelHidden ? "sr-only" : undefined}

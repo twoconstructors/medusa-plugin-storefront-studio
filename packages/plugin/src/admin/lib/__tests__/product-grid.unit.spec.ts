@@ -1,10 +1,11 @@
 /// <reference types="jest" />
-/** What the editor does with a block whose products it cannot change yet. */
+/** What the editor does with a block that names products or a collection. */
 import {
   blockTypes,
   contentTypes,
   describeDefinition,
   type BlockValues,
+  type ContentError,
   type DraftContent,
 } from "../../../definitions"
 import {
@@ -17,8 +18,13 @@ import {
   type EditedBlock,
 } from "../blocks"
 import { changesOf } from "../changes"
-import { hasControl, isInUse } from "../definitions"
-import { differingValues, type EditedContent } from "../draft-parts"
+import { isDeciding, isInUse } from "../definitions"
+import {
+  blockFieldPath,
+  differingValues,
+  type EditedContent,
+} from "../draft-parts"
+import { errorsByPath, problemsOf } from "../problems"
 import { isSameDraft } from "../same-draft"
 
 const GRID = describeDefinition(blockTypes.get("product_grid")!)
@@ -72,18 +78,38 @@ describe("a product grid", () => {
     expect(summaryOf(GRID, block)).toBe("")
   })
 
-  it("has only its heading and its source in the form", () => {
-    expect(GRID.fields.filter(hasControl).map(({ name }) => name)).toEqual([
-      "heading",
-      "source",
+  it("lists its changes, with the ids of what is shown by its name", () => {
+    const before = { heading: "New", products: ["prod_1", "prod_2"], limit: 8 }
+    const stored = pageWith(grid(before))
+    const [block] = stored.blocks
+    const changes = (fields: BlockValues) =>
+      changesOf(
+        { content: pageWith(grid({ ...before, ...fields }, block)), stored },
+        PAGE,
+        [GRID]
+      )
+    expect(changes({})).toEqual([])
+    expect(
+      changes({
+        source: "collection",
+        products: ["prod_2", "prod_1"],
+        collection: "pcol_1",
+        limit: 4,
+      })
+    ).toMatchObject([
+      { kind: "field", field: { name: "source" }, text: "collection" },
+      { kind: "field", field: { name: "products" }, ids: ["prod_2", "prod_1"] },
+      { kind: "field", field: { name: "collection" }, ids: ["pcol_1"] },
+      { kind: "field", field: { name: "limit" }, text: "4" },
     ])
-    const stored = pageWith(grid({ heading: "New", products: [], limit: 8 }))
-    const [before] = stored.blocks
-    const now = { heading: "Newer", products: ["prod_1"], limit: 4 }
-    const content = pageWith(grid(now, before))
-    expect(changesOf({ content, stored }, PAGE, [GRID])).toMatchObject([
-      { kind: "field", field: { name: "heading" }, text: "Newer" },
-    ])
+    // Emptied.
+    expect(changes({ products: [] })).toMatchObject([{ text: "", ids: [] }])
+    expect(changes({ limit: 4 })[0]).not.toHaveProperty("ids")
+  })
+
+  it("has one field that the others depend on", () => {
+    const deciding = GRID.fields.filter((field) => isDeciding(GRID, field))
+    expect(deciding.map(({ name }) => name)).toEqual(["source"])
   })
 
   it("needs the products or the collection, by its source", () => {
@@ -94,6 +120,69 @@ describe("a product grid", () => {
     expect(inUse("products", { source: "collection" })).toBe(false)
     expect(inUse("collection", { source: "collection" })).toBe(true)
     expect(inUse("limit", { source: "collection" })).toBe(true)
+  })
+})
+
+describe("the problems of a product grid", () => {
+  const refused = grid({
+    source: "products",
+    products: ["prod_1", "prod_10", "prod_2"],
+    collection: "pcol_1",
+  })
+  const FIELDS = "blocks.sfproductgrid_1.fields"
+  /** As the server words them. */
+  const gone = (id: string) => ({
+    path: `${FIELDS}.products`,
+    code: "unknown_product" as const,
+    message: `There is no product with the id "${id}".`,
+  })
+  const problems = (
+    fields: BlockValues,
+    errors: ContentError[] = [gone("prod_1"), gone("prod_10")]
+  ) =>
+    problemsOf(
+      {
+        content: pageWith(grid({ ...refused.fields, ...fields }, refused)),
+        unpublished: { errors, content: pageWith(refused) },
+      },
+      PAGE,
+      [GRID],
+      [],
+      []
+    )
+  const path = blockFieldPath(refused.key, "products")
+
+  it("has one for each product that is gone, with a place of its own", () => {
+    const both = problems({})
+    expect(both.map(({ place }) => [place?.path, place?.product])).toEqual([
+      [`${path}.prod_1`, "prod_1"],
+      [`${path}.prod_10`, "prod_10"],
+    ])
+    expect(Object.keys(errorsByPath(both))).toEqual([
+      `${path}.prod_1`,
+      `${path}.prod_10`,
+    ])
+    // The same one twice is one.
+    expect(problems({}, [gone("prod_1"), gone("prod_1")])).toHaveLength(1)
+  })
+
+  it("loses one only when that product is taken out", () => {
+    const left = (products: string[]) =>
+      problems({ products }).map(({ place }) => place?.product)
+    expect(left(["prod_10", "prod_1"])).toEqual(["prod_1", "prod_10"])
+    expect(left(["prod_1", "prod_2"])).toEqual(["prod_1"])
+    expect(left(["prod_2", "prod_3"])).toEqual([])
+  })
+
+  it("loses those of the source that is not shown now", () => {
+    expect(problems({ source: "collection" })).toEqual([])
+    const required = {
+      path: `${FIELDS}.products`,
+      code: "required" as const,
+      message: "",
+    }
+    expect(problems({}, [required])).toHaveLength(1)
+    expect(problems({ source: "collection" }, [required])).toEqual([])
   })
 })
 

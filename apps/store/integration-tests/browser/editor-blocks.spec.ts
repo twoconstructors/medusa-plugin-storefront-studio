@@ -209,7 +209,7 @@ test("the store's own blocks are offered below the others", async ({
   await expect(order(page)).toHaveText([/^Testimonial\s*No quote$/])
 })
 
-test("a save keeps the products of a grid, which are not in the form yet", async ({
+test("a save keeps what a grid names, also what does not exist or count", async ({
   page,
   post,
   get,

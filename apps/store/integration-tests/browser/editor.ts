@@ -57,8 +57,10 @@ export async function expectLive(page: Page, title: string) {
 }
 
 /** How high the area is that a finger can hit, which is more than is drawn. */
-export const tapHeight = (target: Locator) =>
-  target.evaluate((element) => {
+export const tapHeight = async (target: Locator) => {
+  // Also waits until it stands still: a menu is smaller while it opens.
+  await target.scrollIntoViewIfNeeded()
+  return await target.evaluate((element) => {
     const { x, y, width, height } = element.getBoundingClientRect()
     const isHit = (at: number) =>
       element.contains(document.elementFromPoint(x + width / 2, at))
@@ -72,6 +74,7 @@ export const tapHeight = (target: Locator) =>
     }
     return bottom - top + 1
   })
+}
 
 /** What is stored for a rich text of one paragraph. */
 export const richText = (text: string) =>
