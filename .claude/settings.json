@@ -16,5 +16,10 @@
   "enabledPlugins": {
     "slipway@slipway": true,
     "medusa-dev@medusa": true
+  },
+  "permissions": {
+    "deny": [
+      "Edit(/docs/rules/**)"
+    ]
   }
 }
