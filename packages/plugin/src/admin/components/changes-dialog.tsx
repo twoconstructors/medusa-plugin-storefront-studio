@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
 import { changesOf, type Change } from "../lib/changes"
+import { useDefinitionTexts } from "../lib/definitions"
 import type { DraftState } from "../lib/draft-store"
 import {
   loadEntry,
@@ -246,6 +247,8 @@ function useNamedChanges(
   languageName: (code: string) => string
 ): NamedChange[] {
   const { t } = useTranslation()
+  const typeTexts = useDefinitionTexts("content_types")
+  const blockTexts = useDefinitionTexts("block_types")
   const { content, stored } = state
   const kept = new Set(content.blocks.map(({ key }) => key))
   const nameOf = useFieldName(blockTypes, [
@@ -264,6 +267,14 @@ function useNamedChanges(
         : []
     )
   )
+
+  /** Of a choice what its form calls it, unless its option is gone. */
+  const textOf = (change: Extract<Change, { kind: "field" }>) => {
+    const { definition: owner, field, block } = change
+    const option = field.options?.find(({ value }) => value === change.text)
+    const { optionLabelOf } = block ? blockTexts : typeTexts
+    return option ? optionLabelOf(owner.type, field, option) : change.text
+  }
 
   return changes.map(
     (change: Change): NamedChange => {
@@ -289,7 +300,10 @@ function useNamedChanges(
                   text: change.text && images.textOf(change.text),
                   note: text("removed"),
                 }
-              : { text: change.text, note: text("emptied") }),
+              : {
+                  text: textOf(change),
+                  note: text("emptied"),
+                }),
           }
         case "confirmed":
         case "kept":

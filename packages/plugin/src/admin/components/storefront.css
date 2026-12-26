@@ -867,6 +867,10 @@ textarea.sfs-input {
   gap: 12px;
 }
 
+.sfs-field-pair[data-first="select"] {
+  grid-template-columns: 1fr 1fr;
+}
+
 .sfs-blocks-title {
   margin-bottom: -4px;
 }
@@ -1648,6 +1652,7 @@ button.sfs-drop:focus-visible {
   }
 
   .sfs-language-menu [role="option"],
+  .sfs-options [role="option"],
   .sfs-language-switch {
     min-height: 44px;
   }
@@ -1719,7 +1724,8 @@ button.sfs-drop:focus-visible {
     line-height: 22px;
   }
 
-  .sfs-field-pair {
+  .sfs-field-pair,
+  .sfs-field-pair[data-first] {
     grid-template-columns: 1fr;
     gap: 14px;
   }

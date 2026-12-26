@@ -19,20 +19,22 @@ export const BlockThumbnail = ({ type }: { type: string }) => (
     ) : (
       <>
         <rect x={30} y={20} width={100} height={48} rx={2} opacity={0.25} />
-        <Bar bar={[52, 34, 56, 5, true]} />
+        <Bar bar={[52, 34, 56, 5, "dark"]} />
         <Bar bar={[60, 46, 40, 4]} />
       </>
     )}
   </svg>
 )
 
-const Bar = ({ bar: [x, y, width, height, isDark] }: { bar: BarOf }) => (
+const OPACITY = { dark: 1, pale: 0.4 }
+
+const Bar = ({ bar: [x, y, width, height, shade] }: { bar: BarOf }) => (
   <rect
     x={x}
     y={y}
     width={width}
     height={height}
     rx={2}
-    opacity={isDark ? 1 : 0.6}
+    opacity={shade ? OPACITY[shade] : 0.6}
   />
 )

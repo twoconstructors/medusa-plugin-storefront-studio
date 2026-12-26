@@ -15,11 +15,13 @@ import {
 } from "medusa-plugin-storefront-studio/definitions/index"
 import { toStoreFields } from "medusa-plugin-storefront-studio/definitions/content"
 import type {
+  CallToActionFields,
   Entry,
   EntryList,
   EntrySummary,
   HeroFields,
   Image,
+  ImageWithTextFields,
   PageFields,
   PreviewEntry,
   RichTextDocument,
@@ -69,7 +71,21 @@ const hero: HeroFields = {
   button_label: "c",
   button_link: { url: "/d" },
 }
+const imageWithText: ImageWithTextFields = {
+  image,
+  heading: "a",
+  text: "b",
+  image_side: "right",
+  button_label: "c",
+  button_link: { url: "/d" },
+}
 const richText: RichTextFields = { content: document }
+const callToAction: CallToActionFields = {
+  heading: "a",
+  text: "b",
+  button_label: "c",
+  button_link: { url: "/d" },
+}
 
 const emptyPage: PageFields = {
   seo_title: "",
@@ -84,7 +100,21 @@ const emptyHero: HeroFields = {
   button_label: "",
   button_link: null,
 }
+const emptyImageWithText: ImageWithTextFields = {
+  image: null,
+  heading: "",
+  text: "",
+  image_side: "left",
+  button_label: "",
+  button_link: null,
+}
 const emptyRichText: RichTextFields = { content: null }
+const emptyCallToAction: CallToActionFields = {
+  heading: "",
+  text: "",
+  button_label: "",
+  button_link: null,
+}
 
 const fieldsOf = (definition: Definition | undefined, row: object) =>
   toStoreFields(definition!, { ...row }, images)
@@ -102,14 +132,28 @@ describe("the types of the answers", () => {
   })
 
   it("have the fields of every block", () => {
-    expect([...blockTypes.keys()].sort()).toEqual(["hero", "rich_text"])
+    expect([...blockTypes.keys()]).toEqual([
+      "hero",
+      "image_with_text",
+      "rich_text",
+      "call_to_action",
+    ])
+    const inRow = { image: "image_1", button_link: "/d" }
     const heroType = blockTypes.get("hero")
-    expect(
-      fieldsOf(heroType, { ...hero, image: "image_1", button_link: "/d" })
-    ).toEqual(hero)
+    expect(fieldsOf(heroType, { ...hero, ...inRow })).toEqual(hero)
     expect(fieldsOf(heroType, {})).toEqual(emptyHero)
+    const imageWithTextType = blockTypes.get("image_with_text")
+    expect(
+      fieldsOf(imageWithTextType, { ...imageWithText, ...inRow })
+    ).toEqual(imageWithText)
+    expect(fieldsOf(imageWithTextType, {})).toEqual(emptyImageWithText)
     const richTextType = blockTypes.get("rich_text")
     expect(fieldsOf(richTextType, { content: stored })).toEqual(richText)
     expect(fieldsOf(richTextType, {})).toEqual(emptyRichText)
+    const callToActionType = blockTypes.get("call_to_action")
+    expect(
+      fieldsOf(callToActionType, { ...callToAction, button_link: "/d" })
+    ).toEqual(callToAction)
+    expect(fieldsOf(callToActionType, {})).toEqual(emptyCallToAction)
   })
 })

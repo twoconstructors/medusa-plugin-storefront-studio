@@ -23,14 +23,24 @@ A block or a content type is a Medusa model plus a description of its form. The 
 | | `image` | image | |
 | | `button_label`, `button_link` | text, link | both or neither |
 | `rich_text` | `content` | rich text | yes |
+| `image_with_text` | `image`, `heading`, `text` | image, text, textarea | yes |
+| | `image_side` | select: `left`, `right` | yes, `left` in a new block |
+| | `button_label`, `button_link` | text, link | both or neither |
+| `call_to_action` | `heading` | text | yes |
+| | `text` | textarea | |
+| | `button_label`, `button_link` | text, link | yes |
+
+The last two are from D9. Amended 2026-12-26 (D9.1).
+
+**A choice is a field of kind `select`.** The definition names its options, each with a value and a label, and the column holds the value as text, without a check in the database. The first option is the value of a new block and of a field that is left out, so a choice is never empty. A save refuses a value that is not an option, with the code `invalid_option`. The column is not translatable. Amended 2026-12-26 (D9.1).
 
 **Links are stored as readable text:** an `https://` or `http://` address, a path that starts with one `/`, `mailto:` or `tel:`. Anything else is refused. The Store API returns an object, `{ "url": "…" }`, or `null`. A link to a chosen entry or product can later get a scheme of its own in the same column and more keys in the same object.
 
 **Rich text is Tiptap's JSON document,** in a text column. The server accepts only the parts it knows: paragraphs, headings of level 2 and 3, bulleted and numbered lists, line breaks, bold, italic and links. Attributes it does not know are removed, unknown nodes and marks are refused, and link addresses follow the rule above. A document without visible text counts as empty. The server checks the JSON itself, without Tiptap. The Store API returns the JSON document as an object, or `null` when it is empty. Amended 2026-12-22 (D1.1).
 
-**A live value that does not pass its field's check** is returned by the Store API in its empty form: `null` for a link or rich text, `""` for a text. This can happen because Medusa's translation screen writes to live content without the plugin's checks. From D3, a translation that does not pass gives the original text instead, and the empty form only when the original does not pass either. Amended 2026-12-22 (D1.1). The id of an image that does not exist is such a value too, with `null` as its empty form. Amended 2026-12-25 (D8.4).
+**A live value that does not pass its field's check** is returned by the Store API in its empty form: `null` for a link or rich text, `""` for a text. This can happen because Medusa's translation screen writes to live content without the plugin's checks. From D3, a translation that does not pass gives the original text instead, and the empty form only when the original does not pass either. Amended 2026-12-22 (D1.1). The id of an image that does not exist is such a value too, with `null` as its empty form. Amended 2026-12-25 (D8.4). The empty form of a choice is its first option. Amended 2026-12-26 (D9.1).
 
-**Images are stored as the id of an image** in the media library ([0011](0011-media-library.md)). The field is optional. A save accepts any text as the id and warns when no such image exists, and a publish refuses it, with the exceptions in 0011. Amended 2026-12-25 (D8.3). The Store API returns the image itself, `{ url, alt, width, height }`, or `null`, so a storefront never sees a bare id. Amended 2026-12-25 (D8.4).
+**Images are stored as the id of an image** in the media library ([0011](0011-media-library.md)). The definition says whether one is required, as for any other field. Amended 2026-12-26 (D9.1). A save accepts any text as the id and warns when no such image exists, and a publish refuses it, with the exceptions in 0011. Amended 2026-12-25 (D8.3). The Store API returns the image itself, `{ url, alt, width, height }`, or `null`, so a storefront never sees a bare id. Amended 2026-12-25 (D8.4).
 
 **Zod** comes from `@medusajs/framework/zod`.
 

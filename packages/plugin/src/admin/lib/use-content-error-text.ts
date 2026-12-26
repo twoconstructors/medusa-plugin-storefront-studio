@@ -43,7 +43,7 @@ export const useContentErrorText = (errors: (ContentError | undefined)[]) => {
       label,
       // Other languages can leave out what only English needs.
       context:
-        kind === "rich_text"
+        kind === "rich_text" || /^text$/i.test(label)
           ? "text"
           : /^[aeiou]/i.test(label)
             ? "vowel"

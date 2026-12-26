@@ -365,6 +365,10 @@ function checkFields(
       const missing = group.filter((name) => result[name] === "")
       if (missing.length < group.length) {
         for (const name of missing) {
+          if (definition.fields[name].required) {
+            // Reported above.
+            continue
+          }
           const others = group.filter((other) => other !== name)
           errors.push({
             path: `${path}.${name}`,

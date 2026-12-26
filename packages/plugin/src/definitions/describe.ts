@@ -1,5 +1,5 @@
 import { labelOf, type Definition } from "./define"
-import type { FieldKind } from "./fields"
+import type { FieldKind, SelectOption } from "./fields"
 import { isTranslatable } from "./translatable"
 
 export type FieldDescription = {
@@ -8,6 +8,8 @@ export type FieldDescription = {
   label: string
   required: boolean
   translatable: boolean
+  /** Only of a `select`. A new block has the first one. */
+  options?: readonly SelectOption[]
 }
 
 /** What a form is built from. It has no models and no functions. */
@@ -30,12 +32,13 @@ export function describeDefinition(
     label: definition.label,
     description: definition.description ?? null,
     fields: Object.entries(definition.fields).map(
-      ([name, { kind, required }]) => ({
+      ([name, { kind, required, options }]) => ({
         name,
         kind,
         label: labelOf(definition, name),
         required,
         translatable: isTranslatable(definition.model, name),
+        ...(options && { options }),
       })
     ),
     together: definition.together ?? [],

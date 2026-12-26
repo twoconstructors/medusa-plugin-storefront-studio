@@ -9,6 +9,10 @@ export type FieldKind =
   | "boolean"
   | "image"
   | "link"
+  | "select"
+
+/** One of the values that a `select` can have, and what an editor calls it. */
+export type SelectOption = { value: string; label: string }
 
 /** A value as a draft and a column hold it. An empty text is `""`. */
 export type FieldValue = string | boolean
@@ -36,7 +40,12 @@ export type StoreFieldValue =
   | null
 
 export type FieldProblem = {
-  code: "invalid_type" | "invalid_text" | "invalid_link" | "invalid_rich_text"
+  code:
+    | "invalid_type"
+    | "invalid_text"
+    | "invalid_link"
+    | "invalid_rich_text"
+    | "invalid_option"
   message: string
 }
 
@@ -45,7 +54,10 @@ export type FieldDefinition = {
   label?: string
   /** Must have a value to publish. A draft may leave it empty. */
   required: boolean
+  /** The value of a field that nobody has filled in, also in a new block. */
   empty: FieldValue
+  /** Only of a `select`. */
+  options?: readonly SelectOption[]
   /** Checks a value that is not `null` and returns it as it is stored. */
   parse(value: unknown): { value: FieldValue } | { problem: FieldProblem }
   /** `undefined` for an image that is not one of `images`. */
@@ -150,9 +162,38 @@ export const field = {
           },
     toStore: (value) => value,
   }),
+
+  /** One of its options, and the first of them until another one is chosen. */
+  select: ({
+    label,
+    options,
+  }: {
+    label?: string
+    options: readonly [SelectOption, ...SelectOption[]]
+  }): FieldDefinition => ({
+    kind: "select",
+    label,
+    required: true,
+    empty: options[0].value,
+    options,
+    parse: (value) =>
+      typeof value === "string" &&
+      options.some((option) => option.value === value)
+        ? { value }
+        : {
+            problem: {
+              code: "invalid_option",
+              message: `This must be one of: ${options
+                .map((option) => option.value)
+                .join(", ")}.`,
+            },
+          },
+    toStore: (value) => value,
+  }),
 }
 
-const HELPERS: Record<FieldKind, () => FieldDefinition> = {
+/** Without a `select`, whose options only its definition has. */
+const HELPERS: Partial<Record<FieldKind, () => FieldDefinition>> = {
   text: field.text,
   textarea: field.textarea,
   rich_text: field.richText,
@@ -166,6 +207,6 @@ const HELPERS: Record<FieldKind, () => FieldDefinition> = {
  * `undefined` when it does not pass the field's check.
  */
 export function storedText(kind: FieldKind, text: string): string | undefined {
-  const parsed = HELPERS[kind]().parse(text)
-  return "value" in parsed ? String(parsed.value) : undefined
+  const parsed = HELPERS[kind]?.().parse(text)
+  return parsed && "value" in parsed ? String(parsed.value) : undefined
 }

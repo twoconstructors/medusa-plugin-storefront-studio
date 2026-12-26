@@ -37,6 +37,7 @@ medusaIntegrationTestRunner({
         const tables = (await columns()).map((name) => name.split(".")[0])
 
         expect([...new Set(tables)].sort()).toEqual([
+          "storefront_studio_call_to_action",
           "storefront_studio_entry",
           "storefront_studio_entry_channel",
           "storefront_studio_entry_locale",
@@ -45,6 +46,7 @@ medusaIntegrationTestRunner({
           "storefront_studio_hero",
           "storefront_studio_image",
           "storefront_studio_image_usage",
+          "storefront_studio_image_with_text",
           "storefront_studio_page",
           "storefront_studio_placement",
           "storefront_studio_rich_text",
@@ -230,6 +232,7 @@ medusaIntegrationTestRunner({
         )
 
         expect(own.map(({ model }) => model).sort()).toEqual([
+          "StorefrontStudioCallToAction",
           "StorefrontStudioEntry",
           "StorefrontStudioEntryChannel",
           "StorefrontStudioEntryLocale",
@@ -238,6 +241,7 @@ medusaIntegrationTestRunner({
           "StorefrontStudioHero",
           "StorefrontStudioImage",
           "StorefrontStudioImageUsage",
+          "StorefrontStudioImageWithText",
           "StorefrontStudioPage",
           "StorefrontStudioPlacement",
           "StorefrontStudioRichText",
@@ -249,7 +253,7 @@ medusaIntegrationTestRunner({
         }
       })
 
-      it("have a column for each field, translatable unless it is a boolean", async () => {
+      it("have a column for each field, translatable unless it is a switch or a choice", async () => {
         const names = await columns()
         const translatable = new Map(
           DmlEntity.getTranslatableEntities().map(({ entity, fields }) => [
@@ -270,7 +274,7 @@ medusaIntegrationTestRunner({
           )
           expect(translatable.get(definition.model)).toEqual(
             fields
-              .filter(([, { kind }]) => kind !== "boolean")
+              .filter(([, { kind }]) => !["boolean", "select"].includes(kind))
               .map(([name]) => name)
               .sort()
           )

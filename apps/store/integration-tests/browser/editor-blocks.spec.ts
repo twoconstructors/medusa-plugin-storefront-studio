@@ -126,7 +126,9 @@ test("the drawer finds a block by its name or description, and adds it at the en
   await expect(search).toBeFocused()
   await expect(offered).toHaveText([
     /^Hero.*Large heading, text, image and a button$/,
+    /^Image with text.*An image on the left or right of a text$/,
     /^Rich text.*Headings, paragraphs, lists and links$/,
+    /^Call to action.*A short heading and one button$/,
   ])
   await search.fill("LISTS")
   await expect(offered).toHaveText([/^Rich text/])
@@ -192,7 +194,9 @@ test("the store's own blocks are offered below the others", async ({
   await expect(own.getByRole("listitem")).toHaveText([/^Testimonial/])
   await expect(drawer(page).getByRole("listitem")).toHaveText([
     /^Hero/,
+    /^Image with text/,
     /^Rich text/,
+    /^Call to action/,
     /^Testimonial/,
   ])
   await own.getByRole("button", { name: "Testimonial" }).click()

@@ -36,6 +36,46 @@ h3 {
   margin-top: 2rem;
 }
 
+.image-with-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2rem;
+  padding: 2rem 0;
+}
+
+/* Beside each other when both have room, and else the image above the text. */
+.image-with-text > * {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.image-with-text[data-image-side="right"] > img {
+  order: 1;
+}
+
+.image-with-text img {
+  max-width: 100%;
+  height: auto;
+}
+
+.image-with-text h2,
+.call-to-action h2 {
+  margin: 0;
+}
+
+.image-with-text p,
+.call-to-action p {
+  white-space: pre-line;
+}
+
+.call-to-action {
+  margin: 2rem 0;
+  padding: 2rem 1.5rem;
+  background: #f3f1ee;
+  text-align: center;
+}
+
 .button {
   display: inline-block;
   padding: 0.6rem 1.25rem;

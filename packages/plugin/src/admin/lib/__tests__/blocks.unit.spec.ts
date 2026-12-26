@@ -37,7 +37,7 @@ describe("a new block", () => {
       translations: {},
     })
     expect(newBlock(hero).key).not.toBe(key)
-    expect(hasContent(newBlock(hero))).toBe(false)
+    expect(hasContent(newBlock(hero), hero)).toBe(false)
   })
 })
 
@@ -83,20 +83,34 @@ describe("moving", () => {
 })
 
 describe("whether a block has content", () => {
-  const block = (change: object) => ({ ...newBlock(hero), ...change })
+  const has = (change: object, type?: DefinitionDescription) =>
+    hasContent({ ...newBlock(hero), ...change }, type)
 
   it("counts what the editor does not show, but not spaces", () => {
-    expect(hasContent(block({ fields: { heading: "  " } }))).toBe(false)
-    expect(hasContent(block({ fields: { image: "image_1" } }))).toBe(true)
-    expect(hasContent(block({ fields: { is_wide: true } }))).toBe(true)
-    expect(hasContent(block({ translations: { "de-DE": {} } }))).toBe(false)
+    expect(has({ fields: { heading: "  " } }, hero)).toBe(false)
+    expect(has({ fields: { image: "image_1" } }, hero)).toBe(true)
+    expect(has({ fields: { is_wide: true } }, hero)).toBe(true)
+    expect(has({ translations: { "de-DE": {} } }, hero)).toBe(false)
     expect(
-      hasContent(
-        block({
-          translations: { "de-DE": { text: { value: "x", original: "" } } },
-        })
+      has(
+        { translations: { "de-DE": { text: { value: "x", original: "" } } } },
+        hero
       )
     ).toBe(true)
+    expect(has({ fields: { gone: "x" } }, hero)).toBe(true)
+    expect(has({ fields: { gone: "x" } })).toBe(true)
+  })
+
+  it("counts a choice only when it is another one than in a new block", () => {
+    const side = definition("side", { heading: "text", side: "select" })
+    side.fields[1].options = [
+      { value: "left", label: "Left" },
+      { value: "right", label: "Right" },
+    ]
+    const block = newBlock(side)
+    expect(block.fields).toEqual({ heading: "", side: "left" })
+    expect(hasContent(block, side)).toBe(false)
+    expect(has({ fields: { side: "right" } }, side)).toBe(true)
   })
 })
 

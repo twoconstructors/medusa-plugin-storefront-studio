@@ -102,5 +102,24 @@ export type HeroFields = {
   button_link: Link | null
 }
 
+/** The `fields` of a block of type `image_with_text`. */
+export type ImageWithTextFields = {
+  image: Image | null
+  heading: string
+  text: string
+  /** The side of the text that the image is on. */
+  image_side: "left" | "right"
+  button_label: string
+  button_link: Link | null
+}
+
 /** The `fields` of a block of type `rich_text`. */
 export type RichTextFields = { content: RichTextDocument | null }
+
+/** The `fields` of a block of type `call_to_action`. */
+export type CallToActionFields = {
+  heading: string
+  text: string
+  button_label: string
+  button_link: Link | null
+}

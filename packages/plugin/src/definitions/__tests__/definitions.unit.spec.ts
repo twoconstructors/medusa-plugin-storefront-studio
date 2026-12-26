@@ -91,6 +91,12 @@ describe("describeDefinition", () => {
         text: field.textarea({ required: true }),
         heading: field.text({ label: "Name" }),
         is_large: field.boolean(),
+        align: field.select({
+          options: [
+            { value: "start", label: "At the start" },
+            { value: "end", label: "At the end" },
+          ],
+        }),
       },
     })
 
@@ -119,6 +125,17 @@ describe("describeDefinition", () => {
           label: "Is large",
           required: false,
           translatable: false,
+        },
+        {
+          name: "align",
+          kind: "select",
+          label: "Align",
+          required: true,
+          translatable: false,
+          options: [
+            { value: "start", label: "At the start" },
+            { value: "end", label: "At the end" },
+          ],
         },
       ],
       together: [],
@@ -226,6 +243,32 @@ describe("checkDraft", () => {
       "blocks.b.fields invalid_type",
     ])
   })
+
+  it.each([
+    ["right", "right"],
+    [undefined, "left"],
+    [null, "left"],
+  ])("takes %j as the side of an image", (image_side, expected) => {
+    const blocks = [{ type: "image_with_text", fields: { image_side } }]
+    expect(checkDraft(page, { blocks })).toMatchObject({
+      content: { blocks: [{ fields: { image_side: expected } }] },
+      errors: [],
+    })
+  })
+
+  it.each(["", "top", "Left", " left", "toString", true, ["left"]])(
+    "refuses %j as the side of an image, and names the options",
+    (image_side) => {
+      const blocks = [{ type: "image_with_text", fields: { image_side } }]
+      expect(checkDraft(page, { blocks }).errors).toEqual([
+        {
+          path: "blocks.0.fields.image_side",
+          code: "invalid_option",
+          message: "This must be one of: left, right.",
+        },
+      ])
+    }
+  )
 
   it("refuses keys it does not know beside the title", () => {
     expect(problems(checkDraft, { revision: 3, block: [], seo_title: "x" }))
@@ -353,6 +396,23 @@ describe("checkForPublish", () => {
     ).toEqual(expected.map((problem) => `blocks.0.fields.${problem}`))
   })
 
+  it("reports each missing part of a button that is required once", () => {
+    const missing = (fields: object) =>
+      problems(checkForPublish, {
+        blocks: [{ type: "call_to_action", fields: { heading: "Hi", ...fields } }],
+      })
+    expect(missing({ button_label: "Contact" })).toEqual([
+      "blocks.0.fields.button_link required",
+    ])
+    expect(missing({ button_link: "/contact" })).toEqual([
+      "blocks.0.fields.button_label required",
+    ])
+    expect(missing({})).toEqual([
+      "blocks.0.fields.button_label required",
+      "blocks.0.fields.button_link required",
+    ])
+  })
+
   it("names the field in its message", () => {
     expect(
       checkForPublish(page, { ...complete, blocks: [{ type: "hero" }] }).errors
@@ -436,6 +496,20 @@ describe("toStoreFields", () => {
     )
     for (const content of ["{broken", badMark]) {
       expect(storeFields(richText, { content })).toEqual({ content: null })
+    }
+  })
+
+  it("returns the first option for one that is not there any more", () => {
+    const imageWithText = blockTypes.get("image_with_text") as Definition
+    for (const [image_side, expected] of [
+      ["right", "right"],
+      ["middle", "left"],
+      [undefined, "left"],
+    ]) {
+      expect(
+        // It is the same in every language.
+        storeFields(imageWithText, { image_side }, { image_side: "right" })
+      ).toMatchObject({ image_side: expected })
     }
   })
 
@@ -535,6 +609,8 @@ describe("storedText", () => {
     expect(storedText("link", "shop")).toBeUndefined()
     expect(storedText("rich_text", "Hi")).toBeUndefined()
     expect(storedText("text", "\0")).toBeUndefined()
+    // Its options are not known here, and it is never translated.
+    expect(storedText("select", "left")).toBeUndefined()
   })
 })
 

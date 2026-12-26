@@ -1,10 +1,18 @@
 import type { ComponentType } from "react"
-import type { Block, HeroFields, RichTextFields } from "./types.js"
+import type {
+  Block,
+  CallToActionFields,
+  HeroFields,
+  ImageWithTextFields,
+  RichTextFields,
+} from "./types.js"
 
 /** A component of the storefront for each type of block. */
 export type BlockComponents = {
   hero?: ComponentType<Block<HeroFields>>
+  image_with_text?: ComponentType<Block<ImageWithTextFields>>
   rich_text?: ComponentType<Block<RichTextFields>>
+  call_to_action?: ComponentType<Block<CallToActionFields>>
   // Only the storefront knows the fields of a block that its store has added.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   [type: string]: ComponentType<Block<any>> | undefined

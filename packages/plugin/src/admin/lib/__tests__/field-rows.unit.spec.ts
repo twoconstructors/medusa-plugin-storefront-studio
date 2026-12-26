@@ -1,0 +1,60 @@
+/// <reference types="jest" />
+import {
+  blockTypes,
+  describeDefinition,
+  type FieldKind,
+} from "../../../definitions"
+import { fieldRows } from "../field-rows"
+
+const rowsOf = (kinds: Record<string, FieldKind>, together: string[][] = []) =>
+  fieldRows({
+    fields: Object.entries(kinds).map(([name, kind]) => ({
+      name,
+      kind,
+      label: name,
+      required: false,
+      translatable: true,
+    })),
+    together,
+  }).map((row) => row.map(({ name }) => name))
+
+describe("fieldRows", () => {
+  it("lays the plugin's own blocks out as they are drawn", () => {
+    const rows = Object.fromEntries(
+      [...blockTypes].map(([type, definition]) => [
+        type,
+        fieldRows(describeDefinition(definition)).map((row) =>
+          row.map(({ name }) => name)
+        ),
+      ])
+    )
+    expect(rows).toEqual({
+      hero: [["heading"], ["text"], ["image"], ["button_label", "button_link"]],
+      image_with_text: [
+        ["image"],
+        ["heading"],
+        ["text"],
+        ["image_side", "button_label"],
+        ["button_link"],
+      ],
+      rich_text: [["content"]],
+      call_to_action: [["heading"], ["text"], ["button_label", "button_link"]],
+    })
+  })
+
+  it("puts nothing high beside a choice, and never three in a row", () => {
+    expect(rowsOf({ a: "select", b: "image" })).toEqual([["a"], ["b"]])
+    expect(rowsOf({ a: "text", b: "select" })).toEqual([["a"], ["b"]])
+    expect(rowsOf({ a: "select", b: "select", c: "select" })).toEqual([
+      ["a", "b"],
+      ["c"],
+    ])
+  })
+
+  it("pairs two that belong together only when one follows the other", () => {
+    const kinds = { a: "text", b: "text", c: "link" } as const
+    expect(rowsOf(kinds, [["b", "c"]])).toEqual([["a"], ["b", "c"]])
+    expect(rowsOf(kinds, [["a", "c"]])).toEqual([["a"], ["b"], ["c"]])
+    expect(rowsOf(kinds, [["a", "b", "c"]])).toEqual([["a"], ["b"], ["c"]])
+  })
+})

@@ -9,6 +9,7 @@ export {
 export type {
   FieldKind,
   FieldValue,
+  SelectOption,
   StoreFieldValue,
   StoreImage,
   StoreImages,

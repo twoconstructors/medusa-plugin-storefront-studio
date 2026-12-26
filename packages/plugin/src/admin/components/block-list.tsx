@@ -153,7 +153,7 @@ export const BlockList = ({
     if (action === "duplicate") {
       duplicate(block)
     } else if (action === "remove") {
-      if (hasContent(block)) {
+      if (hasContent(block, definitionOf(block))) {
         setRemovingKey(block.key)
       } else {
         remove(block)

@@ -50,11 +50,23 @@ export function moved(
   return result
 }
 
-/** Whether anything would be lost with it, also what the editor does not show. */
-export const hasContent = ({ fields, translations }: DraftBlock): boolean =>
-  Object.values(fields).some((value) =>
-    typeof value === "string" ? value.trim() !== "" : value
-  ) || Object.values(translations).some((texts) => Object.keys(texts).length > 0)
+/**
+ * Whether anything would be lost with it, also what the editor does not show. A
+ * choice that is as in a new block is nothing.
+ */
+export function hasContent(
+  { fields, translations }: DraftBlock,
+  /** Missing for a type that the plugin does not know. */
+  definition: DefinitionDescription | undefined
+): boolean {
+  const empty = definition ? emptyFields(definition) : {}
+  return (
+    Object.entries(fields).some(([name, value]) =>
+      typeof value === "string" ? value.trim() !== (empty[name] ?? "") : value
+    ) ||
+    Object.values(translations).some((texts) => Object.keys(texts).length > 0)
+  )
+}
 
 const MAX_SUMMARY_LENGTH = 100
 

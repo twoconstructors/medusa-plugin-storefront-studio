@@ -101,6 +101,31 @@ describe("changesOf", () => {
       { kind: "removed", block: a },
     ])
   })
+
+  it("lists a choice only when it is another one", () => {
+    const type = define("hero", { side: "select" })
+    type.fields[0].options = [
+      { value: "left", label: "Left" },
+      { value: "right", label: "Right" },
+    ]
+    const changesIn = (before: DraftBlock["fields"], now: DraftBlock["fields"]) => {
+      const block = withKey(hero(before))
+      const stored = { ...CONTENT, blocks: [block] }
+      const content = { ...stored, blocks: [{ ...block, fields: now }] }
+      return changesOf({ content, stored }, PAGE, [type])
+    }
+    expect(changesIn({}, { side: "left" })).toEqual([])
+    expect(changesIn({ side: "right" }, { side: "left" })).toMatchObject([
+      { kind: "field", field: { name: "side" }, text: "left" },
+    ])
+
+    const added = withKey(hero({ side: "left" }))
+    const content = { ...CONTENT, blocks: [added] }
+    const stored = { ...CONTENT, blocks: [] }
+    expect(changesOf({ content, stored }, PAGE, [type])).toEqual([
+      { kind: "added", block: added },
+    ])
+  })
 })
 
 describe("changesOf, in other languages", () => {

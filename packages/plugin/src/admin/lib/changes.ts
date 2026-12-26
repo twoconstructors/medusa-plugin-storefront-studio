@@ -1,5 +1,6 @@
 import type { DefinitionDescription, FieldDescription } from "../../definitions"
 import type { EditedBlock } from "./blocks"
+import { emptyValue } from "./definitions"
 import {
   originalPath,
   partOf,
@@ -26,7 +27,7 @@ export type Change =
       /** Missing for a field of the entry itself. */
       block?: EditedBlock
       locale?: string
-      /** Of an image its id, which is no text to show. */
+      /** Of an image its id, and of a choice its value: neither is one to show. */
       text: string
     }
   /**
@@ -180,8 +181,8 @@ function fieldChanges(
         ? []
         : [{ kind: "switch", definition, field, block, isOn }]
     }
-    const text = String(values[name] ?? "")
-    if (text === String(before[name] ?? "")) {
+    const text = String(values[name] ?? emptyValue(field))
+    if (text === String(before[name] ?? emptyValue(field))) {
       return []
     }
     return [

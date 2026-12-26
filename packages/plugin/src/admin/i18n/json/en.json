@@ -485,8 +485,8 @@
         "nothing": "No texts to translate yet",
         "next": "Next missing",
         "noneMissing": "No text is missing.",
-        "fallback": "Missing texts show in {{language}}. Blocks are the same in every language, so add or move them in the original.",
-        "fallback_unnamed": "Missing texts show in the original language. Blocks are the same in every language, so add or move them in the original.",
+        "fallback": "Missing texts show in {{language}}. Blocks are the same in every language, so add, move or set them up in the original.",
+        "fallback_unnamed": "Missing texts show in the original language. Blocks are the same in every language, so add, move or set them up in the original.",
         "isOff": "This page is off in {{language}}, so visitors don’t see it there.",
         "isOff_homepage": "This page is off in {{language}}, so visitors see it there only as the homepage, in the original.",
         "text": "{{language}}: {{text}}",
@@ -593,6 +593,7 @@
         "unsafe_svg": "This SVG has something that is not known to be safe, such as a script or a link. Export it in a simpler form, or as a PNG.",
         "image_too_large": "This file is too large. An image can be up to 20 MB.",
         "invalid_link": "Start the link with https://, http://, a single /, mailto: or tel:.",
+        "invalid_option": "Choose one of the options in the list.",
         "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens between them, and at most 255 characters."
       },
       "images": {
