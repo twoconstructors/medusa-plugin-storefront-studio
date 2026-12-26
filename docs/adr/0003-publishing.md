@@ -6,7 +6,7 @@
 
 ## Context
 
-Publishing moves a draft into several live tables at once. A visitor must never see half of it, two servers must not give two pages of one channel one address, and two editors must not overwrite each other. Medusa's default lock covers one process only. Later, publishing also writes to modules the plugin does not own: Medusa's Translation Module and a store's custom block modules, which one database transaction cannot cover.
+Publishing moves a draft into several live tables at once. A visitor must never see half of it, two servers must not give two pages of one channel one address, and two editors must not overwrite each other. Medusa's default lock covers one process only. Later, publishing also writes to a module the plugin does not own, Medusa's Translation Module, which one database transaction cannot cover. A store's block modules can be in the plugin's transaction ([0012](0012-custom-blocks.md)). Amended 2026-12-26 (D10.2).
 
 ## Decision
 

@@ -149,7 +149,10 @@ members: field.list({
 }),
 ```
 
-An id prefix has only lower-case letters and digits, and no other model has the same. A column that has no field needs `.nullable()` or a `.default()`. A wrong definition stops the server with a message that names it.
+A wrong definition stops the server with a message that names it. Two rules are about the models:
+
+- **A model's name and its id prefix** must be its own in the whole store, or Medusa's cache and its translations mix the two models up. A prefix has only lower-case letters and digits. One that a model of the plugin or of another of your blocks has stops the server. One that a model of Medusa or of another module has, such as the name `product` or the prefix `prod`, is only logged as an error when the server has started, so look in the log after you add a block. A module that does not tell Medusa its names or prefixes is not checked.
+- **A column that has no field** needs `.nullable()` or a `.default()`, and a `belongsTo` relation needs `.nullable()`, because nothing fills them in.
 
 [The example store](../../apps/store/src/modules/blocks) has this block, and a Team with a list of members.
 

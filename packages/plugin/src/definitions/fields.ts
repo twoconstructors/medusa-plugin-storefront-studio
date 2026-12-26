@@ -287,7 +287,9 @@ export const field = {
     kind: "select",
     label,
     required: true,
-    empty: options[0].value,
+    // A store's config can be JavaScript, or a list that is empty after a filter.
+    // The check of its blocks refuses that, and names the field.
+    empty: options?.[0]?.value ?? "",
     options,
     parse: (value) =>
       typeof value === "string" &&

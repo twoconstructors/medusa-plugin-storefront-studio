@@ -37,7 +37,9 @@ const looks = define({
     }),
   },
 })
-beforeAll(() => fillRegistry([{ definition: looks, models: [] }]))
+beforeAll(() =>
+  fillRegistry([{ definition: looks, module: "blocks", models: [] }])
+)
 afterAll(() => fillRegistry([]))
 
 const grid = (fields: Record<string, any>) => ({ id: "g", type: "product_grid", fields })

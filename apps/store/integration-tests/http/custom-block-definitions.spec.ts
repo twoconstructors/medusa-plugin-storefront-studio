@@ -1,6 +1,7 @@
 /** A store's own blocks: how they are defined, and what a wrong one says. */
 import { execFileSync } from "node:child_process"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { MedusaModule } from "@medusajs/framework/modules-sdk"
 import {
   isSharedConnectionSymbol,
   model,
@@ -17,8 +18,14 @@ import {
   blockTypes,
   describeDefinition,
 } from "medusa-plugin-storefront-studio/definitions/index"
-import { registerStoreBlocks } from "medusa-plugin-storefront-studio/definitions/store-blocks"
-import studioModule from "medusa-plugin-storefront-studio/modules/storefront-studio"
+import type { StoreBlock } from "medusa-plugin-storefront-studio/definitions/registry"
+import {
+  registerStoreBlocks,
+  reportClashes,
+} from "medusa-plugin-storefront-studio/definitions/store-blocks"
+import studioModule, {
+  STOREFRONT_STUDIO_MODULE,
+} from "medusa-plugin-storefront-studio/modules/storefront-studio"
 
 jest.setTimeout(120 * 1000)
 
@@ -180,6 +187,44 @@ medusaIntegrationTestRunner({
         ])
       })
 
+      // As with Medusa's cache and its translations: one list for all modules.
+      it("share no name and no id prefix with a model of another module", () => {
+        const { storeBlocks_ } = getContainer().resolve<{
+          storeBlocks_: StoreBlock[]
+        }>(STOREFRONT_STUDIO_MODULE)
+        const logger = { error: jest.fn() }
+        const report = (blocks: StoreBlock[]): string[] => {
+          logger.error.mockClear()
+          reportClashes(blocks, MedusaModule.getAllJoinerConfigs(), logger)
+          return logger.error.mock.calls.map(([message]) => message)
+        }
+
+        expect(storeBlocks_).toHaveLength(2)
+        expect(report(storeBlocks_)).toEqual([])
+
+        // Not registered, so that the store keeps its own blocks.
+        const { definition } = storeBlocks_[0]
+        const clashing = (name: string, prefix: string): StoreBlock => ({
+          definition,
+          module: "blocks",
+          models: [blockModel({}, name, prefix)],
+        })
+        expect(report([clashing("product", "note")])).toEqual([
+          expect.stringMatching(
+            /^The model "Product" of the block "testimonial" has the name of a model in the module "product",/
+          ),
+        ])
+        expect(report([clashing("note", "prod")])).toEqual([
+          expect.stringMatching(
+            /^The model "Note" of the block "testimonial" has the id prefix "prod" of the model "Product" in the module "product",/
+          ),
+        ])
+        // Another model of the same module.
+        expect(report([clashing("note", "team")])).toEqual([
+          expect.stringContaining('the model "Team" in the module "blocks"'),
+        ])
+      })
+
       // Until their rows are written too. A page without them would be worse.
       it("are not published yet, and nothing of the page is then", async () => {
         const { data } = await post("", {
@@ -210,6 +255,8 @@ const blockModel = (columns: Row, name = "note", prefix = "note") =>
   model.define(name, { ...blockColumns(prefix), ...columns })
 const itemModel = (columns: Row, name = "note_line", prefix = "noteline") =>
   model.define(name, { ...itemColumns(prefix), ...columns })
+/** For relations to a model that is no block. */
+const Writer = model.define("writer", { id: model.id().primaryKey() })
 
 /** A block that is right, but for what is given. */
 const note = (more: Row = {}): any => ({
@@ -387,6 +434,12 @@ describe("the option blocks", () => {
     ["blocks[0].model", '"extra" has no field', [
       note({ model: blockModel({ body: long(), extra: model.text() }) }),
     ]],
+    ["blocks[0].model", 'its relation "writer"', [
+      note({ model: blockModel({ body: long(), writer: model.belongsTo(() => Writer) }) }),
+    ]],
+    ["blocks[0].model", 'its relation "writer"', [
+      note({ model: blockModel({ body: long(), writer: model.hasOne(() => Writer, { foreignKey: true }) }) }),
+    ]],
 
     ["blocks[0].fields", "at least one field", [note({ fields: {} })]],
     ["blocks[0].fields.body", "helpers of field", [note({ fields: { body: "text" } })]],
@@ -401,6 +454,15 @@ describe("the option blocks", () => {
     ["blocks[0].fields.rank", 'has a "rank" already', [note({ fields: { rank: number } })]],
     ["blocks[0].fields.created_at", 'has a "created_at" already', [
       note({ fields: { created_at: field.text() } }),
+    ]],
+    ["blocks[0].fields.constructor", 'has a "constructor"', [
+      note({ model: blockModel({ constructor: long() }), fields: { constructor: field.text() } }),
+    ]],
+    ["blocks[0].fields.value.options", "at least one", [
+      withField(field.select({ options: [] as any }), model.text()),
+    ]],
+    ["blocks[0].fields.value.options", "at least one", [
+      withField(field.select({} as any), model.text()),
     ]],
     ["blocks[0].fields.value.options", "each value there once", [
       withField(field.select({ options: [options[0], options[0]] }), model.text()),
@@ -440,6 +502,9 @@ describe("the option blocks", () => {
     ["blocks[0].fields.lines.model", '"extra" has no field', [
       withList({ model: itemModel({ body: long(), extra: model.number() }) }),
     ]],
+    ["blocks[0].fields.lines.model", 'its relation "writer"', [
+      withList({ model: itemModel({ body: long(), writer: model.belongsTo(() => Writer) }) }),
+    ]],
     ["blocks[0].fields.lines.fields", "at least one field", [withList({ fields: undefined })]],
     ["blocks[0].fields.lines.fields.body", 'the kind "number"', [withList({ fields: { body: number } })]],
     ["blocks[0].fields.lines.fields.gone", 'has no "gone"', [withList({ fields: { gone: field.text() } })]],
@@ -465,6 +530,20 @@ describe("the option blocks", () => {
     expect(message).toContain(reason)
     // Not the ones before it either.
     expect([...blockTypes.keys()]).toEqual(own)
+  })
+
+  it("takes a relation that can be saved without the other row", () => {
+    register([
+      note({
+        model: blockModel({
+          body: long(),
+          writer: model.belongsTo(() => Writer).nullable(),
+          readers: model.hasMany(() => Writer),
+        }),
+      }),
+    ])()
+
+    expect(blockTypes.has("note")).toBe(true)
   })
 
   it("refuses a module that is switched off or has a database of its own", () => {
@@ -501,6 +580,27 @@ describe("the option blocks", () => {
     )
     expect(start([note()])).not.toThrow()
     expect(blockTypes.has("note")).toBe(true)
+  })
+
+  it("logs a clash with another module when the application starts", async () => {
+    const Service = studioModule.service as any
+    const logger = { error: jest.fn() }
+    MedusaModule.setJoinerConfig("diary", {
+      serviceName: "diary",
+      idPrefixToEntityName: { note: "DiaryNote" },
+    })
+
+    const service = new Service(
+      { configModule: { modules: MODULES }, logger },
+      { blocks: [note()] }
+    )
+    expect(logger.error).not.toHaveBeenCalled()
+    await service.__hooks.onApplicationStart()
+
+    expect(logger.error.mock.calls).toEqual([
+      [expect.stringContaining('"note" of the model "DiaryNote" in the module "diary"')],
+    ])
+    MedusaModule.unregisterModuleResolution("diary")
   })
 })
 

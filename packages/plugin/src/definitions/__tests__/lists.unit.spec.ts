@@ -36,7 +36,9 @@ const gallery = define({
     heading: field.text(),
   },
 })
-beforeAll(() => fillRegistry([{ definition: gallery, models: [] }]))
+beforeAll(() =>
+  fillRegistry([{ definition: gallery, module: "blocks", models: [] }])
+)
 afterAll(() => fillRegistry([]))
 
 type Question = {

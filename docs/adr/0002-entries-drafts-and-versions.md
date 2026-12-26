@@ -23,7 +23,7 @@ Pages come first, but settings, menus, product descriptions, posts and types a s
 
 The images of the media library are not entries, and only their `alt` is translatable ([0011](0011-media-library.md)). Amended 2026-12-25 (D8.2). Which of them a version names is in `storefront_studio_image_usage`, which belongs to the entry. Amended 2026-12-25 (D8.3).
 
-Each block type has a table too: `entry_id`, `rank`, `locales` and its own fields. An entry that is not in all channels has a row in the channel table for each of its own ([0006](0006-sales-channels-and-placements.md)). A live entry has a row in the locale table for each language in its `translations`, with a `null` slug where the original's address is used; a language without a row is on, at that address ([0007](0007-languages-and-translations.md)). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.2). Amended 2026-12-23 (D3.3).
+Each block type has a table too: `entry_id`, `rank`, `locales` and its own fields. A block of a store has its table in a module of the store, and its model a name of the store's ([0012](0012-custom-blocks.md)). Amended 2026-12-26 (D10.2). An entry that is not in all channels has a row in the channel table for each of its own ([0006](0006-sales-channels-and-placements.md)). A live entry has a row in the locale table for each language in its `translations`, with a `null` slug where the original's address is used; a language without a row is on, at that address ([0007](0007-languages-and-translations.md)). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.2). Amended 2026-12-23 (D3.3).
 
 The items of a list in a block ([0004](0004-block-and-field-definitions.md)) have a table of their own for each list, such as `storefront_studio_faq_item`: `entry_id`, `block_id`, `rank` and the fields of an item. In `content`, they are in the block's `fields`. Amended 2026-12-26 (D9.2). The products that a block names are no such items: they are one column with a list of their ids, `text[]`, and in `content` a list of texts. Amended 2026-12-26 (D9.5).
 
@@ -57,7 +57,7 @@ The items of a list in a block ([0004](0004-block-and-field-definitions.md)) hav
 
 ## Rules
 
-- **Entry tables.** Every table that belongs to an entry carries `entry_id`, list items included. Model names start with `StorefrontStudio`, and each model has an id prefix of its own.
+- **Entry tables.** Every table that belongs to an entry carries `entry_id`, list items included. The names of the plugin's own models start with `StorefrontStudio`; those of a store's blocks do not. Each model has an id prefix of its own. (with: 0012)
 - **Drafts stay private.** Public routes read the live tables, never a version's `content`; only the preview with its token may.
 - **One draft.** An entry has exactly one `draft` version, saved whole. A save keeps the version row's `title` and `slug` equal to its `content` and raises `revision` by one.
 - **Slug.** Treat `slug` as the page's whole address, not one part of it; only the server's check limits its form.

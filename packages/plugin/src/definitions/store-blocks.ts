@@ -1,3 +1,4 @@
+import type { Logger, ModuleJoinerConfig } from "@medusajs/framework/types"
 import {
   DmlEntity,
   isSharedConnectionSymbol,
@@ -16,6 +17,7 @@ import {
   columnsOf,
   factsOf,
   fillRegistry,
+  requiredRelationsOf,
   type StoreBlock,
 } from "./registry"
 
@@ -77,10 +79,46 @@ type Base = keyof typeof BASE_COLUMNS
 export function registerStoreBlocks(
   option: unknown,
   modules: Record<string, unknown>
-): void {
+): StoreBlock[] {
   // Without the blocks of an earlier start, which would be there twice.
   fillRegistry([])
-  fillRegistry(parseStoreBlocks(option ?? [], modules))
+  const blocks = parseStoreBlocks(option ?? [], modules)
+  fillRegistry(blocks)
+  return blocks
+}
+
+/**
+ * Logs the names and the id prefixes of the blocks' models that a model of another
+ * module has too. Medusa has one list of each for all modules, but fills it only
+ * after it has created their services, when an error stops nothing any more.
+ */
+export function reportClashes(
+  blocks: StoreBlock[],
+  configs: ModuleJoinerConfig[],
+  logger: Pick<Logger, "error">
+): void {
+  for (const { definition, module, models } of blocks) {
+    for (const model of models) {
+      const { idPrefix } = factsOf(model)
+      for (const { serviceName, alias, idPrefixToEntityName } of configs) {
+        const names = [alias ?? []].flat().map(({ entity }) => entity)
+        if (serviceName !== module && names.includes(model.name)) {
+          logger.error(
+            `The model "${model.name}" of the block "${definition.type}" has the name of a model in the module "${serviceName}", so Medusa mixes up their translations. Give it another name.`
+          )
+        }
+        const other = new Map(Object.entries(idPrefixToEntityName ?? {})).get(
+          idPrefix
+        )
+        const isItself = serviceName === module && other === model.name
+        if (other !== undefined && !isItself) {
+          logger.error(
+            `The model "${model.name}" of the block "${definition.type}" has the id prefix "${idPrefix}" of the model "${other}" in the module "${serviceName}", so Medusa's cache mixes them up. Give it another prefix.`
+          )
+        }
+      }
+    }
+  }
 }
 
 function parseStoreBlocks(
@@ -150,7 +188,7 @@ function parseStoreBlocks(
       throw malformed(`${path}.type`, `there once, but "${type}" is repeated`)
     }
     types.add(type)
-    checkModule(block.module, `${path}.module`, modules)
+    const module = parseModule(block.module, `${path}.module`, modules)
 
     const model = parseModel(block.model, `${path}.model`, "blockColumns")
     const models = [model]
@@ -187,6 +225,7 @@ function parseStoreBlocks(
         fields,
         ...(together && { together }),
       },
+      module,
       models,
     }
   })
@@ -210,11 +249,11 @@ function parseType(value: unknown, path: string): string {
 }
 
 /** The rows of a page are written in one transaction, on one connection. */
-function checkModule(
+function parseModule(
   name: unknown,
   path: string,
   modules: Record<string, unknown>
-): void {
+): string {
   if (typeof name !== "string" || name === "") {
     throw malformed(path, 'the name of the module with its model, such as "blocks"')
   }
@@ -240,6 +279,7 @@ function checkModule(
       `a module that uses the store's database, but "${name}" has one of its own in its options`
     )
   }
+  return name
 }
 
 function parseFields(
@@ -315,6 +355,13 @@ function checkFieldName(name: string, base: Base, path: string): void {
       `given another name, because every block or item has a "${name}" already`
     )
   }
+  // `values[name]` would find it in a draft that does not have the field.
+  if (name in Object.prototype) {
+    throw malformed(
+      path,
+      `given another name, because every object in JavaScript has a "${name}"`
+    )
+  }
 }
 
 function checkField(
@@ -354,14 +401,20 @@ function checkChoices(
   path: string
 ): void {
   if (kind === "select") {
-    const values = (options ?? []).map(({ value }) => value)
+    const given: unknown[] = Array.isArray(options) ? options : []
+    const values = given.flatMap((option) =>
+      isRecord(option) && isText(option.value) && isText(option.label)
+        ? [option.value]
+        : []
+    )
     if (
-      !options?.every(({ value, label }) => isText(value) && isText(label)) ||
-      new Set(values).size !== values.length
+      given.length === 0 ||
+      values.length !== given.length ||
+      new Set(values).size !== given.length
     ) {
       throw malformed(
         `${path}.options`,
-        "a list of { value, label }, both filled in and each value there once"
+        "a list of at least one { value, label }, both filled in and each value there once"
       )
     }
   }
@@ -428,6 +481,12 @@ function checkOtherColumns(
         `a model that can be saved, but "${name}" has no field, is not nullable() and has no default()`
       )
     }
+  }
+  for (const name of requiredRelationsOf(model)) {
+    throw malformed(
+      path,
+      `a model that can be saved, but nothing fills in the id of its relation "${name}", which is not nullable()`
+    )
   }
 }
 

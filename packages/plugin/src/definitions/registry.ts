@@ -12,6 +12,8 @@ import type { ContentTypeDefinition, Definition } from "./define"
 /** A block that a store defines, with the models that its definition names. */
 export type StoreBlock = {
   definition: Definition
+  /** The name of the store's module that has the models. */
+  module: string
   models: DmlEntity<any, any>[]
 }
 
@@ -92,14 +94,37 @@ export type Column = {
 
 /** The columns of a model by their names, without its relations to others. */
 export function columnsOf(model: DmlEntity<any, any>): Map<string, Column> {
+  return new Map(
+    propertiesOf(model).flatMap(([name, parsed]): [string, Column][] =>
+      "dataType" in parsed ? [[name, parsed as Column]] : []
+    )
+  )
+}
+
+/**
+ * The names of a model's relations with a column of their own for the other row's
+ * id, which has to be filled in. The other kinds have it in the other table.
+ */
+export function requiredRelationsOf(model: DmlEntity<any, any>): string[] {
+  return propertiesOf(model).flatMap(([name, parsed]) =>
+    "type" in parsed &&
+    (parsed.type === "belongsTo" || parsed.type === "hasOneWithFK") &&
+    "nullable" in parsed &&
+    !parsed.nullable
+      ? [name]
+      : []
+  )
+}
+
+function propertiesOf(
+  model: DmlEntity<any, any>
+): [name: string, parsed: object][] {
   const schema: Record<string, { parse(name: string): object }> =
     model.parse().schema
-  return new Map(
-    Object.entries(schema).flatMap(([name, property]): [string, Column][] => {
-      const parsed = property.parse(name)
-      return "dataType" in parsed ? [[name, parsed as Column]] : []
-    })
-  )
+  return Object.entries(schema).map(([name, property]) => [
+    name,
+    property.parse(name),
+  ])
 }
 
 fillRegistry([])

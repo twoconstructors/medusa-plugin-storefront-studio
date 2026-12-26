@@ -5,6 +5,7 @@ import type {
   ModulesSdkTypes,
 } from "@medusajs/framework/types"
 import type { SqlEntityManager } from "@medusajs/framework/mikro-orm/postgresql"
+import { MedusaModule } from "@medusajs/framework/modules-sdk"
 import {
   EmitEvents,
   generateEntityId,
@@ -37,7 +38,11 @@ import {
   type StoreImage,
 } from "../../definitions"
 import { isStorableText } from "../../definitions/storable-text"
-import { registerStoreBlocks } from "../../definitions/store-blocks"
+import type { StoreBlock } from "../../definitions/registry"
+import {
+  registerStoreBlocks,
+  reportClashes,
+} from "../../definitions/store-blocks"
 import {
   toDraft,
   toDraftSummary,
@@ -221,9 +226,16 @@ export default class StorefrontStudioService extends MedusaService({
 
   protected readonly options_: PluginOptions
 
+  protected readonly storeBlocks_: StoreBlock[]
+
   /** Medusa runs these, once every module is loaded. */
   __hooks = {
     onApplicationStart: async (): Promise<void> => {
+      reportClashes(
+        this.storeBlocks_,
+        MedusaModule.getAllJoinerConfigs(),
+        this.logger_
+      )
       await addExtraLocales(this.options_.extraLocales, this.logger_)
     },
   }
@@ -235,7 +247,10 @@ export default class StorefrontStudioService extends MedusaService({
   ) {
     super(...arguments)
     this.options_ = parseOptions(options)
-    registerStoreBlocks(options?.blocks, container.configModule?.modules ?? {})
+    this.storeBlocks_ = registerStoreBlocks(
+      options?.blocks,
+      container.configModule?.modules ?? {}
+    )
     this.logger_ = container.logger
     this.repository_ = container.baseRepository
     this.entries_ = container.storefrontStudioEntryService
