@@ -1,0 +1,83 @@
+# 0012. Custom blocks
+
+- Status: proposed
+- Date: 2026-12-26
+- Supersedes: none
+
+## Context
+
+A store needs blocks that the plugin does not ship, without forking it or writing admin code. Once stores import the helpers, their names and options are expensive to change. A store's block has its table in a module of the store, which the plugin does not own, and [0003](0003-publishing.md) promises that a visitor never sees half a publish. Definitions also change after content was made with them, and [0002](0002-entries-drafts-and-versions.md) left open what happens to such content.
+
+## Decision
+
+**A block of a store is a model in a module of the store, and a definition in the plugin's options.** The helpers come from one entry point, `medusa-plugin-storefront-studio/blocks`:
+
+```ts
+// src/modules/blocks/models/testimonial.ts
+export const Testimonial = model
+  .define("testimonial", {
+    ...blockColumns("testi"),
+    quote: model.text().translatable(),
+    photo: model.text().translatable().default(""),
+  })
+  .indexes([{ on: ["entry_id"] }])
+
+// medusa-config.ts, in the plugin's options
+blocks: [
+  defineBlock({
+    type: "testimonial",
+    label: "Testimonial",
+    description: "A quote with a name and photo",
+    module: "blocks",
+    model: Testimonial,
+    fields: { quote: field.textarea({ required: true }), photo: field.image() },
+  }),
+],
+disabledBlocks: ["call_to_action"],
+```
+
+`defineBlock` takes `type`, `label`, `description`, `module`, `model`, `fields` and `together`. `field` has every kind that the plugin's own blocks use. A list takes the model of its items, which has `itemColumns(prefix)` and is in the same module. The models are the store's, so their names do not start with `StorefrontStudio`. The entry point loads neither the plugin's service nor its screens, because the store's Medusa config imports it.
+
+**The plugin's own blocks and a store's are one registry.** Everything that works from definitions reads that registry: checks, live rows, translations, images, products, the preview, the Store API and the admin API. No code asks whether a block is the plugin's own, except for its picture in the editor.
+
+**A wrong definition stops the start,** and the error names the option and what is wrong with it: a type that is malformed, there twice or one of the plugin's own; a field without a column, or whose column does not fit its kind; an id prefix or a model name that another one has; a module that the store's config does not have; and a module with a database of its own. A type of the plugin's own is refused also when that block is switched off, because stored pages would be read with the wrong fields.
+
+**A store's rows are written in the plugin's transaction.** Medusa's modules share one database connection. The service takes a fresh manager of the other module, gives it the context of the open transaction and writes with that module's internal services. It flushes that manager before the transaction ends. Reading works in the same way, so an answer is still of one snapshot. This was tried on Medusa 2.25.1 on 2026-12-26: both modules commit and roll back together, a read has one snapshot, and the model events of both are collected, each with the name of its own module. Medusa does not document it, so a test holds each of these.
+
+**A block that is switched off** cannot be added any more. `disabledBlocks` names it, the plugin's own or the store's. A save refuses a new one with the code `disabled_block`. One that the stored draft has stays: it can be changed, moved and published, and it stays live. Restoring a version and duplicating a page keep it too. `GET /admin/content/definitions` still returns it, with `is_enabled: false`, because the editor needs its form.
+
+**Content that no longer matches its definition is kept, not dropped.** A save accepts what the stored draft already has, unchanged and in the same block, and warns about it. The same content is refused when it is new. For a restore, the version counts as stored.
+
+| What changed | A save | A publish | The Store API |
+| --- | --- | --- | --- |
+| The type of a block is gone | keeps the block, warns `unknown_block` | refuses, `unknown_block` | leaves the block out |
+| A field is gone | keeps the value, warns `unknown_field` | goes through without it; the draft keeps it | leaves the field out |
+| A value does not pass its field's check | keeps it, warns with the check's code | refuses, with that code | returns the empty form |
+
+The same holds for the items of a list and for translations. A copy of a page leaves out the blocks whose type is gone, because the plugin cannot give them ids that fit a table.
+
+## Consequences
+
+- A store adds a block with a model, a migration and a definition. It gets checks, translations, versions, preview, the editor and the Store API without more code.
+- The plugin cannot reach a table whose definition is gone. Its rows stay there, also when the page is deleted. The guide tells a developer to switch a block off first, take it off the pages, publish them, and only then remove the definition.
+- An image that only a block of a type that is gone names does not count as used.
+- Medusa saves the translatable fields of a table once. A store that adds one to a block later needs a migration script, which the guide shows.
+- An upgrade of Medusa can break the shared transaction; the tests notice it.
+- `defineContentType`, for the second release, can use the same registry and transaction.
+
+## Alternatives
+
+- Writing a store's blocks in a later step of the publish, with a compensation: declined by the owner; a visitor could see half a page.
+- Exporting the helpers from the package's root: declined by the owner; a name for each purpose leaves room for others.
+- Custom blocks without lists at first: declined by the owner; the kind exists already.
+- Hiding a block that is switched off from live pages: declined by the owner; one line in a config would change published pages.
+- A store's block with the type of a shipped one: declined by the owner; stored content has the other one's fields and ids.
+- Dropping what does not match in a save: declined by the owner; editors would lose content without being told.
+
+## Rules
+
+- **Block registry.** Read block definitions from the one registry that has the plugin's own and the store's, and never fix a list of blocks when a file is loaded. Do not ask whose a block is, except for its picture.
+- **Custom block API.** Export what a store needs to define a block from `medusa-plugin-storefront-studio/blocks` only, and load no service and no screen there. Add options; do not rename or remove them. Refuse a wrong definition at the start, and name it.
+- **Store's tables.** Read and write a store's block tables only inside the plugin's transaction, with a fresh manager of that module that has the transaction's context, and flush it before the commit. (with: 0003)
+- **Switched-off blocks.** Refuse a new block of a type in `disabledBlocks` with `disabled_block`, and treat one that the stored draft has like any other.
+- **Content without a definition.** Keep what the stored draft has and its definition no longer allows, warn about it on a save, and refuse the same when it is new. A publish refuses it too, except a field that is gone, which it leaves out. (with: 0002)
