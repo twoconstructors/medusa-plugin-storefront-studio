@@ -46,7 +46,7 @@ The database uses port 5432. If Docker says the port is taken, stop the other Po
 | `pnpm gate` | `check`, then the production builds of the store and the storefront, the API tests and the browser tests; needs `pnpm db:up` |
 | `pnpm test:browser` | Builds the packages, the store and the storefront, and runs the browser tests. Add a name, such as `storefront-section`, to run one file |
 
-CI runs `pnpm gate` on every pull request.
+CI runs all of `pnpm gate` on every pull request, split over parallel jobs: one for `check` and the API tests, and three with a third of the browser tests each. The job `gate` passes only when all of them did. A browser job that fails keeps `apps/store/test-results` as an artifact of the run for a week.
 
 The browser tests use [Playwright](https://playwright.dev) and need its Chromium once on each machine, and again after an upgrade of Playwright:
 
