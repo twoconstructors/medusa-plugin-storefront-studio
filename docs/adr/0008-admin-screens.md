@@ -26,7 +26,7 @@ D4 adds the first screens, and every later deliverable of the Editing track adds
 
 **Names from Medusa** are asked for by id, at most 100 in one request, and only to be shown: a field works with the ids. So a name that is gone, could not be loaded or may not be seen by the user's role never changes what is chosen, and the field says which of these it is. Amended 2026-12-26 (D9.6).
 
-**Browser tests** use Playwright, a development dependency, against a production build of the test store with a database of its own. They are part of `slipway run gate`, and so of CI. CI runs the parts of `gate` in parallel jobs, with a third of the browser tests in each of three, and its job `gate` says whether all of them passed. Playwright splits the tests by file, so a file never needs what another one left in the store. Amended 2026-12-26 (D10.1). Rules that the server enforces are tested through the API; the browser tests prove the screens.
+**Browser tests** use Playwright, a development dependency, against a production build of the test store with a database of its own. They are part of `slipway run gate`, and so of CI. CI runs the parts of `gate` in parallel jobs, with the browser tests split over several of them, and its job `gate` says whether all of them passed. Playwright splits the tests by file, so a file must not rely on what another one left in the store. Amended 2026-12-26 (D10.1). Rules that the server enforces are tested through the API; the browser tests prove the screens.
 
 ## Consequences
 
@@ -54,4 +54,4 @@ D4 adds the first screens, and every later deliverable of the Editing track adds
 - **Admin texts.** Write every text of a screen as a key under `storefrontStudio`. Only a definition's labels and description come from the definition, as the default of their key. (with: 0004)
 - **Admin actions.** Show an action that cannot be used as disabled, with the reason; leave out one that is not built. In a language, leave out what only the original has, and say in the page editor's form that it is there. Settings is the same in every language, except the texts for search engines and the sharing image.
 - **Names from Medusa.** Ask for them by id, at most 100 in one request, and only to show them. A name that is gone, not loaded or not allowed never changes the choice, and the field says which it is.
-- **Browser tests.** Prove a screen with Playwright on a production build, as part of the gate. No file needs another one to run first.
+- **Browser tests.** Prove a screen with Playwright on a production build, as part of the gate. Write each browser test file so that it passes when it runs alone.
