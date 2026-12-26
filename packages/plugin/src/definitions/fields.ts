@@ -27,6 +27,12 @@ export type FieldCondition = { field: string; value: string | boolean }
 export const MAX_PRODUCTS = 100
 
 /**
+ * Of a block, an item, a product and a collection. Medusa's ids are about 30 long.
+ * Each error repeats the block's id in its path, and can have another in its message.
+ */
+export const MAX_ID_LENGTH = 100
+
+/**
  * A value as a draft and a column hold it. An empty text is `""`. Chosen products
  * are their ids, in order.
  */
@@ -74,6 +80,7 @@ export type FieldProblem = {
     | "invalid_rich_text"
     | "invalid_option"
     | "invalid_number"
+    | "invalid_id"
     | "duplicate_id"
     | "too_many_items"
   message: string
@@ -153,6 +160,13 @@ export function plainText(
       }
 }
 
+const ID_TOO_LONG: { problem: FieldProblem } = {
+  problem: {
+    code: "invalid_id",
+    message: `An id can have at most ${MAX_ID_LENGTH} characters.`,
+  },
+}
+
 function parseProducts(value: unknown): ReturnType<FieldDefinition["parse"]> {
   if (
     !Array.isArray(value) ||
@@ -175,6 +189,9 @@ function parseProducts(value: unknown): ReturnType<FieldDefinition["parse"]> {
         message: `There can be at most ${MAX_PRODUCTS} products here.`,
       },
     }
+  }
+  if (value.some((id) => id.length > MAX_ID_LENGTH)) {
+    return ID_TOO_LONG
   }
   const twice = value.find((id, index) => value.indexOf(id) !== index)
   return twice === undefined
@@ -328,8 +345,11 @@ export const field = {
 
   /** The id of a collection of Medusa. */
   collection: ({ onlyWhen, ...options }: ReferenceOptions = {}) => ({
-    ...textField("collection", options, plainText, (value) =>
-      value === "" ? null : { id: String(value) }
+    ...textField(
+      "collection",
+      options,
+      (id) => (id.length > MAX_ID_LENGTH ? ID_TOO_LONG : plainText(id)),
+      (value) => (value === "" ? null : { id: String(value) })
     ),
     onlyWhen,
   }),

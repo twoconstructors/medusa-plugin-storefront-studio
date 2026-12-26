@@ -100,6 +100,7 @@ describe("a draft", () => {
     [[""], "invalid_type"],
     [["a\u0000"], "invalid_type"],
     [[{ id: "prod_1" }], "invalid_type"],
+    [["p".repeat(101), "p".repeat(101)], "invalid_id"],
     [["prod_1", "prod_2", "prod_1"], "duplicate_id"],
     [Array.from({ length: 101 }, (_, n) => `prod_${n}`), "too_many_items"],
   ])("refuses %j as products", (products, code) => {
@@ -109,10 +110,17 @@ describe("a draft", () => {
     expect(problems(grid({ products, source: "collection" }))).toEqual(expected)
   })
 
-  it("refuses a collection that is no text", () => {
+  it("refuses a collection that is no text, or whose id is too long", () => {
     expect(problems(grid({ collection: ["pcol_1"] }))).toEqual([
       "blocks.g.fields.collection invalid_type",
     ])
+    expect(problems(grid({ collection: "p".repeat(101) }))).toEqual([
+      "blocks.g.fields.collection invalid_id",
+    ])
+    const longest = "p".repeat(100)
+    expect(
+      problems(grid({ products: [longest], collection: longest }))
+    ).toEqual([])
   })
 
   it.each(["products", "collection", "limit", "source"])(

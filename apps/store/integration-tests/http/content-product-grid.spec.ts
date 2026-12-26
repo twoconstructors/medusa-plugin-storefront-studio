@@ -262,6 +262,16 @@ medusaIntegrationTestRunner({
         expect(entry.draft.blocks[0].fields.products).toHaveLength(100)
       })
 
+      it("an id that no product or collection can have", async () => {
+        const long = "p".repeat(101)
+        expect(
+          await refusal({ products: [shirt, long], collection: long })
+        ).toEqual([
+          "blocks.0.fields.products invalid_id",
+          "blocks.0.fields.collection invalid_id",
+        ])
+      })
+
       it("a translation of anything but the heading", async () => {
         const value = { value: "x" }
         const texts = {
@@ -337,6 +347,23 @@ medusaIntegrationTestRunner({
         expect(
           problems(await post(`/${entry.id}/publish`, { revision: 1 }))
         ).toEqual(expected)
+        expect(await rows()).toEqual([])
+      })
+
+      it("are listed up to 1000, and are refused by a publish all the same", async () => {
+        const missing = Array.from({ length: 100 }, (_, n) => `prod_no_${n}`)
+        const { entry, warnings } = await create(
+          grid({ products: [shirt] }),
+          ...Array(11).fill(grid({ products: missing }))
+        )
+        expect(warnings).toHaveLength(1000)
+        const [, first] = entry.draft.blocks
+        expect(listed(warnings.slice(0, 100))).toEqual(
+          Array(100).fill(`blocks.${first.id}.fields.products unknown_product`)
+        )
+        expect(
+          problems(await post(`/${entry.id}/publish`, { revision: 1 }))
+        ).toEqual(listed(warnings))
         expect(await rows()).toEqual([])
       })
 

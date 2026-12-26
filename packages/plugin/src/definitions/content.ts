@@ -7,6 +7,7 @@ import {
   type Definition,
 } from "./define"
 import {
+  MAX_ID_LENGTH,
   plainText,
   type FieldDefinition,
   type FieldValue,
@@ -29,9 +30,6 @@ import {
   type TranslatedFields,
   type Translations,
 } from "./translations"
-
-/** Medusa's ids are about 30 long. Each error's path repeats the block's id. */
-const MAX_BLOCK_ID_LENGTH = 100
 
 /** The largest request body of a create or a save, in bytes. */
 export const MAX_BODY_SIZE = 5 * 1024 * 1024
@@ -576,7 +574,7 @@ function checkId(
     errors.push({
       path: `${path}.id`,
       code: "invalid_id",
-      message: `An id must be a text of 1 to ${MAX_BLOCK_ID_LENGTH} characters.`,
+      message: `An id must be a text of 1 to ${MAX_ID_LENGTH} characters.`,
     })
   }
   if (id !== undefined && ids.has(id)) {
@@ -720,7 +718,7 @@ function isBlockId(value: unknown): value is string {
   return (
     typeof value === "string" &&
     value !== "" &&
-    value.length <= MAX_BLOCK_ID_LENGTH &&
+    value.length <= MAX_ID_LENGTH &&
     isStorableText(value)
   )
 }

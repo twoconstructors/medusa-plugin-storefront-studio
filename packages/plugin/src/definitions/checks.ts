@@ -10,7 +10,6 @@ export type ContentError = {
     | "duplicate_locale"
     | "entry_in_use"
     | "incomplete_group"
-    | "invalid_id"
     | "invalid_locale"
     | "invalid_slug"
     | "not_translatable"
