@@ -15,14 +15,6 @@ Rows are built in number order. What each delivers is described in the [product 
 
 <!-- One entry per planned row: "### D<n> — <title>", its one-line scope, what it needs, the records it will likely write or touch. -->
 
-### D8 — Media library
-
-Safe image uploads, the Media page, the image picker, translated alt text, where each image is used, and the rules for deleting one.
-
-- Track: Editing
-- Needs: D5, D7
-- Records: the media library
-
 ### D9 — Remaining page blocks
 
 Image with text, FAQ, Product grid and Call to action, with product and collection pickers and lists inside a block.
@@ -65,7 +57,7 @@ The settings form with drafts, translations and versions, a default set and a se
 
 ### D14 — Navigation menus
 
-The menu tree editor, a menu per role and channel, address patterns, hidden targets with their reasons, and the Store API route that returns a finished tree.
+The menu tree editor, a menu per role and channel, address patterns, hidden targets with their reasons, and the Store API route that returns a finished tree. Carried from D8: once the example storefront has live addresses in a second language, the media journey (`media-journey.spec.ts`) sees the page there in both languages.
 
 - Track: Beyond pages
 - Needs: D7, D12
