@@ -2,6 +2,7 @@ import { Button, FocusModal, Input, Skeleton, Tabs } from "@medusajs/ui"
 import {
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -34,14 +35,16 @@ import {
 import { isHomepage } from "../lib/homepages"
 import { ImageSavedContext } from "../lib/image-saved"
 import { useLanguages } from "../lib/languages"
+import { misfitErrors, misfitsIn } from "../lib/leftovers"
 import { editsOf } from "../lib/medusa-edits"
-import { nextMissing, type Place } from "../lib/places"
+import { nextMissing, shownPath, type Place } from "../lib/places"
 import { errorsByPath, problemsOf } from "../lib/problems"
 import { PAGES_PATH } from "../lib/sections"
 import { withShortNames } from "../lib/short-names"
 import { useFailureText } from "../lib/use-failure-text"
 import { useLeaveGuard } from "../lib/use-leave-guard"
 import { asShown } from "../lib/use-page-title"
+import { LanguagesContext } from "../lib/use-readable"
 import { useShownStorefronts } from "../lib/use-storefronts"
 import { AddressField, AddressSettings } from "./address-field"
 import { AskPrompt } from "./ask-prompt"
@@ -233,7 +236,16 @@ const Editor = ({
     codes,
     medusaEdits ? edits : undefined
   )
-  const problemByPath = errorsByPath(problems)
+  const allCodes = codes.join()
+  const misfits = useMemo(
+    () => misfitsIn(stored, definition, blockTypes, codes),
+    [stored, definition, blockTypes, allCodes]
+  )
+  /** Also before a publish, which would refuse what no longer fits. */
+  const problemByPath = {
+    ...misfitErrors(misfits, content, stored),
+    ...errorsByPath(problems),
+  }
   /**
    * Of the addresses, told while editing. What is stored is older than what is
    * typed now.
@@ -333,7 +345,8 @@ const Editor = ({
       return () => cancelAnimationFrame(frame)
     }
   }, [target])
-  const goTo = ({ path, field, block, item, locale }: Place) => {
+  const goTo = (place: Place) => {
+    const { path, field, block, item, locale } = place
     if (locale !== undefined && !codes.includes(locale)) {
       // It is above the form of the original, whichever tab is open.
       setLocale(undefined)
@@ -355,7 +368,7 @@ const Editor = ({
     if (item) {
       openBlock(item.key, true)
     }
-    setTarget({ path })
+    setTarget({ path: shownPath(place) })
   }
   /** Where the next missing text is looked for from. */
   const lastPath = useRef<string>(undefined)
@@ -435,302 +448,304 @@ const Editor = ({
 
   return (
     <ImageSavedContext value={countImageSave}>
-      <EditorHeader>
-        <EditorState
-          title={pageTitle}
-          state={state}
-          reason={reasonNotToPublish(state)}
-          selectors={
-            <>
-              <StorefrontSelect
-                className="sfs-editor-storefront"
-                storefronts={storefronts.shown}
-                current={storefronts.current}
-                onChoose={storefronts.choose}
-              />
-              {languages ? (
-                <LanguageSelect
-                  languages={languages}
-                  status={statuses}
-                  refusedIn={new Set(Object.keys(refused).map(localeOf))}
-                  current={language?.code}
-                  onChoose={setLocale}
-                />
-              ) : (
-                languagesQuery.isError && (
-                  <LoadLanguages
-                    isLoading={languagesQuery.isFetching}
-                    onLoad={() => void languagesQuery.refetch()}
-                  />
-                )
-              )}
-            </>
-          }
-          onPublish={() => void store.publish()}
-        />
-      </EditorHeader>
-      <EditorViews
-        view={view}
-        onView={setView}
-        preview={
-          <Preview
-            type={TYPE}
+      <LanguagesContext value={{ locales: codes, nameOf: languageName }}>
+        <EditorHeader>
+          <EditorState
             title={pageTitle}
-            entry={entry}
-            locale={language?.code}
-            storefronts={storefronts}
-            imageSaves={imageSaves}
-          />
-        }
-      >
-        <Tabs value={tab} onValueChange={setTab} className="sfs-editor-tabs">
-          <div className="sfs-editor-tab-bar border-b">
-            <Tabs.List>
-              <Tabs.Trigger value="content">
-                {t("storefrontStudio.editor.tabs.content")}
-              </Tabs.Trigger>
-              <Tabs.Trigger value="settings">
-                {t("storefrontStudio.editor.tabs.settings")}
-              </Tabs.Trigger>
-            </Tabs.List>
-          </div>
-          <div
-            className="sfs-editor-body"
-            onFocusCapture={({ target }) => {
-              lastPath.current =
-                target.closest<HTMLElement>("[data-path]")?.dataset.path ??
-                lastPath.current
-            }}
-          >
-            {/* The dialog says the same, and offers the same. */}
-            {failure && !(isShowingChanges && failure.reason === "conflict") && (
-              <FailureNotice
-                state={state}
-                failure={failure}
-                onRetry={() => void store.save()}
-                onPublishAgain={() => {
-                  // The button that was used is gone in a moment.
-                  document.getElementById(PUBLISH_BUTTON_ID)?.focus()
-                  void store.publish()
-                }}
-                onCreateAgain={() => void store.createAgain()}
-                onShowChanges={() => setShowingChanges(true)}
-              />
-            )}
-            {problems.length > 0 && (
-              <ProblemList
-                ref={problemList}
-                problems={problems}
-                blockTypes={blockTypes}
-                content={content}
-                languageName={languageName}
-                inert={isPublishing}
-                onGoTo={goTo}
-              />
-            )}
-            {medusaEdits === null && (
-              <UnknownEdits
-                inert={isPublishing}
-                onRetry={() => store.readEdits()}
-              />
-            )}
-            {/* Until the languages are known, it is not known where they are. */}
-            {!languagesQuery.isPending && shownEdits.length > 0 && (
-              <EditsNotice
-                edits={shownEdits}
-                languages={
-                  language
-                    ? []
-                    : [
-                        ...new Set(
-                          shownEdits.map(({ locale }) => languageName(locale))
-                        ),
-                      ]
-                }
-                inert={isPublishing}
-                onNext={goToEdit}
-              />
-            )}
-            {!languagesQuery.isPending && !language && (
-              <OtherEdits
-                edits={unsettled.filter(({ locale }) => !codes.includes(locale))}
-                content={content}
-                blockTypes={blockTypes}
-                languageName={languageName}
-                originalName={languages?.original?.name}
-                inert={isPublishing}
-                onSettle={settle}
-              />
-            )}
-            {language && status && (
-              <TranslationSummary
-                language={language}
-                originalName={languages?.original?.name}
-                status={status}
-                isHomepage={isHome}
-                inert={isPublishing}
-                onNext={() => goToMissing(language.code)}
-              />
-            )}
-            <Tabs.Content
-              value="content"
-              className="sfs-editor-form"
-              inert={isPublishing}
-            >
-              {translating ? (
-                <TranslationField
-                  // Each language has its own, and what is done there stays there.
-                  key={`title-${translating.language.code}`}
-                  label={t("storefrontStudio.editor.titleField")}
-                  kind="text"
-                  originalPath="title"
-                  translating={translating}
+            state={state}
+            reason={reasonNotToPublish(state)}
+            selectors={
+              <>
+                <StorefrontSelect
+                  className="sfs-editor-storefront"
+                  storefronts={storefronts.shown}
+                  current={storefronts.current}
+                  onChoose={storefronts.choose}
                 />
-              ) : (
-                <>
-                  <FormField
-                    label={t("storefrontStudio.editor.titleField")}
-                    path="title"
-                    error={errors.title}
-                    hint={
-                      isPublished
-                        ? undefined
-                        : t("storefrontStudio.editor.titleHint")
-                    }
-                  >
-                    {(control) => (
-                      <Input
-                        {...control}
-                        ref={titleInput}
-                        className="sfs-input"
-                        autoComplete="off"
-                        placeholder={t("storefrontStudio.editor.titleExample")}
-                        value={content.title}
-                        onChange={(event) => changeTitle(event.target.value)}
-                      />
-                    )}
-                  </FormField>
-                  {!isPublished && (
-                    <>
-                      <AddressField
-                        label={t("storefrontStudio.editor.address.title")}
-                        slug={content.slug}
-                        placeholder={t(
-                          "storefrontStudio.editor.address.example"
-                        )}
-                        error={errors.slug}
-                        onChange={(slug) => {
-                          followsTitle.current = false
-                          store.change({ slug })
-                        }}
-                        hint={
-                          followsTitle.current
-                            ? t("storefrontStudio.editor.address.hint")
-                            : undefined
-                        }
-                      />
-                      <div className="sfs-editor-line-between border-b" />
-                    </>
-                  )}
-                </>
-              )}
-              <BlockList
-                key={`blocks-${language?.code}`}
-                blockTypes={blockTypes}
-                blocks={content.blocks}
-                refused={refused}
-                problems={problemByPath}
-                hasTitle={!isPublished}
-                translating={translating}
-                openKeys={openBlocks}
-                onOpenChange={openBlock}
-                store={store}
-              />
-            </Tabs.Content>
-            <Tabs.Content
-              value="settings"
-              className="sfs-editor-form"
-              inert={isPublishing}
-            >
-              <AddressSettings
-                content={content}
-                languages={languages}
-                isPublished={isPublished}
-                errors={errors}
-                onChange={(path, slug) => store.change({ [path]: slug })}
-              />
-              <LanguageSwitches
-                languages={languages?.languages ?? []}
-                status={statuses}
-                isHomepage={isHome}
-                onChange={(code, isOn) =>
-                  store.change({ [translationPath("is_enabled", code)]: isOn })
-                }
-              />
-              <ChannelsField
-                ids={content.sales_channel_ids}
-                error={errors.sales_channel_ids}
-                onChange={(sales_channel_ids) =>
-                  store.change({ sales_channel_ids })
-                }
-              />
-              {/* Only these follow the language that is chosen. */}
-              <SettingsSection
-                key={`search-${language?.code}`}
-                id={searchTitleId}
-                title={t("storefrontStudio.editor.search.title")}
-              >
-                {translating ? (
-                  <TranslationFields
-                    group="content_types"
-                    definition={definition}
-                    pathOf={fieldPath}
-                    translating={translating}
-                    hints={searchHints}
+                {languages ? (
+                  <LanguageSelect
+                    languages={languages}
+                    status={statuses}
+                    refusedIn={new Set(Object.keys(refused).map(localeOf))}
+                    current={language?.code}
+                    onChoose={setLocale}
                   />
                 ) : (
-                  <DefinitionFields
-                    group="content_types"
-                    definition={definition}
-                    values={content.fields}
-                    pathOf={fieldPath}
-                    errors={errors}
-                    hints={searchHints}
-                    onChange={(name, value) =>
-                      store.change({ [fieldPath(name)]: value })
-                    }
-                  />
+                  languagesQuery.isError && (
+                    <LoadLanguages
+                      isLoading={languagesQuery.isFetching}
+                      onLoad={() => void languagesQuery.refetch()}
+                    />
+                  )
                 )}
-              </SettingsSection>
-            </Tabs.Content>
-          </div>
-        </Tabs>
-      </EditorViews>
-      {entry && state.progress === "live" && (
-        <LiveMessage
-          title={pageTitle}
-          entry={entry}
-          storefront={storefronts.current}
-        />
-      )}
-      {/* One question at a time: whoever leaves is asked about that first. */}
-      {isShowingChanges && !guard.isLeaving && (
-        <ChangesDialog
-          state={state}
-          definition={definition}
-          blockTypes={blockTypes}
-          languageName={languageName}
-          onLoad={loadNewer}
-          onClose={() => setShowingChanges(false)}
-        />
-      )}
-      {guard.isAsking && (
-        <LeavePrompt
-          state={state}
-          onStay={guard.stay}
-          onLeave={guard.leave}
-        />
-      )}
+              </>
+            }
+            onPublish={() => void store.publish()}
+          />
+        </EditorHeader>
+        <EditorViews
+          view={view}
+          onView={setView}
+          preview={
+            <Preview
+              type={TYPE}
+              title={pageTitle}
+              entry={entry}
+              locale={language?.code}
+              storefronts={storefronts}
+              imageSaves={imageSaves}
+            />
+          }
+        >
+          <Tabs value={tab} onValueChange={setTab} className="sfs-editor-tabs">
+            <div className="sfs-editor-tab-bar border-b">
+              <Tabs.List>
+                <Tabs.Trigger value="content">
+                  {t("storefrontStudio.editor.tabs.content")}
+                </Tabs.Trigger>
+                <Tabs.Trigger value="settings">
+                  {t("storefrontStudio.editor.tabs.settings")}
+                </Tabs.Trigger>
+              </Tabs.List>
+            </div>
+            <div
+              className="sfs-editor-body"
+              onFocusCapture={({ target }) => {
+                lastPath.current =
+                  target.closest<HTMLElement>("[data-path]")?.dataset.path ??
+                  lastPath.current
+              }}
+            >
+              {/* The dialog says the same, and offers the same. */}
+              {failure && !(isShowingChanges && failure.reason === "conflict") && (
+                <FailureNotice
+                  state={state}
+                  failure={failure}
+                  onRetry={() => void store.save()}
+                  onPublishAgain={() => {
+                    // The button that was used is gone in a moment.
+                    document.getElementById(PUBLISH_BUTTON_ID)?.focus()
+                    void store.publish()
+                  }}
+                  onCreateAgain={() => void store.createAgain()}
+                  onShowChanges={() => setShowingChanges(true)}
+                />
+              )}
+              {problems.length > 0 && (
+                <ProblemList
+                  ref={problemList}
+                  problems={problems}
+                  blockTypes={blockTypes}
+                  content={content}
+                  languageName={languageName}
+                  inert={isPublishing}
+                  onGoTo={goTo}
+                />
+              )}
+              {medusaEdits === null && (
+                <UnknownEdits
+                  inert={isPublishing}
+                  onRetry={() => store.readEdits()}
+                />
+              )}
+              {/* Until the languages are known, it is not known where they are. */}
+              {!languagesQuery.isPending && shownEdits.length > 0 && (
+                <EditsNotice
+                  edits={shownEdits}
+                  languages={
+                    language
+                      ? []
+                      : [
+                          ...new Set(
+                            shownEdits.map(({ locale }) => languageName(locale))
+                          ),
+                        ]
+                  }
+                  inert={isPublishing}
+                  onNext={goToEdit}
+                />
+              )}
+              {!languagesQuery.isPending && !language && (
+                <OtherEdits
+                  edits={unsettled.filter(({ locale }) => !codes.includes(locale))}
+                  content={content}
+                  blockTypes={blockTypes}
+                  languageName={languageName}
+                  originalName={languages?.original?.name}
+                  inert={isPublishing}
+                  onSettle={settle}
+                />
+              )}
+              {language && status && (
+                <TranslationSummary
+                  language={language}
+                  originalName={languages?.original?.name}
+                  status={status}
+                  isHomepage={isHome}
+                  inert={isPublishing}
+                  onNext={() => goToMissing(language.code)}
+                />
+              )}
+              <Tabs.Content
+                value="content"
+                className="sfs-editor-form"
+                inert={isPublishing}
+              >
+                {translating ? (
+                  <TranslationField
+                    // Each language has its own, and what is done there stays there.
+                    key={`title-${translating.language.code}`}
+                    label={t("storefrontStudio.editor.titleField")}
+                    kind="text"
+                    originalPath="title"
+                    translating={translating}
+                  />
+                ) : (
+                  <>
+                    <FormField
+                      label={t("storefrontStudio.editor.titleField")}
+                      path="title"
+                      error={errors.title}
+                      hint={
+                        isPublished
+                          ? undefined
+                          : t("storefrontStudio.editor.titleHint")
+                      }
+                    >
+                      {(control) => (
+                        <Input
+                          {...control}
+                          ref={titleInput}
+                          className="sfs-input"
+                          autoComplete="off"
+                          placeholder={t("storefrontStudio.editor.titleExample")}
+                          value={content.title}
+                          onChange={(event) => changeTitle(event.target.value)}
+                        />
+                      )}
+                    </FormField>
+                    {!isPublished && (
+                      <>
+                        <AddressField
+                          label={t("storefrontStudio.editor.address.title")}
+                          slug={content.slug}
+                          placeholder={t(
+                            "storefrontStudio.editor.address.example"
+                          )}
+                          error={errors.slug}
+                          onChange={(slug) => {
+                            followsTitle.current = false
+                            store.change({ slug })
+                          }}
+                          hint={
+                            followsTitle.current
+                              ? t("storefrontStudio.editor.address.hint")
+                              : undefined
+                          }
+                        />
+                        <div className="sfs-editor-line-between border-b" />
+                      </>
+                    )}
+                  </>
+                )}
+                <BlockList
+                  key={`blocks-${language?.code}`}
+                  blockTypes={blockTypes}
+                  blocks={content.blocks}
+                  refused={refused}
+                  problems={problemByPath}
+                  hasTitle={!isPublished}
+                  translating={translating}
+                  openKeys={openBlocks}
+                  onOpenChange={openBlock}
+                  store={store}
+                />
+              </Tabs.Content>
+              <Tabs.Content
+                value="settings"
+                className="sfs-editor-form"
+                inert={isPublishing}
+              >
+                <AddressSettings
+                  content={content}
+                  languages={languages}
+                  isPublished={isPublished}
+                  errors={errors}
+                  onChange={(path, slug) => store.change({ [path]: slug })}
+                />
+                <LanguageSwitches
+                  languages={languages?.languages ?? []}
+                  status={statuses}
+                  isHomepage={isHome}
+                  onChange={(code, isOn) =>
+                    store.change({ [translationPath("is_enabled", code)]: isOn })
+                  }
+                />
+                <ChannelsField
+                  ids={content.sales_channel_ids}
+                  error={errors.sales_channel_ids}
+                  onChange={(sales_channel_ids) =>
+                    store.change({ sales_channel_ids })
+                  }
+                />
+                {/* Only these follow the language that is chosen. */}
+                <SettingsSection
+                  key={`search-${language?.code}`}
+                  id={searchTitleId}
+                  title={t("storefrontStudio.editor.search.title")}
+                >
+                  {translating ? (
+                    <TranslationFields
+                      group="content_types"
+                      definition={definition}
+                      pathOf={fieldPath}
+                      translating={translating}
+                      hints={searchHints}
+                    />
+                  ) : (
+                    <DefinitionFields
+                      group="content_types"
+                      definition={definition}
+                      values={content.fields}
+                      pathOf={fieldPath}
+                      errors={errors}
+                      hints={searchHints}
+                      onChange={(name, value) =>
+                        store.change({ [fieldPath(name)]: value })
+                      }
+                    />
+                  )}
+                </SettingsSection>
+              </Tabs.Content>
+            </div>
+          </Tabs>
+        </EditorViews>
+        {entry && state.progress === "live" && (
+          <LiveMessage
+            title={pageTitle}
+            entry={entry}
+            storefront={storefronts.current}
+          />
+        )}
+        {/* One question at a time: whoever leaves is asked about that first. */}
+        {isShowingChanges && !guard.isLeaving && (
+          <ChangesDialog
+            state={state}
+            definition={definition}
+            blockTypes={blockTypes}
+            languageName={languageName}
+            onLoad={loadNewer}
+            onClose={() => setShowingChanges(false)}
+          />
+        )}
+        {guard.isAsking && (
+          <LeavePrompt
+            state={state}
+            onStay={guard.stay}
+            onLeave={guard.leave}
+          />
+        )}
+      </LanguagesContext>
     </ImageSavedContext>
   )
 }

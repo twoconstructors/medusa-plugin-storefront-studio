@@ -802,6 +802,15 @@ body:has(.sfs-editor) [data-sonner-toast] {
   overflow-wrap: anywhere;
 }
 
+/* What the draft has and no control shows. Each part is as high as its text. */
+.sfs-kept :is(.sfs-change, .sfs-version-text) {
+  flex: none;
+}
+
+.sfs-field > .sfs-kept {
+  margin-bottom: 4px;
+}
+
 .sfs-problems button:hover {
   text-decoration: underline;
 }
@@ -1817,7 +1826,8 @@ button.sfs-drop:focus-visible {
   .sfs-same-link + button,
   .sfs-still-correct,
   .sfs-edits-notice button,
-  .sfs-edit button {
+  .sfs-edit button,
+  .sfs-kept button {
     min-height: 44px;
   }
 

@@ -10,6 +10,7 @@ import { itemsOf, type EditedBlock, type EditedItem } from "./blocks"
 import { itemDefinition } from "./definitions"
 import {
   blockFieldPath,
+  blockTypePath,
   itemFieldPath,
   originalPath,
   partOf,
@@ -22,7 +23,12 @@ import {
 export type Place = {
   /** As `DraftStore` has it, with a block's key and not its id. */
   path: string
-  /** Missing for the title, the address and the sales channels. */
+  /**
+   * Where the form shows it, if that is not at its own path: a translation that is
+   * left over is below the fields of the original.
+   */
+  shownAt?: string
+  /** Missing for the title, the address, the sales channels and a whole block. */
   field?: FieldDescription
   /** Of what the field is in: of the item for one that is in an item. */
   definition?: DefinitionDescription
@@ -36,9 +42,13 @@ export type Place = {
   locale?: string
 }
 
+/** The `data-path` of what shows it. */
+export const shownPath = ({ path, shownAt = path }: Place): string => shownAt
+
 /**
  * From top to bottom, as in the form of a page that was never published. A list has
- * a place of its own, before those of its items.
+ * a place of its own, before those of its items. A block of a type that there is no
+ * longer has only one, which is its row.
  */
 export function placesOf(
   { blocks }: Pick<EditedContent, "blocks">,
@@ -48,13 +58,14 @@ export function placesOf(
   const inBlock = (
     block: EditedBlock,
     definition: DefinitionDescription | undefined
-  ): Place[] =>
-    (definition?.fields ?? []).flatMap((field) => {
+  ): Place[] => {
+    if (!definition) {
+      return [{ path: blockTypePath(block.key), block }]
+    }
+    return definition.fields.flatMap((field) => {
       const path = blockFieldPath(block.key, field.name)
       const ofItem =
-        definition && field.kind === "list"
-          ? itemDefinition(definition, field)
-          : undefined
+        field.kind === "list" ? itemDefinition(definition, field) : undefined
       return [
         { path, field, definition, block },
         ...(ofItem ? itemsOf(block, field.name) : []).flatMap((item) =>
@@ -68,6 +79,7 @@ export function placesOf(
         ),
       ]
     })
+  }
   return [
     { path: "title" },
     { path: "slug" },

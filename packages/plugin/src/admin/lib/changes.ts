@@ -15,6 +15,8 @@ import {
   translationPath,
 } from "./draft-parts"
 import type { DraftState } from "./draft-store"
+import { isEmptyValue } from "./leftovers"
+import { isUnshowable } from "./misfits"
 import { placesOf, translatedPlaces } from "./places"
 import { plainTextOf } from "./plain-rich-text"
 import { idsIn, isReference } from "./references"
@@ -62,6 +64,24 @@ export type Change =
       block?: EditedBlock
       item?: EditedItem
       isOn: boolean
+    }
+  /**
+   * What the definition of a block does not allow any more, which only the screen
+   * has: a field that is gone, a translation that is left over, or a value that
+   * does not fit.
+   */
+  | {
+      kind: "leftover"
+      block: EditedBlock
+      item?: EditedItem
+      /** Missing for a block of a type that there is no longer. */
+      definition?: DefinitionDescription
+      /** Missing for one that is gone. */
+      field?: FieldDescription
+      name: string
+      locale?: string
+      /** Missing when it was taken out. */
+      value?: EditedValues[string]
     }
   /** Whether the page is on in a language. */
   | { kind: "language"; locale: string; isOn: boolean }
@@ -118,6 +138,7 @@ export function changesOf(
           .flatMap((field) => listChanges(blockType, field, block, known))
       )
     }
+    changes.push(...leftoverChanges(blockType, block, known, block))
   }
   const { gone, isMoved } = compareOrder(content.blocks, stored.blocks)
   changes.push(
@@ -152,11 +173,29 @@ function listChanges(
   known: EditedBlock | undefined
 ): Change[] {
   const definition = itemDefinition(blockType, field)
-  const items = itemsOf(block, field.name)
-  const stored = itemsOf(known, field.name)
+  const { name } = field
+  const items = itemsOf(block, name)
+  const stored = itemsOf(known, name)
   const before = new Map(stored.map((item) => [item.key, item]))
   const { gone, isMoved } = compareOrder(items, stored)
+  const value = block.fields[name]
+  const was = known?.fields[name]
+  const isBroken = isUnshowable(field, value)
   return [
+    // Another kind of field had it before. New items say themselves that they are.
+    ...((isBroken || (isUnshowable(field, was) && items.length === 0)) &&
+    !isSame(value, was)
+      ? [
+          {
+            kind: "leftover" as const,
+            definition: blockType,
+            field,
+            name,
+            block,
+            ...(isBroken && { value }),
+          },
+        ]
+      : []),
     ...items.flatMap((item): Change[] => {
       const own = before.get(item.key)
       return [
@@ -164,6 +203,7 @@ function listChanges(
           ? [{ kind: "added" as const, definition, block, item }]
           : []),
         ...fieldChanges(definition, item.fields, own?.fields ?? {}, block, item),
+        ...leftoverChanges(definition, item, own, block, item),
       ]
     }),
     ...gone.map(
@@ -172,6 +212,61 @@ function listChanges(
     ...(isMoved
       ? [{ kind: "itemOrder" as const, definition: blockType, field, block }]
       : []),
+  ]
+}
+
+/**
+ * Of what the form has no control for, in every language: the fields that the
+ * definition does not have, and the translations of those that have none now.
+ */
+function leftoverChanges(
+  /** Missing for a type that there is no longer. All of it is left over then. */
+  definition: DefinitionDescription | undefined,
+  { fields, translations }: EditedBlock | EditedItem,
+  /** Missing for one that is not stored. */
+  known: EditedBlock | EditedItem | undefined,
+  block: EditedBlock,
+  item?: EditedItem
+): Change[] {
+  const fieldOf = (name: string) =>
+    definition?.fields.find((field) => field.name === name)
+  const change = (
+    name: string,
+    now: EditedValues[string] | undefined,
+    before: EditedValues[string] | undefined,
+    locale?: string
+  ): Change[] => {
+    const field = fieldOf(name)
+    const isEmpty = isEmptyValue(now)
+    return isSame(now, before) || (isEmpty && isEmptyValue(before))
+      ? []
+      : [
+          {
+            kind: "leftover",
+            definition,
+            field,
+            name,
+            block,
+            item,
+            locale,
+            ...(!isEmpty && { value: now }),
+          },
+        ]
+  }
+  const locales = Object.keys({ ...translations, ...known?.translations })
+  return [
+    ...Object.keys({ ...fields, ...known?.fields })
+      .filter((name) => !fieldOf(name))
+      .flatMap((name) => change(name, fields[name], known?.fields[name])),
+    ...locales.sort().flatMap((locale) => {
+      const now = translations[locale] ?? {}
+      const before = known?.translations[locale] ?? {}
+      return Object.keys({ ...now, ...before })
+        .filter((name) => !fieldOf(name)?.translatable)
+        .flatMap((name) =>
+          change(name, now[name]?.value, before[name]?.value, locale)
+        )
+    }),
   ]
 }
 
@@ -255,15 +350,17 @@ function fieldChanges(
     if (kind === "list") {
       return []
     }
-    if (kind === "boolean") {
-      const isOn = values[name] === true
-      return isOn === (before[name] === true)
-        ? []
-        : [{ kind: "switch", definition, field, block, item, isOn }]
-    }
     const value = values[name] ?? emptyValue(field)
-    if (isSame(value, before[name] ?? emptyValue(field))) {
+    const was = before[name] ?? emptyValue(field)
+    if (isSame(value, was)) {
       return []
+    }
+    if (block && isUnshowable(field, value)) {
+      return [{ kind: "leftover", definition, field, name, block, item, value }]
+    }
+    if (kind === "boolean") {
+      const isOn = value === true
+      return [{ kind: "switch", definition, field, block, item, isOn }]
     }
     const text = String(value)
     return [

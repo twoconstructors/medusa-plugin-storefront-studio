@@ -4,11 +4,12 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 import type {
+  BlockDescription,
   ContentError,
   DefinitionDescription,
   DraftContent,
 } from "../../definitions"
-import { emptyContent, type DefinitionGroup } from "./definitions"
+import { emptyContent } from "./definitions"
 import type {
   PublishDraft,
   ReadEntry,
@@ -66,7 +67,10 @@ export const useEntries = (
     staleTime: 0,
   })
 
-type Definitions = Record<DefinitionGroup, DefinitionDescription[]>
+type Definitions = {
+  content_types: DefinitionDescription[]
+  block_types: BlockDescription[]
+}
 
 const loadDefinitions = () =>
   sdk.client.fetch<Definitions>("/admin/content/definitions")
@@ -88,8 +92,11 @@ export type Entry = Omit<ListedEntry, "draft"> & {
 /** What an editor starts from. */
 export type OpenedEntry = {
   definition: DefinitionDescription
-  /** The blocks that there are, in the order in which they are offered. */
-  blockTypes: DefinitionDescription[]
+  /**
+   * The blocks that there are, in the order in which they are offered. One that is
+   * switched off is only on the pages that have it already.
+   */
+  blockTypes: BlockDescription[]
   empty: DraftContent
   /** Missing for a new one. */
   entry: Entry | undefined

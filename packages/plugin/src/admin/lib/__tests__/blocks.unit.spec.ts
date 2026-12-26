@@ -67,13 +67,43 @@ describe("a copy", () => {
         },
       },
     })
-    const { key, ...copy } = copyOf(block)
+    const { key, ...copy } = copyOf(block, hero)
     expect(key).not.toBe(block.key)
     expect(copy).toEqual({
       type: "hero",
       locales: ["de-DE"],
       fields: { heading: "Hello" },
       translations: { "de-DE": { heading: { value: "Hallo", original: "Hello" } } },
+    })
+  })
+
+  it("leaves out what its definition does not allow any more", () => {
+    const team = definition("team", { heading: "text", wide: "boolean", people: "list" })
+    team.fields[1].translatable = false
+    team.fields[2].fields = definition("item", { name: "text" }).fields
+    const text = (value: string) => ({ value, original: "Hello" })
+    const owner = (own: Record<string, string>) => ({
+      fields: { ...own, gone: "Old" },
+      translations: { "de-DE": { gone: text("Alt") } },
+    })
+    const block = withKey({
+      type: "team",
+      locales: null,
+      ...owner({ heading: "Hello", wide: "yes" }),
+      translations: {
+        "de-DE": { heading: text("Hallo"), wide: text("ja"), gone: text("Alt") },
+      },
+    })
+    const people = [owner({ name: "Ada" })]
+    const stored = withKey({ ...block, fields: { ...block.fields, people } })
+    expect(withoutKeys(copyOf(stored, team))).toEqual({
+      type: "team",
+      locales: null,
+      fields: {
+        heading: "Hello",
+        people: [{ fields: { name: "Ada" }, translations: { "de-DE": {} } }],
+      },
+      translations: { "de-DE": { heading: text("Hallo") } },
     })
   })
 })
@@ -147,7 +177,7 @@ describe("a block with a list", () => {
       id: "sffaq_1",
       fields: { heading: "Help", questions: [item("a", "Wieso?"), item("b")] },
     })
-    const copy = copyOf(block)
+    const copy = copyOf(block, faq)
     expect(copy).not.toHaveProperty("id")
     expect(withoutKeys(copy).fields).toEqual({
       heading: "Help",

@@ -1,5 +1,9 @@
 /// <reference types="jest" />
-import type { ContentError, DraftContent } from "../../../definitions"
+import type {
+  ContentError,
+  DefinitionDescription,
+  DraftContent,
+} from "../../../definitions"
 import {
   copyOf,
   itemsOf,
@@ -44,6 +48,29 @@ const EMPTY: DraftContent = {
   fields: { seo_title: "", hide_from_search: false },
   translations: {},
   blocks: [],
+}
+
+const text = (name: string) => ({
+  name,
+  kind: "text" as const,
+  label: name,
+  required: false,
+  translatable: true,
+})
+const FAQ: DefinitionDescription = {
+  type: "faq",
+  label: "FAQ",
+  description: null,
+  fields: [
+    text("heading"),
+    {
+      ...text("questions"),
+      kind: "list",
+      translatable: false,
+      fields: [text("question"), text("link")],
+    },
+  ],
+  together: [],
 }
 
 const HIDDEN = {
@@ -1136,7 +1163,7 @@ describe("DraftStore with blocks", () => {
     const [sent] = requests[1].content.blocks
     expect(sent.fields.questions).toEqual([
       item("Aa", "q1", "/old"),
-      { ...item("B"), fields: { question: "B", link: null } },
+      { ...item("B"), fields: { question: "B" } },
     ])
     await accept(1, {
       blocks: [faqWith(item("Aa", "q1", "/old"), item("B", "q2"))],
@@ -1206,7 +1233,7 @@ describe("DraftStore with blocks", () => {
     const stored = faq("Help", { id: "a", items: ["q1", "q2"] })
     const { store, requests, pause, accept } = open({ blocks: [stored] })
     const [block] = shown(store)
-    store.changeBlocks(() => [block, copyOf(block)])
+    store.changeBlocks(() => [block, copyOf(block, FAQ)])
     store.change({ [blockFieldPath(block.key, "heading")]: "More help" })
     await pause()
     expect(requests[0].content.blocks).toEqual([
@@ -1290,7 +1317,7 @@ describe("DraftStore with blocks", () => {
     await refuse(0, "blocks.a.fields.link", "blocks.1.fields.link")
     expect(requests[1].content.blocks).toEqual([
       hero("Aa", "a"),
-      { ...hero("B"), fields: { heading: "B", link: null } },
+      { ...hero("B"), fields: { heading: "B" } },
     ])
     await accept(1, withIds(requests[1].content))
     expect(shown(store)).toMatchObject([

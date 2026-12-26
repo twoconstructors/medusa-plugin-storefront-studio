@@ -63,6 +63,7 @@ export const PlaceMenu = ({
   canDuplicate = false,
   canRemove = false,
   isInLine = false,
+  whyNotDuplicate,
   whyNotUp,
   whyNotDown,
   side,
@@ -79,6 +80,7 @@ export const PlaceMenu = ({
   canRemove?: boolean
   /** Whether they stand beside each other, so that none is above another. */
   isInLine?: boolean
+  whyNotDuplicate?: string
   /** Why it cannot be moved up, if it cannot. */
   whyNotUp: string | undefined
   whyNotDown: string | undefined
@@ -138,6 +140,7 @@ export const PlaceMenu = ({
           <MenuAction
             icon={<SquareTwoStack />}
             label={text("duplicate")}
+            reason={whyNotDuplicate}
             onSelect={choose("duplicate")}
           />
         )}

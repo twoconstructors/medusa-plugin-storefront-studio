@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with six kinds of blocks: Hero, Product grid, Image with text, Rich text, FAQ and Call to action. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language.
+> **Before the first release.** The plugin is not on npm yet. It has pages with six kinds of blocks: Hero, Product grid, Image with text, Rich text, FAQ and Call to action, and with [blocks of your own](#your-own-blocks). The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language.
 
 ## Set up
 
@@ -70,9 +70,13 @@ The editor opens the page at `url` and `preview_path` in a frame, with `type`, `
 
 ### Your own blocks
 
-A block of your own has a model in a module of your store and a definition in the plugin's options. The definition gives it a form in the editor and the checks on the server, so it needs no admin code. It is translated, previewed, published and returned by the Store API like the plugin's own blocks, and needs a component [in your storefront](../storefront/README.md#your-stores-own-blocks).
+A block of your own has a model in a module of your store and a definition in the plugin's options. The definition gives it a form in [the editor](#the-editor) and the checks on the server, so it needs no admin code. It is translated, previewed, published and returned by the Store API like the plugin's own blocks. This guide makes a Testimonial, a quote with a name and a photo.
 
-Write the model. `blockColumns` adds the columns that every block needs, and takes the prefix of the block's ids:
+[The example store](../../apps/store/src/modules/blocks) has this block, and a Team with a list of members. [The example storefront](../../apps/storefront/components) has a component for both.
+
+#### 1. Write the model
+
+`blockColumns` adds the columns that every block needs, and takes the prefix of the block's ids:
 
 ```ts
 // src/modules/blocks/models/testimonial.ts
@@ -89,13 +93,50 @@ export const Testimonial = model
   .indexes([{ on: ["entry_id"] }])
 ```
 
-Put it in [a module](https://docs.medusajs.com/learn/fundamentals/modules) of your store, here `blocks`, in a file directly in the module's folder `models`. Medusa looks for models only there: it skips subfolders and files with the name `index`. The module's service has to extend `MedusaService({ Testimonial })`, with every model of your blocks and their lists. The plugin reads and writes the blocks of all pages through that module, so a model that is missing in either place stops the server. Create its table with `npx medusa db:generate blocks` and `npx medusa db:migrate`. Then add the module and the block to `medusa-config.ts`:
+Mark a text, an image and a link `translatable()` now if visitors should see them in their language: [doing it later](#add-a-translatable-field-later) takes a script. An optional one needs `.default("")`.
+
+- **A model's name and its id prefix** must be its own in the whole store, or Medusa's cache and its translations mix the two models up. A prefix has only lower-case letters and digits. One that a model of the plugin or of another of your blocks has stops the server. One that a model of Medusa or of another module has, such as the name `product` or the prefix `prod`, is only logged as an error when the server has started, so look in the log after you add a block. A module that does not tell Medusa its names or prefixes is not checked.
+- **A column that has no field** in the definition needs `.nullable()` or a `.default()`, and a `belongsTo` relation needs `.nullable()`, because nothing fills them in.
+
+#### 2. Add it to a module
+
+Put the model in [a module](https://docs.medusajs.com/learn/fundamentals/modules) of your store, here `blocks`, in a file directly in the module's folder `models`. Medusa looks for models only there: it skips subfolders and files with the name `index`. The module's service names every model of your blocks and their lists:
+
+```ts
+// src/modules/blocks/service.ts
+import { MedusaService } from "@medusajs/framework/utils"
+import { Testimonial } from "./models/testimonial"
+
+export default class BlocksService extends MedusaService({ Testimonial }) {}
+
+// src/modules/blocks/index.ts
+import { Module } from "@medusajs/framework/utils"
+import BlocksService from "./service"
+
+export default Module("blocks", { service: BlocksService })
+
+// medusa-config.ts
+modules: [{ resolve: "./src/modules/blocks" }],
+```
+
+The plugin reads and writes the blocks of all pages through that module, so a model that is missing in the folder or in the service stops the server.
+
+#### 3. Create its table
+
+```sh
+npx medusa db:generate blocks
+npx medusa db:migrate
+```
+
+The first command writes the migration, which belongs in your repository. The second one runs it, here and on every server.
+
+#### 4. Register the block
+
+Add the definition to the plugin's options in `medusa-config.ts`:
 
 ```ts
 import { defineBlock, field } from "medusa-plugin-storefront-studio/blocks"
 import { Testimonial } from "./src/modules/blocks/models/testimonial"
-
-modules: [{ resolve: "./src/modules/blocks" }],
 
 // in the plugin's options
 blocks: [
@@ -129,6 +170,8 @@ blocks: [
 | `field.boolean()` | `model.boolean()` |
 | `field.list({ itemLabel, model, fields })` | None: its items have a model of their own |
 
+A wrong definition stops the server with a message that names it. When it starts, the block is under **Your blocks** in the editor's drawer. All blocks of your own have the same icon and drawing there, so the description tells them apart.
+
 The model of a list's items is in the same module, and has `itemColumns` in place of `blockColumns`:
 
 ```ts
@@ -147,14 +190,66 @@ members: field.list({
 }),
 ```
 
-A wrong definition stops the server with a message that names it. Two rules are about the models:
-
-- **A model's name and its id prefix** must be its own in the whole store, or Medusa's cache and its translations mix the two models up. A prefix has only lower-case letters and digits. One that a model of the plugin or of another of your blocks has stops the server. One that a model of Medusa or of another module has, such as the name `product` or the prefix `prod`, is only logged as an error when the server has started, so look in the log after you add a block. A module that does not tell Medusa its names or prefixes is not checked.
-- **A column that has no field** needs `.nullable()` or a `.default()`, and a `belongsTo` relation needs `.nullable()`, because nothing fills them in.
-
 When a page is published, taken offline or deleted, the module's own model events are sent, such as `blocks.testimonial.created`. Do not write these tables yourself: the next publish replaces what is in them.
 
-[The example store](../../apps/store/src/modules/blocks) has this block, and a Team with a list of members. [The example storefront](../../apps/storefront/components) has a component for both.
+#### 5. Render it in your storefront
+
+A block without a component is left out of the page, also in the preview. With `medusa-storefront-studio-react`, write a component for its `fields` and add it under the block's type:
+
+```tsx
+import { ContentBlocks, type Block, type Image } from "medusa-storefront-studio-react"
+
+type TestimonialFields = { quote: string; author: string; photo: Image | null }
+
+const Testimonial = ({ fields }: Block<TestimonialFields>) => (
+  <figure>
+    <blockquote>{fields.quote}</blockquote>
+    <figcaption>{fields.author}</figcaption>
+  </figure>
+)
+
+<ContentBlocks blocks={entry.blocks} components={{ testimonial: Testimonial }} />
+```
+
+[Its README](../storefront/README.md#your-stores-own-blocks) has the type of each kind of field. A storefront without React reads the same `fields` from [the Store API](#read-content-in-a-storefront).
+
+#### Add a translatable field later
+
+A new field needs its column in the model, its line in the definition and a migration. Give the column a default, because there are rows already:
+
+```ts
+company: model.text().translatable().default(""),
+```
+
+Medusa stores once which fields of a table can be translated, when it first sees the table. So a translatable field that comes later also needs a script, or visitors get its original in every language, although the editor saves the translations. Add it in the same change:
+
+```ts
+// src/migration-scripts/translate-testimonial-company.ts
+import type { MedusaContainer } from "@medusajs/framework/types"
+import { Modules } from "@medusajs/framework/utils"
+
+export default async function translateTestimonialCompany({
+  container,
+}: {
+  container: MedusaContainer
+}) {
+  const translation = container.resolve(Modules.TRANSLATION)
+  // By the name of the model, which for a list is that of its items.
+  const [settings] = await translation.listTranslationSettings({
+    entity_type: "testimonial",
+  })
+  // Without settings, the next start stores all fields of the model.
+  if (settings && !settings.fields.includes("company")) {
+    await translation.updateTranslationSettings({
+      id: settings.id,
+      entity_type: settings.entity_type,
+      fields: [...settings.fields, "company"],
+    })
+  }
+}
+```
+
+`npx medusa db:migrate` runs it after the migrations, once in each database. Medusa remembers a script by the name of its file alone, so give it one that no other script in your store or its plugins has.
 
 #### Switch off, change or remove a block
 
@@ -164,7 +259,12 @@ When a page is published, taken offline or deleted, the module's own model event
 disabledBlocks: ["call_to_action"],
 ```
 
-Nobody can add such a block any more. The ones on pages stay: they can be edited, moved, published and duplicated, and visitors see them. A type that does not exist stops the server.
+Nobody can add such a block any more, also not by duplicating one. The ones on pages stay: they can be edited, moved, translated and published, a page can be duplicated with them, and visitors see them. A type that does not exist stops the server.
+
+**Before you change a block that is in use:**
+
+- **Add a field rather than change the kind of one.** A value of another kind, such as a text in a field that is a list of products now, does not fit, and an editor has to replace it on each page.
+- **Give a block that needs another table a new type,** and switch the old one off. Do not give the same type another model, and do not rename its model or that of its list. Medusa keeps translations under the name of the model, so visitors would get the original in every language, and the next publish of each translated page would be refused with `changed_in_medusa`.
 
 When you change or remove a definition, nothing that editors wrote is lost. Images are the exception: one that only a block or a field that is gone uses no longer counts as used, so someone can delete it for good. What a page has already and the definition no longer allows can stay in its draft, but it cannot be added or changed:
 
@@ -174,11 +274,18 @@ When you change or remove a definition, nothing that editors wrote is lost. Imag
 | A field is gone | Keeps its value, with a warning | Goes through without the field | Does not get the field |
 | A value does not fit its field any more, such as a text in a field that is a link now | Keeps it, with a warning | Is refused until the value is changed | Gets an empty value |
 
-Restoring a version works like saving. A duplicate leaves out blocks and lists that are gone. When you bring the definition back, everything that was kept works again.
+The editor shows all of it, to copy, replace or take out ([the editor](#the-editor)). Restoring a version works like saving. A duplicate leaves out blocks and lists that are gone. When you bring the definition back, everything that was kept works again. If its model was gone too, Medusa has switched its translations off: switch them on again in Medusa's translation settings.
 
 **Before you bring a definition back,** look for pages that lost the block in the meantime. The plugin cannot reach the table of a block that is gone, so a publish without the block leaves its rows there. Once the definition is back, visitors see those blocks again until the page is published again. Delete the rows of these pages from the block's table, and from those of its lists, before the server starts with the definition. Otherwise publish the pages right after it: a publish before it does not help. A value that was taken out of a field while the field was gone shows again in the same way.
 
-For the same reason, the rows would stay after you remove a definition for good. To remove a block, switch it off first, take it off your pages and publish them, and only then remove the definition and the table.
+For the same reason, the rows would stay after you remove a definition for good. **To retire a block safely:**
+
+1. Name it in `disabledBlocks`, so that nobody adds it any more.
+2. Take it off your pages and publish them. While a live page has it, its table has a row with the `entry_id` of that page.
+3. When the table is empty, remove the definition, and then the component from your storefront.
+4. Remove the model from the module, and create and run the migration that drops the table.
+
+An earlier version of a page still has the block. After restoring one, the editor says that the block is gone, and it has to be removed before the page can be published.
 
 ## The Storefront section
 
@@ -208,9 +315,11 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 - **When you change an original,** its translations are out of date, but stay live with the next publish. The language shows the new wording and the old one. Change the translation, or click **Still correct** to keep it.
 - **A text that was changed in Medusa,** under Settings → Translations, is live already but not in the draft. The editor counts these texts above the form, and **Next change** leads from one to the next. In place of its field, each shows the text **In this draft** and the one that is **Live now**. **Keep the draft** puts the draft's text in the place of Medusa's with the next publish, and **Use the live text** takes Medusa's into the draft, as a translation of the original as it is now. An image is shown with its picture and its name. What is not valid, such as broken rich text, an unsafe link or an image that does not exist, cannot be taken. The page can be published when all of them are settled, also those in a language that your store does not have any more: the original shows these above its form.
 - **The address** is below the title and follows it until you change it yourself or the page is published. From the first publish on, it is under **Settings**, also when the page is unpublished later.
-- **Blocks** are listed below the title, each closed with its first text below its name, or with what it needs when it has none. Click it to edit its fields. **Add block** opens a drawer with a small drawing of each block and a search, and puts the new one at the end.
+- **Blocks** are listed below the title, each closed with its first text below its name, or with what it needs when it has none. Click it to edit its fields. **Add block** opens a drawer with a small drawing of each block and a search, and puts the new one at the end. The blocks that [your store defines](#your-own-blocks) are under **Your blocks**, and work like the others. A block that is [switched off](#switch-off-change-or-remove-a-block) is not in the drawer and cannot be duplicated, but can be edited where it is.
 - **A block's menu** duplicates it with its translations, moves it up or down, or removes it. Removing one asks first when it has any content. With the keyboard on the button that opens a block or on its menu button, <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> moves it too.
 - **The questions of an FAQ** are rows in its form, up to 100. Click one to open its question and answer. **Add question** adds one at the end. The menu at the left of a row moves it up or down, and so does <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> on the row. The bin removes it with its translations, and asks first when it has any content. In a language, each row says how many of its texts are missing or out of date.
+- **Any other list,** such as the members in a block of your own, works like the questions of an FAQ.
+- **When a block was changed in the store's code,** what the page has from before stays until you take it out, and a save never loses it. A block that the store no longer has says so in its row. Open it to copy what is in it; it can be moved and removed, but not edited or duplicated. A field that no longer exists is below the others, with all its texts, **Copy** and **Take out**, and stops no publish. A value that does not fit its field any more is marked there: type or choose another one, or take it out. All of that is in the original, except a text that does not fit in one of your store's languages, which is in that language. Duplicating a block leaves these out.
 - **A Product grid** shows chosen products or a collection. Choose which at the top of its form; the other choice is kept, and is there again when you switch back. **Limit** is the most products that visitors see, from 1 to 100.
 - **To choose products,** click **Choose products**, or **Edit** when there are some. A drawer lists the products of your Medusa store, with a search, filters and sorting. Tick up to 100. They are added in the order in which you tick them, after those that are there, and a tick stays while you search or turn the page. **Save** puts the choice in the form, and **Cancel** leaves it as it was. Drafts are marked, and can be chosen too: visitors do not see a product until it is published and in the storefront's sales channel.
 - **A chosen product's menu,** which opens when you click the product, moves it earlier or later, or removes it. <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> on the product moves it too.

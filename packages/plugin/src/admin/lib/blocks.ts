@@ -8,6 +8,7 @@ import { isRecord } from "../../definitions/is-record"
 import { isItems, mapItems, withoutIds } from "../../definitions/items"
 import { withoutReplaces } from "../../definitions/replaces"
 import { emptyFields, itemDefinition } from "./definitions"
+import { misfitOf } from "./misfits"
 
 /**
  * A block on the screen. A new one gets its id only from the save that stores
@@ -110,9 +111,62 @@ export const newBlock = (definition: DefinitionDescription): EditedBlock =>
     translations: {},
   })
 
-/** Without the ids, which are the original's. */
-export const copyOf = ({ key: _key, ...block }: EditedBlock): EditedBlock =>
-  withKey(withoutReplaces({ blocks: [withoutIds(block)] }).blocks[0])
+/**
+ * Without the ids, which are the original's, and without what the definition does
+ * not allow any more: the server keeps that only where it is stored.
+ */
+export function copyOf(
+  block: EditedBlock,
+  definition: DefinitionDescription
+): EditedBlock {
+  const { key: _key, ...allowed } = withAllowed(block, definition)
+  const lists = new Map(
+    definition.fields.map((field) => [field.name, itemDefinition(definition, field)])
+  )
+  return withKey(
+    withoutReplaces({
+      blocks: [
+        withoutIds(
+          mapItems<Omit<EditedBlock, "key">, EditedItem>(allowed, (item, list) =>
+            withAllowed(item, lists.get(list) ?? definition)
+          )
+        ),
+      ],
+    }).blocks[0]
+  )
+}
+
+/** Without the fields that are gone, and without a value that does not fit. */
+function withAllowed<Owner extends EditedBlock | EditedItem>(
+  owner: Owner,
+  { fields }: DefinitionDescription
+): Owner {
+  const has = (name: string, value: unknown, isTranslation = false) => {
+    const field = fields.find((field) => field.name === name)
+    return (
+      field !== undefined &&
+      (!isTranslation || field.translatable) &&
+      !misfitOf(field, value)
+    )
+  }
+  return {
+    ...owner,
+    // The server fills in what is missing.
+    fields: Object.fromEntries(
+      Object.entries(owner.fields).filter(([name, value]) => has(name, value))
+    ),
+    translations: Object.fromEntries(
+      Object.entries(owner.translations).map(([locale, texts]) => [
+        locale,
+        Object.fromEntries(
+          Object.entries(texts).filter(([name, { value }]) =>
+            has(name, value, true)
+          )
+        ),
+      ])
+    ),
+  }
+}
 
 /**
  * The same blocks, or items of a list, with one of them one place up (-1) or down
@@ -177,7 +231,8 @@ export function summaryOf(
       }
       continue
     }
-    const value = String(content)
+    // One of another kind is from before the definition changed, and is no text.
+    const value = typeof content === "string" ? content : ""
     let text = ""
     if (kind === "text" || kind === "textarea") {
       text = value

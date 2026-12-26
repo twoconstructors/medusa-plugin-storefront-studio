@@ -10,8 +10,14 @@ import {
   type EditedContent,
 } from "./draft-parts"
 import type { DraftState } from "./draft-store"
+import { leftoverPlaces } from "./leftovers"
 import type { Edit } from "./medusa-edits"
-import { placesOf, translatedPlaces, type Place } from "./places"
+import {
+  placesOf,
+  shownPath,
+  translatedPlaces,
+  type Place,
+} from "./places"
 import { idsIn } from "./references"
 
 /** Why the draft could not be published. */
@@ -49,7 +55,7 @@ export function problemsOf(
   }
   /** With the path that each has here. */
   const left = new Map(
-    withoutRepeats(unpublished.errors).map((error) => [
+    withoutRepeats(unpublished.errors.map(ofWholeList)).map((error) => [
       error,
       ownPath(error.path, unpublished.content.blocks),
     ])
@@ -68,10 +74,15 @@ export function problemsOf(
   const places = placesOf(unpublished.content, definition, blockTypes)
   for (const place of [
     ...places,
+    ...leftoverPlaces(unpublished.content, blockTypes, locales),
     ...locales.flatMap((locale) => translatedPlaces(places, locale)),
   ]) {
     for (const [error, path] of left) {
-      if (path === place.path) {
+      if (
+        path === place.path &&
+        // That is settled above the form, and not where the text is left over.
+        !(place.shownAt && error.code === "changed_in_medusa")
+      ) {
         left.delete(error)
         const product = productIn(error, place, unpublished.content)
         if (product === undefined) {
@@ -119,18 +130,27 @@ export function problemsOf(
   }))
 }
 
-/** Of several at one place, the first. */
+/** By the path where the form shows them. Of several at one place, the first. */
 export function errorsByPath(
   problems: Problem[]
 ): Record<string, ContentError> {
   const errors: Record<string, ContentError> = {}
   for (const { error, place } of problems) {
     if (place) {
-      errors[place.path] ??= error
+      errors[shownPath(place)] ??= error
     }
   }
   return errors
 }
+
+/**
+ * What is no item, such as a product from when the field had those, has no place
+ * of its own. The list as a whole does not fit then.
+ */
+const ofWholeList = (error: ContentError): ContentError => ({
+  ...error,
+  path: error.path.replace(/^(blocks\.[^.]+\.fields\.[^.]+)\.\d+$/, "$1"),
+})
 
 /**
  * Two deleted sales channels are two errors with one text. Two deleted products
@@ -167,18 +187,26 @@ const isStillChosen = (
   place: Place,
   content: EditedContent
 ): boolean =>
-  counts(place, content) && productsAt(content, place.path).includes(product)
+  counts(place, UNKNOWN_PRODUCT, content) &&
+  productsAt(content, place.path).includes(product)
 
-/** Whether the field is still there, and in the form beside what others have now. */
+/** What is not asked of a field that does not count beside what others have now. */
+const WHILE_IN_USE = ["required", UNKNOWN_PRODUCT, "unknown_collection"]
+
+/** Whether the field is still there, and the code still about it. */
 function counts(
   { field, definition, block, item }: Place,
+  code: string,
   content: EditedContent
 ): boolean {
   const now = block && blockOf(content, block.key)
   const owner = item ? itemIn(now, item.key) : block ? now : content
   return (
     owner !== undefined &&
-    (!field || !definition || isInUse(definition, field, owner.fields))
+    (!field ||
+      !definition ||
+      !WHILE_IN_USE.includes(code) ||
+      isInUse(definition, field, owner.fields))
   )
 }
 
@@ -209,7 +237,7 @@ function isChanged(
   refused: EditedContent
 ): boolean {
   const { path, field, definition } = place
-  if (!counts(place, content)) {
+  if (!counts(place, code, content)) {
     return true
   }
   if (originalPath(path) === "slug") {

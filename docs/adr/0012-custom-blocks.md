@@ -81,6 +81,14 @@ What that means in detail, amended 2026-12-26 (D10.4):
 - **A new block** is one that the stored draft does not have. So a switched-off block that was removed and saved cannot be brought back, except by restoring a version.
 - **When the definition comes back,** what was kept works again, and the Store API returns the live rows again as the last publish that had the definition left them, also when the block was removed and the page published since. So content that was taken down is public again, without a publish, until the page is published with the definition. The plugin cannot prevent it: it does not reach the table while the definition is gone, and nothing marks the rows. The same goes for a value that was taken out of a field while that was gone. The guide says what to do. A publish without a field leaves its translation in Medusa too. So if the page was published in between, that text is listed as edited in Medusa, and a draft that has another one by then has to choose ([0007](0007-languages-and-translations.md)).
 
+**In the editor,** nothing of this has to be found out by a refused publish. Amended 2026-12-26 (D10.5):
+
+- **A block whose type is gone** says so in its row, and is one thing to fix. It can be moved and removed, and opened to copy what is in it. Nothing of it can be edited.
+- **A field that is gone** is named below the others, by a label that is made from its name, with its original and its translations to copy and one way to take all of it out. One that is empty is not named: there is nothing to copy, and it stops nothing.
+- **A value that does not fit** is marked at its field before a publish, with the check's own text, as long as it is as it was stored. When the control of the field cannot show it, such as a text in a switch, it stands above the control, which is empty. A new value replaces it. So the forms run the checks of `definitions/fields.ts` too, and have none of their own.
+- **All of it is in the form of the original,** also the translations of a field that is the same in every language now, and those that do not fit in a language that the store does not have any more. A translation that does not fit in one of the store's languages is in that language.
+- **Duplicate leaves out** what no longer matches, because the server refuses it in a new block. A block whose type is gone or switched off cannot be duplicated, and its menu says why.
+
 ## Consequences
 
 - A store adds a block with a model, a migration and a definition. It gets checks, translations, versions, preview, the editor and the Store API without more code.
@@ -105,4 +113,4 @@ What that means in detail, amended 2026-12-26 (D10.4):
 - **Custom block API.** Export what a store needs to define a block from `medusa-plugin-storefront-studio/blocks` only, and load no service and no screen there. Add options; do not rename or remove them. Refuse a wrong definition at the start, and name it.
 - **Store's tables.** Read and write a store's block tables only inside the plugin's transaction, with a fresh manager of that module that has the transaction's context and an event manager of its own, and flush it before the commit. (with: 0003)
 - **Switched-off blocks.** Refuse a new block of a type in `disabledBlocks` with `disabled_block`, and treat one that the stored draft has like any other.
-- **Content without a definition.** Keep what the stored draft has and its definition no longer allows, warn about it on a save, and refuse the same when it is new. A publish refuses it too, except a field that is gone, which it leaves out. (with: 0002)
+- **Content without a definition.** Keep what the stored draft has and its definition no longer allows, warn about it on a save, and refuse the same when it is new. A publish refuses it too, except a field that is gone, which it leaves out. The editor shows it, to copy, replace or take out. (with: 0002)

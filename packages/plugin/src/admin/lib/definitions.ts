@@ -7,6 +7,8 @@ import type {
   FieldValue,
   SelectOption,
 } from "../../definitions"
+import { labelOf } from "../../definitions/define"
+import { misfitOf } from "./misfits"
 
 /**
  * Of a field that nobody has filled in, but not of a list. A choice has its first
@@ -38,12 +40,17 @@ export function isInUse(
   values: Record<string, unknown>
 ): boolean {
   const other = fields.find(({ name }) => name === condition?.field)
-  return (
-    !condition ||
-    !other ||
-    (values[other.name] ?? emptyValue(other)) === condition.value
-  )
+  if (!condition || !other) {
+    return true
+  }
+  const value = values[other.name] ?? emptyValue(other)
+  // As on the server, one that does not fit counts as an empty one.
+  return (misfitOf(other, value) ? emptyValue(other) : value) === condition.value
 }
+
+/** What to call a field or a block that no definition names any more. */
+export const labelFromName = (name: string): string =>
+  labelOf({ fields: { [name]: {} } }, name)
 
 /** Every field of a new block. */
 export const emptyFields = ({ fields }: DefinitionDescription): BlockValues =>
@@ -97,7 +104,7 @@ export const useDefinitionTexts = (group: DefinitionGroup) => {
     t(`storefrontStudio.definitions.${group}.${path}`, { defaultValue })
 
   return {
-    labelOf: ({ type, label }: DefinitionDescription) =>
+    labelOf: ({ type, label }: Pick<DefinitionDescription, "type" | "label">) =>
       text(`${type}.label`, label),
     descriptionOf: ({ type, description }: DefinitionDescription) =>
       text(`${type}.description`, description ?? ""),

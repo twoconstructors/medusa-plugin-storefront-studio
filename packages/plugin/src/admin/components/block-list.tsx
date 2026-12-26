@@ -8,6 +8,7 @@ import { Badge, Button, IconButton, Text } from "@medusajs/ui"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import type {
+  BlockDescription,
   ContentError,
   DefinitionDescription,
   FieldDescription,
@@ -22,6 +23,7 @@ import {
 import { isInUse, useDefinitionTexts } from "../lib/definitions"
 import {
   blockFieldPath,
+  blockTypePath,
   isInBlock,
   localeOf,
   withTranslatedTexts,
@@ -37,6 +39,7 @@ import { AskPrompt } from "./ask-prompt"
 import { BlockIcon } from "./block-picture"
 import { DefinitionFields } from "./definition-fields"
 import { CONTROL } from "./form-field"
+import { Leftovers, UnknownBlock } from "./kept-value"
 import { ListField } from "./list-field"
 import { moveWithKeys, MOVE_KEYS, PlaceMenu, type PlaceAction } from "./place-menu"
 import {
@@ -72,7 +75,7 @@ export const BlockList = ({
   onOpenChange,
   store,
 }: {
-  blockTypes: DefinitionDescription[]
+  blockTypes: BlockDescription[]
   blocks: EditedBlock[]
   /** By path, why the server refused a value. */
   refused: Record<string, ContentError>
@@ -110,7 +113,11 @@ export const BlockList = ({
   }
 
   const duplicate = (block: EditedBlock) => {
-    const copy = copyOf(block)
+    const definition = definitionOf(block)
+    if (!definition) {
+      return
+    }
+    const copy = copyOf(block, definition)
     store.changeBlocks((blocks) =>
       blocks.flatMap((other) =>
         other.key === block.key ? [other, copy] : [other]
@@ -263,8 +270,8 @@ const Block = ({
   onMove,
 }: {
   block: EditedBlock
-  /** Missing for a type that the plugin does not know. */
-  definition: DefinitionDescription | undefined
+  /** Missing for a type that there is no longer. */
+  definition: BlockDescription | undefined
   label: string
   summary: string
   /** Both of them, for what has no other text. */
@@ -352,9 +359,13 @@ const Block = ({
         definition &&
         isInUse(definition, field, fields)
     )
-    .flatMap(({ name }) => idsIn(fields[name])).length
-  const summaryText =
-    neededLabel === undefined
+    // From when the field was of another kind, it can have a text.
+    .flatMap(({ name }) =>
+      Array.isArray(fields[name]) ? idsIn(fields[name]) : []
+    ).length
+  const summaryText = !definition
+    ? t("storefrontStudio.editor.blocks.gone")
+    : neededLabel === undefined
       ? [
           summary,
           productCount > 0 &&
@@ -372,7 +383,10 @@ const Block = ({
           })
 
   return (
-    <li className="bg-ui-bg-component shadow-elevation-card-rest rounded-lg">
+    <li
+      className="bg-ui-bg-component shadow-elevation-card-rest rounded-lg"
+      data-path={definition ? undefined : blockTypePath(key)}
+    >
       <div
         className="sfs-block-bar"
         onKeyDownCapture={translating ? undefined : moveWithKeys(onMove)}
@@ -422,6 +436,13 @@ const Block = ({
             icon={<EllipsisHorizontal />}
             canDuplicate
             canRemove
+            whyNotDuplicate={
+              !definition
+                ? t("storefrontStudio.editor.blocks.actions.isGone")
+                : definition.is_enabled
+                  ? undefined
+                  : t("storefrontStudio.editor.blocks.actions.isOff")
+            }
             whyNotUp={
               isFirst
                 ? t("storefrontStudio.editor.blocks.actions.isFirst")
@@ -483,21 +504,28 @@ const Block = ({
               />
             </>
           ) : definition ? (
-            <DefinitionFields
-              group="block_types"
-              definition={definition}
-              values={fields}
-              pathOf={pathOf}
-              errors={{ ...problems, ...refused }}
-              listOf={listOf}
-              onChange={(field, value) =>
-                store.change({ [pathOf(field)]: value })
-              }
-            />
+            <>
+              <DefinitionFields
+                group="block_types"
+                definition={definition}
+                values={fields}
+                pathOf={pathOf}
+                errors={{ ...problems, ...refused }}
+                listOf={listOf}
+                onChange={(field, value) =>
+                  store.change({ [pathOf(field)]: value })
+                }
+              />
+              <Leftovers
+                owner={block}
+                definition={definition}
+                pathOf={pathOf}
+                errors={problems}
+                onChange={(parts) => store.change(parts)}
+              />
+            </>
           ) : (
-            <Text size="small" leading="compact" className="text-ui-fg-muted">
-              {t("storefrontStudio.editor.blocks.unknown", { type })}
-            </Text>
+            <UnknownBlock block={block} name={name} />
           )}
         </div>
       )}

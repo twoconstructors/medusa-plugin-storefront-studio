@@ -15,9 +15,11 @@ import {
 import { useImageNames } from "../lib/images"
 import { useReferenceNames } from "../lib/products"
 import type { ReferenceKind } from "../lib/references"
+import { useCopy } from "../lib/use-copy"
 import { useErrorText } from "../lib/use-error-text"
 import { useFailureText } from "../lib/use-failure-text"
 import { useFieldName } from "../lib/use-field-name"
+import { useReadable } from "../lib/use-readable"
 import { Failure } from "./failure"
 
 /**
@@ -44,8 +46,7 @@ export const ChangesDialog = ({
   const errorText = useErrorText()
   const failureText = useFailureText()
   const [focused] = useState(() => document.activeElement)
-  /** For a screen reader too, which does not see that a text was copied. */
-  const [note, setNote] = useState("")
+  const { note, copy } = useCopy()
 
   const { entry, failure, failed } = state
   const conflict = failure?.reason === "conflict" ? failure : undefined
@@ -80,16 +81,6 @@ export const ChangesDialog = ({
     networkMode: "always",
   })
   const loadFailure = load.error && toFailure(load.error, true)
-
-  const copy = async (text: string, done: string) => {
-    try {
-      // Missing without https, and then an error like any other.
-      await navigator.clipboard.writeText(text)
-      setNote(done)
-    } catch {
-      setNote(t("storefrontStudio.editor.changes.copyFailed"))
-    }
-  }
 
   return (
     <Prompt
@@ -279,6 +270,12 @@ function useNamedChanges(
   const products = useReferenceNames("products", idsOf("products"))
   const collections = useReferenceNames("collection", idsOf("collection"))
 
+  const readable = useReadable(
+    changes.flatMap((change) =>
+      change.kind === "leftover" ? [change.value] : []
+    )
+  )
+
   /** Of a choice what its form calls it, unless its option is gone. */
   const textOf = (change: Extract<Change, { kind: "field" }>) => {
     const { definition: owner, field, block, ids } = change
@@ -333,6 +330,12 @@ function useNamedChanges(
           return {
             label: nameOf(change).full,
             note: text(change.isOn ? "on" : "off"),
+          }
+        case "leftover":
+          return {
+            label: inLanguage(nameOf(change).full, change.locale),
+            text: readable.textOf(change.value),
+            note: text("takenOut"),
           }
         case "language":
           return {

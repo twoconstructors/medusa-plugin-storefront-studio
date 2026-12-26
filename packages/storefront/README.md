@@ -52,7 +52,7 @@ type TeamFields = { heading: string; members: Item<MemberFields>[] }
 | `collection` | `Reference \| null` |
 | `list` | `Item<…>[]` |
 
-Then add the component under the block's type, as `components={{ testimonial: Testimonial }}`. The [Testimonial](../../apps/storefront/components/testimonial.tsx) and the [Team](../../apps/storefront/components/team.tsx) of `apps/storefront` are complete examples.
+Then add the component under the block's type, as `components={{ testimonial: Testimonial }}`. Keep it until no live page has the block: one that is [switched off](../plugin/README.md#switch-off-change-or-remove-a-block) is still on the pages that had it. The [Testimonial](../../apps/storefront/components/testimonial.tsx) and the [Team](../../apps/storefront/components/team.tsx) of `apps/storefront` are complete examples.
 
 ## The preview page
 

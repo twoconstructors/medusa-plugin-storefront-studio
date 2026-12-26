@@ -2,6 +2,7 @@ import type { Editor, JSONContent, Mark, Node } from "@tiptap/react"
 import { StarterKit } from "@tiptap/starter-kit"
 import { parseLink } from "../../definitions/links"
 import { parseRichText } from "../../definitions/rich-text"
+import { documentIn } from "./plain-rich-text"
 
 const isLink = (address: string) => parseLink(address) !== null
 
@@ -110,9 +111,9 @@ function renamed(element: Element, tag: "div" | "p" | "span"): HTMLElement {
   return other
 }
 
-/** A stored text as the editor takes it. */
+/** A stored text as the editor takes it. One that it cannot take is no text. */
 export const toDocument = (value: string): JSONContent | null =>
-  value === "" ? null : JSON.parse(value)
+  documentIn(value) ?? null
 
 /**
  * The text as the server stores it, so that an answer never differs from what is

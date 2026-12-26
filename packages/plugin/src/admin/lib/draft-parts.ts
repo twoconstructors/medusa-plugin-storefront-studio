@@ -32,7 +32,8 @@ export type EditedContent = Omit<DraftContent, "blocks"> & {
  * `is_enabled`. What is in a block has the block's key in its path, and not its
  * id, and so has what is in an item of a list. A list as a whole has a path too,
  * but that is only read here: `changeBlocks` of the store adds and moves items. A
- * translation is `null` when it is missing.
+ * translation is `null` when it is missing, and so is a field that the draft does
+ * not have. The server fills that in when its definition has it.
  */
 export type DraftParts = Record<
   string,
@@ -48,6 +49,18 @@ export const blockFieldPath = (key: string, name: string) =>
 /** `list` is the path of the list. */
 export const itemFieldPath = (list: string, key: string, name: string) =>
   `${list}.${key}.${FIELD}${name}`
+
+/** Of a block of a type that there is no longer, as the server's error has it. */
+export const blockTypePath = (key: string) => `${BLOCK}${key}.type`
+
+/**
+ * Where the form shows what is left in a field that has no control for it. No part
+ * has this path. `original` is the path that the field has, or had.
+ */
+export function leftoverPath(original: string): string {
+  const { owner, name } = read(original)
+  return `${owner}leftovers.${name}`
+}
 
 /** Whether what has the path is in the block. */
 export const isInBlock = (path: string, key: string) =>
@@ -264,10 +277,17 @@ function withPart(
   }
   const withField = <Owner extends { fields: EditedValues }>(
     owner: Owner
-  ): Owner => ({
-    ...owner,
-    fields: { ...owner.fields, [name]: value as FieldValue },
-  })
+  ): Owner => {
+    const { [name]: _before, ...others } = owner.fields
+    return {
+      ...owner,
+      fields:
+        value === null
+          ? // Not kept as empty: the server refuses a field that it does not know.
+            others
+          : { ...owner.fields, [name]: value as FieldValue },
+    }
+  }
   return key === undefined
     ? withField(content)
     : withOwner(content, part, withField)
@@ -367,8 +387,9 @@ function withText(
 }
 
 /**
- * Where `content` has another value, also in an item of a list. It has every field
- * that `other` has.
+ * Where `content` has another value, also in an item of a list, and where it has
+ * lost a field of a block or an item. It has every field of the entry itself that
+ * `other` has.
  */
 export function differingValues(
   content: EditedContent,
@@ -406,13 +427,15 @@ function pathsInAll(
       return []
     }
     const own = `${start}${key}.`
+    const names = Object.keys({ ...fields, ...before?.fields })
     return [
-      ...Object.entries(fields).flatMap(([name, value]) =>
+      ...names.flatMap((name) => {
+        const value = fields[name]
         // Chosen products that were all taken out look like a list too.
-        isItems(value) && isItems(before?.fields[name] ?? [])
+        return isItems(value) && isItems(before?.fields[name] ?? [])
           ? pathsInAll(value, itemsOf(before, name), `${own}${FIELD}${name}.`)
           : [own + FIELD + name]
-      ),
+      }),
       ...translatedPaths(
         translations,
         before?.translations ?? {},

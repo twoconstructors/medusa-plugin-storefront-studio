@@ -8,14 +8,24 @@ export function plainTextOf(json: string): string {
   if (json.trim() === "") {
     return ""
   }
+  const document = documentIn(json)
+  // The editor makes no other text, but the field can have been one of another
+  // kind before. As it is, it can still be copied.
+  return document === undefined
+    ? json
+    : childrenOf(document)
+        .map((part) => linesOf(part).join("\n"))
+        .join("\n\n")
+        .trim()
+}
+
+/** The document that a text is the JSON of, if it is that of one. */
+export function documentIn(text: string): Record<string, unknown> | undefined {
   try {
-    return childrenOf(JSON.parse(json))
-      .map((part) => linesOf(part).join("\n"))
-      .join("\n\n")
-      .trim()
+    const json: unknown = JSON.parse(text)
+    return isRecord(json) && json.type === "doc" ? json : undefined
   } catch {
-    // The editor makes no such text. As it is, it can still be copied.
-    return json
+    return undefined
   }
 }
 
