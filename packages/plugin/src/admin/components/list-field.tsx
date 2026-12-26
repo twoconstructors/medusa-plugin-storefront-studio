@@ -31,6 +31,7 @@ import { moveWithKeys, MOVE_KEYS, PlaceMenu } from "./place-menu"
 
 const toggleId = (key: string) => `sfs-item-${key}`
 const menuId = (key: string) => `sfs-item-menu-${key}`
+const binId = (key: string) => `sfs-item-bin-${key}`
 const fieldsId = (key: string) => `sfs-item-fields-${key}`
 
 /** How high a longer text of an item is when it is empty. */
@@ -316,10 +317,12 @@ const Item = ({
         )}
         <IconButton
           type="button"
+          id={binId(key)}
           size="small"
           variant="transparent"
           className="text-ui-fg-muted"
           aria-label={t("storefrontStudio.editor.items.removeLabel", { name })}
+          aria-keyshortcuts={MOVE_KEYS}
           onClick={onRemove}
         >
           <Trash />

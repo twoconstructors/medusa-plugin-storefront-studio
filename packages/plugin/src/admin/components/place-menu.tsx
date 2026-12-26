@@ -19,7 +19,8 @@ export const MOVE_KEYS = "Alt+ArrowUp Alt+ArrowDown"
 /**
  * Moves a block or an item with Alt and the arrow keys, for `onKeyDownCapture` of
  * its bar. Only there: in a text, some systems use these keys for the cursor. The
- * element with `focusId` had the focus, and should have it again.
+ * element with `focusId` had the focus, and should have it again, so everything in
+ * the bar that can have it needs an id.
  */
 export const moveWithKeys =
   (onMove: (by: -1 | 1, focusId: string) => void) =>

@@ -5,7 +5,7 @@ import type {
   FieldValue,
 } from "../../definitions"
 import { isRecord } from "../../definitions/is-record"
-import { withoutIds } from "../../definitions/items"
+import { mapItems, withoutIds } from "../../definitions/items"
 import { withoutReplaces } from "../../definitions/replaces"
 import { emptyFields, itemDefinition } from "./definitions"
 
@@ -49,14 +49,12 @@ export const withKey = (
 /** As the server has it. */
 export const withoutKeys = ({
   key: _key,
-  fields,
   ...block
-}: EditedBlock): DraftBlock => ({
-  ...block,
-  fields: mapValues(fields, (value) =>
-    Array.isArray(value) ? value.map(({ key: _key, ...item }) => item) : value
-  ),
-})
+}: EditedBlock): DraftBlock =>
+  mapItems<Omit<EditedBlock, "key">, EditedItem>(
+    block,
+    ({ key: _itemKey, ...item }) => item
+  )
 
 const mapValues = <From, To>(
   values: Record<string, From>,

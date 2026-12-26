@@ -1,11 +1,14 @@
 import type {
+  DraftBlock,
   DraftContent,
+  DraftItem,
   EntryTranslation,
   FieldValue,
   TranslatedFields,
   TranslatedText,
   Translations,
 } from "../../definitions"
+import { mapItems } from "../../definitions/items"
 import {
   itemsOf,
   withItems,
@@ -331,19 +334,9 @@ export const withTranslatedTexts = (
   block: EditedBlock,
   locale: string
 ): EditedBlock =>
-  Object.keys(block.fields)
-    .filter((name) => Array.isArray(block.fields[name]))
-    .reduce(
-      (shown, list) =>
-        withItems(
-          shown,
-          list,
-          itemsOf(block, list).map((item) => withOwnTexts(item, locale))
-        ),
-      withOwnTexts(block, locale)
-    )
+  mapItems(withOwnTexts(block, locale), (item) => withOwnTexts(item, locale))
 
-const withOwnTexts = <Owner extends EditedBlock | EditedItem>(
+const withOwnTexts = <Owner extends DraftBlock | DraftItem>(
   owner: Owner,
   locale: string
 ): Owner => ({

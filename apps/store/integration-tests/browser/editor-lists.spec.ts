@@ -240,11 +240,21 @@ test("questions move with the menu and with the keyboard, and keep their ids", a
 
   await title(page, "C").focus()
   await page.keyboard.press("Alt+ArrowUp")
+  await expect(titles(page)).toHaveText(["A", "C", "B"])
+
+  // From its bin too, which keeps the focus for the next move.
+  await bin(page, "Question: A").focus()
+  await page.keyboard.press("Alt+ArrowDown")
+  await expect(titles(page)).toHaveText(["C", "A", "B"])
+  await expect(bin(page, "Question: A")).toBeFocused()
+  await page.keyboard.press("Alt+ArrowDown")
+  await expect(titles(page)).toHaveText(["C", "B", "A"])
+  await expect(bin(page, "Question: A")).toBeFocused()
   await expect(progress(page)).toHaveText("Saved")
   await page.reload()
   await toggle(page, "FAQ: Help").click()
-  await expect(titles(page)).toHaveText(["A", "C", "B"])
-  expect(await stored()).toEqual([a, c, b])
+  await expect(titles(page)).toHaveText(["C", "B", "A"])
+  expect(await stored()).toEqual([c, b, a])
 })
 
 test("removing a question asks first when it has content", async ({

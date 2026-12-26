@@ -1,20 +1,24 @@
 // Without Medusa's framework, because the admin uses this too.
-import type { BlockValues, DraftItem } from "./content"
+import type { DraftItem } from "./content"
+import type { FieldValue } from "./fields"
 
 /** In one list of a block. */
 export const MAX_ITEMS = 100
 
-type WithLists = { fields: BlockValues }
+/** In the editor, an item has more than in a draft. */
+type WithLists<Item extends DraftItem = DraftItem> = {
+  fields: Record<string, FieldValue | Item[]>
+}
 
 /**
  * The lists of a block by the name of their field. They are known by their form,
  * so this also finds those of a block whose type there is no longer.
  */
-export function listsIn({
+export function listsIn<Item extends DraftItem>({
   fields,
-}: WithLists): [name: string, items: DraftItem[]][] {
+}: WithLists<Item>): [name: string, items: Item[]][] {
   return Object.entries(fields).flatMap(
-    ([name, value]): [string, DraftItem[]][] =>
+    ([name, value]): [string, Item[]][] =>
       Array.isArray(value) ? [[name, value]] : []
   )
 }
@@ -37,11 +41,11 @@ export function itemsIn(
 }
 
 /** The same block with its items changed. */
-export function mapItems<Block extends WithLists>(
-  block: Block,
-  map: (item: DraftItem, list: string) => DraftItem
-): Block {
-  const lists = listsIn(block)
+export function mapItems<
+  Block extends WithLists<Item>,
+  Item extends DraftItem = DraftItem,
+>(block: Block, map: (item: Item, list: string) => DraftItem): Block {
+  const lists = listsIn<Item>(block)
   return lists.length === 0
     ? block
     : {
