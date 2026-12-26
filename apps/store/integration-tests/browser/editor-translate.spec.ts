@@ -457,6 +457,27 @@ test.describe("with other languages", () => {
     await expect(selector(page)).toHaveText("Original (English)")
   })
 
+  test("the closed list gives the focus back, but takes it from no field", async ({
+    page,
+    create,
+  }) => {
+    const id = await create()
+    await openAdmin(page, `${PATH}/${id}`)
+    await choose(page, "Original")
+    await expect(selector(page)).toBeFocused()
+
+    await choose(page, /^German/)
+    // The list is still closing.
+    await field(page, "Title").focus()
+    await expect(page.getByRole("listbox")).toHaveCount(0)
+    // It gives the focus back in a timer that was set before this one.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    await expect(field(page, "Title")).toBeFocused()
+    await page.keyboard.type("Über uns")
+    await expect(field(page, "Title")).toHaveValue("Über uns")
+    await expect(selector(page)).toHaveText("German")
+  })
+
   test("on a phone, it can be done with a finger", async ({ page, create }) => {
     const id = await create()
     await page.setViewportSize(PHONE)

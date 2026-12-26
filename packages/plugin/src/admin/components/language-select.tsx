@@ -1,5 +1,6 @@
 import { Language as LanguageIcon } from "@medusajs/icons"
 import { Badge, Button, Select, Tooltip } from "@medusajs/ui"
+import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 import type { Languages } from "../lib/languages"
 import type { LanguageStatus } from "../lib/translation-status"
@@ -38,6 +39,7 @@ export const LanguageSelect = ({
 }) => {
   const { t } = useTranslation()
   const originalText = useOriginalText(original?.name)
+  const trigger = useRef<HTMLButtonElement>(null)
   if (languages.length === 0) {
     return null
   }
@@ -54,7 +56,10 @@ export const LanguageSelect = ({
           onChoose(code === ORIGINAL ? undefined : code)
         }
       >
-        <Select.Trigger aria-label={t("storefrontStudio.editor.translate.label")}>
+        <Select.Trigger
+          ref={trigger}
+          aria-label={t("storefrontStudio.editor.translate.label")}
+        >
           <span className="sfs-storefront-name">
             <LanguageIcon aria-hidden className="shrink-0 text-ui-fg-muted" />
             {/* Without the state, which only the list has. */}
@@ -65,6 +70,13 @@ export const LanguageSelect = ({
           align={align}
           className="sfs-language-menu"
           style={{ maxHeight: "var(--radix-select-content-available-height)" }}
+          onCloseAutoFocus={(event) => {
+            // The form takes clicks a moment before this. Whoever is in a field by
+            // then stays there. Without the focus, it is the body or the dialog.
+            if (!document.activeElement?.contains(trigger.current)) {
+              event.preventDefault()
+            }
+          }}
         >
           <Select.Item value={ORIGINAL}>
             <span className="sfs-language">
