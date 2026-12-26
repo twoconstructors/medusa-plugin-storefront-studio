@@ -26,6 +26,7 @@ import type {
   ImageWithTextFields,
   PageFields,
   PreviewEntry,
+  ProductGridFields,
   RichTextDocument,
   RichTextFields,
 } from "../types.js"
@@ -73,6 +74,19 @@ const hero: HeroFields = {
   button_label: "c",
   button_link: { url: "/d" },
 }
+const productGrid: ProductGridFields = {
+  heading: "a",
+  source: "products",
+  products: [{ id: "prod_2" }, { id: "prod_1" }],
+  collection: null,
+  limit: 4,
+}
+const collectionGrid: ProductGridFields = {
+  ...productGrid,
+  source: "collection",
+  products: [],
+  collection: { id: "pcol_1" },
+}
 const imageWithText: ImageWithTextFields = {
   image,
   heading: "a",
@@ -105,6 +119,13 @@ const emptyHero: HeroFields = {
   image: null,
   button_label: "",
   button_link: null,
+}
+const emptyProductGrid: ProductGridFields = {
+  heading: "",
+  source: "products",
+  products: [],
+  collection: null,
+  limit: 8,
 }
 const emptyImageWithText: ImageWithTextFields = {
   image: null,
@@ -147,6 +168,7 @@ describe("the types of the answers", () => {
   it("have the fields of every block", () => {
     expect([...blockTypes.keys()]).toEqual([
       "hero",
+      "product_grid",
       "image_with_text",
       "rich_text",
       "faq",
@@ -156,6 +178,17 @@ describe("the types of the answers", () => {
     const heroType = blockTypes.get("hero")
     expect(fieldsOf(heroType, { ...hero, ...inRow })).toEqual(hero)
     expect(fieldsOf(heroType, {})).toEqual(emptyHero)
+    const productGridType = blockTypes.get("product_grid")
+    const gridRow = {
+      ...productGrid,
+      products: ["prod_2", "prod_1"],
+      collection: "pcol_1",
+    }
+    expect(fieldsOf(productGridType, gridRow)).toEqual(productGrid)
+    expect(
+      fieldsOf(productGridType, { ...gridRow, source: "collection" })
+    ).toEqual(collectionGrid)
+    expect(fieldsOf(productGridType, {})).toEqual(emptyProductGrid)
     const imageWithTextType = blockTypes.get("image_with_text")
     expect(
       fieldsOf(imageWithTextType, { ...imageWithText, ...inRow })

@@ -7,7 +7,7 @@ import type {
 } from "../../definitions"
 import { countTexts, textState } from "../../definitions/translation-counts"
 import { itemsOf, type EditedBlock, type EditedItem } from "./blocks"
-import { itemDefinition } from "./definitions"
+import { hasControl, itemDefinition } from "./definitions"
 import {
   blockFieldPath,
   itemFieldPath,
@@ -47,7 +47,7 @@ export function placesOf(
     block: EditedBlock,
     definition: DefinitionDescription | undefined
   ): Place[] =>
-    (definition?.fields ?? []).flatMap((field) => {
+    (definition?.fields ?? []).filter(hasControl).flatMap((field) => {
       const path = blockFieldPath(block.key, field.name)
       const ofItem =
         definition && field.kind === "list"
@@ -56,7 +56,7 @@ export function placesOf(
       return [
         { path, field, definition, block },
         ...(ofItem ? itemsOf(block, field.name) : []).flatMap((item) =>
-          (ofItem?.fields ?? []).map((field) => ({
+          (ofItem?.fields ?? []).filter(hasControl).map((field) => ({
             path: itemFieldPath(path, item.key, field.name),
             field,
             definition: ofItem,
@@ -76,7 +76,7 @@ export function placesOf(
       )
     ),
     { path: "sales_channel_ids" },
-    ...definition.fields.map((field) => ({
+    ...definition.fields.filter(hasControl).map((field) => ({
       path: `fields.${field.name}`,
       field,
       definition,

@@ -1,0 +1,80 @@
+import type { ProductGridFields } from "medusa-storefront-studio-react"
+import { cache } from "react"
+import { getFromStore } from "./medusa"
+
+type Price = { calculated_amount: number | null; currency_code: string | null }
+
+export type Product = {
+  id: string
+  title: string
+  thumbnail: string | null
+  variants?: { calculated_price?: Price | null }[]
+}
+
+/**
+ * The products to show in a grid. Medusa returns only those that are published in
+ * this storefront's sales channel, so there can be fewer than were chosen. Never
+ * throws: without its products, a page is still worth showing.
+ */
+export async function getProducts({
+  source,
+  products,
+  collection,
+  limit,
+}: ProductGridFields): Promise<Product[]> {
+  const chosen = products.map(({ id }) => id)
+  try {
+    if (source === "collection") {
+      return collection
+        ? await listProducts({ "collection_id[]": [collection.id] }, limit)
+        : []
+    }
+    const found = await listProducts({ "id[]": chosen }, chosen.length)
+    const byId = new Map(found.map((product) => [product.id, product]))
+    return chosen
+      .flatMap((id) => byId.get(id) ?? [])
+      .slice(0, limit)
+  } catch (error) {
+    console.error("The products of a grid could not be loaded", error)
+    return []
+  }
+}
+
+async function listProducts(
+  filter: Record<string, string[]>,
+  limit: number
+): Promise<Product[]> {
+  if (limit === 0) {
+    return []
+  }
+  const region = await getRegion()
+  const query = new URLSearchParams({
+    limit: String(limit),
+    fields: "id,title,thumbnail",
+  })
+  if (region) {
+    query.set("region_id", region)
+    query.set("fields", "id,title,thumbnail,*variants.calculated_price")
+  }
+  for (const [name, values] of Object.entries(filter)) {
+    values.forEach((value) => query.append(name, value))
+  }
+  return (await getJson(`products?${query}`)).products
+}
+
+/**
+ * The store's first region, which prices are shown for. A real storefront lets
+ * its visitor choose one. Asked once for each request.
+ */
+const getRegion = cache(async (): Promise<string | undefined> => {
+  const { regions } = await getJson("regions?limit=1&order=created_at")
+  return regions[0]?.id
+})
+
+async function getJson(path: string) {
+  const answer = await getFromStore(path)
+  if (!answer.ok) {
+    throw new Error(`Medusa answered ${answer.status} for ${path}`)
+  }
+  return await answer.json()
+}

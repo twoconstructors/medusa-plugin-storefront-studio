@@ -1,6 +1,7 @@
 import { normalizeLocale } from "@medusajs/framework/utils"
 import { checkSlug, refuseUnknownKeys, type ContentError } from "./checks"
 import {
+  isInUse,
   labelOf,
   type ContentTypeDefinition,
   type Definition,
@@ -148,7 +149,8 @@ export function checkForPublish(
  * the texts that Medusa has for it in the language of the answer. A translation
  * that is missing, or that was broken in Medusa's screen, gives the original, and
  * an original that does not pass its check an empty value. So does an image that
- * does not exist. `images` has those of `storeImageIds` that do.
+ * does not exist, and a field that does not count beside the others. `images` has
+ * those of `storeImageIds` that exist.
  */
 export function toStoreFields(
   definition: Pick<Definition, "model" | "fields">,
@@ -162,16 +164,10 @@ export function toStoreFields(
       ? (items[name] ?? []).map((item) => ({
           id: String(item.row.id),
           fields: mapValues(field.fields, (itemField, itemName) =>
-            toStoreValue(field.model, itemName, itemField, item, images)
+            toStoreValue(field, itemName, itemField, item, images)
           ),
         }))
-      : toStoreValue(
-          definition.model,
-          name,
-          field,
-          { row, translations },
-          images
-        )
+      : toStoreValue(definition, name, field, { row, translations }, images)
   )
 }
 
@@ -212,14 +208,17 @@ export function toStoreText(original: string, translation: unknown): string {
 }
 
 function toStoreValue(
-  model: string,
+  definition: Pick<Definition, "model" | "fields">,
   name: string,
   field: FieldDefinition,
   row: TranslatedRow,
   images: StoreImages
 ): StoreValue {
-  const values = [...usableValues(model, name, field, row), field.empty].map(
-    (value) => field.toStore(value, images)
+  const usable = isInUse(definition, field, row.row)
+    ? usableValues(definition.model, name, field, row)
+    : []
+  const values = [...usable, field.empty].map((value) =>
+    field.toStore(value, images)
   )
   return values.find((value) => value !== undefined) ?? null
 }
@@ -234,7 +233,9 @@ function usableValues(
   const values = isTranslatable(model, name)
     ? [translations[name], row[name]]
     : [row[name]]
-  return values.flatMap((value) => usableValue(field, value) ?? [])
+  return values
+    .map((value) => usableValue(field, value))
+    .filter((value) => value !== undefined)
 }
 
 function mapValues<From, To>(
@@ -398,7 +399,7 @@ function checkChannels(
  * errors and gives `undefined`.
  */
 function checkFields<
-  Field extends { label?: string; required: boolean },
+  Field extends FieldDefinition | ListDefinition,
   Value extends BlockValues[string],
 >(
   definition: { fields: Record<string, Field>; together?: string[][] },
@@ -438,7 +439,12 @@ function checkFields<
       continue
     }
     result[name] = value
-    if (publishing && field.required && isEmpty(value)) {
+    if (
+      publishing &&
+      field.required &&
+      isEmpty(value) &&
+      isInUse(definition, field, values)
+    ) {
       errors.push({
         path: `${path}.${name}`,
         code: "required",

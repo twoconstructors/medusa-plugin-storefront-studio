@@ -30,6 +30,13 @@ describe("fieldRows", () => {
     )
     expect(rows).toEqual({
       hero: [["heading"], ["text"], ["image"], ["button_label", "button_link"]],
+      product_grid: [
+        ["heading"],
+        ["source"],
+        ["products"],
+        ["collection"],
+        ["limit"],
+      ],
       image_with_text: [
         ["image"],
         ["heading"],

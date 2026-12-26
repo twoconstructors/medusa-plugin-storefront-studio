@@ -151,6 +151,74 @@ test("a page is at its address, with its blocks in order", async ({
   )
 })
 
+test("a product grid shows what a visitor can buy, and nothing without it", async ({
+  page,
+  storefront,
+  create,
+  post,
+  get,
+}) => {
+  const { products } = await get("/admin/products?fields=id,title")
+  const idOf = (name: string): string =>
+    products.find(({ title }: { title: string }) => title === name).id
+  const [shirt, sweatshirt, shorts] = [
+    "Medusa T-Shirt",
+    "Medusa Sweatshirt",
+    "Medusa Shorts",
+  ].map(idOf)
+  // Products stay in the store after a test, so a second run needs other handles.
+  const run = Date.now()
+  const { collection } = await post("/admin/collections", {
+    title: "Summer",
+    handle: `summer-${run}`,
+  })
+  await post(`/admin/collections/${collection.id}/products`, { add: [shorts] })
+  const { product: secret } = await post("/admin/products", {
+    title: "Secret",
+    handle: `secret-${run}`,
+    status: "draft",
+    options: [{ title: "Size", values: ["M"] }],
+  })
+  const grid = (fields: object) => ({ type: "product_grid", fields })
+  const id = await create({
+    title: "Shop",
+    slug: "shop",
+    blocks: [
+      // The secret one is left out before the others are cut.
+      grid({
+        heading: "Chosen",
+        products: [secret.id, sweatshirt, shirt, shorts],
+        limit: 2,
+      }),
+      grid({
+        heading: "In summer",
+        source: "collection",
+        collection: collection.id,
+      }),
+      grid({ heading: "Nothing left", products: [secret.id] }),
+      hero("Below"),
+    ],
+  })
+  await post(`${ENTRIES}/${id}/publish`, { revision: 1 })
+
+  await page.goto(`${storefront}/shop`)
+
+  await expect(page.getByRole("heading")).toHaveText([
+    "Chosen",
+    "In summer",
+    "Below",
+  ])
+  const lists = page.getByRole("list")
+  await expect(lists).toHaveCount(2)
+  await expect(lists.nth(0).getByRole("listitem")).toHaveText([
+    "Medusa Sweatshirt€10.00",
+    "Medusa T-Shirt€10.00",
+  ])
+  await expect(lists.nth(1).getByRole("listitem")).toHaveText([
+    "Medusa Shorts€10.00",
+  ])
+})
+
 test("an address without a published page is not found", async ({
   page,
   storefront,

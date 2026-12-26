@@ -754,15 +754,19 @@ medusaIntegrationTestRunner({
           // The tables of the other blocks, with the columns that they need.
           for (const [table, columns] of [
             ["hero", ["heading"]],
+            ["product_grid", ["products"]],
             ["image_with_text", ["image", "heading", "text"]],
             ["faq", []],
             ["faq_item", ["block_id", "question", "answer"]],
             ["call_to_action", ["heading", "button_label", "button_link"]],
           ] as const) {
             const names = columns.map((name) => `, ${name}`).join("")
+            const values = columns.map((name) =>
+              name === "products" ? ", '{}'" : ", ''"
+            )
             await dbConnection.raw(
               `insert into storefront_studio_${table} (id, entry_id, rank${names})
-               values (?, ?, 1${", ''".repeat(columns.length)})`,
+               values (?, ?, 1${values.join("")})`,
               [`${table}_${entry_id}`, entry_id]
             )
           }
@@ -782,7 +786,7 @@ medusaIntegrationTestRunner({
            where table_schema = 'public' and column_name = 'entry_id'
              and starts_with(table_name, 'storefront_studio_')`
         )
-        expect(tables).toHaveLength(13)
+        expect(tables).toHaveLength(14)
         for (const { name } of tables) {
           const { rows } = await dbConnection.raw(
             "select entry_id from ??",

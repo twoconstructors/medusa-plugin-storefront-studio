@@ -11,15 +11,24 @@ type WithLists<Item extends DraftItem = DraftItem> = {
 }
 
 /**
- * The lists of a block by the name of their field. They are known by their form,
- * so this also finds those of a block whose type there is no longer.
+ * Whether a value is a list of items, by its form. Chosen products are texts, but
+ * without any they cannot be told from a list without items.
+ */
+export const isItems = <Item extends DraftItem>(
+  value: FieldValue | Item[] | undefined
+): value is Item[] =>
+  Array.isArray(value) && value.every((item) => typeof item !== "string")
+
+/**
+ * The lists of a block that have items, by the name of their field. They are known
+ * by their form, so this also finds those of a block whose type there is no longer.
  */
 export function listsIn<Item extends DraftItem>({
   fields,
 }: WithLists<Item>): [name: string, items: Item[]][] {
   return Object.entries(fields).flatMap(
     ([name, value]): [string, Item[]][] =>
-      Array.isArray(value) ? [[name, value]] : []
+      isItems(value) && value.length > 0 ? [[name, value]] : []
   )
 }
 

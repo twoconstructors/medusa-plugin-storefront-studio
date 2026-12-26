@@ -8,7 +8,7 @@ import type {
   TranslatedText,
   Translations,
 } from "../../definitions"
-import { mapItems } from "../../definitions/items"
+import { isItems, mapItems } from "../../definitions/items"
 import {
   itemsOf,
   withItems,
@@ -408,7 +408,8 @@ function pathsInAll(
     const own = `${start}${key}.`
     return [
       ...Object.entries(fields).flatMap(([name, value]) =>
-        Array.isArray(value)
+        // Chosen products that were all taken out look like a list too.
+        isItems(value) && isItems(before?.fields[name] ?? [])
           ? pathsInAll(value, itemsOf(before, name), `${own}${FIELD}${name}.`)
           : [own + FIELD + name]
       ),

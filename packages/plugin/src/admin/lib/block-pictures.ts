@@ -1,5 +1,6 @@
 import {
   CursorArrowRays,
+  GridLayout,
   LayoutLeftRight,
   LayoutTop,
   QuestionMarkCircle,
@@ -30,6 +31,18 @@ export const PICTURES: Record<string, Picture> = {
       [14, 40, 44, 4],
       [14, 54, 24, 9, "dark"],
       [84, 14, 62, 60],
+    ],
+  },
+  product_grid: {
+    icon: GridLayout,
+    bars: [
+      [14, 12, 40, 6],
+      [14, 26, 40, 34, "pale"],
+      [14, 65, 26, 4],
+      [60, 26, 40, 34, "pale"],
+      [60, 65, 26, 4],
+      [106, 26, 40, 34, "pale"],
+      [106, 65, 26, 4],
     ],
   },
   image_with_text: {

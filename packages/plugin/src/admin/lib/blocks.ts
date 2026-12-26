@@ -5,7 +5,7 @@ import type {
   FieldValue,
 } from "../../definitions"
 import { isRecord } from "../../definitions/is-record"
-import { mapItems, withoutIds } from "../../definitions/items"
+import { isItems, mapItems, withoutIds } from "../../definitions/items"
 import { withoutReplaces } from "../../definitions/replaces"
 import { emptyFields, itemDefinition } from "./definitions"
 
@@ -37,7 +37,7 @@ export const withKey = (
   ...block,
   key: known?.key ?? newKey(),
   fields: mapValues(fields, (value, list) =>
-    Array.isArray(value)
+    isItems(value)
       ? value.map((item, index) => ({
           ...item,
           key: itemsOf(known, list)[index]?.key ?? newKey(),
@@ -75,7 +75,7 @@ export function itemsOf(
   list: string
 ): EditedItem[] {
   const items = block?.fields[list]
-  return Array.isArray(items) ? items : []
+  return isItems(items) ? items : []
 }
 
 /** The item with the key, in whichever list of the block it is. */
@@ -136,7 +136,7 @@ export function moved<Thing extends { key: string }>(
 
 /**
  * Whether anything would be lost with a block or an item, also what the editor
- * does not show. A choice that is as in a new one is nothing.
+ * does not show. A choice or a number that is as in a new one is nothing.
  */
 export function hasContent(
   { fields, translations }: Pick<DraftBlock, "fields" | "translations">,
@@ -149,9 +149,9 @@ export function hasContent(
       if (Array.isArray(value)) {
         return value.length > 0
       }
-      return typeof value === "string"
-        ? value.trim() !== (empty[name] ?? "")
-        : value
+      return typeof value === "boolean"
+        ? value
+        : String(value).trim() !== String(empty[name] ?? "")
     }) ||
     Object.values(translations).some((texts) => Object.keys(texts).length > 0)
   )
@@ -167,7 +167,7 @@ export function summaryOf(
   for (const field of definition?.fields ?? []) {
     const { name, kind } = field
     const content = fields[name] ?? ""
-    if (definition && Array.isArray(content)) {
+    if (definition && isItems(content)) {
       const titles = content.map((item) =>
         titleOf(itemDefinition(definition, field), item)
       )

@@ -19,7 +19,7 @@ import {
   newBlock,
   type EditedBlock,
 } from "../lib/blocks"
-import { useDefinitionTexts } from "../lib/definitions"
+import { isInUse, useDefinitionTexts } from "../lib/definitions"
 import {
   blockFieldPath,
   isInBlock,
@@ -335,8 +335,10 @@ const Block = ({
       ) ??
       (summary === ""
         ? definition?.fields.find(
-            ({ name, required }) =>
-              required && (fields[name] === "" || hasNoItems(block, name))
+            (field) =>
+              field.required &&
+              isInUse(definition, field, fields) &&
+              (fields[field.name] === "" || hasNone(block, field.name))
           )
         : undefined))
   const neededLabel =
@@ -482,7 +484,8 @@ const Block = ({
   )
 }
 
-const hasNoItems = ({ fields }: EditedBlock, list: string) => {
-  const items = fields[list]
-  return Array.isArray(items) && items.length === 0
+/** Of a list without items, and of products of which none is chosen. */
+const hasNone = ({ fields }: EditedBlock, name: string) => {
+  const things = fields[name]
+  return Array.isArray(things) && things.length === 0
 }

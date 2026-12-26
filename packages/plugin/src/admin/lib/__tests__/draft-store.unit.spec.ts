@@ -1025,6 +1025,29 @@ describe("DraftStore with blocks", () => {
     expect(requests).toHaveLength(2)
   })
 
+  it("sends products that were all taken out while a save was on its way", async () => {
+    const grid = (heading: string, ...products: string[]) => ({
+      ...hero(heading, "g"),
+      fields: { heading, products },
+    })
+    const { store, requests, pause, accept } = open({
+      blocks: [grid("A", "prod_1", "prod_2")],
+    })
+    const path = (name: string) => blockFieldPath(shown(store)[0].key, name)
+    store.change({ [path("heading")]: "B" })
+    await pause()
+    store.change({ [path("products")]: [] })
+    await accept(0)
+    expect(store.isUnsaved()).toBe(true)
+    await pause()
+    expect(requests.map(({ content }) => content.blocks)).toEqual([
+      [grid("B", "prod_1", "prod_2")],
+      [grid("B")],
+    ])
+    await accept(1)
+    expect(store.getState().progress).toBe("saved")
+  })
+
   const item = (question: string, id?: string, link = "") => ({
     ...(id !== undefined && { id }),
     fields: { question, link },

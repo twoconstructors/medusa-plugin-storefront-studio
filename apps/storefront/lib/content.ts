@@ -4,7 +4,7 @@ import type {
   PreviewEntry,
 } from "medusa-storefront-studio-react"
 import { cache } from "react"
-import { medusaUrl, publishableKey } from "./settings"
+import { getFromStore } from "./medusa"
 
 export type Page = Entry<PageFields>
 export type PreviewPage = PreviewEntry<PageFields>
@@ -66,9 +66,5 @@ export async function getPreview(
   return "failed"
 }
 
-function get(path: string, headers?: Record<string, string>) {
-  return fetch(new URL(`/store/content/${path}`, medusaUrl()), {
-    headers: { "x-publishable-api-key": publishableKey(), ...headers },
-    cache: "no-store",
-  })
-}
+const get = (path: string, headers?: Record<string, string>) =>
+  getFromStore(`content/${path}`, headers)

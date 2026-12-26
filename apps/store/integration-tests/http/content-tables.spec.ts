@@ -14,6 +14,8 @@ import {
 
 jest.setTimeout(120 * 1000)
 
+const TRANSLATABLE = ["text", "textarea", "rich_text", "image", "link"]
+
 const toTableName = (model: string) =>
   model.replace(/(?<!^)([A-Z])/g, "_$1").toLowerCase()
 
@@ -52,6 +54,7 @@ medusaIntegrationTestRunner({
           "storefront_studio_image_with_text",
           "storefront_studio_page",
           "storefront_studio_placement",
+          "storefront_studio_product_grid",
           "storefront_studio_rich_text",
         ])
       })
@@ -249,6 +252,7 @@ medusaIntegrationTestRunner({
           "StorefrontStudioImageWithText",
           "StorefrontStudioPage",
           "StorefrontStudioPlacement",
+          "StorefrontStudioProductGrid",
           "StorefrontStudioRichText",
         ])
         for (const { prefix, model } of own) {
@@ -258,7 +262,7 @@ medusaIntegrationTestRunner({
         }
       })
 
-      it("have a column for each field, translatable unless it is a switch or a choice", async () => {
+      it("have a column for each field, translatable if it is a text, an image or a link", async () => {
         const names = await columns()
         const translatable = new Map(
           DmlEntity.getTranslatableEntities().map(({ entity, fields }) => [
@@ -285,7 +289,7 @@ medusaIntegrationTestRunner({
           )
           expect(translatable.get(definition.model)).toEqual(
             fields
-              .filter(([, { kind }]) => !["boolean", "select"].includes(kind))
+              .filter(([, { kind }]) => TRANSLATABLE.includes(kind))
               .map(([name]) => name)
               .sort()
           )

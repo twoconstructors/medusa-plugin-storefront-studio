@@ -19,9 +19,11 @@ The Store API returns blocks and rich text as data ([0004](0004-block-and-field-
 - `PreviewConnection`, which does the page's side of the messages. The framework's own parts are given to it as functions: what to do on a refresh, and with a new token. It also gets the admin's address, and keeps the links of a page in a frame from being followed. Amended 2026-12-25 (D6.2).
 - The types of the Store API's answers.
 
+It loads nothing itself. A Product grid has only the ids of its products, so the storefront's own component asks Medusa for them; the package has the types. Amended 2026-12-26 (D9.5).
+
 `ContentBlocks` and `RichText` have no state or effects, so that they render on a server. `PreviewConnection` is a client component in an entry point of its own.
 
-**The Next.js parts are an example,** in `apps/storefront`: a private app with the App Router, whose live pages, preview page and security headers a store can copy. It is also what the browser tests use. Amended 2026-12-25 (D6.4).
+**The Next.js parts are an example,** in `apps/storefront`: a private app with the App Router, whose live pages, preview page and security headers a store can copy. It is also what the browser tests use. Amended 2026-12-25 (D6.4). Its Product grid shows how to load products: in the chosen order, without those that Medusa does not return for the key's sales channels, cut at `limit` only then, and with the prices of the store's first region. Amended 2026-12-26 (D9.5).
 
 ## Consequences
 
@@ -39,4 +41,4 @@ The Store API returns blocks and rich text as data ([0004](0004-block-and-field-
 
 ## Rules
 
-- **Storefront package.** Keep React its only dependency, render on the server without state or effects, and put what needs the browser in the preview's entry point. Leave out unknown block types, and never render raw HTML. Framework code belongs in `apps/storefront`. (with: 0004, 0009)
+- **Storefront package.** Keep React its only dependency, render on the server without state or effects, and put what needs the browser in the preview's entry point. Leave out unknown block types, and never render raw HTML. It loads no products. Framework code belongs in `apps/storefront`. (with: 0004, 0009)

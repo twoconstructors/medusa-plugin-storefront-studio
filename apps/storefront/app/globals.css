@@ -36,6 +36,37 @@ h3 {
   margin-top: 2rem;
 }
 
+.product-grid {
+  padding: 2rem 0;
+}
+
+.product-grid h2 {
+  margin: 0 0 1rem;
+}
+
+.product-grid ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.product-grid img,
+.product-grid .no-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  margin-bottom: 0.5rem;
+  object-fit: cover;
+  background: #f3f1ee;
+}
+
+.product-grid p {
+  margin: 0;
+}
+
 .image-with-text {
   display: flex;
   flex-wrap: wrap;

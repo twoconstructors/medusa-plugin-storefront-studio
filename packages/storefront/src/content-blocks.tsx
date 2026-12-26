@@ -5,12 +5,14 @@ import type {
   FaqFields,
   HeroFields,
   ImageWithTextFields,
+  ProductGridFields,
   RichTextFields,
 } from "./types.js"
 
 /** A component of the storefront for each type of block. */
 export type BlockComponents = {
   hero?: ComponentType<Block<HeroFields>>
+  product_grid?: ComponentType<Block<ProductGridFields>>
   image_with_text?: ComponentType<Block<ImageWithTextFields>>
   rich_text?: ComponentType<Block<RichTextFields>>
   faq?: ComponentType<Block<FaqFields>>

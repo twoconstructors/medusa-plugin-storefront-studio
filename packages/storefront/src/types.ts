@@ -29,16 +29,22 @@ export type Image = {
   height: number | null
 }
 
+/** A product or a collection of Medusa. Load it with Medusa's own Store API. */
+export type Reference = { id: string }
+
 /**
- * The value of a field that is not a list. An empty text is `""`, an empty link
- * or image `null`.
+ * The value of a field that is not a list of items. An empty text is `""`, an
+ * empty link, image or collection `null`, and no products are `[]`.
  */
 export type SingleValue =
   | string
   | boolean
+  | number
   | RichTextDocument
   | Link
   | Image
+  | Reference
+  | Reference[]
   | null
 
 /** An item of a list in a block. Its `id` stays the same when it is moved. */
@@ -112,6 +118,18 @@ export type HeroFields = {
   image: Image | null
   button_label: string
   button_link: Link | null
+}
+
+/** The `fields` of a block of type `product_grid`. */
+export type ProductGridFields = {
+  heading: string
+  /** Which of the two next fields to show. The other one is empty. */
+  source: "products" | "collection"
+  /** In the order to show them. Can have products that a visitor cannot see. */
+  products: Reference[]
+  collection: Reference | null
+  /** The most products to show. */
+  limit: number
 }
 
 /** The `fields` of a block of type `image_with_text`. */

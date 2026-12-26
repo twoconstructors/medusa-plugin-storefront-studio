@@ -3,7 +3,7 @@ import type {
   DraftBlock,
   DraftContent,
 } from "../../definitions"
-import { listsIn } from "../../definitions/items"
+import { isItems, listsIn } from "../../definitions/items"
 import {
   itemsOf,
   withItems,
@@ -858,9 +858,9 @@ function withItemsOnScreen(
   stored: EditedBlock,
   shown: EditedBlock
 ): EditedBlock {
-  return Object.keys(stored.fields)
-    .filter((list) => Array.isArray(shown.fields[list]))
-    .reduce((block, list) => {
+  return Object.entries(stored.fields)
+    .filter(([list, value]) => isItems(value) && isItems(shown.fields[list]))
+    .reduce((block, [list]) => {
       const known = new Map(
         itemsOf(stored, list).map((item) => [item.key, item])
       )

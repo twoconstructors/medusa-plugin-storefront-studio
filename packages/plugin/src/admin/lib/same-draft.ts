@@ -1,5 +1,6 @@
 import type { BlockValues, DraftContent } from "../../definitions"
 import { isRecord } from "../../definitions/is-record"
+import { isItems } from "../../definitions/items"
 
 /**
  * Whether a stored draft is the one that was sent, for when the answer to a save
@@ -42,7 +43,7 @@ const withoutNewItemIds = (
   Object.fromEntries(
     Object.entries(stored).flatMap(([name, value]) => {
       const sentValue = sent[name] ?? []
-      if (!Array.isArray(value) || !Array.isArray(sentValue)) {
+      if (!isItems(value) || !isItems(sentValue)) {
         return [[name, value]]
       }
       // An empty one can have been missing.

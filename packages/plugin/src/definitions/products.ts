@@ -1,0 +1,66 @@
+import type { StoredContent } from "./content"
+import { isInUse, type Definition } from "./define"
+import { itemsIn } from "./items"
+import { blockTypes, contentTypes } from "./registry"
+
+/** A place in content that names products or a collection of Medusa. */
+export type ProductReference = {
+  kind: "products" | "collection"
+  /** At least one. There may be no such product or collection. */
+  ids: string[]
+  /** Leads to the field, as the path of an error does. */
+  path: string
+}
+
+/**
+ * Every place in the content of a type that names products or a collection, found
+ * through the definitions, but not one that does not count beside the others.
+ */
+export function productReferences(
+  type: string,
+  { fields, blocks }: StoredContent
+): ProductReference[] {
+  const inType = contentTypes.get(type)
+  return [
+    ...(inType ? referencesIn(inType, fields, "fields") : []),
+    ...blocks.flatMap((block, index) => {
+      const definition = blockTypes.get(block.type)
+      // A version can have a block of a type that there is no longer.
+      if (!definition) {
+        return []
+      }
+      const blockPath = `blocks.${block.id ?? index}`
+      return [
+        ...referencesIn(definition, block.fields, `${blockPath}.fields`),
+        ...itemsIn(block, blockPath).flatMap(({ list, item, path }) => {
+          const field = definition.fields[list]
+          return field?.kind === "list"
+            ? referencesIn(field, item.fields, `${path}.fields`)
+            : []
+        }),
+      ]
+    }),
+  ]
+}
+
+function referencesIn(
+  definition: Pick<Definition, "fields">,
+  values: Record<string, unknown>,
+  path: string
+): ProductReference[] {
+  return Object.entries(definition.fields).flatMap(
+    ([name, field]): ProductReference[] => {
+      const { kind } = field
+      if (
+        (kind !== "products" && kind !== "collection") ||
+        !isInUse(definition, field, values)
+      ) {
+        return []
+      }
+      const ids = [values[name]]
+        .flat()
+        .filter((id): id is string => typeof id === "string" && id !== "")
+      return ids.length > 0 ? [{ kind, ids, path: `${path}.${name}` }] : []
+    }
+  )
+}

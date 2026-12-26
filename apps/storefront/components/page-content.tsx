@@ -7,10 +7,12 @@ import { CallToAction } from "./call-to-action"
 import { Faq } from "./faq"
 import { Hero } from "./hero"
 import { ImageWithText } from "./image-with-text"
+import { ProductGrid } from "./product-grid"
 import { RichTextBlock } from "./rich-text-block"
 
 const components: BlockComponents = {
   hero: Hero,
+  product_grid: ProductGrid,
   image_with_text: ImageWithText,
   rich_text: RichTextBlock,
   faq: Faq,

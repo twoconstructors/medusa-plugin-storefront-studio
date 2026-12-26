@@ -4,16 +4,52 @@ import type {
   DefinitionDescription,
   DraftContent,
   FieldDescription,
+  FieldKind,
   FieldValue,
   SelectOption,
 } from "../../definitions"
 
 /**
  * Of a field that nobody has filled in, but not of a list. A choice has its first
- * option.
+ * option, and a number the one that its definition gives.
  */
-export const emptyValue = ({ kind, options }: FieldDescription): FieldValue =>
-  kind === "boolean" ? false : (options?.[0]?.value ?? "")
+export function emptyValue(field: FieldDescription): FieldValue {
+  switch (field.kind) {
+    case "boolean":
+      return false
+    case "number":
+      return field.default ?? 0
+    case "products":
+      return []
+    default:
+      return field.options?.[0]?.value ?? ""
+  }
+}
+
+/** Kinds that the editor cannot change yet. It keeps their values as they are. */
+const WITHOUT_CONTROL: readonly FieldKind[] = [
+  "number",
+  "products",
+  "collection",
+]
+
+/** Whether the field is in the form. */
+export const hasControl = ({ kind }: FieldDescription): boolean =>
+  !WITHOUT_CONTROL.includes(kind)
+
+/** Whether a field counts beside the values that the others have. */
+export function isInUse(
+  { fields }: Pick<DefinitionDescription, "fields">,
+  { only_when: condition }: FieldDescription,
+  values: Record<string, unknown>
+): boolean {
+  const other = fields.find(({ name }) => name === condition?.field)
+  return (
+    !condition ||
+    !other ||
+    (values[other.name] ?? emptyValue(other)) === condition.value
+  )
+}
 
 /** Every field of a new block. */
 export const emptyFields = ({ fields }: DefinitionDescription): BlockValues =>

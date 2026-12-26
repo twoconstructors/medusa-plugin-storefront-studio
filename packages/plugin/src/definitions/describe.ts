@@ -1,5 +1,10 @@
 import { labelOf, type Definition } from "./define"
-import type { FieldKind, SelectOption } from "./fields"
+import type {
+  FieldCondition,
+  FieldDefinition,
+  FieldKind,
+  SelectOption,
+} from "./fields"
 import { isTranslatable } from "./translatable"
 
 export type FieldDescription = {
@@ -11,6 +16,12 @@ export type FieldDescription = {
   translatable: boolean
   /** Only of a `select`. A new block has the first one. */
   options?: readonly SelectOption[]
+  /** Only of a `number`, which is a whole one. A new block has the `default`. */
+  min?: number
+  max?: number
+  default?: number
+  /** Only of a field that counts just while another one has this value. */
+  only_when?: FieldCondition
   /** Only of a `list`: what to call one of its items. */
   item_label?: string
   /** Only of a `list`: the fields of each of its items. */
@@ -52,6 +63,18 @@ function describeFields(
     translatable: isTranslatable(definition.model, name),
     ...(field.kind === "list"
       ? { item_label: field.itemLabel, fields: describeFields(field) }
-      : field.options && { options: field.options }),
+      : describeValue(field)),
   }))
 }
+
+/** The keys that only some kinds of a field have. */
+const describeValue = ({
+  options,
+  range,
+  empty,
+  onlyWhen,
+}: FieldDefinition): Partial<FieldDescription> => ({
+  ...(options && { options }),
+  ...(range && { ...range, default: Number(empty) }),
+  ...(onlyWhen && { only_when: onlyWhen }),
+})

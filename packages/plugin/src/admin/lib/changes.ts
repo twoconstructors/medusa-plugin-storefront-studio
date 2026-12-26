@@ -6,7 +6,7 @@ import {
   type EditedItem,
   type EditedValues,
 } from "./blocks"
-import { emptyValue, itemDefinition } from "./definitions"
+import { emptyValue, hasControl, itemDefinition } from "./definitions"
 import {
   originalPath,
   partOf,
@@ -238,7 +238,10 @@ function switchChanges(
     : [{ kind: "language", locale, isOn }]
 }
 
-/** A missing value is an empty one. A list has changes of its own. */
+/**
+ * A missing value is an empty one. A list has changes of its own, and nobody
+ * changes what is not in the form.
+ */
 function fieldChanges(
   definition: DefinitionDescription,
   values: EditedValues,
@@ -248,7 +251,7 @@ function fieldChanges(
 ): Change[] {
   return definition.fields.flatMap((field): Change[] => {
     const { name, kind } = field
-    if (kind === "list") {
+    if (kind === "list" || !hasControl(field)) {
       return []
     }
     if (kind === "boolean") {

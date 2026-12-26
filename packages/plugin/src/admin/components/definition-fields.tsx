@@ -12,6 +12,7 @@ import type {
 } from "../../definitions"
 import {
   emptyValue,
+  hasControl,
   useDefinitionTexts,
   type DefinitionGroup,
 } from "../lib/definitions"
@@ -22,7 +23,8 @@ import { RichTextField } from "./rich-text-field"
 
 /**
  * The form of a content type's, a block's or an item's own fields, built from its
- * definition, in the rows of `fieldRows`.
+ * definition, in the rows of `fieldRows`. It leaves out those of a kind that it has
+ * no control for.
  */
 export const DefinitionFields = ({
   group,
@@ -50,7 +52,10 @@ export const DefinitionFields = ({
   listOf?: (field: FieldDescription) => ReactNode
   onChange: (name: string, value: FieldValue) => void
 }) =>
-  fieldRows(definition).map((row) => {
+  fieldRows({
+    ...definition,
+    fields: definition.fields.filter(hasControl),
+  }).map((row) => {
     if (row[0].kind === "list") {
       return <Fragment key={row[0].name}>{listOf?.(row[0])}</Fragment>
     }

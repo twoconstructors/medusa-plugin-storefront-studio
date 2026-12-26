@@ -42,6 +42,25 @@ export function listsOf({
   )
 }
 
+/**
+ * Whether a field counts beside the `values` of the others, which can be broken. A
+ * field without a condition always does.
+ */
+export function isInUse(
+  { fields }: Pick<Definition, "fields">,
+  field: FieldDefinition | ListDefinition,
+  values: Record<string, unknown>
+): boolean {
+  const condition = field.kind === "list" ? undefined : field.onlyWhen
+  const other = condition && fields[condition.field]
+  if (!other || other.kind === "list") {
+    return true
+  }
+  const parsed = other.parse(values[condition.field] ?? other.empty)
+  const value = "value" in parsed ? parsed.value : other.empty
+  return value === condition.value
+}
+
 /** A field's label, made from its name when the definition has none. */
 export function labelOf(
   { fields }: { fields: Record<string, { label?: string }> },

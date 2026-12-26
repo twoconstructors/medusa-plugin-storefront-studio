@@ -11,14 +11,26 @@ export type ValueKind =
   | "image"
   | "link"
   | "select"
+  | "number"
+  | "products"
+  | "collection"
 
 export type FieldKind = ValueKind | "list"
 
 /** One of the values that a `select` can have, and what an editor calls it. */
 export type SelectOption = { value: string; label: string }
 
-/** A value as a draft and a column hold it. An empty text is `""`. */
-export type FieldValue = string | boolean
+/** Another field beside it, and the value that this one has to have. */
+export type FieldCondition = { field: string; value: string | boolean }
+
+/** In one field. */
+export const MAX_PRODUCTS = 100
+
+/**
+ * A value as a draft and a column hold it. An empty text is `""`. Chosen products
+ * are their ids, in order.
+ */
+export type FieldValue = string | boolean | number | string[]
 
 /** An image as the Store API returns it. */
 export type StoreImage = {
@@ -33,13 +45,19 @@ export type StoreImage = {
 /** By id. Has only images that exist. */
 export type StoreImages = ReadonlyMap<string, StoreImage>
 
+/** A product or a collection of Medusa, which a storefront loads itself. */
+export type StoreReference = { id: string }
+
 /** The value of a field that is not a list, as the Store API returns it. */
 export type StoreValue =
   | string
   | boolean
+  | number
   | RichTextDocument
   | { url: string }
   | StoreImage
+  | StoreReference
+  | StoreReference[]
   | null
 
 /** An item of a list as the Store API returns it. */
@@ -55,6 +73,9 @@ export type FieldProblem = {
     | "invalid_link"
     | "invalid_rich_text"
     | "invalid_option"
+    | "invalid_number"
+    | "duplicate_id"
+    | "too_many_items"
   message: string
 }
 
@@ -68,6 +89,10 @@ export type FieldDefinition = {
   empty: FieldValue
   /** Only of a `select`. */
   options?: readonly SelectOption[]
+  /** Only of a `number`: the smallest and the largest that it can be. */
+  range?: { min: number; max: number }
+  /** Without its condition, a field is not required, checked in Medusa or returned. */
+  onlyWhen?: FieldCondition
   /** Checks a value that is not `null` and returns it as it is stored. */
   parse(value: unknown): { value: FieldValue } | { problem: FieldProblem }
   /** `undefined` for an image that is not one of `images`. */
@@ -92,6 +117,8 @@ export type ListDefinition = {
 }
 
 type TextOptions = { label?: string; required?: boolean }
+
+type ReferenceOptions = TextOptions & Pick<FieldDefinition, "onlyWhen">
 
 function textField(
   kind: ValueKind,
@@ -126,13 +153,47 @@ export function plainText(
       }
 }
 
+function parseProducts(value: unknown): ReturnType<FieldDefinition["parse"]> {
+  if (
+    !Array.isArray(value) ||
+    !value.every(
+      (id): id is string =>
+        typeof id === "string" && id.trim() !== "" && isStorableText(id)
+    )
+  ) {
+    return {
+      problem: {
+        code: "invalid_type",
+        message: "This must be a list of product ids.",
+      },
+    }
+  }
+  if (value.length > MAX_PRODUCTS) {
+    return {
+      problem: {
+        code: "too_many_items",
+        message: `There can be at most ${MAX_PRODUCTS} products here.`,
+      },
+    }
+  }
+  const twice = value.find((id, index) => value.indexOf(id) !== index)
+  return twice === undefined
+    ? { value: [...value] }
+    : {
+        problem: {
+          code: "duplicate_id",
+          message: `The product "${twice}" is there twice.`,
+        },
+      }
+}
+
 /** The helpers that describe a field in a definition. */
 export const field = {
   text: (options: TextOptions = {}) =>
-    textField("text", options, plainText, (value) => value),
+    textField("text", options, plainText, String),
 
   textarea: (options: TextOptions = {}) =>
-    textField("textarea", options, plainText, (value) => value),
+    textField("textarea", options, plainText, String),
 
   richText: (options: TextOptions = {}) =>
     textField(
@@ -187,7 +248,7 @@ export const field = {
               message: "This must be true or false.",
             },
           },
-    toStore: (value) => value,
+    toStore: (value) => value === true,
   }),
 
   /** One of its options, and the first of them until another one is chosen. */
@@ -215,7 +276,62 @@ export const field = {
                 .join(", ")}.`,
             },
           },
-    toStore: (value) => value,
+    toStore: String,
+  }),
+
+  /** A whole number, and `default` until another one is chosen. */
+  number: ({
+    label,
+    min,
+    max,
+    default: empty,
+  }: {
+    label?: string
+    min: number
+    max: number
+    default: number
+  }): FieldDefinition => ({
+    kind: "number",
+    label,
+    required: true,
+    empty,
+    range: { min, max },
+    parse: (value) =>
+      typeof value === "number" &&
+      Number.isInteger(value) &&
+      value >= min &&
+      value <= max
+        ? { value }
+        : {
+            problem: {
+              code: "invalid_number",
+              message: `This must be a whole number from ${min} to ${max}.`,
+            },
+          },
+    toStore: Number,
+  }),
+
+  /** Products of Medusa in an order, by their ids. */
+  products: ({
+    label,
+    required = false,
+    onlyWhen,
+  }: ReferenceOptions = {}): FieldDefinition => ({
+    kind: "products",
+    label,
+    required,
+    empty: [],
+    onlyWhen,
+    parse: parseProducts,
+    toStore: (ids) => (ids as string[]).map((id) => ({ id })),
+  }),
+
+  /** The id of a collection of Medusa. */
+  collection: ({ onlyWhen, ...options }: ReferenceOptions = {}) => ({
+    ...textField("collection", options, plainText, (value) =>
+      value === "" ? null : { id: String(value) }
+    ),
+    onlyWhen,
   }),
 
   /** Only for a block, and with a model that no other list or block has. */
@@ -236,7 +352,7 @@ export const field = {
   }),
 }
 
-/** Without a `select` and a `list`, which only their definition describes. */
+/** Without those that only their definition describes, such as a `select`. */
 const HELPERS: Partial<Record<FieldKind, () => FieldDefinition>> = {
   text: field.text,
   textarea: field.textarea,
