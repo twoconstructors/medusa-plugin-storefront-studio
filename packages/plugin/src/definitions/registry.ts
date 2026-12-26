@@ -32,6 +32,8 @@ const OWN_BLOCKS: Definition[] = [
 
 const types = new Map<string, Definition>()
 const modelFacts = new Map<string, ModelFacts>()
+const disabled = new Set<string>()
+let ofStore: readonly StoreBlock[] = []
 
 export const contentTypes: ReadonlyMap<string, ContentTypeDefinition> = new Map(
   [[pageType.type, pageType]]
@@ -44,10 +46,27 @@ export const contentTypes: ReadonlyMap<string, ContentTypeDefinition> = new Map(
  */
 export const blockTypes: ReadonlyMap<string, Definition> = types
 
-/** Puts these blocks, which must have been checked, in place of the store's. */
-export function fillRegistry(storeBlocks: StoreBlock[]): void {
+/** The store's own blocks, with their models. As for `blockTypes`, read it late. */
+export const storeBlocksNow = (): readonly StoreBlock[] => ofStore
+
+/** Whether no new block of the type can be added. Those on pages stay. */
+export const isDisabled = (type: string): boolean => disabled.has(type)
+
+/**
+ * Puts these blocks in place of the store's, and switches off the types in
+ * `disabledTypes`. Both must have been checked.
+ */
+export function fillRegistry(
+  storeBlocks: StoreBlock[],
+  disabledTypes: string[] = []
+): void {
   types.clear()
   modelFacts.clear()
+  disabled.clear()
+  ofStore = storeBlocks
+  for (const type of disabledTypes) {
+    disabled.add(type)
+  }
   for (const model of [
     ...Object.values(ownModels),
     ...storeBlocks.flatMap(({ models }) => models),

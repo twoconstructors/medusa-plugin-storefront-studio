@@ -906,7 +906,7 @@ medusaIntegrationTestRunner({
         expect(await everything()).toEqual(before)
       })
 
-      it("refuses a version with a block that no longer exists", async () => {
+      it("keeps a block that no longer exists, and warns", async () => {
         const { id } = await createLive("One", "one")
         await service().createStorefrontStudioEntryVersions({
           entry_id: id,
@@ -929,12 +929,24 @@ medusaIntegrationTestRunner({
           revision: 1,
         })
 
-        expect(status).toBe(400)
+        expect(status).toBe(200)
+        const problem = { path: "blocks.sfold_1.type", code: "unknown_block" }
         expect(data).toMatchObject({
-          code: "invalid_content",
-          errors: [{ path: "blocks.sfold_1.type", code: "unknown_block" }],
+          entry: {
+            draft: {
+              revision: 2,
+              title: "Two",
+              blocks: [{ id: "sfold_1", type: "carousel" }],
+            },
+          },
+          warnings: [problem],
         })
-        expect((await get(`/${id}`)).data.entry.draft.revision).toBe(1)
+        const refused = await post(`/${id}/publish`, { revision: 2 })
+        expect(refused.status).toBe(400)
+        expect(refused.data).toMatchObject({
+          code: "invalid_content",
+          errors: [problem],
+        })
       })
     })
 

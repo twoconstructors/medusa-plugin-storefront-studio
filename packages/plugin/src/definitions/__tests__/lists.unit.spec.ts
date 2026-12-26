@@ -130,9 +130,13 @@ describe("a list in a draft", () => {
       "blocks.1.fields.questions invalid_type",
     ]
     expect(problems(blocks)).toEqual(expected)
-    expect(problems(blocks, checkForPublish)).toEqual(
-      expect.arrayContaining(expected)
+    // A publish goes through without a field that its definition does not have.
+    const isGone = (problem: string) => problem.endsWith(".nope unknown_field")
+    const published = problems(blocks, checkForPublish)
+    expect(published).toEqual(
+      expect.arrayContaining(expected.filter((problem) => !isGone(problem)))
     )
+    expect(published.filter(isGone)).toEqual([])
   })
 
   it("refuses an id that is there twice, also in another block", () => {

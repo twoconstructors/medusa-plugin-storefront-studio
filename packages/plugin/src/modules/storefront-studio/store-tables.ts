@@ -24,7 +24,9 @@ type StoreModule = {
 }
 
 /** The tables of a store's blocks and of the items in them, by their model. */
-export function storeTables(blocks: StoreBlock[]): Map<string, LiveTable> {
+export function storeTables(
+  blocks: readonly StoreBlock[]
+): Map<string, LiveTable> {
   return new Map(
     blocks.flatMap(({ module, models }) =>
       models.map(({ name }): [string, LiveTable] => [
@@ -117,7 +119,7 @@ async function loadModule(name: string): Promise<StoreModule> {
  * tell before.
  */
 export async function reportMissingTables(
-  blocks: StoreBlock[],
+  blocks: readonly StoreBlock[],
   logger: Pick<Logger, "error">
 ): Promise<void> {
   for (const { module, models } of blocks) {

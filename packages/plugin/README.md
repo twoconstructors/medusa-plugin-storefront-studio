@@ -154,6 +154,28 @@ A wrong definition stops the server with a message that names it. Two rules are 
 
 When a page is published, taken offline or deleted, the module's own model events are sent, such as `blocks.testimonial.created`. Do not write these tables yourself: the next publish replaces what is in them.
 
+#### Switch off, change or remove a block
+
+`disabledBlocks` in the plugin's options switches blocks off, the plugin's own or yours, by their `type`:
+
+```ts
+disabledBlocks: ["call_to_action"],
+```
+
+Nobody can add such a block any more. The ones on pages stay: they can be edited, moved, published and duplicated, and visitors see them. A type that does not exist stops the server.
+
+When you change or remove a definition, nothing that editors wrote is lost. What a page has already and the definition no longer allows can stay in its draft, but it cannot be added or changed:
+
+| What changed | Saving | Publishing | Your storefront |
+| --- | --- | --- | --- |
+| The block is gone | Keeps it, with a warning | Is refused until the block is removed | Does not get the block |
+| A field is gone | Keeps its value, with a warning | Goes through without the field | Does not get the field |
+| A value does not fit its field any more, such as a text in a field that is a link now | Keeps it, with a warning | Is refused until the value is changed | Gets an empty value |
+
+Restoring a version works like saving. A duplicate leaves out blocks and lists that are gone. When you bring the definition back, everything that was kept works again.
+
+The plugin cannot reach the table of a block that is gone, so its rows would stay there. To remove a block, switch it off first, take it off your pages and publish them, and only then remove the definition and the table.
+
 [The example store](../../apps/store/src/modules/blocks) has this block, and a Team with a list of members. [The example storefront](../../apps/storefront/components) has a component for both.
 
 ## The Storefront section
@@ -496,7 +518,7 @@ A Product grid has the ids of products, in order, and of a collection of your Me
 Saving, publishing and restoring need the draft's current `revision`, which is in `entry.draft` of every answer with an entry. Some answers have details of their own:
 
 - **`409`, `code: "revision_conflict"`:** someone saved the draft in the meantime. `revision`, `saved_at` and `saved_by` say which revision is current, and who saved it and when. Nothing was changed.
-- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. A path into a list goes on with the item, as in `blocks.<block id>.fields.questions.<question id>.fields.answer`. A block or an item without an `id` has its position there, from 0. `duplicate_id` is at an `id` that is there twice or that another page has, `invalid_id` at one that the server cannot have given, and `too_many_items` at a list with more than 100 items. `slug_in_use` also has `used_by`, with the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage. `unknown_image` is at a field with [an image that does not exist](#images), and `invalid_option` at a choice whose value is not one of [its options](#content-types-and-blocks). `invalid_number` is at a number that is not a whole one in its range. A field with products has `too_many_items` for more than 100, `duplicate_id` for a product that is there twice, and one `unknown_product` for each that does not exist, with its id in the message. A collection that does not exist gives `unknown_collection`. One answer lists at most 1000 products and collections that do not exist, and a publish is refused until there are none. `invalid_id` is at such a field too, for an id with more than 100 characters.
+- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. A path into a list goes on with the item, as in `blocks.<block id>.fields.questions.<question id>.fields.answer`. A block or an item without an `id` has its position there, from 0. `duplicate_id` is at an `id` that is there twice or that another page has, `invalid_id` at one that the server cannot have given, and `too_many_items` at a list with more than 100 items. `slug_in_use` also has `used_by`, with the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage. `unknown_image` is at a field with [an image that does not exist](#images), and `invalid_option` at a choice whose value is not one of [its options](#content-types-and-blocks). `invalid_number` is at a number that is not a whole one in its range. A field with products has `too_many_items` for more than 100, `duplicate_id` for a product that is there twice, and one `unknown_product` for each that does not exist, with its id in the message. A collection that does not exist gives `unknown_collection`. One answer lists at most 1000 products and collections that do not exist, and a publish is refused until there are none. `invalid_id` is at such a field too, for an id with more than 100 characters. `unknown_block` is at the `type` of a block that has no definition, `unknown_field` at a field that its definition does not have, and `disabled_block` at the `type` of a new block that is [switched off](#switch-off-change-or-remove-a-block). What the stored draft has already, unchanged and in the same block, is not refused for its definition: a save keeps it, and `warnings` has the same path and code.
 - **`400`, `code: "entry_in_use"`:** the page is a homepage, so it cannot be unpublished or deleted. `placements` says where.
 
 ### List entries
@@ -678,6 +700,7 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
   "type": "hero",
   "label": "Hero",
   "description": "Large heading, text, image and a button",
+  "is_enabled": true,
   "fields": [
     {
       "name": "button_label",
@@ -708,6 +731,7 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 - **`required`** fields must be filled in to publish. A draft can leave them empty.
 - **`together`** has groups of fields that must be all filled in or all empty to publish. A `required` field in a group is needed in any case, and is reported once, as `required`.
 - **`description`** is a sentence that says what a block is for, or `null` when there is none.
+- **`is_enabled`** is only there for a block. It is `false` for one that is [switched off](#switch-off-change-or-remove-a-block): a new one is refused, and one that a draft has can still be edited.
 
 ## React to changes
 

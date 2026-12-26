@@ -42,7 +42,7 @@ The items of a list in a block ([0004](0004-block-and-field-definitions.md)) hav
 ## Consequences
 
 - Drafts, history, languages and channels are built once and work for every type; a new type adds a table.
-- A published version is kept after a block's definition has changed, but its content may no longer match. Restoring is a normal save, so a version with a block or a field that no longer exists is refused, until D10 decides what happens to such content. Amended 2026-12-22 (D1.1).
+- A published version is kept after a block's definition has changed, but its content may no longer match. Restoring keeps what no longer matches, with a warning, as a save keeps what the stored draft has ([0012](0012-custom-blocks.md)). Amended 2026-12-22 (D1.1). Amended 2026-12-26 (D10.4).
 - Lists search and sort drafts by the title and slug columns on the version row, which each save must keep equal to `content`.
 - A deleted page cannot be recovered, except from a database backup. The admin asks for the title first.
 - History grows without a limit. A clean-up can be added later without a schema change.

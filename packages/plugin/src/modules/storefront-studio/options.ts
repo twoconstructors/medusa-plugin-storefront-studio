@@ -34,7 +34,8 @@ const PATH = /^(\/(?!\.{1,2}(\/|$))[^/?#\\\s]+)+\/?$/
 /**
  * Checks the plugin's options from the store's Medusa config, and names the one
  * that is wrong. Medusa adds keys of its own to them, so others are ignored.
- * `registerStoreBlocks` checks `blocks`, which takes the store's modules too.
+ * `registerStoreBlocks` checks `blocks`, which takes the store's modules too, and
+ * `disabledBlocks`.
  */
 export function parseOptions(
   options: Record<string, unknown> = {}

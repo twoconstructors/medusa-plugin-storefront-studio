@@ -71,6 +71,24 @@ export function mapItems<
       }
 }
 
+/** The same block without the lists that are not among these. */
+export function withListsOf<Block extends WithLists>(
+  block: Block,
+  known: string[]
+): Block {
+  const gone = listsIn(block).flatMap(([name]) =>
+    known.includes(name) ? [] : [name]
+  )
+  return gone.length === 0
+    ? block
+    : {
+        ...block,
+        fields: Object.fromEntries(
+          Object.entries(block.fields).filter(([name]) => !gone.includes(name))
+        ),
+      }
+}
+
 /** A block for a copy, which gets ids of its own when it is saved. */
 export function withoutIds<Block extends WithLists & { id?: string }>(
   block: Block

@@ -53,7 +53,7 @@ Warnings on a save, also for a block's `locales`, and what was sent is kept:
 - `unknown_locale`: a language that the store does not have.
 - `original_locale`: the language that is `defaultLocale`.
 
-Amended 2026-12-23 (D3.1).
+Amended 2026-12-23 (D3.1). A stored translation that its field no longer allows is kept with a warning too, and one of a field that is gone is left out by a publish ([0012](0012-custom-blocks.md)). The `original` beside a translation passes its field's check only when a save changes it: it is compared and never shown, and can be from before the field changed. Amended 2026-12-26 (D10.4).
 
 **A page is live in every language** unless `is_enabled` is `false` for it; a language without an entry in `translations` is on. Whatever is missing falls back to the original, field by field. The original is always live.
 

@@ -1,8 +1,21 @@
 import { normalizeLocale } from "@medusajs/framework/utils"
-import { checkSlug, refuseUnknownKeys, type ContentError } from "./checks"
+import {
+  checkSlug,
+  goneFields,
+  refuseUnknownKeys,
+  staysAsStored,
+  type Check,
+  type ContentError,
+} from "./checks"
 import type { ContentTypeDefinition, Definition } from "./define"
-import { field, type FieldDefinition, type FieldValue } from "./fields"
+import {
+  field,
+  type FieldDefinition,
+  type FieldProblem,
+  type FieldValue,
+} from "./fields"
 import { isRecord } from "./is-record"
+import { ownValue } from "./is-same"
 import { isLocaleCode, MAX_LOCALES } from "./locales"
 import { isTranslatable } from "./registry"
 import { isStorableText } from "./storable-text"
@@ -37,13 +50,16 @@ export type Translations<Translation> = Record<string, Translation>
 /** Every type has a title, so no definition has a field for it. */
 export const titleField = field.text()
 
+/** `stored` has those of the stored draft. */
 export function checkEntryTranslations(
   type: ContentTypeDefinition,
   input: unknown,
   original: { title: string; fields: Record<string, FieldValue> },
-  errors: ContentError[]
+  stored: Translations<EntryTranslation> | undefined,
+  check: Check
 ): Translations<EntryTranslation> {
-  return checkLocales(input, "translations", errors, (translation, path) => {
+  const { errors } = check
+  return checkLocales(input, "translations", errors, (translation, path, locale) => {
     refuseUnknownKeys(
       translation,
       ["is_enabled", "slug", "title", "fields"],
@@ -58,12 +74,14 @@ export function checkEntryTranslations(
         message: "This must be true or false.",
       })
     }
+    const before = ownValue(stored, locale)
     const title = checkText(
       titleField,
       translation.title,
       original.title,
+      before?.title,
       `${path}.title`,
-      errors
+      check
     )
     return {
       is_enabled: isEnabled === true,
@@ -73,23 +91,32 @@ export function checkEntryTranslations(
         type,
         translation.fields,
         original.fields,
+        before?.fields,
         `${path}.fields`,
-        errors
+        check
       ),
     }
   })
 }
 
-/** Of a block, or of an item of a list. */
+/** Of a block, or of an item of a list. `stored` has those that it is stored with. */
 export function checkBlockTranslations(
   block: Pick<Definition, "model" | "fields">,
   input: unknown,
   originals: Record<string, unknown>,
+  stored: Translations<TranslatedFields> | undefined,
   path: string,
-  errors: ContentError[]
+  check: Check
 ): Translations<TranslatedFields> {
-  return checkLocales(input, path, errors, (fields, localePath) =>
-    checkFields(block, fields, originals, localePath, errors)
+  return checkLocales(input, path, check.errors, (fields, localePath, locale) =>
+    checkFields(
+      block,
+      fields,
+      originals,
+      ownValue(stored, locale),
+      localePath,
+      check
+    )
   )
 }
 
@@ -98,7 +125,11 @@ function checkLocales<Translation>(
   input: unknown,
   path: string,
   errors: ContentError[],
-  check: (translation: Record<string, unknown>, path: string) => Translation
+  check: (
+    translation: Record<string, unknown>,
+    path: string,
+    locale: string
+  ) => Translation
 ): Translations<Translation> {
   const translations = input ?? {}
   if (!isRecord(translations)) {
@@ -144,7 +175,7 @@ function checkLocales<Translation>(
         message: "The translations of a language must be an object.",
       })
     } else {
-      result.set(locale, check(translation, localePath))
+      result.set(locale, check(translation, localePath, locale))
     }
   }
   return Object.fromEntries(result)
@@ -154,45 +185,62 @@ function checkFields(
   definition: Pick<Definition, "model" | "fields">,
   input: unknown,
   originals: Record<string, unknown>,
+  stored: TranslatedFields | undefined,
   path: string,
-  errors: ContentError[]
+  check: Check
 ): TranslatedFields {
   const translations = input ?? {}
   if (!isRecord(translations)) {
-    errors.push({
+    check.errors.push({
       path,
       code: "invalid_type",
       message: "Fields must be an object.",
     })
     return {}
   }
-  refuseUnknownKeys(translations, Object.keys(definition.fields), path, errors)
 
-  const result: TranslatedFields = {}
+  const result: TranslatedFields = goneFields(
+    translations,
+    Object.keys(definition.fields),
+    stored,
+    path,
+    check,
+    wordingOf
+  )
   for (const [name, fieldDefinition] of Object.entries(definition.fields)) {
     const translation = translations[name] ?? null
     if (translation === null) {
       continue
     }
     const fieldPath = `${path}.${name}`
+    const before = ownValue(stored, name)
     // An item of a list has its translations itself.
     if (
       fieldDefinition.kind === "list" ||
       !isTranslatable(definition.model, name)
     ) {
-      errors.push({
-        path: fieldPath,
-        code: "not_translatable",
-        message: "This is the same in every language.",
-      })
+      const stays = staysAsStored(
+        {
+          path: fieldPath,
+          code: "not_translatable",
+          message: "This is the same in every language.",
+        },
+        wordingOf(translation),
+        wordingOf(before),
+        check
+      )
+      if (stays && before) {
+        result[name] = before
+      }
       continue
     }
     const text = checkText(
       fieldDefinition,
       translation,
       originals[name],
+      before,
       fieldPath,
-      errors
+      check
     )
     if (text) {
       result[name] = text
@@ -201,18 +249,30 @@ function checkFields(
   return result
 }
 
+/** A publish uses `replaces` up, so a client can have one that is not stored now. */
+function wordingOf(translation: unknown): unknown {
+  if (!isRecord(translation)) {
+    return translation
+  }
+  const { replaces: _replaces, ...wording } = translation
+  return wording
+}
+
 /**
  * Checks a translation with its field's own check. `undefined` when there is
  * none, which is also what an empty value means. `currentOriginal` has passed
- * the check already, or is missing in content that is refused.
+ * the check already, is kept although it does not pass, or is missing in content
+ * that is refused. `stored` is the translation that the stored draft has here.
  */
 function checkText(
   { parse }: FieldDefinition,
   input: unknown,
   currentOriginal: unknown,
+  stored: TranslatedText | undefined,
   path: string,
-  errors: ContentError[]
+  check: Check
 ): TranslatedText | undefined {
+  const { errors } = check
   const translation = input ?? {}
   if (!isRecord(translation)) {
     errors.push({
@@ -224,20 +284,38 @@ function checkText(
   }
   refuseUnknownKeys(translation, ["value", "original", "replaces"], path, errors)
 
-  const check = (text: unknown, textPath: string): string => {
+  /** `mayStay` gets the problem of a text that does not pass. */
+  const checkWording = (
+    text: unknown,
+    mayStay: (problem: FieldProblem) => boolean
+  ): string => {
     const parsed = parse(text)
-    if ("problem" in parsed) {
-      errors.push({ path: textPath, ...parsed.problem })
-      return ""
+    if ("value" in parsed) {
+      return String(parsed.value)
     }
-    return String(parsed.value)
+    return mayStay(parsed.problem) ? String(text) : ""
   }
-  const value = check(translation.value ?? "", path)
+  const sentValue = translation.value ?? ""
+  const value = checkWording(sentValue, (problem) =>
+    staysAsStored({ path, ...problem }, sentValue, stored?.value, check)
+  )
+  const current = String(currentOriginal ?? "")
   const sent = translation.original ?? null
   const original =
     sent === null
-      ? String(currentOriginal ?? "")
-      : check(sent, `${path}.original`)
+      ? current
+      : checkWording(sent, (problem) => {
+          // Nobody sees it: it is only compared, and can be from before the
+          // definition changed. So it neither warns nor stops a publish, whose
+          // content is a stored draft.
+          const stays =
+            typeof sent === "string" &&
+            (check.isPublish || sent === stored?.original || sent === current)
+          if (!stays) {
+            errors.push({ path: `${path}.original`, ...problem })
+          }
+          return stays
+        })
   const replaces = checkReplaces(
     translation.replaces ?? undefined,
     `${path}.replaces`,

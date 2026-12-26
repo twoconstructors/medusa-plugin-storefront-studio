@@ -18,8 +18,8 @@ export type RestoreVersionWorkflowInput = {
 }
 
 /**
- * Saves a published version as the draft. What is live stays as it is. A
- * version with a block or a field that no longer exists is refused.
+ * Saves a published version as the draft. What is live stays as it is. What the
+ * version has and its definition no longer allows is kept, with a warning.
  */
 export const storefrontStudioRestoreVersionWorkflow = createWorkflow(
   "storefront-studio-restore-version",
@@ -29,7 +29,12 @@ export const storefrontStudioRestoreVersionWorkflow = createWorkflow(
       id: input.id,
       number: input.number,
     })
-    const content = checkDraftStep({ type: current.type, content: version })
+    const content = checkDraftStep({
+      type: current.type,
+      content: version,
+      stored: version,
+      based_on: { draft: current.draft, revision: input.revision },
+    })
     const entry = saveDraftStep({
       id: input.id,
       revision: input.revision,

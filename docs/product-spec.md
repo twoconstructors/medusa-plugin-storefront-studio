@@ -300,7 +300,8 @@ disabledBlocks: ["call_to_action"],
 - **Images** come from the media library. A block stores the image’s id, and the Store API returns its address, alt text and size.
 - **Products and collections** are stored as ids. The storefront loads them through Medusa’s normal product API, so prices and regions stay correct. The editor chooses up to 100 products in a drawer with search, filters and sorting, in the order in which they are ticked. Drafts can be chosen, and are marked. One that is deleted in Medusa later stays in the draft, says so, and must be taken out before the next publish.
 - **Rich text** is stored as structured JSON in a text column, not as HTML, which avoids injecting raw markup into the storefront.
-- **Changed or removed blocks:** existing data is kept, and the editor flags blocks that no longer match their definition. Required fields are checked on publish, not on each draft save.
+- **Changed or removed blocks:** existing data is kept, and the editor flags blocks that no longer match their definition. What no longer matches can stay in a draft but not be added or changed, and visitors never see it. A publish is refused until it is put right or taken out, except for a field that was removed, which the publish leaves out. Required fields are checked on publish, not on each draft save.
+- **Switched-off blocks:** a block in `disabledBlocks` cannot be added any more. The ones on pages stay, and can be edited and published.
 - **In the editor**, a closed block shows its first text field as a summary, or, when it is empty or a publish was refused for it, the required field that is missing. The number of chosen products follows it. A custom block can set a description for the “Add block” drawer and its own field labels.
 
 ## Media library

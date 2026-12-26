@@ -1,4 +1,5 @@
 import type { FieldProblem } from "./fields"
+import { isSame, ownValue } from "./is-same"
 import { isValidSlug, MAX_SLUG_LENGTH } from "./slug"
 
 export type ContentError = {
@@ -7,6 +8,7 @@ export type ContentError = {
   code:
     | FieldProblem["code"]
     | "changed_in_medusa"
+    | "disabled_block"
     | "duplicate_locale"
     | "entry_in_use"
     | "incomplete_group"
@@ -31,6 +33,65 @@ export type ContentError = {
    * that it shares with this one, or `null` when both are in all of them.
    */
   used_by?: { title: string; sales_channel_ids: string[] | null }
+}
+
+/** One check of some content: how strict it is, and what it has found. */
+export type Check = {
+  /**
+   * A publish keeps nothing that a definition does not allow. It leaves out a
+   * field that is gone, and refuses the rest.
+   */
+  isPublish: boolean
+  errors: ContentError[]
+  /** What a save keeps although its definition does not allow it any more. */
+  warnings: ContentError[]
+}
+
+/**
+ * Reports something that a definition does not allow. Returns whether it stays: a
+ * save keeps what the stored draft has in the same place, with a warning, because
+ * the definition can have changed since. The same is refused where it is new.
+ */
+export function staysAsStored(
+  problem: ContentError,
+  value: unknown,
+  stored: unknown,
+  { isPublish, errors, warnings }: Check
+): boolean {
+  const stays = !isPublish && stored !== undefined && isSame(value, stored)
+  const problems = stays ? warnings : errors
+  problems.push(problem)
+  return stays
+}
+
+/**
+ * The fields among these values that their definition does not have, and that stay
+ * as the stored draft has them. `formOf` gives what of a value has to be the same.
+ */
+export function goneFields<Value>(
+  values: Record<string, unknown>,
+  known: string[],
+  stored: Record<string, Value> | undefined,
+  path: string,
+  check: Check,
+  formOf: (value: unknown) => unknown = (value) => value
+): Record<string, Value> {
+  if (check.isPublish) {
+    return {}
+  }
+  const gone = Object.keys(values).filter((name) => !known.includes(name))
+  return Object.fromEntries(
+    gone.flatMap((name): [string, Value][] => {
+      const kept = ownValue(stored, name)
+      const stays = staysAsStored(
+        unknownField(name, path),
+        formOf(values[name]),
+        formOf(kept),
+        check
+      )
+      return stays && kept !== undefined ? [[name, kept]] : []
+    })
+  )
 }
 
 /** Checks the form of an address, which may be empty. */
@@ -58,7 +119,10 @@ export function checkSlug(
   return slug
 }
 
-/** Refused rather than dropped, so that a save never loses what was sent. */
+/**
+ * For the keys that all content has, whatever its definition. An unknown one is
+ * refused rather than dropped, so that a save never loses what was sent.
+ */
 export function refuseUnknownKeys(
   input: Record<string, unknown>,
   known: string[],
@@ -67,11 +131,13 @@ export function refuseUnknownKeys(
 ): void {
   for (const key of Object.keys(input)) {
     if (!known.includes(key)) {
-      errors.push({
-        path: path === "" ? key : `${path}.${key}`,
-        code: "unknown_field",
-        message: `There is no field "${key}" here.`,
-      })
+      errors.push(unknownField(key, path))
     }
   }
 }
+
+const unknownField = (name: string, path: string): ContentError => ({
+  path: path === "" ? name : `${path}.${name}`,
+  code: "unknown_field",
+  message: `There is no field "${name}" here.`,
+})

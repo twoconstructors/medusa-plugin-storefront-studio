@@ -17,6 +17,7 @@ import {
 } from "medusa-plugin-storefront-studio/blocks"
 import {
   blockTypes,
+  describeBlock,
   describeDefinition,
 } from "medusa-plugin-storefront-studio/definitions/index"
 import type { StoreBlock } from "medusa-plugin-storefront-studio/definitions/registry"
@@ -47,6 +48,7 @@ const TESTIMONIAL = {
   type: "testimonial",
   label: "Testimonial",
   description: "A quote with a name and photo",
+  is_enabled: true,
   fields: [
     text("quote", "Quote", { kind: "textarea", required: true }),
     text("author", "Name"),
@@ -58,6 +60,7 @@ const TEAM = {
   type: "team",
   label: "Team",
   description: "People with their role and photo",
+  is_enabled: true,
   fields: [
     text("heading", "Heading"),
     text("members", "Members", {
@@ -551,10 +554,65 @@ describe("the option blocks", () => {
     expect(blockTypes.has("note")).toBe(true)
   })
 
-  it("stops the start of the plugin's module", () => {
+  describe("with disabledBlocks", () => {
+    const disable = (disabled: unknown) => () =>
+      registerStoreBlocks([note()], MODULES, disabled)
+    const enabled = () =>
+      [...blockTypes.values()]
+        .map(describeBlock)
+        .flatMap(({ type, is_enabled }) => (is_enabled ? [type] : []))
+
+    it("switches off the plugin's own blocks and the store's", () => {
+      const own = [...blockTypes.keys()]
+      disable(["hero", "note"])()
+
+      // They stay in the registry, for the pages that have them.
+      expect([...blockTypes.keys()]).toEqual([...own, "note"])
+      expect(enabled()).toEqual(own.filter((type) => type !== "hero"))
+
+      // Until the next start without the option.
+      for (const none of [undefined, null, []]) {
+        disable(["hero"])()
+        disable(none)()
+        expect(enabled()).toEqual([...own, "note"])
+      }
+    })
+
+    it.each<[option: string, reason: string, disabled: unknown]>([
+      ["disabledBlocks", "a list of the types", "hero"],
+      ["disabledBlocks", "a list of the types", { hero: true }],
+      ["disabledBlocks[1]", "call_to_action, note", ["hero", "call-to-action"]],
+      ["disabledBlocks[0]", "the type of a block: hero, ", [5]],
+      ["disabledBlocks[0]", "the type of a block", ["constructor"]],
+    ])("names %s and says %s", (option, reason, disabled) => {
+      const own = [...blockTypes.keys()]
+
+      expect(disable(disabled)).toThrow(
+        `The option "${option}" of medusa-plugin-storefront-studio must be `
+      )
+      expect(disable(disabled)).toThrow(reason)
+      expect([...blockTypes.keys()]).toEqual(own)
+      expect(enabled()).toEqual(own)
+    })
+  })
+
+  it("stops the start of the plugin's module", async () => {
     const Service = studioModule.service as any
-    const start = (blocks: unknown[]) => () =>
-      new Service({ configModule: { modules: MODULES } }, { blocks })
+    const start =
+      (blocks: unknown[], disabledBlocks?: unknown) => () =>
+        new Service(
+          { configModule: { modules: MODULES } },
+          { blocks, disabledBlocks }
+        )
+    expect(start([note()], ["gone"])).toThrow(
+      'The option "disabledBlocks[0]" of'
+    )
+    // What the module does before that, when Medusa starts.
+    const [check] = studioModule.loaders as any[]
+    const container = { resolve: () => ({ modules: MODULES }) }
+    await expect(
+      check({ container, options: { disabledBlocks: ["gone"] } })
+    ).rejects.toThrow('The option "disabledBlocks[0]" of')
 
     expect(start([note({ type: "hero" })])).toThrow(
       'The option "blocks[0].type" of'

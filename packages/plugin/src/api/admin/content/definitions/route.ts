@@ -5,6 +5,7 @@ import type {
 import {
   blockTypes,
   contentTypes,
+  describeBlock,
   describeDefinition,
 } from "../../../../definitions"
 
@@ -14,6 +15,6 @@ export async function GET(
 ): Promise<void> {
   res.json({
     content_types: [...contentTypes.values()].map(describeDefinition),
-    block_types: [...blockTypes.values()].map(describeDefinition),
+    block_types: [...blockTypes.values()].map(describeBlock),
   })
 }

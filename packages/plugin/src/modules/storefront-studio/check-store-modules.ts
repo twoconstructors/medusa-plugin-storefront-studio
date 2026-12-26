@@ -35,7 +35,11 @@ export default async function checkStoreModules({
   const modules: Record<string, unknown> =
     container.resolve(ContainerRegistrationKeys.CONFIG_MODULE)?.modules ?? {}
   // The service does the same when it is created, which is after this.
-  const blocks = registerStoreBlocks(options?.blocks, modules)
+  const blocks = registerStoreBlocks(
+    options?.blocks,
+    modules,
+    options?.disabledBlocks
+  )
   for (const [index, block] of blocks.entries()) {
     const { module } = block
     const names = await modelNames(module, modules[module])

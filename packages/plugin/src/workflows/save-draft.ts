@@ -27,6 +27,8 @@ export const storefrontStudioSaveDraftWorkflow = createWorkflow(
     const content = checkDraftStep({
       type: current.type,
       content: input.content,
+      stored: current.draft,
+      based_on: { draft: current.draft, revision: input.revision },
     })
     const entry = saveDraftStep({
       id: input.id,

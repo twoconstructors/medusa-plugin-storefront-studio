@@ -73,18 +73,43 @@ const BASE_COLUMNS = {
 type Base = keyof typeof BASE_COLUMNS
 
 /**
- * Checks the option `blocks` and puts the store's blocks in the registry, in place
- * of those that were there. `modules` are those of the store's Medusa config.
+ * Checks the options `blocks` and `disabledBlocks`, and puts the store's blocks in
+ * the registry, in place of those that were there. `modules` are those of the
+ * store's Medusa config.
  */
 export function registerStoreBlocks(
   option: unknown,
-  modules: Record<string, unknown>
+  modules: Record<string, unknown>,
+  disabledOption?: unknown
 ): StoreBlock[] {
   // Without the blocks of an earlier start, which would be there twice.
   fillRegistry([])
   const blocks = parseStoreBlocks(option ?? [], modules)
-  fillRegistry(blocks)
+  fillRegistry(blocks, parseDisabledBlocks(disabledOption ?? [], blocks))
   return blocks
+}
+
+/** An unknown one is refused: a misspelt block would not be switched off. */
+function parseDisabledBlocks(option: unknown, blocks: StoreBlock[]): string[] {
+  if (!Array.isArray(option)) {
+    throw malformed(
+      "disabledBlocks",
+      'a list of the types of blocks, such as ["call_to_action"]'
+    )
+  }
+  const types = [
+    ...blockTypes.keys(),
+    ...blocks.map(({ definition }) => definition.type),
+  ]
+  return option.map((type: unknown, index) => {
+    if (typeof type !== "string" || !types.includes(type)) {
+      throw malformed(
+        `disabledBlocks[${index}]`,
+        `the type of a block: ${types.join(", ")}`
+      )
+    }
+    return type
+  })
 }
 
 /**
@@ -93,7 +118,7 @@ export function registerStoreBlocks(
  * after it has created their services, when an error stops nothing any more.
  */
 export function reportClashes(
-  blocks: StoreBlock[],
+  blocks: readonly StoreBlock[],
   configs: ModuleJoinerConfig[],
   logger: Pick<Logger, "error">
 ): void {

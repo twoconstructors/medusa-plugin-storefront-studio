@@ -69,11 +69,22 @@ Amended 2026-12-26 (D10.3). The fresh manager also needs listeners for events of
 
 The same holds for the items of a list and for translations. A copy of a page leaves out the blocks whose type is gone, because the plugin cannot give them ids that fit a table.
 
+What that means in detail, amended 2026-12-26 (D10.4):
+
+- **"Unchanged"** compares with the draft of the revision that a save names, so a stale save gets the conflict and not these problems. A block is the same one when it has the same id and type, and an item when it is in the same list of the same block too. An item with such a value that moves to another block is refused, until the value is put right or taken out.
+- **A field that is gone** is compared as a whole, a list with all its items. In a block whose type is gone, everything is: its fields, translations and `locales`. It can be moved and removed.
+- **A field that is of another kind now** is one whose value does not pass, with a list's `invalid_type` where it was no list or is none any more. A translation of a field whose column is not translatable any more is `not_translatable`.
+- **A translation** is compared without its `replaces`, which a publish uses up. The `original` that it was made from can be of the time before the definition changed. Nobody sees it, so one that does not pass is kept without a warning when it is the stored one or the current original, and stops no publish.
+- **A warning** has the path and the code of the error that a publish gives. Only `unknown_field` has none, because that publish goes through.
+- **A copy** also leaves out a list whose field is gone or is no list any more: its items could not get ids either. Everything else that no longer matches is copied.
+- **A new block** is one that the stored draft does not have. So a switched-off block that was removed and saved cannot be brought back, except by restoring a version.
+- **When the definition comes back,** what was kept works again, and the Store API returns the live rows again as the last publish that had the definition left them, also when the draft has lost the block since. The next publish writes them. A publish without a field leaves its translation in Medusa too. So if the page was published in between, that text is listed as edited in Medusa, and a draft that has another one by then has to choose ([0007](0007-languages-and-translations.md)).
+
 ## Consequences
 
 - A store adds a block with a model, a migration and a definition. It gets checks, translations, versions, preview, the editor and the Store API without more code.
 - The plugin cannot reach a table whose definition is gone. Its rows stay there, also when the page is deleted. The guide tells a developer to switch a block off first, take it off the pages, publish them, and only then remove the definition.
-- An image that only a block of a type that is gone names does not count as used.
+- An image that only a block of a type that is gone names does not count as used, and neither does one that only a field that is gone names. Amended 2026-12-26 (D10.4).
 - Medusa saves the translatable fields of a table once. A store that adds one to a block later needs a migration script, which the guide shows.
 - An upgrade of Medusa can break the shared transaction; the tests notice it.
 - `defineContentType`, for the second release, can use the same registry and transaction.
