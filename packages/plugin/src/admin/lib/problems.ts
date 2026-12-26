@@ -83,8 +83,7 @@ export function problemsOf(
     // place for these too.
     for (const [error, path] of left) {
       const place = edits.find((edit) => edit.place.path === path)?.place
-      // One in an item of a list is not in `edits`, because it has no place.
-      if (error.code === "changed_in_medusa" && !IN_BLOCK_FIELD.test(path)) {
+      if (error.code === "changed_in_medusa") {
         left.delete(error)
         if (place && !isSolved(place, error)) {
           problems.push({ error, place })
@@ -110,9 +109,6 @@ export function problemsOf(
     ...(hidden && { hidden: withBlockOf(content, hidden) }),
   }))
 }
-
-/** What is translated in a block, but in an item of a list, is not at a field. */
-const IN_BLOCK_FIELD = /^blocks\.[^.]+\.fields\./
 
 /** Of several at one place, the first. */
 export function errorsByPath(
@@ -156,12 +152,13 @@ const withBlockOf = <Any extends Partial<Place>>(
  * A field that is needed only beside others is not when those are empty.
  */
 function isChanged(
-  { path, field, definition, block }: Place,
+  { path, field, definition, block, item }: Place,
   { code }: ContentError,
   content: EditedContent,
   refused: EditedContent
 ): boolean {
-  if (block && !blockOf(content, block.key)) {
+  const now = block && blockOf(content, block.key)
+  if ((block && !now) || (item && !itemIn(now, item.key))) {
     return true
   }
   if (originalPath(path) === "slug") {
@@ -185,7 +182,7 @@ function isChanged(
 
 /**
  * Reads what a path is about that is not in the form: a language that the store
- * does not have any more, a translation in a list, or a whole block or item.
+ * does not have any more, or a whole block or item.
  */
 function hiddenOf(
   path: string,

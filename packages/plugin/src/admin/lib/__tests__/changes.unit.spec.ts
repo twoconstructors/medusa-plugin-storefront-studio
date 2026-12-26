@@ -172,6 +172,35 @@ describe("changesOf", () => {
       ])
     })
 
+    it("has the translations of an item, in a language that only it names", () => {
+      const text = (value: string, original = "A") => ({ value, original })
+      const withGerman = (question: object, answer?: object) =>
+        withItems(faq, "questions", [
+          {
+            ...a,
+            translations: { de: { question, ...(answer && { answer }) } },
+          } as typeof a,
+          b,
+          c,
+        ])
+      const stored = withGerman(text("Alt"), text("Ja"))
+      const typed = withGerman(text("Neu"))
+      const [item] = itemsOf(typed, "questions")
+      expect(changesIn(typed, stored)).toMatchObject([
+        { kind: "field", locale: "de", item, text: "Neu" },
+        { kind: "field", locale: "de", item, field: { name: "answer" }, text: "" },
+      ])
+      expect(
+        changesIn(withGerman(text("Alt", "Aa"), text("Ja")), stored)
+      ).toMatchObject([{ kind: "confirmed", locale: "de", item: { key: a.key } }])
+      expect(
+        changesIn(
+          withGerman({ ...text("Alt"), replaces: "X" }, text("Ja")),
+          stored
+        )
+      ).toMatchObject([{ kind: "kept", locale: "de", item: { key: a.key } }])
+    })
+
     it("has only the texts of the items in a block that was added", () => {
       expect(changesIn(faq)).toMatchObject([
         { kind: "added", block: faq },

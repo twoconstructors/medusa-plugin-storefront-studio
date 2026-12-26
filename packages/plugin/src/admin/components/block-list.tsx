@@ -7,7 +7,11 @@ import {
 import { Badge, Button, IconButton, Text } from "@medusajs/ui"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import type { ContentError, DefinitionDescription } from "../../definitions"
+import type {
+  ContentError,
+  DefinitionDescription,
+  FieldDescription,
+} from "../../definitions"
 import {
   copyOf,
   hasContent,
@@ -31,12 +35,14 @@ import { AddBlockDrawer } from "./add-block-drawer"
 import { AskPrompt } from "./ask-prompt"
 import { BlockIcon } from "./block-picture"
 import { DefinitionFields } from "./definition-fields"
-import { TwoVersions } from "./edit-choice"
 import { CONTROL } from "./form-field"
-import { Needs } from "./language-select"
 import { ListField } from "./list-field"
 import { moveWithKeys, MOVE_KEYS, PlaceMenu, type PlaceAction } from "./place-menu"
-import { TranslationFields, type Translating } from "./translation-fields"
+import {
+  LeftToDo,
+  TranslationFields,
+  type Translating,
+} from "./translation-fields"
 
 const ADD_BUTTON_ID = "sfs-add-block"
 const toggleId = (key: string) => `sfs-block-${key}`
@@ -283,6 +289,20 @@ const Block = ({
   const onToggle = () => onOpenChange(key, !isOpen)
   const locale = translating?.language.code
   const pathOf = (field: string) => blockFieldPath(key, field)
+  const listOf = (field: FieldDescription) =>
+    definition && (
+      <ListField
+        blockType={definition}
+        field={field}
+        block={block}
+        refused={refused}
+        problems={problems}
+        translating={translating}
+        openKeys={openKeys}
+        onOpenChange={onOpenChange}
+        store={store}
+      />
+    )
   const isShown = locale === undefined || isShownIn(block, locale)
   /** Also those in its items. */
   const countOf = (errors: Record<string, ContentError>) =>
@@ -290,11 +310,6 @@ const Block = ({
       (path) => isInBlock(path, key) && localeOf(path) === locale
     ).length
   const problemCount = countOf(problems)
-  /** Whether a text in this language has to be settled that was edited in Medusa. */
-  const hasVersions = [...(translating?.edits.values() ?? [])].some(
-    ({ place, isSettled }) =>
-      !isSettled && place.block?.key === key && place.locale === locale
-  )
   // An open block has the error at its field.
   const hiddenErrors = isOpen
     ? ""
@@ -375,8 +390,9 @@ const Block = ({
             })}
           </Badge>
         )}
-        {!isOpen &&
-          (hasVersions ? <TwoVersions /> : status && <Needs {...status} />)}
+        {translating && status && !isOpen && (
+          <LeftToDo translating={translating} ownerKey={key} status={status} />
+        )}
         {!translating && (
           <PlaceMenu
             id={menuId(key)}
@@ -440,6 +456,7 @@ const Block = ({
                 pathOf={pathOf}
                 translating={translating}
                 isCounted={isShown}
+                listOf={listOf}
               />
             </>
           ) : definition ? (
@@ -449,18 +466,7 @@ const Block = ({
               values={fields}
               pathOf={pathOf}
               errors={{ ...problems, ...refused }}
-              listOf={(field) => (
-                <ListField
-                  blockType={definition}
-                  field={field}
-                  block={block}
-                  refused={refused}
-                  problems={problems}
-                  openKeys={openKeys}
-                  onOpenChange={onOpenChange}
-                  store={store}
-                />
-              )}
+              listOf={listOf}
               onChange={(field, value) =>
                 store.change({ [pathOf(field)]: value })
               }

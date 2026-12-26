@@ -13,19 +13,15 @@ import {
   PATH,
   progress,
   prompt,
+  questionList as list,
+  questionTitle as title,
+  questionTitles as titles,
   tapHeight,
   toggle,
   watchChanges,
 } from "./editor"
 import { expect, openAdmin, PHONE, test } from "./test"
 
-const list = (page: Page) =>
-  editor(page).getByRole("group", { name: "Questions", exact: true })
-/** What opens and closes each question, from top to bottom. */
-const titles = (page: Page) =>
-  list(page).getByRole("heading", { level: 4 }).getByRole("button")
-const title = (page: Page, name: string) =>
-  titles(page).and(page.getByRole("button", { name, exact: true }))
 const menu = (page: Page, name: string) => button(page, `${name} actions`)
 const bin = (page: Page, name: string) => button(page, `Remove ${name}`)
 const addQuestion = (page: Page) => button(page, "Add question")

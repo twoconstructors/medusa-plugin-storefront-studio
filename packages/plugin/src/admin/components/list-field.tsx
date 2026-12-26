@@ -18,8 +18,14 @@ import {
   type EditedItem,
 } from "../lib/blocks"
 import { itemDefinition, useDefinitionTexts } from "../lib/definitions"
-import { blockFieldPath, itemFieldPath } from "../lib/draft-parts"
+import {
+  blockFieldPath,
+  itemFieldPath,
+  translationPath,
+  withTranslatedTexts,
+} from "../lib/draft-parts"
 import type { DraftStore } from "../lib/draft-store"
+import { countItem, isShownIn } from "../lib/places"
 import { useItemName } from "../lib/use-block-name"
 import { inSentence, useContentErrorText } from "../lib/use-content-error-text"
 import { useNextFocus } from "../lib/use-next-focus"
@@ -28,6 +34,11 @@ import { AskPrompt } from "./ask-prompt"
 import { DefinitionFields } from "./definition-fields"
 import { CONTROL, ErrorHint } from "./form-field"
 import { moveWithKeys, MOVE_KEYS, PlaceMenu } from "./place-menu"
+import {
+  LeftToDo,
+  TranslationFields,
+  type Translating,
+} from "./translation-fields"
 
 const toggleId = (key: string) => `sfs-item-${key}`
 const menuId = (key: string) => `sfs-item-menu-${key}`
@@ -37,13 +48,17 @@ const fieldsId = (key: string) => `sfs-item-fields-${key}`
 /** How high a longer text of an item is when it is empty. */
 const ROWS = 3
 
-/** The items of a list in a block, each closed to one line or open to its fields. */
+/**
+ * The items of a list in a block, each closed to one line or open to its fields.
+ * They are the same in every language, so a language has only their texts.
+ */
 export const ListField = ({
   blockType,
   field,
   block,
   refused,
   problems,
+  translating,
   openKeys,
   onOpenChange,
   store,
@@ -56,6 +71,8 @@ export const ListField = ({
   refused: Record<string, ContentError>
   /** By path, why a value could not be published. */
   problems: Record<string, ContentError>
+  /** Missing for the original. */
+  translating: Translating | undefined
   openKeys: ReadonlySet<string>
   onOpenChange: (key: string, isOpen: boolean) => void
   store: Pick<DraftStore<never>, "change" | "changeBlocks">
@@ -79,7 +96,13 @@ export const ListField = ({
   const named = { item: inSentence(itemLabel), label: itemLabel }
   const items = itemsOf(block, field.name)
   const path = blockFieldPath(block.key, field.name)
-  const error = refused[path] ?? problems[path]
+  const locale = translating?.language.code
+  // What is wrong with the list itself is in the original.
+  const error = translating ? undefined : (refused[path] ?? problems[path])
+  /** With the texts by which its items are known. */
+  const shownBlock =
+    locale === undefined ? block : withTranslatedTexts(block, locale)
+  const shownItems = itemsOf(shownBlock, field.name)
 
   const changeItems = (change: (items: EditedItem[]) => EditedItem[]) =>
     store.changeBlocks((blocks) =>
@@ -127,6 +150,10 @@ export const ListField = ({
     focusNext(neighbour ? toggleId(neighbour.key) : addId)
   }
   const removing = items.find(({ key }) => key === removingKey)
+  const isTranslated = definition.fields.some(({ translatable }) => translatable)
+  if (translating && (items.length === 0 || !isTranslated)) {
+    return null
+  }
 
   return (
     <div
@@ -134,11 +161,12 @@ export const ListField = ({
       aria-labelledby={`${id}-label`}
       aria-describedby={error && `${id}-error`}
       className="sfs-list"
-      data-path={path}
+      // A language has no such place, and "Next missing" goes on from the last one.
+      data-path={translating ? undefined : path}
     >
       <span id={`${id}-label`} className="txt-compact-small-plus">
         {fieldLabelOf(blockType.type, field)}
-        {!field.required && (
+        {!field.required && !translating && (
           <span className="font-normal text-ui-fg-muted">
             {" "}
             {t("storefrontStudio.editor.optional")}
@@ -148,7 +176,11 @@ export const ListField = ({
       {items.length > 0 && (
         <ol className="sfs-list-items">
           {items.map((item, index) => {
-            const { name, text, numbered } = nameOf(definition, item, block)
+            const { name, text, numbered } = nameOf(
+              definition,
+              shownItems[index],
+              shownBlock
+            )
             return (
               <Item
                 key={item.key}
@@ -160,6 +192,13 @@ export const ListField = ({
                 path={path}
                 refused={refused}
                 problems={problems}
+                translating={translating}
+                status={
+                  locale === undefined
+                    ? undefined
+                    : countItem(block, field.name, item, blockType, locale)
+                }
+                isCounted={locale === undefined || isShownIn(block, locale)}
                 isOpen={openKeys.has(item.key)}
                 isFirst={index === 0}
                 isLast={index === items.length - 1}
@@ -183,22 +222,24 @@ export const ListField = ({
           {errorText(error, { label: itemLabel, kind: field.kind })}
         </ErrorHint>
       )}
-      <div className="flex">
-        <ActionButton
-          id={addId}
-          variant="secondary"
-          className="sfs-add-item"
-          reason={
-            items.length >= MAX_ITEMS
-              ? t("storefrontStudio.editor.items.full", { count: MAX_ITEMS })
-              : undefined
-          }
-          onClick={add}
-        >
-          <Plus />
-          {t("storefrontStudio.editor.items.add", named)}
-        </ActionButton>
-      </div>
+      {!translating && (
+        <div className="flex">
+          <ActionButton
+            id={addId}
+            variant="secondary"
+            className="sfs-add-item"
+            reason={
+              items.length >= MAX_ITEMS
+                ? t("storefrontStudio.editor.items.full", { count: MAX_ITEMS })
+                : undefined
+            }
+            onClick={add}
+          >
+            <Plus />
+            {t("storefrontStudio.editor.items.add", named)}
+          </ActionButton>
+        </div>
+      )}
       <div aria-live="polite" className="sr-only">
         {announcement}
       </div>
@@ -227,6 +268,9 @@ const Item = ({
   path,
   refused,
   problems,
+  translating,
+  status,
+  isCounted,
   isOpen,
   isFirst,
   isLast,
@@ -247,6 +291,12 @@ const Item = ({
   path: string
   refused: Record<string, ContentError>
   problems: Record<string, ContentError>
+  /** Missing for the original. */
+  translating: Translating | undefined
+  /** How far its texts are translated. */
+  status: ReturnType<typeof countItem> | undefined
+  /** Not in a block that the language does not show, which needs none. */
+  isCounted: boolean
   isOpen: boolean
   isFirst: boolean
   isLast: boolean
@@ -257,8 +307,12 @@ const Item = ({
 }) => {
   const { t } = useTranslation()
   const pathOf = (field: string) => itemFieldPath(path, key, field)
+  const locale = translating?.language.code
   const countOf = (errors: Record<string, ContentError>) =>
-    definition.fields.filter(({ name }) => errors[pathOf(name)]).length
+    definition.fields.filter(({ name }) => {
+      const path = pathOf(name)
+      return errors[locale === undefined ? path : translationPath(path, locale)]
+    }).length
   const problemCount = countOf(problems)
   // An open item has the error at its field.
   const hiddenErrors = isOpen
@@ -274,23 +328,28 @@ const Item = ({
 
   return (
     <li className="sfs-item bg-ui-bg-base shadow-borders-base rounded-md">
-      <div className="sfs-item-bar" onKeyDownCapture={moveWithKeys(onMove)}>
+      <div
+        className="sfs-item-bar"
+        onKeyDownCapture={translating ? undefined : moveWithKeys(onMove)}
+      >
         {/* Where the drawing has a handle, until an item can be dragged. */}
-        <PlaceMenu
-          id={menuId(key)}
-          name={name}
-          icon={<EllipsisVertical />}
-          whyNotUp={
-            isFirst ? t("storefrontStudio.editor.items.isFirst") : undefined
-          }
-          whyNotDown={
-            isLast ? t("storefrontStudio.editor.items.isLast") : undefined
-          }
-          side="bottom"
-          onAction={(action) =>
-            onMove(action === "up" ? -1 : 1, menuId(key))
-          }
-        />
+        {!translating && (
+          <PlaceMenu
+            id={menuId(key)}
+            name={name}
+            icon={<EllipsisVertical />}
+            whyNotUp={
+              isFirst ? t("storefrontStudio.editor.items.isFirst") : undefined
+            }
+            whyNotDown={
+              isLast ? t("storefrontStudio.editor.items.isLast") : undefined
+            }
+            side="bottom"
+            onAction={(action) =>
+              onMove(action === "up" ? -1 : 1, menuId(key))
+            }
+          />
+        )}
         <h4 className="sfs-item-title">
           <button
             type="button"
@@ -299,7 +358,7 @@ const Item = ({
             aria-expanded={isOpen}
             aria-controls={isOpen ? fieldsId(key) : undefined}
             aria-describedby={hiddenErrors ? errorId : undefined}
-            aria-keyshortcuts={MOVE_KEYS}
+            aria-keyshortcuts={translating ? undefined : MOVE_KEYS}
             onClick={onToggle}
           >
             {title || numbered}
@@ -315,18 +374,23 @@ const Item = ({
             {hiddenErrors}
           </Badge>
         )}
-        <IconButton
-          type="button"
-          id={binId(key)}
-          size="small"
-          variant="transparent"
-          className="text-ui-fg-muted"
-          aria-label={t("storefrontStudio.editor.items.removeLabel", { name })}
-          aria-keyshortcuts={MOVE_KEYS}
-          onClick={onRemove}
-        >
-          <Trash />
-        </IconButton>
+        {translating && status && !isOpen && (
+          <LeftToDo translating={translating} ownerKey={key} status={status} />
+        )}
+        {!translating && (
+          <IconButton
+            type="button"
+            id={binId(key)}
+            size="small"
+            variant="transparent"
+            className="text-ui-fg-muted"
+            aria-label={t("storefrontStudio.editor.items.removeLabel", { name })}
+            aria-keyshortcuts={MOVE_KEYS}
+            onClick={onRemove}
+          >
+            <Trash />
+          </IconButton>
+        )}
       </div>
       {isOpen && (
         <div
@@ -335,15 +399,26 @@ const Item = ({
           aria-label={name}
           className="sfs-item-fields"
         >
-          <DefinitionFields
-            group="block_types"
-            definition={definition}
-            values={fields}
-            pathOf={pathOf}
-            errors={{ ...problems, ...refused }}
-            rows={ROWS}
-            onChange={onChange}
-          />
+          {translating ? (
+            <TranslationFields
+              group="block_types"
+              definition={definition}
+              pathOf={pathOf}
+              translating={translating}
+              rows={ROWS}
+              isCounted={isCounted}
+            />
+          ) : (
+            <DefinitionFields
+              group="block_types"
+              definition={definition}
+              values={fields}
+              pathOf={pathOf}
+              errors={{ ...problems, ...refused }}
+              rows={ROWS}
+              onChange={onChange}
+            />
+          )}
         </div>
       )}
     </li>

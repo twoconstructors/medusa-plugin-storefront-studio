@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 import type { DefinitionDescription, FieldKind } from "../../../definitions"
-import { withKey } from "../blocks"
+import { itemsOf, withItems, withKey, type EditedItem } from "../blocks"
 import {
   blockFieldPath,
   translationPath,
@@ -99,6 +99,45 @@ describe("editsOf", () => {
       isSettled: false,
     })
     expect(edits[0]).toMatchObject({ draft: "", isSettled: false })
+  })
+
+  it("finds those in the items of a list, until an item is removed", () => {
+    const FAQ = define("faq", { questions: "list" })
+    FAQ.fields[0] = {
+      ...FAQ.fields[0],
+      translatable: false,
+      fields: define("item", { question: "text" }).fields,
+    }
+    const faq = withKey({
+      id: "f",
+      type: "faq",
+      locales: null,
+      fields: {
+        questions: ["q", "r"].map((id) => ({
+          id,
+          fields: { question: "" },
+          translations: { de: { question: text(`Alt ${id}`) } },
+        })),
+      },
+      translations: {},
+    })
+    const [first, second] = itemsOf(faq, "questions")
+    const edits = ["r", "q"].map((id) =>
+      edit(`blocks.f.fields.questions.${id}.translations.de.question`, "Neu")
+    )
+    const editsWith = (...items: EditedItem[]) =>
+      editsOf(
+        edits,
+        { ...CONTENT, blocks: [withItems(faq, "questions", items)] },
+        PAGE,
+        [FAQ],
+        ["de"]
+      )
+    expect(editsWith(first, second)).toMatchObject([
+      { place: { item: first }, draft: "Alt q", isSettled: false },
+      { place: { item: second }, draft: "Alt r", isSettled: false },
+    ])
+    expect(editsWith(second)).toHaveLength(1)
   })
 
   it("is settled by the same text, or by one that names Medusa's", () => {

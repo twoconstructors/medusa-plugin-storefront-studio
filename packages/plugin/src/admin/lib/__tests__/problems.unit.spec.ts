@@ -221,24 +221,29 @@ describe("problemsOf", () => {
     const problemsIn = (
       refused: EditedBlock,
       errors: ContentError[],
-      ...now: EditedBlock[]
-    ) =>
-      problemsOf(
+      now: EditedBlock[],
+      medusaEdits: MedusaEdit[] | null = []
+    ) => {
+      const content = { ...CONTENT, blocks: now }
+      return problemsOf(
         {
-          content: { ...CONTENT, blocks: now },
+          content,
           unpublished: { errors, content: { ...CONTENT, blocks: [refused] } },
         },
         PAGE,
         [FAQ],
         LOCALES,
-        []
+        medusaEdits
+          ? editsOf(medusaEdits, content, PAGE, [FAQ], LOCALES)
+          : undefined
       )
+    }
 
     it("has a place for a list without items, until it has one", () => {
       const faq = faqWith()
       const errors = [at("blocks.f.fields.questions")]
       const path = blockFieldPath(faq.key, "questions")
-      expect(problemsIn(faq, errors, faq)).toEqual([
+      expect(problemsIn(faq, errors, [faq])).toEqual([
         {
           error: errors[0],
           place: { path, block: faq, definition: FAQ, field: FAQ.fields[1] },
@@ -247,7 +252,7 @@ describe("problemsOf", () => {
       const filled = withItems(faq, "questions", [
         newItem(itemDefinition(FAQ, FAQ.fields[1])),
       ])
-      expect(problemsIn(faq, errors, filled)).toEqual([])
+      expect(problemsIn(faq, errors, [filled])).toEqual([])
     })
 
     it("has a place for each field of an item, as long as there is the item", () => {
@@ -259,7 +264,7 @@ describe("problemsOf", () => {
         at("blocks.f.fields.questions.q.fields.question"),
       ]
       const list = blockFieldPath(faq.key, "questions")
-      const problems = problemsIn(faq, errors, faq)
+      const problems = problemsIn(faq, errors, [faq])
       expect(problems.map(({ place }) => place?.path)).toEqual([
         itemFieldPath(list, first.key, "question"),
         itemFieldPath(list, first.key, "answer"),
@@ -276,32 +281,52 @@ describe("problemsOf", () => {
       const typed = { ...first, fields: { question: "Why?", answer: "" } }
       const moved = withItems(faq, "questions", [second, typed])
       expect(
-        problemsIn(faq, errors, moved).map(({ place }) => place?.item)
+        problemsIn(faq, errors, [moved]).map(({ place }) => place?.item)
       ).toEqual([typed, second])
       const without = withItems(faq, "questions", [second])
-      expect(problemsIn(faq, errors, without)).toHaveLength(1)
-      expect(problemsIn(faq, errors)).toEqual([])
+      expect(problemsIn(faq, errors, [without])).toHaveLength(1)
+      expect(problemsIn(faq, errors, [])).toEqual([])
     })
 
-    it("only names a translation in an item, until that is gone", () => {
+    it("has a place for a translation in an item, until that is gone", () => {
       const faq = faqWith("q")
       const [item] = itemsOf(faq, "questions")
-      const errors = [
-        at(
-          "blocks.f.fields.questions.q.translations.de-DE.question",
-          "changed_in_medusa"
-        ),
-      ]
-      const [{ place, hidden }] = problemsIn(faq, errors, faq)
-      expect(place).toBeUndefined()
-      expect(hidden).toMatchObject({
+      const edits = ["de-DE", "fr-FR"].map((locale) => ({
+        path: `blocks.f.fields.questions.q.translations.${locale}.question`,
+        locale,
+        published: "",
+        medusa: "Warum?",
+      }))
+      const errors = edits.map(({ path }) => at(path, "changed_in_medusa"))
+      const own = itemFieldPath(
+        blockFieldPath(faq.key, "questions"),
+        item.key,
+        "question"
+      )
+      const problems = problemsIn(faq, errors, [faq], edits)
+      // Also in a language that the store does not have.
+      expect(problems.map(({ place }) => place?.path)).toEqual([
+        translationPath(own, "de-DE"),
+        translationPath(own, "fr-FR"),
+      ])
+      expect(problems[0].place).toMatchObject({
         block: faq,
         item,
+        definition: { label: "Question" },
         field: { name: "question" },
         locale: "de-DE",
       })
+
+      const kept = { value: "", original: "", replaces: "Warum?" }
+      const settled = withItems(faq, "questions", [
+        { ...item, translations: { "de-DE": { question: kept } } },
+      ])
+      expect(problemsIn(faq, errors, [settled], edits)).toHaveLength(1)
       const empty = withItems(faq, "questions", [])
-      expect(problemsIn(faq, errors, empty)).toEqual([])
+      expect(problemsIn(faq, errors, [empty], edits)).toEqual([])
+      // The same when it is not known what was edited.
+      expect(problemsIn(faq, errors, [faq], null)).toHaveLength(2)
+      expect(problemsIn(faq, errors, [empty], null)).toEqual([])
     })
   })
 

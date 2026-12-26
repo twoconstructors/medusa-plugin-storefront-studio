@@ -1,16 +1,17 @@
 import { Check } from "@medusajs/icons"
 import { Badge, Button, Text } from "@medusajs/ui"
-import { useState, type ReactNode } from "react"
+import { Fragment, useState, type ReactNode } from "react"
 import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 import type {
   ContentError,
   DefinitionDescription,
+  FieldDescription,
   FieldKind,
   FieldValue,
   TranslatedText,
 } from "../../definitions"
-import { textState } from "../../definitions/translation-counts"
+import { textState, type TextCounts } from "../../definitions/translation-counts"
 import { useDefinitionTexts, type DefinitionGroup } from "../lib/definitions"
 import {
   partOf,
@@ -27,6 +28,7 @@ import { FieldControl, rowsIn } from "./definition-fields"
 import { EditChoice, TwoVersions, type SettleEdit } from "./edit-choice"
 import { focusField, FormField } from "./form-field"
 import { ImageField } from "./image-field"
+import { Needs } from "./language-select"
 
 /** What the form of a language has to know. */
 export type Translating = {
@@ -46,14 +48,40 @@ export type Translating = {
 const isUnsettled = (edit: Edit | undefined): edit is Edit =>
   edit !== undefined && !edit.isSettled
 
-/** Those fields of a content type or a block that are translated. */
+/**
+ * What is left to do in a closed block or item: to settle a text that was edited in
+ * Medusa, or to translate some.
+ */
+export const LeftToDo = ({
+  translating: { language, edits },
+  ownerKey,
+  status,
+}: {
+  translating: Translating
+  /** Of the block or the item. */
+  ownerKey: string
+  /** How far its texts are translated. */
+  status: TextCounts
+}) => {
+  const hasVersions = [...edits.values()].some(
+    (edit) =>
+      isUnsettled(edit) &&
+      edit.locale === language.code &&
+      [edit.place.block?.key, edit.place.item?.key].includes(ownerKey)
+  )
+  return hasVersions ? <TwoVersions /> : <Needs {...status} />
+}
+
+/** Those fields of a content type, a block or an item that are translated. */
 export const TranslationFields = ({
   group,
   definition,
   pathOf,
   translating,
   hints = {},
+  rows = rowsIn(group),
   isCounted,
+  listOf,
 }: {
   group: DefinitionGroup
   definition: DefinitionDescription
@@ -62,23 +90,32 @@ export const TranslationFields = ({
   translating: Translating
   /** By the field's name. */
   hints?: Record<string, string>
+  /** How high a longer text is when it is empty. */
+  rows?: number
   isCounted?: boolean
+  /** The form of a list, which only a block has. */
+  listOf?: (field: FieldDescription) => ReactNode
 }) => {
   const { fieldLabelOf } = useDefinitionTexts(group)
-  return definition.fields
-    .filter(({ translatable }) => translatable)
-    .map((field) => (
-      <TranslationField
-        key={field.name}
-        label={fieldLabelOf(definition.type, field)}
-        kind={field.kind}
-        rows={rowsIn(group)}
-        originalPath={pathOf(field.name)}
-        translating={translating}
-        hint={hints[field.name]}
-        isCounted={isCounted}
-      />
-    ))
+  return definition.fields.map((field) => {
+    if (field.kind === "list") {
+      return <Fragment key={field.name}>{listOf?.(field)}</Fragment>
+    }
+    return (
+      field.translatable && (
+        <TranslationField
+          key={field.name}
+          label={fieldLabelOf(definition.type, field)}
+          kind={field.kind}
+          rows={rows}
+          originalPath={pathOf(field.name)}
+          translating={translating}
+          hint={hints[field.name]}
+          isCounted={isCounted}
+        />
+      )
+    )
+  })
 }
 
 /**

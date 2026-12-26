@@ -1,4 +1,5 @@
 import type { DefinitionDescription, FieldDescription } from "../../definitions"
+import { listsIn } from "../../definitions/items"
 import {
   itemsOf,
   type EditedBlock,
@@ -47,6 +48,7 @@ export type Change =
       definition?: DefinitionDescription
       field?: FieldDescription
       block?: EditedBlock
+      item?: EditedItem
       locale: string
     }
   | {
@@ -176,17 +178,20 @@ function translationChanges(
   blockTypes: DefinitionDescription[]
 ): Change[] {
   const locales = new Set(
-    [content, stored].flatMap(({ translations, blocks }) =>
-      [translations, ...blocks.map((block) => block.translations)].flatMap(
-        Object.keys
-      )
-    )
+    [content, stored].flatMap(({ translations, blocks }) => [
+      ...Object.keys(translations),
+      ...blocks.flatMap((block) =>
+        [block, ...listsIn(block).flatMap(([, items]) => items)].flatMap(
+          (owner) => Object.keys(owner.translations)
+        )
+      ),
+    ])
   )
   const places = placesOf(content, definition, blockTypes)
   return [...locales].sort().flatMap((locale) => [
     ...switchChanges({ content, stored }, locale),
     ...translatedPlaces(places, locale).flatMap(
-      ({ path, definition, field, block }): Change[] => {
+      ({ path, definition, field, block, item }): Change[] => {
         if (originalPath(path) === "slug") {
           const text = String(partOf(content, path))
           return text === partOf(stored, path)
@@ -198,10 +203,10 @@ function translationChanges(
         const text = now?.value ?? ""
         if (text === (before?.value ?? "")) {
           if (now?.replaces !== undefined && now.replaces !== before?.replaces) {
-            return [{ kind: "kept", definition, field, block, locale }]
+            return [{ kind: "kept", definition, field, block, item, locale }]
           }
           return now && now.original !== before?.original
-            ? [{ kind: "confirmed", definition, field, block, locale }]
+            ? [{ kind: "confirmed", definition, field, block, item, locale }]
             : []
         }
         return [
@@ -211,6 +216,7 @@ function translationChanges(
                 definition,
                 field,
                 block,
+                item,
                 locale,
                 text: field.kind === "rich_text" ? plainTextOf(text) : text,
               }

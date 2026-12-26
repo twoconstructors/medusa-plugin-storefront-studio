@@ -1,14 +1,15 @@
 /// <reference types="jest" />
 import type { DefinitionDescription, FieldKind } from "../../../definitions"
 import { countTexts } from "../../../definitions/translation-counts"
-import { withKey } from "../blocks"
+import { itemsOf, withKey, type EditedItem } from "../blocks"
 import {
   blockFieldPath,
+  itemFieldPath,
   translationPath,
   withParts,
   type EditedContent,
 } from "../draft-parts"
-import { countBlock, nextMissing } from "../places"
+import { countBlock, countItem, nextMissing } from "../places"
 
 const define = (
   type: string,
@@ -91,6 +92,66 @@ describe("nextMissing", () => {
     expect(next(some, SEO)?.path).toBe(TITLE)
     expect(next(some, "title")?.path).toBe(TITLE)
     expect(next(withParts(some, { [TITLE]: text, [LAST]: text }))).toBeUndefined()
+  })
+})
+
+describe("in a list", () => {
+  const FAQ = define("faq", { heading: "text", questions: "list" })
+  FAQ.fields[1] = {
+    ...FAQ.fields[1],
+    translatable: false,
+    fields: define("item", { question: "text", answer: "textarea" }).fields,
+  }
+  const faq = withKey({
+    type: "faq",
+    locales: null,
+    fields: {
+      heading: "Help",
+      questions: [
+        { fields: { question: "A", answer: "" }, translations: {} },
+        {
+          fields: { question: "B", answer: "Yes" },
+          translations: { de: { question: { value: "B", original: "Old" } } },
+        },
+      ],
+    },
+    translations: {},
+  })
+  const content: EditedContent = { ...CONTENT, blocks: [faq, last] }
+  const [a, b] = itemsOf(faq, "questions")
+  const list = blockFieldPath(faq.key, "questions")
+
+  it("goes from the block into its items, and out of them again", () => {
+    const visited: string[] = []
+    let after: string | undefined
+    for (let index = 0; index < 6; index++) {
+      const place = nextMissing(content, PAGE, [FAQ, HERO], "de", after)
+      after = place?.path
+      visited.push(after ?? "")
+    }
+    expect(visited).toEqual([
+      TITLE,
+      german(blockFieldPath(faq.key, "heading")),
+      german(itemFieldPath(list, a.key, "question")),
+      german(itemFieldPath(list, b.key, "answer")),
+      LAST,
+      SEO,
+    ])
+    expect(
+      nextMissing(content, PAGE, [FAQ, HERO], "de", visited[1])
+    ).toMatchObject({ block: faq, item: a, definition: { type: "faq.items.questions" } })
+  })
+
+  it("counts the texts of one item, where its block is shown", () => {
+    const count = (item: EditedItem, block = faq) =>
+      countItem(block, "questions", item, FAQ, "de")
+    expect(count(a)).toMatchObject({ total: 1, missing: 1, outdated: 0 })
+    expect(count(b)).toMatchObject({ total: 2, missing: 1, outdated: 1 })
+    expect(count(b, { ...faq, locales: ["original"] })).toMatchObject({
+      total: 0,
+    })
+    // As many as in the block, beside its heading.
+    expect(countBlock(faq, [FAQ], "de")).toMatchObject({ total: 4, missing: 3 })
   })
 })
 

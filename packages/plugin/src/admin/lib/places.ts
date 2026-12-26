@@ -1,6 +1,7 @@
 import type {
   DefinitionDescription,
   DraftBlock,
+  DraftItem,
   FieldDescription,
   FieldValue,
 } from "../../definitions"
@@ -83,16 +84,11 @@ export function placesOf(
   ]
 }
 
-/**
- * What the form has in a language, of the places that it has in the original. Not
- * yet the texts in the items of a list.
- */
+/** What the form has in a language, of the places that it has in the original. */
 export const translatedPlaces = (places: Place[], locale: string): Place[] =>
   places
-    .filter(({ path, field, item }) =>
-      field
-        ? field.translatable && !item
-        : path === "title" || path === "slug"
+    .filter(({ path, field }) =>
+      field ? field.translatable : path === "title" || path === "slug"
     )
     .map((place) => ({
       ...place,
@@ -148,3 +144,17 @@ export const countBlock = (
     type: undefined,
     blockTypes,
   })[0]
+
+/** The same of one item in a list of the block. */
+export const countItem = (
+  block: DraftBlock,
+  list: string,
+  item: DraftItem,
+  blockType: DefinitionDescription,
+  locale: string
+) =>
+  countBlock(
+    { ...block, fields: { [list]: [item] }, translations: {} },
+    [blockType],
+    locale
+  )
