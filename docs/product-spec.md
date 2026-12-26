@@ -258,7 +258,7 @@ A block is a Medusa model plus a definition that describes its form. Built-in bl
 | Contact form | Heading, message after sending | Intro |
 | Call to action | Heading, button | Text |
 
-A store adds a custom block in four steps: write the model, add it to a module in the store’s project, generate the migration with `medusa db:generate`, and register it in the plugin’s options. `blockColumns()` adds the columns every block needs. Its argument is the id prefix, which must be different for each block type: with a shared prefix, Medusa’s cache confuses one type with another. The helpers `blockColumns`, `itemColumns`, `defineBlock` and `field` come from `medusa-plugin-storefront-studio/blocks`. A wrong definition stops the start of the server, with a message that names it. So does a model that the module’s service does not have, because the plugin writes the block’s rows through it.
+A store adds a custom block in four steps: write the model, add it to a module in the store’s project, generate the migration with `medusa db:generate`, and register it in the plugin’s options. `blockColumns()` adds the columns every block needs. Its argument is the id prefix, which must be different for each block type: with a shared prefix, Medusa’s cache confuses one type with another. The helpers `blockColumns`, `itemColumns`, `defineBlock` and `field` come from `medusa-plugin-storefront-studio/blocks`. A wrong definition stops the start of the server, with a message that names it. So does a model that the module’s service does not have, or that is not in a file directly in the module’s folder `models`, because the plugin reads and writes the block’s rows through that module.
 
 ```ts
 // src/modules/blocks/models/testimonial.ts

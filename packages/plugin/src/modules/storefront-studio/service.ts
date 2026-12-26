@@ -121,7 +121,11 @@ import {
   type PlacementSummary,
   type PreviousPlacement,
 } from "./placements"
-import { storeTables, type LiveTable } from "./store-tables"
+import {
+  reportMissingTables,
+  storeTables,
+  type LiveTable,
+} from "./store-tables"
 import type { TextState } from "./texts"
 import { inTurn } from "./turns"
 
@@ -234,6 +238,7 @@ export default class StorefrontStudioService extends MedusaService({
         MedusaModule.getAllJoinerConfigs(),
         this.logger_
       )
+      await reportMissingTables(this.storeBlocks_, this.logger_)
       await addExtraLocales(this.options_.extraLocales, this.logger_)
     },
   }

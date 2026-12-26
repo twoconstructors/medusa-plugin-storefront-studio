@@ -89,7 +89,7 @@ export const Testimonial = model
   .indexes([{ on: ["entry_id"] }])
 ```
 
-Put it in [a module](https://docs.medusajs.com/learn/fundamentals/modules) of your store, here `blocks`, in the module's folder `models`, where Medusa looks for models. The module's service has to extend `MedusaService({ Testimonial })`, with every model of your blocks and their lists, because the plugin writes a page's blocks through it when the page is published; one that is missing stops the server. Create its table with `npx medusa db:generate blocks` and `npx medusa db:migrate`. Then add the module and the block to `medusa-config.ts`:
+Put it in [a module](https://docs.medusajs.com/learn/fundamentals/modules) of your store, here `blocks`, in a file directly in the module's folder `models`. Medusa looks for models only there: it skips subfolders and files with the name `index`. The module's service has to extend `MedusaService({ Testimonial })`, with every model of your blocks and their lists. The plugin reads and writes the blocks of all pages through that module, so a model that is missing in either place stops the server. Create its table with `npx medusa db:generate blocks` and `npx medusa db:migrate`. Then add the module and the block to `medusa-config.ts`:
 
 ```ts
 import { defineBlock, field } from "medusa-plugin-storefront-studio/blocks"

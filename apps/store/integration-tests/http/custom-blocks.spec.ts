@@ -1,7 +1,11 @@
 /** A store's own blocks, from a draft to the storefront and back. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { asValue } from "@medusajs/framework/awilix"
-import { MedusaError, Modules } from "@medusajs/framework/utils"
+import {
+  ContainerRegistrationKeys,
+  MedusaError,
+  Modules,
+} from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
@@ -645,6 +649,44 @@ medusaIntegrationTestRunner({
       } finally {
         getContainer().register("blocks", asValue(real))
       }
+    })
+
+    // Only a module that loads its models itself gets past the start so.
+    it("names a model that the module made no service for", async () => {
+      const real = blocksModule() as Row
+      const { teamService, teamMemberService } = real.__container__
+      const rest = { teamService, teamMemberService }
+      const incomplete = new Proxy(real, {
+        get: (target, name) => {
+          const value = name === "__container__" ? rest : Reflect.get(target, name)
+          return typeof value === "function" ? value.bind(target) : value
+        },
+      })
+      const message =
+        'The module "blocks" has no service for the model "Testimonial" of a block, so no page can be read or published. Export the model from a file directly in the module\'s folder "models"; Medusa skips subfolders and files with the name "index".'
+      const { id } = await create(testimonial("Lovely"))
+      const logged = jest
+        .spyOn(
+          getContainer().resolve(ContainerRegistrationKeys.LOGGER),
+          "error"
+        )
+        .mockImplementation(() => undefined as any)
+      getContainer().register("blocks", asValue(incomplete))
+      try {
+        await getContainer()
+          .resolve<Row>(STOREFRONT_STUDIO_MODULE)
+          .__hooks.onApplicationStart()
+        expect(logged.mock.calls).toEqual([[message]])
+
+        await expect(
+          storefrontStudioPublishEntryWorkflow(getContainer()).run({
+            input: { id, revision: 1, user_id: null },
+          })
+        ).rejects.toMatchObject({ message })
+      } finally {
+        getContainer().register("blocks", asValue(real))
+      }
+      expect(await get(id)).toMatchObject({ status: "draft" })
     })
 
     it("shows a draft in the preview, also in a language", async () => {

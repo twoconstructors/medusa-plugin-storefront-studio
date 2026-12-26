@@ -1,12 +1,11 @@
 /** A store's own blocks: how they are defined, and what a wrong one says. */
 import { execFileSync } from "node:child_process"
+import { join } from "node:path"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaModule } from "@medusajs/framework/modules-sdk"
 import {
   isSharedConnectionSymbol,
-  MedusaService,
   model,
-  Module,
   Modules,
 } from "@medusajs/framework/utils"
 import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
@@ -29,6 +28,7 @@ import studioModule, {
   STOREFRONT_STUDIO_MODULE,
 } from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import { Testimonial } from "../../src/modules/blocks/models/testimonial"
+import { DeepLine, InIndex, Note, NoteLine, Spare } from "../fixtures/notes/models"
 
 jest.setTimeout(120 * 1000)
 
@@ -566,47 +566,91 @@ describe("the option blocks", () => {
     expect(blockTypes.has("note")).toBe(true)
   })
 
-  describe("a model that the module's service does not have", () => {
+  describe("a model that its module does not have", () => {
+    const NOTES = join(__dirname, "../fixtures/notes")
+    const OWN_LOADER = join(__dirname, "../fixtures/own-loader")
+
     /** What the plugin's module does before Medusa creates its service. */
-    const load = async (resolve: unknown, blocks: unknown[] = [note()]) => {
+    const load = async (resolve: string, ...blocks: unknown[]) => {
       const configModule = { modules: { blocks: { resolve } } }
       const [check] = studioModule.loaders as any[]
       const container = { resolve: () => configModule }
       await check({ container, options: { blocks } })
     }
-    const serviceOf = (models: Row) =>
-      Module("blocks", { service: class extends MedusaService(models) {} })
-    const Note = blockModel({ body: model.text() })
-    const NoteLine = itemModel({ body: model.text() })
+    /** The error, without the plugin's name. */
+    const refusal = async (resolve: string, ...blocks: unknown[]) =>
+      await load(resolve, ...blocks).then(
+        () => undefined,
+        ({ message }) => message.replace(" of medusa-plugin-storefront-studio", "")
+      )
+    const withLines = (Line: unknown) =>
+      note({
+        type: "lines",
+        fields: {
+          body: field.text(),
+          lines: field.list({
+            itemLabel: "Line",
+            model: Line as any,
+            fields: { body: field.text() },
+          }),
+        },
+      })
 
-    it("is refused, and the error names the option and the model", async () => {
-      await expect(load(serviceOf({ Writer }))).rejects.toThrow(
-        'The option "blocks[0].model" of medusa-plugin-storefront-studio must be a model of the module "blocks", whose service has no "Note"'
+    it("is accepted when both the service and Medusa's folder have it", async () => {
+      await load(NOTES, note({ model: Note }))
+      await load(NOTES, { ...withLines(NoteLine), model: Note })
+      await load(MODULES.blocks.resolve, note({
+        type: "praise",
+        model: Testimonial,
+        fields: { quote: field.text() },
+      }))
+    })
+
+    it("is refused when the service does not have it", async () => {
+      const reason = (name: string) =>
+        `must be a model of the module "blocks", whose service has no "${name}": add it there, as in MedusaService({ ${name} }).`
+
+      expect(await refusal(NOTES, note({ model: Spare }))).toBe(
+        `The option "blocks[0].model" ${reason("Spare")}`
       )
       // The items of a list have a table of their own.
-      const Other = blockModel({ body: model.text() }, "other", "other")
-      const lines = [note({ type: "other", model: Other }), withList()]
-      await expect(load(serviceOf({ Note, Other }), lines)).rejects.toThrow(
-        /The option "blocks\[1\]\.fields\.lines\.model" .* has no "NoteLine"/
+      const Line = itemModel({ body: model.text() }, "gone_line", "goneline")
+      expect(
+        await refusal(NOTES, { ...withLines(Line), model: Note })
+      ).toBe(`The option "blocks[0].fields.lines.model" ${reason("GoneLine")}`)
+      // One that is not made with `MedusaService` has none.
+      const bare = join(__dirname, "../fixtures/bare")
+      expect(await refusal(bare, note({ model: Note }))).toBe(
+        `The option "blocks[0].model" ${reason("Note")}`
       )
-      await load(serviceOf({ Note, NoteLine, Other }), lines)
     })
 
-    it("is refused in a module whose service is not Medusa's", async () => {
-      await expect(load({ service: class {} })).rejects.toThrow(
+    // Medusa makes a service only for the models that it finds itself.
+    it("is refused in an index file and in a subfolder", async () => {
+      const reason = (name: string) =>
+        `must be a model that the module "blocks" exports from a file directly in its folder "models", but Medusa finds no "${name}" there: it skips subfolders and files with the name "index".`
+
+      expect(
+        await refusal(
+          NOTES,
+          note({ model: Note }),
+          note({ type: "other", model: InIndex })
+        )
+      ).toBe(`The option "blocks[1].model" ${reason("InIndex")}`)
+      expect(
+        await refusal(NOTES, { ...withLines(DeepLine), model: Note })
+      ).toBe(`The option "blocks[0].fields.lines.model" ${reason("DeepLine")}`)
+    })
+
+    it("is left to the module when that loads its models itself", async () => {
+      await load(OWN_LOADER, note({ model: InIndex }))
+      expect(await refusal(OWN_LOADER, note({ model: Note }))).toContain(
         'whose service has no "Note"'
       )
     })
 
-    it("is found in a module that the config names by its path", async () => {
-      await expect(load(MODULES.blocks.resolve)).rejects.toThrow(
-        'whose service has no "Note"'
-      )
-      await load(MODULES.blocks.resolve, [
-        note({ type: "praise", model: Testimonial, fields: { quote: field.text() } }),
-      ])
-      // Medusa itself says so when it loads it.
-      await load("./src/modules/gone")
+    it("is left to Medusa when the module is not there", async () => {
+      await load("./src/modules/gone", note({ model: Note }))
     })
   })
 
@@ -627,6 +671,8 @@ describe("the option blocks", () => {
 
     expect(logger.error.mock.calls).toEqual([
       [expect.stringContaining('"note" of the model "DiaryNote" in the module "diary"')],
+      // The store of the tests above has stopped, and its modules with it.
+      [expect.stringMatching(/^The module "blocks" .* cannot be loaded/)],
     ])
     MedusaModule.unregisterModuleResolution("diary")
   })

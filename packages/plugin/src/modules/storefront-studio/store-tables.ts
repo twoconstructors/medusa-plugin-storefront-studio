@@ -1,6 +1,6 @@
 import { container } from "@medusajs/framework"
 import type { SqlEntityManager } from "@medusajs/framework/mikro-orm/postgresql"
-import type { Context } from "@medusajs/framework/types"
+import type { Context, Logger } from "@medusajs/framework/types"
 import { lowerCaseFirst, MedusaError } from "@medusajs/framework/utils"
 import type { StoreBlock } from "../../definitions/registry"
 import type { LiveRow } from "./live"
@@ -83,10 +83,20 @@ async function inModule<Result>(
     .getFreshManager()
     .fork({ freshEventManager: true }) as SqlEntityManager
   manager.setTransactionContext(transaction)
-  const result = await work(
-    (model) => services[`${lowerCaseFirst(model)}Service`],
-    { ...sharedContext, manager, transactionManager: manager }
-  )
+  const serviceOf = (model: string) => {
+    if (!hasService(services, model)) {
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
+        missingService(name, model)
+      )
+    }
+    return services[serviceKey(model)]
+  }
+  const result = await work(serviceOf, {
+    ...sharedContext,
+    manager,
+    transactionManager: manager,
+  })
   // Nobody else does: the transaction flushes only the manager that began it.
   await manager.flush()
   return result
@@ -95,8 +105,46 @@ async function inModule<Result>(
 async function loadModule(name: string): Promise<StoreModule> {
   // Only the application's container has the other modules.
   const service = container.resolve<StoreModule>(name)
-  // In a store that is built as a bundle, this is a stand-in until one of its
+  // In a store that is built as a bundle, this can be a stand-in until one of its
   // methods is called. Without an aggregator, this one does nothing.
   await service.aggregatedEvents({ context: {} })
   return service
 }
+
+/**
+ * Logs the models of the blocks that their module made no service for, once every
+ * module is loaded. For a module that loads its models itself, the start cannot
+ * tell before.
+ */
+export async function reportMissingTables(
+  blocks: StoreBlock[],
+  logger: Pick<Logger, "error">
+): Promise<void> {
+  for (const { module, models } of blocks) {
+    if (!container.hasRegistration(module)) {
+      continue
+    }
+    try {
+      const { __container__: services } = await loadModule(module)
+      for (const { name } of models) {
+        if (!hasService(services, name)) {
+          logger.error(missingService(module, name))
+        }
+      }
+    } catch (error) {
+      logger.error(
+        `The module "${module}" with blocks of the store cannot be loaded: ${(error as Error).message}`
+      )
+    }
+  }
+}
+
+/** The name of a model's service in the container of its module. */
+const serviceKey = (model: string) => `${lowerCaseFirst(model)}Service`
+
+/** Reading one that is not there throws, and `in` is false for all of them. */
+const hasService = (services: StoreModule["__container__"], model: string) =>
+  Object.getOwnPropertyDescriptor(services, serviceKey(model)) !== undefined
+
+const missingService = (module: string, model: string) =>
+  `The module "${module}" has no service for the model "${model}" of a block, so no page can be read or published. Export the model from a file directly in the module's folder "models"; Medusa skips subfolders and files with the name "index".`
