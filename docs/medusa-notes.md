@@ -8,13 +8,13 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Writes:** use the module's services with `@EmitEvents()`. Raw SQL does not invalidate the cache.
 - **Names of generated methods:** Medusa's types and its code form some plurals differently. The Hero's methods end in `Heroes`, but the types only know `Heros`, which compiles and then fails.
 - **JSON columns:** a generated `update…` method merges a JSON object into the stored one, so a key that is left out stays. To replace a draft's `content` whole, call `upsert({ id, content, … }, sharedContext)` on the module's internal service, `storefrontStudioEntryVersionService`, inside a method of our own service. `content-tables.spec.ts` tests both.
-- **Any generated method inside an open transaction,** also a `list…`, emits the model events collected so far when it returns: before the commit, and also when the transaction is rolled back after it. A cache could then keep the old row. Inside a transaction, write with the module's internal services, such as `storefrontStudioEntryService`, and read with generated methods only before the first write. The `@EmitEvents()` on the public method around it emits the events after the commit.
+- **Any generated method inside an open transaction,** also a `list…`, emits the model events collected so far when it returns: before the commit, and also when the transaction is rolled back after it. A cache could then keep the old row. Inside a transaction, write with the module's internal services, such as `storefrontStudioEntryService`, and read with generated methods only before the first write. The `@EmitEvents()` on the public method around it emits the events after the commit. An error of the event bus there reaches the caller, although the change is stored.
 - **A generated `create…` inside an open transaction** returns the row before it is written, so a nullable column that was not given is missing, not `null`.
 - **Reading several tables as of one moment:** give a method with `@InjectTransactionManager()` a context with `isolationLevel: "repeatable read"`. Without it, each query sees what was committed when it started. Inside a transaction that is already open, the level has no effect.
 - **Translation references** are `toSnakeCase(model.name)`, and `model.name` is PascalCase. Put the `StorefrontStudio` prefix in model names too.
 - **Index names:** the table prefix is long, so check that generated names stay under PostgreSQL's 63 bytes. A unique index over `entry_id` and `sales_channel_id` on the entry channel table gets a 68-character name: give it a `name` of its own.
 - **`deleted_at`** gets an index of its own on every table. Ours are deleted for good, so each model ends with `.skipDeletedAtIndex()`.
-- **Translatable fields** are saved to `translation_settings.fields` once, on first start. A field added later needs a script in the plugin's `src/migration-scripts`, which `db:migrate` runs.
+- **Translatable fields** are saved to `translation_settings.fields` once, on first start. A field added later needs a script in the plugin's `src/migration-scripts`, which `db:migrate` runs. A whole new model needs none.
 - **A migration script** is remembered in `script_migrations` by its file name alone, so one name in the store and all of its plugins together runs once: start it with `storefront-studio-`. It runs after the migrations, and `medusaIntegrationTestRunner` does not run any, so a test calls it itself.
 - **`listTranslations`** hides fields that are switched off in Medusa's settings. Ignore those when looking for edits made outside the plugin.
 - **Latvian and Estonian** are not among Medusa's 52 locales, and the admin cannot add them. `translationService.createLocales({ code, name })` works. Enabling a code with no locale record crashes Settings → Translations.
@@ -56,6 +56,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Errors in Medusa's JS SDK** have only the `message`, `code` and `type` of the answer. Our `errors` and `saved_by` are dropped; `postWithDetails` keeps them.
 - **`Prompt.Action`** also calls `onOpenChange`, after its own `onClick`. Use a `Button` where closing the prompt means the opposite.
 - **Drawers and focus:** a `Drawer` or `FocusModal` opened from code, without its own `Trigger`, drops the keyboard focus on closing. Remember `document.activeElement` when it opens and focus it in `onCloseAutoFocus`, after `preventDefault()`.
+- **A `Drawer` that is hidden** with `visibility` while a dialog has its place comes back too late for the focus: Medusa's `duration-200` also delays that, as it applies to every property that has no transition of its own. `transition: none` on the drawer helps, and it still slides in.
 - **`DropdownMenu.Trigger`** opens its menu on the arrow down key, also with Alt. A shortcut with that key has to catch it in the capture phase. The key events of an open menu also reach the React parents of its trigger, although the menu is elsewhere in the document.
 - **Typing a name to confirm:** `usePrompt` has this built in, as `verificationText`. It closes before the request is sent, so it cannot show why one was refused. Our `ConfirmDialog` is built from `Prompt` and stays open.
 - **`ActionMenu`** shows why an action is disabled in a tooltip, which needs a mouse. Our `PageActions` has the reason below the label.
@@ -63,6 +64,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **`Copy`** says "Copied", in English, also when the browser refused it. Our `ChangesDialog` calls `navigator.clipboard` itself.
 - **`DatePicker`** calls `onChange` while a year is typed, with the years 2, 20 and 202 first. Once it has a date, it does not follow another one in `value`, only `null`.
 - **The admin's login** is a session cookie by default. With `ADMIN_AUTH_TYPE=jwt`, as in our store's `.env.template`, it is a token under `medusa_auth_token` in the browser's `localStorage`. All tabs share either one, so signing in again in one is enough for the others.
+- **Medusa's logout and login** do not load the admin again. They empty the query cache, but what a module of the plugin keeps outside React stays for the next user. Our upload queue asks `/admin/users/me` before it does anything.
 - **Medusa's login** goes back to the address that was opened, but without its query. A link to a filtered list shows the whole list to someone who has to sign in first.
 - **Escape in an open `FocusModal` or `Drawer`** closes it whatever the element with the focus does, because it listens in the capture phase. A small form inside, such as the address of a link, belongs in a `Popover`, which is then the only one that closes.
 - **`FocusModal.Header`** names its button only "Close", in English, and always shows the Esc key, also on a phone. Our `EditorHeader` is built from `FocusModal.Close` instead.
@@ -80,8 +82,14 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **`listFiles`** in the File Module throws unless it is filtered by id. The media library therefore needs its own table.
 - **Upload progress:** Medusa's client does not report any, so the upload component sends its own request with `XMLHttpRequest`.
 
+- **The local file provider** adds only the time in milliseconds to a file's name, so two uploads with one name at the same moment overwrite each other. Give each file a name of its own.
+- **The address of a local file** starts with `http://localhost:9000/static`, unless the provider's `backend_url` says otherwise. On another port, as in the browser tests, an image is stored but not shown, so a test that looks at one answers that request itself.
+- **A file's `content`** is read as base64 only when it is written exactly as Node writes it. With line breaks, without padding or as base64url, its characters are stored instead.
+- **`deleteFiles`** with the S3 provider logs a failure and does not throw, so nobody else learns that a file is left over.
+- **`multer`** reads a file's name as Latin-1 unless `defParamCharset` is `"utf8"`. Its errors are no HTTP errors, so Medusa would answer them with a `500`. When it refuses a file, it reads the rest of the request without keeping it, and answers after that.
+
 - **`/admin/uploads`** does not check what a file is. Use our own route with `multer` and a size limit, read the type and size from the bytes, and refuse an SVG with scripts.
-- **Deleting an image:** lock its row, check its use, delete the row and only then the file. Saving content takes a shared lock on the images it uses.
+- **Deleting an image:** lock its row, check its use, delete the row and only then the file. Saving content takes a shared lock on the images it uses: `for key share`, which waits for the `for update` of a delete, but not for the `for no key update` of a change to the image.
 - **Local file storage** in production writes to `static` inside `.medusa/server`, and a new build empties it. Live stores need another file provider.
 
 ## Tools

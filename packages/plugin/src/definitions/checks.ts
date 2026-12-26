@@ -23,6 +23,7 @@ export type ContentError = {
     | "unknown_block"
     | "unknown_channel"
     | "unknown_field"
+    | "unknown_image"
     | "unknown_locale"
   message: string
   /**

@@ -52,6 +52,7 @@ export const Preview = ({
   entry,
   locale,
   storefronts: { query, shown, current, choose },
+  imageSaves,
 }: {
   type: string
   title: string
@@ -60,6 +61,8 @@ export const Preview = ({
   /** The language that it is shown in. Missing for the original. */
   locale: string | undefined
   storefronts: ShownStorefronts
+  /** How often an alt text was saved, which is live and in no draft. */
+  imageSaves: number
 }) => {
   const { t } = useTranslation()
   const errorText = useErrorText()
@@ -102,7 +105,7 @@ export const Preview = ({
           title={title}
           id={entry.id}
           locale={locale}
-          revision={entry.draft.revision}
+          version={`${entry.draft.revision}-${imageSaves}`}
           hasBlocks={entry.draft.blocks.length > 0}
           storefront={current}
           width={width}
@@ -391,14 +394,14 @@ function useOpenTab() {
 }
 
 /** What the page in the frame was last told, or was opened with. */
-type Told = { token: string; revision: number }
+type Told = { token: string; version: string }
 
 const PreviewFrame = ({
   type,
   id,
   locale,
   title,
-  revision,
+  version,
   hasBlocks,
   storefront,
   width,
@@ -409,8 +412,8 @@ const PreviewFrame = ({
   id: string
   locale: string | undefined
   title: string
-  /** Of the draft that is stored. Another one is shown after each save. */
-  revision: number
+  /** Of what it shows. It has another one after each save. */
+  version: string
   /** Whether that draft has any. Without, a sheet that says so is in front. */
   hasBlocks: boolean
   storefront: Storefront
@@ -439,7 +442,7 @@ const PreviewFrame = ({
   const [opened, setOpened] = useState<Told>()
   useEffect(() => {
     if (token !== undefined && !opened) {
-      setOpened({ token, revision })
+      setOpened({ token, version })
     }
   }, [token])
 
@@ -477,7 +480,7 @@ const PreviewFrame = ({
       token !== told.current.token
         ? // It fetches the draft with it at once, so it needs no `refresh` too.
           { type: "token", token }
-        : revision !== told.current.revision && { type: "refresh" }
+        : version !== told.current.version && { type: "refresh" }
     if (message) {
       if (isAnswer && !mayAnswer()) {
         // It stays as it was opened, and the next save tells it what it misses.
@@ -488,8 +491,8 @@ const PreviewFrame = ({
         origin
       )
     }
-    told.current = { token, revision }
-  }, [readies, token, revision])
+    told.current = { token, version }
+  }, [readies, token, version])
 
   const isReady = readies > 0
   const [isLate, setLate] = useState(false)

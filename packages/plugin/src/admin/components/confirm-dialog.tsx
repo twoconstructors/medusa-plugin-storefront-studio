@@ -68,7 +68,7 @@ export const ConfirmDialog = ({
             }
           }}
         >
-          <Prompt.Header>
+          <Prompt.Header className="sfs-confirm-header">
             <Prompt.Title>{title}</Prompt.Title>
             <Prompt.Description asChild>
               <div className="flex flex-col gap-y-4">{description}</div>

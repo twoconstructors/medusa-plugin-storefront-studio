@@ -66,6 +66,19 @@ export const useEntries = (
     staleTime: 0,
   })
 
+type Definitions = Record<DefinitionGroup, DefinitionDescription[]>
+
+const loadDefinitions = () =>
+  sdk.client.fetch<Definitions>("/admin/content/definitions")
+
+/** For the names of the content types. */
+export const useDefinitions = () =>
+  useQuery({
+    queryKey: [QUERY_KEY, "definitions"],
+    queryFn: loadDefinitions,
+    networkMode: "always",
+  })
+
 /** An entry with its whole draft. */
 export type Entry = Omit<ListedEntry, "draft"> & {
   draft: ListedEntry["draft"] & StoredDraft
@@ -90,9 +103,7 @@ export const useOpenedEntry = (type: string, id: string | undefined) =>
     queryKey: [QUERY_KEY, "opened-entry", type, id],
     queryFn: async (): Promise<OpenedEntry> => {
       const [{ content_types, block_types }, opened] = await Promise.all([
-        sdk.client.fetch<Record<DefinitionGroup, DefinitionDescription[]>>(
-          "/admin/content/definitions"
-        ),
+        loadDefinitions(),
         id === undefined ? undefined : loadEntry(id),
       ])
       const definition = content_types.find(

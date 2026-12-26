@@ -7,6 +7,10 @@ import {
   linkSalesChannelsToApiKeyWorkflow,
 } from "@medusajs/medusa/core-flows"
 import {
+  STOREFRONT_STUDIO_MODULE,
+  type StorefrontStudioService,
+} from "medusa-plugin-storefront-studio/modules/storefront-studio"
+import {
   storefrontStudioCreateEntryWorkflow,
   storefrontStudioDeleteEntryWorkflow,
   storefrontStudioPublishEntryWorkflow,
@@ -192,6 +196,21 @@ medusaIntegrationTestRunner({
       )
       storefront = await createKey([webshop])
 
+      // The one in the page above.
+      await container
+        .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
+        .addImage({
+          id: "image_1",
+          file_id: "image_1.png",
+          url: "https://files.example.com/image_1.png",
+          name: "image_1.png",
+          type: "image/png",
+          size: 70,
+          width: 1,
+          height: 1,
+          created_by: null,
+        })
+
       const stores = container.resolve(Modules.STORE)
       const [{ id }] = await stores.listStores()
       await stores.updateStores(id, {
@@ -318,6 +337,7 @@ medusaIntegrationTestRunner({
           fields: {
             seo_title: "About",
             seo_description: "Who we are",
+            seo_image: null,
             hide_from_search: false,
           },
           blocks: [
@@ -329,10 +349,15 @@ medusaIntegrationTestRunner({
             {
               id: first.id,
               type: "hero",
-              // Without the image, whose id is of no use to a storefront.
               fields: {
                 heading: "Hello",
                 text: "Welcome",
+                image: {
+                  url: "https://files.example.com/image_1.png",
+                  alt: "",
+                  width: 1,
+                  height: 1,
+                },
                 button_label: "Contact",
                 button_link: { url: "/contact" },
               },

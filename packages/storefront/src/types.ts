@@ -20,8 +20,23 @@ export type RichTextDocument = { type: "doc"; content: RichTextNode[] }
 
 export type Link = { url: string }
 
-/** The value of a field. An empty text is `""`, an empty link `null`. */
-export type FieldValue = string | boolean | RichTextDocument | Link | null
+export type Image = {
+  url: string
+  /** In the language of the answer, or else in the original. Can be `""`. */
+  alt: string
+  /** In pixels. Both `null` for an SVG that does not state them. */
+  width: number | null
+  height: number | null
+}
+
+/** The value of a field. An empty text is `""`, an empty link or image `null`. */
+export type FieldValue =
+  | string
+  | boolean
+  | RichTextDocument
+  | Link
+  | Image
+  | null
 
 export type FieldValues = Record<string, FieldValue>
 
@@ -73,6 +88,8 @@ export type EntryList<Fields = FieldValues> = {
 export type PageFields = {
   seo_title: string
   seo_description: string
+  /** For a link to the page that someone shares. */
+  seo_image: Image | null
   hide_from_search: boolean
 }
 
@@ -80,6 +97,7 @@ export type PageFields = {
 export type HeroFields = {
   heading: string
   text: string
+  image: Image | null
   button_label: string
   button_link: Link | null
 }

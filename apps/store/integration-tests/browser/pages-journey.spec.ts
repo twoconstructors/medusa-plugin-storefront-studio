@@ -57,7 +57,7 @@ test("an editor replaces the homepage and cleans up", async ({
 
   // The default for every channel, and then the shop's own.
   await choose("Home", "Set as homepage")
-  await expect(dialog).toContainText("There is none now.")
+  await expect(dialog).toContainText("There is none now")
   await setHomepage.click()
   await expect(dialog).toBeHidden()
   expect(await visit("home")).toBe("Home")

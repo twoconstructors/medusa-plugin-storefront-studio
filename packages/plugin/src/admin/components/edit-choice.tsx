@@ -2,10 +2,12 @@ import { Badge, Button } from "@medusajs/ui"
 import { useId, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { FieldKind } from "../../definitions"
+import { useImageNames } from "../lib/images"
 import type { Edit } from "../lib/medusa-edits"
 import { plainTextOf } from "../lib/plain-rich-text"
 import { useOriginalText } from "../lib/use-original-text"
 import { ActionButton } from "./action-button"
+import { ImagePicture } from "./image-field"
 
 /** `draft` keeps the draft's text, and `live` takes the one from Medusa. */
 export type SettleEdit = (edit: Edit, choice: "draft" | "live") => void
@@ -19,7 +21,7 @@ export const EditChoice = ({
   kind,
   edit,
   original,
-  originalLink,
+  originalLink = "",
   originalName,
   onSettle,
 }: {
@@ -28,7 +30,7 @@ export const EditChoice = ({
   edit: Edit
   /** What it translates, as a field shows that. */
   original: ReactNode
-  /** Of a link, which is the same as the original's without a translation. */
+  /** Of a link or an image, which are the original's without a translation. */
   originalLink?: string
   originalName: string | undefined
   onSettle: SettleEdit
@@ -38,15 +40,36 @@ export const EditChoice = ({
   const id = useId()
   const { draft, medusa, usable, published, place } = edit
 
+  const isImage = kind === "image"
+  const images = useImageNames(isImage ? [draft, medusa, originalLink] : [])
   const plain = (text: string) =>
-    kind === "rich_text" ? plainTextOf(text) : text
+    kind === "rich_text"
+      ? plainTextOf(text)
+      : isImage && text !== ""
+        ? images.textOf(text)
+        : text
   const removed = t("storefrontStudio.editor.edits.removed")
-  const noTranslation =
-    kind !== "link"
-      ? t("storefrontStudio.editor.edits.none")
-      : originalLink
-        ? originalText("same", { link: originalLink })
-        : originalText("noLink")
+  let noTranslation = t("storefrontStudio.editor.edits.none")
+  if (kind === "link" || isImage) {
+    noTranslation = originalLink
+      ? originalText("same", { link: plain(originalLink) })
+      : originalText(isImage ? "noImage" : "noLink")
+  }
+  const pictureOf = (id: string) =>
+    isImage &&
+    id !== "" && (
+      <ImagePicture
+        url={images.urlOf(id)}
+        isLoading={images.isLoading(id)}
+      />
+    )
+  /** Why Medusa's cannot be taken, if it cannot. */
+  let broken: string | undefined
+  if (isImage && images.isGone(medusa)) {
+    broken = "brokenImage"
+  } else if (usable === undefined) {
+    broken = "broken"
+  }
 
   return (
     <div
@@ -69,6 +92,7 @@ export const EditChoice = ({
         title={t("storefrontStudio.editor.edits.draft")}
         text={plain(draft)}
         without={published === "" ? noTranslation : removed}
+        picture={pictureOf(draft)}
       >
         <Button
           type="button"
@@ -84,21 +108,21 @@ export const EditChoice = ({
         title={t("storefrontStudio.editor.edits.live")}
         text={usable === "" ? "" : plain(medusa)}
         without={removed}
+        picture={pictureOf(medusa)}
       >
         <ActionButton
           variant="secondary"
-          aria-label={t("storefrontStudio.editor.edits.takeLabel", { label })}
-          reason={
-            usable === undefined
-              ? t("storefrontStudio.editor.edits.broken")
-              : undefined
-          }
+          aria-label={t(
+            `storefrontStudio.editor.edits.${isImage ? "takeImageLabel" : "takeLabel"}`,
+            { label }
+          )}
+          reason={broken && t(`storefrontStudio.editor.edits.${broken}`)}
           onClick={() => onSettle(edit, "live")}
         >
-          {t("storefrontStudio.editor.edits.take")}
+          {t(`storefrontStudio.editor.edits.${isImage ? "takeImage" : "take"}`)}
         </ActionButton>
       </Version>
-      {draft !== "" && plain(draft) === plain(medusa) && (
+      {draft !== "" && !isImage && plain(draft) === plain(medusa) && (
         <span className="sfs-hint text-ui-fg-muted">
           {t("storefrontStudio.editor.edits.reformatted")}
         </span>
@@ -111,21 +135,27 @@ const Version = ({
   title,
   text,
   without,
+  picture,
   children,
 }: {
   title: string
   text: string
+  /** Of an image. */
+  picture?: ReactNode
   /** What to say when there is no text. */
   without: string
   children: ReactNode
 }) => (
   <div className="sfs-version">
     <span className="txt-compact-small-plus">{title}</span>
-    <span
-      className={`sfs-version-text txt-compact-small${text === "" ? " text-ui-fg-muted" : ""}`}
-    >
-      {text === "" ? without : text}
-    </span>
+    <div className="sfs-version-value">
+      {picture}
+      <span
+        className={`sfs-version-text txt-compact-small${text === "" ? " text-ui-fg-muted" : ""}`}
+      >
+        {text === "" ? without : text}
+      </span>
+    </div>
     <div className="flex">{children}</div>
   </div>
 )

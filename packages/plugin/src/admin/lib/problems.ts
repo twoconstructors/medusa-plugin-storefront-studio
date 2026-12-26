@@ -75,8 +75,8 @@ export function problemsOf(
     }
   }
   if (edits) {
-    // An image, or in a language that cannot be chosen: only to settle it, the
-    // editor has a place for these too.
+    // In a language that cannot be chosen: only to settle them, the editor has a
+    // place for these too.
     for (const error of left) {
       const path = ownPath(error.path, unpublished.content.blocks)
       const place = edits.find((edit) => edit.place.path === path)?.place
@@ -171,8 +171,8 @@ function isChanged(
 }
 
 /**
- * Reads what a path is about that is not in the form: an image, a language that
- * the store does not have any more, or a whole block.
+ * Reads what a path is about that is not in the form: a language that the store
+ * does not have any more, or a whole block.
  */
 function hiddenOf(
   path: string,

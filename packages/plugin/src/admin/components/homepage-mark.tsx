@@ -46,12 +46,12 @@ export const HomepageMark = ({
   return (
     <>
       <div className="sfs-wide shrink-0">
-        <Tooltip content={text}>
+        <Tooltip content={text} sideOffset={6} className="text-ui-fg-base">
           <div
             role="img"
             aria-label={text}
             tabIndex={0}
-            className="rounded-md text-ui-fg-interactive outline-hidden focus-visible:shadow-borders-focus"
+            className="sfs-house rounded-md outline-hidden focus-visible:shadow-borders-focus"
           >
             <House />
           </div>

@@ -19,15 +19,75 @@
 
 .sfs-menu {
   flex: 0 0 200px;
+  padding: 4px 0;
 }
 
-.sfs-selector {
+.sfs-menu > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sfs-selector,
+.sfs-section-button {
   display: none;
+}
+
+/* The sections on a phone, in a sheet at the bottom of the screen. */
+.sfs-sheet {
+  inset: auto 8px 8px;
+  gap: 8px;
+  width: auto;
+  max-width: none;
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  border-radius: 12px;
+  padding: 8px;
+}
+
+/* It comes from below, and not from the side as Medusa's drawer. */
+div.sfs-sheet[data-state] {
+  --tw-enter-translate-x: 0;
+  --tw-enter-translate-y: 50%;
+  --tw-exit-translate-x: 0;
+  --tw-exit-translate-y: 50%;
+}
+
+.sfs-sheet-label {
+  padding: 6px 12px 2px;
+}
+
+.sfs-sheet a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  border-radius: 8px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.sfs-sheet a:is([aria-current="page"], :hover) {
+  background: var(--bg-base-hover);
+}
+
+.sfs-sheet a:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--border-interactive);
 }
 
 .sfs-content {
   flex: 1 1 0;
   min-width: 0;
+}
+
+/* Above every list: what it is, and the button that adds to it. */
+.sfs-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
 }
 
 .sfs-list-bar {
@@ -64,12 +124,39 @@
   box-shadow: inset 0 0 0 2px var(--border-interactive);
 }
 
+/* The cross that takes it away. */
+.sfs-chip > :last-child:not(:first-child) {
+  padding-inline: 6px;
+}
+
 .sfs-search {
   width: 180px;
 }
 
+/*
+ * The columns share the width as they were drawn, also without those that a
+ * store does not need. Below a width of its own, the table moves sideways. That
+ * is a little more than drawn, or "Unpublished changes" would touch what follows.
+ */
 .sfs-table {
+  min-width: 760px;
   table-layout: fixed;
+}
+
+.sfs-with-languages {
+  min-width: 930px;
+}
+
+.sfs-table th {
+  height: 54px;
+}
+
+.sfs-table td {
+  height: 57px;
+}
+
+.sfs-table :is(th, td) {
+  padding-right: 16px;
 }
 
 /* A store without pages. Medusa's own has a fixed height and less room. */
@@ -82,6 +169,11 @@
   text-align: center;
 }
 
+/* The place for the first images, in a dashed box. */
+.sfs-no-images {
+  padding: 88px 24px;
+}
+
 .sfs-no-pages > svg {
   width: 20px;
   height: 20px;
@@ -92,34 +184,54 @@
 }
 
 .sfs-title-column {
-  width: 26%;
+  width: 26.4%;
+}
+
+.sfs-address-column {
+  width: 10.2%;
 }
 
 .sfs-status-column {
-  width: 175px;
+  width: 17.25%;
 }
 
 .sfs-translations-column {
-  width: 120px;
+  width: 18.1%;
 }
 
-/*
- * Drawn with a width of its own, below which it moves sideways. A little wider
- * than drawn, because "Edited" can have a year.
- */
-.sfs-with-languages {
-  min-width: 960px;
+/* A date with a year needs a second line in it. */
+.sfs-channels-column,
+.sfs-edited-column {
+  width: 11.1%;
 }
 
 .sfs-table-room {
   overflow-x: auto;
 }
 
-/* The menu of a row stays in sight then. */
-.sfs-with-languages .sfs-actions-column {
+/* The menu of a row stays in sight when the table moves sideways. */
+.sfs-table .sfs-actions-column {
   position: sticky;
   right: 0;
+  width: 5.85%;
   background: inherit;
+  text-align: right;
+}
+
+.sfs-actions-column button {
+  color: var(--fg-muted);
+}
+
+.sfs-status {
+  padding-right: 6px;
+  white-space: nowrap;
+}
+
+/* Not inline, or the line that they are on would be higher than they are. */
+.sfs-translations-mark,
+.sfs-translations-badge {
+  display: flex;
+  width: fit-content;
 }
 
 .sfs-translations-badge {
@@ -141,16 +253,6 @@
   gap: 4px;
 }
 
-/* For a date with its year and its time. */
-.sfs-edited-column {
-  width: 155px;
-}
-
-.sfs-table .sfs-actions-column {
-  width: 56px;
-  text-align: right;
-}
-
 .sfs-title {
   display: flex;
   align-items: center;
@@ -161,14 +263,24 @@
   min-width: 0;
 }
 
+.sfs-house {
+  color: var(--fg-interactive-hover);
+}
+
 /* It names sales channels, so it can need more than one line. */
 .sfs-homepage-badge {
+  gap: 4px;
   height: auto;
   min-height: 20px;
+  padding-inline: 6px;
+  line-height: 18px;
 }
 
 .sfs-homepage-badge > svg {
   flex-shrink: 0;
+  width: 13px;
+  height: 13px;
+  color: inherit;
 }
 
 .sfs-cut {
@@ -200,34 +312,33 @@
   margin-top: 1.5px;
 }
 
-/* White, with one line, as the editor behind it. */
-.sfs-block-menu,
-.sfs-block-menu [role="menuitem"]:not(:focus) {
+/* Every menu that opens: white, and with one line between its parts. */
+.sfs-dropdown,
+.sfs-dropdown [role^="menuitem"]:not(:focus) {
   background: var(--bg-base);
 }
 
-.sfs-block-menu [role="separator"] {
+.sfs-dropdown [role="separator"] {
   height: 1px;
   border: 0;
   background: var(--border-base);
 }
 
-.sfs-block-menu [role="menuitem"]:not([data-disabled]) > svg {
+.sfs-dropdown [role="menuitem"]:not([data-disabled], .sfs-error) > svg {
   color: var(--fg-muted);
 }
 
-.sfs-block-menu [role="menuitem"]:last-child,
-.sfs-block-menu [role="menuitem"]:last-child > svg {
-  color: var(--border-danger);
+/* What is chosen has a dot, and is not bold as well. */
+.sfs-dropdown [role="menuitemradio"] {
+  font-weight: 400;
 }
 
-.dark .sfs-block-menu [role="menuitem"]:last-child,
-.dark .sfs-block-menu [role="menuitem"]:last-child > svg {
-  color: var(--fg-error);
+.sfs-dropdown [role="menuitemradio"] > :first-child svg {
+  transform: scale(1.5);
 }
 
-/* The keys. */
-.sfs-block-menu [role="menuitem"] > span {
+/* The keys, and what a direction means. */
+.sfs-dropdown [role^="menuitem"] > span:last-child {
   color: var(--fg-muted);
   font-size: 12px;
   letter-spacing: normal;
@@ -236,6 +347,9 @@
 /* These have a shadow, and were drawn without a border around them. */
 .sfs-editor,
 .sfs-drawer,
+.sfs-side-drawer,
+.sfs-sheet,
+.sfs-confirm,
 .sfs-changes {
   border: 0;
 }
@@ -286,7 +400,6 @@ body:has(.sfs-editor) [data-sonner-toast] {
 
 .sfs-editor-title > :not(.sfs-cut) {
   flex-shrink: 0;
-  padding-right: 6px;
 }
 
 .sfs-editor-esc {
@@ -674,7 +787,15 @@ body:has(.sfs-editor) [data-sonner-toast] {
   box-shadow: var(--borders-base);
 }
 
+.sfs-version-value {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .sfs-version-text {
+  flex: 1 1 0;
+  min-width: 0;
   max-height: 160px;
   overflow-y: auto;
   white-space: pre-wrap;
@@ -844,6 +965,399 @@ textarea.sfs-input {
   fill: var(--tag-neutral-icon);
 }
 
+/* Lower than Medusa's, as it was drawn. Its buttons have the room between them. */
+.sfs-pagination {
+  padding-block: 8px;
+}
+
+.sfs-pagination > :last-child {
+  gap: 0;
+}
+
+.sfs-pagination button:disabled {
+  color: var(--fg-muted);
+}
+
+/* The dash between two numbers. */
+.sfs-pagination svg {
+  margin-inline: -2px;
+  color: inherit;
+}
+
+/* The images of the library: five beside each other, or fewer without room. */
+.sfs-image-grid {
+  --least: 140px;
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(var(--least), (100% - 65px) / 5), 1fr)
+  );
+  gap: 20px 16px;
+  padding: 20px 24px;
+}
+
+.sfs-image {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+
+.sfs-image-frame {
+  display: block;
+  height: 124px;
+  overflow: hidden;
+}
+
+/* Around the picture only, and not in the place of its shadow. */
+.sfs-image:focus-visible > .sfs-image-frame {
+  outline: 2px solid var(--border-interactive);
+  outline-offset: 2px;
+}
+
+.sfs-image-frame > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sfs-image-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Where files are dropped. Medusa's own has a line that is hard to see. */
+.sfs-drop {
+  border: 1px dashed var(--tag-neutral-icon);
+  border-radius: 8px;
+}
+
+.sfs-drop[data-over="true"],
+button.sfs-drop:is(:hover, :focus-visible) {
+  border-color: var(--border-interactive);
+}
+
+button.sfs-drop {
+  gap: 4px;
+  padding: 56px 24px;
+}
+
+button.sfs-drop:focus-visible {
+  border-style: solid;
+}
+
+.sfs-side-drawer kbd {
+  display: none;
+}
+
+/*
+ * Medusa gives it a duration for how it slides in, which would also hold back
+ * that it is seen again, and nothing in it could get the focus until then.
+ */
+.sfs-side-drawer {
+  transition: none;
+}
+
+/* The cross that closes it. */
+.sfs-side-drawer > div:first-child button {
+  color: var(--fg-muted);
+}
+
+/* Kept as it is, while a dialog has its place. */
+.sfs-out-of-sight {
+  visibility: hidden;
+}
+
+/* An image of the library: its texts, and where it is used. */
+.sfs-image-title {
+  min-width: 0;
+}
+
+.sfs-image-form {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sfs-side-drawer .sfs-image-notice {
+  margin-bottom: 0;
+}
+
+.sfs-image-language {
+  width: 200px;
+  max-width: 100%;
+}
+
+.sfs-opened-image {
+  flex-shrink: 0;
+  height: 240px;
+  overflow: hidden;
+}
+
+/* All of it, and not cut off as in the grid. */
+.sfs-opened-image > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.sfs-image-form .sfs-original {
+  padding-bottom: 2px;
+}
+
+.sfs-image-uses {
+  overflow: hidden;
+}
+
+.sfs-image-uses a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--border-base);
+  padding: 10px 12px;
+}
+
+.sfs-image-uses a:hover {
+  background: var(--bg-base-hover);
+}
+
+/* Inside, because the list cuts off what is around it. */
+.sfs-image-uses a:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--border-interactive);
+}
+
+.sfs-image-uses .sfs-cut {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sfs-image-facts {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 16px 12px;
+  padding: 8px 0;
+}
+
+.sfs-image-facts > dt {
+  color: var(--fg-muted);
+}
+
+.sfs-image-facts > dd {
+  min-width: 0;
+  color: var(--fg-base);
+  overflow-wrap: anywhere;
+}
+
+/* On the left, and the other buttons on the right. */
+.sfs-image-delete {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sfs-image-delete > .sfs-hint {
+  line-height: 20px;
+}
+
+/* An image in a form: its picture, what it is called, and what can be done. */
+.sfs-image-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 6px;
+  padding: 8px;
+  background: var(--bg-field);
+  box-shadow: var(--borders-base);
+}
+
+.sfs-image-card[data-invalid="true"] {
+  box-shadow: var(--borders-error);
+}
+
+.sfs-image-card > .sfs-image-text {
+  flex: 1 1 0;
+}
+
+/* An icon has room around it already, and the text needs the rest. */
+.sfs-image-card > .sfs-image-bin {
+  margin-left: -12px;
+  margin-right: -4px;
+}
+
+.sfs-image-line {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.sfs-phone-text {
+  display: none;
+}
+
+.sfs-image-picture {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.sfs-image-picture > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sfs-add-image {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  border: 1px dashed var(--tag-neutral-icon);
+  border-radius: 6px;
+  padding: 0 8px;
+  background: var(--bg-field);
+  color: var(--fg-subtle);
+}
+
+.sfs-add-image:is(:hover, :focus-visible) {
+  border-color: var(--border-interactive);
+}
+
+.sfs-add-image[data-invalid="true"] {
+  border-color: var(--border-error);
+}
+
+/* The library over the editor, as wide as five images. */
+.sfs-image-picker {
+  max-width: min(800px, calc(100% - 16px));
+}
+
+/* Its bar and its lines go from one side to the other. */
+.sfs-image-picker .sfs-drawer-body {
+  container: sfs-screen / inline-size;
+}
+
+.sfs-image-picker .sfs-drawer-body[data-over="true"] {
+  outline: 2px dashed var(--border-interactive);
+  outline-offset: -6px;
+}
+
+.sfs-image-picker .sfs-list-bar {
+  border-top: 0;
+  padding: 0;
+}
+
+.sfs-image-picker .sfs-image-grid {
+  --least: 120px;
+  gap: 16px;
+  border-top: 0;
+  padding: 0;
+}
+
+.sfs-image-picker .sfs-image-frame {
+  height: 96px;
+}
+
+.sfs-image-picker .sfs-image-pages {
+  margin: 20px -24px 0;
+  border-bottom: 1px solid var(--border-base);
+}
+
+/* The one that is chosen. A ring for the keyboard goes around that. */
+.sfs-image[aria-pressed="true"] > .sfs-image-frame {
+  box-shadow:
+    0 0 0 2px var(--bg-base),
+    0 0 0 4px var(--fg-interactive-hover);
+}
+
+.sfs-image[aria-pressed="true"]:focus-visible > .sfs-image-frame {
+  outline-offset: 5px;
+}
+
+.sfs-picker-text {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* On the left, and the other buttons on the right. */
+.sfs-picker-upload {
+  margin-right: auto;
+}
+
+/* The uploads that go on, or that failed, while their drawer is closed. */
+.sfs-uploads-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 24px;
+}
+
+.sfs-uploads-notice > button {
+  flex-shrink: 0;
+}
+
+.sfs-uploads {
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.sfs-upload {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--border-base);
+  padding: 10px 12px;
+}
+
+.sfs-upload > :is(svg, button) {
+  flex-shrink: 0;
+}
+
+.sfs-upload-done {
+  color: var(--tag-green-icon);
+}
+
+.sfs-upload-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sfs-upload-again {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+/* What can be done next, with a grey line at its side. */
+.sfs-tip {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+}
+
+.sfs-tip-bar {
+  flex: 0 0 4px;
+  border-radius: 2px;
+  background: var(--tag-neutral-icon);
+}
+
 /* Looks like one of Medusa's text areas, with the buttons inside. */
 .sfs-rich-text {
   border-radius: 6px;
@@ -916,7 +1430,7 @@ textarea.sfs-input {
   padding: 12px;
 }
 
-/* The two cards for all sales channels and for some. */
+/* Two cards to choose from, such as for all sales channels and for some. */
 .sfs-choice {
   align-items: center;
   gap: 6px;
@@ -937,9 +1451,24 @@ textarea.sfs-input {
   padding: 10px 12px;
 }
 
-/* Before a page is taken offline or deleted. */
+/* A sales channel with the homepage that it has. The box has room around it. */
+.sfs-homepage-channel {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 12px 12px 10px;
+}
+
+/* Before a page is taken offline or deleted, or an image. */
 .sfs-confirm {
   max-width: min(440px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.sfs-confirm-header {
+  gap: 8px;
 }
 
 /* The changes that are not saved. A long list scrolls, and so does a long text. */
@@ -1195,22 +1724,38 @@ textarea.sfs-input {
     gap: 14px;
   }
 
+  .sfs-wide-text {
+    display: none;
+  }
+
+  .sfs-phone-text {
+    display: inline;
+  }
+
+  .sfs-add-image {
+    height: 44px;
+    font-size: 16px;
+  }
+
   .sfs-publish,
   .sfs-add-block,
   .sfs-block-bar > button,
+  .sfs-image-card > button,
   .sfs-editor-tab-bar [role="tab"] {
     position: relative;
     overflow: visible;
   }
 
   .sfs-publish::after,
-  .sfs-add-block::after {
+  .sfs-add-block::after,
+  .sfs-image-card > button::after {
     border-radius: inherit;
   }
 
   .sfs-publish::before,
   .sfs-add-block::before,
   .sfs-block-bar > button::before,
+  .sfs-image-card > button::before,
   .sfs-editor-tab-bar [role="tab"]::before {
     position: absolute;
     inset: -4px 0;
@@ -1225,6 +1770,10 @@ textarea.sfs-input {
     inset: -8px -4px;
   }
 
+  .sfs-image-card > button::before {
+    inset-block: -8px;
+  }
+
   .sfs-changes button,
   .sfs-problems button,
   .sfs-live-message > :is(a, button),
@@ -1232,9 +1781,23 @@ textarea.sfs-input {
     min-height: 44px;
   }
 
-  .sfs-rich-text-toolbar button {
+  .sfs-rich-text-toolbar button,
+  .sfs-upload > button {
     width: 44px;
     height: 44px;
+  }
+
+  .sfs-image-language button {
+    height: 44px;
+  }
+
+  .sfs-upload-again,
+  .sfs-uploads-notice > button,
+  .sfs-image-form button,
+  .sfs-picker-upload,
+  .sfs-picker-upload ~ button,
+  .sfs-image-uses a {
+    min-height: 44px;
   }
 }
 
@@ -1257,18 +1820,53 @@ textarea.sfs-input {
 
 /* A phone: a row is one cell, with the status below the title. */
 @container sfs-screen (max-width: 700px) {
-  .sfs-with-languages {
+  .sfs-selector {
+    display: none;
+  }
+
+  .sfs-section-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 44px;
+    padding: 0 12px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .sfs-list-header {
+    padding: 12px 12px 12px 16px;
+  }
+
+  /* Drawn smaller than a finger needs, so it also takes the room around it. */
+  .sfs-list-header > :is(a, button) {
+    position: relative;
+    overflow: visible;
+    padding: 8px 14px;
+  }
+
+  .sfs-list-header > :is(a, button)::after {
+    border-radius: inherit;
+  }
+
+  .sfs-list-header > :is(a, button)::before {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
+  }
+
+  .sfs-table {
     min-width: 0;
   }
 
-  /* As high as a finger needs, below it more than above, where the title is. */
+  /* For a finger: up to the title, which opens the page, and to the row's end. */
   .sfs-translations-mark {
     position: relative;
   }
 
   .sfs-translations-mark::before {
     position: absolute;
-    inset: -6px 0 -18px;
+    inset: -5px 0 -12px;
     content: "";
   }
 
@@ -1286,37 +1884,89 @@ textarea.sfs-input {
   }
 
   .sfs-title > .sfs-narrow {
+    display: flex;
     padding-top: 0;
   }
 
-  .sfs-table td {
-    padding-top: 12px;
-    padding-bottom: 12px;
+  .sfs-title > a {
+    font-size: 14px;
+    line-height: 20px;
   }
 
+  /* All of the row opens the page, but not its marks and its menu. */
+  .sfs-title > a::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+
+  .sfs-table td {
+    position: relative;
+    height: auto;
+    padding: 12px 4px 12px 16px;
+  }
+
+  /* Its middle is where an arrow was drawn. */
   .sfs-table .sfs-actions-column {
-    padding-right: 12px;
+    width: 48px;
+    padding-left: 0;
   }
 
   /* With filters on, search and sorting go below them. */
   .sfs-list-bar {
     flex-wrap: wrap;
-    padding-top: 0;
+    padding: 0 12px 12px 16px;
     border-top-width: 0;
+  }
+
+  .sfs-uploads-notice {
+    padding-inline: 16px 12px;
+  }
+
+  .sfs-uploads-notice + .sfs-list-bar {
+    padding-top: 12px;
+    border-top-width: 1px;
   }
 
   .sfs-search {
     width: 150px;
   }
 
+  /* Two beside each other. */
+  .sfs-image-grid {
+    --least: 130px;
+    padding-inline: 16px;
+  }
+
+  /* Drawn without it, where there is only one page. */
+  .sfs-only-page,
+  .sfs-image-pages:has(> .sfs-only-page) {
+    display: none;
+  }
+
+  /* Then the last row is the end of the card. */
+  .sfs-table-room:has(+ .sfs-only-page) {
+    border-radius: 0 0 8px 8px;
+  }
+
+  .sfs-table-room:has(+ .sfs-only-page) :is(tbody, tr:last-child) {
+    border-bottom: 0;
+  }
+
   /* How many there are, and below it the pages with their buttons. */
   .sfs-pagination {
     flex-wrap: wrap;
+    padding: 12px 0 12px 4px;
     white-space: nowrap;
+  }
+
+  .sfs-image-picker .sfs-pagination {
+    padding-inline: 12px;
   }
 
   .sfs-pagination > :last-child {
     flex: 1 0 auto;
+    gap: 8px;
   }
 
   .sfs-pagination > :last-child > :first-child {
@@ -1324,10 +1974,6 @@ textarea.sfs-input {
   }
 
   /* Large enough for a finger. */
-  .sfs-selector button {
-    height: 44px;
-  }
-
   .sfs-actions-column button {
     width: 44px;
     height: 44px;

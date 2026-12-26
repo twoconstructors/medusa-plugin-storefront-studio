@@ -1,8 +1,9 @@
 import {
   checkDraft,
   checkForPublish,
+  storeImageIds,
   toStoreFields,
-  toStoreTitle,
+  toStoreText,
 } from "../content"
 import { define, type Definition } from "../define"
 import { describeDefinition } from "../describe"
@@ -366,9 +367,25 @@ describe("checkForPublish", () => {
 })
 
 describe("toStoreFields", () => {
-  it("returns links as objects and leaves out images and other columns", () => {
+  const [linen, wool] = ["linen", "wool"].map((name) => ({
+    url: `https://files.example.com/${name}.png`,
+    alt: name,
+    width: 300,
+    height: 200,
+  }))
+  const images = new Map([
+    ["img_1", linen],
+    ["img_2", wool],
+  ])
+  const storeFields = (
+    definition: Definition,
+    row: Record<string, unknown>,
+    translations?: Record<string, unknown>
+  ) => toStoreFields(definition, row, images, translations)
+
+  it("returns links and images as objects and leaves out other columns", () => {
     expect(
-      toStoreFields(hero, {
+      storeFields(hero, {
         id: "hero_1",
         entry_id: "entry_1",
         heading: "Hello",
@@ -380,6 +397,7 @@ describe("toStoreFields", () => {
     ).toEqual({
       heading: "Hello",
       text: "",
+      image: linen,
       button_label: "Contact",
       button_link: { url: "/contact" },
     })
@@ -387,35 +405,37 @@ describe("toStoreFields", () => {
 
   it("returns rich text as a document", () => {
     expect(
-      toStoreFields(richText, { content: JSON.stringify(document) })
+      storeFields(richText, { content: JSON.stringify(document) })
     ).toEqual({ content: document })
   })
 
   it("returns empty values in their empty form", () => {
-    expect(toStoreFields(hero, { button_link: "" })).toEqual({
+    expect(storeFields(hero, { button_link: "" })).toEqual({
       heading: "",
       text: "",
+      image: null,
       button_label: "",
       button_link: null,
     })
-    expect(toStoreFields(richText, { content: "" })).toEqual({ content: null })
-    expect(toStoreFields(page, { hide_from_search: null })).toEqual({
+    expect(storeFields(richText, { content: "" })).toEqual({ content: null })
+    expect(storeFields(page, { hide_from_search: null })).toEqual({
       seo_title: "",
       seo_description: "",
+      seo_image: null,
       hide_from_search: false,
     })
   })
 
   it("never returns an unsafe link or broken rich text from a live row", () => {
     expect(
-      toStoreFields(hero, { button_link: "javascript:alert(1)" })
+      storeFields(hero, { button_link: "javascript:alert(1)" })
     ).toMatchObject({ button_link: null })
     const badMark = JSON.stringify(document).replace(
       '"text":"Hi"',
       '"text":"Hi","marks":[{"type":{"toString":null}}]'
     )
     for (const content of ["{broken", badMark]) {
-      expect(toStoreFields(richText, { content })).toEqual({ content: null })
+      expect(storeFields(richText, { content })).toEqual({ content: null })
     }
   })
 
@@ -423,9 +443,10 @@ describe("toStoreFields", () => {
     const row = { heading: "Hello", text: "Welcome", button_link: "/contact" }
     const inGerman = { heading: "Hallo", text: "", button_label: "Kontakt" }
 
-    expect(toStoreFields(hero, row, inGerman)).toEqual({
+    expect(storeFields(hero, row, inGerman)).toEqual({
       heading: "Hallo",
       text: "Welcome",
+      image: null,
       // Also of a text that is empty in the original.
       button_label: "Kontakt",
       button_link: { url: "/contact" },
@@ -439,27 +460,64 @@ describe("toStoreFields", () => {
       text: " ",
       button_link: "javascript:alert(1)",
     }
-    expect(toStoreFields(hero, row, broken)).toEqual(toStoreFields(hero, row))
+    expect(storeFields(hero, row, broken)).toEqual(storeFields(hero, row))
 
     const content = JSON.stringify(document)
     for (const translation of ["{broken", "<p>Hallo</p>", null]) {
       expect(
-        toStoreFields(richText, { content }, { content: translation })
+        storeFields(richText, { content }, { content: translation })
       ).toEqual({ content: document })
     }
     expect(
-      toStoreFields(hero, { button_link: "nowhere" }, { button_link: "ftp://a" })
+      storeFields(hero, { button_link: "nowhere" }, { button_link: "ftp://a" })
     ).toMatchObject({ button_link: null })
   })
 
   it("ignores a translation of a field that is the same in every language", () => {
     expect(
-      toStoreFields(
+      storeFields(
         page,
         { hide_from_search: false },
         { hide_from_search: true }
       )
     ).toMatchObject({ hide_from_search: false })
+  })
+
+  it("returns an image that exists, and never an id", () => {
+    for (const [original, translation, expected] of [
+      ["img_1", "img_2", wool],
+      ["img_1", undefined, linen],
+      ["img_1", "gone", linen],
+      ["img_1", "\0", linen],
+      ["", "img_2", wool],
+      ["gone", "img_2", wool],
+      ["gone", "gone too", null],
+      ["gone", undefined, null],
+      ["", undefined, null],
+    ] as const) {
+      const row = { image: original }
+      const texts = { image: translation }
+      expect({ row, texts, ...storeFields(hero, row, texts) }).toMatchObject({
+        row,
+        texts,
+        image: expected,
+      })
+    }
+  })
+})
+
+describe("storeImageIds", () => {
+  it("has the image of a translation and of its original", () => {
+    const row = { heading: "img_0", image: "img_1" }
+
+    expect(storeImageIds(hero, row)).toEqual(["img_1"])
+    expect(storeImageIds(hero, row, { image: "img_2" })).toEqual([
+      "img_2",
+      "img_1",
+    ])
+    // Neither can be the id of an image.
+    expect(storeImageIds(hero, { image: "" }, { image: "\0" })).toEqual([])
+    expect(storeImageIds(richText, { content: "img_1" })).toEqual([])
   })
 })
 
@@ -480,11 +538,11 @@ describe("storedText", () => {
   })
 })
 
-describe("toStoreTitle", () => {
+describe("toStoreText", () => {
   it("returns the translation, or else the original", () => {
-    expect(toStoreTitle("About", "Über uns")).toBe("Über uns")
+    expect(toStoreText("About", "Über uns")).toBe("Über uns")
     for (const missing of [undefined, null, "", "  ", 5]) {
-      expect(toStoreTitle("About", missing)).toBe("About")
+      expect(toStoreText("About", missing)).toBe("About")
     }
   })
 })

@@ -6,6 +6,7 @@ build/
 coverage/
 test-results/
 uploads/
+apps/store/static/
 .cache/
 .yalc/
 yalc.lock

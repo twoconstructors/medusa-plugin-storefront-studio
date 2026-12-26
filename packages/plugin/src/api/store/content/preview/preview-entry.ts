@@ -21,7 +21,8 @@ const TYPE_ROW_ID = "type_row"
  * A version as the Store API would return it if it were live, with its own
  * translations in place of Medusa's. A language that is off for the entry is
  * shown: its editor needs to see it. A field that is switched off in Medusa's
- * settings is in the original, as it is on the live page.
+ * settings is in the original, as it is on the live page. Images have no draft, so
+ * they are as visitors see them.
  */
 export async function toPreviewEntry(
   scope: MedusaStoreRequest["scope"],
@@ -58,7 +59,8 @@ export async function toPreviewEntry(
       add(String(block.id), model, block.translations[locale])
     }
   }
-  return withBlocks(
+  return await withBlocks(
+    scope,
     { id, type, title, slug, published_at, is_homepage, locale, rows },
     languages,
     texts

@@ -3,6 +3,8 @@
     "menu": {
       "title": "Storefront",
       "selector": "Storefront section",
+      "chosen": "Storefront section: {{name}}",
+      "sections": "Storefront sections",
       "website": "Website"
     },
     "pages": {
@@ -53,25 +55,26 @@
         "defaultAndFor": "Default homepage, and homepage for {{names}}",
         "notLive": "Only a published page can be a homepage.",
         "title": "Set {{title}} as homepage",
-        "atOnce": "This goes live as soon as you save",
+        "atOnce": "This goes live as soon as you save.",
         "noPublish": "It doesn’t wait for a publish. Only published pages can be a homepage.",
         "where": "Where",
-        "usedBy": "Used by every sales channel that doesn’t have its own. Now: {{title}}.",
-        "usedByNone": "Used by every sales channel that doesn’t have its own. There is none now.",
-        "isDefault": "This page is the default now. To change that, set another page as the default.",
-        "needsAll": "Only a page that is published in all sales channels can be the default.",
+        "sentence": "{{text}}.",
+        "usedBy": "Used by every sales channel that doesn’t have its own. Now: {{title}}",
+        "usedByNone": "Used by every sales channel that doesn’t have its own. There is none now",
+        "isDefault": "This page is the default now. To change that, set another page as the default",
+        "needsAll": "Only a page that is published in all sales channels can be the default",
         "onlySome": "Only some sales channels",
-        "onlySomeText": "These channels show this page and ignore the default.",
-        "staysDefault": "This page also stays the default.",
+        "onlySomeText": "These channels show this page and ignore the default",
+        "staysDefault": "This page also stays the default",
         "channels": "Sales channels",
-        "notInChannel": "This page isn’t published in this sales channel.",
-        "shows": "Now shows {{title}}.",
-        "showsThis": "Now shows this page.",
-        "showsDefault": "Now shows {{title}} (default).",
-        "showsNone": "Has no homepage now.",
-        "staysAt": "It stays published at {{address}}.",
-        "willShowDefault": "Will show {{title}} (default).",
-        "willShowNone": "Will have no homepage.",
+        "notInChannel": "This page isn’t published in this sales channel",
+        "shows": "Now shows {{title}}",
+        "showsThis": "Now shows this page",
+        "showsDefault": "Now shows {{title}} (default)",
+        "showsNone": "Has no homepage now",
+        "staysAt": "It stays published at {{address}}",
+        "willShowDefault": "Will show {{title}} (default)",
+        "willShowNone": "Will have no homepage",
         "offline": "{{title}} (offline)",
         "loading": "Loading homepages",
         "error": "The homepages could not be loaded.",
@@ -100,6 +103,128 @@
         "create": "Create page"
       },
       "error": "The pages could not be loaded"
+    },
+    "media": {
+      "title": "Media",
+      "text": "Images for your pages. Product photos stay with their products.",
+      "images": "Images",
+      "loading": "Loading images",
+      "error": "The images could not be loaded",
+      "upload": "Upload",
+      "name": "Name",
+      "uploaded": "Uploaded",
+      "used": "Used in {{count}}",
+      "unused": "Not used",
+      "filters": {
+        "use": "Use",
+        "used": "Used",
+        "type": "Type"
+      },
+      "types": {
+        "jpg": "JPG",
+        "png": "PNG",
+        "webp": "WebP",
+        "gif": "GIF",
+        "svg": "SVG"
+      },
+      "empty": {
+        "title": "No images yet",
+        "text": "Drop images here, or upload them. Images you add in the editor show up here too."
+      },
+      "image": {
+        "title": "Image",
+        "loading": "Loading the image",
+        "error": "The image could not be loaded",
+        "missing": {
+          "title": "This image doesn’t exist",
+          "text": "It may have been deleted.",
+          "back": "Show all images"
+        },
+        "name": "File name",
+        "alt": "Alt text",
+        "altExample": "Describe the image",
+        "altHint": "Read out to people who can’t see the image. Used everywhere the image is, and live as soon as you save.",
+        "usedIn": "Used in",
+        "notUsed": "Not used anywhere",
+        "size": "Size",
+        "measures": "{{width}} × {{height}}, {{size}}",
+        "bytes_one": "{{size}} byte",
+        "bytes_other": "{{size}} bytes",
+        "kb": "{{size}} KB",
+        "mb": "{{size}} MB",
+        "uploadedBy": "{{date}}, by {{name}}",
+        "uploadedByYou": "{{date}}, by you",
+        "save": "Save",
+        "saved": "{{name}} was saved",
+        "unsaved": "Your changes to this image are not saved and will be lost.",
+        "maybeSaved": "Your changes may be saved already, but the answer was lost.",
+        "unsure": "The answer to your last save was lost, so your changes may be live already. Save again to be sure.",
+        "changeLanguage": {
+          "title": "Change language without saving?",
+          "action": "Change without saving"
+        },
+        "deleted": "This image was deleted in the meantime. Copy the texts that you want to keep.",
+        "startedUse": "Someone has started to use this image, so it was not deleted.",
+        "delete": "Delete",
+        "inUse": "In use, so it can’t be deleted",
+        "confirmDelete": {
+          "title": "Delete {{name}}?",
+          "text": "The file is deleted from your store’s file storage for good.",
+          "earlier_one": "{{count}} earlier version of {{title}} used it. If you restore it, the image will be missing.",
+          "earlier_other": "{{count}} earlier versions of {{title}} used it. If you restore one, the image will be missing.",
+          "earlierOfSeveral": "Earlier versions of these pages used it: {{titles}}. If you restore one, the image will be missing.",
+          "done": "{{name}} was deleted"
+        }
+      },
+      "picker": {
+        "title": "Choose an image",
+        "empty": "Drop images here, or upload them.",
+        "uploaded": "{{name}} was uploaded and is chosen.",
+        "altHint": "Saved with the image, for every place that uses it. Translate it in Media.",
+        "use": "Use image",
+        "noneChosen": "Choose an image first.",
+        "deleted": "This image was deleted in the meantime. Choose another one.",
+        "unsaved": "The alt text is not saved and will be lost.",
+        "other": {
+          "title": "Choose another image without saving?",
+          "action": "Choose without saving"
+        }
+      }
+    },
+    "uploads": {
+      "title": "Upload images",
+      "drop": "Drag and drop images here or click to upload.",
+      "accepted": "JPG, PNG, WebP, GIF or SVG. You can add several at once.",
+      "added_one": "{{added}} of {{count}} image added",
+      "added_other": "{{added}} of {{count}} images added",
+      "noneAdded": "No images added",
+      "altText": "Add alt text by opening an image in Media.",
+      "close": "Done",
+      "running_one": "{{count}} image is being uploaded.",
+      "running_other": "{{count}} images are being uploaded.",
+      "notUploaded_one": "{{count}} upload failed.",
+      "notUploaded_other": "{{count}} uploads failed.",
+      "show": "Show uploads",
+      "cancel": "Cancel {{name}}",
+      "dismiss": "Dismiss {{name}}",
+      "sendAgain": "Send again",
+      "sendAgainLabel": "Send {{name}} again",
+      "status": {
+        "waiting": "Waiting",
+        "storing": "Checking and storing…",
+        "cancelling": "Cancelling…",
+        "done": "Added"
+      },
+      "failure": {
+        "refused": "Not added. {{reason}}",
+        "no_image": "Only images can be uploaded.",
+        "no_answer": "Not added. The connection was lost, or the server has a problem. Send it again.",
+        "may_be_stored": "The connection was lost, or the server has a problem, so the image may be in the library already. Look for it there first. If you send it again, you can have it twice.",
+        "signed_out": "Not added. Your login has ended. Sign in again in another tab, then come back and send it again.",
+        "server_limit": "Not added. Your server takes no files of this size. The limit is set outside Medusa, such as in a proxy, so ask the developer of your store.",
+        "folder": "Not added. This is a folder. Open it and choose the images inside.",
+        "not_cancelled": "It was stored before you cancelled it, and could not be deleted. Look for it in the library."
+      }
     },
     "editor": {
       "title": "Page editor",
@@ -275,6 +400,18 @@
         "saveLink": "Save link",
         "removeLink": "Remove link"
       },
+      "image": {
+        "add": "Add image",
+        "addLabel": "Add image: {{label}}",
+        "replace": "Replace",
+        "replaceLabel": "Replace: {{label}}",
+        "removeLabel": "Remove: {{label}}",
+        "alt": "Alt text: {{text}}",
+        "hasAlt": "Has alt text",
+        "noAlt": "No alt text",
+        "missing": "Missing image",
+        "failed": "The image could not be loaded"
+      },
       "blocks": {
         "title": "Blocks",
         "add": "Add block",
@@ -329,7 +466,8 @@
       },
       "search": {
         "title": "Search engines and sharing",
-        "length": "{{used}} of about {{about}} characters"
+        "length": "{{used}} of about {{about}} characters",
+        "image": "Shown when someone shares the link"
       },
       "translate": {
         "label": "Language",
@@ -368,6 +506,14 @@
         "changeLabel": "Change {{label}}",
         "linkHint": "Leave it empty to use the same link as in {{language}}.",
         "linkHint_unnamed": "Leave it empty to use the same link as in the original.",
+        "sameImage": "Same as in {{language}}",
+        "sameImage_unnamed": "Same as in the original",
+        "noImage": "No image in {{language}}",
+        "noImage_unnamed": "No image in the original",
+        "imageHint": "Remove it to use the same image as in {{language}}.",
+        "imageHint_unnamed": "Remove it to use the same image as in the original.",
+        "altText": "Alt text in {{language}}",
+        "altText_unnamed": "Alt text in the original",
         "notShown": "Not shown in {{language}}",
         "notShownText": "This block isn’t shown in {{language}}, so its texts don’t count.",
         "sameAddress": "Same address as in {{language}}",
@@ -392,6 +538,9 @@
         "live": "Live now",
         "take": "Use the live text",
         "takeLabel": "Use the live text: {{label}}",
+        "takeImage": "Use the live image",
+        "takeImageLabel": "Use the live image: {{label}}",
+        "brokenImage": "This image doesn’t exist, so visitors get the original’s instead.",
         "broken": "This text isn’t valid here, so visitors get the original instead.",
         "removed": "Removed",
         "none": "Not translated",
@@ -439,8 +588,15 @@
       "codes": {
         "entry_in_use": "This page is a homepage. Set another homepage first.",
         "changed_in_medusa": "This text was changed in Medusa, under Settings → Translations. Choose which version to keep.",
+        "unknown_image": "This image doesn’t exist any more. Choose another one, or remove it.",
+        "unsupported_image": "This is not a JPG, PNG, WebP, GIF or SVG, or the file is damaged.",
+        "unsafe_svg": "This SVG has something that is not known to be safe, such as a script or a link. Export it in a simpler form, or as a PNG.",
+        "image_too_large": "This file is too large. An image can be up to 20 MB.",
         "invalid_link": "Start the link with https://, http://, a single /, mailto: or tel:.",
         "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens between them, and at most 255 characters."
+      },
+      "images": {
+        "changed_in_medusa": "This image was changed in Medusa, under Settings → Translations. Choose which one to keep."
       },
       "channels": {
         "entry_in_use": "This page is a homepage where these sales channels leave it out. The default homepage needs all of them. Add the missing ones, or set another homepage first.",

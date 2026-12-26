@@ -1,12 +1,4 @@
-import { ExclamationCircle } from "@medusajs/icons"
-import {
-  Button,
-  FocusModal,
-  Input,
-  Skeleton,
-  Tabs,
-  Text,
-} from "@medusajs/ui"
+import { Button, FocusModal, Input, Skeleton, Tabs } from "@medusajs/ui"
 import {
   useEffect,
   useId,
@@ -40,13 +32,13 @@ import {
   type OpenedEntry,
 } from "../lib/entries"
 import { isHomepage } from "../lib/homepages"
+import { ImageSavedContext } from "../lib/image-saved"
 import { useLanguages } from "../lib/languages"
 import { editsOf } from "../lib/medusa-edits"
 import { nextMissing, type Place } from "../lib/places"
 import { errorsByPath, problemsOf } from "../lib/problems"
 import { PAGES_PATH } from "../lib/sections"
 import { withShortNames } from "../lib/short-names"
-import { isRefusal, useErrorText } from "../lib/use-error-text"
 import { useFailureText } from "../lib/use-failure-text"
 import { useLeaveGuard } from "../lib/use-leave-guard"
 import { asShown } from "../lib/use-page-title"
@@ -65,6 +57,7 @@ import { focusField, FormField } from "./form-field"
 import { LanguageSelect, LoadLanguages } from "./language-select"
 import { LanguageSwitches } from "./language-switches"
 import { LiveMessage } from "./live-message"
+import { LoadFailure } from "./load-failure"
 import { Notice } from "./notice"
 import { Preview } from "./preview"
 import { ProblemList } from "./problem-list"
@@ -147,6 +140,7 @@ export const PageEditor = ({
             </EditorHeader>
             {opened.isError ? (
               <LoadFailure
+                texts="storefrontStudio.editor"
                 error={opened.error}
                 isFetching={opened.isFetching}
                 onRetry={() => opened.refetch()}
@@ -311,6 +305,11 @@ const Editor = ({
   }, [isLive])
 
   const storefronts = useShownStorefronts(entry)
+  /** How often an alt text was saved here, which the preview shows too. */
+  const [imageSaves, setImageSaves] = useState(0)
+  const [countImageSave] = useState(
+    () => () => setImageSaves((count) => count + 1)
+  )
   /** On a phone, the form and the preview take turns. Elsewhere both are there. */
   const [view, setView] = useState("edit")
   const [tab, setTab] = useState("content")
@@ -426,11 +425,12 @@ const Editor = ({
       used: [...String(searchTitle ?? "")].length,
       about: SEARCH_TITLE_LENGTH,
     }),
+    seo_image: t("storefrontStudio.editor.search.image"),
   }
   const searchTitleId = useId()
 
   return (
-    <>
+    <ImageSavedContext value={countImageSave}>
       <EditorHeader>
         <EditorState
           title={pageTitle}
@@ -475,6 +475,7 @@ const Editor = ({
             entry={entry}
             locale={language?.code}
             storefronts={storefronts}
+            imageSaves={imageSaves}
           />
         }
       >
@@ -517,7 +518,7 @@ const Editor = ({
                 ref={problemList}
                 problems={problems}
                 blockTypes={blockTypes}
-                blocks={content.blocks}
+                content={content}
                 languageName={languageName}
                 inert={isPublishing}
                 onGoTo={goTo}
@@ -726,7 +727,7 @@ const Editor = ({
           onLeave={guard.leave}
         />
       )}
-    </>
+    </ImageSavedContext>
   )
 }
 
@@ -904,79 +905,6 @@ const LeavePrompt = ({
     />
   )
 }
-
-const LoadFailure = ({
-  error,
-  isFetching,
-  onRetry,
-  onClose,
-}: {
-  error: unknown
-  isFetching: boolean
-  onRetry: () => void
-  onClose: () => void
-}) => {
-  const { t } = useTranslation()
-  const errorText = useErrorText()
-  const isMissing = isRefusal(error) && error.status === 404
-
-  return (
-    <Message
-      title={t(
-        isMissing
-          ? "storefrontStudio.editor.missing.title"
-          : "storefrontStudio.editor.error"
-      )}
-      text={
-        isMissing
-          ? t("storefrontStudio.editor.missing.text")
-          : errorText(error)
-      }
-    >
-      {isMissing ? (
-        <Button size="small" variant="secondary" onClick={onClose}>
-          {t("storefrontStudio.editor.missing.back")}
-        </Button>
-      ) : (
-        <Button
-          size="small"
-          variant="secondary"
-          isLoading={isFetching}
-          onClick={onRetry}
-        >
-          {t("storefrontStudio.list.tryAgain")}
-        </Button>
-      )}
-    </Message>
-  )
-}
-
-const Message = ({
-  title,
-  text,
-  children,
-}: {
-  title: string
-  text: string
-  children: ReactNode
-}) => (
-  <div
-    role="alert"
-    className="flex flex-1 flex-col items-center justify-center gap-y-4 px-6"
-    style={{ textAlign: "center" }}
-  >
-    <div className="flex flex-col items-center gap-y-1">
-      <ExclamationCircle className="text-ui-fg-subtle" />
-      <Text size="small" leading="compact" weight="plus">
-        {title}
-      </Text>
-      <Text size="small" className="text-ui-fg-muted">
-        {text}
-      </Text>
-    </div>
-    {children}
-  </div>
-)
 
 const Loading = () => {
   const { t } = useTranslation()

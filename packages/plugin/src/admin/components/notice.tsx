@@ -1,6 +1,6 @@
 import { ExclamationCircle } from "@medusajs/icons"
 import { clx } from "@medusajs/ui"
-import type { ComponentProps } from "react"
+import { useEffect, useRef, type ComponentProps, type ReactNode } from "react"
 
 /**
  * What is wrong, above the editor's form. Medusa's `Alert` is grey with a filled
@@ -19,3 +19,19 @@ export const Notice = ({
     <div className="sfs-notice-text">{children}</div>
   </div>
 )
+
+/** It takes the focus, because it can be above what is in sight. */
+export const FocusedNotice = ({ children }: { children: ReactNode }) => {
+  const notice = useRef<HTMLDivElement>(null)
+  useEffect(() => notice.current?.focus(), [])
+  return (
+    <Notice
+      ref={notice}
+      role="alert"
+      tabIndex={-1}
+      className="sfs-image-notice outline-hidden"
+    >
+      {children}
+    </Notice>
+  )
+}

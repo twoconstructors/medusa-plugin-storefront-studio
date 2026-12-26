@@ -50,7 +50,7 @@ export function editsOf(
   const others = new Set(
     edits.map(({ locale }) => locale).filter((code) => !locales.includes(code))
   )
-  const places = placesOf(content, definition, blockTypes, { withImages: true })
+  const places = placesOf(content, definition, blockTypes)
   return [...locales, ...[...others].sort()]
     .flatMap((locale) => translatedPlaces(places, locale))
     .flatMap((place): Edit[] => {

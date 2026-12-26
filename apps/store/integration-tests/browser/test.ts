@@ -95,9 +95,9 @@ export async function setLocales(
 export const titles = (page: Page) => page.locator("tbody .sfs-title > a")
 
 /** Signs in on Medusa's own screen, which is there already. */
-export async function fillLogin(page: Page): Promise<void> {
-  await page.getByPlaceholder("Email").fill(ADMIN.email)
-  await page.getByPlaceholder("Password").fill(ADMIN.password)
+export async function fillLogin(page: Page, user = ADMIN): Promise<void> {
+  await page.getByPlaceholder("Email").fill(user.email)
+  await page.getByPlaceholder("Password").fill(user.password)
   await page.getByRole("button", { name: "Continue with Email" }).click()
 }
 

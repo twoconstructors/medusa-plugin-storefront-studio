@@ -11,6 +11,7 @@ export const AskPrompt = ({
   text,
   cancel,
   action,
+  focusAfter,
   onCancel,
   onConfirm,
 }: {
@@ -20,6 +21,8 @@ export const AskPrompt = ({
   cancel: string
   /** The label of the button that goes on. */
   action: string
+  /** Where the keyboard goes instead, such as when a menu asked, which is gone. */
+  focusAfter?: () => HTMLElement | null
   onCancel: () => void
   onConfirm: () => void
 }) => {
@@ -30,8 +33,9 @@ export const AskPrompt = ({
       <Prompt.Content
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          if (focused instanceof HTMLElement) {
-            focused.focus()
+          const target = focusAfter ? focusAfter() : focused
+          if (target instanceof HTMLElement) {
+            target.focus()
           }
         }}
       >

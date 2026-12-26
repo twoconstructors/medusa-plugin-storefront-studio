@@ -7,7 +7,11 @@ export default defineConfig([
   ...nextTypescript,
   globalIgnores([".next/", "next-env.d.ts"]),
   {
-    // Links are plain, as they are in a rich text.
-    rules: { "@next/next/no-html-link-for-pages": "off" },
+    rules: {
+      // Links are plain, as they are in a rich text.
+      "@next/next/no-html-link-for-pages": "off",
+      // Next.js's own needs to know where the store keeps its files.
+      "@next/next/no-img-element": "off",
+    },
   },
 ])

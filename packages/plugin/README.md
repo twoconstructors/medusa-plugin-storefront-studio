@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront; images work through the APIs only so far.
+> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language.
 
 ## Set up
 
@@ -15,6 +15,10 @@ plugins: [
 ```
 
 It needs Medusa 2.25.1 or later. Its admin screens share packages with Medusa's admin, so that both use the same copy: `@medusajs/dashboard`, `@medusajs/icons`, `@medusajs/js-sdk`, `@medusajs/ui`, `@tanstack/react-query`, `react`, `react-dom`, `react-i18next` and `react-router-dom`. When your package manager reports one of them as a missing peer dependency, add it to your store in the version that your `@medusajs/dashboard` has.
+
+### File storage
+
+The [images](#images) that you upload are in Medusa's own file storage. Its default one is a folder on the server that a new production build empties, so a live store needs [another file provider](https://docs.medusajs.com/resources/infrastructure-modules/file), such as S3. Set it up before you upload the first image: the plugin does not move files, and the address of an image stays as it was stored.
 
 ### Languages
 
@@ -62,14 +66,14 @@ The editor opens the page at `url` and `preview_path` in a frame, with `type`, `
 
 - **fetch [the draft](#preview-a-draft) on its server,** with the `id` and the `token`, and render it like a published page. When the token is refused, it still has to connect to the editor, which can then send a new one;
 - **send three headers:** `Content-Security-Policy: frame-ancestors https://admin.example.com`, with the address of your Medusa admin, so that the admin can show the page in a frame and nobody else can; `Referrer-Policy: no-referrer`, because the page's address has the token; and `X-Robots-Tag: noindex`. It must not be cached either;
-- **talk to the editor** with `postMessage`. Every message is `{ source: "storefront-studio", type }`. The page sends `ready` to `window.parent`, at the admin's exact address, each time it is loaded. The editor sends `refresh` after a save, and `token`, with a new `token`, before the old one expires. The page then fetches the draft again, without a reload. A page that reloads instead says `ready` again each time, and the editor stops answering that after three times in a minute. The page has to check that a message comes from the admin's address and from `window.parent`.
+- **talk to the editor** with `postMessage`. Every message is `{ source: "storefront-studio", type }`. The page sends `ready` to `window.parent`, at the admin's exact address, each time it is loaded. The editor sends `refresh` after a save of the draft or of an image's alt text, and `token`, with a new `token`, before the old one expires. The page then fetches the draft again, without a reload. A page that reloads instead says `ready` again each time, and the editor stops answering that after three times in a minute. The page has to check that a message comes from the admin's address and from `window.parent`.
 
 ## The Storefront section
 
-Medusa's menu gets one item, **Storefront**. It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
+Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages** and [**Media**](#media). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
 
 - **Translations** says "All ready", "1 of 2 ready" or "Not started", over the languages that are on for the page. A language is ready when no text is missing or out of date. Point at it, tap it or go to it with the keyboard to read which languages need work: how many of their texts are missing or out of date, or that they are not started. A page that is off in every language has nothing left to translate, so it says "All ready".
-- **On a phone,** a page has its title and its status, and its translations only when they need work. In a window that is too narrow for all columns, the list of a store with languages scrolls sideways.
+- **On a phone,** a page has its title and its status, and its translations only when they need work. Tap it to open it, tap the translations to read which languages need work, or tap the three dots for its menu. The number of results is shown only when the list has more than one page. The button at the top opens the menu with the sections. In a window that is too narrow for all columns, the list scrolls sideways.
 - **Find pages** by searching their titles and addresses, by filtering on status, translations, sales channel and dates, and by sorting. "Incomplete" finds the pages between "All ready" and "Not started". All of it is in the address, so you can bookmark a list.
 - **Create,** or a click on a title, opens [the editor](#the-editor).
 - **Open live page** opens a published page in a new tab, as visitors see it: at its live address, on the first of your [storefronts](#storefronts) that shows one of its live sales channels. A change that is not published yet makes no difference. When the page is not published, or no storefront shows it, the menu says so.
@@ -88,14 +92,17 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 
 - **It saves by itself,** about half a second after you stop typing, and says so at the top. A new page is stored at the first change. When you close the editor, it saves first, and asks only if that fails. When you close the browser tab, the browser asks while something is not saved.
 - **The language** is chosen at the top, in a store that has more than one. The list says for each how many texts are missing or out of date, that it is translated, or that it is off for the page. Blocks are the same in every language, so they are added, moved, duplicated and removed in the original. A country is part of a language's name only where your store has the same language twice.
-- **In a language,** each text has its original above it and says whether it is translated, missing or out of date. What is missing shows in the original on your storefront. **Next missing** leads to the next text without a translation, also in a closed block and under **Settings**. Emptying a translation removes it. A link is the same as in the original until you choose **Change**.
+- **In a language,** each text has its original above it and says whether it is translated, missing or out of date. What is missing shows in the original on your storefront. **Next missing** leads to the next text without a translation, also in a closed block and under **Settings**. Emptying a translation removes it. A link and an image are the same as in the original until you choose **Change**, and count as neither missing nor out of date.
 - **When you change an original,** its translations are out of date, but stay live with the next publish. The language shows the new wording and the old one. Change the translation, or click **Still correct** to keep it.
-- **A text that was changed in Medusa,** under Settings → Translations, is live already but not in the draft. The editor counts these texts above the form, and **Next change** leads from one to the next. In place of its field, each shows the text **In this draft** and the one that is **Live now**. **Keep the draft** puts the draft's text in the place of Medusa's with the next publish, and **Use the live text** takes Medusa's into the draft, as a translation of the original as it is now. A text that is not valid, such as broken rich text or an unsafe link, cannot be taken. The page can be published when all of them are settled, also those in a language that your store does not have any more: the original shows these above its form.
+- **A text that was changed in Medusa,** under Settings → Translations, is live already but not in the draft. The editor counts these texts above the form, and **Next change** leads from one to the next. In place of its field, each shows the text **In this draft** and the one that is **Live now**. **Keep the draft** puts the draft's text in the place of Medusa's with the next publish, and **Use the live text** takes Medusa's into the draft, as a translation of the original as it is now. An image is shown with its picture and its name. What is not valid, such as broken rich text, an unsafe link or an image that does not exist, cannot be taken. The page can be published when all of them are settled, also those in a language that your store does not have any more: the original shows these above its form.
 - **The address** is below the title and follows it until you change it yourself or the page is published. From the first publish on, it is under **Settings**, also when the page is unpublished later.
 - **Blocks** are listed below the title, each closed with its first text below its name, or with what it needs when it has none. Click it to edit its fields. **Add block** opens a drawer with a small drawing of each block and a search, and puts the new one at the end.
 - **A block's menu** duplicates it with its translations, moves it up or down, or removes it. Removing one asks first when it has any content. With the keyboard on the button that opens a block or on its menu button, <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> moves it too.
 - **Rich text** has two sizes of headings, bold, italic, bulleted and numbered lists, line breaks and links. Text that you paste keeps these and loses everything else, such as colours, images and unsafe links; a table becomes a line of text for each row. <kbd>Alt</kbd> with <kbd>F10</kbd> goes from the text to its buttons, and the arrow keys go from one to the next.
-- **Settings** has the address of a page that was ever published, the sales channels, and the title and description for search engines. The channels are left out in a store that has only one. In a store with several languages, it also has the address in each of them and a switch for each. All of it is the same whichever language you chose at the top, except the texts for search engines, which are in that language.
+- **An image** shows its picture, its name and its alt text. **Add image** or **Replace** opens the library of [Media](#media) beside the form, with the same search, filters and sorting. Choose an image and click **Use image**. **Upload** adds new ones there, or drop them on the library; the first of them is then chosen. The bin takes the image off the page and keeps it in the library.
+- **The alt text** of the chosen image can be changed there too. It is saved with the image when you click **Use image**, so it is live at once wherever the image is used. In another language, the field still has the original's alt text; translate it in Media.
+- **An image that was deleted** shows as "Missing image", for example after an earlier version was restored. The page cannot be published until you choose another one or remove it.
+- **Settings** has the address of a page that was ever published, the sales channels, and the title, the description and the image for search engines and shared links. The channels are left out in a store that has only one. In a store with several languages, it also has the address in each of them and a switch for each. All of it is the same whichever language you chose at the top, except what is for search engines and sharing, which is in that language.
 - **An address in another language** is the original's while its field is empty, and the field shows which one that is.
 - **A language that is switched off** gives "page not found" for the page, from the next publish on. Its translations are kept, and so is its address: no other page in the same sales channels can have it in that language. A homepage that is off in a language still opens at `/`, in the original.
 - **A value that cannot be saved,** such as an address with a space or a link to `example.com` without `https://`, is marked at its field, and at its block while that is closed. The rest is saved without it.
@@ -109,8 +116,30 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 - **With several [storefronts](#storefronts),** choose one at the top. It lists those that show one of the draft's sales channels, and changes only the preview.
 - **When there is no preview,** its place says why: no storefront is set up, none shows the page's channels, the page has no blocks yet, or the storefront does not answer, with what to check.
 - **On a phone,** the form and the preview are two tabs, and the preview has no address or buttons above it.
-- **What the editor cannot change yet,** such as images and the languages of a block, stays as it is. An image that was changed in Medusa's translations can still be settled.
+- **What the editor cannot change yet,** such as the languages of a block, stays as it is.
 - **When Medusa's translations could not be read,** the editor says so, with **Try again**, because nobody knows then whether a text was changed there. You can go on editing, and a publish still finds out.
+
+### Media
+
+**Media** has the [images](#images) of the library at `/app/storefront/media`, each with its name and the number of pages that use it, in a draft or live. The last uploaded comes first.
+
+- **Find images** by searching their names, by filtering on use, type and the date of the upload, and by sorting. All of it is in the address.
+- **Upload** opens a drawer. Drop images there, or click to choose them, several at once. JPG, PNG, WebP, GIF and SVG are accepted, up to 20 MB each. While the library is empty, you can also drop them on the page itself.
+- **Each file has its own progress,** and one that is refused does not keep the others out. Three are sent at a time. Cancel one with its cross. An image that was stored already is deleted again. When that fails, or nobody can say whether it was stored, the file stays in the drawer, which tells you to look in the library. If you cancel in the very last moment, an image can show up in the library without a message.
+- **You can go on working:** uploads continue when you close the drawer or open another screen of the admin, and Media says how many are left. When you close the browser tab, the browser asks first.
+- **When you sign out,** files that still wait are not sent. You find them in the drawer after you sign in again in the same tab. When someone else signs in there, your uploads end, and that person sees nothing of them.
+- **When one failed,** the drawer says why, and has **Send again** where that can help. When the server's answer was lost, or was an error of the server, the image may be in the library already, so look for it before you send it again.
+
+Click an image to open it. It has an address of its own, such as `/app/storefront/media/sfimage_01…`.
+
+- **The file name** is what the library calls the image. Visitors do not see it.
+- **The alt text** is read out to people who cannot see the image. It is the same everywhere the image is used. There is no draft: visitors get it as soon as you click **Save**.
+- **In a store with several languages,** choose one above the image to translate the alt text. The original is above the field. An empty translation shows the original. The rest of the drawer is only in the original.
+- **Used in** lists the pages that use the image, in a draft or live, in any language. Click one to open it.
+- **What you did not save** is lost when you close the drawer, choose another language or go to another page, so you are asked first.
+- **When the answer to a save is lost,** the drawer looks whether it was made. When it cannot find out, it says that your changes may be saved already. Click **Save** again: it looks first, and sends only what is missing.
+- **Delete** removes the image and its file for good. It cannot be used while a page uses the image. When only earlier versions of pages do, you are told which ones, because the image would be missing if you restored one.
+- **When someone was faster:** if a page has started to use the image, it is not deleted, and the drawer shows the page. If someone has deleted the image while it was open, the drawer says so, and you can still copy your texts. When two people change the same text, the last one wins.
 
 ## Read content in a storefront
 
@@ -160,6 +189,7 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
     "fields": {
       "seo_title": "",
       "seo_description": "",
+      "seo_image": null,
       "hide_from_search": false
     },
     "blocks": [
@@ -169,6 +199,12 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
         "fields": {
           "heading": "Hallo",
           "text": "",
+          "image": {
+            "url": "https://files.example.com/….jpg",
+            "alt": "Leinen",
+            "width": 1600,
+            "height": 900
+          },
           "button_label": "Kontakt",
           "button_link": { "url": "/kontakt" }
         }
@@ -201,9 +237,9 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
 - **A link** is `{ "url": "…" }`, or `null` when there is none. The address starts with `https://`, `http://`, a single `/`, `mailto:` or `tel:`.
 - **Rich text** is a [Tiptap](https://tiptap.dev) JSON document, or `null` when it is empty. It has only paragraphs, headings of level 2 and 3, bulleted and numbered lists, line breaks, bold, italic and links.
 - **An empty text** is `""`.
-- **Images** are left out until the media library is there.
+- **An image** is `{ "url": "…", "alt": "…", "width": 1600, "height": 900 }`, or `null` when there is none, also when it was deleted. A language can have another image than the original. `alt` is in the language of the answer, or else in the original, and can be `""`. `width` and `height` are in pixels, and both `null` for an SVG that does not state them. A page's `seo_image` is for a link to the page that someone shares.
 - **A block that is limited to other languages** is left out.
-- **New keys can appear** in an entry, a block or a link. Ignore those you do not know, and skip a block whose `type` you have no component for.
+- **New keys can appear** in an entry, a block, a link or an image. Ignore those you do not know, and skip a block whose `type` you have no component for.
 
 A type that does not exist, an address that does not exist in the language, a page that is not published, one that is off in the language and one that is in none of the request's channels all give the same answer, `404`:
 
@@ -243,9 +279,9 @@ It opens the draft of this one entry, as it was last saved, for 15 minutes. With
 
 What differs from a published entry:
 
-- **What a publish would refuse is there,** or is empty: `title`, `slug` and any required field can be `""`, and a link or rich text `null`. A value that is broken is in its empty form.
+- **What a publish would refuse is there,** or is empty: `title`, `slug` and any required field can be `""`, and a link, rich text or an image `null`. A value that is broken is in its empty form.
 - **`published_at`** is when the page that is live was published, or `null` when none is. For an earlier version, it is when that one was published.
-- **Texts** are those of the draft, and what is not translated is in the original, and so is a field that is switched off in Medusa's translation settings. A language that is switched off for the page is shown, so that its editor can see it. As on the live page, it is not in `alternates`.
+- **Texts** are those of the draft, and what is not translated is in the original, and so is a field that is switched off in Medusa's translation settings. A language that is switched off for the page is shown, so that its editor can see it. As on the live page, it is not in `alternates`. The alt text of an image is the one that is live, because an image has no draft.
 - **The sales channels** are those of the draft too: a page that is in none of the request's channels gives the usual `404`, and so does one that was deleted.
 - **A token that is missing, changed, expired or for another entry** gives a `401` with `code: "invalid_preview_token"`. Get a new one and try again.
 - **Nothing may be kept:** every answer of this route has `Cache-Control: no-store`, also an error. An error that Medusa gives before the route, such as the `400` for a missing publishable key, does not.
@@ -274,6 +310,11 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `POST /admin/content/placements` | Sets or replaces a homepage, at once |
 | `DELETE /admin/content/placements/:id` | Removes a channel's own homepage, so that the default takes over |
 | `GET /admin/content/definitions` | [Describes the content types and blocks](#content-types-and-blocks), with their fields |
+| `GET /admin/content/images` | [Lists the images](#images) of the media library, with filters, sorting, `offset` and `limit` |
+| `POST /admin/content/images` | Uploads one image |
+| `GET /admin/content/images/:id` | Returns an image with its translations and where it is used |
+| `POST /admin/content/images/:id` | Changes its name, its alt text or its translations, at once |
+| `DELETE /admin/content/images/:id` | Deletes an image and its file for good, unless it is in use |
 
 A save sends everything, and what is left out becomes empty. Send a block's `id` back to keep the block, and leave the `id` out to add one. Rich text is sent as a JSON text:
 
@@ -301,7 +342,7 @@ A save sends everything, and what is left out becomes empty. Send a block's `id`
 Saving, publishing and restoring need the draft's current `revision`, which is in `entry.draft` of every answer with an entry. Some answers have details of their own:
 
 - **`409`, `code: "revision_conflict"`:** someone saved the draft in the meantime. `revision`, `saved_at` and `saved_by` say which revision is current, and who saved it and when. Nothing was changed.
-- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. `slug_in_use` also has `used_by`, with the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage.
+- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. `slug_in_use` also has `used_by`, with the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage. `unknown_image` is at a field with [an image that does not exist](#images).
 - **`400`, `code: "entry_in_use"`:** the page is a homepage, so it cannot be unpublished or deleted. `placements` says where.
 
 ### List entries
@@ -431,6 +472,49 @@ Post this to `/admin/content/placements`. `sales_channel_id` is the channel, or 
 - **Each entry** in the admin API has `placements`, a list of `{ id, role, sales_channel_id }` that is empty for a page that is no homepage.
 - **A sales channel that is deleted in Medusa** loses its homepage. Its pages stay.
 
+### Images
+
+The media library has the images that content can use. The files are in Medusa's own file storage, and [a live store needs another one than the default](#file-storage).
+
+To upload an image, send it as `file` in a multipart body, one in each request. The answer is `{ image }`:
+
+```json
+{
+  "image": {
+    "id": "sfimage_01…",
+    "url": "https://files.example.com/….jpg",
+    "name": "linen.jpg",
+    "type": "image/jpeg",
+    "size": 240133,
+    "width": 1600,
+    "height": 900,
+    "alt": "",
+    "translations": { "de-DE": "" },
+    "usage_count": 0,
+    "used_in": [],
+    "earlier_versions": [],
+    "created_at": "2026-12-25T10:00:00.000Z",
+    "created_by": { "id": "user_01…", "name": "Anna Berg" }
+  }
+}
+```
+
+- **JPG, PNG, WebP, GIF and SVG** are accepted, up to 20 MB. The server finds out what a file is from its content, whatever its name says, and stores it as it was sent, under a name of its own.
+- **`width` and `height`** are in pixels, as a browser shows the image. Both are `null` for an SVG that does not state them.
+- **A file that is refused** gets a `400` with a `code`: `unsupported_image` for one that is not a whole image of these formats, `unsafe_svg` for an SVG with anything that is not known to be safe, such as a script, or `image_too_large`. Nothing of it is kept.
+- **An image has no draft.** To change it, send any of `name`, `alt` and `translations`, as `{ "alt": "Linen", "translations": { "de-DE": "Leinen" } }`. What you leave out stays, and an empty text removes the translation. When two people change one text, the last one wins. Visitors get a new alt text at once, and [an event](#when-an-image-changes) names the live pages that use the image, as `used_in` counts them.
+- **`translations`** has the alt text in each language of the store. It is also in Medusa, under Settings → Translations. A language that the store does not have is refused with the code `unknown_locale`, and your `defaultLocale` with `original_locale`, because its text is `alt`.
+- **To use an image,** save its `id` in an image field of a draft, such as `seo_image`, or in a translation of one.
+- **`used_in`** lists the entries that use it, as `{ id, type, title }` with the title of the draft: those whose draft names it, and those that are live with it. `usage_count` is their number. An image that was put into a live page through Medusa's own translations is not counted.
+- **`earlier_versions`** lists the entries of which only earlier versions name it, with their number as `count`. Restoring such a version after the image was deleted leaves a gap, which you have to fill before you publish.
+- **An image in use cannot be deleted.** The answer is a `400` with `code: "image_in_use"`, a `message` and `used_in`.
+- **An image that does not exist** can stay in a draft, for example after you restored a version. A save warns with the code `unknown_image` at the field, and a publish is refused with it, until you choose another image. In a language that the store does not have, and in your `defaultLocale`, it is only a warning.
+- **Deleting** also removes the translations. When the file storage fails, the image is gone all the same, and the server's log names the file that is left over.
+
+In a store with Medusa's roles and permissions, a role needs Medusa's permissions on files for this: `file:read`, `file:create` to upload, `file:update` to change an image and `file:delete`.
+
+`GET /admin/content/images` returns `{ images, count, offset, limit }`, without `translations`, `used_in` and `earlier_versions`. Its parameters have the form of [those for entries](#list-entries): `q` for a text in the name, `type` with one or several, such as `image/png`, `is_used` with `true` or `false`, `created_at`, and `order` with `name` or `created_at`. The last uploaded comes first when you leave `order` out.
+
 ### Content types and blocks
 
 `GET /admin/content/definitions` returns `{ content_types, block_types }`, which is all that a form for an entry or a block needs. This is the Hero, with two of its five fields:
@@ -474,6 +558,7 @@ Post this to `/admin/content/placements`. `sales_channel_id` is the channel, or 
 | `storefront_studio.entry.unpublished` | A live entry was taken offline |
 | `storefront_studio.entry.deleted` | An entry was deleted |
 | `storefront_studio.placement.changed` | A homepage was set, replaced or removed |
+| `storefront_studio.image.updated` | An alt text of an image was changed, in any language |
 
 The events of an entry have `{ id, type, slug, locales }`. A publish that changed the address adds `previous_slug`, so that a storefront can refresh both. The `slug` of a deleted entry is `null` when it was not live.
 
@@ -519,6 +604,28 @@ export const config: SubscriberConfig = {
 
 After a publish, fetch `/` again too when the page is a homepage.
 
+### When an image changes
+
+An alt text is live as soon as it is saved, on every page that uses the image. `storefront_studio.image.updated`, which is `ImageEvents.UPDATED`, says where:
+
+```json
+{
+  "id": "sfimage_01…",
+  "entries": [
+    {
+      "id": "sfentry_01…",
+      "type": "page",
+      "slug": "about-us",
+      "locales": [{ "locale": "de-DE", "slug": "ueber-uns" }]
+    }
+  ]
+}
+```
+
+`entries` are the live entries that use the image, with the same keys as an entry's own event, so refresh their addresses in the same way, and `/` when one of them is a homepage. It is empty when no live page uses the image. A page that got the image through Medusa's own translations is left out, as it is in `used_in`.
+
+An upload, a new name and a delete send no event. They change nothing that visitors see, except that a deleted image goes from a page that got it through Medusa's own translations. A text that someone changes in Medusa under Settings → Translations sends none either.
+
 ## Check a page before it is published
 
 The publish workflow has a hook, `validate`. It gets the entry's `id` and `type` and the `content` that is about to go live: `title`, `slug`, `sales_channel_ids`, `fields`, `translations` and `blocks`, as a save sends them. Throw a `MedusaError` to stop the publish; nothing is changed then. Medusa allows one handler for each hook.
@@ -538,4 +645,4 @@ storefrontStudioPublishEntryWorkflow.hooks.validate(async ({ type, content }) =>
 })
 ```
 
-The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow` and `storefrontStudioRemoveChannelPlacementsWorkflow`. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
+The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow` and `storefrontStudioDeleteImageWorkflow`. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.

@@ -1,5 +1,6 @@
-import { clx, Select, Text } from "@medusajs/ui"
-import type { ReactNode } from "react"
+import { CheckMini, TrianglesMini } from "@medusajs/icons"
+import { clx, Drawer, Select, Text } from "@medusajs/ui"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { NavLink, useLocation, useNavigate } from "react-router-dom"
 import { sectionGroups } from "../lib/sections"
@@ -14,6 +15,7 @@ export const StorefrontLayout = ({ children }: { children: ReactNode }) => (
     <div className="sfs-layout">
       <SectionMenu />
       <SectionSelector />
+      <SectionSheet />
       <div className="sfs-content">{children}</div>
     </div>
   </div>
@@ -29,7 +31,7 @@ const SectionMenu = () => {
             size="xsmall"
             weight="plus"
             leading="compact"
-            className="text-ui-fg-muted px-2 py-1.5"
+            className="text-ui-fg-muted px-2 py-1"
           >
             {t(group.label)}
           </Text>
@@ -56,14 +58,18 @@ const SectionMenu = () => {
   )
 }
 
-/** The menu where there is no room for one, such as on a phone. */
+const useCurrentSection = () => {
+  const { pathname } = useLocation()
+  return sectionGroups
+    .flatMap(({ sections }) => sections)
+    .find(({ path }) => pathname === path || pathname.startsWith(`${path}/`))
+}
+
+/** The menu where there is no room for one, such as on a small laptop. */
 const SectionSelector = () => {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { pathname } = useLocation()
-  const current = sectionGroups
-    .flatMap(({ sections }) => sections)
-    .find(({ path }) => pathname === path || pathname.startsWith(`${path}/`))
+  const current = useCurrentSection()
 
   return (
     <div className="sfs-selector">
@@ -85,5 +91,106 @@ const SectionSelector = () => {
         </Select.Content>
       </Select>
     </div>
+  )
+}
+
+/** Of the three menus, the stylesheet shows the one that there is room for. */
+const isShown = (element: HTMLElement) => element.offsetWidth > 0
+
+/** The menu on a phone: a button, and a sheet from below, which a finger reaches. */
+const SectionSheet = () => {
+  const { t } = useTranslation()
+  const [isOpen, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const sheet = useRef<HTMLDivElement>(null)
+  const current = useCurrentSection()
+  const name = current ? t(current.label) : ""
+
+  // It does not outlast what it was opened on: when someone goes back, or when
+  // there is room for another menu, such as on a phone that is turned.
+  useEffect(() => {
+    if (!isOpen || !button.current) {
+      return
+    }
+    const close = () => setOpen(false)
+    const sizes = new ResizeObserver(
+      () => button.current && !isShown(button.current) && close()
+    )
+    sizes.observe(button.current)
+    window.addEventListener("popstate", close)
+    return () => {
+      sizes.disconnect()
+      window.removeEventListener("popstate", close)
+    }
+  }, [isOpen])
+
+  return (
+    <Drawer open={isOpen} onOpenChange={setOpen}>
+      <Drawer.Trigger
+        ref={button}
+        type="button"
+        aria-label={t("storefrontStudio.menu.chosen", { name })}
+        className="sfs-section-button rounded-lg bg-ui-button-neutral text-ui-fg-base shadow-buttons-neutral outline-hidden focus-visible:shadow-buttons-neutral-focus"
+      >
+        {name}
+        <TrianglesMini aria-hidden className="text-ui-fg-muted" />
+      </Drawer.Trigger>
+      <Drawer.Content
+        ref={sheet}
+        className="sfs-sheet"
+        aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          const link =
+            sheet.current?.querySelector<HTMLElement>("[aria-current]") ??
+            sheet.current?.querySelector("a")
+          link?.focus()
+        }}
+        onCloseAutoFocus={(event) => {
+          if (!button.current || isShown(button.current)) {
+            return
+          }
+          // The button is gone, so the focus goes to the menu in its place.
+          event.preventDefault()
+          const others = button.current.parentElement?.querySelectorAll<HTMLElement>(
+            ".sfs-selector button, .sfs-menu [aria-current]"
+          )
+          Array.from(others ?? [])
+            .find(isShown)
+            ?.focus()
+        }}
+      >
+        <Drawer.Title className="sr-only">
+          {t("storefrontStudio.menu.sections")}
+        </Drawer.Title>
+        {sectionGroups.map((group) => (
+          <div key={group.label}>
+            <Text
+              size="xsmall"
+              weight="plus"
+              leading="compact"
+              className="sfs-sheet-label text-ui-fg-muted"
+            >
+              {t(group.label)}
+            </Text>
+            {group.sections.map(({ label, path }) => (
+              <NavLink
+                key={path}
+                to={path}
+                className="text-ui-fg-base outline-hidden"
+                onClick={() => setOpen(false)}
+              >
+                {({ isActive }) => (
+                  <>
+                    {t(label)}
+                    {isActive && <CheckMini aria-hidden />}
+                  </>
+                )}
+              </NavLink>
+            ))}
+          </div>
+        ))}
+      </Drawer.Content>
+    </Drawer>
   )
 }

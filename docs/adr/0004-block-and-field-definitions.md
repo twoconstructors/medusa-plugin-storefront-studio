@@ -28,9 +28,9 @@ A block or a content type is a Medusa model plus a description of its form. The 
 
 **Rich text is Tiptap's JSON document,** in a text column. The server accepts only the parts it knows: paragraphs, headings of level 2 and 3, bulleted and numbered lists, line breaks, bold, italic and links. Attributes it does not know are removed, unknown nodes and marks are refused, and link addresses follow the rule above. A document without visible text counts as empty. The server checks the JSON itself, without Tiptap. The Store API returns the JSON document as an object, or `null` when it is empty. Amended 2026-12-22 (D1.1).
 
-**A live value that does not pass its field's check** is returned by the Store API in its empty form: `null` for a link or rich text, `""` for a text. This can happen because Medusa's translation screen writes to live content without the plugin's checks. From D3, a translation that does not pass gives the original text instead, and the empty form only when the original does not pass either. Amended 2026-12-22 (D1.1).
+**A live value that does not pass its field's check** is returned by the Store API in its empty form: `null` for a link or rich text, `""` for a text. This can happen because Medusa's translation screen writes to live content without the plugin's checks. From D3, a translation that does not pass gives the original text instead, and the empty form only when the original does not pass either. Amended 2026-12-22 (D1.1). The id of an image that does not exist is such a value too, with `null` as its empty form. Amended 2026-12-25 (D8.4).
 
-**Images are stored as the id of an image** in the media library, which comes with D8. Until then the field is accepted as an optional text, and the Store API leaves it out, so a storefront never sees a bare id.
+**Images are stored as the id of an image** in the media library ([0011](0011-media-library.md)). The field is optional. A save accepts any text as the id and warns when no such image exists, and a publish refuses it, with the exceptions in 0011. Amended 2026-12-25 (D8.3). The Store API returns the image itself, `{ url, alt, width, height }`, or `null`, so a storefront never sees a bare id. Amended 2026-12-25 (D8.4).
 
 **Zod** comes from `@medusajs/framework/zod`.
 
@@ -56,5 +56,5 @@ A block or a content type is a Medusa model plus a description of its form. The 
 - **Links.** Store a link as text: `http(s)://`, a path with one leading `/`, `mailto:` or `tel:`; refuse the rest, also in rich text. Return it as `{ url }` or `null`.
 - **Rich text.** Store Tiptap JSON as text and accept only the allowed nodes, marks and attributes, checked on the server. Return it as a JSON document, or `null` when empty. Never store or return HTML.
 - **Broken live values.** Check a live value again before the Store API returns it, and return one that does not pass in its empty form; from D3, a broken translation gives the original.
-- **Images.** Store the image's id, and never return a bare id from the Store API.
+- **Images.** Store the image's id, and never return a bare id from the Store API: return `{ url, alt, width, height }` or `null`. (with: 0011)
 - **Zod.** Import it from `@medusajs/framework/zod`.

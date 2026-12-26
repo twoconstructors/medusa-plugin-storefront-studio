@@ -5,6 +5,10 @@ import {
   linkSalesChannelsToApiKeyWorkflow,
 } from "@medusajs/medusa/core-flows"
 import {
+  STOREFRONT_STUDIO_MODULE,
+  type StorefrontStudioService,
+} from "medusa-plugin-storefront-studio/modules/storefront-studio"
+import {
   storefrontStudioCreateEntryWorkflow,
   storefrontStudioPublishEntryWorkflow,
   storefrontStudioSaveDraftWorkflow,
@@ -52,6 +56,28 @@ medusaIntegrationTestRunner({
     /** A page that is live. */
     const createLive = async (title: string, slug: string, content = {}) =>
       await publish((await createDraft({ title, slug, ...content })).id)
+
+    const addImage = async (id: string) =>
+      await getContainer()
+        .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
+        .addImage({
+          id,
+          file_id: `${id}.png`,
+          url: `https://files.example.com/${id}.png`,
+          name: `${id}.png`,
+          type: "image/png",
+          size: 70,
+          width: 1,
+          height: 1,
+          created_by: null,
+        })
+    /** The same image in an answer. */
+    const imageOf = (id: string) => ({
+      url: `https://files.example.com/${id}.png`,
+      alt: "",
+      width: 1,
+      height: 1,
+    })
 
     const hero = (heading: string, fields: object = {}) => ({
       type: "hero",
@@ -126,6 +152,8 @@ medusaIntegrationTestRunner({
     describe("one entry", () => {
       it("has its fields and its blocks in order", async () => {
         const document = paragraph("Read this", "https://example.com/a")
+        await addImage("image_1")
+        await addImage("image_2")
         const entry = await createLive("About us", "about-us", {
           fields: {
             seo_title: "About",
@@ -148,7 +176,6 @@ medusaIntegrationTestRunner({
         const { status, data } = await get("/page/about-us")
 
         expect(status).toBe(200)
-        // The images are left out: their ids say nothing to a storefront.
         expect(data).toEqual({
           entry: {
             id: entry.id,
@@ -162,6 +189,7 @@ medusaIntegrationTestRunner({
             fields: {
               seo_title: "About",
               seo_description: "",
+              seo_image: imageOf("image_1"),
               hide_from_search: true,
             },
             blocks: [
@@ -171,6 +199,7 @@ medusaIntegrationTestRunner({
                 fields: {
                   heading: "Hello",
                   text: "Welcome",
+                  image: imageOf("image_2"),
                   button_label: "Contact",
                   button_link: { url: "/contact" },
                 },
@@ -182,6 +211,7 @@ medusaIntegrationTestRunner({
                 fields: {
                   heading: "Bye",
                   text: "",
+                  image: null,
                   button_label: "",
                   button_link: null,
                 },
@@ -336,6 +366,7 @@ medusaIntegrationTestRunner({
 
     describe("the list", () => {
       it("has the live entries without blocks, the last published first", async () => {
+        await addImage("image_1")
         const first = await createLive("First", "first", {
           fields: { seo_title: "One", seo_image: "image_1" },
           blocks: [hero("A")],
@@ -362,6 +393,7 @@ medusaIntegrationTestRunner({
               fields: {
                 seo_title: "",
                 seo_description: "",
+                seo_image: null,
                 hide_from_search: true,
               },
             },
@@ -377,6 +409,7 @@ medusaIntegrationTestRunner({
               fields: {
                 seo_title: "One",
                 seo_description: "",
+                seo_image: imageOf("image_1"),
                 hide_from_search: false,
               },
             },

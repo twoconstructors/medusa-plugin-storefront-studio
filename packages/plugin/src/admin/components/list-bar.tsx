@@ -103,7 +103,7 @@ const Sort = ({
           <DescendingSorting />
         </IconButton>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="end">
+      <DropdownMenu.Content className="sfs-dropdown" align="end">
         <DropdownMenu.RadioGroup
           value={key}
           onValueChange={(next) =>

@@ -2,9 +2,11 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { isRecord } from "../../definitions/is-record"
 import {
   ENTRY_IN_USE,
+  IMAGE_IN_USE,
   INVALID_CONTENT,
   REVISION_CONFLICT,
   type EntryInUseError,
+  type ImageInUseError,
   type InvalidContentError,
   type RevisionConflictError,
 } from "../../modules/storefront-studio/errors"
@@ -35,6 +37,9 @@ export async function sendOwnErrors(
     } else if (isEntryInUse(error)) {
       const { type, code, message, placements } = error
       res.status(400).json({ type, code, message, placements })
+    } else if (isImageInUse(error)) {
+      const { type, code, message, used_in } = error
+      res.status(400).json({ type, code, message, used_in })
     } else {
       throw error
     }
@@ -43,6 +48,9 @@ export async function sendOwnErrors(
 
 const isEntryInUse = (error: unknown): error is EntryInUseError =>
   isRecord(error) && error.code === ENTRY_IN_USE
+
+const isImageInUse = (error: unknown): error is ImageInUseError =>
+  isRecord(error) && error.code === IMAGE_IN_USE
 
 const isInvalidContent = (error: unknown): error is InvalidContentError =>
   isRecord(error) && error.code === INVALID_CONTENT

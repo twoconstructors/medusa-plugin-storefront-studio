@@ -28,21 +28,15 @@ export type Place = {
   locale?: string
 }
 
-/**
- * From top to bottom, as in the form of a page that was never published. That has
- * no images, so they are there only when they are asked for.
- */
+/** From top to bottom, as in the form of a page that was never published. */
 export function placesOf(
   { blocks }: Pick<EditedContent, "blocks">,
   definition: DefinitionDescription,
-  blockTypes: DefinitionDescription[],
-  { withImages = false }: { withImages?: boolean } = {}
+  blockTypes: DefinitionDescription[]
 ): Place[] {
   const fieldsOf = (definition: DefinitionDescription | undefined) =>
     definition
-      ? definition.fields
-          .filter(({ kind }) => withImages || kind !== "image")
-          .map((field) => ({ field, definition }))
+      ? definition.fields.map((field) => ({ field, definition }))
       : []
   return [
     { path: "title" },
@@ -101,8 +95,11 @@ export function nextMissing(
   const start = places.findIndex(({ path }) => path === after) + 1
   return [...places.slice(start), ...places.slice(0, start)].find(
     ({ path, field, block }) =>
-      // A language can have its own links and address too, but they do not count.
-      (field ? field.kind !== "link" : originalPath(path) === "title") &&
+      // A language can have its own links, images and address too, but they do
+      // not count.
+      (field
+        ? field.kind !== "link" && field.kind !== "image"
+        : originalPath(path) === "title") &&
       (!block || isShownIn(block, locale)) &&
       textState(
         partOf(content, originalPath(path)) as FieldValue,

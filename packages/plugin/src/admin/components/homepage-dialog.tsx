@@ -3,8 +3,6 @@ import {
   Checkbox,
   Drawer,
   Heading,
-  Hint,
-  InlineTip,
   Label,
   RadioGroup,
   Skeleton,
@@ -139,12 +137,13 @@ export const HomepageDialog = ({
   return (
     <Drawer open onOpenChange={() => !save.isPending && onClose()}>
       <Drawer.Content
+        className="sfs-side-drawer"
         aria-describedby={undefined}
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <Drawer.Header>
           <Drawer.Title asChild>
-            <Heading>
+            <Heading level="h2">
               {t("storefrontStudio.pages.homepage.title", { title })}
             </Heading>
           </Drawer.Title>
@@ -156,13 +155,17 @@ export const HomepageDialog = ({
             submit()
           }}
         >
-          <Drawer.Body className="flex flex-col gap-y-4 overflow-y-auto">
-            <InlineTip
-              variant="warning"
-              label={t("storefrontStudio.pages.homepage.atOnce")}
-            >
-              {t("storefrontStudio.pages.homepage.noPublish")}
-            </InlineTip>
+          <Drawer.Body className="sfs-drawer-body">
+            {/* Medusa's `InlineTip` ends its label with a colon. */}
+            <div className="sfs-tip bg-ui-bg-subtle txt-compact-small text-ui-fg-subtle rounded-lg border">
+              <span aria-hidden className="sfs-edits-bar" />
+              <p className="sfs-notice-text">
+                <strong className="font-medium text-ui-fg-base">
+                  {t("storefrontStudio.pages.homepage.atOnce")}
+                </strong>{" "}
+                {t("storefrontStudio.pages.homepage.noPublish")}
+              </p>
+            </div>
             {save.data && save.data.failed.length > 0 && (
               <Failure>
                 {save.data.changed.length > 0 && (
@@ -275,6 +278,7 @@ const PlaceChoice = ({
 }) => {
   const { t } = useTranslation()
   const nameOf = useHomepageName()
+  const join = useJoin()
 
   const usedBy = isDefault
     ? t("storefrontStudio.pages.homepage.isDefault")
@@ -294,23 +298,23 @@ const PlaceChoice = ({
       disabled={isDisabled}
     >
       <RadioGroup.ChoiceBox
+        className="sfs-choice"
         value={"default" satisfies Place}
         disabled={isDisabled || !canBeDefault}
         label={t("storefrontStudio.pages.homepage.default")}
-        description={
-          canBeDefault
-            ? usedBy
-            : `${usedBy} ${t("storefrontStudio.pages.homepage.needsAll")}`
-        }
+        description={join([
+          usedBy,
+          !canBeDefault && t("storefrontStudio.pages.homepage.needsAll"),
+        ])}
       />
       <RadioGroup.ChoiceBox
+        className="sfs-choice"
         value={"channels" satisfies Place}
         label={t("storefrontStudio.pages.homepage.onlySome")}
-        description={
-          isDefault
-            ? `${channelsText} ${t("storefrontStudio.pages.homepage.staysDefault")}`
-            : channelsText
-        }
+        description={join([
+          channelsText,
+          isDefault && t("storefrontStudio.pages.homepage.staysDefault"),
+        ])}
       />
     </RadioGroup>
   )
@@ -341,6 +345,7 @@ const ChannelList = ({
 }) => {
   const { t } = useTranslation()
   const nameOf = useHomepageName()
+  const join = useJoin()
   const id = useId()
 
   /** What the channel shows now, and what the change means where it is not plain. */
@@ -380,7 +385,7 @@ const ChannelList = ({
           : t("storefrontStudio.pages.homepage.showsNone")
       )
     }
-    return texts.join(" ")
+    return join(texts)
   }
 
   return (
@@ -388,13 +393,13 @@ const ChannelList = ({
       <Text id={id} size="small" leading="compact" weight="plus">
         {t("storefrontStudio.pages.homepage.channels")}
       </Text>
-      <div className="flex flex-col rounded-lg bg-ui-bg-component shadow-elevation-card-rest">
+      <div className="flex flex-col rounded-lg bg-ui-bg-base shadow-elevation-card-rest">
         {options.map((option, index) => {
           const optionId = `${id}-${option.id}`
           return (
             <div
               key={option.id}
-              className={`flex items-start gap-x-3 px-4 py-3${index > 0 ? " border-t" : ""}`}
+              className={`sfs-homepage-channel${index > 0 ? " border-t" : ""}`}
             >
               <Checkbox
                 id={optionId}
@@ -411,7 +416,12 @@ const ChannelList = ({
                 <Label htmlFor={optionId} size="small" weight="plus">
                   {option.name}
                 </Label>
-                <Hint id={`${optionId}-text`}>{describe(option)}</Hint>
+                <span
+                  id={`${optionId}-text`}
+                  className="sfs-hint text-ui-fg-muted"
+                >
+                  {describe(option)}
+                </span>
               </div>
             </div>
           )
@@ -419,6 +429,19 @@ const ChannelList = ({
       </div>
     </div>
   )
+}
+
+/** One text as it is, and several as sentences. Without a full stop, as drawn. */
+const useJoin = () => {
+  const { t } = useTranslation()
+  return (texts: (string | false)[]): string => {
+    const said = texts.filter((text) => text !== false)
+    return said.length === 1
+      ? said[0]
+      : said
+          .map((text) => t("storefrontStudio.pages.homepage.sentence", { text }))
+          .join(" ")
+  }
 }
 
 /** A homepage by its title, also when visitors cannot see it. */

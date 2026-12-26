@@ -6,8 +6,15 @@ export {
   type DefinitionDescription,
   type FieldDescription,
 } from "./describe"
-export type { FieldKind, FieldValue, StoreFieldValue } from "./fields"
+export type {
+  FieldKind,
+  FieldValue,
+  StoreFieldValue,
+  StoreImage,
+  StoreImages,
+} from "./fields"
 export { plainText } from "./fields"
+export { imageReferences, type ImageReference } from "./images"
 export { isLocaleCode, ORIGINAL } from "./locales"
 export { blockTypes, contentTypes } from "./registry"
 export { withoutReplaces } from "./replaces"

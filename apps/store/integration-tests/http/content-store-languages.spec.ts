@@ -180,6 +180,7 @@ medusaIntegrationTestRunner({
           fields: {
             seo_title: "Über",
             seo_description: "Who we are",
+            seo_image: null,
             hide_from_search: false,
           },
           blocks: [
@@ -189,6 +190,7 @@ medusaIntegrationTestRunner({
               fields: {
                 heading: "Hallo",
                 text: "Welcome",
+                image: null,
                 button_label: "Kontakt",
                 button_link: { url: "/kontakt" },
               },

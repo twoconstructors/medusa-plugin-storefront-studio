@@ -26,8 +26,8 @@ export const inSentence = (label: string) =>
 /**
  * What to tell about a value that the server refused, or that it warned of. A
  * field that is empty is named, and so is the page that has an address already.
- * The sales channels have texts of their own, because they are chosen and not
- * typed. `errors` are those that the text is wanted of.
+ * The sales channels and images have texts of their own, because they are chosen
+ * and not typed. `errors` are those that the text is wanted of.
  */
 export const useContentErrorText = (errors: (ContentError | undefined)[]) => {
   const { t, i18n } = useTranslation()
@@ -55,6 +55,10 @@ export const useContentErrorText = (errors: (ContentError | undefined)[]) => {
     const channelsKey = `storefrontStudio.errors.channels.${code}`
     if (path === "sales_channel_ids" && i18n.exists(channelsKey)) {
       return t(channelsKey)
+    }
+    const imageKey = `storefrontStudio.errors.images.${code}`
+    if (place.kind === "image" && i18n.exists(imageKey)) {
+      return t(imageKey)
     }
     if (code === "required" && place.label) {
       return addText(place)

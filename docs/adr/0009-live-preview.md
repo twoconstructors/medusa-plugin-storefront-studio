@@ -26,6 +26,7 @@ storefronts: [
 
 - `slug` can be `""` and `published_at` can be `null`, and a value that a publish would refuse is allowed or in its empty form. `published_at` is when the live version was published, and for a token that names a version, when that one was. A block of a type that is gone is left out. Amended 2026-12-25 (D6.1).
 - Translations come from the version, field by field, with the original for what is missing and for a field that is switched off in Medusa's settings, as on the live page ([0007](0007-languages-and-translations.md)). A language that is switched off for the entry is shown, because its editor needs to see it, but is not in `alternates`, as on the live page. Amended 2026-12-25 (D6.1).
+- The version says only which images it shows: the images and their alt texts, also in a language, are the live ones from the library and from Medusa, because an image has no draft ([0011](0011-media-library.md)). Amended 2026-12-25 (D8.4).
 - The channels are the version's own, so a draft can leave the key's channels while the live page is still in them. Amended 2026-12-25 (D6.1).
 - A missing, malformed or expired token, and one for another entry, give one answer: `401` with the code `invalid_preview_token`. An entry that is gone or in none of the request's channels gives the usual `404`.
 - Every answer of the route, also an error, has `Cache-Control: no-store`. An error that Medusa gives before the plugin's middleware, such as the `400` for a missing publishable key, does not. Amended 2026-12-25 (D6.1).
@@ -37,7 +38,7 @@ storefronts: [
 | From | `type` | Means |
 | --- | --- | --- |
 | page | `ready` | It listens |
-| editor | `refresh` | The draft was saved: fetch it again |
+| editor | `refresh` | The draft was saved, or the alt text of an image: fetch it again (amended 2026-12-25 (D8.7)) |
 | editor | `token`, with `token` | Use this one from now on |
 
 Each side names the other's exact origin when it sends, and checks origin and window when it receives. The page then fetches again without a reload and keeps its scroll position. The editor renews the token before it expires, and goes on trying after a failure. A link in the framed page does not lead away from it. The frame has a `sandbox` that keeps it from replacing the admin. It also keeps the page from sending forms and opening windows, because either would lead away. This holds only for a storefront with another origin than the admin's: the page runs its scripts and keeps its own origin, so on the admin's origin it could reach the admin and remove the `sandbox`. Such a storefront has to be as trusted as the admin. Amended 2026-12-25 (D6.3).

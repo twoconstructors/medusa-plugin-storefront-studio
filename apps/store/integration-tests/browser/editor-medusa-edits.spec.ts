@@ -532,7 +532,7 @@ test("a text in a language that the store has removed can be settled", async ({
   expect(translations.title).toBe("Par mums")
 })
 
-test("a text that has no field yet, such as an image, can be settled", async ({
+test("the next change is found in every tab, and an image that is gone is not taken", async ({
   page,
   createLive,
   editInMedusa,
@@ -550,9 +550,11 @@ test("a text that has no field yet, such as an image, can be settled", async ({
   await take(page, "Title").click()
   await expect(field(page, "Title")).toHaveValue("Alles über uns")
   await nextChange(page).click()
+  await expect(versions(page, "Image")).toContainText("Live nowMissing image")
+  await expect(button(page, "Use the live image: Image")).toBeDisabled()
   await keep(page, "Image").click()
   await expect(versions(page, "Image")).toHaveCount(0)
-  await expect(button(page, "Publish")).toBeFocused()
+  await expect(button(page, "Add image: Image")).toBeFocused()
   await publish(page)
   await expectLive(page, "About us")
 })

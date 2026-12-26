@@ -1,5 +1,4 @@
-import { NoResults } from "@medusajs/dashboard/components"
-import { DocumentText, ExclamationCircle } from "@medusajs/icons"
+import { DocumentText } from "@medusajs/icons"
 import {
   Button,
   clx,
@@ -9,14 +8,7 @@ import {
   Table,
   Text,
 } from "@medusajs/ui"
-import type { UseQueryResult } from "@tanstack/react-query"
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react"
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import {
@@ -29,9 +21,7 @@ import { useSalesChannels, type SalesChannel } from "../lib/sales-channels"
 import { NEW_PAGE, PAGES_PATH } from "../lib/sections"
 import { translationStates } from "../lib/translation-status"
 import { useEditedAt } from "../lib/use-edited-at"
-import { useErrorText } from "../lib/use-error-text"
 import {
-  PAGE_SIZE,
   useListQuery,
   type ListFilter,
   type ListQuery,
@@ -41,6 +31,13 @@ import { useStorefronts } from "../lib/use-storefronts"
 import { HomepageDialog } from "./homepage-dialog"
 import { HomepageMark } from "./homepage-mark"
 import { ListBar } from "./list-bar"
+import {
+  ListFailure,
+  ListPagination,
+  NoMatches,
+  useLastPage,
+  type Failable,
+} from "./list-parts"
 import { actionsButtonId, PageActions, type PageDialog } from "./page-actions"
 import { DeleteDialog, UnpublishDialog } from "./page-dialogs"
 import { CREATE_BUTTON_ID } from "./page-editor"
@@ -54,9 +51,6 @@ const dialogs = {
 }
 
 type OpenDialog = (entry: ListedEntry, dialog: PageDialog) => void
-
-/** In pixels, for what is said when the list cannot be loaded. */
-const EMPTY_HEIGHT = 240
 
 export const PageList = () => {
   const { t } = useTranslation()
@@ -86,7 +80,7 @@ export const PageList = () => {
 
   return (
     <Container className="p-0">
-      <div className="flex items-center justify-between px-6 py-4">
+      <div className="sfs-list-header">
         <div ref={heading} tabIndex={-1} className="outline-hidden">
           <Heading>{t("storefrontStudio.pages.title")}</Heading>
         </div>
@@ -225,11 +219,8 @@ const usePageFilters = (
   return filters
 }
 
-/** What can be loaded again when it failed. */
-type Failable = Pick<UseQueryResult, "error" | "isFetching" | "refetch">
-
 const Pages = ({
-  list: { pageIndex, goToPage, isNarrowed, waitsFor },
+  list,
   entries,
   channels,
   languages,
@@ -241,19 +232,9 @@ const Pages = ({
   languages: ReturnType<typeof useLanguages>
   onOpen: OpenDialog
 }) => {
-  const { t } = useTranslation()
-  const errorText = useErrorText()
+  const { isNarrowed, waitsFor } = list
   const { data, isFetching, isPlaceholderData } = entries
-
-  // Such as in an old link.
-  const lastPage = data ? Math.max(Math.ceil(data.count / PAGE_SIZE) - 1, 0) : 0
-  const isPastEnd =
-    data !== undefined && !isPlaceholderData && pageIndex > lastPage
-  useEffect(() => {
-    if (isPastEnd) {
-      goToPage(lastPage, { replace: true })
-    }
-  }, [isPastEnd])
+  const { lastPage, isPastEnd } = useLastPage(list, entries)
 
   // Without the channels, a filter by one cannot be shown or trusted, and the
   // same goes for the languages.
@@ -269,32 +250,7 @@ const Pages = ({
     failed = entries
   }
   if (failed) {
-    const { refetch } = failed
-    return (
-      <div
-        role="alert"
-        className="flex flex-col items-center justify-center gap-y-4 border-t px-6"
-        style={{ minHeight: EMPTY_HEIGHT, textAlign: "center" }}
-      >
-        <div className="flex flex-col items-center gap-y-1">
-          <ExclamationCircle className="text-ui-fg-subtle" />
-          <Text size="small" leading="compact" weight="plus">
-            {t(failedText)}
-          </Text>
-          <Text size="small" className="text-ui-fg-muted">
-            {errorText(failed.error)}
-          </Text>
-        </div>
-        <Button
-          size="small"
-          variant="secondary"
-          isLoading={failed.isFetching}
-          onClick={() => refetch()}
-        >
-          {t("storefrontStudio.list.tryAgain")}
-        </Button>
-      </div>
-    )
+    return <ListFailure text={failedText} failed={failed} />
   }
   // An empty list from before says nothing about the one that is on its way.
   const isUnknown = data?.count === 0 && isPlaceholderData
@@ -302,14 +258,7 @@ const Pages = ({
     return <Loading />
   }
   if (data.count === 0 && isNarrowed) {
-    return (
-      <div role="status" className="border-t">
-        <NoResults
-          title={t("storefrontStudio.list.noResults.title")}
-          message={t("storefrontStudio.list.noResults.text")}
-        />
-      </div>
-    )
+    return <NoMatches />
   }
   if (data.count === 0) {
     return <NoPages />
@@ -324,24 +273,7 @@ const Pages = ({
           onOpen={onOpen}
         />
       </div>
-      <Table.Pagination
-        className="sfs-pagination"
-        count={data.count}
-        pageSize={PAGE_SIZE}
-        pageIndex={pageIndex}
-        pageCount={lastPage + 1}
-        canPreviousPage={pageIndex > 0}
-        canNextPage={pageIndex < lastPage}
-        previousPage={() => goToPage(pageIndex - 1)}
-        nextPage={() => goToPage(pageIndex + 1)}
-        translations={{
-          of: t("storefrontStudio.list.of"),
-          results: t("storefrontStudio.list.results"),
-          pages: t("storefrontStudio.list.pages"),
-          prev: t("storefrontStudio.list.previous"),
-          next: t("storefrontStudio.list.next"),
-        }}
-      />
+      <ListPagination list={list} count={data.count} lastPage={lastPage} />
     </div>
   )
 }
@@ -379,7 +311,7 @@ const PageTable = ({
           <Table.HeaderCell className="sfs-title-column">
             {t("storefrontStudio.pages.columns.title")}
           </Table.HeaderCell>
-          <Table.HeaderCell>
+          <Table.HeaderCell className="sfs-address-column">
             {t("storefrontStudio.pages.columns.address")}
           </Table.HeaderCell>
           <Table.HeaderCell className="sfs-status-column">
@@ -391,7 +323,7 @@ const PageTable = ({
             </Table.HeaderCell>
           )}
           {hasChannels && (
-            <Table.HeaderCell>
+            <Table.HeaderCell className="sfs-channels-column">
               {t("storefrontStudio.pages.columns.channels")}
             </Table.HeaderCell>
           )}
@@ -463,7 +395,7 @@ const PageTable = ({
               {hasChannels && (
                 <ChannelsCell ids={draft.sales_channel_ids} known={channels} />
               )}
-              <Table.Cell className="sfs-wide sfs-cut">
+              <Table.Cell className="sfs-wide">
                 <time dateTime={draft.saved_at}>
                   {editedAt(new Date(draft.saved_at))}
                 </time>
