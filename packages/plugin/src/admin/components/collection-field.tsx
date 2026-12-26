@@ -2,6 +2,7 @@ import { EllipseMiniSolid, Trash, TrianglesMini } from "@medusajs/icons"
 import { clx, IconButton, Input, Popover, Text } from "@medusajs/ui"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
+import type { ContentError } from "../../definitions"
 import { useCollections, useReferenceNames } from "../lib/products"
 import { idsIn } from "../lib/references"
 import { useErrorText } from "../lib/use-error-text"
@@ -22,29 +23,25 @@ export const CollectionField = ({
   "aria-invalid": isInvalid,
   "aria-describedby": describedBy,
   label,
+  error,
   value,
   onChange,
 }: ControlProps & {
   label: string
+  /** Why its value was refused. */
+  error: ContentError | undefined
   /** The id of the collection, or `""`. There may be no such collection. */
   value: string
   onChange: (value: string) => void
 }) => {
   const { t } = useTranslation()
-  const names = useReferenceNames("collection", idsIn(value))
+  const names = useReferenceNames("collection", idsIn(value), error)
   const [isOpen, setOpen] = useState(false)
   const name =
     value === ""
       ? t("storefrontStudio.editor.collection.choose")
       : names.textOf(value)
   const isGone = value !== "" && names.isGone(value)
-
-  useEffect(() => {
-    // The server can know better, such as of one that was deleted meanwhile.
-    if (isInvalid && value !== "") {
-      void names.refetch()
-    }
-  }, [isInvalid])
 
   return (
     <>

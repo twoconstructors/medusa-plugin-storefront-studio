@@ -158,6 +158,7 @@ const DefinitionField = ({
           label={label}
           rows={rows}
           path={path}
+          error={error}
           hasCards={isDeciding}
           options={options?.map((option) => ({
             value: option.value,
@@ -187,6 +188,7 @@ export const FieldControl = ({
   label,
   rows,
   path = "",
+  error,
   options = [],
   hasCards = false,
   hint,
@@ -200,6 +202,8 @@ export const FieldControl = ({
   rows: number
   /** For `products`, as `DraftStore` has it. */
   path?: string
+  /** For `products` and a `collection`, which then ask for the names again. */
+  error?: ContentError
   /** For a `select`. */
   options?: readonly SelectOption[]
   /** Whether a `select` shows its options as cards, with what each one does. */
@@ -283,6 +287,7 @@ export const FieldControl = ({
           {...control}
           label={label}
           path={path}
+          error={error}
           value={idsIn(value)}
           onChange={onChange}
         />
@@ -292,6 +297,7 @@ export const FieldControl = ({
         <CollectionField
           {...control}
           label={label}
+          error={error}
           value={text}
           onChange={onChange}
         />

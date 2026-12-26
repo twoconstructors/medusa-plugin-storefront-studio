@@ -465,6 +465,38 @@ test("a refused publish leads to what is missing, and to each product that is go
   ])
 })
 
+test("each refused publish finds out again which products are gone", async ({
+  page,
+  post,
+  remove,
+  makeProducts,
+}) => {
+  const ids = await makeProducts("Sheet", "Towel", "Apron")
+  const { entry } = await post(ENTRIES, shop(grid({ products: ids })))
+  await openAdmin(page, `${PATH}/${entry.id}`)
+  await toggle(page, "Product grid: New").click()
+  await expect(chosenProducts(page)).toHaveText(["Sheet", "Towel", "Apron"])
+
+  await remove(`/admin/products/${ids[0]}`)
+  await button(page, "Publish").click()
+  await expect(problems(page).getByRole("listitem")).toHaveCount(1)
+  await expect(chosenProducts(page)).toHaveText([
+    "Sheet (deleted)",
+    "Towel",
+    "Apron",
+  ])
+
+  // The first one is still there, so the field was refused all the time.
+  await remove(`/admin/products/${ids[2]}`)
+  await button(page, "Publish").click()
+  await expect(problems(page).getByRole("listitem")).toHaveCount(2)
+  await expect(chosenProducts(page)).toHaveText([
+    "Sheet (deleted)",
+    "Towel",
+    "Apron (deleted)",
+  ])
+})
+
 test("a draft product can be chosen and published", async ({
   page,
   post,

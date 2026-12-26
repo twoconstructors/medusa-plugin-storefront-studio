@@ -46,11 +46,12 @@ D4 adds the first screens, and every later deliverable of the Editing track adds
 
 ## Rules
 
-- **Admin addresses.** Give each section its own address under `/app/storefront`, and keep a list's search, filters, sorting and page in the query, also while an entry's editor or an image is open over it. (with: 0005)
+- **Admin addresses.** Give each section its own address under `/app/storefront`, and keep a list's search, filters, sorting and page in the query, also while an entry's editor or an image is open over it. A list in a dialog or a drawer over the editor's form is not in the address. (with: 0005)
 - **Admin packages.** Import from `@medusajs/ui`, `@medusajs/icons`, `@medusajs/dashboard/components` and the shared packages that are declared as peers, never from inside the dashboard. A package that the dashboard does not share is a dependency of the plugin and the owner's decision. Give all of Tiptap's packages the same exact version. Use a Tailwind class only if Medusa's dashboard uses it too, and inline styles or our own stylesheet for the rest.
 - **Drawn screens.** Build the editor, the media library and the Pages list as they are drawn in the "Storefront Studio screens" artifact, except where a record, the spec or a later deliverable says otherwise. Use a component of our own only where Medusa's cannot look so.
 - **Admin data.** Call routes through Medusa's JS SDK, or `postWithDetails` where a screen needs more of an error than its message and code, and `postFile` for a file. Add what a screen needs to the content API, not to a route of its own. (with: 0005)
 - **Lost answers.** When the answer to a change is lost, read what is stored before sending it again, and never repeat a create or a publish without asking.
 - **Admin texts.** Write every text of a screen as a key under `storefrontStudio`. Only a definition's labels and description come from the definition, as the default of their key. (with: 0004)
 - **Admin actions.** Show an action that cannot be used as disabled, with the reason; leave out one that is not built. In a language, leave out what only the original has, and say in the page editor's form that it is there. Settings is the same in every language, except the texts for search engines and the sharing image.
+- **Names from Medusa.** Ask for them by id, at most 100 in one request, and only to show them. A name that is gone, not loaded or not allowed never changes the choice, and the field says which it is.
 - **Browser tests.** Prove a screen with Playwright on a production build, as part of the gate.

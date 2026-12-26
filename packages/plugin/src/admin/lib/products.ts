@@ -4,8 +4,9 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
+import type { ContentError } from "../../definitions"
 import { MAX_PRODUCTS } from "../../definitions/fields"
 import { QUERY_KEY } from "./entries"
 import type { ReferenceKind } from "./references"
@@ -171,7 +172,12 @@ async function readNames(
  * not exist any more is told apart from one whose name could not be loaded, such
  * as for a user whose role may not see products.
  */
-export function useReferenceNames(kind: ReferenceKind, ids: string[]) {
+export function useReferenceNames(
+  kind: ReferenceKind,
+  ids: string[],
+  /** Why the server refused what names them, which is another object each time. */
+  refusal?: ContentError
+) {
   const { t } = useTranslation()
   const client = useQueryClient()
   // Another order needs no other names.
@@ -184,6 +190,13 @@ export function useReferenceNames(kind: ReferenceKind, ids: string[]) {
     placeholderData: keepPreviousData,
     staleTime: NAMED_FOR,
   })
+  useEffect(() => {
+    // The server can know better, such as of one that was deleted meanwhile, and
+    // more with a second refusal than with the first.
+    if (refusal && known.length > 0) {
+      void refetch()
+    }
+  }, [refusal])
   // TanStack Query forgets an error without data as soon as it tries again.
   const [lastError, setLastError] = useState(error)
   if (!isPending && lastError !== error) {

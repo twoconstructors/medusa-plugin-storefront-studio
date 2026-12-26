@@ -1,6 +1,7 @@
 import { Badge, Button } from "@medusajs/ui"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import type { ContentError } from "../../definitions"
 import { moved } from "../lib/blocks"
 import { useReferenceNames } from "../lib/products"
 import { useNextFocus } from "../lib/use-next-focus"
@@ -15,22 +16,24 @@ import { ProductPicker } from "./product-picker"
  */
 export const ProductsField = ({
   id,
-  "aria-invalid": isInvalid,
   "aria-describedby": describedBy,
   label,
   path,
+  error,
   value,
   onChange,
 }: ControlProps & {
   label: string
   /** Of the field, for a link that leads to one of the products. */
   path: string
+  /** Why its value was refused. */
+  error: ContentError | undefined
   /** Their ids. There may be no such product any more. */
   value: string[]
   onChange: (value: string[]) => void
 }) => {
   const { t } = useTranslation()
-  const names = useReferenceNames("products", value)
+  const names = useReferenceNames("products", value, error)
   const [isPicking, setPicking] = useState(false)
   /** For a screen reader, which does not see a product move. */
   const [announcement, setAnnouncement] = useState("")
@@ -38,13 +41,6 @@ export const ProductsField = ({
   const focusNext = (id: string) =>
     setNextFocus(() => document.getElementById(id))
   const badgeId = (product: string) => `${id}-${product}`
-
-  useEffect(() => {
-    // The server can know better, such as of one that was deleted meanwhile.
-    if (isInvalid && value.length > 0) {
-      void names.refetch()
-    }
-  }, [isInvalid])
 
   const move = (product: string, by: -1 | 1, focusId: string) => {
     const things = value.map((key) => ({ key }))
