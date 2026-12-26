@@ -2,12 +2,14 @@ import type {
   DefinitionDescription,
   DraftBlock,
   DraftItem,
+  FieldDescription,
   FieldValue,
 } from "../../definitions"
 import { isRecord } from "../../definitions/is-record"
 import { isItems, mapItems, withoutIds } from "../../definitions/items"
 import { withoutReplaces } from "../../definitions/replaces"
 import { emptyFields, itemDefinition } from "./definitions"
+import { isSame } from "./is-same"
 import { misfitOf } from "./misfits"
 
 /**
@@ -117,9 +119,11 @@ export const newBlock = (definition: DefinitionDescription): EditedBlock =>
  */
 export function copyOf(
   block: EditedBlock,
-  definition: DefinitionDescription
+  definition: DefinitionDescription,
+  /** The same block as it is stored. Missing for one that is not yet. */
+  stored: EditedBlock | undefined
 ): EditedBlock {
-  const { key: _key, ...allowed } = withAllowed(block, definition)
+  const { key: _key, ...allowed } = withAllowed(block, definition, stored)
   const lists = new Map(
     definition.fields.map((field) => [field.name, itemDefinition(definition, field)])
   )
@@ -128,7 +132,11 @@ export function copyOf(
       blocks: [
         withoutIds(
           mapItems<Omit<EditedBlock, "key">, EditedItem>(allowed, (item, list) =>
-            withAllowed(item, lists.get(list) ?? definition)
+            withAllowed(
+              item,
+              lists.get(list) ?? definition,
+              itemsOf(stored, list).find(({ key }) => key === item.key)
+            )
           )
         ),
       ],
@@ -136,32 +144,49 @@ export function copyOf(
   )
 }
 
-/** Without the fields that are gone, and without a value that does not fit. */
+/**
+ * Without the fields that are gone, and without a stored value that does not fit.
+ * One that was only typed stays, and its field says what is wrong with it.
+ */
 function withAllowed<Owner extends EditedBlock | EditedItem>(
   owner: Owner,
-  { fields }: DefinitionDescription
+  definition: DefinitionDescription,
+  stored: EditedBlock | EditedItem | undefined
 ): Owner {
-  const has = (name: string, value: unknown, isTranslation = false) => {
-    const field = fields.find((field) => field.name === name)
-    return (
-      field !== undefined &&
-      (!isTranslation || field.translatable) &&
-      !misfitOf(field, value)
-    )
-  }
+  const empty = emptyFields(definition)
+  const fieldOf = (name: string) =>
+    definition.fields.find((field) => field.name === name)
+  const isLeftOver = (field: FieldDescription, value: unknown, was: unknown) =>
+    misfitOf(field, value) !== undefined && isSame(value, was)
   return {
     ...owner,
-    // The server fills in what is missing.
     fields: Object.fromEntries(
-      Object.entries(owner.fields).filter(([name, value]) => has(name, value))
+      Object.entries(owner.fields).flatMap(([name, value]) => {
+        const field = fieldOf(name)
+        if (!field) {
+          return []
+        }
+        // The server would fill in what is missing. The draft would then not be
+        // the one that was sent, which counts when the answer is lost.
+        return isLeftOver(field, value, stored?.fields[name])
+          ? [[name, empty[name]]]
+          : [[name, value]]
+      })
     ),
     translations: Object.fromEntries(
       Object.entries(owner.translations).map(([locale, texts]) => [
         locale,
         Object.fromEntries(
-          Object.entries(texts).filter(([name, { value }]) =>
-            has(name, value, true)
-          )
+          Object.entries(texts).flatMap(([name, text]) => {
+            const field = fieldOf(name)
+            const was = stored?.translations[locale]?.[name]?.value
+            if (!field?.translatable || isLeftOver(field, text.value, was)) {
+              return []
+            }
+            // It can be from before the original was replaced by one that fits.
+            const original = misfitOf(field, text.original) ? "" : text.original
+            return [[name, { ...text, original }]]
+          })
         ),
       ])
     ),

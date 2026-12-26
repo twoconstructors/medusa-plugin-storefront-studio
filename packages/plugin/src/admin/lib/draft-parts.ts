@@ -16,6 +16,7 @@ import {
   type EditedItem,
   type EditedValues,
 } from "./blocks"
+import { isSame } from "./is-same"
 
 /**
  * A draft on the screen, where a block and an item of a list have a key also
@@ -431,10 +432,16 @@ function pathsInAll(
     return [
       ...names.flatMap((name) => {
         const value = fields[name]
+        const path = own + FIELD + name
         // Chosen products that were all taken out look like a list too.
-        return isItems(value) && isItems(before?.fields[name] ?? [])
-          ? pathsInAll(value, itemsOf(before, name), `${own}${FIELD}${name}.`)
-          : [own + FIELD + name]
+        const isList = isItems(value)
+        return [
+          // A list that had another kind of value before is another one itself.
+          ...(isList && isItems(before?.fields[name] ?? []) ? [] : [path]),
+          ...(isList
+            ? pathsInAll(value, itemsOf(before, name), `${path}.`)
+            : []),
+        ]
       }),
       ...translatedPaths(
         translations,
@@ -494,6 +501,3 @@ export const differingPaths = (
   // The path of the order of the blocks, and of which there are.
   ...(isSame(keysOf(content.blocks), keysOf(other.blocks)) ? [] : ["blocks"]),
 ]
-
-export const isSame = (one: unknown, other: unknown) =>
-  JSON.stringify(one) === JSON.stringify(other)

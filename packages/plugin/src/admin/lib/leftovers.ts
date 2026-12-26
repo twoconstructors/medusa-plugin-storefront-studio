@@ -12,7 +12,6 @@ import {
 import { itemDefinition } from "./definitions"
 import {
   blockFieldPath,
-  isSame,
   itemFieldPath,
   leftoverPath,
   partOf,
@@ -20,6 +19,7 @@ import {
   type DraftParts,
   type EditedContent,
 } from "./draft-parts"
+import { isSame } from "./is-same"
 import { misfitOf } from "./misfits"
 import { placesOf, shownPath, translatedPlaces, type Place } from "./places"
 

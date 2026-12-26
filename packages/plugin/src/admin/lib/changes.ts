@@ -8,13 +8,13 @@ import {
 } from "./blocks"
 import { emptyValue, itemDefinition } from "./definitions"
 import {
-  isSame,
   originalPath,
   partOf,
   translationOf,
   translationPath,
 } from "./draft-parts"
 import type { DraftState } from "./draft-store"
+import { isSame } from "./is-same"
 import { isEmptyValue } from "./leftovers"
 import { isUnshowable } from "./misfits"
 import { placesOf, translatedPlaces } from "./places"

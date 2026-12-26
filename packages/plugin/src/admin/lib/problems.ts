@@ -3,13 +3,13 @@ import { itemIn, itemsOf } from "./blocks"
 import { isInUse, itemDefinition } from "./definitions"
 import {
   addressAt,
-  isSame,
   originalPath,
   ownPath,
   partOf,
   type EditedContent,
 } from "./draft-parts"
 import type { DraftState } from "./draft-store"
+import { isSame } from "./is-same"
 import { leftoverPlaces } from "./leftovers"
 import type { Edit } from "./medusa-edits"
 import {

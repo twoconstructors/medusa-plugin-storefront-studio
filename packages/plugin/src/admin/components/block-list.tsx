@@ -67,6 +67,7 @@ const firstField = (key: string) =>
 export const BlockList = ({
   blockTypes,
   blocks,
+  stored,
   refused,
   problems,
   hasTitle,
@@ -77,6 +78,8 @@ export const BlockList = ({
 }: {
   blockTypes: BlockDescription[]
   blocks: EditedBlock[]
+  /** The blocks as the last save left them. */
+  stored: EditedBlock[]
   /** By path, why the server refused a value. */
   refused: Record<string, ContentError>
   /** By path, why a value could not be published. */
@@ -117,7 +120,11 @@ export const BlockList = ({
     if (!definition) {
       return
     }
-    const copy = copyOf(block, definition)
+    const copy = copyOf(
+      block,
+      definition,
+      stored.find(({ key }) => key === block.key)
+    )
     store.changeBlocks((blocks) =>
       blocks.flatMap((other) =>
         other.key === block.key ? [other, copy] : [other]

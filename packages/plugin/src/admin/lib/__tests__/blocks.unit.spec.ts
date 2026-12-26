@@ -1,5 +1,9 @@
 /// <reference types="jest" />
-import type { DefinitionDescription, FieldKind } from "../../../definitions"
+import type {
+  DefinitionDescription,
+  DraftItem,
+  FieldKind,
+} from "../../../definitions"
 import {
   copyOf,
   hasContent,
@@ -67,7 +71,7 @@ describe("a copy", () => {
         },
       },
     })
-    const { key, ...copy } = copyOf(block, hero)
+    const { key, ...copy } = copyOf(block, hero, block)
     expect(key).not.toBe(block.key)
     expect(copy).toEqual({
       type: "hero",
@@ -96,14 +100,87 @@ describe("a copy", () => {
     })
     const people = [owner({ name: "Ada" })]
     const stored = withKey({ ...block, fields: { ...block.fields, people } })
-    expect(withoutKeys(copyOf(stored, team))).toEqual({
+    expect(withoutKeys(copyOf(stored, team, stored))).toEqual({
       type: "team",
       locales: null,
       fields: {
         heading: "Hello",
+        wide: false,
         people: [{ fields: { name: "Ada" }, translations: { "de-DE": {} } }],
       },
       translations: { "de-DE": { heading: text("Hallo") } },
+    })
+  })
+
+  it("has the value of a new block where the stored one does not fit", () => {
+    const grid = definition("grid", {
+      source: "select",
+      limit: "number",
+      picks: "products",
+      people: "list",
+    })
+    grid.fields[0].options = [{ value: "chosen", label: "Chosen" }]
+    Object.assign(grid.fields[1], { min: 1, max: 24, default: 8 })
+    const stored = withKey({
+      ...withoutKeys(newBlock(grid)),
+      fields: { source: "newest", limit: 99, picks: "prod_1", people: "Ada" },
+    })
+    // As the server fills it in, so that the answer to the save is as it was sent.
+    expect(copyOf(stored, grid, stored).fields).toEqual({
+      source: "chosen",
+      limit: 8,
+      picks: [],
+      people: [],
+    })
+  })
+
+  it("keeps what was only typed, also when it does not fit", () => {
+    const team = definition("team", { link: "link", people: "list" })
+    team.fields[1].fields = definition("item", { link: "link" }).fields
+    const withLinks = (own: string, ofPerson: string) => ({
+      link: own,
+      people: [{ fields: { link: ofPerson }, translations: {} }],
+    })
+    const stored = withKey({
+      ...withoutKeys(newBlock(team)),
+      fields: withLinks("/old", "Old text"),
+    })
+    const [person] = itemsOf(stored, "people")
+    const typed = {
+      ...stored,
+      fields: {
+        link: "example.com",
+        people: [person, { ...person, key: "new", fields: { link: "a.com" } }],
+      },
+    }
+    const copied = (block: typeof stored | undefined) => {
+      const { fields } = withoutKeys(copyOf(typed, team, block))
+      return [fields.link, ...(fields.people as DraftItem[])]
+    }
+    expect(copied(stored)).toMatchObject([
+      "example.com",
+      { fields: { link: "" } },
+      { fields: { link: "a.com" } },
+    ])
+    expect(copied(undefined)).toMatchObject([
+      "example.com",
+      { fields: { link: "Old text" } },
+      { fields: { link: "a.com" } },
+    ])
+  })
+
+  it("keeps a translation without an original that does not fit", () => {
+    const stored = withKey({
+      type: "teaser",
+      locales: null,
+      fields: { link: "/new" },
+      translations: {
+        "de-DE": { link: { value: "/neu", original: "Read more" } },
+      },
+    })
+    const teaser = definition("teaser", { link: "link" })
+    expect(copyOf(stored, teaser, stored).translations).toEqual({
+      "de-DE": { link: { value: "/neu", original: "" } },
     })
   })
 })
@@ -177,7 +254,7 @@ describe("a block with a list", () => {
       id: "sffaq_1",
       fields: { heading: "Help", questions: [item("a", "Wieso?"), item("b")] },
     })
-    const copy = copyOf(block, faq)
+    const copy = copyOf(block, faq, block)
     expect(copy).not.toHaveProperty("id")
     expect(withoutKeys(copy).fields).toEqual({
       heading: "Help",

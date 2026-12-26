@@ -130,6 +130,7 @@ test("a page of a store's own blocks is built, translated and published, and los
     "Old quote: This store no longer has this kind of block. Remove it."
   )
   await problem.click()
+  await expect(button(page, "Old quote actions")).toBeFocused()
   await page.keyboard.press("Enter")
   await page.getByRole("menuitem", { name: "Remove" }).click()
   await prompt(page).getByRole("button", { name: "Remove" }).click()

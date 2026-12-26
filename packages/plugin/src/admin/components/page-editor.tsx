@@ -652,6 +652,7 @@ const Editor = ({
                   key={`blocks-${language?.code}`}
                   blockTypes={blockTypes}
                   blocks={content.blocks}
+                  stored={stored.blocks}
                   refused={refused}
                   problems={problemByPath}
                   hasTitle={!isPublished}

@@ -74,7 +74,7 @@ describe("a product grid", () => {
     const fields = { products: ["prod_2", "prod_1"], limit: 4 }
     const block = grid(fields)
     expect(withoutKeys(block).fields).toEqual(fields)
-    expect(withoutKeys(copyOf(block, GRID)).fields).toEqual(fields)
+    expect(withoutKeys(copyOf(block, GRID, block)).fields).toEqual(fields)
     expect(summaryOf(GRID, block)).toBe("")
   })
 

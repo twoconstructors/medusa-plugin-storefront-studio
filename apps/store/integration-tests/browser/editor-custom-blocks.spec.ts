@@ -52,6 +52,14 @@ const left = (page: Page, name: string) =>
 const kept = (page: Page) => left(page, "What it has now")
 const takeOut = (page: Page, name: string) => button(page, `Take out: ${name}`)
 
+/** Until it has the focus, the keys go to what is below it. */
+async function isAsked(page: Page, question: string) {
+  await expect(prompt(page)).toContainText(question)
+  await expect(
+    prompt(page).getByRole("button", { name: "Cancel" })
+  ).toBeFocused()
+}
+
 async function choose(page: Page, block: string, name: string) {
   await menu(page, block).click()
   await action(page, name).click()
@@ -247,6 +255,9 @@ test("a Testimonial and a Team are built with the keyboard", async ({
 
   await addButton(page).focus()
   await press("Enter")
+  await expect(
+    drawer(page).getByRole("searchbox", { name: "Search blocks" })
+  ).toBeFocused()
   await page.keyboard.type("role and")
   await expect(drawer(page).getByRole("listitem")).toHaveCount(1)
   await press("Tab", "Enter")
@@ -254,6 +265,7 @@ test("a Testimonial and a Team are built with the keyboard", async ({
   await press("Tab")
   await expect(button(page, "Add member")).toBeFocused()
   await press("Enter")
+  await expect(field(page, "Name").last()).toBeFocused()
   await page.keyboard.type("Grace")
   await button(page, "Add member").focus()
   await press("Enter")
@@ -266,7 +278,7 @@ test("a Testimonial and a Team are built with the keyboard", async ({
   // It has a name, so it is asked for first.
   await button(page, "Remove Member: Linus").focus()
   await press("Enter")
-  await expect(prompt(page)).toContainText("Remove this member?")
+  await isAsked(page, "Remove this member?")
   await press("Escape")
   await expect(button(page, "Remove Member: Linus")).toBeFocused()
 
@@ -282,8 +294,12 @@ test("a Testimonial and a Team are built with the keyboard", async ({
   await expect(toggle(page, "Testimonial: Lovely linen.").last()).toBeFocused()
   await expect(order(page)).toHaveText([/^Team/, /^Testimonial/, /^Testimonial/])
   await menu(page, "Testimonial: Lovely linen.").last().focus()
-  await press("Enter", "End", "Enter")
-  await expect(prompt(page)).toContainText("Remove this block?")
+  await press("Enter")
+  await expect(action(page, "Duplicate")).toBeFocused()
+  await press("End")
+  await expect(action(page, "Remove")).toBeFocused()
+  await press("Enter")
+  await isAsked(page, "Remove this block?")
   await press("Tab", "Enter")
   await expect(order(page)).toHaveText([/^Team/, /^Testimonial/])
   await expect(toggle(page, "Testimonial: Lovely linen.")).toBeFocused()
@@ -384,6 +400,7 @@ test("a refused publish leads to what each of them needs", async ({
   await page.keyboard.type("Grace")
   await lead("Team: add a member", button(page, "Add member").first())
   await page.keyboard.press("Enter")
+  await expect(field(page, "Name").first()).toBeFocused()
   await page.keyboard.type("Linus")
   await expect(problems(page)).toBeHidden()
   await button(page, "Publish").click()
@@ -526,7 +543,7 @@ test("a field that is gone can be copied and taken out, also of a member", async
 
     await takeOut(page, "Company").focus()
     await page.keyboard.press("Enter")
-    await expect(prompt(page)).toContainText("Take this out?")
+    await isAsked(page, "Take this out?")
     await page.keyboard.press("Escape")
     await expect(takeOut(page, "Company")).toBeFocused()
     await page.keyboard.press("Enter")
@@ -644,6 +661,7 @@ test("a value from when a field was of another kind can be replaced or taken out
   await prompt(page).getByRole("button", { name: "Take out" }).click()
   await expect(button(page, "Add member")).toBeFocused()
   await page.keyboard.press("Enter")
+  await expect(field(page, "Name").last()).toBeFocused()
   await page.keyboard.type("Linus")
   await toggle(page, "Team: Who we are").first().click()
 
@@ -670,6 +688,41 @@ test("a value from when a field was of another kind can be replaced or taken out
     { members: [{ fields: { name: "Grace", role: "Weaver" } }] },
     { source: "products", limit: 4 },
   ])
+})
+
+test("a copy is without what no longer fits, but with what was just typed", async ({
+  page,
+  sql,
+  get,
+  post,
+}) => {
+  const { entry } = await post(
+    ENTRIES,
+    about({ type: "product_grid", fields: { heading: "New", limit: 4 } })
+  )
+  await changeDraft(sql, entry.id, ([grid]) => {
+    grid.fields.source = "newest"
+  })
+  await openAdmin(page, `${PATH}/${entry.id}`)
+  await toggle(page, "Product grid: New").click()
+  await field(page, "Limit").fill("999")
+  await choose(page, "Product grid: New", "Duplicate")
+
+  await expect(kept(page)).toHaveCount(1)
+  const limit = field(page, "Limit").last()
+  await expect(limit).toHaveValue("999")
+  await expect(limit).toHaveAccessibleDescription(/a whole number from 1 to 100/)
+  // All but the refused numbers is saved.
+  await expect
+    .poll(async () =>
+      (await get(`${ENTRIES}/${entry.id}`)).entry.draft.blocks.map(
+        ({ fields: { source, limit } }) => [source, limit]
+      )
+    )
+    .toEqual([
+      ["newest", 4],
+      ["products", 8],
+    ])
 })
 
 test("a translation that no longer fits is where it can be settled", async ({
@@ -806,6 +859,9 @@ test("a block that is switched off is not offered, and works where it is", async
       .getByRole("region", { name: "Your blocks" })
       .getByRole("listitem")
   ).toHaveText([/^Team/])
+  await expect(
+    drawer(page).getByRole("searchbox", { name: "Search blocks" })
+  ).toBeFocused()
   await page.keyboard.press("Escape")
 
   await menu(page, "Testimonial: Lovely").click()
