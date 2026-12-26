@@ -256,7 +256,10 @@ describe("translations", () => {
       "translations.de-DE.fields.seo_title invalid_type",
       "blocks.a.translations.de-DE.heading invalid_text",
       "blocks.a.translations.de-DE.button_link invalid_link",
-      "blocks.a.translations.de-DE.button_link.original invalid_link",
+      // A stored one can be from before its field changed, and nobody sees it.
+      ...(check === checkDraft
+        ? ["blocks.a.translations.de-DE.button_link.original invalid_link"]
+        : []),
       "blocks.a.translations.fr-FR invalid_type",
       "blocks.1.translations.de-DE.content invalid_rich_text",
       "blocks.c.translations invalid_type",

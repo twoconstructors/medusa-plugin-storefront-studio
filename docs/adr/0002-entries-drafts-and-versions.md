@@ -23,13 +23,13 @@ Pages come first, but settings, menus, product descriptions, posts and types a s
 
 The images of the media library are not entries, and only their `alt` is translatable ([0011](0011-media-library.md)). Amended 2026-12-25 (D8.2). Which of them a version names is in `storefront_studio_image_usage`, which belongs to the entry. Amended 2026-12-25 (D8.3).
 
-Each block type has a table too: `entry_id`, `rank`, `locales` and its own fields. An entry that is not in all channels has a row in the channel table for each of its own ([0006](0006-sales-channels-and-placements.md)). A live entry has a row in the locale table for each language in its `translations`, with a `null` slug where the original's address is used; a language without a row is on, at that address ([0007](0007-languages-and-translations.md)). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.2). Amended 2026-12-23 (D3.3).
+Each block type has a table too: `entry_id`, `rank`, `locales` and its own fields. A block of a store has its table in a module of the store, and its model a name of the store's ([0012](0012-custom-blocks.md)). Amended 2026-12-26 (D10.2). An entry that is not in all channels has a row in the channel table for each of its own ([0006](0006-sales-channels-and-placements.md)). A live entry has a row in the locale table for each language in its `translations`, with a `null` slug where the original's address is used; a language without a row is on, at that address ([0007](0007-languages-and-translations.md)). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.2). Amended 2026-12-23 (D3.3).
 
 The items of a list in a block ([0004](0004-block-and-field-definitions.md)) have a table of their own for each list, such as `storefront_studio_faq_item`: `entry_id`, `block_id`, `rank` and the fields of an item. In `content`, they are in the block's `fields`. Amended 2026-12-26 (D9.2). The products that a block names are no such items: they are one column with a list of their ids, `text[]`, and in `content` a list of texts. Amended 2026-12-26 (D9.5).
 
 **The draft is one JSON snapshot.** `content` holds the entry's settings, its sales channels, its type's fields, its blocks in order and its translations ([0007](0007-languages-and-translations.md)). Content stored before there were channels has no key for them, which means all channels, and content stored before there were translations has none. Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.1). An entry always has exactly one version row with status `draft`; a partial unique index holds that. Published versions are rows with status `published` and a `number` that counts up within the entry. All are kept, without a limit.
 
-**The live tables hold published content only.** Before the first publish and after an unpublish, the entry row's title is `""`, its slug, `published_at` and `texts_version_id` are `null`, `all_channels` is `true`, and there are no rows for its channels, languages, fields or blocks. A public route reads live tables and never `content`. Amended 2026-12-22 (D1.2). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.2). Amended 2026-12-23 (D3.3).
+**The live tables hold published content only.** Before the first publish and after an unpublish, the entry row's title is `""`, its slug, `published_at` and `texts_version_id` are `null`, `all_channels` is `true`, and there are no rows for its channels, languages, fields or blocks. A public route reads live tables and never `content`. Amended 2026-12-22 (D1.2). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.2). Amended 2026-12-23 (D3.3). The exception is the table of a block, or of a list, whose definition is gone: the plugin cannot reach it, so a publish, an unpublish and a delete leave its rows as they are. Nobody sees them, but those of a live page show again when the definition comes back, until the page is published ([0012](0012-custom-blocks.md)). Amended 2026-12-26 (D10.4).
 
 **Revisions.** Each save raises the draft's `revision` by one. A published version keeps the revision it was made from, so "has unpublished changes" is a comparison of two numbers.
 
@@ -37,12 +37,12 @@ The items of a list in a block ([0004](0004-block-and-field-definitions.md)) hav
 
 **Empty texts.** Optional translatable columns are `""`, not `null`, because Medusa never translates a `null` original. Every field that a visitor reads as text, and every image and link, is marked `translatable()` from the first migration, because Medusa saves that list once.
 
-**Deleting is permanent.** It removes the entry and every row that carries its `entry_id`; nothing is soft-deleted. `entry_id` has no foreign key, so the code clears every table itself. Amended 2026-12-22 (D1.2).
+**Deleting is permanent.** It removes the entry and every row that carries its `entry_id`; nothing is soft-deleted. `entry_id` has no foreign key, so the code clears every table itself. Amended 2026-12-22 (D1.2). It does not reach the table of a block or a list whose definition is gone, and leaves the entry's rows there ([0012](0012-custom-blocks.md)). Amended 2026-12-26 (D10.4).
 
 ## Consequences
 
 - Drafts, history, languages and channels are built once and work for every type; a new type adds a table.
-- A published version is kept after a block's definition has changed, but its content may no longer match. Restoring is a normal save, so a version with a block or a field that no longer exists is refused, until D10 decides what happens to such content. Amended 2026-12-22 (D1.1).
+- A published version is kept after a block's definition has changed, but its content may no longer match. Restoring keeps what no longer matches, with a warning, as a save keeps what the stored draft has ([0012](0012-custom-blocks.md)). Amended 2026-12-22 (D1.1). Amended 2026-12-26 (D10.4).
 - Lists search and sort drafts by the title and slug columns on the version row, which each save must keep equal to `content`.
 - A deleted page cannot be recovered, except from a database backup. The admin asks for the title first.
 - History grows without a limit. A clean-up can be added later without a schema change.
@@ -57,9 +57,9 @@ The items of a list in a block ([0004](0004-block-and-field-definitions.md)) hav
 
 ## Rules
 
-- **Entry tables.** Every table that belongs to an entry carries `entry_id`, list items included. Model names start with `StorefrontStudio`, and each model has an id prefix of its own.
+- **Entry tables.** Every table that belongs to an entry carries `entry_id`, list items included. The names of the plugin's own models start with `StorefrontStudio`; those of a store's blocks do not. Each model has an id prefix of its own. (with: 0012)
 - **Drafts stay private.** Public routes read the live tables, never a version's `content`; only the preview with its token may.
 - **One draft.** An entry has exactly one `draft` version, saved whole. A save keeps the version row's `title` and `slug` equal to its `content` and raises `revision` by one.
 - **Slug.** Treat `slug` as the page's whole address, not one part of it; only the server's check limits its form.
 - **Translatable columns.** Mark an entry's visitor-facing text, image and link columns `translatable()` in the migration that creates them, and store an empty optional one as `""`.
-- **Deleting.** Delete an entry's rows for good, from every table that carries its `entry_id`.
+- **Deleting.** Delete an entry's rows for good, from every table that carries its `entry_id`, except that of a block or a list whose definition is gone, which the plugin cannot reach. (with: 0012)

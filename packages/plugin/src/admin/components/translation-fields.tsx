@@ -22,12 +22,15 @@ import {
 import { useImageNames } from "../lib/images"
 import type { Language } from "../lib/languages"
 import type { Edit } from "../lib/medusa-edits"
+import { isUnshowable } from "../lib/misfits"
 import { plainTextOf } from "../lib/plain-rich-text"
 import { useOriginalText } from "../lib/use-original-text"
+import { useReadable } from "../lib/use-readable"
 import { FieldControl, rowsIn } from "./definition-fields"
 import { EditChoice, TwoVersions, type SettleEdit } from "./edit-choice"
 import { focusField, FormField } from "./form-field"
 import { ImageField } from "./image-field"
+import { MisfitValue } from "./kept-value"
 import { Needs } from "./language-select"
 
 /** What the form of a language has to know. */
@@ -44,6 +47,9 @@ export type Translating = {
   /** As `DraftStore` has it. */
   translate: (path: string, value: string, replaces?: string) => void
 }
+
+/** All that the check of a translated kind has to know beside the kind. */
+const FIELD = { name: "", label: "", required: false, translatable: true }
 
 const isUnsettled = (edit: Edit | undefined): edit is Edit =>
   edit !== undefined && !edit.isSettled
@@ -155,7 +161,16 @@ export const TranslationField = ({
   const originalText = useOriginalText(originalName)
   const path = translationPath(originalPath, language.code)
   const original = partOf(content, originalPath) as FieldValue | null
+  const { textOf } = useReadable(typeof original === "string" ? [] : [original])
+  /** Of another kind only when its definition changed, and no image then. */
+  const shownOriginal =
+    typeof original === "string"
+      ? original
+      : kind === "image"
+        ? ""
+        : textOf(original)
   const translation = translationOf(content, path)
+  const isBroken = isUnshowable({ ...FIELD, kind }, translation?.value)
   const isLink = kind === "link"
   const isImage = kind === "image"
   const state =
@@ -178,7 +193,7 @@ export const TranslationField = ({
   const originalOf = (translation?: TranslatedText) => (
     <OriginalText
       kind={kind}
-      original={String(original ?? "")}
+      original={shownOriginal}
       translation={translation}
       originalText={originalText}
     />
@@ -190,7 +205,7 @@ export const TranslationField = ({
         kind={kind}
         edit={edit}
         original={originalOf()}
-        originalLink={String(original ?? "")}
+        originalLink={shownOriginal}
         originalName={originalName}
         onSettle={onSettle}
       />
@@ -198,7 +213,7 @@ export const TranslationField = ({
   }
   if (isImage) {
     const own = translation?.value ?? ""
-    const shown = own || String(original ?? "")
+    const shown = own || shownOriginal
     const isSame = own === "" && shown !== ""
     return (
       <FormField
@@ -233,8 +248,8 @@ export const TranslationField = ({
         path={path}
         label={label}
         text={
-          original
-            ? originalText("same", { link: String(original) })
+          shownOriginal
+            ? originalText("same", { link: shownOriginal })
             : originalText("noLink")
         }
         onChange={() => {
@@ -257,8 +272,19 @@ export const TranslationField = ({
         isUnsettled(edit) ? <TwoVersions /> : state && <Mark state={state} />
       }
       original={originalOf(state === "outdated" ? translation : undefined)}
+      kept={
+        isBroken && (
+          <MisfitValue
+            label={label}
+            value={translation?.value}
+            path={path}
+            onTakeOut={() => translate(path, "")}
+          />
+        )
+      }
       action={
-        state === "outdated" && (
+        // What does not fit is not correct either.
+        !isBroken && state === "outdated" && (
           <Button
             type="button"
             size="small"
@@ -305,7 +331,7 @@ export const TranslationField = ({
             kind={kind}
             label={label}
             rows={rows}
-            value={translation?.value}
+            value={isBroken ? undefined : translation?.value}
             onChange={(value) => {
               setChanging(true)
               translate(

@@ -1,19 +1,14 @@
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
-import type { DraftContent } from "../../definitions"
 import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
+import type { SaveDraftInput } from "../../modules/storefront-studio/service"
 
 export const saveDraftStep = createStep(
   "save-draft",
   async (
-    input: {
-      id: string
-      revision: number
-      content: DraftContent
-      user_id: string | null
-    },
+    input: SaveDraftInput,
     { container }
   ) => {
     const service = container.resolve<StorefrontStudioService>(

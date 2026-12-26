@@ -25,6 +25,7 @@ import {
   withTranslatedTexts,
 } from "../lib/draft-parts"
 import type { DraftStore } from "../lib/draft-store"
+import { isUnshowable } from "../lib/misfits"
 import { countItem, isShownIn } from "../lib/places"
 import { useItemName } from "../lib/use-block-name"
 import { inSentence, useContentErrorText } from "../lib/use-content-error-text"
@@ -33,6 +34,7 @@ import { ActionButton } from "./action-button"
 import { AskPrompt } from "./ask-prompt"
 import { DefinitionFields } from "./definition-fields"
 import { CONTROL, ErrorHint } from "./form-field"
+import { Leftovers, MisfitValue } from "./kept-value"
 import { moveWithKeys, MOVE_KEYS, PlaceMenu } from "./place-menu"
 import {
   LeftToDo,
@@ -150,6 +152,8 @@ export const ListField = ({
     focusNext(neighbour ? toggleId(neighbour.key) : addId)
   }
   const removing = items.find(({ key }) => key === removingKey)
+  /** From when the field was of another kind. */
+  const isBroken = isUnshowable(field, block.fields[field.name])
   const isTranslated = definition.fields.some(({ translatable }) => translatable)
   if (translating && (items.length === 0 || !isTranslated)) {
     return null
@@ -173,6 +177,14 @@ export const ListField = ({
           </span>
         )}
       </span>
+      {isBroken && !translating && (
+        <MisfitValue
+          label={fieldLabelOf(blockType.type, field)}
+          value={block.fields[field.name]}
+          path={path}
+          onTakeOut={() => changeItems(() => [])}
+        />
+      )}
       {items.length > 0 && (
         <ol className="sfs-list-items">
           {items.map((item, index) => {
@@ -206,6 +218,7 @@ export const ListField = ({
                 onChange={(field, value) =>
                   store.change({ [itemFieldPath(path, item.key, field)]: value })
                 }
+                onTakeOut={(parts) => store.change(parts)}
                 onMove={(by, focusId) => move(item, by, focusId)}
                 onRemove={() =>
                   hasContent(item, definition)
@@ -260,7 +273,7 @@ export const ListField = ({
 }
 
 const Item = ({
-  item: { key, fields },
+  item,
   definition,
   name,
   title,
@@ -276,6 +289,7 @@ const Item = ({
   isLast,
   onToggle,
   onChange,
+  onTakeOut,
   onMove,
   onRemove,
 }: {
@@ -302,10 +316,12 @@ const Item = ({
   isLast: boolean
   onToggle: () => void
   onChange: Parameters<typeof DefinitionFields>[0]["onChange"]
+  onTakeOut: Parameters<typeof Leftovers>[0]["onChange"]
   onMove: (by: -1 | 1, focusId: string) => void
   onRemove: () => void
 }) => {
   const { t } = useTranslation()
+  const { key, fields } = item
   const pathOf = (field: string) => itemFieldPath(path, key, field)
   const locale = translating?.language.code
   /** Also those of a single product in one of its fields. */
@@ -410,15 +426,24 @@ const Item = ({
               isCounted={isCounted}
             />
           ) : (
-            <DefinitionFields
-              group="block_types"
-              definition={definition}
-              values={fields}
-              pathOf={pathOf}
-              errors={{ ...problems, ...refused }}
-              rows={ROWS}
-              onChange={onChange}
-            />
+            <>
+              <DefinitionFields
+                group="block_types"
+                definition={definition}
+                values={fields}
+                pathOf={pathOf}
+                errors={{ ...problems, ...refused }}
+                rows={ROWS}
+                onChange={onChange}
+              />
+              <Leftovers
+                owner={item}
+                definition={definition}
+                pathOf={pathOf}
+                errors={problems}
+                onChange={onTakeOut}
+              />
+            </>
           )}
         </div>
       )}

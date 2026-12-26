@@ -22,6 +22,38 @@ A `ProductGridFields` has only the ids of products and of a collection, because 
 
 Both components render on a server.
 
+### Your store's own blocks
+
+A block that your store [defines itself](../plugin/README.md#your-own-blocks) needs a component like any other. Write the type of its `fields` yourself, next to the component:
+
+```tsx
+import type { Block, Image, Item } from "medusa-storefront-studio-react"
+
+type TestimonialFields = { quote: string; author: string; photo: Image | null }
+
+export const Testimonial = ({ fields }: Block<TestimonialFields>) => (
+  <blockquote>{fields.quote}</blockquote>
+)
+
+// A block with a list: each item has an `id` and its own `fields`.
+type MemberFields = { name: string; role: string; photo: Image | null }
+type TeamFields = { heading: string; members: Item<MemberFields>[] }
+```
+
+| Field in the definition | Type |
+| --- | --- |
+| `text`, `textarea` | `string`, and `""` when it is empty |
+| `richText` | `RichTextDocument \| null` |
+| `image` | `Image \| null` |
+| `link` | `Link \| null` |
+| `select` | the values of its options, as `"left" \| "right"` |
+| `number`, `boolean` | `number`, `boolean` |
+| `products` | `Reference[]` |
+| `collection` | `Reference \| null` |
+| `list` | `Item<…>[]` |
+
+Then add the component under the block's type, as `components={{ testimonial: Testimonial }}`. Keep it until no live page has the block: one that is [switched off](../plugin/README.md#switch-off-change-or-remove-a-block) is still on the pages that had it. The [Testimonial](../../apps/storefront/components/testimonial.tsx) and the [Team](../../apps/storefront/components/team.tsx) of `apps/storefront` are complete examples.
+
 ## The preview page
 
 `PreviewConnection` connects the page that the editor shows in its frame:

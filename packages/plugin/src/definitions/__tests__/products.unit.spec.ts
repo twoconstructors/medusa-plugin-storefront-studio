@@ -9,7 +9,7 @@ import { describeDefinition } from "../describe"
 import { field } from "../fields"
 import { listsIn } from "../items"
 import { productReferences } from "../products"
-import { blockTypes, contentTypes } from "../registry"
+import { blockTypes, contentTypes, fillRegistry } from "../registry"
 
 const page = contentTypes.get("page") as ContentTypeDefinition
 const productGrid = blockTypes.get("product_grid") as Definition
@@ -37,9 +37,10 @@ const looks = define({
     }),
   },
 })
-const types = blockTypes as Map<string, Definition>
-beforeAll(() => types.set("looks", looks))
-afterAll(() => types.delete("looks"))
+beforeAll(() =>
+  fillRegistry([{ definition: looks, module: "blocks", models: [] }])
+)
+afterAll(() => fillRegistry([]))
 
 const grid = (fields: Record<string, any>) => ({ id: "g", type: "product_grid", fields })
 const CHOSEN = { source: "products", products: ["prod_1"] }

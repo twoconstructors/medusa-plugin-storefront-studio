@@ -5,7 +5,7 @@ import type {
   FieldKind,
   SelectOption,
 } from "./fields"
-import { isTranslatable } from "./translatable"
+import { isDisabled, isTranslatable } from "./registry"
 
 export type FieldDescription = {
   name: string
@@ -41,7 +41,18 @@ export type DefinitionDescription = {
   together: string[][]
 }
 
-/** The form of a definition that the admin API returns. */
+export type BlockDescription = DefinitionDescription & {
+  /** Without it, no new block of the type can be added. Those on pages stay. */
+  is_enabled: boolean
+}
+
+/** The form of a block's definition that the admin API returns. */
+export const describeBlock = (definition: Definition): BlockDescription => ({
+  ...describeDefinition(definition),
+  is_enabled: !isDisabled(definition.type),
+})
+
+/** The form of a content type's definition that the admin API returns. */
 export function describeDefinition(
   definition: Definition
 ): DefinitionDescription {

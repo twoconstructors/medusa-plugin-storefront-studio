@@ -1,5 +1,9 @@
 /// <reference types="jest" />
-import type { ContentError, DraftContent } from "../../../definitions"
+import type {
+  ContentError,
+  DefinitionDescription,
+  DraftContent,
+} from "../../../definitions"
 import {
   copyOf,
   itemsOf,
@@ -44,6 +48,29 @@ const EMPTY: DraftContent = {
   fields: { seo_title: "", hide_from_search: false },
   translations: {},
   blocks: [],
+}
+
+const text = (name: string) => ({
+  name,
+  kind: "text" as const,
+  label: name,
+  required: false,
+  translatable: true,
+})
+const FAQ: DefinitionDescription = {
+  type: "faq",
+  label: "FAQ",
+  description: null,
+  fields: [
+    text("heading"),
+    {
+      ...text("questions"),
+      kind: "list",
+      translatable: false,
+      fields: [text("question"), text("link")],
+    },
+  ],
+  together: [],
 }
 
 const HIDDEN = {
@@ -1136,7 +1163,7 @@ describe("DraftStore with blocks", () => {
     const [sent] = requests[1].content.blocks
     expect(sent.fields.questions).toEqual([
       item("Aa", "q1", "/old"),
-      { ...item("B"), fields: { question: "B", link: null } },
+      { ...item("B"), fields: { question: "B" } },
     ])
     await accept(1, {
       blocks: [faqWith(item("Aa", "q1", "/old"), item("B", "q2"))],
@@ -1206,7 +1233,7 @@ describe("DraftStore with blocks", () => {
     const stored = faq("Help", { id: "a", items: ["q1", "q2"] })
     const { store, requests, pause, accept } = open({ blocks: [stored] })
     const [block] = shown(store)
-    store.changeBlocks(() => [block, copyOf(block)])
+    store.changeBlocks(() => [block, copyOf(block, FAQ, block)])
     store.change({ [blockFieldPath(block.key, "heading")]: "More help" })
     await pause()
     expect(requests[0].content.blocks).toEqual([
@@ -1225,6 +1252,63 @@ describe("DraftStore with blocks", () => {
     await accept(1)
     expect(store.getState().progress).toBe("saved")
     expect(requests).toHaveLength(2)
+  })
+
+  it("knows its own copy of a block with a value that no longer fits", async () => {
+    const GRID: DefinitionDescription = {
+      ...FAQ,
+      type: "grid",
+      fields: [
+        {
+          ...text("source"),
+          kind: "select",
+          translatable: false,
+          options: [{ value: "chosen", label: "Chosen" }],
+        },
+      ],
+    }
+    const grid = (source: string, id: string) => ({
+      ...hero("", id),
+      type: "grid",
+      fields: { source },
+    })
+    const { store, pause, fail, find } = open({ blocks: [grid("newest", "a")] })
+    const [block] = shown(store)
+    store.changeBlocks(() => [block, copyOf(block, GRID, block)])
+    await pause()
+    await fail(0, LOST)
+    const save = store.save()
+    await find(2, { blocks: [grid("newest", "a"), grid("chosen", "b")] })
+    await save
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      failure: undefined,
+    })
+  })
+
+  it("shows a refused value of an item where the list had another kind before", async () => {
+    const { store, requests, pause, accept, refuse } = open({
+      blocks: [
+        {
+          ...hero("", "a"),
+          type: "faq",
+          fields: { heading: "Help", questions: "Old text" },
+        },
+      ],
+    })
+    const added = withNewKey(item("A", undefined, "bad"))
+    changeItems(store, () => [added])
+    await pause()
+    await refuse(0, "blocks.a.fields.questions.0.fields.link")
+    expect(requests[1].content.blocks[0].fields.questions).toEqual([
+      { ...item("A"), fields: { question: "A" } },
+    ])
+    await accept(1, { blocks: [faqWith(item("A", "q1"))] })
+    expect(shownItems(store)).toMatchObject([item("A", "q1", "bad")])
+    expect(store.getState().progress).toBe("incomplete")
+    expect(Object.keys(store.getState().refused)).toEqual([
+      inItem(store, added, "link"),
+    ])
   })
 
   it("keeps the order, a new block and a removal from during a save", async () => {
@@ -1290,7 +1374,7 @@ describe("DraftStore with blocks", () => {
     await refuse(0, "blocks.a.fields.link", "blocks.1.fields.link")
     expect(requests[1].content.blocks).toEqual([
       hero("Aa", "a"),
-      { ...hero("B"), fields: { heading: "B", link: null } },
+      { ...hero("B"), fields: { heading: "B" } },
     ])
     await accept(1, withIds(requests[1].content))
     expect(shown(store)).toMatchObject([

@@ -369,6 +369,7 @@
         "emptied": "Emptied",
         "confirmed": "Marked as still correct",
         "kept": "Kept over the text in Medusa",
+        "takenOut": "Taken out",
         "on": "Switched on",
         "off": "Switched off",
         "copy": "Copy",
@@ -387,6 +388,19 @@
       "titleHint": "Shown in this admin, and as the page’s name in menus and search results",
       "titleExample": "About us",
       "link": "https://… or /page",
+      "select": "Choose an option",
+      "kept": {
+        "now": "What it has now",
+        "original": "Original",
+        "takeOut": "Take out",
+        "takeOutLabel": "Take out: {{label}}",
+        "gone": "This field no longer exists. What is in it stays here, but isn’t published.",
+        "unused": "No language shows this translation.",
+        "confirm": {
+          "title": "Take this out?",
+          "text": "What “{{label}}” has now is removed. It can’t be undone, so copy it first if you still need it."
+        }
+      },
       "richText": {
         "toolbar": "Formatting of {{label}}",
         "heading": "Heading 2",
@@ -411,6 +425,7 @@
         "hasAlt": "Has alt text",
         "noAlt": "No alt text",
         "missing": "Missing image",
+        "noImage": "This is not an image",
         "failed": "The image could not be loaded"
       },
       "products": {
@@ -464,11 +479,14 @@
         "without": "No {{field}}",
         "invalid": "Not saved",
         "toFix": "{{count}} to fix",
-        "unknown": "This block can’t be edited here. It stays as it is.",
+        "gone": "No longer in this store",
+        "goneText": "This store no longer has this kind of block, so it can’t be edited or published. You can still move it, copy what is in it, and remove it.",
         "moved": "{{name}} is now block {{position}} of {{count}}.",
         "actions": {
           "label": "{{name}} actions",
           "duplicate": "Duplicate",
+          "isGone": "This store no longer has this kind of block.",
+          "isOff": "This kind of block is switched off in this store.",
           "moveUp": "Move up",
           "moveUpKeys": "{{altKey}} ↑",
           "isFirst": "This is the first block.",
@@ -487,6 +505,7 @@
           "title": "Add a block",
           "search": "Search blocks",
           "noResults": "No block matches your search.",
+          "none": "There are no blocks to add.",
           "own": "Your blocks"
         }
       },
@@ -654,6 +673,11 @@
         "image_too_large": "This file is too large. An image can be up to 20 MB.",
         "invalid_link": "Start the link with https://, http://, a single /, mailto: or tel:.",
         "invalid_option": "Choose one of the options in the list.",
+        "invalid_type": "What it has now doesn’t fit this field any more. Replace it, or take it out.",
+        "invalid_rich_text": "What it has now doesn’t fit this field any more. Replace it, or take it out.",
+        "not_translatable": "This is the same in every language now. Take out the translations.",
+        "unknown_block": "This store no longer has this kind of block. Remove it.",
+        "disabled_block": "This kind of block is switched off in this store. Remove it.",
         "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens between them, and at most 255 characters."
       },
       "images": {

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { useNamedImage } from "../lib/images"
+import { plainTextOf } from "../lib/plain-rich-text"
+import { isImageId } from "../lib/references"
 import { isMissing } from "../lib/use-error-text"
 import { asShown } from "../lib/use-page-title"
 import type { ControlProps } from "./form-field"
@@ -88,10 +90,12 @@ export const ImageField = ({
       </span>
     </>
   )
+  /** The text that the field has from when it was one for a text. */
+  const text = isGone && !isImageId(value) ? plainTextOf(value) : undefined
   const name = image
     ? asShown(image.name)
     : isGone
-      ? t("storefrontStudio.editor.image.missing")
+      ? (text ?? t("storefrontStudio.editor.image.missing"))
       : hasFailed && t("storefrontStudio.editor.image.failed")
 
   return (
@@ -132,9 +136,11 @@ export const ImageField = ({
                   className="sfs-image-line sfs-hint text-ui-fg-muted"
                 >
                   {same ??
-                    (isGone
-                      ? t("storefrontStudio.media.image.missing.text")
-                      : (hint ?? altText))}
+                    (text !== undefined
+                      ? t("storefrontStudio.editor.image.noImage")
+                      : isGone
+                        ? t("storefrontStudio.media.image.missing.text")
+                        : (hint ?? altText))}
                 </span>
               </>
             ) : (

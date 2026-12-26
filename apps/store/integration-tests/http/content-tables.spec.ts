@@ -24,13 +24,13 @@ medusaIntegrationTestRunner({
     const service = () =>
       getContainer().resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
 
-    /** Every column of the plugin's tables, as `table.column`. */
-    const columns = async (): Promise<string[]> => {
+    /** Every column of the tables with the prefix, as `table.column`. */
+    const columns = async (prefix = TABLE_PREFIX): Promise<string[]> => {
       const { rows } = await dbConnection.raw(
         `select table_name || '.' || column_name as name
          from information_schema.columns
          where table_schema = 'public' and starts_with(table_name, ?)`,
-        [TABLE_PREFIX]
+        [prefix]
       )
       return rows.map(({ name }) => name)
     }
@@ -263,7 +263,8 @@ medusaIntegrationTestRunner({
       })
 
       it("have a column for each field, translatable if it is a text, an image or a link", async () => {
-        const names = await columns()
+        // Of every table: those of the store's own blocks have no prefix.
+        const names = await columns("")
         const translatable = new Map(
           DmlEntity.getTranslatableEntities().map(({ entity, fields }) => [
             entity,

@@ -15,7 +15,6 @@ import {
 import {
   differingPaths,
   differingValues,
-  isSame,
   originalPath,
   ownPath,
   partOf,
@@ -25,6 +24,7 @@ import {
   type DraftParts,
   type EditedContent,
 } from "./draft-parts"
+import { isSame } from "./is-same"
 import type { MedusaEdit } from "./medusa-edits"
 import { isSameDraft } from "./same-draft"
 

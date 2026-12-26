@@ -5,8 +5,8 @@ import type {
   ModulesSdkTypes,
 } from "@medusajs/framework/types"
 import type { SqlEntityManager } from "@medusajs/framework/mikro-orm/postgresql"
+import { MedusaModule } from "@medusajs/framework/modules-sdk"
 import {
-  buildIdPrefixToEntityNameFromDmlObjects,
   EmitEvents,
   generateEntityId,
   InjectManager,
@@ -22,10 +22,13 @@ import {
   copySlug,
   countByLanguage,
   describeDefinition,
+  idPrefixOf,
   imageReferences,
   itemsIn,
   listsIn,
+  listsOf,
   mapItems,
+  withListsOf,
   withoutIds,
   withoutReplaces,
   type ContentError,
@@ -37,6 +40,11 @@ import {
   type StoreImage,
 } from "../../definitions"
 import { isStorableText } from "../../definitions/storable-text"
+import { storeBlocksNow, type StoreBlock } from "../../definitions/registry"
+import {
+  registerStoreBlocks,
+  reportClashes,
+} from "../../definitions/store-blocks"
 import {
   toDraft,
   toDraftSummary,
@@ -115,6 +123,11 @@ import {
   type PlacementSummary,
   type PreviousPlacement,
 } from "./placements"
+import {
+  reportMissingTables,
+  storeTables,
+  type LiveTable,
+} from "./store-tables"
 import type { TextState } from "./texts"
 import { inTurn } from "./turns"
 
@@ -125,6 +138,19 @@ export type PreviousDraft = {
   saved_revision: number
   content: StoredContent
   updated_by: string | null
+}
+
+export type SaveDraftInput = {
+  id: string
+  /** The one that the change is based on. */
+  revision: number
+  content: DraftContent
+  /**
+   * In a restore, the blocks of the version. They count as stored in place of the
+   * draft's, so their ids stay.
+   */
+  restored?: StoredBlock[]
+  user_id: string | null
 }
 
 /** A change to what is live, for the texts in Medusa that follow it. */
@@ -156,6 +182,8 @@ type InternalService<Row extends object = object> =
 
 type Dependencies = {
   logger: Logger
+  /** Medusa gives it to every module, but not when a module is tested alone. */
+  configModule?: { modules?: Record<string, unknown> }
   baseRepository: { serialize<Result>(data: unknown): Promise<Result> }
   storefrontStudioEntryService: InternalService<EntryRow>
   storefrontStudioEntryVersionService: InternalService<
@@ -184,21 +212,6 @@ const ownedModels = Object.values(models)
   .filter((model) => "entry_id" in model.parse().schema)
   .map((model) => model.name)
 
-const idPrefixes = new Map(
-  Object.entries(
-    buildIdPrefixToEntityNameFromDmlObjects(Object.values(models))
-  ).map(([prefix, model]) => [model, prefix])
-)
-
-/** What says which fields are texts, for the counts of translations. */
-const typeDescriptions = new Map(
-  [...contentTypes].map(([type, definition]) => [
-    type,
-    describeDefinition(definition),
-  ])
-)
-const blockDescriptions = [...blockTypes.values()].map(describeDefinition)
-
 /*
  * Inside a transaction, rows are written with the internal services. A
  * generated method emits all events collected so far when it returns, which is
@@ -222,17 +235,20 @@ export default class StorefrontStudioService extends MedusaService({
 
   protected readonly translations_: Dependencies["storefrontStudioEntryTranslationService"]
 
-  /** The services of every table that carries `entry_id`. */
-  protected readonly owned_: InternalService[]
-
-  /** The services of the live tables but the entry's own, by the model's name. */
-  protected readonly live_: Map<string, InternalService<LiveRow>>
+  /** The table of one of the plugin's own models. */
+  protected readonly ownTable_: (model: string) => LiveTable
 
   protected readonly options_: PluginOptions
 
   /** Medusa runs these, once every module is loaded. */
   __hooks = {
     onApplicationStart: async (): Promise<void> => {
+      reportClashes(
+        this.storeBlocks_,
+        MedusaModule.getAllJoinerConfigs(),
+        this.logger_
+      )
+      await reportMissingTables(this.storeBlocks_, this.logger_)
       await addExtraLocales(this.options_.extraLocales, this.logger_)
     },
   }
@@ -244,6 +260,11 @@ export default class StorefrontStudioService extends MedusaService({
   ) {
     super(...arguments)
     this.options_ = parseOptions(options)
+    registerStoreBlocks(
+      options?.blocks,
+      container.configModule?.modules ?? {},
+      options?.disabledBlocks
+    )
     this.logger_ = container.logger
     this.repository_ = container.baseRepository
     this.entries_ = container.storefrontStudioEntryService
@@ -252,13 +273,34 @@ export default class StorefrontStudioService extends MedusaService({
     this.imageUsage_ = container.storefrontStudioImageUsageService
     this.placements_ = container.storefrontStudioPlacementService
     this.translations_ = container.storefrontStudioEntryTranslationService
-    const serviceOf = (model: string) =>
-      container[`${lowerCaseFirst(model)}Service`]
-    this.owned_ = ownedModels.map((name) => serviceOf(name) as InternalService)
-    this.live_ = new Map(
-      liveModels.map((name) => [
+    this.ownTable_ = (model) =>
+      container[`${lowerCaseFirst(model)}Service`] as LiveTable
+  }
+
+  /*
+   * These read the registry each time, as whatever makes and reads live rows does:
+   * with a list of their own, a row could have a definition and no table.
+   */
+
+  protected get storeBlocks_(): readonly StoreBlock[] {
+    return storeBlocksNow()
+  }
+
+  /** Every table that carries `entry_id`, those of a store's blocks too. */
+  protected get owned_(): Pick<LiveTable, "delete">[] {
+    return [
+      ...ownedModels.map(this.ownTable_),
+      ...storeTables(this.storeBlocks_).values(),
+    ]
+  }
+
+  /** The live tables but the entry's own, by the model's name. */
+  protected get live_(): Map<string, LiveTable> {
+    const ofStore = storeTables(this.storeBlocks_)
+    return new Map(
+      liveModels().map((name) => [
         name,
-        serviceOf(name) as InternalService<LiveRow>,
+        ofStore.get(name) ?? this.ownTable_(name),
       ])
     )
   }
@@ -369,9 +411,10 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     const ids = new Map(current.map(({ locale, id }) => [locale, id]))
+    const definition = contentTypes.get(type)
     const rows = countByLanguage(content, {
-      type: typeDescriptions.get(type),
-      blockTypes: blockDescriptions,
+      type: definition && describeDefinition(definition),
+      blockTypes: [...blockTypes.values()].map(describeDefinition),
     }).map((counts) => ({ ...counts, id: ids.get(counts.locale), entry_id }))
     const kept = new Set(rows.map(({ id }) => id))
     await this.translations_.delete(
@@ -499,8 +542,8 @@ export default class StorefrontStudioService extends MedusaService({
     // Someone who deletes one of its images deletes the same rows of its use.
     await lockImagesOf(id, sharedContext)
     await lockAddresses(type, [addresses], sharedContext)
-    for (const service of this.owned_) {
-      await service.delete({ entry_id: id }, sharedContext)
+    for (const table of this.owned_) {
+      await table.delete({ entry_id: id }, sharedContext)
     }
     await this.entries_.delete(id, sharedContext)
     return { type, addresses }
@@ -927,8 +970,8 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveState> {
     const rows: LiveRows = {}
-    for (const [model, service] of this.live_) {
-      const found = await service.list(
+    for (const [model, table] of this.live_) {
+      const found = await table.list(
         { entry_id: entry.id },
         {},
         sharedContext
@@ -955,14 +998,14 @@ export default class StorefrontStudioService extends MedusaService({
     next: LiveState,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<EntryRow> {
-    for (const [model, service] of this.live_) {
+    for (const [model, table] of this.live_) {
       const rows = (next.rows[model] ?? []).map((row) => toRowData(row))
       const kept = new Set(rows.map((row) => row.id))
       const removed = (current[model] ?? []).flatMap((row) =>
         row.id !== undefined && !kept.has(row.id) ? [row.id] : []
       )
-      await service.delete(removed, sharedContext)
-      await service.upsert(rows, sharedContext)
+      await table.delete(removed, sharedContext)
+      await table.upsert(rows, sharedContext)
     }
     return await this.entries_.update(
       {
@@ -984,12 +1027,7 @@ export default class StorefrontStudioService extends MedusaService({
   @InjectManager()
   @EmitEvents()
   async saveDraft(
-    input: {
-      id: string
-      revision: number
-      content: DraftContent
-      user_id: string | null
-    },
+    input: SaveDraftInput,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousDraft }> {
     const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
@@ -1006,12 +1044,7 @@ export default class StorefrontStudioService extends MedusaService({
 
   @InjectTransactionManager()
   protected async saveDraft_(
-    input: {
-      id: string
-      revision: number
-      content: DraftContent
-      user_id: string | null
-    },
+    input: SaveDraftInput,
     imageIds: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{
@@ -1035,6 +1068,7 @@ export default class StorefrontStudioService extends MedusaService({
       input.id,
       input.content.blocks,
       draft.content.blocks,
+      input.restored,
       sharedContext
     )
     const published = await publishedRevisions([input.id], sharedContext)
@@ -1554,9 +1588,10 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entries: LiveEntry[]; count: number }> {
     const model = contentTypes.get(type)?.model ?? ""
-    const service = this.live_.get(model)
-    const localeService = this.live_.get(localeModel)
-    if (!service || !localeService) {
+    const tables = this.live_
+    const table = tables.get(model)
+    const localeTable = tables.get(localeModel)
+    if (!table || !localeTable) {
       return { entries: [], count: 0 }
     }
     const isOn =
@@ -1588,8 +1623,8 @@ export default class StorefrontStudioService extends MedusaService({
       {},
       sharedContext
     )
-    const rows = await service.list({ entry_id: ids }, {}, sharedContext)
-    const localeRows = await localeService.list(
+    const rows = await table.list({ entry_id: ids }, {}, sharedContext)
+    const localeRows = await localeTable.list(
       { entry_id: ids },
       {},
       sharedContext
@@ -1618,7 +1653,10 @@ export default class StorefrontStudioService extends MedusaService({
     }
   }
 
-  /** The content of a new entry that copies this one's draft. */
+  /**
+   * The content of a new entry that copies this one's draft. Blocks and lists
+   * without a definition are left out: they could not get ids that fit a table.
+   */
   @InjectManager()
   async copyContent(
     id: string,
@@ -1674,7 +1712,11 @@ export default class StorefrontStudioService extends MedusaService({
             },
           ])
         ),
-        blocks: draft.blocks.map(withoutIds),
+        blocks: draft.blocks.flatMap((block) => {
+          const definition = blockTypes.get(block.type)
+          const lists = definition && listsOf(definition).map(([name]) => name)
+          return lists ? [withoutIds(withListsOf(block, lists))] : []
+        }),
       },
     }
   }
@@ -2226,18 +2268,26 @@ export default class StorefrontStudioService extends MedusaService({
    * Refuses an id that cannot be the id of the live row of the block, or of the
    * item in it: one without the prefix of its table, or one that another entry
    * has. An id that is not in the stored draft may be one that an undo brings
-   * back.
+   * back. One that is stored in the same place stays: the definition can be gone,
+   * or have got another table or prefix since. In a restore, `restored` has the
+   * blocks that count as stored.
    */
   @InjectTransactionManager()
   protected async checkBlockIds_(
     entryId: string,
     blocks: DraftBlock[],
-    stored: StoredBlock[],
+    draft: StoredBlock[],
+    restored: StoredBlock[] | undefined,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
-    refuseBlockIds(blocks, (id, prefix) => !id.startsWith(`${prefix}_`))
+    const isStored = placesIn(restored ?? draft)
+    refuseBlockIds(
+      blocks,
+      (id, prefix, block, list) =>
+        !(prefix && id.startsWith(`${prefix}_`)) && !isStored(id, block, list)
+    )
 
-    const known = pathsById(stored)
+    const known = pathsById(draft)
     const paths = pathsById(blocks)
     const added = [...paths.keys()].filter((id) => !known.has(id))
     if (added.length === 0) {
@@ -2293,23 +2343,53 @@ function pathsById(blocks: StoredBlock[]): Map<string, string> {
 }
 
 /**
+ * Tells whether these blocks have an id in the same place: that of a block of the
+ * same type, or in the same list of the same block.
+ */
+function placesIn(
+  stored: StoredBlock[]
+): (id: string, block: DraftBlock, list?: string) => boolean {
+  const blocksById = new Map(stored.map((block) => [block.id, block]))
+  return (id, { id: blockId, type }, list) => {
+    const block = blockId === undefined ? undefined : blocksById.get(blockId)
+    if (block?.type !== type) {
+      return false
+    }
+    return (
+      list === undefined ||
+      listsIn(block).some(
+        ([name, items]) => name === list && items.some((item) => item.id === id)
+      )
+    )
+  }
+}
+
+/**
  * Asks for each block and each item of a list whether its id is refused, with the
- * prefix that it should have. As in the content check, a refused id is not in the
- * path: its position is.
+ * prefix that it should have, if there is a table for it. As in the content check,
+ * a refused id is not in the path: its position is.
  */
 function refuseBlockIds(
   blocks: DraftBlock[],
-  isRefused: (id: string, prefix: string) => boolean
+  isRefused: (
+    id: string,
+    prefix: string | undefined,
+    block: DraftBlock,
+    /** The name of the field that an item is in. */
+    list?: string
+  ) => boolean
 ): void {
   const errors: ContentError[] = []
   /** Returns the path of what has the id. */
   const check = (
     id: string | undefined,
-    prefix: string,
+    block: DraftBlock,
+    list: string | undefined,
     parentPath: string,
     index: number
   ): string => {
-    if (id === undefined || !isRefused(id, prefix)) {
+    const prefix = rowPrefixOf(block.type, list)
+    if (id === undefined || !isRefused(id, prefix, block, list)) {
       return `${parentPath}.${id ?? index}`
     }
     const path = `${parentPath}.${index}`
@@ -2321,11 +2401,10 @@ function refuseBlockIds(
     return path
   }
   blocks.forEach((block, index) => {
-    const path = check(block.id, idPrefixOf(block.type), "blocks", index)
+    const path = check(block.id, block, undefined, "blocks", index)
     for (const [list, items] of listsIn(block)) {
-      const prefix = idPrefixOf(block.type, list)
       items.forEach((item, itemIndex) =>
-        check(item.id, prefix, `${path}.fields.${list}`, itemIndex)
+        check(item.id, block, list, `${path}.fields.${list}`, itemIndex)
       )
     }
   })
@@ -2352,21 +2431,24 @@ function withBlockIds(content: DraftContent): DraftContent {
 }
 
 function newId(type: string, list?: string): string {
-  return generateEntityId(undefined, idPrefixOf(type, list))
-}
-
-/** Of a block's table, or of the table of one of its lists. */
-function idPrefixOf(type: string, list?: string): string {
-  const definition = blockTypes.get(type)
-  const field = list === undefined ? definition : definition?.fields[list]
-  const prefix = field && "model" in field && idPrefixes.get(field.model)
+  const prefix = rowPrefixOf(type, list)
   if (!prefix) {
     throw new MedusaError(
       MedusaError.Types.UNEXPECTED_STATE,
       `The block type "${type}"${list ? `, in "${list}",` : ""} has no table with an id prefix.`
     )
   }
-  return prefix
+  return generateEntityId(undefined, prefix)
+}
+
+/**
+ * Of a block's table, or of the table of one of its lists. `undefined` when there
+ * is no such block or list any more.
+ */
+function rowPrefixOf(type: string, list?: string): string | undefined {
+  const definition = blockTypes.get(type)
+  const field = list === undefined ? definition : definition?.fields[list]
+  return field && "model" in field ? idPrefixOf(field.model) : undefined
 }
 
 /**

@@ -149,7 +149,11 @@ describe("describeDefinition", () => {
 
 describe("checkDraft", () => {
   it("returns complete content unchanged", () => {
-    expect(checkDraft(page, complete)).toEqual({ content: complete, errors: [] })
+    expect(checkDraft(page, complete)).toEqual({
+      content: complete,
+      errors: [],
+      warnings: [],
+    })
   })
 
   it("accepts a draft with nothing in it and fills in every field", () => {
@@ -187,6 +191,7 @@ describe("checkDraft", () => {
         ],
       },
       errors: [],
+      warnings: [],
     })
   })
 
@@ -347,6 +352,7 @@ describe("checkForPublish", () => {
     expect(checkForPublish(page, complete)).toEqual({
       content: complete,
       errors: [],
+      warnings: [],
     })
   })
 

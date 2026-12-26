@@ -2,7 +2,7 @@
 
 A [Medusa](https://medusajs.com) plugin for the content around your products: pages built from blocks, navigation menus, site settings and rich product descriptions, all managed in the Medusa admin. A store does not need a separate CMS beside it.
 
-> **Status: before the first release.** Pages with six kinds of blocks, Hero, Product grid, Image with text, Rich text, FAQ and Call to action, can be drafted, translated, published and read, with an address in each of the store's languages. They are for all sales channels or chosen ones, and each channel can have its own homepage. Medusa's admin has a Storefront section with a list of the pages, where you can search, filter and sort them, duplicate, unpublish and delete one, and choose the homepages, and an editor that creates, changes, translates and publishes them, with a live preview of the draft on your own storefront. A media library has the images for them, with an alt text in each language. [The plugin's README](packages/plugin/README.md) describes the setup with its peer dependencies, the screens, the routes, the events and the hook, and [the product spec](docs/product-spec.md) says what is planned.
+> **Status: before the first release.** Pages with six kinds of blocks, Hero, Product grid, Image with text, Rich text, FAQ and Call to action, and with blocks that a store [defines itself](packages/plugin/README.md#your-own-blocks), can be drafted, translated, published and read, with an address in each of the store's languages. They are for all sales channels or chosen ones, and each channel can have its own homepage. Medusa's admin has a Storefront section with a list of the pages, where you can search, filter and sort them, duplicate, unpublish and delete one, and choose the homepages, and an editor that creates, changes, translates and publishes them, with a live preview of the draft on your own storefront. A media library has the images for them, with an alt text in each language. [The plugin's README](packages/plugin/README.md) describes the setup with its peer dependencies, the screens, the routes, the events and the hook, and [the product spec](docs/product-spec.md) says what is planned.
 
 ## What is in here
 
@@ -46,7 +46,7 @@ The database uses port 5432. If Docker says the port is taken, stop the other Po
 | `pnpm gate` | `check`, then the production builds of the store and the storefront, the API tests and the browser tests; needs `pnpm db:up` |
 | `pnpm test:browser` | Builds the packages, the store and the storefront, and runs the browser tests. Add a name, such as `storefront-section`, to run one file |
 
-CI runs `pnpm gate` on every pull request.
+CI runs all of `pnpm gate` on every pull request, split over parallel jobs: one for `check` and the API tests, and three with a third of the browser tests each. The job `gate` passes only when all of them did. A browser job that fails keeps `apps/store/test-results` as an artifact of the run for a week.
 
 The browser tests use [Playwright](https://playwright.dev) and need its Chromium once on each machine, and again after an upgrade of Playwright:
 

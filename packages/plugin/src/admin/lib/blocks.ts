@@ -2,12 +2,15 @@ import type {
   DefinitionDescription,
   DraftBlock,
   DraftItem,
+  FieldDescription,
   FieldValue,
 } from "../../definitions"
 import { isRecord } from "../../definitions/is-record"
 import { isItems, mapItems, withoutIds } from "../../definitions/items"
 import { withoutReplaces } from "../../definitions/replaces"
 import { emptyFields, itemDefinition } from "./definitions"
+import { isSame } from "./is-same"
+import { misfitOf } from "./misfits"
 
 /**
  * A block on the screen. A new one gets its id only from the save that stores
@@ -110,9 +113,85 @@ export const newBlock = (definition: DefinitionDescription): EditedBlock =>
     translations: {},
   })
 
-/** Without the ids, which are the original's. */
-export const copyOf = ({ key: _key, ...block }: EditedBlock): EditedBlock =>
-  withKey(withoutReplaces({ blocks: [withoutIds(block)] }).blocks[0])
+/**
+ * Without the ids, which are the original's, and without what the definition does
+ * not allow any more: the server keeps that only where it is stored.
+ */
+export function copyOf(
+  block: EditedBlock,
+  definition: DefinitionDescription,
+  /** The same block as it is stored. Missing for one that is not yet. */
+  stored: EditedBlock | undefined
+): EditedBlock {
+  const { key: _key, ...allowed } = withAllowed(block, definition, stored)
+  const lists = new Map(
+    definition.fields.map((field) => [field.name, itemDefinition(definition, field)])
+  )
+  return withKey(
+    withoutReplaces({
+      blocks: [
+        withoutIds(
+          mapItems<Omit<EditedBlock, "key">, EditedItem>(allowed, (item, list) =>
+            withAllowed(
+              item,
+              lists.get(list) ?? definition,
+              itemsOf(stored, list).find(({ key }) => key === item.key)
+            )
+          )
+        ),
+      ],
+    }).blocks[0]
+  )
+}
+
+/**
+ * Without the fields that are gone, and without a stored value that does not fit.
+ * One that was only typed stays, and its field says what is wrong with it.
+ */
+function withAllowed<Owner extends EditedBlock | EditedItem>(
+  owner: Owner,
+  definition: DefinitionDescription,
+  stored: EditedBlock | EditedItem | undefined
+): Owner {
+  const empty = emptyFields(definition)
+  const fieldOf = (name: string) =>
+    definition.fields.find((field) => field.name === name)
+  const isLeftOver = (field: FieldDescription, value: unknown, was: unknown) =>
+    misfitOf(field, value) !== undefined && isSame(value, was)
+  return {
+    ...owner,
+    fields: Object.fromEntries(
+      Object.entries(owner.fields).flatMap(([name, value]) => {
+        const field = fieldOf(name)
+        if (!field) {
+          return []
+        }
+        // The server would fill in what is missing. The draft would then not be
+        // the one that was sent, which counts when the answer is lost.
+        return isLeftOver(field, value, stored?.fields[name])
+          ? [[name, empty[name]]]
+          : [[name, value]]
+      })
+    ),
+    translations: Object.fromEntries(
+      Object.entries(owner.translations).map(([locale, texts]) => [
+        locale,
+        Object.fromEntries(
+          Object.entries(texts).flatMap(([name, text]) => {
+            const field = fieldOf(name)
+            const was = stored?.translations[locale]?.[name]?.value
+            if (!field?.translatable || isLeftOver(field, text.value, was)) {
+              return []
+            }
+            // It can be from before the original was replaced by one that fits.
+            const original = misfitOf(field, text.original) ? "" : text.original
+            return [[name, { ...text, original }]]
+          })
+        ),
+      ])
+    ),
+  }
+}
 
 /**
  * The same blocks, or items of a list, with one of them one place up (-1) or down
@@ -177,7 +256,8 @@ export function summaryOf(
       }
       continue
     }
-    const value = String(content)
+    // One of another kind is from before the definition changed, and is no text.
+    const value = typeof content === "string" ? content : ""
     let text = ""
     if (kind === "text" || kind === "textarea") {
       text = value

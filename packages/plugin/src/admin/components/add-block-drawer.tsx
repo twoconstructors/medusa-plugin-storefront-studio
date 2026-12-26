@@ -1,7 +1,10 @@
 import { Button, Drawer, Heading, Input, Text } from "@medusajs/ui"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import type { DefinitionDescription } from "../../definitions"
+import type {
+  BlockDescription,
+  DefinitionDescription,
+} from "../../definitions"
 import { isBuiltIn } from "../lib/block-pictures"
 import { useDefinitionTexts } from "../lib/definitions"
 import { BlockThumbnail } from "./block-picture"
@@ -12,13 +15,16 @@ type Option = {
   description: string
 }
 
-/** Offers the blocks that there are. Whoever opens it moves the focus after it. */
+/**
+ * Offers the blocks that there are, but not those that are switched off. Whoever
+ * opens it moves the focus after it.
+ */
 export const AddBlockDrawer = ({
   blockTypes,
   onChoose,
   onClose,
 }: {
-  blockTypes: DefinitionDescription[]
+  blockTypes: BlockDescription[]
   onChoose: (definition: DefinitionDescription) => void
   onClose: () => void
 }) => {
@@ -28,7 +34,8 @@ export const AddBlockDrawer = ({
   const searchInput = useRef<HTMLInputElement>(null)
 
   const words = search.toLowerCase().split(/\s+/)
-  const options = blockTypes
+  const offered = blockTypes.filter(({ is_enabled }) => is_enabled)
+  const options = offered
     .map((definition) => ({
       definition,
       label: labelOf(definition),
@@ -98,7 +105,9 @@ export const AddBlockDrawer = ({
             className={options.length > 0 ? "sr-only" : "text-ui-fg-muted"}
           >
             {options.length === 0 &&
-              t("storefrontStudio.editor.blocks.drawer.noResults")}
+              t(
+                `storefrontStudio.editor.blocks.drawer.${offered.length === 0 ? "none" : "noResults"}`
+              )}
           </Text>
         </Drawer.Body>
         <Drawer.Footer>

@@ -18,17 +18,20 @@ import {
   type DefinitionGroup,
 } from "../lib/definitions"
 import { fieldRows } from "../lib/field-rows"
+import { isUnshowable, misfitOf } from "../lib/misfits"
 import { idsIn } from "../lib/references"
 import { CollectionField } from "./collection-field"
 import { FormField, type ControlProps } from "./form-field"
 import { ImageField } from "./image-field"
+import { MisfitValue } from "./kept-value"
 import { ProductsField } from "./products-field"
 import { RichTextField } from "./rich-text-field"
 
 /**
  * The form of a content type's, a block's or an item's own fields, built from its
  * definition, in the rows of `fieldRows`. It leaves out those that do not count
- * beside what the others have now, which keep their values.
+ * beside what the others have now, which keep their values. A value that does not
+ * fit its field any more is shown there, to be replaced.
  */
 export const DefinitionFields = ({
   group,
@@ -57,7 +60,11 @@ export const DefinitionFields = ({
   onChange: (name: string, value: FieldValue) => void
 }) =>
   fieldRows(definition).map((wholeRow) => {
-    const row = wholeRow.filter((field) => isInUse(definition, field, values))
+    const isShown = (field: FieldDescription) =>
+      isInUse(definition, field, values) ||
+      // It stops a publish all the same.
+      misfitOf(field, values[field.name]) !== undefined
+    const row = wholeRow.filter(isShown)
     if (row.length === 0) {
       return null
     }
@@ -72,6 +79,7 @@ export const DefinitionFields = ({
         field={field}
         rows={rows}
         isDeciding={isDeciding(definition, field)}
+        isInUse={isInUse(definition, field, values)}
         // Missing when the field is newer than the draft. It is no list.
         value={(values[field.name] as FieldValue) ?? emptyValue(field)}
         path={pathOf(field.name)}
@@ -109,6 +117,7 @@ const DefinitionField = ({
   field,
   rows,
   isDeciding,
+  isInUse,
   value,
   path,
   error,
@@ -121,6 +130,8 @@ const DefinitionField = ({
   rows: number
   /** Whether other fields depend on it. */
   isDeciding: boolean
+  /** Whether it counts beside the others. If not, it has a value to take out. */
+  isInUse: boolean
   value: FieldValue
   path: string
   error: ContentError | undefined
@@ -135,7 +146,8 @@ const DefinitionField = ({
     optionDescriptionOf,
   } = useDefinitionTexts(group)
   const label = fieldLabelOf(type, field)
-  const isFilledImage = kind === "image" && value !== ""
+  const isBroken = isUnshowable(field, value)
+  const isFilledImage = kind === "image" && value !== "" && !isBroken
   return (
     <FormField
       label={label}
@@ -150,26 +162,41 @@ const DefinitionField = ({
       }
       isOptional={!required && kind !== "boolean"}
       isInline={kind === "boolean"}
+      kept={
+        isBroken && (
+          <MisfitValue
+            label={label}
+            value={value}
+            path={path}
+            onTakeOut={
+              // A choice always has one of its options.
+              kind === "select" ? undefined : () => onChange(emptyValue(field))
+            }
+          />
+        )
+      }
     >
-      {(control) => (
-        <FieldControl
-          {...control}
-          kind={kind}
-          label={label}
-          rows={rows}
-          path={path}
-          error={error}
-          hasCards={isDeciding}
-          options={options?.map((option) => ({
-            value: option.value,
-            label: optionLabelOf(type, field, option),
-            description: optionDescriptionOf(type, field, option),
-          }))}
-          hint={hint}
-          value={value}
-          onChange={onChange}
-        />
-      )}
+      {(control) =>
+        (isInUse || !isBroken) && (
+          <FieldControl
+            {...control}
+            kind={kind}
+            label={label}
+            rows={rows}
+            path={path}
+            error={error}
+            hasCards={isDeciding}
+            options={options?.map((option) => ({
+              value: option.value,
+              label: optionLabelOf(type, field, option),
+              description: optionDescriptionOf(type, field, option),
+            }))}
+            hint={hint}
+            value={isBroken ? undefined : value}
+            onChange={onChange}
+          />
+        )
+      }
     </FormField>
   )
 }
@@ -323,7 +350,8 @@ export const FieldControl = ({
       ) : (
         <Select value={text} onValueChange={onChange}>
           <Select.Trigger {...control} className="sfs-input" aria-label={label}>
-            <Select.Value />
+            {/* Only when what was chosen is gone from the options. */}
+            <Select.Value placeholder={t("storefrontStudio.editor.select")} />
           </Select.Trigger>
           <Select.Content className="sfs-options">
             {options.map((option) => (

@@ -27,21 +27,39 @@ const WITH_BUTTON: readonly FieldKind[] = [
   "collection",
 ]
 
-/**
- * Moves the focus to a field in the editor, by its `data-path`, or to its first
- * button when it has only those. Tells whether there is one.
- */
-export function focusField(path: string): boolean {
-  const field = document.querySelector(
+const fieldAt = (path: string) =>
+  document.querySelector(
     // The path of a product has its id, which can have any characters.
     `.sfs-editor [data-path="${CSS.escape(path)}"]`
   )
-  const control =
-    field?.querySelector<HTMLElement>(CONTROL) ??
-    field?.querySelector<HTMLElement>("button")
+
+/**
+ * What a field in the editor is changed with, by its `data-path`, or its first
+ * button when it has only those.
+ */
+export function controlAt(path: string): HTMLElement | null {
+  const field = fieldAt(path)
+  for (const control of [
+    CONTROL,
+    // Of a choice whose option is gone, none is chosen.
+    "[role=radio]",
+    // Not those of what it has and cannot show: that is to be replaced.
+    "button:not(.sfs-kept button)",
+  ]) {
+    const found = field?.querySelector<HTMLElement>(control)
+    if (found) {
+      return found
+    }
+  }
+  return null
+}
+
+/** Moves the focus to a field in the editor. Tells whether there is one. */
+export function focusField(path: string): boolean {
+  const control = controlAt(path)
   control?.focus()
-  field?.scrollIntoView({ block: "nearest" })
-  return control != null
+  fieldAt(path)?.scrollIntoView({ block: "nearest" })
+  return control !== null
 }
 
 /** A control with its label, and below it a hint, or why its value is refused. */
@@ -56,6 +74,7 @@ export const FormField = ({
   isInline = false,
   mark,
   original,
+  kept,
   action,
   children,
 }: {
@@ -77,6 +96,8 @@ export const FormField = ({
   mark?: ReactNode
   /** For a translation: what it translates, above the control. */
   original?: ReactNode
+  /** What it has and the control cannot show, above the control. */
+  kept?: ReactNode
   /** A button below all of it. */
   action?: ReactNode
   children: (control: ControlProps) => ReactNode
@@ -122,10 +143,13 @@ export const FormField = ({
   return (
     <div className="sfs-field flex flex-col gap-y-1" data-path={path}>
       {isInline ? (
-        <div className="flex items-center gap-x-2">
-          {control}
-          {labelElement}
-        </div>
+        <>
+          <div className="flex items-center gap-x-2">
+            {control}
+            {labelElement}
+          </div>
+          {kept}
+        </>
       ) : (
         <>
           {mark ? (
@@ -143,6 +167,7 @@ export const FormField = ({
               {original}
             </span>
           )}
+          {kept}
           {control}
         </>
       )}

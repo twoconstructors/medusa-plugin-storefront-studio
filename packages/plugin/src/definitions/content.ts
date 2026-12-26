@@ -1,5 +1,12 @@
 import { normalizeLocale } from "@medusajs/framework/utils"
-import { checkSlug, refuseUnknownKeys, type ContentError } from "./checks"
+import {
+  checkSlug,
+  goneFields,
+  refuseUnknownKeys,
+  staysAsStored,
+  type Check,
+  type ContentError,
+} from "./checks"
 import {
   isInUse,
   labelOf,
@@ -17,11 +24,11 @@ import {
   type StoreValue,
 } from "./fields"
 import { isRecord } from "./is-record"
-import { listsIn, MAX_ITEMS } from "./items"
-import { blockTypes } from "./registry"
-import { isStorableText } from "./storable-text"
+import { ownValue } from "./is-same"
+import { isItems, listsIn, MAX_ITEMS } from "./items"
 import { isLocaleCode, ORIGINAL } from "./locales"
-import { isTranslatable } from "./translatable"
+import { blockTypes, isDisabled, isTranslatable } from "./registry"
+import { isStorableText } from "./storable-text"
 import {
   checkBlockTranslations,
   checkEntryTranslations,
@@ -100,25 +107,35 @@ export const NO_CHANNEL: ContentError = {
   message: "At least one sales channel is required.",
 }
 
-/** `content` is there only when there are no errors. */
-export type ContentCheck =
+/**
+ * `content` is there only when there are no errors. `warnings` are about what is
+ * kept in it, or would be, although its definition does not allow it any more.
+ */
+export type ContentCheck = { warnings: ContentError[] } & (
   | { content: DraftContent; errors: [] }
   | { content: null; errors: ContentError[] }
+)
 
 /**
  * Checks the shape of a draft and returns it as it is stored, with every field
  * present. Missing required fields are allowed. Any other key than those of
  * `DraftContent` is refused, so a route takes `revision` off the request's body
  * first. The size is checked here only, because a publish stores what was saved.
+ *
+ * `stored` is the draft that this one replaces. What it has already, in the same
+ * block or item, stays with a warning when its definition is gone or has changed.
+ * It also may have blocks of a type that is switched off.
  */
 export function checkDraft(
   type: ContentTypeDefinition,
-  input: unknown
+  input: unknown,
+  stored?: StoredContent
 ): ContentCheck {
-  const checked = checkContent(type, input, false)
+  const checked = checkContent(type, input, stored, false)
   if (checked.content && isTooLarge(checked.content)) {
     return {
       content: null,
+      warnings: checked.warnings,
       errors: [
         {
           path: "",
@@ -133,13 +150,14 @@ export function checkDraft(
 
 /**
  * Checks everything a live entry needs, and reports all problems at once.
- * Whether its channels exist and its slug is free, only the database knows.
+ * Whether its channels exist and its slug is free, only the database knows. What
+ * is in a field that is gone is not in the `content` that this gives.
  */
 export function checkForPublish(
   type: ContentTypeDefinition,
   input: unknown
 ): ContentCheck {
-  return checkContent(type, input, true)
+  return checkContent(type, input, undefined, true)
 }
 
 /**
@@ -285,44 +303,43 @@ function isTooLarge(content: DraftContent): boolean {
 function checkContent(
   type: ContentTypeDefinition,
   input: unknown,
-  publishing: boolean
+  stored: StoredContent | undefined,
+  isPublish: boolean
 ): ContentCheck {
   if (!isRecord(input)) {
     return {
       content: null,
+      warnings: [],
       errors: [
         { path: "", code: "invalid_type", message: "Content must be an object." },
       ],
     }
   }
 
-  const errors: ContentError[] = []
+  const check: Check = { isPublish, errors: [], warnings: [] }
+  const { errors, warnings } = check
   refuseUnknownKeys(
     input,
     ["title", "slug", "sales_channel_ids", "fields", "translations", "blocks"],
     "",
     errors
   )
-  const title = checkTitle(input.title, publishing, errors)
+  const title = checkTitle(input.title, check)
   const slug = checkSlug(input.slug, "slug", errors)
-  if (publishing && (input.slug ?? "") === "") {
+  if (isPublish && (input.slug ?? "") === "") {
     errors.push({
       path: "slug",
       code: "required",
       message: "Address is required.",
     })
   }
-  const sales_channel_ids = checkChannels(
-    input.sales_channel_ids,
-    publishing,
-    errors
-  )
+  const sales_channel_ids = checkChannels(input.sales_channel_ids, check)
   const fields = checkFields(
     type,
     input.fields,
+    stored?.fields,
     "fields",
-    publishing,
-    errors,
+    check,
     checkValue
   )
   const content: DraftContent = {
@@ -334,19 +351,19 @@ function checkContent(
       type,
       input.translations,
       { title, fields },
-      errors
+      stored?.translations,
+      check
     ),
-    blocks: checkBlocks(input.blocks, publishing, errors),
+    blocks: checkBlocks(input.blocks, stored?.blocks, check),
   }
   return errors.length > 0
-    ? { content: null, errors }
-    : { content, errors: [] }
+    ? { content: null, errors, warnings }
+    : { content, errors: [], warnings }
 }
 
 function checkTitle(
   input: unknown,
-  publishing: boolean,
-  errors: ContentError[]
+  { isPublish, errors }: Check
 ): string {
   const title = input ?? ""
   if (typeof title !== "string") {
@@ -362,7 +379,7 @@ function checkTitle(
     errors.push({ path: "title", ...parsed.problem })
     return ""
   }
-  if (publishing && parsed.value === "") {
+  if (isPublish && parsed.value === "") {
     errors.push({
       path: "title",
       code: "required",
@@ -374,8 +391,7 @@ function checkTitle(
 
 function checkChannels(
   input: unknown,
-  publishing: boolean,
-  errors: ContentError[]
+  { isPublish, errors }: Check
 ): string[] | null {
   const ids = input ?? null
   if (!isListOfTexts(ids)) {
@@ -386,15 +402,15 @@ function checkChannels(
     })
     return null
   }
-  if (publishing && ids?.length === 0) {
+  if (isPublish && ids?.length === 0) {
     errors.push(NO_CHANNEL)
   }
   return ids && [...new Set(ids)]
 }
 
 /**
- * `check` gives a field's value as it is stored. For a refused one, it adds the
- * errors and gives `undefined`.
+ * `checkOne` gives a field's value as it is stored, and gets the one that the
+ * stored draft has. For a refused one, it adds the errors and gives `undefined`.
  */
 function checkFields<
   Field extends FieldDefinition | ListDefinition,
@@ -402,16 +418,18 @@ function checkFields<
 >(
   definition: { fields: Record<string, Field>; together?: string[][] },
   input: unknown,
+  stored: Record<string, Value> | undefined,
   path: string,
-  publishing: boolean,
-  errors: ContentError[],
-  check: (
+  check: Check,
+  checkOne: (
     field: Field,
     value: unknown,
+    stored: Value | undefined,
     path: string,
-    errors: ContentError[]
+    check: Check
   ) => Value | undefined
 ): Record<string, Value> {
+  const { isPublish, errors } = check
   const values = input ?? {}
   if (!isRecord(values)) {
     errors.push({
@@ -423,22 +441,27 @@ function checkFields<
   }
 
   const known = Object.entries(definition.fields)
-  refuseUnknownKeys(
+  const result = goneFields(
     values,
     known.map(([name]) => name),
+    stored,
     path,
-    errors
+    check
   )
-
-  const result: Record<string, Value> = {}
   for (const [name, field] of known) {
-    const value = check(field, values[name], `${path}.${name}`, errors)
+    const value = checkOne(
+      field,
+      values[name],
+      ownValue(stored, name),
+      `${path}.${name}`,
+      check
+    )
     if (value === undefined) {
       continue
     }
     result[name] = value
     if (
-      publishing &&
+      isPublish &&
       field.required &&
       isEmpty(value) &&
       isInUse(definition, field, values)
@@ -451,7 +474,7 @@ function checkFields<
     }
   }
 
-  if (publishing) {
+  if (isPublish) {
     for (const group of definition.together ?? []) {
       // A refused value is not in `result`. It was filled in, so the others of
       // its group are still needed.
@@ -481,49 +504,66 @@ function isEmpty(value: BlockValues[string] | undefined): boolean {
   return value === "" || (Array.isArray(value) && value.length === 0)
 }
 
-function checkValue(
+function checkValue<Stored>(
   field: FieldDefinition,
   input: unknown,
+  stored: Stored | undefined,
   path: string,
-  errors: ContentError[]
-): FieldValue | undefined {
-  const parsed = field.parse(input ?? field.empty)
-  if ("problem" in parsed) {
-    errors.push({ path, ...parsed.problem })
-    return undefined
+  check: Check
+): FieldValue | Stored | undefined {
+  const value = input ?? field.empty
+  const parsed = field.parse(value)
+  if ("value" in parsed) {
+    return parsed.value
   }
-  return parsed.value
+  return staysAsStored({ path, ...parsed.problem }, value, stored, check)
+    ? stored
+    : undefined
 }
 
-/** `ids` has those of the blocks and items before it, and gets those of this one. */
+/**
+ * `stored` is what the stored draft has in the field, which can have been one of
+ * another kind. `ids` has those of the blocks and items before it, and gets those
+ * of this one.
+ */
 function checkItems(
   list: ListDefinition,
   input: unknown,
+  stored: BlockValues[string] | undefined,
   path: string,
   ids: Set<string>,
-  publishing: boolean,
-  errors: ContentError[]
-): DraftItem[] | undefined {
+  check: Check
+): BlockValues[string] | undefined {
   const items = input ?? []
+  const stays = (problem: ContentError) =>
+    staysAsStored(problem, items, stored, check)
   if (!Array.isArray(items)) {
-    errors.push({
+    return stays({
       path,
       code: "invalid_type",
       message: "This must be a list.",
     })
-    return undefined
+      ? stored
+      : undefined
   }
   if (items.length > MAX_ITEMS) {
-    errors.push({
+    return stays({
       path,
       code: "too_many_items",
       message: `There can be at most ${MAX_ITEMS} here.`,
     })
-    return undefined
+      ? stored
+      : undefined
   }
+  const { errors } = check
+  const before = new Map(
+    isItems(stored) ? stored.map((item) => [item.id, item]) : []
+  )
+  let staysWhole = false
   const checked = items.flatMap((item: unknown, index): DraftItem[] => {
     if (!isRecord(item)) {
-      errors.push({
+      // Such as a product, from when the field had those.
+      staysWhole = stays({
         path: `${path}.${index}`,
         code: "invalid_type",
         message: "An item of a list must be an object.",
@@ -531,13 +571,14 @@ function checkItems(
       return []
     }
     const { id, path: ownPath } = checkId(item.id, index, path, ids, errors)
+    const storedItem = id === undefined ? undefined : before.get(id)
     refuseUnknownKeys(item, ["id", "fields", "translations"], ownPath, errors)
     const fields = checkFields(
       list,
       item.fields,
+      storedItem?.fields,
       `${ownPath}.fields`,
-      publishing,
-      errors,
+      check,
       checkValue
     )
     return [
@@ -548,13 +589,17 @@ function checkItems(
           list,
           item.translations,
           fields,
+          storedItem?.translations,
           `${ownPath}.translations`,
-          errors
+          check
         ),
       },
     ]
   })
-  return checked.length === items.length ? checked : undefined
+  if (checked.length === items.length) {
+    return checked
+  }
+  return staysWhole ? stored : undefined
 }
 
 /**
@@ -592,32 +637,35 @@ function checkId(
 
 function checkBlocks(
   input: unknown,
-  publishing: boolean,
-  errors: ContentError[]
+  stored: StoredBlock[] = [],
+  check: Check
 ): DraftBlock[] {
   const blocks = input ?? []
   if (!Array.isArray(blocks)) {
-    errors.push({
+    check.errors.push({
       path: "blocks",
       code: "invalid_type",
       message: "Blocks must be a list.",
     })
     return []
   }
+  const before = new Map(stored.map((block) => [block.id, block]))
   const ids = new Set<string>()
   return blocks.flatMap((block: unknown, index) => {
-    const checked = checkBlock(block, index, ids, publishing, errors)
+    const checked = checkBlock(block, index, before, ids, check)
     return checked ? [checked] : []
   })
 }
 
+/** `before` has the blocks of the stored draft, by their ids. */
 function checkBlock(
   block: unknown,
   index: number,
+  before: Map<string | undefined, StoredBlock>,
   ids: Set<string>,
-  publishing: boolean,
-  errors: ContentError[]
+  check: Check
 ): DraftBlock | null {
+  const { errors } = check
   if (!isRecord(block)) {
     errors.push({
       path: `blocks.${index}`,
@@ -645,27 +693,33 @@ function checkBlock(
     })
     return null
   }
+  const sameId = id === undefined ? undefined : before.get(id)
+  // Under another type, it is a new block.
+  const stored = sameId?.type === block.type ? sameId : undefined
   const definition = blockTypes.get(block.type)
   if (!definition) {
+    return keepBlock(block, stored, path, ids, check)
+  }
+  if (!stored && !check.isPublish && isDisabled(block.type)) {
     errors.push({
       path: `${path}.type`,
-      code: "unknown_block",
-      message: `There is no block of type "${block.type}".`,
+      code: "disabled_block",
+      message: `Blocks of type "${block.type}" are switched off, so no new one can be added.`,
     })
-    return null
   }
 
   const fields = checkFields(
     definition,
     block.fields,
+    stored?.fields,
     `${path}.fields`,
-    publishing,
-    errors,
-    (field: Definition["fields"][string], value, fieldPath) =>
+    check,
+    (field: Definition["fields"][string], value, storedValue, fieldPath) =>
       field.kind === "list"
-        ? checkItems(field, value, fieldPath, ids, publishing, errors)
-        : checkValue(field, value, fieldPath, errors)
+        ? checkItems(field, value, storedValue, fieldPath, ids, check)
+        : checkValue(field, value, storedValue, fieldPath, check)
   )
+  checkKeptIds(fields, stored, path, ids, errors)
   return {
     ...(id !== undefined && { id }),
     type: definition.type,
@@ -675,9 +729,68 @@ function checkBlock(
       definition,
       block.translations,
       fields,
+      stored?.translations,
       `${path}.translations`,
-      errors
+      check
     ),
+  }
+}
+
+/** A block of a type that is gone stays when all of it is as it is stored. */
+function keepBlock(
+  { id, type, locales, fields, translations }: Record<string, unknown>,
+  stored: StoredBlock | undefined,
+  path: string,
+  ids: Set<string>,
+  check: Check
+): DraftBlock | null {
+  const kept = stored && {
+    id: stored.id,
+    type: stored.type,
+    locales: stored.locales ?? null,
+    fields: stored.fields,
+    translations: stored.translations ?? {},
+  }
+  const stays = staysAsStored(
+    {
+      path: `${path}.type`,
+      code: "unknown_block",
+      message: `There is no block of type "${type}".`,
+    },
+    {
+      id,
+      type,
+      locales: locales ?? null,
+      fields: fields ?? {},
+      translations: translations ?? {},
+    },
+    kept,
+    check
+  )
+  if (!stays || !kept) {
+    return null
+  }
+  checkKeptIds(kept.fields, stored, path, ids, check.errors)
+  return kept
+}
+
+/**
+ * Takes the ids of the items in lists that stay as a whole, because there is no
+ * definition for them any more. The other lists have been checked item by item.
+ */
+function checkKeptIds(
+  fields: BlockValues,
+  stored: StoredBlock | undefined,
+  path: string,
+  ids: Set<string>,
+  errors: ContentError[]
+): void {
+  for (const [name, items] of listsIn({ fields })) {
+    if (items === stored?.fields[name]) {
+      items.forEach((item, index) =>
+        checkId(item.id, index, `${path}.fields.${name}`, ids, errors)
+      )
+    }
   }
 }
 

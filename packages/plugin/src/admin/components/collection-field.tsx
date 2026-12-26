@@ -3,8 +3,9 @@ import { clx, IconButton, Input, Popover, Text } from "@medusajs/ui"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
+import { plainTextOf } from "../lib/plain-rich-text"
 import { useCollections, useReferenceNames } from "../lib/products"
-import { idsIn } from "../lib/references"
+import { idsIn, isCollectionId } from "../lib/references"
 import { useErrorText } from "../lib/use-error-text"
 import { asShown } from "../lib/use-page-title"
 import type { ControlProps } from "./form-field"
@@ -37,11 +38,14 @@ export const CollectionField = ({
   const { t } = useTranslation()
   const names = useReferenceNames("collection", idsIn(value), error)
   const [isOpen, setOpen] = useState(false)
+  const isGone = value !== "" && names.isGone(value)
   const name =
     value === ""
       ? t("storefrontStudio.editor.collection.choose")
-      : names.textOf(value)
-  const isGone = value !== "" && names.isGone(value)
+      : isGone && !isCollectionId(value)
+        ? // From when the field was one for a text.
+          plainTextOf(value)
+        : names.textOf(value)
 
   return (
     <>

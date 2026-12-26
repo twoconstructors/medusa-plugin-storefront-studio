@@ -1,7 +1,11 @@
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription, FieldDescription } from "../../definitions"
 import type { EditedBlock, EditedItem } from "./blocks"
-import { itemDefinition, useDefinitionTexts } from "./definitions"
+import {
+  itemDefinition,
+  labelFromName,
+  useDefinitionTexts,
+} from "./definitions"
 import { useItemName, useShortBlockName } from "./use-block-name"
 
 type Named = {
@@ -11,7 +15,10 @@ type Named = {
   item?: EditedItem
   definition?: DefinitionDescription
   field?: FieldDescription
-  /** `title`, `slug` or `sales_channel_ids`, which are in no definition. */
+  /**
+   * What is in no definition: `title`, `slug` or `sales_channel_ids`, or a field of
+   * a block that is gone from its own.
+   */
   name?: string
 }
 
@@ -41,7 +48,9 @@ export const useFieldName = (
     const label =
       definition && field
         ? (block ? ofBlock : ofEntry).fieldLabelOf(definition.type, field)
-        : ownLabels[name]
+        : (ownLabels[name] ??
+          // In a block, one that its definition does not have any more.
+          (block && name !== "" ? labelFromName(name) : undefined))
     const ownItem =
       block && item && definition && itemName(definition, item, block).short
     const inBlock =

@@ -57,7 +57,10 @@ function referencesIn(
       ) {
         return []
       }
-      const ids = [values[name]]
+      // One from when the field was of another kind has no ids: its own problem is
+      // reported already.
+      const parsed = field.parse(values[name] ?? field.empty)
+      const ids = ["value" in parsed ? parsed.value : []]
         .flat()
         .filter((id): id is string => typeof id === "string" && id !== "")
       return ids.length > 0 ? [{ kind, ids, path: `${path}.${name}` }] : []

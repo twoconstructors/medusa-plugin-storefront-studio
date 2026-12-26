@@ -8,7 +8,7 @@
   "docs/plan/D3.decisions.md": 8192,
   "docs/plan/D8.decisions.md": 8192,
   "docs/plan/D9.decisions.md": 8192,
-  "docs/rules/general.md": 18432,
+  "docs/rules/general.md": 20480,
   "docs/rules/*.md": 12288,
   ".claude/rules/slipway.md": 1024,
   ".claude/rules/slipway-*.md": 13312

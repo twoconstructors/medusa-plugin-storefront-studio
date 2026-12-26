@@ -12,11 +12,17 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  MEDUSA_DISABLE_TELEMETRY: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+# Together, the jobs run all of `pnpm gate`. The unit test ci.unit.spec.ts in
+# apps/store fails when they do not.
 jobs:
-  gate:
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    services:
+    timeout-minutes: 25
+    services: &services
       postgres:
         image: postgres:17
         env:
@@ -30,9 +36,27 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    env:
-      MEDUSA_DISABLE_TELEMETRY: "1"
-      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: cp apps/store/.env.template apps/store/.env
+      - run: pnpm check
+      - run: pnpm --filter store test:integration:http
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # One failed shard does not hide what the others find.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    services: *services
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -43,4 +67,28 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: cp apps/store/.env.template apps/store/.env
       - run: pnpm --filter store exec playwright install --with-deps --only-shell chromium
-      - run: pnpm gate
+      - run: pnpm test:browser --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      # A job that runs into its time limit is cancelled, not failed.
+      - if: failure() || cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-tests-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: apps/store/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The one name that says whether CI is green. It also runs when another job was
+  # cancelled or skipped, because GitHub counts a skipped check as passed.
+  gate:
+    if: always()
+    needs: [checks, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done

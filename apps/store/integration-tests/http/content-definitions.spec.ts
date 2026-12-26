@@ -74,6 +74,7 @@ medusaIntegrationTestRunner({
             type: "hero",
             label: "Hero",
             description: "Large heading, text, image and a button",
+            is_enabled: true,
             fields: [
               {
                 name: "heading",
@@ -117,6 +118,7 @@ medusaIntegrationTestRunner({
             type: "product_grid",
             label: "Product grid",
             description: "Products you pick, or one collection",
+            is_enabled: true,
             fields: [
               {
                 name: "heading",
@@ -178,6 +180,7 @@ medusaIntegrationTestRunner({
             type: "image_with_text",
             label: "Image with text",
             description: "An image on the left or right of a text",
+            is_enabled: true,
             fields: [
               {
                 name: "image",
@@ -232,6 +235,7 @@ medusaIntegrationTestRunner({
             type: "rich_text",
             label: "Rich text",
             description: "Headings, paragraphs, lists and links",
+            is_enabled: true,
             fields: [
               {
                 name: "content",
@@ -247,6 +251,7 @@ medusaIntegrationTestRunner({
             type: "faq",
             label: "FAQ",
             description: "Questions that open to show the answer",
+            is_enabled: true,
             fields: [
               {
                 name: "heading",
@@ -286,6 +291,7 @@ medusaIntegrationTestRunner({
             type: "call_to_action",
             label: "Call to action",
             description: "A short heading and one button",
+            is_enabled: true,
             fields: [
               {
                 name: "heading",
@@ -317,6 +323,84 @@ medusaIntegrationTestRunner({
               },
             ],
             together: [["button_label", "button_link"]],
+          },
+          // The store's own, which are in its Medusa config.
+          {
+            type: "testimonial",
+            label: "Testimonial",
+            description: "A quote with a name and photo",
+            is_enabled: true,
+            fields: [
+              {
+                name: "quote",
+                kind: "textarea",
+                label: "Quote",
+                required: true,
+                translatable: true,
+              },
+              {
+                name: "author",
+                kind: "text",
+                label: "Name",
+                required: false,
+                translatable: true,
+              },
+              {
+                name: "photo",
+                kind: "image",
+                label: "Photo",
+                required: false,
+                translatable: true,
+              },
+            ],
+            together: [],
+          },
+          {
+            type: "team",
+            label: "Team",
+            description: "People with their role and photo",
+            is_enabled: true,
+            fields: [
+              {
+                name: "heading",
+                kind: "text",
+                label: "Heading",
+                required: false,
+                translatable: true,
+              },
+              {
+                name: "members",
+                kind: "list",
+                label: "Members",
+                required: true,
+                translatable: false,
+                item_label: "Member",
+                fields: [
+                  {
+                    name: "name",
+                    kind: "text",
+                    label: "Name",
+                    required: true,
+                    translatable: true,
+                  },
+                  {
+                    name: "role",
+                    kind: "text",
+                    label: "Role",
+                    required: false,
+                    translatable: true,
+                  },
+                  {
+                    name: "photo",
+                    kind: "image",
+                    label: "Photo",
+                    required: false,
+                    translatable: true,
+                  },
+                ],
+              },
+            ],
+            together: [],
           },
         ],
       })

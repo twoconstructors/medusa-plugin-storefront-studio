@@ -1,4 +1,8 @@
 import { loadEnv, defineConfig } from "@medusajs/framework/utils"
+import { defineBlock, field } from "medusa-plugin-storefront-studio/blocks"
+import { Team } from "./src/modules/blocks/models/team"
+import { TeamMember } from "./src/modules/blocks/models/team-member"
+import { Testimonial } from "./src/modules/blocks/models/testimonial"
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
 
@@ -13,6 +17,7 @@ module.exports = defineConfig({
       cookieSecret: process.env.COOKIE_SECRET,
     },
   },
+  modules: [{ resolve: "./src/modules/blocks" }],
   plugins: [
     {
       resolve: "medusa-plugin-storefront-studio",
@@ -25,6 +30,40 @@ module.exports = defineConfig({
             name: "Test storefront",
             url: process.env.STOREFRONT_URL || "http://localhost:8000",
           },
+        ],
+        blocks: [
+          defineBlock({
+            type: "testimonial",
+            label: "Testimonial",
+            description: "A quote with a name and photo",
+            module: "blocks",
+            model: Testimonial,
+            fields: {
+              quote: field.textarea({ required: true }),
+              author: field.text({ label: "Name" }),
+              photo: field.image(),
+            },
+          }),
+          defineBlock({
+            type: "team",
+            label: "Team",
+            description: "People with their role and photo",
+            module: "blocks",
+            model: Team,
+            fields: {
+              heading: field.text(),
+              members: field.list({
+                itemLabel: "Member",
+                required: true,
+                model: TeamMember,
+                fields: {
+                  name: field.text({ required: true }),
+                  role: field.text(),
+                  photo: field.image(),
+                },
+              }),
+            },
+          }),
         ],
       },
     },

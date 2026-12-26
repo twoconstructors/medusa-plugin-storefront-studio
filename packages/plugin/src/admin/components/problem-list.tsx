@@ -2,6 +2,7 @@ import type { Ref } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
 import {
+  localeOf,
   originalPath,
   partOf,
   translationOf,
@@ -92,12 +93,14 @@ function useProblemText(
   const imageAt = ({ place }: Problem): string =>
     place?.field?.kind === "image"
       ? translationOf(content, place.path)?.value ||
-        String(partOf(content, originalPath(place.path)) ?? "")
+        // From when the field was of another kind, it can have anything.
+        (idsIn(partOf(content, originalPath(place.path)))[0] ?? "")
       : ""
   const images = useImageNames(problems.map(imageAt))
   /** Those of the field that it is about: one of its products, or its collection. */
-  const idsOf = (kind: ReferenceKind, { place }: Problem): string[] => {
-    if (place?.field?.kind !== kind) {
+  const idsOf = (kind: ReferenceKind, { error, place }: Problem): string[] => {
+    // What does not fit is no id.
+    if (place?.field?.kind !== kind || !error.code.startsWith("unknown_")) {
       return []
     }
     return place.product === undefined
@@ -124,7 +127,10 @@ function useProblemText(
   return (problem: Problem): string => {
     const { error, place, hidden } = problem
     const name = nameOf(
-      place ? { name: originalPath(place.path), ...place } : { ...hidden }
+      place
+        ? // A place in a block has a field, or is all of the block.
+          { ...(!place.block && { name: originalPath(place.path) }), ...place }
+        : { ...hidden }
     )
     if (
       place &&
@@ -139,7 +145,10 @@ function useProblemText(
         block: name.block,
       })
     }
-    const locale = (place ?? hidden)?.locale
+    const locale =
+      place?.shownAt === undefined
+        ? (place ?? hidden)?.locale
+        : localeOf(place.path)
     const full = [
       name.full,
       images.nameOf(imageAt(problem)),

@@ -115,17 +115,18 @@ export type FieldDefinition = {
 
 /**
  * A field of a block with several items. Each is a small block: it has an id,
- * fields and translations of its own, and a row in the table of the list.
+ * fields and translations of its own, and a row in the table of the list. A store
+ * gives the model itself, and the registry has its name.
  */
-export type ListDefinition = {
+export type ListDefinition<Model = string> = {
   kind: "list"
   label?: string
   /** What to call one of its items, such as "Question". */
   itemLabel: string
   /** Must have an item to publish. */
   required: boolean
-  /** The name of the model with a column for each field of an item. */
-  model: string
+  /** The model with a column for each field of an item, by its name. */
+  model: Model
   /** Of an item, which cannot have a list itself. */
   fields: Record<string, FieldDefinition>
 }
@@ -286,7 +287,9 @@ export const field = {
     kind: "select",
     label,
     required: true,
-    empty: options[0].value,
+    // A store's config can be JavaScript, or a list that is empty after a filter.
+    // The check of its blocks refuses that, and names the field.
+    empty: options?.[0]?.value ?? "",
     options,
     parse: (value) =>
       typeof value === "string" &&
@@ -365,14 +368,17 @@ export const field = {
   }),
 
   /** Only for a block, and with a model that no other list or block has. */
-  list: ({
+  list: <Model>({
     label,
     itemLabel,
     required = false,
     model,
     fields,
   }: TextOptions &
-    Pick<ListDefinition, "itemLabel" | "model" | "fields">): ListDefinition => ({
+    Pick<
+      ListDefinition<Model>,
+      "itemLabel" | "model" | "fields"
+    >): ListDefinition<Model> => ({
     kind: "list",
     label,
     itemLabel,
