@@ -924,6 +924,42 @@ textarea.sfs-input {
   padding: 6px 14px 14px;
 }
 
+/* A list in a block, such as the questions of an FAQ. */
+.sfs-list,
+.sfs-list-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sfs-item-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+}
+
+.sfs-item-title {
+  display: flex;
+  flex: 1 1 0;
+  align-self: stretch;
+  min-width: 0;
+}
+
+/* All of the row between its two buttons. */
+.sfs-item-title > button {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sfs-item-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 10px 12px;
+}
+
 /* The drawer with the blocks, as wide as four of them. */
 .sfs-drawer {
   max-width: min(800px, calc(100% - 16px));
@@ -1728,6 +1764,13 @@ button.sfs-drop:focus-visible {
   .sfs-field-pair[data-first] {
     grid-template-columns: 1fr;
     gap: 14px;
+  }
+
+  .sfs-item-bar > button,
+  .sfs-item-title > button,
+  .sfs-add-item {
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .sfs-wide-text {

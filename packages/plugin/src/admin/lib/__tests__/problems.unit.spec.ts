@@ -1,8 +1,16 @@
 /// <reference types="jest" />
 import type { ContentError, DefinitionDescription } from "../../../definitions"
-import { withKey } from "../blocks"
+import {
+  itemsOf,
+  newItem,
+  withItems,
+  withKey,
+  type EditedBlock,
+} from "../blocks"
+import { itemDefinition } from "../definitions"
 import {
   blockFieldPath,
+  itemFieldPath,
   translationPath,
   type EditedContent,
 } from "../draft-parts"
@@ -179,7 +187,7 @@ describe("problemsOf", () => {
     expect(all).toBeDefined()
   })
 
-  it("tells of a list and what is in it, which are not in the form", () => {
+  describe("in a list", () => {
     const FAQ: DefinitionDescription = {
       ...define("faq", ["heading"]),
       fields: [
@@ -190,44 +198,111 @@ describe("problemsOf", () => {
           label: "Questions",
           required: true,
           translatable: false,
-          fields: define("item", ["question"]).fields,
+          item_label: "Question",
+          fields: define("item", ["question", "answer"]).fields,
         },
       ],
     }
-    const faq = withKey({
-      id: "f",
-      type: "faq",
-      locales: null,
-      fields: { heading: "", questions: [] },
-      translations: {},
-    })
-    const content = { ...CONTENT, blocks: [faq] }
-    const errors = [
-      at("blocks.f.fields.questions"),
-      at("blocks.f.fields.questions.q.fields.question"),
-      // Not one that a place could settle.
-      at("blocks.f.fields.questions.q.translations.de-DE.question", "changed_in_medusa"),
-    ]
-    const problemsIn = (now: EditedContent) =>
+    const faqWith = (...ids: string[]) =>
+      withKey({
+        id: "f",
+        type: "faq",
+        locales: null,
+        fields: {
+          heading: "",
+          questions: ids.map((id) => ({
+            id,
+            fields: { question: "", answer: "" },
+            translations: {},
+          })),
+        },
+        translations: {},
+      })
+    const problemsIn = (
+      refused: EditedBlock,
+      errors: ContentError[],
+      ...now: EditedBlock[]
+    ) =>
       problemsOf(
-        { content: now, unpublished: { errors, content } },
+        {
+          content: { ...CONTENT, blocks: now },
+          unpublished: { errors, content: { ...CONTENT, blocks: [refused] } },
+        },
         PAGE,
         [FAQ],
         LOCALES,
         []
       )
-    const problems = problemsIn(content)
-    expect(problems.map(({ error }) => error)).toEqual(errors)
-    for (const { place, hidden } of problems) {
+
+    it("has a place for a list without items, until it has one", () => {
+      const faq = faqWith()
+      const errors = [at("blocks.f.fields.questions")]
+      const path = blockFieldPath(faq.key, "questions")
+      expect(problemsIn(faq, errors, faq)).toEqual([
+        {
+          error: errors[0],
+          place: { path, block: faq, definition: FAQ, field: FAQ.fields[1] },
+        },
+      ])
+      const filled = withItems(faq, "questions", [
+        newItem(itemDefinition(FAQ, FAQ.fields[1])),
+      ])
+      expect(problemsIn(faq, errors, filled)).toEqual([])
+    })
+
+    it("has a place for each field of an item, as long as there is the item", () => {
+      const faq = faqWith("q", "r")
+      const [first, second] = itemsOf(faq, "questions")
+      const errors = [
+        at("blocks.f.fields.questions.r.fields.question"),
+        at("blocks.f.fields.questions.q.fields.answer"),
+        at("blocks.f.fields.questions.q.fields.question"),
+      ]
+      const list = blockFieldPath(faq.key, "questions")
+      const problems = problemsIn(faq, errors, faq)
+      expect(problems.map(({ place }) => place?.path)).toEqual([
+        itemFieldPath(list, first.key, "question"),
+        itemFieldPath(list, first.key, "answer"),
+        itemFieldPath(list, second.key, "question"),
+      ])
+      expect(problems[1].place).toMatchObject({
+        block: faq,
+        item: first,
+        definition: { label: "Question" },
+        field: { name: "answer" },
+      })
+
+      // Moved, one text typed, and the other item removed.
+      const typed = { ...first, fields: { question: "Why?", answer: "" } }
+      const moved = withItems(faq, "questions", [second, typed])
+      expect(
+        problemsIn(faq, errors, moved).map(({ place }) => place?.item)
+      ).toEqual([typed, second])
+      const without = withItems(faq, "questions", [second])
+      expect(problemsIn(faq, errors, without)).toHaveLength(1)
+      expect(problemsIn(faq, errors)).toEqual([])
+    })
+
+    it("only names a translation in an item, until that is gone", () => {
+      const faq = faqWith("q")
+      const [item] = itemsOf(faq, "questions")
+      const errors = [
+        at(
+          "blocks.f.fields.questions.q.translations.de-DE.question",
+          "changed_in_medusa"
+        ),
+      ]
+      const [{ place, hidden }] = problemsIn(faq, errors, faq)
       expect(place).toBeUndefined()
-      expect(hidden).toMatchObject({ block: faq, field: { name: "questions" } })
-    }
-    expect(problems.map(({ hidden }) => hidden?.locale)).toEqual([
-      undefined,
-      undefined,
-      "de-DE",
-    ])
-    expect(problemsIn({ ...content, blocks: [] })).toEqual([])
+      expect(hidden).toMatchObject({
+        block: faq,
+        item,
+        field: { name: "question" },
+        locale: "de-DE",
+      })
+      const empty = withItems(faq, "questions", [])
+      expect(problemsIn(faq, errors, empty)).toEqual([])
+    })
   })
 
   it("has a place for a translation, after all of the original", () => {

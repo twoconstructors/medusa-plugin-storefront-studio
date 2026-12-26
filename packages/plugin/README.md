@@ -98,6 +98,7 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 - **The address** is below the title and follows it until you change it yourself or the page is published. From the first publish on, it is under **Settings**, also when the page is unpublished later.
 - **Blocks** are listed below the title, each closed with its first text below its name, or with what it needs when it has none. Click it to edit its fields. **Add block** opens a drawer with a small drawing of each block and a search, and puts the new one at the end.
 - **A block's menu** duplicates it with its translations, moves it up or down, or removes it. Removing one asks first when it has any content. With the keyboard on the button that opens a block or on its menu button, <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> moves it too.
+- **The questions of an FAQ** are rows in its form, up to 100. Click one to open its question and answer. **Add question** adds one at the end. The menu at the left of a row moves it up or down, and so does <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> on the row. The bin removes it, and asks first when it has any content.
 - **Rich text** has two sizes of headings, bold, italic, bulleted and numbered lists, line breaks and links. Text that you paste keeps these and loses everything else, such as colours, images and unsafe links; a table becomes a line of text for each row. <kbd>Alt</kbd> with <kbd>F10</kbd> goes from the text to its buttons, and the arrow keys go from one to the next.
 - **An image** shows its picture, its name and its alt text. **Add image** or **Replace** opens the library of [Media](#media) beside the form, with the same search, filters and sorting. Choose an image and click **Use image**. **Upload** adds new ones there, or drop them on the library; the first of them is then chosen. The bin takes the image off the page and keeps it in the library.
 - **The alt text** of the chosen image can be changed there too. It is saved with the image when you click **Use image**, so it is live at once wherever the image is used. In another language, the field still has the original's alt text; translate it in Media.
@@ -116,7 +117,7 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 - **With several [storefronts](#storefronts),** choose one at the top. It lists those that show one of the draft's sales channels, and changes only the preview.
 - **When there is no preview,** its place says why: no storefront is set up, none shows the page's channels, the page has no blocks yet, or the storefront does not answer, with what to check.
 - **On a phone,** the form and the preview are two tabs, and the preview has no address or buttons above it.
-- **What the editor cannot change yet,** such as the languages of a block or the questions of an FAQ, stays as it is. An FAQ needs a question to be published, so its questions have to come through [the API](#manage-content) for now.
+- **What the editor cannot change yet,** such as the languages of a block or the translations of an FAQ's questions, stays as it is. Those can be changed through [the API](#manage-content) for now.
 - **When Medusa's translations could not be read,** the editor says so, with **Try again**, because nobody knows then whether a text was changed there. You can go on editing, and a publish still finds out.
 
 ### Media
@@ -585,6 +586,7 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 
 - **`fields`** are in the order of the form. `name` is the key under `fields` in a draft.
 - **`kind`** is `text`, `textarea`, `rich_text`, `link`, `image`, `boolean`, `select` or `list`. Later versions add more.
+- **`item_label`** is only there for a `list`: what to call one of its items, such as `"Question"`.
 - **`fields` of a `list`** are those of its items, in the same form. Only a block has a list, and an item has none. A `required` list needs an item to publish, and it is never `translatable` itself.
 - **`options`** is only there for a `select`: `[{ "value": "left", "label": "Left" }, …]`. A draft has the `value` of one of them, and the first one when you leave the field out. Any other value is refused.
 - **`required`** fields must be filled in to publish. A draft can leave them empty.

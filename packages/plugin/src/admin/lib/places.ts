@@ -5,9 +5,11 @@ import type {
   FieldValue,
 } from "../../definitions"
 import { countTexts, textState } from "../../definitions/translation-counts"
-import type { EditedBlock } from "./blocks"
+import { itemsOf, type EditedBlock, type EditedItem } from "./blocks"
+import { itemDefinition } from "./definitions"
 import {
   blockFieldPath,
+  itemFieldPath,
   originalPath,
   partOf,
   translationOf,
@@ -21,53 +23,76 @@ export type Place = {
   path: string
   /** Missing for the title, the address and the sales channels. */
   field?: FieldDescription
+  /** Of what the field is in: of the item for one that is in an item. */
   definition?: DefinitionDescription
   /** Missing for what is the entry's own. */
   block?: EditedBlock
+  /** The item of a list that the field is in, if it is in one. */
+  item?: EditedItem
   /** Missing for the original. */
   locale?: string
 }
 
 /**
- * From top to bottom, as in the form of a page that was never published. A list is
- * not in it.
+ * From top to bottom, as in the form of a page that was never published. A list has
+ * a place of its own, before those of its items.
  */
 export function placesOf(
   { blocks }: Pick<EditedContent, "blocks">,
   definition: DefinitionDescription,
   blockTypes: DefinitionDescription[]
 ): Place[] {
-  const fieldsOf = (definition: DefinitionDescription | undefined) =>
-    definition
-      ? definition.fields
-          .filter(({ kind }) => kind !== "list")
-          .map((field) => ({ field, definition }))
-      : []
+  const inBlock = (
+    block: EditedBlock,
+    definition: DefinitionDescription | undefined
+  ): Place[] =>
+    (definition?.fields ?? []).flatMap((field) => {
+      const path = blockFieldPath(block.key, field.name)
+      const ofItem =
+        definition && field.kind === "list"
+          ? itemDefinition(definition, field)
+          : undefined
+      return [
+        { path, field, definition, block },
+        ...(ofItem ? itemsOf(block, field.name) : []).flatMap((item) =>
+          (ofItem?.fields ?? []).map((field) => ({
+            path: itemFieldPath(path, item.key, field.name),
+            field,
+            definition: ofItem,
+            block,
+            item,
+          }))
+        ),
+      ]
+    })
   return [
     { path: "title" },
     { path: "slug" },
     ...blocks.flatMap((block) =>
-      fieldsOf(blockTypes.find(({ type }) => type === block.type)).map(
-        (place) => ({
-          ...place,
-          path: blockFieldPath(block.key, place.field.name),
-          block,
-        })
+      inBlock(
+        block,
+        blockTypes.find(({ type }) => type === block.type)
       )
     ),
     { path: "sales_channel_ids" },
-    ...fieldsOf(definition).map((place) => ({
-      ...place,
-      path: `fields.${place.field.name}`,
+    ...definition.fields.map((field) => ({
+      path: `fields.${field.name}`,
+      field,
+      definition,
     })),
   ]
 }
 
-/** What the form has in a language, of the places that it has in the original. */
+/**
+ * What the form has in a language, of the places that it has in the original. Not
+ * yet the texts in the items of a list.
+ */
 export const translatedPlaces = (places: Place[], locale: string): Place[] =>
   places
-    .filter(({ path, field }) =>
-      field ? field.translatable : path === "title" || path === "slug"
+    .filter(({ path, field, item }) =>
+      field
+        ? field.translatable && !item
+        : path === "title" || path === "slug"
     )
     .map((place) => ({
       ...place,

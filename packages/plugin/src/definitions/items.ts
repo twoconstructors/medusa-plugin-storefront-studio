@@ -1,6 +1,9 @@
 // Without Medusa's framework, because the admin uses this too.
 import type { BlockValues, DraftItem } from "./content"
 
+/** In one list of a block. */
+export const MAX_ITEMS = 100
+
 type WithLists = { fields: BlockValues }
 
 /**

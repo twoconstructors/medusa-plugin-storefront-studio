@@ -30,6 +30,7 @@ const gallery = define({
   model: "StorefrontStudioFaq",
   fields: {
     slides: field.list({
+      itemLabel: "Slide",
       model: "StorefrontStudioHero",
       fields: {
         image: field.image({ required: true }),
@@ -381,6 +382,7 @@ describe("the definition of a list", () => {
       label: "Slides",
       required: false,
       translatable: false,
+      item_label: "Slide",
       fields: [
         {
           name: "image",

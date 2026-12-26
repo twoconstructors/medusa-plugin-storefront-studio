@@ -15,7 +15,7 @@ import {
   type StoreValue,
 } from "./fields"
 import { isRecord } from "./is-record"
-import { listsIn } from "./items"
+import { listsIn, MAX_ITEMS } from "./items"
 import { blockTypes } from "./registry"
 import { isStorableText } from "./storable-text"
 import { isLocaleCode, ORIGINAL } from "./locales"
@@ -31,9 +31,6 @@ import {
 
 /** Medusa's ids are about 30 long. Each error's path repeats the block's id. */
 const MAX_BLOCK_ID_LENGTH = 100
-
-/** In one list of a block. */
-const MAX_ITEMS = 100
 
 /** The largest request body of a create or a save, in bytes. */
 export const MAX_BODY_SIZE = 5 * 1024 * 1024

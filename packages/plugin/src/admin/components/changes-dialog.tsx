@@ -332,6 +332,8 @@ function useNamedChanges(
             label: nameOf({ name: "sales_channel_ids" }).full,
             note: text("changed"),
           }
+        case "itemOrder":
+          return { label: nameOf(change).full, note: text("reordered") }
         case "order":
           return { label: text("order"), note: text("changed") }
         case "added":

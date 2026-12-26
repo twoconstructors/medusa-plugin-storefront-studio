@@ -1,6 +1,18 @@
 /// <reference types="jest" />
 import type { DefinitionDescription, FieldKind } from "../../../definitions"
-import { copyOf, hasContent, moved, newBlock, summaryOf, withKey } from "../blocks"
+import {
+  copyOf,
+  hasContent,
+  itemsOf,
+  moved,
+  newBlock,
+  newItem,
+  summaryOf,
+  titleOf,
+  withKey,
+  withoutKeys,
+} from "../blocks"
+import { itemDefinition } from "../definitions"
 
 const definition = (
   type: string,
@@ -68,7 +80,12 @@ describe("a copy", () => {
 
 describe("a block with a list", () => {
   const faq = definition("faq", { heading: "text", questions: "list" })
-  const item = (id: string | undefined, replaces?: string) => ({
+  faq.fields[1].fields = definition("item", {
+    image: "image",
+    question: "text",
+    answer: "textarea",
+  }).fields
+  const item =(id: string | undefined, replaces?: string) => ({
     ...(id !== undefined && { id }),
     fields: { question: "Why?" },
     translations: {
@@ -88,7 +105,40 @@ describe("a block with a list", () => {
     expect(hasContent(block, faq)).toBe(false)
     const fields = { heading: "", questions: [item("a")] }
     expect(hasContent({ ...block, fields }, faq)).toBe(true)
-    expect(summaryOf(faq, { ...block, fields })).toBe("")
+  })
+
+  it("is known by its first question when it has no text of its own", () => {
+    const summary = (heading: string, ...questions: object[]) =>
+      summaryOf(faq, {
+        fields: {
+          heading,
+          questions: questions.map((fields) => ({
+            fields: fields as Record<string, string>,
+            translations: {},
+          })),
+        },
+      })
+    const why = { question: "Why?", answer: "So." }
+    expect(summary("Help", why)).toBe("Help")
+    expect(summary("", { image: "i", question: "", answer: "So." }, why)).toBe(
+      "Why?"
+    )
+    expect(summary("")).toBe("")
+  })
+
+  it("has a new item with every field, which is no content", () => {
+    const definition = itemDefinition(faq, faq.fields[1])
+    const { key, ...item } = newItem(definition)
+    expect(item).toEqual({
+      fields: { image: "", question: "", answer: "" },
+      translations: {},
+    })
+    expect(newItem(definition).key).not.toBe(key)
+    expect(hasContent(item, definition)).toBe(false)
+    const answered = { ...item, fields: { ...item.fields, answer: "So." } }
+    expect(hasContent(answered, definition)).toBe(true)
+    // An answer is no title.
+    expect(titleOf(definition, answered)).toBe("")
   })
 
   it("is copied with its items, but not with their ids", () => {
@@ -99,10 +149,15 @@ describe("a block with a list", () => {
     })
     const copy = copyOf(block)
     expect(copy).not.toHaveProperty("id")
-    expect(copy.fields).toEqual({
+    expect(withoutKeys(copy).fields).toEqual({
       heading: "Help",
       questions: [item(undefined), item(undefined)],
     })
+    const keys = [block, copy].flatMap((one) => [
+      one.key,
+      ...itemsOf(one, "questions").map(({ key }) => key),
+    ])
+    expect(new Set(keys).size).toBe(6)
   })
 })
 

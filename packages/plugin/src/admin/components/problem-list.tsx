@@ -107,7 +107,7 @@ function useProblemText(
     ) {
       // The text names the field.
       return errorText(error, {
-        label: name.label,
+        label: name.toAdd,
         kind: place.field?.kind,
         block: name.block,
       })

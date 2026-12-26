@@ -9,6 +9,7 @@ export const faqBlock = define({
   fields: {
     heading: field.text(),
     questions: field.list({
+      itemLabel: "Question",
       required: true,
       model: "StorefrontStudioFaqItem",
       fields: {

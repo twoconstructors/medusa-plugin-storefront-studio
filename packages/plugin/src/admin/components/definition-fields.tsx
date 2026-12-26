@@ -1,5 +1,5 @@
 import { Input, Select, Switch, Textarea } from "@medusajs/ui"
-import type { CSSProperties } from "react"
+import { Fragment, type CSSProperties, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type {
   BlockValues,
@@ -21,7 +21,7 @@ import { ImageField } from "./image-field"
 import { RichTextField } from "./rich-text-field"
 
 /**
- * The form of a content type's or a block's own fields, built from its
+ * The form of a content type's, a block's or an item's own fields, built from its
  * definition, in the rows of `fieldRows`.
  */
 export const DefinitionFields = ({
@@ -31,6 +31,8 @@ export const DefinitionFields = ({
   pathOf,
   errors,
   hints = {},
+  rows = rowsIn(group),
+  listOf,
   onChange,
 }: {
   group: DefinitionGroup
@@ -42,16 +44,24 @@ export const DefinitionFields = ({
   errors: Record<string, ContentError>
   /** By the field's name. */
   hints?: Record<string, string>
+  /** How high a longer text is when it is empty. */
+  rows?: number
+  /** The form of a list, which only a block has. */
+  listOf?: (field: FieldDescription) => ReactNode
   onChange: (name: string, value: FieldValue) => void
 }) =>
   fieldRows(definition).map((row) => {
+    if (row[0].kind === "list") {
+      return <Fragment key={row[0].name}>{listOf?.(row[0])}</Fragment>
+    }
     const elements = row.map((field) => (
       <DefinitionField
         key={field.name}
         group={group}
         type={definition.type}
         field={field}
-        // Missing when the field is newer than the draft. No row has a list.
+        rows={rows}
+        // Missing when the field is newer than the draft. It is no list.
         value={(values[field.name] as FieldValue) ?? emptyValue(field)}
         path={pathOf(field.name)}
         error={errors[pathOf(field.name)]}
@@ -73,6 +83,7 @@ const DefinitionField = ({
   group,
   type,
   field,
+  rows,
   value,
   path,
   error,
@@ -82,6 +93,7 @@ const DefinitionField = ({
   group: DefinitionGroup
   type: string
   field: FieldDescription
+  rows: number
   value: FieldValue
   path: string
   error: ContentError | undefined
@@ -108,7 +120,7 @@ const DefinitionField = ({
           {...control}
           kind={kind}
           label={label}
-          rows={rowsIn(group)}
+          rows={rows}
           options={options?.map((option) => ({
             value: option.value,
             label: optionLabelOf(type, field, option),

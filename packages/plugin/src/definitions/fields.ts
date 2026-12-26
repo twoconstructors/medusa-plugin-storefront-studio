@@ -81,6 +81,8 @@ export type FieldDefinition = {
 export type ListDefinition = {
   kind: "list"
   label?: string
+  /** What to call one of its items, such as "Question". */
+  itemLabel: string
   /** Must have an item to publish. */
   required: boolean
   /** The name of the model with a column for each field of an item. */
@@ -219,12 +221,15 @@ export const field = {
   /** Only for a block, and with a model that no other list or block has. */
   list: ({
     label,
+    itemLabel,
     required = false,
     model,
     fields,
-  }: TextOptions & Pick<ListDefinition, "model" | "fields">): ListDefinition => ({
+  }: TextOptions &
+    Pick<ListDefinition, "itemLabel" | "model" | "fields">): ListDefinition => ({
     kind: "list",
     label,
+    itemLabel,
     required,
     model,
     fields,

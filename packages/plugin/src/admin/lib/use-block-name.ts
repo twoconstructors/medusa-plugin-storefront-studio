@@ -1,5 +1,11 @@
 import type { DefinitionDescription } from "../../definitions"
-import { summaryOf, type EditedBlock } from "./blocks"
+import {
+  itemsOf,
+  summaryOf,
+  titleOf,
+  type EditedBlock,
+  type EditedItem,
+} from "./blocks"
 import { useDefinitionTexts } from "./definitions"
 
 /** What to call a block: by its type, and by its first text if it has any. */
@@ -13,7 +19,39 @@ export const useBlockName = (blockTypes: DefinitionDescription[]) => {
   }
 }
 
-/** The same in a list, where the type is enough unless it is there twice. */
+/**
+ * What to call an item of a list: by its first text, or without one by its place
+ * in the list, which one that was removed does not have any more.
+ */
+export const useItemName = () => {
+  const { labelOf } = useDefinitionTexts("block_types")
+  return (
+    /** Of the item, as `itemDefinition` gives it. */
+    definition: DefinitionDescription,
+    item: EditedItem,
+    /** The one that it is in. */
+    block: EditedBlock
+  ) => {
+    const label = labelOf(definition)
+    const text = titleOf(definition, item)
+    const position =
+      Object.keys(block.fields)
+        .map((list) => itemsOf(block, list).indexOf(item))
+        .find((index) => index >= 0) ?? -1
+    const numbered = position < 0 ? label : `${label} ${position + 1}`
+    return {
+      /** `""` when it has none. */
+      text,
+      /** Such as "Question 2". */
+      numbered,
+      name: text === "" ? numbered : `${label}: ${text}`,
+      /** For the middle of a line. */
+      short: text === "" ? numbered : `${label} (${text})`,
+    }
+  }
+}
+
+/** A block's name beside others, where the type is enough unless it is there twice. */
 export const useShortBlockName = (
   blockTypes: DefinitionDescription[],
   blocks: EditedBlock[]

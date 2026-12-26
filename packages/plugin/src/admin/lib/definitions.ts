@@ -24,6 +24,21 @@ export const emptyFields = ({ fields }: DefinitionDescription): BlockValues =>
     ])
   )
 
+/**
+ * The definition of the items of a list, for all that is made for a block's. Its
+ * type is the path of their texts, below that of the block.
+ */
+export const itemDefinition = (
+  { type }: DefinitionDescription,
+  { name, label, item_label = label, fields = [] }: FieldDescription
+): DefinitionDescription => ({
+  type: `${type}.items.${name}`,
+  label: item_label,
+  description: null,
+  fields,
+  together: [],
+})
+
 /** The content of a new entry of the type, with every field. */
 export const emptyContent = ({
   fields,

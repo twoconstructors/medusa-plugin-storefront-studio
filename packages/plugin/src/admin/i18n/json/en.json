@@ -365,6 +365,7 @@
         "removed": "Removed",
         "order": "Order of the blocks",
         "changed": "Changed",
+        "reordered": "Order changed",
         "emptied": "Emptied",
         "confirmed": "Marked as still correct",
         "kept": "Kept over the text in Medusa",
@@ -442,6 +443,18 @@
           "search": "Search blocks",
           "noResults": "No block matches your search.",
           "own": "Your blocks"
+        }
+      },
+      "items": {
+        "add": "Add {{item}}",
+        "full": "There can be at most {{count}} here.",
+        "removeLabel": "Remove {{name}}",
+        "moved": "{{name}} is now {{position}} of {{count}}.",
+        "isFirst": "This is the first one.",
+        "isLast": "This is the last one.",
+        "remove": {
+          "title": "Remove this {{item}}?",
+          "text": "{{name}} is removed, with its translations. It can’t be undone."
         }
       },
       "address": {

@@ -11,6 +11,8 @@ export type FieldDescription = {
   translatable: boolean
   /** Only of a `select`. A new block has the first one. */
   options?: readonly SelectOption[]
+  /** Only of a `list`: what to call one of its items. */
+  item_label?: string
   /** Only of a `list`: the fields of each of its items. */
   fields?: FieldDescription[]
 }
@@ -49,7 +51,7 @@ function describeFields(
     required: field.required,
     translatable: isTranslatable(definition.model, name),
     ...(field.kind === "list"
-      ? { fields: describeFields(field) }
+      ? { item_label: field.itemLabel, fields: describeFields(field) }
       : field.options && { options: field.options }),
   }))
 }

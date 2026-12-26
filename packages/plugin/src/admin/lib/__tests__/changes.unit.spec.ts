@@ -5,8 +5,9 @@ import type {
   DraftContent,
   FieldKind,
 } from "../../../definitions"
-import { withKey } from "../blocks"
+import { itemsOf, withItems, withKey, type EditedBlock } from "../blocks"
 import { changesOf } from "../changes"
+import { itemDefinition } from "../definitions"
 import { plainTextOf } from "../plain-rich-text"
 import { isSameDraft } from "../same-draft"
 
@@ -111,7 +112,7 @@ describe("changesOf", () => {
     const changesIn = (before: DraftBlock["fields"], now: DraftBlock["fields"]) => {
       const block = withKey(hero(before))
       const stored = { ...CONTENT, blocks: [block] }
-      const content = { ...stored, blocks: [{ ...block, fields: now }] }
+      const content = { ...stored, blocks: [withKey(hero(now), block)] }
       return changesOf({ content, stored }, PAGE, [type])
     }
     expect(changesIn({}, { side: "left" })).toEqual([])
@@ -125,6 +126,60 @@ describe("changesOf", () => {
     expect(changesOf({ content, stored }, PAGE, [type])).toEqual([
       { kind: "added", block: added },
     ])
+  })
+
+  describe("in a list", () => {
+    const FAQ = define("faq", { heading: "text", questions: "list" })
+    FAQ.fields[1].fields = define("item", { question: "text", answer: "textarea" })
+      .fields
+    const item = (question: string, answer = "") => ({
+      fields: { question, answer },
+      translations: {},
+    })
+    const faq = withKey({
+      ...hero({ heading: "", questions: [item("A"), item("B"), item("C")] }),
+      type: "faq",
+    })
+    const [a, b, c] = itemsOf(faq, "questions")
+    const changesIn = (now: EditedBlock, ...stored: EditedBlock[]) =>
+      changesOf(
+        {
+          content: { ...CONTENT, blocks: [now] },
+          stored: { ...CONTENT, blocks: stored },
+        },
+        PAGE,
+        [FAQ]
+      )
+
+    it("tells an item that was added, removed, changed and moved apart", () => {
+      const { key } = withKey(faq)
+      const added = { ...item("D", "So."), key }
+      const changed = { ...c, fields: { question: "Cc", answer: "" } }
+      const now = withItems(faq, "questions", [changed, added, a])
+      const definition = itemDefinition(FAQ, FAQ.fields[1])
+      const own = { definition, block: now }
+      expect(changesIn(now, faq)).toEqual([
+        expect.objectContaining({ kind: "field", ...own, item: changed, text: "Cc" }),
+        { kind: "added", ...own, item: added },
+        expect.objectContaining({ kind: "field", ...own, item: added, text: "D" }),
+        expect.objectContaining({ kind: "field", ...own, item: added, text: "So." }),
+        { kind: "removed", ...own, item: b },
+        { kind: "itemOrder", definition: FAQ, field: FAQ.fields[1], block: now },
+      ])
+      expect(changesIn(faq, faq)).toEqual([])
+      expect(changesIn(withItems(faq, "questions", [b, c]), faq)).toMatchObject([
+        { kind: "removed", item: a },
+      ])
+    })
+
+    it("has only the texts of the items in a block that was added", () => {
+      expect(changesIn(faq)).toMatchObject([
+        { kind: "added", block: faq },
+        { kind: "field", item: a, text: "A" },
+        { kind: "field", item: b, text: "B" },
+        { kind: "field", item: c, text: "C" },
+      ])
+    })
   })
 })
 

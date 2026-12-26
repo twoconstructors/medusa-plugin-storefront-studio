@@ -38,8 +38,7 @@ describe("fieldRows", () => {
         ["button_link"],
       ],
       rich_text: [["content"]],
-      // Its list is not in the form.
-      faq: [["heading"]],
+      faq: [["heading"], ["questions"]],
       call_to_action: [["heading"], ["text"], ["button_label", "button_link"]],
     })
   })
@@ -51,6 +50,11 @@ describe("fieldRows", () => {
       ["a", "b"],
       ["c"],
     ])
+  })
+
+  it("puts nothing beside a list", () => {
+    const kinds = { a: "select", b: "list", c: "text" } as const
+    expect(rowsOf(kinds, [["b", "c"]])).toEqual([["a"], ["b"], ["c"]])
   })
 
   it("pairs two that belong together only when one follows the other", () => {

@@ -1,21 +1,107 @@
-import type { DefinitionDescription, DraftBlock } from "../../definitions"
+import type {
+  DefinitionDescription,
+  DraftBlock,
+  DraftItem,
+  FieldValue,
+} from "../../definitions"
 import { isRecord } from "../../definitions/is-record"
 import { withoutIds } from "../../definitions/items"
 import { withoutReplaces } from "../../definitions/replaces"
-import { emptyFields } from "./definitions"
+import { emptyFields, itemDefinition } from "./definitions"
 
 /**
  * A block on the screen. A new one gets its id only from the save that stores
- * it, so the screen knows every block by a key that never changes.
+ * it, so the screen knows every block by a key that never changes. So it does the
+ * items of its lists, and no two of all these have the same key.
  */
-export type EditedBlock = DraftBlock & { key: string }
+export type EditedBlock = Omit<DraftBlock, "fields"> & {
+  key: string
+  fields: EditedValues
+}
+
+export type EditedValues = Record<string, FieldValue | EditedItem[]>
+
+export type EditedItem = DraftItem & { key: string }
 
 let lastKey = 0
+const newKey = () => `b${++lastKey}`
 
-/** With the key that is given, or else a new one. */
-export const withKey = (block: DraftBlock, key?: string): EditedBlock => ({
+/**
+ * With new keys, or with those of `known`, which is the same block with the same
+ * items in the same order.
+ */
+export const withKey = (
+  { fields, ...block }: DraftBlock,
+  known?: EditedBlock
+): EditedBlock => ({
   ...block,
-  key: key ?? `b${++lastKey}`,
+  key: known?.key ?? newKey(),
+  fields: mapValues(fields, (value, list) =>
+    Array.isArray(value)
+      ? value.map((item, index) => ({
+          ...item,
+          key: itemsOf(known, list)[index]?.key ?? newKey(),
+        }))
+      : value
+  ),
+})
+
+/** As the server has it. */
+export const withoutKeys = ({
+  key: _key,
+  fields,
+  ...block
+}: EditedBlock): DraftBlock => ({
+  ...block,
+  fields: mapValues(fields, (value) =>
+    Array.isArray(value) ? value.map(({ key: _key, ...item }) => item) : value
+  ),
+})
+
+const mapValues = <From, To>(
+  values: Record<string, From>,
+  map: (value: From, name: string) => To
+): Record<string, To> =>
+  Object.fromEntries(
+    Object.entries(values).map(([name, value]) => [name, map(value, name)])
+  )
+
+export const withNewKey = (item: DraftItem): EditedItem => ({
+  ...item,
+  key: newKey(),
+})
+
+/** The items of a list. None when the field is newer than the draft. */
+export function itemsOf(
+  block: Pick<EditedBlock, "fields"> | undefined,
+  list: string
+): EditedItem[] {
+  const items = block?.fields[list]
+  return Array.isArray(items) ? items : []
+}
+
+/** The item with the key, in whichever list of the block it is. */
+export const itemIn = (
+  block: EditedBlock | undefined,
+  key: string
+): EditedItem | undefined =>
+  Object.keys(block?.fields ?? {})
+    .flatMap((list) => itemsOf(block, list))
+    .find((item) => item.key === key)
+
+/** The block with the items of one of its lists changed. */
+export const withItems = (
+  block: EditedBlock,
+  list: string,
+  items: EditedItem[]
+): EditedBlock => ({ ...block, fields: { ...block.fields, [list]: items } })
+
+/** Of the definition of an item, as `itemDefinition` gives it. */
+export const newItem = (definition: DefinitionDescription): EditedItem => ({
+  key: newKey(),
+  // An item has no list.
+  fields: emptyFields(definition) as DraftItem["fields"],
+  translations: {},
 })
 
 export const newBlock = (definition: DefinitionDescription): EditedBlock =>
@@ -30,29 +116,32 @@ export const newBlock = (definition: DefinitionDescription): EditedBlock =>
 export const copyOf = ({ key: _key, ...block }: EditedBlock): EditedBlock =>
   withKey(withoutReplaces({ blocks: [withoutIds(block)] }).blocks[0])
 
-/** The same list with the block one place up (-1) or down (1), if it can be. */
-export function moved(
-  blocks: EditedBlock[],
+/**
+ * The same blocks, or items of a list, with one of them one place up (-1) or down
+ * (1), if it can be.
+ */
+export function moved<Thing extends { key: string }>(
+  things: Thing[],
   key: string,
   by: -1 | 1
-): EditedBlock[] {
-  const from = blocks.findIndex((block) => block.key === key)
+): Thing[] {
+  const from = things.findIndex((thing) => thing.key === key)
   const to = from + by
-  if (from < 0 || to < 0 || to >= blocks.length) {
-    return blocks
+  if (from < 0 || to < 0 || to >= things.length) {
+    return things
   }
-  const result = [...blocks]
-  result[from] = blocks[to]
-  result[to] = blocks[from]
+  const result = [...things]
+  result[from] = things[to]
+  result[to] = things[from]
   return result
 }
 
 /**
- * Whether anything would be lost with it, also what the editor does not show. A
- * choice that is as in a new block is nothing.
+ * Whether anything would be lost with a block or an item, also what the editor
+ * does not show. A choice that is as in a new one is nothing.
  */
 export function hasContent(
-  { fields, translations }: DraftBlock,
+  { fields, translations }: Pick<DraftBlock, "fields" | "translations">,
   /** Missing for a type that the plugin does not know. */
   definition: DefinitionDescription | undefined
 ): boolean {
@@ -72,13 +161,25 @@ export function hasContent(
 
 const MAX_SUMMARY_LENGTH = 100
 
-/** The first text of a block, to know it by, or `""`. */
+/** The first text of a block, to know it by, or `""`. It can be one of an item. */
 export function summaryOf(
   definition: DefinitionDescription | undefined,
-  { fields }: DraftBlock
+  { fields }: Pick<DraftBlock, "fields">
 ): string {
-  for (const { name, kind } of definition?.fields ?? []) {
-    const value = String(fields[name] ?? "")
+  for (const field of definition?.fields ?? []) {
+    const { name, kind } = field
+    const content = fields[name] ?? ""
+    if (definition && Array.isArray(content)) {
+      const titles = content.map((item) =>
+        titleOf(itemDefinition(definition, field), item)
+      )
+      const title = titles.find((title) => title !== "")
+      if (title !== undefined) {
+        return title
+      }
+      continue
+    }
+    const value = String(content)
     let text = ""
     if (kind === "text" || kind === "textarea") {
       text = value
@@ -94,6 +195,26 @@ export function summaryOf(
   }
   return ""
 }
+
+const TEXT_KINDS = ["text", "textarea", "rich_text"]
+
+/**
+ * What the first field for a text has, to know an item by, or `""`. Not that of a
+ * later one: an answer is not a question.
+ */
+export const titleOf = (
+  definition: DefinitionDescription,
+  item: Pick<DraftItem, "fields">
+): string =>
+  summaryOf(
+    {
+      ...definition,
+      fields: definition.fields
+        .filter(({ kind }) => TEXT_KINDS.includes(kind))
+        .slice(0, 1),
+    },
+    item
+  )
 
 /** The text of the first paragraph or heading that has any. */
 function firstRichText(json: string): string {

@@ -200,6 +200,7 @@ medusaIntegrationTestRunner({
                 label: "Questions",
                 required: true,
                 translatable: false,
+                item_label: "Question",
                 fields: [
                   {
                     name: "question",

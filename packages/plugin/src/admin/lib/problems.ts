@@ -1,4 +1,6 @@
 import type { ContentError, DefinitionDescription } from "../../definitions"
+import { itemIn, itemsOf } from "./blocks"
+import { itemDefinition } from "./definitions"
 import {
   addressAt,
   isSame,
@@ -44,7 +46,13 @@ export function problemsOf(
   if (!unpublished) {
     return []
   }
-  const left = new Set(withoutRepeats(unpublished.errors))
+  /** With the path that each has here. */
+  const left = new Map(
+    withoutRepeats(unpublished.errors).map((error) => [
+      error,
+      ownPath(error.path, unpublished.content.blocks),
+    ])
+  )
   const problems: Problem[] = []
   const isSolved = (place: Place, error: ContentError): boolean => {
     const isOther = isChanged(place, error, content, unpublished.content)
@@ -61,12 +69,8 @@ export function problemsOf(
     ...places,
     ...locales.flatMap((locale) => translatedPlaces(places, locale)),
   ]) {
-    const { block } = place
-    const path = block
-      ? place.path.replace(`blocks.${block.key}.`, `blocks.${block.id}.`)
-      : place.path
-    for (const error of left) {
-      if (error.path === path) {
+    for (const [error, path] of left) {
+      if (path === place.path) {
         left.delete(error)
         if (!isSolved(place, error)) {
           problems.push({ error, place })
@@ -77,8 +81,7 @@ export function problemsOf(
   if (edits) {
     // In a language that cannot be chosen: only to settle them, the editor has a
     // place for these too.
-    for (const error of left) {
-      const path = ownPath(error.path, unpublished.content.blocks)
+    for (const [error, path] of left) {
       const place = edits.find((edit) => edit.place.path === path)?.place
       // One in an item of a list is not in `edits`, because it has no place.
       if (error.code === "changed_in_medusa" && !IN_BLOCK_FIELD.test(path)) {
@@ -89,12 +92,14 @@ export function problemsOf(
       }
     }
   }
-  for (const error of left) {
+  for (const error of left.keys()) {
     const hidden = hiddenOf(error.path, unpublished.content, {
       definition,
       blockTypes,
     })
-    if (!hidden.block || blockOf(content, hidden.block.key)) {
+    const { block, item } = hidden
+    const now = block && blockOf(content, block.key)
+    if (!block || (now && (!item || itemIn(now, item.key)))) {
       problems.push({ error, hidden })
     }
   }
@@ -137,14 +142,18 @@ const blockOf = ({ blocks }: EditedContent, key: string) =>
 const withBlockOf = <Any extends Partial<Place>>(
   content: EditedContent,
   place: Any
-): Any =>
-  place.block
-    ? { ...place, block: blockOf(content, place.block.key) }
-    : place
+): Any => {
+  const block = place.block && blockOf(content, place.block.key)
+  return {
+    ...place,
+    ...(place.block && { block }),
+    ...(place.item && { item: itemIn(block, place.item.key) }),
+  }
+}
 
 /**
- * Whether the value at the place is another one now, or the block is gone. A
- * field that is needed only beside others is not when those are empty.
+ * Whether the value at the place is another one now, or its block or item is gone.
+ * A field that is needed only beside others is not when those are empty.
  */
 function isChanged(
   { path, field, definition, block }: Place,
@@ -176,7 +185,7 @@ function isChanged(
 
 /**
  * Reads what a path is about that is not in the form: a language that the store
- * does not have any more, a list or a text in one, or a whole block.
+ * does not have any more, a translation in a list, or a whole block or item.
  */
 function hiddenOf(
   path: string,
@@ -196,14 +205,24 @@ function hiddenOf(
   const inOwner = inBlock?.[2] ?? path
   const inList = inBlock && /^fields\.([^.]+)(.*)$/.exec(inOwner)
   if (inList) {
-    const [, list, inItem] = inList
-    return {
-      block,
-      definition: owner,
-      field: owner?.fields.find((field) => field.name === list),
-      name: list,
-      locale: /\.translations\.([^.]+)\./.exec(inItem)?.[1],
+    const [, name, inItem] = inList
+    const field = owner?.fields.find((field) => field.name === name)
+    const locale = /\.translations\.([^.]+)\./.exec(inItem)?.[1]
+    const item = itemsOf(block, name).find(({ id }) =>
+      inItem.startsWith(`.${id}.`)
+    )
+    if (owner && field && item) {
+      const definition = itemDefinition(owner, field)
+      const own = inItem.slice(inItem.lastIndexOf(".") + 1)
+      return {
+        block,
+        item,
+        definition,
+        field: definition.fields.find((field) => field.name === own),
+        locale,
+      }
     }
+    return { block, definition: owner, field, name, locale }
   }
   const [, locale, name] =
     /^translations\.([^.]+)\.(?:fields\.)?(.+)$/.exec(inOwner) ?? []
