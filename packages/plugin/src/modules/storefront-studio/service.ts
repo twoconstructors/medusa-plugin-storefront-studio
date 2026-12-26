@@ -140,6 +140,19 @@ export type PreviousDraft = {
   updated_by: string | null
 }
 
+export type SaveDraftInput = {
+  id: string
+  /** The one that the change is based on. */
+  revision: number
+  content: DraftContent
+  /**
+   * In a restore, the blocks of the version. They count as stored in place of the
+   * draft's, so their ids stay.
+   */
+  restored?: StoredBlock[]
+  user_id: string | null
+}
+
 /** A change to what is live, for the texts in Medusa that follow it. */
 export type LiveChange = {
   entry_id: string
@@ -1014,12 +1027,7 @@ export default class StorefrontStudioService extends MedusaService({
   @InjectManager()
   @EmitEvents()
   async saveDraft(
-    input: {
-      id: string
-      revision: number
-      content: DraftContent
-      user_id: string | null
-    },
+    input: SaveDraftInput,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousDraft }> {
     const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
@@ -1036,12 +1044,7 @@ export default class StorefrontStudioService extends MedusaService({
 
   @InjectTransactionManager()
   protected async saveDraft_(
-    input: {
-      id: string
-      revision: number
-      content: DraftContent
-      user_id: string | null
-    },
+    input: SaveDraftInput,
     imageIds: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{
@@ -1065,6 +1068,7 @@ export default class StorefrontStudioService extends MedusaService({
       input.id,
       input.content.blocks,
       draft.content.blocks,
+      input.restored,
       sharedContext
     )
     const published = await publishedRevisions([input.id], sharedContext)
@@ -2264,23 +2268,26 @@ export default class StorefrontStudioService extends MedusaService({
    * Refuses an id that cannot be the id of the live row of the block, or of the
    * item in it: one without the prefix of its table, or one that another entry
    * has. An id that is not in the stored draft may be one that an undo brings
-   * back.
+   * back. One that is stored in the same place stays: the definition can be gone,
+   * or have got another table or prefix since. In a restore, `restored` has the
+   * blocks that count as stored.
    */
   @InjectTransactionManager()
   protected async checkBlockIds_(
     entryId: string,
     blocks: DraftBlock[],
-    stored: StoredBlock[],
+    draft: StoredBlock[],
+    restored: StoredBlock[] | undefined,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
-    // Without a prefix, there is no definition for it any more, and the content
-    // check has let it stay because it is stored so.
+    const isStored = placesIn(restored ?? draft)
     refuseBlockIds(
       blocks,
-      (id, prefix) => prefix !== undefined && !id.startsWith(`${prefix}_`)
+      (id, prefix, block, list) =>
+        !(prefix && id.startsWith(`${prefix}_`)) && !isStored(id, block, list)
     )
 
-    const known = pathsById(stored)
+    const known = pathsById(draft)
     const paths = pathsById(blocks)
     const added = [...paths.keys()].filter((id) => !known.has(id))
     if (added.length === 0) {
@@ -2336,23 +2343,53 @@ function pathsById(blocks: StoredBlock[]): Map<string, string> {
 }
 
 /**
+ * Tells whether these blocks have an id in the same place: that of a block of the
+ * same type, or in the same list of the same block.
+ */
+function placesIn(
+  stored: StoredBlock[]
+): (id: string, block: DraftBlock, list?: string) => boolean {
+  const blocksById = new Map(stored.map((block) => [block.id, block]))
+  return (id, { id: blockId, type }, list) => {
+    const block = blockId === undefined ? undefined : blocksById.get(blockId)
+    if (block?.type !== type) {
+      return false
+    }
+    return (
+      list === undefined ||
+      listsIn(block).some(
+        ([name, items]) => name === list && items.some((item) => item.id === id)
+      )
+    )
+  }
+}
+
+/**
  * Asks for each block and each item of a list whether its id is refused, with the
  * prefix that it should have, if there is a table for it. As in the content check,
  * a refused id is not in the path: its position is.
  */
 function refuseBlockIds(
   blocks: DraftBlock[],
-  isRefused: (id: string, prefix: string | undefined) => boolean
+  isRefused: (
+    id: string,
+    prefix: string | undefined,
+    block: DraftBlock,
+    /** The name of the field that an item is in. */
+    list?: string
+  ) => boolean
 ): void {
   const errors: ContentError[] = []
   /** Returns the path of what has the id. */
   const check = (
     id: string | undefined,
-    prefix: string | undefined,
+    block: DraftBlock,
+    list: string | undefined,
     parentPath: string,
     index: number
   ): string => {
-    if (id === undefined || !isRefused(id, prefix)) {
+    const prefix = rowPrefixOf(block.type, list)
+    if (id === undefined || !isRefused(id, prefix, block, list)) {
       return `${parentPath}.${id ?? index}`
     }
     const path = `${parentPath}.${index}`
@@ -2364,11 +2401,10 @@ function refuseBlockIds(
     return path
   }
   blocks.forEach((block, index) => {
-    const path = check(block.id, rowPrefixOf(block.type), "blocks", index)
+    const path = check(block.id, block, undefined, "blocks", index)
     for (const [list, items] of listsIn(block)) {
-      const prefix = rowPrefixOf(block.type, list)
       items.forEach((item, itemIndex) =>
-        check(item.id, prefix, `${path}.fields.${list}`, itemIndex)
+        check(item.id, block, list, `${path}.fields.${list}`, itemIndex)
       )
     }
   })

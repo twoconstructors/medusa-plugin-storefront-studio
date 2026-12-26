@@ -1,6 +1,6 @@
 /** Pages whose blocks are gone, have changed or are switched off since a start. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
+import { model, Modules } from "@medusajs/framework/utils"
 import {
   createApiKeysWorkflow,
   createSalesChannelsWorkflow,
@@ -8,8 +8,10 @@ import {
   linkSalesChannelsToApiKeyWorkflow,
 } from "@medusajs/medusa/core-flows"
 import {
+  blockColumns,
   defineBlock,
   field,
+  itemColumns,
 } from "medusa-plugin-storefront-studio/blocks"
 import { registerStoreBlocks } from "medusa-plugin-storefront-studio/definitions/store-blocks"
 import { Team } from "../../src/modules/blocks/models/team"
@@ -501,6 +503,140 @@ medusaIntegrationTestRunner({
       const { entry: back } = await save(saved, people)
       expect(back.draft.blocks[0].fields.members[0].id).toBe(anna.id)
       expect((await publish(back)).status).toBe(200)
+    })
+
+    describe("a table that is another one now", () => {
+      const text = () => model.text().translatable().default("")
+      /** The same definitions, whose tables have other id prefixes. */
+      const otherPrefixes = () => {
+        const [quote, team] = define(field.text()) as Row[]
+        const { members } = team.fields
+        return [
+          {
+            ...quote,
+            model: model.define("testimonial", {
+              ...blockColumns("praise"),
+              quote: text(),
+              author: text(),
+              photo: text(),
+            }),
+          },
+          {
+            ...team,
+            model: model.define("team", {
+              ...blockColumns("crew"),
+              heading: text(),
+            }),
+            fields: {
+              ...team.fields,
+              members: {
+                ...members,
+                model: model.define("team_member", {
+                  ...itemColumns("crewmember"),
+                  name: text(),
+                  role: text(),
+                  photo: text(),
+                }),
+              },
+            },
+          },
+        ]
+      }
+
+      it("keeps the ids in a save, a restore and a publish", async () => {
+        const page = await createLive()
+        const { hero, quote, people, anna } = page
+        start(otherPrefixes())
+
+        const changed = withFields(quote, { quote: "Changed" })
+        const moved = withFields(people, {
+          members: [{ fields: { name: "Carl", role: "" } }, anna],
+        })
+        const saved = await save(page.entry, moved, changed)
+        expect(saved.warnings).toEqual([])
+        const [team, testimonial] = saved.entry.draft.blocks
+        expect([team.id, testimonial.id]).toEqual([people.id, quote.id])
+        // Only what is new has the new prefix.
+        expect(team.fields.members.map(({ id }: Row) => id)).toEqual([
+          expect.stringMatching(/^crewmember_/),
+          anna.id,
+        ])
+        expect((await publish(saved.entry)).status).toBe(200)
+        const live = await visit(`?locale=${DE}`)
+        expect(live).toMatchObject([
+          {
+            id: people.id,
+            fields: {
+              members: [
+                { fields: { name: "Carl" } },
+                { id: anna.id, fields: { role: "Weberin" } },
+              ],
+            },
+          },
+          { id: quote.id, fields: { quote: "Herrlich", author: "Benno" } },
+        ])
+
+        // Also when the draft does not have them any more.
+        const { entry: without } = await save(saved.entry, hero)
+        const restored = await change(`/${without.id}/versions/1/restore`, {
+          revision: without.draft.revision,
+        })
+        expect(restored.entry.draft.blocks).toEqual([hero, quote, people])
+        expect((await publish(restored.entry)).status).toBe(200)
+        expect((await visit()).map(({ id }) => id)).toEqual([
+          hero.id,
+          quote.id,
+          people.id,
+        ])
+      })
+
+      it("refuses an old id where it is not stored", async () => {
+        const { entry, quote, people, anna } = await createLive()
+        start(otherPrefixes())
+
+        // Under another type, as something new, and in another block.
+        expectRefused(await send(entry, { ...PEOPLE, id: quote.id }), [
+          "blocks.0.id invalid_id",
+        ])
+        expectRefused(
+          await send(entry, quote, { ...QUOTE, id: `${quote.id}x` }),
+          ["blocks.1.id invalid_id"]
+        )
+        expectRefused(
+          await send(entry, withFields(people, { members: [] }), {
+            ...PEOPLE,
+            fields: { heading: "", members: [anna] },
+          }),
+          ["blocks.1.fields.members.0.id invalid_id"]
+        )
+        const { entry: without } = await save(entry, people)
+        expectRefused(await send(without, people, quote), [
+          "blocks.1.id invalid_id",
+        ])
+      })
+
+      it("takes the block of a type with another model", async () => {
+        const { entry, quote } = await createLive()
+        start([
+          defineBlock({
+            type: "testimonial",
+            label: "Testimonial",
+            module: "blocks",
+            model: Team,
+            fields: { heading: field.text() },
+          }),
+        ])
+
+        const block = withFields(quote, { heading: "Hello" })
+        const saved = await save(entry, block)
+        expect(saved.entry.draft.blocks).toEqual([block])
+        expect((await publish(saved.entry)).status).toBe(200)
+
+        expect(await visit()).toEqual([
+          { id: quote.id, type: "testimonial", fields: { heading: "Hello" } },
+        ])
+        expect((await publish(saved.entry)).status).toBe(200)
+      })
     })
 
     it("a translation alone can be what does not pass", async () => {

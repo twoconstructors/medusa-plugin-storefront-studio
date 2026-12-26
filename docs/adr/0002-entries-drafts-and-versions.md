@@ -29,7 +29,7 @@ The items of a list in a block ([0004](0004-block-and-field-definitions.md)) hav
 
 **The draft is one JSON snapshot.** `content` holds the entry's settings, its sales channels, its type's fields, its blocks in order and its translations ([0007](0007-languages-and-translations.md)). Content stored before there were channels has no key for them, which means all channels, and content stored before there were translations has none. Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.1). An entry always has exactly one version row with status `draft`; a partial unique index holds that. Published versions are rows with status `published` and a `number` that counts up within the entry. All are kept, without a limit.
 
-**The live tables hold published content only.** Before the first publish and after an unpublish, the entry row's title is `""`, its slug, `published_at` and `texts_version_id` are `null`, `all_channels` is `true`, and there are no rows for its channels, languages, fields or blocks. A public route reads live tables and never `content`. Amended 2026-12-22 (D1.2). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.2). Amended 2026-12-23 (D3.3).
+**The live tables hold published content only.** Before the first publish and after an unpublish, the entry row's title is `""`, its slug, `published_at` and `texts_version_id` are `null`, `all_channels` is `true`, and there are no rows for its channels, languages, fields or blocks. A public route reads live tables and never `content`. Amended 2026-12-22 (D1.2). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.2). Amended 2026-12-23 (D3.3). The exception is the table of a block, or of a list, whose definition is gone: the plugin cannot reach it, so a publish, an unpublish and a delete leave its rows as they are. Nobody sees them, but those of a live page show again when the definition comes back, until the page is published ([0012](0012-custom-blocks.md)). Amended 2026-12-26 (D10.4).
 
 **Revisions.** Each save raises the draft's `revision` by one. A published version keeps the revision it was made from, so "has unpublished changes" is a comparison of two numbers.
 
@@ -37,7 +37,7 @@ The items of a list in a block ([0004](0004-block-and-field-definitions.md)) hav
 
 **Empty texts.** Optional translatable columns are `""`, not `null`, because Medusa never translates a `null` original. Every field that a visitor reads as text, and every image and link, is marked `translatable()` from the first migration, because Medusa saves that list once.
 
-**Deleting is permanent.** It removes the entry and every row that carries its `entry_id`; nothing is soft-deleted. `entry_id` has no foreign key, so the code clears every table itself. Amended 2026-12-22 (D1.2).
+**Deleting is permanent.** It removes the entry and every row that carries its `entry_id`; nothing is soft-deleted. `entry_id` has no foreign key, so the code clears every table itself. Amended 2026-12-22 (D1.2). It does not reach the table of a block or a list whose definition is gone, and leaves the entry's rows there ([0012](0012-custom-blocks.md)). Amended 2026-12-26 (D10.4).
 
 ## Consequences
 
@@ -62,4 +62,4 @@ The items of a list in a block ([0004](0004-block-and-field-definitions.md)) hav
 - **One draft.** An entry has exactly one `draft` version, saved whole. A save keeps the version row's `title` and `slug` equal to its `content` and raises `revision` by one.
 - **Slug.** Treat `slug` as the page's whole address, not one part of it; only the server's check limits its form.
 - **Translatable columns.** Mark an entry's visitor-facing text, image and link columns `translatable()` in the migration that creates them, and store an empty optional one as `""`.
-- **Deleting.** Delete an entry's rows for good, from every table that carries its `entry_id`.
+- **Deleting.** Delete an entry's rows for good, from every table that carries its `entry_id`, except that of a block or a list whose definition is gone, which the plugin cannot reach. (with: 0012)

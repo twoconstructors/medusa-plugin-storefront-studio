@@ -154,6 +154,8 @@ A wrong definition stops the server with a message that names it. Two rules are 
 
 When a page is published, taken offline or deleted, the module's own model events are sent, such as `blocks.testimonial.created`. Do not write these tables yourself: the next publish replaces what is in them.
 
+[The example store](../../apps/store/src/modules/blocks) has this block, and a Team with a list of members. [The example storefront](../../apps/storefront/components) has a component for both.
+
 #### Switch off, change or remove a block
 
 `disabledBlocks` in the plugin's options switches blocks off, the plugin's own or yours, by their `type`:
@@ -164,7 +166,7 @@ disabledBlocks: ["call_to_action"],
 
 Nobody can add such a block any more. The ones on pages stay: they can be edited, moved, published and duplicated, and visitors see them. A type that does not exist stops the server.
 
-When you change or remove a definition, nothing that editors wrote is lost. What a page has already and the definition no longer allows can stay in its draft, but it cannot be added or changed:
+When you change or remove a definition, nothing that editors wrote is lost. Images are the exception: one that only a block or a field that is gone uses no longer counts as used, so someone can delete it for good. What a page has already and the definition no longer allows can stay in its draft, but it cannot be added or changed:
 
 | What changed | Saving | Publishing | Your storefront |
 | --- | --- | --- | --- |
@@ -174,9 +176,9 @@ When you change or remove a definition, nothing that editors wrote is lost. What
 
 Restoring a version works like saving. A duplicate leaves out blocks and lists that are gone. When you bring the definition back, everything that was kept works again.
 
-The plugin cannot reach the table of a block that is gone, so its rows would stay there. To remove a block, switch it off first, take it off your pages and publish them, and only then remove the definition and the table.
+**Before you bring a definition back,** look for pages that lost the block in the meantime. The plugin cannot reach the table of a block that is gone, so a publish without the block leaves its rows there. Once the definition is back, visitors see those blocks again until the page is published again. Delete the rows of these pages from the block's table, and from those of its lists, before the server starts with the definition. Otherwise publish the pages right after it: a publish before it does not help. A value that was taken out of a field while the field was gone shows again in the same way.
 
-[The example store](../../apps/store/src/modules/blocks) has this block, and a Team with a list of members. [The example storefront](../../apps/storefront/components) has a component for both.
+For the same reason, the rows would stay after you remove a definition for good. To remove a block, switch it off first, take it off your pages and publish them, and only then remove the definition and the table.
 
 ## The Storefront section
 
