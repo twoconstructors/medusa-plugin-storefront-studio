@@ -266,6 +266,33 @@ describe("isSameDraft", () => {
     expect(isSameDraft(stored, sent)).toBe(true)
   })
 
+  it("knows it by the items of a list too, also without their ids", () => {
+    const item = (id: string | undefined, question: string) => ({
+      ...(id !== undefined && { id }),
+      fields: { question },
+      translations: {},
+    })
+    const faq = (questions?: DraftBlock["fields"][string]): DraftContent => ({
+      ...CONTENT,
+      blocks: [hero({ heading: "", ...(questions && { questions }) }, "b1")],
+    })
+    const kept = faq([item("a", "Why?"), item("b", "How?")])
+    expect(isSameDraft(kept, faq([item("a", "Why?"), item(undefined, "How?")])))
+      .toBe(true)
+    // The server fills in a list that was missing.
+    expect(isSameDraft(faq([]), faq())).toBe(true)
+    for (const other of [
+      faq([item("a", "Why?"), item("c", "How?")]),
+      faq([item("b", "How?"), item("a", "Why?")]),
+      faq([item("a", "Why?"), item(undefined, "Who?")]),
+      faq([item("a", "Why?")]),
+      faq([]),
+      faq(),
+    ]) {
+      expect(isSameDraft(kept, other)).toBe(false)
+    }
+  })
+
   it("sees every other difference", () => {
     const [first, second] = stored.blocks
     const others: Partial<DraftContent>[] = [

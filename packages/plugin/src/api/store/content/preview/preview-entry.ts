@@ -2,6 +2,7 @@ import type { MedusaStoreRequest } from "@medusajs/framework/http"
 import { Modules, toSnakeCase } from "@medusajs/framework/utils"
 import {
   blockTypes,
+  listsIn,
   type TranslatedFields,
 } from "../../../../definitions"
 import type { PreviewVersion } from "../../../../modules/storefront-studio/entries"
@@ -55,8 +56,16 @@ export async function toPreviewEntry(
     )
     add(TYPE_ROW_ID, typeModel, fields)
     for (const block of blocks) {
-      const { model } = blockTypes.get(block.type)!
+      const { model, fields } = blockTypes.get(block.type)!
       add(String(block.id), model, block.translations[locale])
+      for (const [list, items] of listsIn(block)) {
+        const field = fields[list]
+        if (field?.kind === "list") {
+          for (const item of items) {
+            add(String(item.id), field.model, item.translations[locale])
+          }
+        }
+      }
     }
   }
   return await withBlocks(

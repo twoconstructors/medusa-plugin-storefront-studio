@@ -2,6 +2,7 @@ import { Input, Select, Switch, Textarea } from "@medusajs/ui"
 import type { CSSProperties } from "react"
 import { useTranslation } from "react-i18next"
 import type {
+  BlockValues,
   ContentError,
   DefinitionDescription,
   FieldDescription,
@@ -34,7 +35,7 @@ export const DefinitionFields = ({
 }: {
   group: DefinitionGroup
   definition: DefinitionDescription
-  values: Record<string, FieldValue>
+  values: BlockValues
   /** Of a field by its name, as `DraftStore` has it. */
   pathOf: (name: string) => string
   /** By path. */
@@ -50,8 +51,8 @@ export const DefinitionFields = ({
         group={group}
         type={definition.type}
         field={field}
-        // Missing when the field is newer than the draft.
-        value={values[field.name] ?? emptyValue(field)}
+        // Missing when the field is newer than the draft. No row has a list.
+        value={(values[field.name] as FieldValue) ?? emptyValue(field)}
         path={pathOf(field.name)}
         error={errors[pathOf(field.name)]}
         hint={hints[field.name]}

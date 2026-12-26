@@ -1,6 +1,6 @@
 /// <reference types="jest" />
 import type { ContentError, DraftContent } from "../../../definitions"
-import { moved, withKey, type EditedBlock } from "../blocks"
+import { copyOf, moved, withKey, type EditedBlock } from "../blocks"
 import { blockFieldPath, translationPath } from "../draft-parts"
 import {
   DraftStore,
@@ -1011,6 +1011,44 @@ describe("DraftStore with blocks", () => {
 
     await pause()
     expect(requests[1].content.blocks).toEqual([hero("Typed", "new0")])
+    await accept(1)
+    expect(store.getState().progress).toBe("saved")
+    expect(requests).toHaveLength(2)
+  })
+
+  it("sends a list back that is not in the form, and takes the ids of its items", async () => {
+    const item = (question: string, id?: string) => ({
+      ...(id !== undefined && { id }),
+      fields: { question },
+      translations: {},
+    })
+    const faq = (heading: string, ids: { id?: string; items: string[] }) => ({
+      ...hero(heading, ids.id),
+      type: "faq",
+      fields: {
+        heading,
+        questions: ids.items.map((id) => item("Why?", id || undefined)),
+      },
+    })
+    const stored = faq("Help", { id: "a", items: ["q1", "q2"] })
+    const { store, requests, pause, accept } = open({ blocks: [stored] })
+    const [block] = shown(store)
+    store.changeBlocks(() => [block, copyOf(block)])
+    store.change({ [blockFieldPath(block.key, "heading")]: "More help" })
+    await pause()
+    expect(requests[0].content.blocks).toEqual([
+      faq("More help", { id: "a", items: ["q1", "q2"] }),
+      faq("Help", { items: ["", ""] }),
+    ])
+    const [, { key }] = shown(store)
+    store.change({ [blockFieldPath(key, "heading")]: "Copy" })
+    const copy = faq("Help", { id: "b", items: ["q3", "q4"] })
+    await accept(0, { blocks: [requests[0].content.blocks[0], copy] })
+
+    await pause()
+    expect(requests[1].content.blocks[1]).toEqual(
+      faq("Copy", { id: "b", items: ["q3", "q4"] })
+    )
     await accept(1)
     expect(store.getState().progress).toBe("saved")
     expect(requests).toHaveLength(2)

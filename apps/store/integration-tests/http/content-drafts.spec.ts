@@ -751,11 +751,21 @@ medusaIntegrationTestRunner({
             image_id: "image_1",
             version_id: `version_of_${entry_id}`,
           })
-          await dbConnection.raw(
-            `insert into storefront_studio_hero (id, entry_id, rank, heading)
-             values (?, ?, 1, '')`,
-            [`sfhero_${entry_id}`, entry_id]
-          )
+          // The tables of the other blocks, with the columns that they need.
+          for (const [table, columns] of [
+            ["hero", ["heading"]],
+            ["image_with_text", ["image", "heading", "text"]],
+            ["faq", []],
+            ["faq_item", ["block_id", "question", "answer"]],
+            ["call_to_action", ["heading", "button_label", "button_link"]],
+          ] as const) {
+            const names = columns.map((name) => `, ${name}`).join("")
+            await dbConnection.raw(
+              `insert into storefront_studio_${table} (id, entry_id, rank${names})
+               values (?, ?, 1${", ''".repeat(columns.length)})`,
+              [`${table}_${entry_id}`, entry_id]
+            )
+          }
         }
 
         // Only the other one: an entry with a placement is not deleted.
@@ -772,7 +782,7 @@ medusaIntegrationTestRunner({
            where table_schema = 'public' and column_name = 'entry_id'
              and starts_with(table_name, 'storefront_studio_')`
         )
-        expect(tables).toHaveLength(9)
+        expect(tables).toHaveLength(13)
         for (const { name } of tables) {
           const { rows } = await dbConnection.raw(
             "select entry_id from ??",

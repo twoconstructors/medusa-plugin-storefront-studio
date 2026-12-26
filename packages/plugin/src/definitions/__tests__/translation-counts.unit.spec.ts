@@ -1,10 +1,10 @@
 import { checkDraft, type StoredContent } from "../content"
-import type { Definition } from "../define"
+import type { ContentTypeDefinition } from "../define"
 import { describeDefinition } from "../describe"
 import { blockTypes, contentTypes } from "../registry"
 import { countByLanguage, countTexts, textState } from "../translation-counts"
 
-const page = contentTypes.get("page") as Definition
+const page = contentTypes.get("page") as ContentTypeDefinition
 const definitions = {
   type: describeDefinition(page),
   blockTypes: [...blockTypes.values()].map(describeDefinition),

@@ -29,14 +29,26 @@ export type Image = {
   height: number | null
 }
 
-/** The value of a field. An empty text is `""`, an empty link or image `null`. */
-export type FieldValue =
+/**
+ * The value of a field that is not a list. An empty text is `""`, an empty link
+ * or image `null`.
+ */
+export type SingleValue =
   | string
   | boolean
   | RichTextDocument
   | Link
   | Image
   | null
+
+/** An item of a list in a block. Its `id` stays the same when it is moved. */
+export type Item<Fields = Record<string, SingleValue>> = {
+  id: string
+  fields: Fields
+}
+
+/** The value of a field. An empty list is `[]`. */
+export type FieldValue = SingleValue | Item[]
 
 export type FieldValues = Record<string, FieldValue>
 
@@ -115,6 +127,15 @@ export type ImageWithTextFields = {
 
 /** The `fields` of a block of type `rich_text`. */
 export type RichTextFields = { content: RichTextDocument | null }
+
+/** The `fields` of a block of type `faq`. */
+export type FaqFields = {
+  heading: string
+  questions: Item<QuestionFields>[]
+}
+
+/** The `fields` of a question. The answer is plain and can have line breaks. */
+export type QuestionFields = { question: string; answer: string }
 
 /** The `fields` of a block of type `call_to_action`. */
 export type CallToActionFields = {

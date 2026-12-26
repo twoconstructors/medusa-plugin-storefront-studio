@@ -1,7 +1,7 @@
 import type {
+  BlockValues,
   DraftContent,
   EntryTranslation,
-  FieldValue,
   TranslatedFields,
   TranslatedText,
   Translations,
@@ -18,11 +18,12 @@ export type EditedContent = Omit<DraftContent, "blocks"> & {
  * `slug`, `sales_channel_ids`, `fields.<name>`, and what `translationPath` gives:
  * the translations of a title and of a field, and a language's own `slug` and
  * `is_enabled`. What is in a block has the block's key in its path, and not its
- * id. A translation is `null` when it is missing.
+ * id. A list is one part, with all of its items. A translation is `null` when it
+ * is missing.
  */
 export type DraftParts = Record<
   string,
-  FieldValue | string[] | TranslatedText | null
+  BlockValues[string] | string[] | TranslatedText | null
 >
 
 const FIELD = "fields."
@@ -192,11 +193,11 @@ function withPart(
   if (!isField) {
     return { ...content, [name]: value }
   }
-  const withField = <Owner extends Pick<EditedContent, "fields">>(
+  const withField = <Owner extends { fields: BlockValues }>(
     owner: Owner
   ): Owner => ({
     ...owner,
-    fields: { ...owner.fields, [name]: value as FieldValue },
+    fields: { ...owner.fields, [name]: value as BlockValues[string] },
   })
   return key === undefined
     ? withField(content)

@@ -38,6 +38,8 @@ describe("fieldRows", () => {
         ["button_link"],
       ],
       rich_text: [["content"]],
+      // Its list is not in the form.
+      faq: [["heading"]],
       call_to_action: [["heading"], ["text"], ["button_label", "button_link"]],
     })
   })

@@ -28,7 +28,10 @@ export type Place = {
   locale?: string
 }
 
-/** From top to bottom, as in the form of a page that was never published. */
+/**
+ * From top to bottom, as in the form of a page that was never published. A list is
+ * not in it.
+ */
 export function placesOf(
   { blocks }: Pick<EditedContent, "blocks">,
   definition: DefinitionDescription,
@@ -36,7 +39,9 @@ export function placesOf(
 ): Place[] {
   const fieldsOf = (definition: DefinitionDescription | undefined) =>
     definition
-      ? definition.fields.map((field) => ({ field, definition }))
+      ? definition.fields
+          .filter(({ kind }) => kind !== "list")
+          .map((field) => ({ field, definition }))
       : []
   return [
     { path: "title" },

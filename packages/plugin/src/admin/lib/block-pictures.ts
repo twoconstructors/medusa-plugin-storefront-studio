@@ -2,6 +2,7 @@ import {
   CursorArrowRays,
   LayoutLeftRight,
   LayoutTop,
+  QuestionMarkCircle,
   Text,
 } from "@medusajs/icons"
 import type { ComponentType } from "react"
@@ -49,6 +50,20 @@ export const PICTURES: Record<string, Picture> = {
       [30, 41, 94, 4],
       [30, 50, 98, 4],
       [30, 59, 60, 4],
+    ],
+  },
+  faq: {
+    icon: QuestionMarkCircle,
+    bars: [
+      [22, 16, 70, 5],
+      [132, 17, 8, 3],
+      [22, 28, 118, 1, "pale"],
+      [22, 36, 84, 5],
+      [132, 37, 8, 3],
+      [22, 48, 118, 1, "pale"],
+      [22, 56, 60, 5],
+      [132, 57, 8, 3],
+      [22, 68, 118, 1, "pale"],
     ],
   },
   call_to_action: {

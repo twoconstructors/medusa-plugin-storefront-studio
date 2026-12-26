@@ -12,6 +12,7 @@ import {
   blockTypes,
   contentTypes,
   type Definition,
+  type ListRows,
 } from "medusa-plugin-storefront-studio/definitions/index"
 import { toStoreFields } from "medusa-plugin-storefront-studio/definitions/content"
 import type {
@@ -19,6 +20,7 @@ import type {
   Entry,
   EntryList,
   EntrySummary,
+  FaqFields,
   HeroFields,
   Image,
   ImageWithTextFields,
@@ -80,6 +82,10 @@ const imageWithText: ImageWithTextFields = {
   button_link: { url: "/d" },
 }
 const richText: RichTextFields = { content: document }
+const faq: FaqFields = {
+  heading: "a",
+  questions: [{ id: "item_1", fields: { question: "b", answer: "c" } }],
+}
 const callToAction: CallToActionFields = {
   heading: "a",
   text: "b",
@@ -109,6 +115,10 @@ const emptyImageWithText: ImageWithTextFields = {
   button_link: null,
 }
 const emptyRichText: RichTextFields = { content: null }
+const emptyFaq: FaqFields = {
+  heading: "",
+  questions: [{ id: "item_1", fields: { question: "", answer: "" } }],
+}
 const emptyCallToAction: CallToActionFields = {
   heading: "",
   text: "",
@@ -116,8 +126,11 @@ const emptyCallToAction: CallToActionFields = {
   button_link: null,
 }
 
-const fieldsOf = (definition: Definition | undefined, row: object) =>
-  toStoreFields(definition!, { ...row }, images)
+const fieldsOf = (
+  definition: Definition | undefined,
+  row: object,
+  items?: ListRows
+) => toStoreFields(definition!, { ...row }, images, {}, items)
 
 describe("the types of the answers", () => {
   it("are those of the plugin", () => {
@@ -136,6 +149,7 @@ describe("the types of the answers", () => {
       "hero",
       "image_with_text",
       "rich_text",
+      "faq",
       "call_to_action",
     ])
     const inRow = { image: "image_1", button_link: "/d" }
@@ -150,6 +164,15 @@ describe("the types of the answers", () => {
     const richTextType = blockTypes.get("rich_text")
     expect(fieldsOf(richTextType, { content: stored })).toEqual(richText)
     expect(fieldsOf(richTextType, {})).toEqual(emptyRichText)
+    const faqType = blockTypes.get("faq")
+    const questions = (row: object) => ({
+      questions: [{ row: { id: "item_1", ...row } }],
+    })
+    expect(
+      fieldsOf(faqType, { heading: "a" }, questions({ question: "b", answer: "c" }))
+    ).toEqual(faq)
+    expect(fieldsOf(faqType, {}, questions({}))).toEqual(emptyFaq)
+    expect(fieldsOf(faqType, {})).toEqual({ ...emptyFaq, questions: [] })
     const callToActionType = blockTypes.get("call_to_action")
     expect(
       fieldsOf(callToActionType, { ...callToAction, button_link: "/d" })

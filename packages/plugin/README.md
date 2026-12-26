@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with four kinds of blocks: Hero, Image with text, Rich text and Call to action. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language.
+> **Before the first release.** The plugin is not on npm yet. It has pages with five kinds of blocks: Hero, Image with text, Rich text, FAQ and Call to action. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language.
 
 ## Set up
 
@@ -116,7 +116,7 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 - **With several [storefronts](#storefronts),** choose one at the top. It lists those that show one of the draft's sales channels, and changes only the preview.
 - **When there is no preview,** its place says why: no storefront is set up, none shows the page's channels, the page has no blocks yet, or the storefront does not answer, with what to check.
 - **On a phone,** the form and the preview are two tabs, and the preview has no address or buttons above it.
-- **What the editor cannot change yet,** such as the languages of a block, stays as it is.
+- **What the editor cannot change yet,** such as the languages of a block or the questions of an FAQ, stays as it is. An FAQ needs a question to be published, so its questions have to come through [the API](#manage-content) for now.
 - **When Medusa's translations could not be read,** the editor says so, with **Try again**, because nobody knows then whether a text was changed there. You can go on editing, and a publish still finds out.
 
 ### Media
@@ -239,8 +239,9 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
 - **An empty text** is `""`.
 - **An image** is `{ "url": "…", "alt": "…", "width": 1600, "height": 900 }`, or `null` when there is none, also when it was deleted. A language can have another image than the original. `alt` is in the language of the answer, or else in the original, and can be `""`. `width` and `height` are in pixels, and both `null` for an SVG that does not state them. A page's `seo_image` is for a link to the page that someone shares.
 - **A choice** is one of its options, such as `"left"`, and never empty. It is the same in every language.
-- **A block that is limited to other languages** is left out.
-- **New keys can appear** in an entry, a block, a link or an image. Ignore those you do not know, and skip a block whose `type` you have no component for.
+- **A list** has its items in order, as `[{ "id": "…", "fields": { … } }]`, and is `[]` when it is empty. An item has its `id` in every language, and keeps it when it is moved. Its fields have the forms above.
+- **A block that is limited to other languages** is left out, with the items of its list.
+- **New keys can appear** in an entry, a block, an item, a link or an image. Ignore those you do not know, and skip a block whose `type` you have no component for.
 
 A type that does not exist, an address that does not exist in the language, a page that is not published, one that is off in the language and one that is in none of the request's channels all give the same answer, `404`:
 
@@ -257,9 +258,10 @@ Those in bold are required to publish. Be ready for an empty one all the same, s
 | `hero` | **`heading`**, `text`, `image`, `button_label` and `button_link` |
 | `image_with_text` | **`image`**, **`heading`**, **`text`**, **`image_side`** (`"left"` or `"right"` of the text), `button_label` and `button_link` |
 | `rich_text` | **`content`**, a rich text |
+| `faq` | `heading` and **`questions`**, a list whose items have **`question`** and **`answer`** |
 | `call_to_action` | **`heading`**, `text`, **`button_label`** and **`button_link`** |
 
-`text` is plain, and can have line breaks. In the original, a button has both its label and its link, or neither. Check both all the same: a translation can have one of them alone.
+`text` and `answer` are plain, and can have line breaks. In the original, a button has both its label and its link, or neither. Check both all the same: a translation can have one of them alone.
 
 ### `GET /store/content/home`
 
@@ -351,12 +353,35 @@ A save sends everything, and what is left out becomes empty. Send a block's `id`
 }
 ```
 
+The items of a list, such as the questions of an FAQ, are small blocks in the field of the list, each with an `id`, `fields` and [`translations`](#translations) of its own:
+
+```json
+{
+  "type": "faq",
+  "fields": {
+    "heading": "Questions",
+    "questions": [
+      {
+        "id": "sffaqitem_01…",
+        "fields": { "question": "Do you ship abroad?", "answer": "Yes." },
+        "translations": {
+          "de-DE": { "answer": { "value": "Ja.", "original": "Yes." } }
+        }
+      },
+      { "fields": { "question": "Is it linen?", "answer": "Always." } }
+    ]
+  }
+}
+```
+
+Their ids work as those of blocks do. Send an item back with its `id`, also in another place or in another block of the same type, and it stays the same item with its translations. A list has at most 100 items, and its items cannot have a list.
+
 `sales_channel_ids` is the list of the page's sales channels, or `null` for all of them, which is also what leaving it out means. Like the rest of the draft, it changes for visitors on the next publish. An empty list, or a channel that does not exist, is a warning on a save and an error on a publish.
 
 Saving, publishing and restoring need the draft's current `revision`, which is in `entry.draft` of every answer with an entry. Some answers have details of their own:
 
 - **`409`, `code: "revision_conflict"`:** someone saved the draft in the meantime. `revision`, `saved_at` and `saved_by` say which revision is current, and who saved it and when. Nothing was changed.
-- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. `slug_in_use` also has `used_by`, with the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage. `unknown_image` is at a field with [an image that does not exist](#images), and `invalid_option` at a choice whose value is not one of [its options](#content-types-and-blocks).
+- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. A path into a list goes on with the item, as in `blocks.<block id>.fields.questions.<question id>.fields.answer`. A block or an item without an `id` has its position there, from 0. `duplicate_id` is at an `id` that is there twice or that another page has, `invalid_id` at one that the server cannot have given, and `too_many_items` at a list with more than 100 items. `slug_in_use` also has `used_by`, with the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage. `unknown_image` is at a field with [an image that does not exist](#images), and `invalid_option` at a choice whose value is not one of [its options](#content-types-and-blocks).
 - **`400`, `code: "entry_in_use"`:** the page is a homepage, so it cannot be unpublished or deleted. `placements` says where.
 
 ### List entries
@@ -397,7 +422,7 @@ Only an entry in the list has `translation_status`, which tells how far the draf
 }
 ```
 
-- **What counts:** the title and every other text and rich text that is filled in in the original, also for search engines. Links, images and addresses do not count, and neither does a block that is not shown in the language.
+- **What counts:** the title and every other text and rich text that is filled in in the original, also for search engines and in the items of a list. Links, images and addresses do not count, and neither does a block that is not shown in the language.
 - **`missing`** texts have no translation, and **`outdated`** ones were translated from a text that has changed since. With none of either, the language is ready.
 - **`is_enabled`** is `false` where the page is off. The parameter `translations` ignores such a language, and finds a page that is off in every language as `ready`.
 - **The language of the original** is not in the list, and a store without other languages has an empty one.
@@ -436,7 +461,7 @@ They are saved, published, restored and duplicated with the rest of the draft. A
 
 - **`original`** is the text that the translation was made from. When it differs from the page's current text, the translation is out of date. Leave it out, and the server fills in the current text. To keep a translation as it is after the original has changed, send it without its `original`.
 - **Everything is optional.** A text without a translation is in the original language, and an empty `value` is the same as none, so it is not stored.
-- **Texts, rich text, images and links** can be translated. Other fields are the same in every language, and a translation of one is refused with the code `not_translatable`.
+- **Texts, rich text, images and links** can be translated. Other fields are the same in every language, and a translation of one is refused with the code `not_translatable`. So is one of a whole list: each of its items has its own `translations`, and the items and their order are the same in every language.
 - **`slug`** is the page's address in the language. An empty one means the original's. Two pages that share a sales channel cannot have the same address in a language: a save warns with `slug_in_use`, and a publish is refused. `used_by` then has the `title` of the page that has it, and the `sales_channel_ids` that both are in, `null` for all. The path is `translations.de-DE.slug`, also when the German address is the original's and another page has it in German; give the page a German address of its own then. A language that is off, or that you removed from the store, keeps its addresses.
 - **`is_enabled`** is `false` for a language that the page is not ready for: it gives a `404` there. A language is on when you leave it out.
 - **A block's `locales`** is the list of languages that it is shown in, with `"original"` for the original, or `null` for all of them.
@@ -465,7 +490,7 @@ An empty text is one that is missing. `medusa_edits` is `null` when Medusa's tex
 
 - **Keep Medusa's text:** save it as the translation's `value`.
 - **Keep the draft's:** save the text from `medusa` as `replaces`, beside the `value`: `{ "value": "Über uns", "replaces": "Wir über uns" }`. An empty `value` removes the text. When the text changes in Medusa again after that, the publish is refused again. A publish uses `replaces` up, and the draft is returned without it. Load the draft again after a publish: a `replaces` in an older copy counts as a new decision.
-- **Remove the block:** its texts go with it.
+- **Remove the block,** or the item of a list: its texts go with it.
 
 Unpublishing a page also removes the texts that were changed in Medusa. A field that is switched off in Medusa's translation settings is served in the original, is not listed and does not stop a publish.
 
@@ -559,7 +584,8 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 ```
 
 - **`fields`** are in the order of the form. `name` is the key under `fields` in a draft.
-- **`kind`** is `text`, `textarea`, `rich_text`, `link`, `image`, `boolean` or `select`. Later versions add more.
+- **`kind`** is `text`, `textarea`, `rich_text`, `link`, `image`, `boolean`, `select` or `list`. Later versions add more.
+- **`fields` of a `list`** are those of its items, in the same form. Only a block has a list, and an item has none. A `required` list needs an item to publish, and it is never `translatable` itself.
 - **`options`** is only there for a `select`: `[{ "value": "left", "label": "Left" }, …]`. A draft has the `value` of one of them, and the first one when you leave the field out. Any other value is refused.
 - **`required`** fields must be filled in to publish. A draft can leave them empty.
 - **`together`** has groups of fields that must be all filled in or all empty to publish. A `required` field in a group is needed in any case, and is reported once, as `required`.

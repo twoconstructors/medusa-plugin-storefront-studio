@@ -5,6 +5,7 @@ import { TABLE_PREFIX } from "medusa-plugin-storefront-studio/constants"
 import {
   blockTypes,
   contentTypes,
+  listsOf,
 } from "medusa-plugin-storefront-studio/definitions/index"
 import {
   STOREFRONT_STUDIO_MODULE,
@@ -43,6 +44,8 @@ medusaIntegrationTestRunner({
           "storefront_studio_entry_locale",
           "storefront_studio_entry_translation",
           "storefront_studio_entry_version",
+          "storefront_studio_faq",
+          "storefront_studio_faq_item",
           "storefront_studio_hero",
           "storefront_studio_image",
           "storefront_studio_image_usage",
@@ -238,6 +241,8 @@ medusaIntegrationTestRunner({
           "StorefrontStudioEntryLocale",
           "StorefrontStudioEntryTranslation",
           "StorefrontStudioEntryVersion",
+          "StorefrontStudioFaq",
+          "StorefrontStudioFaqItem",
           "StorefrontStudioHero",
           "StorefrontStudioImage",
           "StorefrontStudioImageUsage",
@@ -262,12 +267,18 @@ medusaIntegrationTestRunner({
           ])
         )
 
+        const definitions = [...contentTypes.values(), ...blockTypes.values()]
         for (const definition of [
-          ...contentTypes.values(),
-          ...blockTypes.values(),
+          ...definitions,
+          ...definitions.flatMap((definition) =>
+            listsOf(definition).map(([, list]) => list)
+          ),
         ]) {
           const table = toTableName(definition.model)
-          const fields = Object.entries(definition.fields)
+          // The items of a list are in a table of their own.
+          const fields = Object.entries(definition.fields).filter(
+            ([, { kind }]) => kind !== "list"
+          )
 
           expect(names).toEqual(
             expect.arrayContaining(fields.map(([name]) => `${table}.${name}`))

@@ -5,12 +5,16 @@ import {
   toStoreFields,
   toStoreText,
 } from "../content"
-import { define, type Definition } from "../define"
+import {
+  define,
+  type ContentTypeDefinition,
+  type Definition,
+} from "../define"
 import { describeDefinition } from "../describe"
 import { field, storedText } from "../fields"
 import { blockTypes, contentTypes } from "../registry"
 
-const page = contentTypes.get("page") as Definition
+const page = contentTypes.get("page") as ContentTypeDefinition
 const hero = blockTypes.get("hero") as Definition
 const richText = blockTypes.get("rich_text") as Definition
 

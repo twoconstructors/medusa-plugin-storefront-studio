@@ -80,7 +80,8 @@ export function problemsOf(
     for (const error of left) {
       const path = ownPath(error.path, unpublished.content.blocks)
       const place = edits.find((edit) => edit.place.path === path)?.place
-      if (error.code === "changed_in_medusa") {
+      // One in an item of a list is not in `edits`, because it has no place.
+      if (error.code === "changed_in_medusa" && !IN_BLOCK_FIELD.test(path)) {
         left.delete(error)
         if (place && !isSolved(place, error)) {
           problems.push({ error, place })
@@ -104,6 +105,9 @@ export function problemsOf(
     ...(hidden && { hidden: withBlockOf(content, hidden) }),
   }))
 }
+
+/** What is translated in a block, but in an item of a list, is not at a field. */
+const IN_BLOCK_FIELD = /^blocks\.[^.]+\.fields\./
 
 /** Of several at one place, the first. */
 export function errorsByPath(
@@ -172,7 +176,7 @@ function isChanged(
 
 /**
  * Reads what a path is about that is not in the form: a language that the store
- * does not have any more, or a whole block.
+ * does not have any more, a list or a text in one, or a whole block.
  */
 function hiddenOf(
   path: string,
@@ -189,8 +193,20 @@ function hiddenOf(
   const owner = inBlock
     ? blockTypes.find(({ type }) => type === block?.type)
     : definition
+  const inOwner = inBlock?.[2] ?? path
+  const inList = inBlock && /^fields\.([^.]+)(.*)$/.exec(inOwner)
+  if (inList) {
+    const [, list, inItem] = inList
+    return {
+      block,
+      definition: owner,
+      field: owner?.fields.find((field) => field.name === list),
+      name: list,
+      locale: /\.translations\.([^.]+)\./.exec(inItem)?.[1],
+    }
+  }
   const [, locale, name] =
-    /^translations\.([^.]+)\.(?:fields\.)?(.+)$/.exec(inBlock?.[2] ?? path) ?? []
+    /^translations\.([^.]+)\.(?:fields\.)?(.+)$/.exec(inOwner) ?? []
   return {
     block,
     definition: owner,

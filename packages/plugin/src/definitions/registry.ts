@@ -1,19 +1,23 @@
 import { callToActionBlock } from "./blocks/call-to-action"
+import { faqBlock } from "./blocks/faq"
 import { heroBlock } from "./blocks/hero"
 import { imageWithTextBlock } from "./blocks/image-with-text"
 import { richTextBlock } from "./blocks/rich-text"
 import { pageType } from "./content-types/page"
-import type { Definition } from "./define"
+import type { ContentTypeDefinition, Definition } from "./define"
 
-const byType = (definitions: Definition[]): ReadonlyMap<string, Definition> =>
+const byType = <Defined extends { type: string }>(
+  definitions: Defined[]
+): ReadonlyMap<string, Defined> =>
   new Map(definitions.map((definition) => [definition.type, definition]))
 
-export const contentTypes = byType([pageType])
+export const contentTypes = byType<ContentTypeDefinition>([pageType])
 
 /** In the order in which an editor is offered them. */
-export const blockTypes = byType([
+export const blockTypes = byType<Definition>([
   heroBlock,
   imageWithTextBlock,
   richTextBlock,
+  faqBlock,
   callToActionBlock,
 ])

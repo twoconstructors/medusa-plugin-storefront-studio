@@ -2,7 +2,8 @@ import { parseLink } from "./links"
 import { parseRichText, type RichTextDocument } from "./rich-text"
 import { isStorableText } from "./storable-text"
 
-export type FieldKind =
+/** The kinds of a field with one value, in a column of its own. */
+export type ValueKind =
   | "text"
   | "textarea"
   | "rich_text"
@@ -10,6 +11,8 @@ export type FieldKind =
   | "image"
   | "link"
   | "select"
+
+export type FieldKind = ValueKind | "list"
 
 /** One of the values that a `select` can have, and what an editor calls it. */
 export type SelectOption = { value: string; label: string }
@@ -30,14 +33,20 @@ export type StoreImage = {
 /** By id. Has only images that exist. */
 export type StoreImages = ReadonlyMap<string, StoreImage>
 
-/** A value as the Store API returns it. */
-export type StoreFieldValue =
+/** The value of a field that is not a list, as the Store API returns it. */
+export type StoreValue =
   | string
   | boolean
   | RichTextDocument
   | { url: string }
   | StoreImage
   | null
+
+/** An item of a list as the Store API returns it. */
+export type StoreItem = { id: string; fields: Record<string, StoreValue> }
+
+/** A value as the Store API returns it. */
+export type StoreFieldValue = StoreValue | StoreItem[]
 
 export type FieldProblem = {
   code:
@@ -49,8 +58,9 @@ export type FieldProblem = {
   message: string
 }
 
+/** A field with one value. */
 export type FieldDefinition = {
-  kind: FieldKind
+  kind: ValueKind
   label?: string
   /** Must have a value to publish. A draft may leave it empty. */
   required: boolean
@@ -61,13 +71,28 @@ export type FieldDefinition = {
   /** Checks a value that is not `null` and returns it as it is stored. */
   parse(value: unknown): { value: FieldValue } | { problem: FieldProblem }
   /** `undefined` for an image that is not one of `images`. */
-  toStore(value: FieldValue, images: StoreImages): StoreFieldValue | undefined
+  toStore(value: FieldValue, images: StoreImages): StoreValue | undefined
+}
+
+/**
+ * A field of a block with several items. Each is a small block: it has an id,
+ * fields and translations of its own, and a row in the table of the list.
+ */
+export type ListDefinition = {
+  kind: "list"
+  label?: string
+  /** Must have an item to publish. */
+  required: boolean
+  /** The name of the model with a column for each field of an item. */
+  model: string
+  /** Of an item, which cannot have a list itself. */
+  fields: Record<string, FieldDefinition>
 }
 
 type TextOptions = { label?: string; required?: boolean }
 
 function textField(
-  kind: FieldKind,
+  kind: ValueKind,
   { label, required = false }: TextOptions,
   parseText: (text: string) => ReturnType<FieldDefinition["parse"]>,
   toStore: FieldDefinition["toStore"]
@@ -190,9 +215,23 @@ export const field = {
           },
     toStore: (value) => value,
   }),
+
+  /** Only for a block, and with a model that no other list or block has. */
+  list: ({
+    label,
+    required = false,
+    model,
+    fields,
+  }: TextOptions & Pick<ListDefinition, "model" | "fields">): ListDefinition => ({
+    kind: "list",
+    label,
+    required,
+    model,
+    fields,
+  }),
 }
 
-/** Without a `select`, whose options only its definition has. */
+/** Without a `select` and a `list`, which only their definition describes. */
 const HELPERS: Partial<Record<FieldKind, () => FieldDefinition>> = {
   text: field.text,
   textarea: field.textarea,

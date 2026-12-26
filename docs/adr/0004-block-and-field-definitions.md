@@ -26,11 +26,15 @@ A block or a content type is a Medusa model plus a description of its form. The 
 | `image_with_text` | `image`, `heading`, `text` | image, text, textarea | yes |
 | | `image_side` | select: `left`, `right` | yes, `left` in a new block |
 | | `button_label`, `button_link` | text, link | both or neither |
+| `faq` | `heading` | text | |
+| | `questions` | list of `question`, `answer`: text, textarea | at least one, with both texts |
 | `call_to_action` | `heading` | text | yes |
 | | `text` | textarea | |
 | | `button_label`, `button_link` | text, link | yes |
 
-`image_with_text` and `call_to_action` are from D9. Amended 2026-12-26 (D9.1).
+`image_with_text` and `call_to_action` are from D9. Amended 2026-12-26 (D9.1). So is `faq`. Amended 2026-12-26 (D9.2).
+
+**A list is a field of kind `list`,** of a block only. Its definition has the fields of an item and a model of their own ([0002](0002-entries-drafts-and-versions.md)), and an item's fields can be of every other kind but not a list. An item is a small block: `{ id, fields, translations }` in a draft, and `{ id, fields }` in the Store API. A list has at most 100 items; a save refuses more with the code `too_many_items`. A required list needs an item to publish. Everything that walks through content also goes through the items, with the helpers in `definitions/items.ts`. Amended 2026-12-26 (D9.2).
 
 **A choice is a field of kind `select`.** The definition names its options, each with a value and a label, and the column holds the value as text, without a check in the database. The first option is the value of a new block and of a field that is left out, so a choice is never empty. A save refuses a value that is not an option, with the code `invalid_option`. The column is not translatable. Amended 2026-12-26 (D9.1).
 
@@ -64,6 +68,7 @@ A block or a content type is a Medusa model plus a description of its form. The 
 
 - **Definitions.** A block's or type's checks and its Store API form come from its definition. Do not write checks for one block by hand, and read what is translatable from the model.
 - **Choices.** Store a `select` as text in a column that is not translatable and has no check in the database. Its first option is its empty value; refuse any value that is not one of its options with `invalid_option`.
+- **Lists.** Give the items of a list a model of their own and fields as a block has, but never a list. Whatever walks through the content of blocks also walks through their items, with the helpers in `definitions/items.ts`.
 - **Links.** Store a link as text: `http(s)://`, a path with one leading `/`, `mailto:` or `tel:`; refuse the rest, also in rich text. Return it as `{ url }` or `null`.
 - **Rich text.** Store Tiptap JSON as text and accept only the allowed nodes, marks and attributes, checked on the server. Return it as a JSON document, or `null` when empty. Never store or return HTML.
 - **Broken live values.** Check a live value again before the Store API returns it, and return one that does not pass in its empty form; from D3, a broken translation gives the original.

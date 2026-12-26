@@ -175,6 +175,10 @@ function fieldChanges(
 ): Change[] {
   return definition.fields.flatMap((field): Change[] => {
     const { name, kind } = field
+    if (kind === "list") {
+      // It is not in the form, so it only changes with its block.
+      return []
+    }
     if (kind === "boolean") {
       const isOn = values[name] === true
       return isOn === (before[name] === true)

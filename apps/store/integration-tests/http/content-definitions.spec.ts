@@ -183,6 +183,44 @@ medusaIntegrationTestRunner({
             together: [],
           },
           {
+            type: "faq",
+            label: "FAQ",
+            description: "Questions that open to show the answer",
+            fields: [
+              {
+                name: "heading",
+                kind: "text",
+                label: "Heading",
+                required: false,
+                translatable: true,
+              },
+              {
+                name: "questions",
+                kind: "list",
+                label: "Questions",
+                required: true,
+                translatable: false,
+                fields: [
+                  {
+                    name: "question",
+                    kind: "text",
+                    label: "Question",
+                    required: true,
+                    translatable: true,
+                  },
+                  {
+                    name: "answer",
+                    kind: "textarea",
+                    label: "Answer",
+                    required: true,
+                    translatable: true,
+                  },
+                ],
+              },
+            ],
+            together: [],
+          },
+          {
             type: "call_to_action",
             label: "Call to action",
             description: "A short heading and one button",

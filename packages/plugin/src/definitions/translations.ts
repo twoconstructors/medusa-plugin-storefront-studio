@@ -1,6 +1,6 @@
 import { normalizeLocale } from "@medusajs/framework/utils"
 import { checkSlug, refuseUnknownKeys, type ContentError } from "./checks"
-import type { Definition } from "./define"
+import type { ContentTypeDefinition, Definition } from "./define"
 import { field, type FieldDefinition, type FieldValue } from "./fields"
 import { isRecord } from "./is-record"
 import { isLocaleCode, MAX_LOCALES } from "./locales"
@@ -38,7 +38,7 @@ export type Translations<Translation> = Record<string, Translation>
 export const titleField = field.text()
 
 export function checkEntryTranslations(
-  type: Definition,
+  type: ContentTypeDefinition,
   input: unknown,
   original: { title: string; fields: Record<string, FieldValue> },
   errors: ContentError[]
@@ -80,10 +80,11 @@ export function checkEntryTranslations(
   })
 }
 
+/** Of a block, or of an item of a list. */
 export function checkBlockTranslations(
-  block: Definition,
+  block: Pick<Definition, "model" | "fields">,
   input: unknown,
-  originals: Record<string, FieldValue>,
+  originals: Record<string, unknown>,
   path: string,
   errors: ContentError[]
 ): Translations<TranslatedFields> {
@@ -150,9 +151,9 @@ function checkLocales<Translation>(
 }
 
 function checkFields(
-  definition: Definition,
+  definition: Pick<Definition, "model" | "fields">,
   input: unknown,
-  originals: Record<string, FieldValue>,
+  originals: Record<string, unknown>,
   path: string,
   errors: ContentError[]
 ): TranslatedFields {
@@ -174,7 +175,11 @@ function checkFields(
       continue
     }
     const fieldPath = `${path}.${name}`
-    if (!isTranslatable(definition.model, name)) {
+    // An item of a list has its translations itself.
+    if (
+      fieldDefinition.kind === "list" ||
+      !isTranslatable(definition.model, name)
+    ) {
       errors.push({
         path: fieldPath,
         code: "not_translatable",
@@ -204,7 +209,7 @@ function checkFields(
 function checkText(
   { parse }: FieldDefinition,
   input: unknown,
-  currentOriginal: FieldValue | undefined,
+  currentOriginal: unknown,
   path: string,
   errors: ContentError[]
 ): TranslatedText | undefined {

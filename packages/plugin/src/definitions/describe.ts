@@ -7,9 +7,12 @@ export type FieldDescription = {
   kind: FieldKind
   label: string
   required: boolean
+  /** `false` for a list: its items have translations of their own. */
   translatable: boolean
   /** Only of a `select`. A new block has the first one. */
   options?: readonly SelectOption[]
+  /** Only of a `list`: the fields of each of its items. */
+  fields?: FieldDescription[]
 }
 
 /** What a form is built from. It has no models and no functions. */
@@ -31,16 +34,22 @@ export function describeDefinition(
     type: definition.type,
     label: definition.label,
     description: definition.description ?? null,
-    fields: Object.entries(definition.fields).map(
-      ([name, { kind, required, options }]) => ({
-        name,
-        kind,
-        label: labelOf(definition, name),
-        required,
-        translatable: isTranslatable(definition.model, name),
-        ...(options && { options }),
-      })
-    ),
+    fields: describeFields(definition),
     together: definition.together ?? [],
   }
+}
+
+function describeFields(
+  definition: Pick<Definition, "model" | "fields">
+): FieldDescription[] {
+  return Object.entries(definition.fields).map(([name, field]) => ({
+    name,
+    kind: field.kind,
+    label: labelOf(definition, name),
+    required: field.required,
+    translatable: isTranslatable(definition.model, name),
+    ...(field.kind === "list"
+      ? { fields: describeFields(field) }
+      : field.options && { options: field.options }),
+  }))
 }

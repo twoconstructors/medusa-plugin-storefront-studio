@@ -1,9 +1,9 @@
 import { checkDraft, checkForPublish } from "../content"
-import type { Definition } from "../define"
+import type { ContentTypeDefinition } from "../define"
 import { contentTypes } from "../registry"
 import { withoutReplaces } from "../replaces"
 
-const page = contentTypes.get("page") as Definition
+const page = contentTypes.get("page") as ContentTypeDefinition
 
 const richText = (text: string, attrs?: object) =>
   JSON.stringify({

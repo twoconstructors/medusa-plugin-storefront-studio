@@ -179,6 +179,57 @@ describe("problemsOf", () => {
     expect(all).toBeDefined()
   })
 
+  it("tells of a list and what is in it, which are not in the form", () => {
+    const FAQ: DefinitionDescription = {
+      ...define("faq", ["heading"]),
+      fields: [
+        ...define("faq", ["heading"]).fields,
+        {
+          name: "questions",
+          kind: "list",
+          label: "Questions",
+          required: true,
+          translatable: false,
+          fields: define("item", ["question"]).fields,
+        },
+      ],
+    }
+    const faq = withKey({
+      id: "f",
+      type: "faq",
+      locales: null,
+      fields: { heading: "", questions: [] },
+      translations: {},
+    })
+    const content = { ...CONTENT, blocks: [faq] }
+    const errors = [
+      at("blocks.f.fields.questions"),
+      at("blocks.f.fields.questions.q.fields.question"),
+      // Not one that a place could settle.
+      at("blocks.f.fields.questions.q.translations.de-DE.question", "changed_in_medusa"),
+    ]
+    const problemsIn = (now: EditedContent) =>
+      problemsOf(
+        { content: now, unpublished: { errors, content } },
+        PAGE,
+        [FAQ],
+        LOCALES,
+        []
+      )
+    const problems = problemsIn(content)
+    expect(problems.map(({ error }) => error)).toEqual(errors)
+    for (const { place, hidden } of problems) {
+      expect(place).toBeUndefined()
+      expect(hidden).toMatchObject({ block: faq, field: { name: "questions" } })
+    }
+    expect(problems.map(({ hidden }) => hidden?.locale)).toEqual([
+      undefined,
+      undefined,
+      "de-DE",
+    ])
+    expect(problemsIn({ ...content, blocks: [] })).toEqual([])
+  })
+
   it("has a place for a translation, after all of the original", () => {
     const errors = [
       at("translations.de-DE.slug", "slug_in_use"),

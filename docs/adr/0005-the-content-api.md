@@ -38,7 +38,7 @@ The list has the last published first, and the same limits as the admin's: 20 un
 
 The live tables are read in one repeatable-read transaction, so a publish in the middle of a request never gives a visitor an old title with new blocks. Translations come from Medusa after it, so around a publish they can be of the other version ([0007](0007-languages-and-translations.md)). Amended 2026-12-22 (D1.5). Amended 2026-12-23 (D3.4). The images that an answer shows are read last ([0011](0011-media-library.md)). Amended 2026-12-25 (D8.4).
 
-A type's own fields are always under `fields`, on the entry and on each block, so they cannot clash with the plugin's keys. `slug` is the page's whole address and may one day contain a slash; the documentation tells storefronts not to assume one part.
+A type's own fields are always under `fields`, on the entry and on each block, so they cannot clash with the plugin's keys. A list in a block is an array of `{ id, fields }`, one for each item in order. Amended 2026-12-26 (D9.2). `slug` is the page's whole address and may one day contain a slash; the documentation tells storefronts not to assume one part.
 
 **Admin routes** are one set for all types, under `/admin/content/entries`, for any signed-in admin user:
 
@@ -57,7 +57,7 @@ The routes under `/admin/content/placements` set, list and remove what an entry 
 
 The routes under `/admin/content/images` are the media library's, which belongs to no content type ([0011](0011-media-library.md)). Amended 2026-12-25 (D8.2).
 
-`GET /admin/content/definitions` returns `{ content_types, block_types }`, from which a form is built. Each has `type`, `label`, `description` (or `null`), `fields` and `together`, the groups of fields that are published all filled in or all empty. A field has `name`, `kind`, `label`, `required` and `translatable`, and the fields are in the definition's order ([0004](0004-block-and-field-definitions.md)). Amended 2026-12-24 (D5.1). Only a field of kind `select` also has `options`, a list of `{ value, label }`, of which a new block has the first. A group in `together` can have required fields, which are needed in any case: an empty one is reported once, as `required`, and not as `incomplete_group` too. Amended 2026-12-26 (D9.1).
+`GET /admin/content/definitions` returns `{ content_types, block_types }`, from which a form is built. Each has `type`, `label`, `description` (or `null`), `fields` and `together`, the groups of fields that are published all filled in or all empty. A field has `name`, `kind`, `label`, `required` and `translatable`, and the fields are in the definition's order ([0004](0004-block-and-field-definitions.md)). Amended 2026-12-24 (D5.1). Only a field of kind `select` also has `options`, a list of `{ value, label }`, of which a new block has the first. A group in `together` can have required fields, which are needed in any case: an empty one is reported once, as `required`, and not as `incomplete_group` too. Amended 2026-12-26 (D9.1). Only a field of kind `list` also has `fields`, those of its items in the same form, and it is never `translatable` itself. Amended 2026-12-26 (D9.2).
 
 `GET /admin/content/storefronts` returns the storefronts of the plugin's option ([0009](0009-live-preview.md)). Amended 2026-12-25 (D6.1).
 
@@ -74,7 +74,7 @@ The history is `{ versions, count, offset, limit }`, the last published first, w
 **Answers of our own,** sent by the route, because Medusa replaces the text of its conflict errors and drops our keys. Amended 2026-12-23 (D2.3):
 
 - `409` with `{ type: "conflict", code: "revision_conflict", message, revision, saved_at, saved_by }`, where `saved_by` is `{ id, name }` or `null`, here and in a draft. `name` is the user's first and last name, or the email address of a user without one. Amended 2026-12-22 (D1.3).
-- `400` with `{ type: "invalid_data", code: "invalid_content", message, errors }`, where each error is `{ path, code, message }` and `path` leads to the field: `slug`, `fields.seo_title`, `blocks.<block id>.fields.heading`. For a block without an id yet, its position stands in for the id. A `slug_in_use`, here and in the warnings of a save, also has `used_by`, `{ title, sales_channel_ids }`: a live entry that has the address, and the channels that it shares with this one, `null` for all. An admin sees every entry already, so it tells nothing new. Amended 2026-12-24 (D5.7).
+- `400` with `{ type: "invalid_data", code: "invalid_content", message, errors }`, where each error is `{ path, code, message }` and `path` leads to the field: `slug`, `fields.seo_title`, `blocks.<block id>.fields.heading`. For a block without an id yet, its position stands in for the id. The path to an item of a list goes through its block: `blocks.<block id>.fields.questions.<question id>.fields.answer`, also with the position of an item without an id. Amended 2026-12-26 (D9.2). A `slug_in_use`, here and in the warnings of a save, also has `used_by`, `{ title, sales_channel_ids }`: a live entry that has the address, and the channels that it shares with this one, `null` for all. An admin sees every entry already, so it tells nothing new. Amended 2026-12-24 (D5.7).
 - `400` with `{ type: "not_allowed", code: "entry_in_use", message, placements }`, for unpublishing a live entry that is placed, and for deleting a placed one, live or not.
 - `400` with `{ type: "not_allowed", code: "image_in_use", message, used_in }`, for deleting an image that is in use ([0011](0011-media-library.md)). Amended 2026-12-25 (D8.3).
 
@@ -100,7 +100,7 @@ Other errors have Medusa's own form, `{ type, message }`, with a `code` where th
 
 ## Rules
 
-- **Response shape.** Return a type's or block's own fields under `fields`, never beside the plugin's keys. Add keys to a published shape; do not rename or remove them.
+- **Response shape.** Return the own fields of a type, a block or a list's item under `fields`, never beside the plugin's keys. Add keys to a published shape; do not rename or remove them.
 - **Routes.** Store routes are under `/store/content`, admin routes under `/admin/content`, one set for every content type, with GET, POST and DELETE only. Every change runs a workflow.
 - **Not live.** On store routes, answer an unknown type, an unknown slug, an entry that is not live, one that is in none of the request's channels, one that is off in the language of the answer and an address of another language with the same 404. Only the homepage's own route falls back to the original, and only the preview with its token shows what is not live or off in a language. (with: 0007, 0009)
 - **Live reads.** Read the live tables for one answer in one repeatable-read transaction, so that it is never half old and half new.

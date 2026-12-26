@@ -65,8 +65,31 @@ h3 {
 }
 
 .image-with-text p,
+.faq p,
 .call-to-action p {
   white-space: pre-line;
+}
+
+.faq {
+  padding: 2rem 0;
+}
+
+.faq h2 {
+  margin: 0 0 1rem;
+}
+
+.faq details {
+  border-bottom: 1px solid #dcd8d2;
+}
+
+.faq summary {
+  padding: 0.75rem 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.faq p {
+  margin: 0 0 1rem;
 }
 
 .call-to-action {

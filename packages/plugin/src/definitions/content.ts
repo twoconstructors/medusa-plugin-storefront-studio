@@ -1,14 +1,21 @@
 import { normalizeLocale } from "@medusajs/framework/utils"
 import { checkSlug, refuseUnknownKeys, type ContentError } from "./checks"
-import { labelOf, type Definition } from "./define"
+import {
+  labelOf,
+  type ContentTypeDefinition,
+  type Definition,
+} from "./define"
 import {
   plainText,
   type FieldDefinition,
   type FieldValue,
+  type ListDefinition,
   type StoreFieldValue,
   type StoreImages,
+  type StoreValue,
 } from "./fields"
 import { isRecord } from "./is-record"
+import { listsIn } from "./items"
 import { blockTypes } from "./registry"
 import { isStorableText } from "./storable-text"
 import { isLocaleCode, ORIGINAL } from "./locales"
@@ -25,6 +32,9 @@ import {
 /** Medusa's ids are about 30 long. Each error's path repeats the block's id. */
 const MAX_BLOCK_ID_LENGTH = 100
 
+/** In one list of a block. */
+const MAX_ITEMS = 100
+
 /** The largest request body of a create or a save, in bytes. */
 export const MAX_BODY_SIZE = 5 * 1024 * 1024
 
@@ -38,7 +48,19 @@ const MAX_CONTENT_SIZE = 4.5 * 1024 * 1024
 /** `"id":"…",` with an id from the server, which a new block gets later. */
 const BLOCK_ID_SIZE = 50
 
+/** Of an entry, or of an item of a list. */
 export type FieldValues = Record<string, FieldValue>
+
+/** An item of a list, which is shown wherever its block is. */
+export type DraftItem = {
+  /** Missing until the item is first saved. */
+  id?: string
+  fields: FieldValues
+  translations: Translations<TranslatedFields>
+}
+
+/** Of a block, which can have lists too. */
+export type BlockValues = Record<string, FieldValue | DraftItem[]>
 
 export type DraftBlock = {
   /** Missing until the block is first saved. */
@@ -46,7 +68,7 @@ export type DraftBlock = {
   type: string
   /** `null` for all languages. The original is `"original"`. */
   locales: string[] | null
-  fields: FieldValues
+  fields: BlockValues
   translations: Translations<TranslatedFields>
 }
 
@@ -93,7 +115,10 @@ export type ContentCheck =
  * `DraftContent` is refused, so a route takes `revision` off the request's body
  * first. The size is checked here only, because a publish stores what was saved.
  */
-export function checkDraft(type: Definition, input: unknown): ContentCheck {
+export function checkDraft(
+  type: ContentTypeDefinition,
+  input: unknown
+): ContentCheck {
   const checked = checkContent(type, input, false)
   if (checked.content && isTooLarge(checked.content)) {
     return {
@@ -115,7 +140,7 @@ export function checkDraft(type: Definition, input: unknown): ContentCheck {
  * Whether its channels exist and its slug is free, only the database knows.
  */
 export function checkForPublish(
-  type: Definition,
+  type: ContentTypeDefinition,
   input: unknown
 ): ContentCheck {
   return checkContent(type, input, true)
@@ -129,34 +154,57 @@ export function checkForPublish(
  * does not exist. `images` has those of `storeImageIds` that do.
  */
 export function toStoreFields(
-  definition: Definition,
+  definition: Pick<Definition, "model" | "fields">,
   row: Record<string, unknown>,
   images: StoreImages,
-  translations: Record<string, unknown> = {}
+  translations: Record<string, unknown> = {},
+  items: ListRows = {}
 ): Record<string, StoreFieldValue> {
-  const result: Record<string, StoreFieldValue> = {}
-  for (const [name, field] of Object.entries(definition.fields)) {
-    const values = [
-      ...usableValues(definition, name, row, translations),
-      field.empty,
-    ].map((value) => field.toStore(value, images))
-    result[name] = values.find((value) => value !== undefined) ?? null
-  }
-  return result
+  return mapValues(definition.fields, (field, name) =>
+    field.kind === "list"
+      ? (items[name] ?? []).map((item) => ({
+          id: String(item.row.id),
+          fields: mapValues(field.fields, (itemField, itemName) =>
+            toStoreValue(field.model, itemName, itemField, item, images)
+          ),
+        }))
+      : toStoreValue(
+          definition.model,
+          name,
+          field,
+          { row, translations },
+          images
+        )
+  )
 }
 
 /** The ids of the images that `toStoreFields` needs, also of those that are gone. */
 export function storeImageIds(
-  definition: Definition,
+  { model, fields }: Pick<Definition, "model" | "fields">,
   row: Record<string, unknown>,
-  translations: Record<string, unknown> = {}
+  translations: Record<string, unknown> = {},
+  items: ListRows = {}
 ): string[] {
-  return Object.entries(definition.fields).flatMap(([name, { kind }]) =>
-    kind === "image"
-      ? usableValues(definition, name, row, translations).map(String)
+  return Object.entries(fields).flatMap(([name, field]) => {
+    if (field.kind === "list") {
+      return (items[name] ?? []).flatMap((item) =>
+        storeImageIds(field, item.row, item.translations)
+      )
+    }
+    return field.kind === "image"
+      ? usableValues(model, name, field, { row, translations }).map(String)
       : []
-  )
+  })
 }
+
+/** A live row, with the texts that Medusa has for it in the answer's language. */
+export type TranslatedRow = {
+  row: Record<string, unknown>
+  translations?: Record<string, unknown>
+}
+
+/** The rows of a block's items in their order, by the name of the list. */
+export type ListRows = Record<string, TranslatedRow[]>
 
 /**
  * A text that is in no definition, such as a title, in the language of the
@@ -166,17 +214,39 @@ export function toStoreText(original: string, translation: unknown): string {
   return String(usableValue(titleField, translation) ?? original)
 }
 
+function toStoreValue(
+  model: string,
+  name: string,
+  field: FieldDefinition,
+  row: TranslatedRow,
+  images: StoreImages
+): StoreValue {
+  const values = [...usableValues(model, name, field, row), field.empty].map(
+    (value) => field.toStore(value, images)
+  )
+  return values.find((value) => value !== undefined) ?? null
+}
+
 /** What a field can show: its translation, or else its original. */
 function usableValues(
-  { model, fields }: Definition,
+  model: string,
   name: string,
-  row: Record<string, unknown>,
-  translations: Record<string, unknown>
+  field: FieldDefinition,
+  { row, translations = {} }: TranslatedRow
 ): FieldValue[] {
   const values = isTranslatable(model, name)
     ? [translations[name], row[name]]
     : [row[name]]
-  return values.flatMap((value) => usableValue(fields[name], value) ?? [])
+  return values.flatMap((value) => usableValue(field, value) ?? [])
+}
+
+function mapValues<From, To>(
+  values: Record<string, From>,
+  map: (value: From, name: string) => To
+): Record<string, To> {
+  return Object.fromEntries(
+    Object.entries(values).map(([name, value]) => [name, map(value, name)])
+  )
 }
 
 /** `undefined` for a value that is empty or does not pass its field's check. */
@@ -193,7 +263,10 @@ function usableValue(
  * built: with a large original in many languages, it could be hundreds of MB.
  */
 function isTooLarge(content: DraftContent): boolean {
-  let left = MAX_CONTENT_SIZE - content.blocks.length * BLOCK_ID_SIZE
+  const items = content.blocks
+    .flatMap(listsIn)
+    .reduce((count, [, list]) => count + list.length, 0)
+  let left = MAX_CONTENT_SIZE - (content.blocks.length + items) * BLOCK_ID_SIZE
   const add = (value: unknown): void => {
     if (left < 0) {
       return
@@ -214,7 +287,7 @@ function isTooLarge(content: DraftContent): boolean {
 }
 
 function checkContent(
-  type: Definition,
+  type: ContentTypeDefinition,
   input: unknown,
   publishing: boolean
 ): ContentCheck {
@@ -248,7 +321,14 @@ function checkContent(
     publishing,
     errors
   )
-  const fields = checkFields(type, input.fields, "fields", publishing, errors)
+  const fields = checkFields(
+    type,
+    input.fields,
+    "fields",
+    publishing,
+    errors,
+    checkValue
+  )
   const content: DraftContent = {
     title,
     slug,
@@ -316,13 +396,26 @@ function checkChannels(
   return ids && [...new Set(ids)]
 }
 
-function checkFields(
-  definition: Definition,
+/**
+ * `check` gives a field's value as it is stored. For a refused one, it adds the
+ * errors and gives `undefined`.
+ */
+function checkFields<
+  Field extends { label?: string; required: boolean },
+  Value extends BlockValues[string],
+>(
+  definition: { fields: Record<string, Field>; together?: string[][] },
   input: unknown,
   path: string,
   publishing: boolean,
-  errors: ContentError[]
-): FieldValues {
+  errors: ContentError[],
+  check: (
+    field: Field,
+    value: unknown,
+    path: string,
+    errors: ContentError[]
+  ) => Value | undefined
+): Record<string, Value> {
   const values = input ?? {}
   if (!isRecord(values)) {
     errors.push({
@@ -341,15 +434,14 @@ function checkFields(
     errors
   )
 
-  const result: FieldValues = {}
+  const result: Record<string, Value> = {}
   for (const [name, field] of known) {
-    const parsed = field.parse(values[name] ?? field.empty)
-    if ("problem" in parsed) {
-      errors.push({ path: `${path}.${name}`, ...parsed.problem })
+    const value = check(field, values[name], `${path}.${name}`, errors)
+    if (value === undefined) {
       continue
     }
-    result[name] = parsed.value
-    if (publishing && field.required && parsed.value === "") {
+    result[name] = value
+    if (publishing && field.required && isEmpty(value)) {
       errors.push({
         path: `${path}.${name}`,
         code: "required",
@@ -362,7 +454,7 @@ function checkFields(
     for (const group of definition.together ?? []) {
       // A refused value is not in `result`. It was filled in, so the others of
       // its group are still needed.
-      const missing = group.filter((name) => result[name] === "")
+      const missing = group.filter((name) => isEmpty(result[name]))
       if (missing.length < group.length) {
         for (const name of missing) {
           if (definition.fields[name].required) {
@@ -382,6 +474,119 @@ function checkFields(
     }
   }
   return result
+}
+
+function isEmpty(value: BlockValues[string] | undefined): boolean {
+  return value === "" || (Array.isArray(value) && value.length === 0)
+}
+
+function checkValue(
+  field: FieldDefinition,
+  input: unknown,
+  path: string,
+  errors: ContentError[]
+): FieldValue | undefined {
+  const parsed = field.parse(input ?? field.empty)
+  if ("problem" in parsed) {
+    errors.push({ path, ...parsed.problem })
+    return undefined
+  }
+  return parsed.value
+}
+
+/** `ids` has those of the blocks and items before it, and gets those of this one. */
+function checkItems(
+  list: ListDefinition,
+  input: unknown,
+  path: string,
+  ids: Set<string>,
+  publishing: boolean,
+  errors: ContentError[]
+): DraftItem[] | undefined {
+  const items = input ?? []
+  if (!Array.isArray(items)) {
+    errors.push({
+      path,
+      code: "invalid_type",
+      message: "This must be a list.",
+    })
+    return undefined
+  }
+  if (items.length > MAX_ITEMS) {
+    errors.push({
+      path,
+      code: "too_many_items",
+      message: `There can be at most ${MAX_ITEMS} here.`,
+    })
+    return undefined
+  }
+  const checked = items.flatMap((item: unknown, index): DraftItem[] => {
+    if (!isRecord(item)) {
+      errors.push({
+        path: `${path}.${index}`,
+        code: "invalid_type",
+        message: "An item of a list must be an object.",
+      })
+      return []
+    }
+    const { id, path: ownPath } = checkId(item.id, index, path, ids, errors)
+    refuseUnknownKeys(item, ["id", "fields", "translations"], ownPath, errors)
+    const fields = checkFields(
+      list,
+      item.fields,
+      `${ownPath}.fields`,
+      publishing,
+      errors,
+      checkValue
+    )
+    return [
+      {
+        ...(id !== undefined && { id }),
+        fields,
+        translations: checkBlockTranslations(
+          list,
+          item.translations,
+          fields,
+          `${ownPath}.translations`,
+          errors
+        ),
+      },
+    ]
+  })
+  return checked.length === items.length ? checked : undefined
+}
+
+/**
+ * Checks the id of a block or of an item. A refused one is left out of the paths,
+ * and of the result; the position stands in.
+ */
+function checkId(
+  input: unknown,
+  index: number,
+  parentPath: string,
+  ids: Set<string>,
+  errors: ContentError[]
+): { id: string | undefined; path: string } {
+  const id = isBlockId(input) ? input : undefined
+  const path = `${parentPath}.${id ?? index}`
+  if (id === undefined && input !== undefined && input !== null) {
+    errors.push({
+      path: `${path}.id`,
+      code: "invalid_id",
+      message: `An id must be a text of 1 to ${MAX_BLOCK_ID_LENGTH} characters.`,
+    })
+  }
+  if (id !== undefined && ids.has(id)) {
+    errors.push({
+      path: `${path}.id`,
+      code: "duplicate_id",
+      message: "This id is there twice.",
+    })
+  }
+  if (id !== undefined) {
+    ids.add(id)
+  }
+  return { id, path }
 }
 
 function checkBlocks(
@@ -421,27 +626,7 @@ function checkBlock(
     return null
   }
 
-  // A refused id is left out of the paths; the block's position stands in.
-  const id = isBlockId(block.id) ? block.id : undefined
-  const path = `blocks.${id ?? index}`
-
-  if (id === undefined && block.id !== undefined && block.id !== null) {
-    errors.push({
-      path: `${path}.id`,
-      code: "invalid_id",
-      message: `A block's id must be a text of 1 to ${MAX_BLOCK_ID_LENGTH} characters.`,
-    })
-  }
-  if (id !== undefined && ids.has(id)) {
-    errors.push({
-      path: `${path}.id`,
-      code: "duplicate_id",
-      message: "Two blocks have the same id.",
-    })
-  }
-  if (id !== undefined) {
-    ids.add(id)
-  }
+  const { id, path } = checkId(block.id, index, "blocks", ids, errors)
   refuseUnknownKeys(
     block,
     ["id", "type", "locales", "fields", "translations"],
@@ -474,7 +659,11 @@ function checkBlock(
     block.fields,
     `${path}.fields`,
     publishing,
-    errors
+    errors,
+    (field: Definition["fields"][string], value, fieldPath) =>
+      field.kind === "list"
+        ? checkItems(field, value, fieldPath, ids, publishing, errors)
+        : checkValue(field, value, fieldPath, errors)
   )
   return {
     ...(id !== undefined && { id }),

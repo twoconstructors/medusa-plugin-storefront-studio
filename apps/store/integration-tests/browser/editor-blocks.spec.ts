@@ -128,6 +128,7 @@ test("the drawer finds a block by its name or description, and adds it at the en
     /^Hero.*Large heading, text, image and a button$/,
     /^Image with text.*An image on the left or right of a text$/,
     /^Rich text.*Headings, paragraphs, lists and links$/,
+    /^FAQ.*Questions that open to show the answer$/,
     /^Call to action.*A short heading and one button$/,
   ])
   await search.fill("LISTS")
@@ -196,6 +197,7 @@ test("the store's own blocks are offered below the others", async ({
     /^Hero/,
     /^Image with text/,
     /^Rich text/,
+    /^FAQ/,
     /^Call to action/,
     /^Testimonial/,
   ])

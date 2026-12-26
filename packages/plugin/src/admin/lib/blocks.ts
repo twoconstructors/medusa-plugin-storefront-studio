@@ -1,5 +1,6 @@
 import type { DefinitionDescription, DraftBlock } from "../../definitions"
 import { isRecord } from "../../definitions/is-record"
+import { withoutIds } from "../../definitions/items"
 import { withoutReplaces } from "../../definitions/replaces"
 import { emptyFields } from "./definitions"
 
@@ -25,13 +26,9 @@ export const newBlock = (definition: DefinitionDescription): EditedBlock =>
     translations: {},
   })
 
-/** Without the id, which is the original's. */
-export const copyOf = ({
-  id: _id,
-  key: _key,
-  ...block
-}: EditedBlock): EditedBlock =>
-  withKey(withoutReplaces({ blocks: [block] }).blocks[0])
+/** Without the ids, which are the original's. */
+export const copyOf = ({ key: _key, ...block }: EditedBlock): EditedBlock =>
+  withKey(withoutReplaces({ blocks: [withoutIds(block)] }).blocks[0])
 
 /** The same list with the block one place up (-1) or down (1), if it can be. */
 export function moved(
@@ -61,9 +58,14 @@ export function hasContent(
 ): boolean {
   const empty = definition ? emptyFields(definition) : {}
   return (
-    Object.entries(fields).some(([name, value]) =>
-      typeof value === "string" ? value.trim() !== (empty[name] ?? "") : value
-    ) ||
+    Object.entries(fields).some(([name, value]) => {
+      if (Array.isArray(value)) {
+        return value.length > 0
+      }
+      return typeof value === "string"
+        ? value.trim() !== (empty[name] ?? "")
+        : value
+    }) ||
     Object.values(translations).some((texts) => Object.keys(texts).length > 0)
   )
 }

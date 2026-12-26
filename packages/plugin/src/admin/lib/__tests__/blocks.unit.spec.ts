@@ -66,6 +66,46 @@ describe("a copy", () => {
   })
 })
 
+describe("a block with a list", () => {
+  const faq = definition("faq", { heading: "text", questions: "list" })
+  const item = (id: string | undefined, replaces?: string) => ({
+    ...(id !== undefined && { id }),
+    fields: { question: "Why?" },
+    translations: {
+      "de-DE": {
+        question: {
+          value: "Warum?",
+          original: "Why?",
+          ...(replaces !== undefined && { replaces }),
+        },
+      },
+    },
+  })
+
+  it("starts with an empty one, which is no content", () => {
+    const block = newBlock(faq)
+    expect(block.fields).toEqual({ heading: "", questions: [] })
+    expect(hasContent(block, faq)).toBe(false)
+    const fields = { heading: "", questions: [item("a")] }
+    expect(hasContent({ ...block, fields }, faq)).toBe(true)
+    expect(summaryOf(faq, { ...block, fields })).toBe("")
+  })
+
+  it("is copied with its items, but not with their ids", () => {
+    const block = withKey({
+      ...newBlock(faq),
+      id: "sffaq_1",
+      fields: { heading: "Help", questions: [item("a", "Wieso?"), item("b")] },
+    })
+    const copy = copyOf(block)
+    expect(copy).not.toHaveProperty("id")
+    expect(copy.fields).toEqual({
+      heading: "Help",
+      questions: [item(undefined), item(undefined)],
+    })
+  })
+})
+
 describe("moving", () => {
   const blocks = [newBlock(hero), newBlock(hero), newBlock(hero)]
   const [a, b, c] = blocks

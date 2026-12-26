@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next"
 import type {
+  BlockValues,
   DefinitionDescription,
   DraftContent,
   FieldDescription,
@@ -7,24 +8,32 @@ import type {
   SelectOption,
 } from "../../definitions"
 
-/** Of a field that nobody has filled in. A choice has its first option. */
+/**
+ * Of a field that nobody has filled in, but not of a list. A choice has its first
+ * option.
+ */
 export const emptyValue = ({ kind, options }: FieldDescription): FieldValue =>
   kind === "boolean" ? false : (options?.[0]?.value ?? "")
 
-/** Every field of a new entry or block. */
-export const emptyFields = ({
-  fields,
-}: DefinitionDescription): Record<string, FieldValue> =>
-  Object.fromEntries(fields.map((field) => [field.name, emptyValue(field)]))
+/** Every field of a new block. */
+export const emptyFields = ({ fields }: DefinitionDescription): BlockValues =>
+  Object.fromEntries(
+    fields.map((field) => [
+      field.name,
+      field.kind === "list" ? [] : emptyValue(field),
+    ])
+  )
 
 /** The content of a new entry of the type, with every field. */
-export const emptyContent = (
-  definition: DefinitionDescription
-): DraftContent => ({
+export const emptyContent = ({
+  fields,
+}: DefinitionDescription): DraftContent => ({
   title: "",
   slug: "",
   sales_channel_ids: null,
-  fields: emptyFields(definition),
+  fields: Object.fromEntries(
+    fields.map((field) => [field.name, emptyValue(field)])
+  ),
   translations: {},
   blocks: [],
 })
