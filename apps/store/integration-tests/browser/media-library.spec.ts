@@ -104,15 +104,12 @@ function countUploads(page: Page): () => number {
 async function limitUploads(page: Page, uploadThroughput: number) {
   const session = await page.context().newCDPSession(page)
   await session.send("Network.enable")
-  const limit = (uploadThroughput: number) =>
-    session.send("Network.emulateNetworkConditions", {
-      offline: false,
-      latency: 0,
-      downloadThroughput: -1,
-      uploadThroughput,
-    })
-  await limit(uploadThroughput)
-  return { end: () => limit(-1) }
+  await session.send("Network.emulateNetworkConditions", {
+    offline: false,
+    latency: 0,
+    downloadThroughput: -1,
+    uploadThroughput,
+  })
 }
 
 /**
@@ -273,7 +270,8 @@ test("an upload shows how far it is, and a cancelled one leaves no image", async
 }) => {
   await openAdmin(page, PATH)
   await expect(page.getByText("No images yet")).toBeVisible()
-  const limited = await limitUploads(page, 400 * 1024)
+  // To the end. Without it, a cancelled file could arrive before it is stopped.
+  await limitUploads(page, 400 * 1024)
   const uploads = countUploads(page)
   const chooser = page.waitForEvent("filechooser")
   await uploadButton(page).click()
@@ -281,7 +279,7 @@ test("an upload shows how far it is, and a cancelled one leaves no image", async
     await chooser
   ).setFiles(
     ["a.png", "b.png", "c.png", "d.png"].map((name) =>
-      fileOf(name, pngOf(3 * MB))
+      fileOf(name, pngOf(2 * MB))
     )
   )
 
@@ -306,8 +304,11 @@ test("an upload shows how far it is, and a cancelled one leaves no image", async
   await expect.poll(uploads).toBe(4)
   await drawer(page).getByRole("button", { name: "Cancel b.png" }).click()
   await drawer(page).getByRole("button", { name: "Cancel c.png" }).click()
-  await limited.end()
+  // Each is stopped, or deleted again, when its row goes.
+  await expect(row(page, "b.png")).toBeHidden()
+  await expect(row(page, "c.png")).toBeHidden()
 
+  // The others were ahead of it, so without their cancel they would be stored.
   await expect(row(page, "d.png")).toContainText("Added")
   const { images } = await get(IMAGES)
   expect(images.map(({ name }: { name: string }) => name)).toEqual(["d.png"])

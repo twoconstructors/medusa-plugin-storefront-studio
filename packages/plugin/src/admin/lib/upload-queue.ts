@@ -4,6 +4,12 @@ import { isRefusal } from "./use-error-text"
 /** How many files are sent at a time. The others wait. */
 export const SENT_AT_ONCE = 3
 
+/**
+ * How long a cancelled file waits to hear how much of it is sent, in
+ * milliseconds. Chromium says so every 100, and nothing when little has changed.
+ */
+export const REPORTED_WITHIN = 200
+
 /** A file that someone chose or dropped. A folder can only be dropped. */
 export type ChosenFile = { file: File; isFolder?: boolean }
 
@@ -56,8 +62,11 @@ type Progress<Image> =
   | { status: "sending"; sent: number }
   /** All of it is sent, and the server checks and stores it. */
   | { status: "storing" }
-  /** Cancelled while it was being stored, so that it has to be deleted. */
-  | { status: "cancelling" }
+  /**
+   * With `isSent`, all of it was sent before it could be stopped, so that it has
+   * to be deleted. Without, the next report of its progress decides that.
+   */
+  | { status: "cancelling"; isSent: boolean }
   | { status: "done"; image: Image }
   | { status: "failed"; failure: UploadFailure }
 
@@ -185,12 +194,25 @@ export class UploadQueue<Image> {
    * Leaves no image behind. A file that is not sent completely is not stored.
    * One that is could be, whatever happens to the request, so its answer is
    * waited for and the image deleted. When that cannot be done, the list says so.
+   *
+   * What is known of the progress is from a moment ago, and the rest of a file
+   * can have been sent since. So a request is stopped after the next report.
    */
   cancel(id: string): void {
+    const status = this.find(id)?.status
+    if (status === "waiting") {
+      this.drop(id)
+    } else if (status === "storing") {
+      this.set(id, { status: "cancelling", isSent: true })
+    } else if (status === "sending") {
+      this.set(id, { status: "cancelling", isSent: false })
+      setTimeout(() => this.stopUnsent(id), REPORTED_WITHIN)
+    }
+  }
+
+  private stopUnsent(id: string): void {
     const upload = this.find(id)
-    if (upload?.status === "storing") {
-      this.set(id, { status: "cancelling" })
-    } else if (upload?.status === "waiting" || upload?.status === "sending") {
+    if (upload?.status === "cancelling" && !upload.isSent) {
       this.drop(id)
       this.stops.get(id)?.abort()
     }
@@ -289,11 +311,16 @@ export class UploadQueue<Image> {
     const answer = await this.send(file, {
       signal: stop.signal,
       onProgress: (sent) => {
-        if (this.find(id)?.status === "sending") {
+        const status = this.find(id)?.status
+        if (status === "sending") {
           this.set(
             id,
             sent < 1 ? { status: "sending", sent } : { status: "storing" }
           )
+        } else if (status === "cancelling" && sent < 1) {
+          this.stopUnsent(id)
+        } else if (status === "cancelling") {
+          this.set(id, { status: "cancelling", isSent: true })
         }
       },
     })

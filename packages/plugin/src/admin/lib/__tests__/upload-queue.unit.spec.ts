@@ -3,6 +3,7 @@ import { FetchError } from "@medusajs/js-sdk"
 import { MAX_IMAGE_SIZE } from "../../../images/formats"
 import {
   canSendAgain,
+  REPORTED_WITHIN,
   SENT_AT_ONCE,
   toUploadFailure,
   UploadQueue,
@@ -137,6 +138,13 @@ describe("UploadQueue", () => {
 
     queue.cancel(d.id)
     queue.cancel(a.id)
+    expect(rows()).toEqual([
+      "a: cancelling",
+      "b: sending",
+      "c: sending",
+      "e: waiting",
+    ])
+    sent[0].onProgress(0.4)
     expect(sent[0].signal.aborted).toBe(true)
     await settle()
 
@@ -145,6 +153,43 @@ describe("UploadQueue", () => {
     expect(remove).not.toHaveBeenCalled()
     // The server could have had the last of it, so the list is read again.
     expect(queue.getState().changes).toBe(1)
+  })
+
+  describe("when it is not known yet how much is sent", () => {
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ["setImmediate"] })
+    })
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    it("stops one that says nothing more of its progress", async () => {
+      const { queue, sent, add, first, rows } = setUp()
+      await add("a")
+      sent[0].onProgress(0.4)
+      queue.cancel(first().id)
+      jest.advanceTimersByTime(REPORTED_WITHIN - 1)
+      expect(sent[0].signal.aborted).toBe(false)
+      jest.advanceTimersByTime(1)
+      expect(sent[0].signal.aborted).toBe(true)
+      expect(rows()).toEqual([])
+    })
+
+    it("deletes an image that turns out to be sent already", async () => {
+      const { queue, sent, remove, add, first, rows } = setUp()
+      await add("a")
+      sent[0].onProgress(0.4)
+      queue.cancel(first().id)
+      sent[0].onProgress(1)
+      jest.advanceTimersByTime(REPORTED_WITHIN)
+      expect(sent[0].signal.aborted).toBe(false)
+      expect(rows()).toEqual(["a: cancelling"])
+
+      await sent[0].answer({ image: { id: "stored" } })
+
+      expect(remove.mock.calls).toEqual([[{ id: "stored" }]])
+      expect(rows()).toEqual([])
+    })
   })
 
   it("deletes the image when it was cancelled too late", async () => {
@@ -245,7 +290,8 @@ describe("UploadQueue, when the user signs out", () => {
 
     queue.clearDone()
     queue.cancel(first().id)
-    queue.sendAgain(queue.getState().uploads[0].id)
+    sent[2].onProgress(0.4)
+    queue.sendAgain(first().id)
     await settle()
     expect(names()).toEqual(["a", "b", "c", "d"])
   })
