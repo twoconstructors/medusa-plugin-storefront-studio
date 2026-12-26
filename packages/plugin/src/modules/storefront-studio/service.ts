@@ -121,6 +121,7 @@ import {
   type PlacementSummary,
   type PreviousPlacement,
 } from "./placements"
+import { storeTables, type LiveTable } from "./store-tables"
 import type { TextState } from "./texts"
 import { inTurn } from "./turns"
 
@@ -215,14 +216,11 @@ export default class StorefrontStudioService extends MedusaService({
 
   protected readonly translations_: Dependencies["storefrontStudioEntryTranslationService"]
 
-  /** The services of every table that carries `entry_id`. */
-  protected readonly owned_: InternalService[]
+  /** Every table that carries `entry_id`, those of a store's blocks too. */
+  protected readonly owned_: Pick<LiveTable, "delete">[]
 
-  /**
-   * The services of the live tables but the entry's own, by the model's name. Not
-   * yet those of a store's blocks.
-   */
-  protected readonly live_: Map<string, InternalService<LiveRow>>
+  /** The live tables but the entry's own, by the model's name. */
+  protected readonly live_: Map<string, LiveTable>
 
   protected readonly options_: PluginOptions
 
@@ -259,15 +257,12 @@ export default class StorefrontStudioService extends MedusaService({
     this.imageUsage_ = container.storefrontStudioImageUsageService
     this.placements_ = container.storefrontStudioPlacementService
     this.translations_ = container.storefrontStudioEntryTranslationService
-    const serviceOf = (model: string) =>
-      container[`${lowerCaseFirst(model)}Service`]
-    this.owned_ = ownedModels.map((name) => serviceOf(name) as InternalService)
-    const own = new Set<string>(Object.values(models).map(({ name }) => name))
-    this.live_ = new Map(
-      liveModels()
-        .filter((name) => own.has(name))
-        .map((name) => [name, serviceOf(name) as InternalService<LiveRow>])
-    )
+    const ofStore = storeTables(this.storeBlocks_)
+    const tableOf = (model: string) =>
+      ofStore.get(model) ??
+      (container[`${lowerCaseFirst(model)}Service`] as LiveTable)
+    this.owned_ = [...ownedModels, ...ofStore.keys()].map(tableOf)
+    this.live_ = new Map(liveModels().map((name) => [name, tableOf(name)]))
   }
 
   /** The code of the language that originals are in, if the store named it. */
@@ -507,8 +502,8 @@ export default class StorefrontStudioService extends MedusaService({
     // Someone who deletes one of its images deletes the same rows of its use.
     await lockImagesOf(id, sharedContext)
     await lockAddresses(type, [addresses], sharedContext)
-    for (const service of this.owned_) {
-      await service.delete({ entry_id: id }, sharedContext)
+    for (const table of this.owned_) {
+      await table.delete({ entry_id: id }, sharedContext)
     }
     await this.entries_.delete(id, sharedContext)
     return { type, addresses }
@@ -935,8 +930,8 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveState> {
     const rows: LiveRows = {}
-    for (const [model, service] of this.live_) {
-      const found = await service.list(
+    for (const [model, table] of this.live_) {
+      const found = await table.list(
         { entry_id: entry.id },
         {},
         sharedContext
@@ -963,24 +958,14 @@ export default class StorefrontStudioService extends MedusaService({
     next: LiveState,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<EntryRow> {
-    // Otherwise a part of the page would be missing without a word.
-    const unwritable = Object.keys(next.rows).find(
-      (model) => !this.live_.has(model)
-    )
-    if (unwritable !== undefined) {
-      throw new MedusaError(
-        MedusaError.Types.NOT_ALLOWED,
-        `A block with the model "${unwritable}" cannot be published yet.`
-      )
-    }
-    for (const [model, service] of this.live_) {
+    for (const [model, table] of this.live_) {
       const rows = (next.rows[model] ?? []).map((row) => toRowData(row))
       const kept = new Set(rows.map((row) => row.id))
       const removed = (current[model] ?? []).flatMap((row) =>
         row.id !== undefined && !kept.has(row.id) ? [row.id] : []
       )
-      await service.delete(removed, sharedContext)
-      await service.upsert(rows, sharedContext)
+      await table.delete(removed, sharedContext)
+      await table.upsert(rows, sharedContext)
     }
     return await this.entries_.update(
       {
@@ -1572,9 +1557,9 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entries: LiveEntry[]; count: number }> {
     const model = contentTypes.get(type)?.model ?? ""
-    const service = this.live_.get(model)
-    const localeService = this.live_.get(localeModel)
-    if (!service || !localeService) {
+    const table = this.live_.get(model)
+    const localeTable = this.live_.get(localeModel)
+    if (!table || !localeTable) {
       return { entries: [], count: 0 }
     }
     const isOn =
@@ -1606,8 +1591,8 @@ export default class StorefrontStudioService extends MedusaService({
       {},
       sharedContext
     )
-    const rows = await service.list({ entry_id: ids }, {}, sharedContext)
-    const localeRows = await localeService.list(
+    const rows = await table.list({ entry_id: ids }, {}, sharedContext)
+    const localeRows = await localeTable.list(
       { entry_id: ids },
       {},
       sharedContext

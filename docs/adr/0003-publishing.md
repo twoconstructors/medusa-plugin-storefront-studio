@@ -17,7 +17,7 @@ Publishing moves a draft into several live tables at once. A visitor must never 
 1. lock the entry's row, so that two publishes of one entry run one after the other;
 2. take `pg_advisory_xact_lock` on the entry type and slug, for every address that the entry has or gets in any language ([0007](0007-languages-and-translations.md)); amended 2026-12-23 (D3.2);
 3. refuse an address when another live entry of the same type has it in the same language and in one of the entry's channels ([0006](0006-sales-channels-and-placements.md)); amended 2026-12-23 (D2.1), 2026-12-23 (D3.2);
-4. write the entry, its channels, its languages, its type's fields and its blocks; amended 2026-12-23 (D3.2);
+4. write the entry, its channels, its languages, its type's fields and its blocks, a store's own included ([0012](0012-custom-blocks.md)); amended 2026-12-23 (D3.2), 2026-12-26 (D10.3);
 5. add the published version.
 
 Unpublishing, deleting and undoing run under the same locks. When an operation needs several slug locks, it takes them in sorted order.

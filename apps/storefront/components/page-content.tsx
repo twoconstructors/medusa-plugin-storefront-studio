@@ -9,6 +9,8 @@ import { Hero } from "./hero"
 import { ImageWithText } from "./image-with-text"
 import { ProductGrid } from "./product-grid"
 import { RichTextBlock } from "./rich-text-block"
+import { Team } from "./team"
+import { Testimonial } from "./testimonial"
 
 const components: BlockComponents = {
   hero: Hero,
@@ -17,6 +19,9 @@ const components: BlockComponents = {
   rich_text: RichTextBlock,
   faq: Faq,
   call_to_action: CallToAction,
+  // The store's own blocks, from its Medusa config.
+  testimonial: Testimonial,
+  team: Team,
 }
 
 /** The same for a live page and a preview, so that they never differ. */

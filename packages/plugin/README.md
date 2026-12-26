@@ -70,9 +70,7 @@ The editor opens the page at `url` and `preview_path` in a frame, with `type`, `
 
 ### Your own blocks
 
-A block of your own has a model in a module of your store and a definition in the plugin's options. The definition gives it a form in the editor and the checks on the server, so it needs no admin code.
-
-> **Not finished yet.** Such a block can be added to a draft, translated and saved. A page with one cannot be published yet.
+A block of your own has a model in a module of your store and a definition in the plugin's options. The definition gives it a form in the editor and the checks on the server, so it needs no admin code. It is translated, previewed, published and returned by the Store API like the plugin's own blocks, and needs a component [in your storefront](../storefront/README.md#your-stores-own-blocks).
 
 Write the model. `blockColumns` adds the columns that every block needs, and takes the prefix of the block's ids:
 
@@ -91,7 +89,7 @@ export const Testimonial = model
   .indexes([{ on: ["entry_id"] }])
 ```
 
-Put it in [a module](https://docs.medusajs.com/learn/fundamentals/modules) of your store, here `blocks`, whose service extends `MedusaService({ Testimonial })`. Create its table with `npx medusa db:generate blocks` and `npx medusa db:migrate`. Then add the module and the block to `medusa-config.ts`:
+Put it in [a module](https://docs.medusajs.com/learn/fundamentals/modules) of your store, here `blocks`, in the module's folder `models`, where Medusa looks for models. The module's service has to extend `MedusaService({ Testimonial })`, with every model of your blocks and their lists, because the plugin writes a page's blocks through it when the page is published; one that is missing stops the server. Create its table with `npx medusa db:generate blocks` and `npx medusa db:migrate`. Then add the module and the block to `medusa-config.ts`:
 
 ```ts
 import { defineBlock, field } from "medusa-plugin-storefront-studio/blocks"
@@ -154,7 +152,9 @@ A wrong definition stops the server with a message that names it. Two rules are 
 - **A model's name and its id prefix** must be its own in the whole store, or Medusa's cache and its translations mix the two models up. A prefix has only lower-case letters and digits. One that a model of the plugin or of another of your blocks has stops the server. One that a model of Medusa or of another module has, such as the name `product` or the prefix `prod`, is only logged as an error when the server has started, so look in the log after you add a block. A module that does not tell Medusa its names or prefixes is not checked.
 - **A column that has no field** needs `.nullable()` or a `.default()`, and a `belongsTo` relation needs `.nullable()`, because nothing fills them in.
 
-[The example store](../../apps/store/src/modules/blocks) has this block, and a Team with a list of members.
+When a page is published, taken offline or deleted, the module's own model events are sent, such as `blocks.testimonial.created`. Do not write these tables yourself: the next publish replaces what is in them.
+
+[The example store](../../apps/store/src/modules/blocks) has this block, and a Team with a list of members. [The example storefront](../../apps/storefront/components) has a component for both.
 
 ## The Storefront section
 

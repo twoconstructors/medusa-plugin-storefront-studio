@@ -4,7 +4,9 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaModule } from "@medusajs/framework/modules-sdk"
 import {
   isSharedConnectionSymbol,
+  MedusaService,
   model,
+  Module,
   Modules,
 } from "@medusajs/framework/utils"
 import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
@@ -26,6 +28,7 @@ import {
 import studioModule, {
   STOREFRONT_STUDIO_MODULE,
 } from "medusa-plugin-storefront-studio/modules/storefront-studio"
+import { Testimonial } from "../../src/modules/blocks/models/testimonial"
 
 jest.setTimeout(120 * 1000)
 
@@ -223,25 +226,6 @@ medusaIntegrationTestRunner({
         expect(report([clashing("note", "team")])).toEqual([
           expect.stringContaining('the model "Team" in the module "blocks"'),
         ])
-      })
-
-      // Until their rows are written too. A page without them would be worse.
-      it("are not published yet, and nothing of the page is then", async () => {
-        const { data } = await post("", {
-          type: "page",
-          title: "About",
-          slug: "about",
-          blocks: [{ type: "testimonial", fields: { quote: "Lovely" } }],
-        })
-        const { id } = data.entry
-
-        const { status } = await post(`/${id}/publish`, { revision: 1 })
-
-        expect(status).toBe(400)
-        const { entry } = (
-          await api.get(`/admin/content/entries/${id}`, admin)
-        ).data
-        expect(entry).toMatchObject({ status: "draft", live: null })
       })
     })
   },
@@ -580,6 +564,50 @@ describe("the option blocks", () => {
     )
     expect(start([note()])).not.toThrow()
     expect(blockTypes.has("note")).toBe(true)
+  })
+
+  describe("a model that the module's service does not have", () => {
+    /** What the plugin's module does before Medusa creates its service. */
+    const load = async (resolve: unknown, blocks: unknown[] = [note()]) => {
+      const configModule = { modules: { blocks: { resolve } } }
+      const [check] = studioModule.loaders as any[]
+      const container = { resolve: () => configModule }
+      await check({ container, options: { blocks } })
+    }
+    const serviceOf = (models: Row) =>
+      Module("blocks", { service: class extends MedusaService(models) {} })
+    const Note = blockModel({ body: model.text() })
+    const NoteLine = itemModel({ body: model.text() })
+
+    it("is refused, and the error names the option and the model", async () => {
+      await expect(load(serviceOf({ Writer }))).rejects.toThrow(
+        'The option "blocks[0].model" of medusa-plugin-storefront-studio must be a model of the module "blocks", whose service has no "Note"'
+      )
+      // The items of a list have a table of their own.
+      const Other = blockModel({ body: model.text() }, "other", "other")
+      const lines = [note({ type: "other", model: Other }), withList()]
+      await expect(load(serviceOf({ Note, Other }), lines)).rejects.toThrow(
+        /The option "blocks\[1\]\.fields\.lines\.model" .* has no "NoteLine"/
+      )
+      await load(serviceOf({ Note, NoteLine, Other }), lines)
+    })
+
+    it("is refused in a module whose service is not Medusa's", async () => {
+      await expect(load({ service: class {} })).rejects.toThrow(
+        'whose service has no "Note"'
+      )
+    })
+
+    it("is found in a module that the config names by its path", async () => {
+      await expect(load(MODULES.blocks.resolve)).rejects.toThrow(
+        'whose service has no "Note"'
+      )
+      await load(MODULES.blocks.resolve, [
+        note({ type: "praise", model: Testimonial, fields: { quote: field.text() } }),
+      ])
+      // Medusa itself says so when it loads it.
+      await load("./src/modules/gone")
+    })
   })
 
   it("logs a clash with another module when the application starts", async () => {

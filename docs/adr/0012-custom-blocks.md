@@ -51,7 +51,11 @@ What that means in detail, amended 2026-12-26 (D10.2):
 - **A column without a field** has to be `nullable()` or have a `default()`, or the database would refuse every publish. For the same reason, a relation that has the other row's id in this table has to be `nullable()`.
 - **These are refused too:** a key that a block does not have, such as a misspelt `together`, a select without options, a number whose default is out of its range, an `onlyWhen` with a value that the other field cannot have, and a group in `together` with fewer than two fields that can be empty.
 
+Amended 2026-12-26 (D10.3). A model that the service of the named module does not have, a block's or a list's, stops the start too. The plugin's module checks this in a loader: it reads the models that the other service was made with, `MedusaService({ … })`. A loader can wait for a file, and an error in it stops the start as one in a constructor does.
+
 **A store's rows are written in the plugin's transaction.** Medusa's modules share one database connection. The service takes a fresh manager of the other module, gives it the context of the open transaction and writes with that module's internal services. It flushes that manager before the transaction ends. Reading works in the same way, so an answer is still of one snapshot. This was tried on Medusa 2.25.1 on 2026-12-26: both modules commit and roll back together, a read has one snapshot, and the model events of both are collected, each with the name of its own module. Medusa does not document it, so a test holds each of these.
+
+Amended 2026-12-26 (D10.3). The fresh manager also needs listeners for events of its own. The managers of a module share them, and Medusa adds one only when there is none, so the first publish would leave its own there, and the events of all later writes, the store's too, would go to a publish that is over. In a store that is built as a bundle, the other module's service is a stand-in until one of its methods is called, so the plugin calls one that does nothing first.
 
 **A block that is switched off** cannot be added any more. `disabledBlocks` names it, the plugin's own or the store's. A save refuses a new one with the code `disabled_block`. One that the stored draft has stays: it can be changed, moved and published, and it stays live. Restoring a version and duplicating a page keep it too. `GET /admin/content/definitions` still returns it, with `is_enabled: false`, because the editor needs its form.
 
@@ -87,6 +91,6 @@ The same holds for the items of a list and for translations. A copy of a page le
 
 - **Block registry.** Read block definitions from the one registry that has the plugin's own and the store's, and never fix a list of blocks when a file is loaded. Do not ask whose a block is, except for its picture.
 - **Custom block API.** Export what a store needs to define a block from `medusa-plugin-storefront-studio/blocks` only, and load no service and no screen there. Add options; do not rename or remove them. Refuse a wrong definition at the start, and name it.
-- **Store's tables.** Read and write a store's block tables only inside the plugin's transaction, with a fresh manager of that module that has the transaction's context, and flush it before the commit. (with: 0003)
+- **Store's tables.** Read and write a store's block tables only inside the plugin's transaction, with a fresh manager of that module that has the transaction's context and an event manager of its own, and flush it before the commit. (with: 0003)
 - **Switched-off blocks.** Refuse a new block of a type in `disabledBlocks` with `disabled_block`, and treat one that the stored draft has like any other.
 - **Content without a definition.** Keep what the stored draft has and its definition no longer allows, warn about it on a save, and refuse the same when it is new. A publish refuses it too, except a field that is gone, which it leaves out. (with: 0002)
