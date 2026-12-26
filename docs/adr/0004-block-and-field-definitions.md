@@ -30,7 +30,7 @@ A block or a content type is a Medusa model plus a description of its form. The 
 | | `text` | textarea | |
 | | `button_label`, `button_link` | text, link | yes |
 
-The last two are from D9. Amended 2026-12-26 (D9.1).
+`image_with_text` and `call_to_action` are from D9. Amended 2026-12-26 (D9.1).
 
 **A choice is a field of kind `select`.** The definition names its options, each with a value and a label, and the column holds the value as text, without a check in the database. The first option is the value of a new block and of a field that is left out, so a choice is never empty. A save refuses a value that is not an option, with the code `invalid_option`. The column is not translatable. Amended 2026-12-26 (D9.1).
 
@@ -63,6 +63,7 @@ The last two are from D9. Amended 2026-12-26 (D9.1).
 ## Rules
 
 - **Definitions.** A block's or type's checks and its Store API form come from its definition. Do not write checks for one block by hand, and read what is translatable from the model.
+- **Choices.** Store a `select` as text in a column that is not translatable and has no check in the database. Its first option is its empty value; refuse any value that is not one of its options with `invalid_option`.
 - **Links.** Store a link as text: `http(s)://`, a path with one leading `/`, `mailto:` or `tel:`; refuse the rest, also in rich text. Return it as `{ url }` or `null`.
 - **Rich text.** Store Tiptap JSON as text and accept only the allowed nodes, marks and attributes, checked on the server. Return it as a JSON document, or `null` when empty. Never store or return HTML.
 - **Broken live values.** Check a live value again before the Store API returns it, and return one that does not pass in its empty form; from D3, a broken translation gives the original.

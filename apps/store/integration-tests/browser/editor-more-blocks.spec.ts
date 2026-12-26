@@ -117,6 +117,22 @@ test("an Image with text is made, and its image changes sides by keyboard", asyn
   await expect(side(page)).toBeFocused()
   await expect(section).toHaveAttribute("data-image-side", "right")
 
+  // Beside the text when there is room, and above it on a phone all the same.
+  const shown = section.getByRole("img", { name: "A loom" })
+  const text = section.getByRole("heading", { name: "Our workshop" })
+  await expect(async () => {
+    expect((await boxOf(shown)).x).toBeGreaterThan((await boxOf(text)).x)
+  }).toPass({ timeout: 5_000 })
+  await button(page, "Phone").click()
+  await expect(async () => {
+    const image = await boxOf(shown)
+    const heading = await boxOf(text)
+    expect(image.x).toBe(heading.x)
+    expect(image.y + image.height).toBeLessThanOrEqual(heading.y)
+  }).toPass({ timeout: 5_000 })
+  await button(page, "Desktop").click()
+  await side(page).focus()
+
   // Leaving the list changes nothing, and does not close the editor.
   await page.keyboard.press("Enter")
   await page.keyboard.press("ArrowUp")

@@ -50,8 +50,8 @@ h3 {
   min-width: 0;
 }
 
-.image-with-text[data-image-side="right"] > img {
-  order: 1;
+.image-with-text[data-image-side="right"] {
+  flex-direction: row-reverse;
 }
 
 .image-with-text img {

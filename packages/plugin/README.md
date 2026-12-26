@@ -562,7 +562,7 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 - **`kind`** is `text`, `textarea`, `rich_text`, `link`, `image`, `boolean` or `select`. Later versions add more.
 - **`options`** is only there for a `select`: `[{ "value": "left", "label": "Left" }, …]`. A draft has the `value` of one of them, and the first one when you leave the field out. Any other value is refused.
 - **`required`** fields must be filled in to publish. A draft can leave them empty.
-- **`together`** has groups of fields that must be all filled in or all empty to publish.
+- **`together`** has groups of fields that must be all filled in or all empty to publish. A `required` field in a group is needed in any case, and is reported once, as `required`.
 - **`description`** is a sentence that says what a block is for, or `null` when there is none.
 
 ## React to changes
