@@ -23,6 +23,10 @@ import {
   countByLanguage,
   describeDefinition,
   imageReferences,
+  itemsIn,
+  listsIn,
+  mapItems,
+  withoutIds,
   withoutReplaces,
   type ContentError,
   type DraftBlock,
@@ -1670,7 +1674,7 @@ export default class StorefrontStudioService extends MedusaService({
             },
           ])
         ),
-        blocks: draft.blocks.map(({ id: _id, ...block }) => block),
+        blocks: draft.blocks.map(withoutIds),
       },
     }
   }
@@ -2219,9 +2223,10 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   /**
-   * Refuses an id that cannot be the id of the block's live row: one without the
-   * prefix of its type's table, or one of another entry's block. An id that is
-   * not in the stored draft may be one that an undo brings back.
+   * Refuses an id that cannot be the id of the live row of the block, or of the
+   * item in it: one without the prefix of its table, or one that another entry
+   * has. An id that is not in the stored draft may be one that an undo brings
+   * back.
    */
   @InjectTransactionManager()
   protected async checkBlockIds_(
@@ -2230,12 +2235,11 @@ export default class StorefrontStudioService extends MedusaService({
     stored: StoredBlock[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
-    refuseBlockIds(blocks, (id, type) => !id.startsWith(`${idPrefixOf(type)}_`))
+    refuseBlockIds(blocks, (id, prefix) => !id.startsWith(`${prefix}_`))
 
-    const known = new Set(stored.map(({ id }) => id))
-    const added = blocks.flatMap(({ id }) =>
-      id === undefined || known.has(id) ? [] : [id]
-    )
+    const known = pathsById(stored)
+    const paths = pathsById(blocks)
+    const added = [...paths.keys()].filter((id) => !known.has(id))
     if (added.length === 0) {
       return
     }
@@ -2244,67 +2248,122 @@ export default class StorefrontStudioService extends MedusaService({
       added.map((id) => `storefront_studio_block:${id}`),
       sharedContext
     )
-    const places = added.map(() => "?").join(", ")
+    // Of the blocks, and of the items in their lists. A field that is not a list
+    // has nothing with an id in it.
     const taken = await read<{ id: string }>(
-      `select distinct block->>'id' as id
+      `select distinct ids.id #>> '{}' as id
        from storefront_studio_entry_version v,
-         jsonb_array_elements(v.content->'blocks') block
+         lateral (
+           select jsonb_path_query(v.content, '$.blocks[*].id') as id
+           union all
+           select jsonb_path_query(v.content, '$.blocks[*].fields.*[*].id')
+         ) ids
        where v.entry_id <> ? and v.deleted_at is null
-         and block->>'id' in (${places})`,
+         and ids.id #>> '{}' = any(${textArray(added)})`,
       [entryId, ...added],
       sharedContext
     )
     if (taken.length > 0) {
       throw new InvalidContentError(
         taken.map(({ id }) => ({
-          path: `blocks.${id}.id`,
+          path: `${paths.get(id)}.id`,
           code: "duplicate_id",
-          message: "A block of another entry has this id.",
+          message: "Another entry has this id.",
         }))
       )
     }
   }
 }
 
-/** As in the content check, a refused id is not in the path: its position is. */
+/** The path to each block and each item of a list that has an id. */
+function pathsById(blocks: StoredBlock[]): Map<string, string> {
+  const paths = new Map<string, string>()
+  blocks.forEach((block, index) => {
+    const blockPath = `blocks.${block.id ?? index}`
+    if (block.id !== undefined) {
+      paths.set(block.id, blockPath)
+    }
+    for (const { item, path } of itemsIn(block, blockPath)) {
+      if (item.id !== undefined) {
+        paths.set(item.id, path)
+      }
+    }
+  })
+  return paths
+}
+
+/**
+ * Asks for each block and each item of a list whether its id is refused, with the
+ * prefix that it should have. As in the content check, a refused id is not in the
+ * path: its position is.
+ */
 function refuseBlockIds(
   blocks: DraftBlock[],
-  isRefused: (id: string, type: string) => boolean
+  isRefused: (id: string, prefix: string) => boolean
 ): void {
-  const errors = blocks.flatMap(({ id, type }, index): ContentError[] =>
-    id !== undefined && isRefused(id, type)
-      ? [
-          {
-            path: `blocks.${index}.id`,
-            code: "invalid_id",
-            message:
-              "This block cannot have this id. Leave the id out to add a block.",
-          },
-        ]
-      : []
-  )
+  const errors: ContentError[] = []
+  /** Returns the path of what has the id. */
+  const check = (
+    id: string | undefined,
+    prefix: string,
+    parentPath: string,
+    index: number
+  ): string => {
+    if (id === undefined || !isRefused(id, prefix)) {
+      return `${parentPath}.${id ?? index}`
+    }
+    const path = `${parentPath}.${index}`
+    errors.push({
+      path: `${path}.id`,
+      code: "invalid_id",
+      message: "This id cannot be used here. Leave it out to add something new.",
+    })
+    return path
+  }
+  blocks.forEach((block, index) => {
+    const path = check(block.id, idPrefixOf(block.type), "blocks", index)
+    for (const [list, items] of listsIn(block)) {
+      const prefix = idPrefixOf(block.type, list)
+      items.forEach((item, itemIndex) =>
+        check(item.id, prefix, `${path}.fields.${list}`, itemIndex)
+      )
+    }
+  })
   if (errors.length > 0) {
     throw new InvalidContentError(errors)
   }
 }
 
-/** Gives each new block an id with its table's prefix, for its live row. */
+/**
+ * Gives each new block, and each new item of a list, an id with its table's
+ * prefix, for its live row.
+ */
 function withBlockIds(content: DraftContent): DraftContent {
   return {
     ...content,
     blocks: content.blocks.map((block) => ({
-      ...block,
-      id: block.id ?? generateEntityId(undefined, idPrefixOf(block.type)),
+      ...mapItems(block, (item, list) => ({
+        ...item,
+        id: item.id ?? newId(block.type, list),
+      })),
+      id: block.id ?? newId(block.type),
     })),
   }
 }
 
-function idPrefixOf(type: string): string {
-  const prefix = idPrefixes.get(blockTypes.get(type)?.model ?? "")
+function newId(type: string, list?: string): string {
+  return generateEntityId(undefined, idPrefixOf(type, list))
+}
+
+/** Of a block's table, or of the table of one of its lists. */
+function idPrefixOf(type: string, list?: string): string {
+  const definition = blockTypes.get(type)
+  const field = list === undefined ? definition : definition?.fields[list]
+  const prefix = field && "model" in field && idPrefixes.get(field.model)
   if (!prefix) {
     throw new MedusaError(
       MedusaError.Types.UNEXPECTED_STATE,
-      `The block type "${type}" has no table with an id prefix.`
+      `The block type "${type}"${list ? `, in "${list}",` : ""} has no table with an id prefix.`
     )
   }
   return prefix

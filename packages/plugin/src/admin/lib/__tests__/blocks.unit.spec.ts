@@ -1,6 +1,18 @@
 /// <reference types="jest" />
 import type { DefinitionDescription, FieldKind } from "../../../definitions"
-import { copyOf, hasContent, moved, newBlock, summaryOf, withKey } from "../blocks"
+import {
+  copyOf,
+  hasContent,
+  itemsOf,
+  moved,
+  newBlock,
+  newItem,
+  summaryOf,
+  titleOf,
+  withKey,
+  withoutKeys,
+} from "../blocks"
+import { itemDefinition } from "../definitions"
 
 const definition = (
   type: string,
@@ -37,7 +49,7 @@ describe("a new block", () => {
       translations: {},
     })
     expect(newBlock(hero).key).not.toBe(key)
-    expect(hasContent(newBlock(hero))).toBe(false)
+    expect(hasContent(newBlock(hero), hero)).toBe(false)
   })
 })
 
@@ -66,6 +78,89 @@ describe("a copy", () => {
   })
 })
 
+describe("a block with a list", () => {
+  const faq = definition("faq", { heading: "text", questions: "list" })
+  faq.fields[1].fields = definition("item", {
+    image: "image",
+    question: "text",
+    answer: "textarea",
+  }).fields
+  const item =(id: string | undefined, replaces?: string) => ({
+    ...(id !== undefined && { id }),
+    fields: { question: "Why?" },
+    translations: {
+      "de-DE": {
+        question: {
+          value: "Warum?",
+          original: "Why?",
+          ...(replaces !== undefined && { replaces }),
+        },
+      },
+    },
+  })
+
+  it("starts with an empty one, which is no content", () => {
+    const block = newBlock(faq)
+    expect(block.fields).toEqual({ heading: "", questions: [] })
+    expect(hasContent(block, faq)).toBe(false)
+    const fields = { heading: "", questions: [item("a")] }
+    expect(hasContent({ ...block, fields }, faq)).toBe(true)
+  })
+
+  it("is known by its first question when it has no text of its own", () => {
+    const summary = (heading: string, ...questions: object[]) =>
+      summaryOf(faq, {
+        fields: {
+          heading,
+          questions: questions.map((fields) => ({
+            fields: fields as Record<string, string>,
+            translations: {},
+          })),
+        },
+      })
+    const why = { question: "Why?", answer: "So." }
+    expect(summary("Help", why)).toBe("Help")
+    expect(summary("", { image: "i", question: "", answer: "So." }, why)).toBe(
+      "Why?"
+    )
+    expect(summary("")).toBe("")
+  })
+
+  it("has a new item with every field, which is no content", () => {
+    const definition = itemDefinition(faq, faq.fields[1])
+    const { key, ...item } = newItem(definition)
+    expect(item).toEqual({
+      fields: { image: "", question: "", answer: "" },
+      translations: {},
+    })
+    expect(newItem(definition).key).not.toBe(key)
+    expect(hasContent(item, definition)).toBe(false)
+    const answered = { ...item, fields: { ...item.fields, answer: "So." } }
+    expect(hasContent(answered, definition)).toBe(true)
+    // An answer is no title.
+    expect(titleOf(definition, answered)).toBe("")
+  })
+
+  it("is copied with its items, but not with their ids", () => {
+    const block = withKey({
+      ...newBlock(faq),
+      id: "sffaq_1",
+      fields: { heading: "Help", questions: [item("a", "Wieso?"), item("b")] },
+    })
+    const copy = copyOf(block)
+    expect(copy).not.toHaveProperty("id")
+    expect(withoutKeys(copy).fields).toEqual({
+      heading: "Help",
+      questions: [item(undefined), item(undefined)],
+    })
+    const keys = [block, copy].flatMap((one) => [
+      one.key,
+      ...itemsOf(one, "questions").map(({ key }) => key),
+    ])
+    expect(new Set(keys).size).toBe(6)
+  })
+})
+
 describe("moving", () => {
   const blocks = [newBlock(hero), newBlock(hero), newBlock(hero)]
   const [a, b, c] = blocks
@@ -83,20 +178,34 @@ describe("moving", () => {
 })
 
 describe("whether a block has content", () => {
-  const block = (change: object) => ({ ...newBlock(hero), ...change })
+  const has = (change: object, type?: DefinitionDescription) =>
+    hasContent({ ...newBlock(hero), ...change }, type)
 
   it("counts what the editor does not show, but not spaces", () => {
-    expect(hasContent(block({ fields: { heading: "  " } }))).toBe(false)
-    expect(hasContent(block({ fields: { image: "image_1" } }))).toBe(true)
-    expect(hasContent(block({ fields: { is_wide: true } }))).toBe(true)
-    expect(hasContent(block({ translations: { "de-DE": {} } }))).toBe(false)
+    expect(has({ fields: { heading: "  " } }, hero)).toBe(false)
+    expect(has({ fields: { image: "image_1" } }, hero)).toBe(true)
+    expect(has({ fields: { is_wide: true } }, hero)).toBe(true)
+    expect(has({ translations: { "de-DE": {} } }, hero)).toBe(false)
     expect(
-      hasContent(
-        block({
-          translations: { "de-DE": { text: { value: "x", original: "" } } },
-        })
+      has(
+        { translations: { "de-DE": { text: { value: "x", original: "" } } } },
+        hero
       )
     ).toBe(true)
+    expect(has({ fields: { gone: "x" } }, hero)).toBe(true)
+    expect(has({ fields: { gone: "x" } })).toBe(true)
+  })
+
+  it("counts a choice only when it is another one than in a new block", () => {
+    const side = definition("side", { heading: "text", side: "select" })
+    side.fields[1].options = [
+      { value: "left", label: "Left" },
+      { value: "right", label: "Right" },
+    ]
+    const block = newBlock(side)
+    expect(block.fields).toEqual({ heading: "", side: "left" })
+    expect(hasContent(block, side)).toBe(false)
+    expect(has({ fields: { side: "right" } }, side)).toBe(true)
   })
 })
 

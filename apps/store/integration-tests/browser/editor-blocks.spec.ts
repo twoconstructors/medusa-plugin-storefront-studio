@@ -126,7 +126,11 @@ test("the drawer finds a block by its name or description, and adds it at the en
   await expect(search).toBeFocused()
   await expect(offered).toHaveText([
     /^Hero.*Large heading, text, image and a button$/,
+    /^Product grid.*Products you pick, or one collection$/,
+    /^Image with text.*An image on the left or right of a text$/,
     /^Rich text.*Headings, paragraphs, lists and links$/,
+    /^FAQ.*Questions that open to show the answer$/,
+    /^Call to action.*A short heading and one button$/,
   ])
   await search.fill("LISTS")
   await expect(offered).toHaveText([/^Rich text/])
@@ -192,13 +196,44 @@ test("the store's own blocks are offered below the others", async ({
   await expect(own.getByRole("listitem")).toHaveText([/^Testimonial/])
   await expect(drawer(page).getByRole("listitem")).toHaveText([
     /^Hero/,
+    /^Product grid/,
+    /^Image with text/,
     /^Rich text/,
+    /^FAQ/,
+    /^Call to action/,
     /^Testimonial/,
   ])
   await own.getByRole("button", { name: "Testimonial" }).click()
   await expect(field(page, "Quote")).toBeFocused()
   await bar(page, "Testimonial").click()
   await expect(order(page)).toHaveText([/^Testimonial\s*No quote$/])
+})
+
+test("a save keeps what a grid names, also what does not exist or count", async ({
+  page,
+  post,
+  get,
+}) => {
+  const fields = {
+    heading: "New",
+    source: "products",
+    products: ["prod_2", "prod_1"],
+    collection: "pcol_1",
+    limit: 4,
+  }
+  const { entry } = await post(ENTRIES, {
+    type: "page",
+    title: "Shop",
+    blocks: [{ type: "product_grid", fields }],
+  })
+  await openAdmin(page, `${PATH}/${entry.id}`)
+  await bar(page, "Product grid: New").click()
+  await field(page, "Heading").fill("Newer")
+  await expect(progress(page)).toHaveText("Saved")
+  const { draft } = (await get(`${ENTRIES}/${entry.id}`)).entry
+  expect(draft.blocks).toEqual([
+    { ...entry.draft.blocks[0], fields: { ...fields, heading: "Newer" } },
+  ])
 })
 
 test("a block stays open while another tab is shown", async ({

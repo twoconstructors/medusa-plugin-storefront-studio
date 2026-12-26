@@ -1,17 +1,17 @@
 import {
-  ArrowDownMini,
-  ArrowUpMini,
   ChevronDown,
   ChevronRight,
   EllipsisHorizontal,
   Plus,
-  SquareTwoStack,
-  Trash,
 } from "@medusajs/icons"
-import { Badge, Button, DropdownMenu, IconButton, Text } from "@medusajs/ui"
-import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { Badge, Button, IconButton, Text } from "@medusajs/ui"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import type { ContentError, DefinitionDescription } from "../../definitions"
+import type {
+  ContentError,
+  DefinitionDescription,
+  FieldDescription,
+} from "../../definitions"
 import {
   copyOf,
   hasContent,
@@ -19,25 +19,31 @@ import {
   newBlock,
   type EditedBlock,
 } from "../lib/blocks"
-import { useDefinitionTexts } from "../lib/definitions"
+import { isInUse, useDefinitionTexts } from "../lib/definitions"
 import {
   blockFieldPath,
-  translationPath,
+  isInBlock,
+  localeOf,
   withTranslatedTexts,
 } from "../lib/draft-parts"
 import type { DraftStore } from "../lib/draft-store"
 import { countBlock, isShownIn } from "../lib/places"
+import { idsIn } from "../lib/references"
 import { useBlockName } from "../lib/use-block-name"
 import { inSentence } from "../lib/use-content-error-text"
+import { useNextFocus } from "../lib/use-next-focus"
 import { AddBlockDrawer } from "./add-block-drawer"
 import { AskPrompt } from "./ask-prompt"
 import { BlockIcon } from "./block-picture"
 import { DefinitionFields } from "./definition-fields"
-import { TwoVersions } from "./edit-choice"
 import { CONTROL } from "./form-field"
-import { Needs } from "./language-select"
-import { MenuAction } from "./menu-action"
-import { TranslationFields, type Translating } from "./translation-fields"
+import { ListField } from "./list-field"
+import { moveWithKeys, MOVE_KEYS, PlaceMenu, type PlaceAction } from "./place-menu"
+import {
+  LeftToDo,
+  TranslationFields,
+  type Translating,
+} from "./translation-fields"
 
 const ADD_BUTTON_ID = "sfs-add-block"
 const toggleId = (key: string) => `sfs-block-${key}`
@@ -50,10 +56,6 @@ const firstField = (key: string) =>
     .getElementById(fieldsId(key))
     ?.querySelector<HTMLElement>(CONTROL) ??
   document.getElementById(toggleId(key))
-
-type Action = "duplicate" | "up" | "down" | "remove"
-
-const isApple = /mac|iphone|ipad/i.test(navigator.platform)
 
 /**
  * The blocks of an entry, each closed to one line or open to its fields. They are
@@ -80,6 +82,7 @@ export const BlockList = ({
   hasTitle: boolean
   /** Missing for the original. */
   translating?: Translating
+  /** Of the blocks, and of the items in them. */
   openKeys: ReadonlySet<string>
   onOpenChange: (key: string, isOpen: boolean) => void
   store: Pick<DraftStore<never>, "change" | "changeBlocks">
@@ -91,17 +94,9 @@ export const BlockList = ({
   /** For a screen reader, which does not see a block move. */
   const [announcement, setAnnouncement] = useState("")
 
-  // What gets the focus is often there only after the next render.
-  const nextFocus = useRef<() => HTMLElement | null>(undefined)
-  useEffect(() => {
-    const element = nextFocus.current?.()
-    nextFocus.current = undefined
-    element?.focus()
-    element?.scrollIntoView({ block: "nearest" })
-  })
-  const focusNext = (id: string) => {
-    nextFocus.current = () => document.getElementById(id)
-  }
+  const setNextFocus = useNextFocus()
+  const focusNext = (id: string) =>
+    setNextFocus(() => document.getElementById(id))
 
   const definitionOf = ({ type }: EditedBlock) =>
     blockTypes.find((definition) => definition.type === type)
@@ -111,7 +106,7 @@ export const BlockList = ({
     store.changeBlocks((blocks) => [...blocks, block])
     onOpenChange(block.key, true)
     setAdding(false)
-    nextFocus.current = () => firstField(block.key)
+    setNextFocus(() => firstField(block.key))
   }
 
   const duplicate = (block: EditedBlock) => {
@@ -149,11 +144,11 @@ export const BlockList = ({
     focusNext(neighbour ? toggleId(neighbour.key) : ADD_BUTTON_ID)
   }
 
-  const act = (block: EditedBlock, action: Action) => {
+  const act = (block: EditedBlock, action: PlaceAction) => {
     if (action === "duplicate") {
       duplicate(block)
     } else if (action === "remove") {
-      if (hasContent(block)) {
+      if (hasContent(block, definitionOf(block))) {
         setRemovingKey(block.key)
       } else {
         remove(block)
@@ -197,13 +192,11 @@ export const BlockList = ({
                 translating &&
                 countBlock(block, blockTypes, translating.language.code)
               }
-              isOpen={openKeys.has(block.key)}
+              openKeys={openKeys}
               isFirst={index === 0}
               isLast={index === blocks.length - 1}
-              onToggle={() =>
-                onOpenChange(block.key, !openKeys.has(block.key))
-              }
-              onChange={store.change.bind(store)}
+              onOpenChange={onOpenChange}
+              store={store}
               onAction={(action) => act(block, action)}
               onMove={(by, focusId) => move(block, by, focusId)}
             />
@@ -261,11 +254,11 @@ const Block = ({
   problems,
   translating,
   status,
-  isOpen,
+  openKeys,
   isFirst,
   isLast,
-  onToggle,
-  onChange,
+  onOpenChange,
+  store,
   onAction,
   onMove,
 }: {
@@ -282,32 +275,42 @@ const Block = ({
   translating: Translating | undefined
   /** How far its texts are translated. */
   status: ReturnType<typeof countBlock> | undefined
-  isOpen: boolean
+  openKeys: ReadonlySet<string>
   isFirst: boolean
   isLast: boolean
-  onToggle: () => void
-  onChange: DraftStore<never>["change"]
-  onAction: (action: Action) => void
+  onOpenChange: (key: string, isOpen: boolean) => void
+  store: Pick<DraftStore<never>, "change" | "changeBlocks">
+  onAction: (action: PlaceAction) => void
   onMove: (by: -1 | 1, focusId: string) => void
 }) => {
   const { t } = useTranslation()
   const { fieldLabelOf } = useDefinitionTexts("block_types")
   const { key, type, fields } = block
+  const isOpen = openKeys.has(key)
+  const onToggle = () => onOpenChange(key, !isOpen)
   const locale = translating?.language.code
   const pathOf = (field: string) => blockFieldPath(key, field)
-  const shownPathOf = (field: string) =>
-    locale === undefined
-      ? pathOf(field)
-      : translationPath(pathOf(field), locale)
+  const listOf = (field: FieldDescription) =>
+    definition && (
+      <ListField
+        blockType={definition}
+        field={field}
+        block={block}
+        refused={refused}
+        problems={problems}
+        translating={translating}
+        openKeys={openKeys}
+        onOpenChange={onOpenChange}
+        store={store}
+      />
+    )
   const isShown = locale === undefined || isShownIn(block, locale)
+  /** Also those in its items. */
   const countOf = (errors: Record<string, ContentError>) =>
-    Object.keys(fields).filter((field) => errors[shownPathOf(field)]).length
+    Object.keys(errors).filter(
+      (path) => isInBlock(path, key) && localeOf(path) === locale
+    ).length
   const problemCount = countOf(problems)
-  /** Whether a text in this language has to be settled that was edited in Medusa. */
-  const hasVersions = [...(translating?.edits.values() ?? [])].some(
-    ({ place, isSettled }) =>
-      !isSettled && place.block?.key === key && place.locale === locale
-  )
   // An open block has the error at its field.
   const hiddenErrors = isOpen
     ? ""
@@ -333,45 +336,46 @@ const Block = ({
       ) ??
       (summary === ""
         ? definition?.fields.find(
-            ({ name, required }) => required && fields[name] === ""
+            (field) =>
+              field.required &&
+              isInUse(definition, field, fields) &&
+              (fields[field.name] === "" || hasNone(block, field.name))
           )
         : undefined))
   const neededLabel =
     definition && needed ? fieldLabelOf(definition.type, needed) : undefined
+  /** How many products are chosen, where they count. */
+  const productCount = (definition?.fields ?? [])
+    .filter(
+      (field) =>
+        field.kind === "products" &&
+        definition &&
+        isInUse(definition, field, fields)
+    )
+    .flatMap(({ name }) => idsIn(fields[name])).length
   const summaryText =
     neededLabel === undefined
-      ? summary
-      : t("storefrontStudio.editor.blocks.without", {
-          field: inSentence(neededLabel),
-          label: neededLabel,
-        })
-
-  /** Only on the bar: in a text, some systems use these keys for the cursor. */
-  const moveWithKeys = (event: KeyboardEvent<HTMLDivElement>) => {
-    const { altKey, ctrlKey, metaKey, shiftKey, target } = event
-    const by = { ArrowUp: -1, ArrowDown: 1 }[event.key] as -1 | 1 | undefined
-    if (
-      !by ||
-      !altKey ||
-      ctrlKey ||
-      metaKey ||
-      shiftKey ||
-      // The open menu is inside the bar for React, but not in the document.
-      !(target instanceof Element && event.currentTarget.contains(target))
-    ) {
-      return
-    }
-    // Or the menu's button would open it.
-    event.preventDefault()
-    event.stopPropagation()
-    onMove(by, target.id)
-  }
+      ? [
+          summary,
+          productCount > 0 &&
+            t("storefrontStudio.editor.products.count", {
+              count: productCount,
+            }),
+        ]
+          .filter(Boolean)
+          .join(", ")
+      : needed?.kind === "products"
+        ? t("storefrontStudio.editor.products.none")
+        : t("storefrontStudio.editor.blocks.without", {
+            field: inSentence(neededLabel),
+            label: neededLabel,
+          })
 
   return (
     <li className="bg-ui-bg-component shadow-elevation-card-rest rounded-lg">
       <div
         className="sfs-block-bar"
-        onKeyDownCapture={translating ? undefined : moveWithKeys}
+        onKeyDownCapture={translating ? undefined : moveWithKeys(onMove)}
       >
         <BlockIcon type={type} />
         {/* A larger target for a mouse or a finger than the button at the end. */}
@@ -408,14 +412,29 @@ const Block = ({
             })}
           </Badge>
         )}
-        {!isOpen &&
-          (hasVersions ? <TwoVersions /> : status && <Needs {...status} />)}
+        {translating && status && !isOpen && (
+          <LeftToDo translating={translating} ownerKey={key} status={status} />
+        )}
         {!translating && (
-          <BlockMenu
+          <PlaceMenu
             id={menuId(key)}
             name={name}
-            isFirst={isFirst}
-            isLast={isLast}
+            icon={<EllipsisHorizontal />}
+            canDuplicate
+            canRemove
+            whyNotUp={
+              isFirst
+                ? t("storefrontStudio.editor.blocks.actions.isFirst")
+                : undefined
+            }
+            whyNotDown={
+              isLast
+                ? t("storefrontStudio.editor.blocks.actions.isLast")
+                : undefined
+            }
+            // Beside the panel, so that the block can still be seen.
+            side="right"
+            alignOffset={-36}
             onAction={onAction}
           />
         )}
@@ -432,9 +451,7 @@ const Block = ({
           aria-expanded={isOpen}
           aria-controls={isOpen ? fieldsId(key) : undefined}
           aria-describedby={hiddenErrors ? `${toggleId(key)}-error` : undefined}
-          aria-keyshortcuts={
-            translating ? undefined : "Alt+ArrowUp Alt+ArrowDown"
-          }
+          aria-keyshortcuts={translating ? undefined : MOVE_KEYS}
           onClick={onToggle}
         >
           {isOpen ? <ChevronDown /> : <ChevronRight />}
@@ -462,6 +479,7 @@ const Block = ({
                 pathOf={pathOf}
                 translating={translating}
                 isCounted={isShown}
+                listOf={listOf}
               />
             </>
           ) : definition ? (
@@ -471,7 +489,10 @@ const Block = ({
               values={fields}
               pathOf={pathOf}
               errors={{ ...problems, ...refused }}
-              onChange={(field, value) => onChange({ [pathOf(field)]: value })}
+              listOf={listOf}
+              onChange={(field, value) =>
+                store.change({ [pathOf(field)]: value })
+              }
             />
           ) : (
             <Text size="small" leading="compact" className="text-ui-fg-muted">
@@ -484,90 +505,8 @@ const Block = ({
   )
 }
 
-const BlockMenu = ({
-  id,
-  name,
-  isFirst,
-  isLast,
-  onAction,
-}: {
-  id: string
-  name: string
-  isFirst: boolean
-  isLast: boolean
-  onAction: (action: Action) => void
-}) => {
-  const { t } = useTranslation()
-  const chosen = useRef<Action>(undefined)
-  const choose = (action: Action) => () => {
-    chosen.current = action
-  }
-  const text = (key: string) =>
-    t(`storefrontStudio.editor.blocks.actions.${key}`, {
-      altKey: isApple ? "⌥" : "Alt",
-    })
-
-  return (
-    <DropdownMenu>
-      <DropdownMenu.Trigger asChild>
-        <IconButton
-          id={id}
-          type="button"
-          size="small"
-          variant="transparent"
-          className="text-ui-fg-muted"
-          aria-label={t("storefrontStudio.editor.blocks.actions.label", {
-            name,
-          })}
-        >
-          <EllipsisHorizontal />
-        </IconButton>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content
-        className="sfs-dropdown"
-        // Beside the panel, so that the block can still be seen.
-        side="right"
-        align="start"
-        sideOffset={5}
-        alignOffset={-36}
-        // Once the menu is gone, it cannot take the focus from what comes next.
-        onCloseAutoFocus={(event) => {
-          event.preventDefault()
-          document.getElementById(id)?.focus()
-          const action = chosen.current
-          chosen.current = undefined
-          if (action) {
-            onAction(action)
-          }
-        }}
-      >
-        <MenuAction
-          icon={<SquareTwoStack />}
-          label={text("duplicate")}
-          onSelect={choose("duplicate")}
-        />
-        <MenuAction
-          icon={<ArrowUpMini />}
-          label={text("moveUp")}
-          reason={isFirst ? text("isFirst") : undefined}
-          shortcut={{ text: text("moveUpKeys"), keys: "Alt+ArrowUp" }}
-          onSelect={choose("up")}
-        />
-        <MenuAction
-          icon={<ArrowDownMini />}
-          label={text("moveDown")}
-          reason={isLast ? text("isLast") : undefined}
-          shortcut={{ text: text("moveDownKeys"), keys: "Alt+ArrowDown" }}
-          onSelect={choose("down")}
-        />
-        <DropdownMenu.Separator />
-        <MenuAction
-          icon={<Trash />}
-          label={text("remove")}
-          isDangerous
-          onSelect={choose("remove")}
-        />
-      </DropdownMenu.Content>
-    </DropdownMenu>
-  )
+/** Of a list without items, and of products of which none is chosen. */
+const hasNone = ({ fields }: EditedBlock, name: string) => {
+  const things = fields[name]
+  return Array.isArray(things) && things.length === 0
 }

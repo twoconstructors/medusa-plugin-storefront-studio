@@ -4,9 +4,11 @@ import {
   contentTypes,
   isLocaleCode,
   isTranslatable,
+  itemsIn,
   plainText,
   type ContentError,
   type Definition,
+  type StoredBlock,
   type StoredContent,
   type TranslatedFields,
 } from "../../definitions"
@@ -218,17 +220,34 @@ function rowsById(
       pathOf: (locale, field) => `translations.${locale}.fields.${field}`,
     })
   }
-  for (const block of blocks) {
-    const definition = blockTypes.get(block.type)
-    // Every stored block has an id, and one of a type that is gone has no row.
-    if (definition && block.id !== undefined) {
+  /** For a block or an item. Every stored one has an id. */
+  const add = (
+    definition: Pick<Definition, "model" | "fields">,
+    path: string,
+    { id: rowId, translations: its }: Pick<StoredBlock, "id" | "translations">
+  ) => {
+    if (rowId !== undefined) {
       rows.push({
         ...describe(definition),
-        id: block.id,
-        translations: block.translations ?? {},
-        pathOf: (locale, field) =>
-          `blocks.${block.id}.translations.${locale}.${field}`,
+        id: rowId,
+        translations: its ?? {},
+        pathOf: (locale, field) => `${path}.translations.${locale}.${field}`,
       })
+    }
+  }
+  for (const block of blocks) {
+    const definition = blockTypes.get(block.type)
+    // One of a type that is gone has no row.
+    if (!definition) {
+      continue
+    }
+    const blockPath = `blocks.${block.id}`
+    add(definition, blockPath, block)
+    for (const { list, item, path } of itemsIn(block, blockPath)) {
+      const field = definition.fields[list]
+      if (field?.kind === "list") {
+        add(field, path, item)
+      }
     }
   }
   return new Map(rows.map((row) => [row.id, row]))
@@ -237,13 +256,17 @@ function rowsById(
 function describe({
   model,
   fields,
-}: Definition): Pick<TextRow, "reference" | "fields" | "normalize"> {
+}: Pick<Definition, "model" | "fields">): Pick<
+  TextRow,
+  "reference" | "fields" | "normalize"
+> {
   return {
     reference: toSnakeCase(model),
     fields: Object.keys(fields).filter((name) => isTranslatable(model, name)),
-    normalize: (field, text) => {
-      const parsed = fields[field].parse(text)
-      return "value" in parsed ? String(parsed.value) : undefined
+    normalize: (name, text) => {
+      const field = fields[name]
+      const parsed = field.kind === "list" ? undefined : field.parse(text)
+      return parsed && "value" in parsed ? String(parsed.value) : undefined
     },
   }
 }

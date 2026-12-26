@@ -1,5 +1,17 @@
-import type { ContentError, DraftContent } from "../../definitions"
-import { withKey, type EditedBlock } from "./blocks"
+import type {
+  ContentError,
+  DraftBlock,
+  DraftContent,
+} from "../../definitions"
+import { isItems, listsIn } from "../../definitions/items"
+import {
+  itemsOf,
+  withItems,
+  withKey,
+  withNewKey,
+  withoutKeys,
+  type EditedBlock,
+} from "./blocks"
 import {
   differingPaths,
   differingValues,
@@ -295,7 +307,7 @@ export class DraftStore<Entry extends StoredEntry> {
     return String(partOf(source, original) ?? "")
   }
 
-  /** Adds, moves or removes blocks, and saves that after a pause. */
+  /** Adds, moves or removes blocks or items, and saves that after a pause. */
   changeBlocks(update: (blocks: EditedBlock[]) => EditedBlock[]): void {
     this.show({ ...this.content, blocks: update(this.content.blocks) })
   }
@@ -375,12 +387,11 @@ export class DraftStore<Entry extends StoredEntry> {
   replace(entry: Entry): void {
     this.clearTimers()
     this.entry = entry
-    // The same blocks keep their keys, so that those that are open stay open.
+    // The same blocks and items keep their keys, so that those that are open stay
+    // open.
     this.stored = contentOf(
       entry.draft,
-      entry.draft.blocks.map(({ id }) =>
-        this.content.blocks.find((block) => block.id === id)
-      )
+      entry.draft.blocks.map((block) => knownAs(block, this.content.blocks))
     )
     this.content = this.stored
     this.refusals.clear()
@@ -725,7 +736,10 @@ export class DraftStore<Entry extends StoredEntry> {
         ...this.stored,
         // Those that are on the screen now, in its order. This is where a new
         // one gets its id. One that was added meanwhile is not stored yet.
-        blocks: blocks.map((block) => stored.get(block.key) ?? block),
+        blocks: blocks.map((block) => {
+          const now = stored.get(block.key)
+          return now ? withItemsOnScreen(now, block) : block
+        }),
       },
       kept
     )
@@ -839,10 +853,53 @@ export class DraftStore<Entry extends StoredEntry> {
   }
 }
 
+/** A stored block with the items that are on the screen now, in its order. */
+function withItemsOnScreen(
+  stored: EditedBlock,
+  shown: EditedBlock
+): EditedBlock {
+  return Object.entries(stored.fields)
+    .filter(([list, value]) => isItems(value) && isItems(shown.fields[list]))
+    .reduce((block, [list]) => {
+      const known = new Map(
+        itemsOf(stored, list).map((item) => [item.key, item])
+      )
+      return withItems(
+        block,
+        list,
+        itemsOf(shown, list).map((item) => known.get(item.key) ?? item)
+      )
+    }, stored)
+}
+
+/** The block that has the same id, with its items as those of `block` are. */
+function knownAs(
+  block: DraftBlock,
+  blocks: EditedBlock[]
+): EditedBlock | undefined {
+  const known = blocks.find(({ id }) => id === block.id)
+  return (
+    known &&
+    listsIn(block).reduce(
+      (result, [list, items]) =>
+        withItems(
+          result,
+          list,
+          items.map(
+            (item) =>
+              itemsOf(known, list).find(({ id }) => id === item.id) ??
+              withNewKey(item)
+          )
+        ),
+      known
+    )
+  )
+}
+
 /**
  * Without what the server adds to a draft, which a save does not send. The server
- * keeps the blocks in the order they were sent in, so each finds its key again at
- * its place in `known`.
+ * keeps the blocks and items in the order they were sent in, so each finds its key
+ * again at its place in `known`.
  */
 function contentOf(
   draft: DraftContent,
@@ -855,11 +912,11 @@ function contentOf(
     sales_channel_ids,
     fields,
     translations,
-    blocks: blocks.map((block, index) => withKey(block, known[index]?.key)),
+    blocks: blocks.map((block, index) => withKey(block, known[index])),
   }
 }
 
 const toDraft = (content: EditedContent): DraftContent => ({
   ...content,
-  blocks: content.blocks.map(({ key: _key, ...block }) => block),
+  blocks: content.blocks.map(withoutKeys),
 })

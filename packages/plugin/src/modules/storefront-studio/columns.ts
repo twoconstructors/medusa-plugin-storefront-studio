@@ -17,3 +17,11 @@ export const blockColumns = (idPrefix: string) => ({
   /** `null` for all languages. The original is `"original"`. */
   locales: model.array().nullable(),
 })
+
+/** The columns every table for the items of a block's list has. */
+export const itemColumns = (idPrefix: string) => ({
+  ...entryColumns(idPrefix),
+  block_id: model.text(),
+  /** The item's place in its list. */
+  rank: model.number(),
+})

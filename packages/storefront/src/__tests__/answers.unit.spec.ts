@@ -12,16 +12,21 @@ import {
   blockTypes,
   contentTypes,
   type Definition,
+  type ListRows,
 } from "medusa-plugin-storefront-studio/definitions/index"
 import { toStoreFields } from "medusa-plugin-storefront-studio/definitions/content"
 import type {
+  CallToActionFields,
   Entry,
   EntryList,
   EntrySummary,
+  FaqFields,
   HeroFields,
   Image,
+  ImageWithTextFields,
   PageFields,
   PreviewEntry,
+  ProductGridFields,
   RichTextDocument,
   RichTextFields,
 } from "../types.js"
@@ -69,7 +74,38 @@ const hero: HeroFields = {
   button_label: "c",
   button_link: { url: "/d" },
 }
+const productGrid: ProductGridFields = {
+  heading: "a",
+  source: "products",
+  products: [{ id: "prod_2" }, { id: "prod_1" }],
+  collection: null,
+  limit: 4,
+}
+const collectionGrid: ProductGridFields = {
+  ...productGrid,
+  source: "collection",
+  products: [],
+  collection: { id: "pcol_1" },
+}
+const imageWithText: ImageWithTextFields = {
+  image,
+  heading: "a",
+  text: "b",
+  image_side: "right",
+  button_label: "c",
+  button_link: { url: "/d" },
+}
 const richText: RichTextFields = { content: document }
+const faq: FaqFields = {
+  heading: "a",
+  questions: [{ id: "item_1", fields: { question: "b", answer: "c" } }],
+}
+const callToAction: CallToActionFields = {
+  heading: "a",
+  text: "b",
+  button_label: "c",
+  button_link: { url: "/d" },
+}
 
 const emptyPage: PageFields = {
   seo_title: "",
@@ -84,10 +120,38 @@ const emptyHero: HeroFields = {
   button_label: "",
   button_link: null,
 }
+const emptyProductGrid: ProductGridFields = {
+  heading: "",
+  source: "products",
+  products: [],
+  collection: null,
+  limit: 8,
+}
+const emptyImageWithText: ImageWithTextFields = {
+  image: null,
+  heading: "",
+  text: "",
+  image_side: "left",
+  button_label: "",
+  button_link: null,
+}
 const emptyRichText: RichTextFields = { content: null }
+const emptyFaq: FaqFields = {
+  heading: "",
+  questions: [{ id: "item_1", fields: { question: "", answer: "" } }],
+}
+const emptyCallToAction: CallToActionFields = {
+  heading: "",
+  text: "",
+  button_label: "",
+  button_link: null,
+}
 
-const fieldsOf = (definition: Definition | undefined, row: object) =>
-  toStoreFields(definition!, { ...row }, images)
+const fieldsOf = (
+  definition: Definition | undefined,
+  row: object,
+  items?: ListRows
+) => toStoreFields(definition!, { ...row }, images, {}, items)
 
 describe("the types of the answers", () => {
   it("are those of the plugin", () => {
@@ -102,14 +166,50 @@ describe("the types of the answers", () => {
   })
 
   it("have the fields of every block", () => {
-    expect([...blockTypes.keys()].sort()).toEqual(["hero", "rich_text"])
+    expect([...blockTypes.keys()]).toEqual([
+      "hero",
+      "product_grid",
+      "image_with_text",
+      "rich_text",
+      "faq",
+      "call_to_action",
+    ])
+    const inRow = { image: "image_1", button_link: "/d" }
     const heroType = blockTypes.get("hero")
-    expect(
-      fieldsOf(heroType, { ...hero, image: "image_1", button_link: "/d" })
-    ).toEqual(hero)
+    expect(fieldsOf(heroType, { ...hero, ...inRow })).toEqual(hero)
     expect(fieldsOf(heroType, {})).toEqual(emptyHero)
+    const productGridType = blockTypes.get("product_grid")
+    const gridRow = {
+      ...productGrid,
+      products: ["prod_2", "prod_1"],
+      collection: "pcol_1",
+    }
+    expect(fieldsOf(productGridType, gridRow)).toEqual(productGrid)
+    expect(
+      fieldsOf(productGridType, { ...gridRow, source: "collection" })
+    ).toEqual(collectionGrid)
+    expect(fieldsOf(productGridType, {})).toEqual(emptyProductGrid)
+    const imageWithTextType = blockTypes.get("image_with_text")
+    expect(
+      fieldsOf(imageWithTextType, { ...imageWithText, ...inRow })
+    ).toEqual(imageWithText)
+    expect(fieldsOf(imageWithTextType, {})).toEqual(emptyImageWithText)
     const richTextType = blockTypes.get("rich_text")
     expect(fieldsOf(richTextType, { content: stored })).toEqual(richText)
     expect(fieldsOf(richTextType, {})).toEqual(emptyRichText)
+    const faqType = blockTypes.get("faq")
+    const questions = (row: object) => ({
+      questions: [{ row: { id: "item_1", ...row } }],
+    })
+    expect(
+      fieldsOf(faqType, { heading: "a" }, questions({ question: "b", answer: "c" }))
+    ).toEqual(faq)
+    expect(fieldsOf(faqType, {}, questions({}))).toEqual(emptyFaq)
+    expect(fieldsOf(faqType, {})).toEqual({ ...emptyFaq, questions: [] })
+    const callToActionType = blockTypes.get("call_to_action")
+    expect(
+      fieldsOf(callToActionType, { ...callToAction, button_link: "/d" })
+    ).toEqual(callToAction)
+    expect(fieldsOf(callToActionType, {})).toEqual(emptyCallToAction)
   })
 })

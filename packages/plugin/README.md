@@ -2,7 +2,7 @@
 
 Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with Hero and Rich text blocks. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language.
+> **Before the first release.** The plugin is not on npm yet. It has pages with six kinds of blocks: Hero, Product grid, Image with text, Rich text, FAQ and Call to action. The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language.
 
 ## Set up
 
@@ -91,13 +91,18 @@ The texts are in English.
 The editor changes a page's draft, in the original and in the [languages](#languages) of your store. Visitors see nothing of it until the page is published.
 
 - **It saves by itself,** about half a second after you stop typing, and says so at the top. A new page is stored at the first change. When you close the editor, it saves first, and asks only if that fails. When you close the browser tab, the browser asks while something is not saved.
-- **The language** is chosen at the top, in a store that has more than one. The list says for each how many texts are missing or out of date, that it is translated, or that it is off for the page. Blocks are the same in every language, so they are added, moved, duplicated and removed in the original. A country is part of a language's name only where your store has the same language twice.
-- **In a language,** each text has its original above it and says whether it is translated, missing or out of date. What is missing shows in the original on your storefront. **Next missing** leads to the next text without a translation, also in a closed block and under **Settings**. Emptying a translation removes it. A link and an image are the same as in the original until you choose **Change**, and count as neither missing nor out of date.
+- **The language** is chosen at the top, in a store that has more than one. The list says for each how many texts are missing or out of date, that it is translated, or that it is off for the page. Blocks, and the questions of an FAQ, are the same in every language, so they are added, moved, duplicated and removed in the original. What is not a text, a link or an image is chosen there too, such as the side that an image is on and the products of a grid. A country is part of a language's name only where your store has the same language twice.
+- **In a language,** each text has its original above it and says whether it is translated, missing or out of date. What is missing shows in the original on your storefront. **Next missing** leads to the next text without a translation, also in a closed block, in a closed question and under **Settings**. Emptying a translation removes it. A link and an image are the same as in the original until you choose **Change**, and count as neither missing nor out of date.
 - **When you change an original,** its translations are out of date, but stay live with the next publish. The language shows the new wording and the old one. Change the translation, or click **Still correct** to keep it.
 - **A text that was changed in Medusa,** under Settings → Translations, is live already but not in the draft. The editor counts these texts above the form, and **Next change** leads from one to the next. In place of its field, each shows the text **In this draft** and the one that is **Live now**. **Keep the draft** puts the draft's text in the place of Medusa's with the next publish, and **Use the live text** takes Medusa's into the draft, as a translation of the original as it is now. An image is shown with its picture and its name. What is not valid, such as broken rich text, an unsafe link or an image that does not exist, cannot be taken. The page can be published when all of them are settled, also those in a language that your store does not have any more: the original shows these above its form.
 - **The address** is below the title and follows it until you change it yourself or the page is published. From the first publish on, it is under **Settings**, also when the page is unpublished later.
 - **Blocks** are listed below the title, each closed with its first text below its name, or with what it needs when it has none. Click it to edit its fields. **Add block** opens a drawer with a small drawing of each block and a search, and puts the new one at the end.
 - **A block's menu** duplicates it with its translations, moves it up or down, or removes it. Removing one asks first when it has any content. With the keyboard on the button that opens a block or on its menu button, <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> moves it too.
+- **The questions of an FAQ** are rows in its form, up to 100. Click one to open its question and answer. **Add question** adds one at the end. The menu at the left of a row moves it up or down, and so does <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> on the row. The bin removes it with its translations, and asks first when it has any content. In a language, each row says how many of its texts are missing or out of date.
+- **A Product grid** shows chosen products or a collection. Choose which at the top of its form; the other choice is kept, and is there again when you switch back. **Limit** is the most products that visitors see, from 1 to 100.
+- **To choose products,** click **Choose products**, or **Edit** when there are some. A drawer lists the products of your Medusa store, with a search, filters and sorting. Tick up to 100. They are added in the order in which you tick them, after those that are there, and a tick stays while you search or turn the page. **Save** puts the choice in the form, and **Cancel** leaves it as it was. Drafts are marked, and can be chosen too: visitors do not see a product until it is published and in the storefront's sales channel.
+- **A chosen product's menu,** which opens when you click the product, moves it earlier or later, or removes it. <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> on the product moves it too.
+- **A product or a collection that was deleted** in Medusa says so in the form. The page cannot be published until you remove it or choose another one. When the names could not be loaded, or your role may not see them, the form says that instead and keeps the choice.
 - **Rich text** has two sizes of headings, bold, italic, bulleted and numbered lists, line breaks and links. Text that you paste keeps these and loses everything else, such as colours, images and unsafe links; a table becomes a line of text for each row. <kbd>Alt</kbd> with <kbd>F10</kbd> goes from the text to its buttons, and the arrow keys go from one to the next.
 - **An image** shows its picture, its name and its alt text. **Add image** or **Replace** opens the library of [Media](#media) beside the form, with the same search, filters and sorting. Choose an image and click **Use image**. **Upload** adds new ones there, or drop them on the library; the first of them is then chosen. The bin takes the image off the page and keeps it in the library.
 - **The alt text** of the chosen image can be changed there too. It is saved with the image when you click **Use image**, so it is live at once wherever the image is used. In another language, the field still has the original's alt text; translate it in Media.
@@ -116,7 +121,7 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 - **With several [storefronts](#storefronts),** choose one at the top. It lists those that show one of the draft's sales channels, and changes only the preview.
 - **When there is no preview,** its place says why: no storefront is set up, none shows the page's channels, the page has no blocks yet, or the storefront does not answer, with what to check.
 - **On a phone,** the form and the preview are two tabs, and the preview has no address or buttons above it.
-- **What the editor cannot change yet,** such as the languages of a block, stays as it is.
+- **What the editor cannot change yet,** such as the languages that a block is shown in, stays as it is. Those can be changed through [the API](#manage-content) for now.
 - **When Medusa's translations could not be read,** the editor says so, with **Try again**, because nobody knows then whether a text was changed there. You can go on editing, and a publish still finds out.
 
 ### Media
@@ -238,14 +243,35 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
 - **Rich text** is a [Tiptap](https://tiptap.dev) JSON document, or `null` when it is empty. It has only paragraphs, headings of level 2 and 3, bulleted and numbered lists, line breaks, bold, italic and links.
 - **An empty text** is `""`.
 - **An image** is `{ "url": "…", "alt": "…", "width": 1600, "height": 900 }`, or `null` when there is none, also when it was deleted. A language can have another image than the original. `alt` is in the language of the answer, or else in the original, and can be `""`. `width` and `height` are in pixels, and both `null` for an SVG that does not state them. A page's `seo_image` is for a link to the page that someone shares.
-- **A block that is limited to other languages** is left out.
-- **New keys can appear** in an entry, a block, a link or an image. Ignore those you do not know, and skip a block whose `type` you have no component for.
+- **A choice** is one of its options, such as `"left"`, and never empty. It is the same in every language.
+- **A number** is a whole one, and never empty.
+- **Products** are `[{ "id": "prod_…" }]` in the order to show them, or `[]`, and a collection is `{ "id": "pcol_…" }` or `null`. The plugin gives only the ids. Load the rest from Medusa's own routes, such as `GET /store/products?id[]=…&limit=100`, which know your prices and your stock. Send the `limit`: without it, Medusa returns only 50, and the others would look as if they were deleted. Medusa leaves out a product that was deleted, that is a draft or that is not in the key's sales channels, so there can be fewer than there are ids.
+- **A list** has its items in order, as `[{ "id": "…", "fields": { … } }]`, and is `[]` when it is empty. An item has its `id` in every language, and keeps it when it is moved. Its fields have the forms above.
+- **A block that is limited to other languages** is left out, with the items of its list.
+- **New keys can appear** in an entry, a block, an item, a link, an image or a product. Ignore those you do not know, and skip a block whose `type` you have no component for.
 
 A type that does not exist, an address that does not exist in the language, a page that is not published, one that is off in the language and one that is in none of the request's channels all give the same answer, `404`:
 
 ```json
 { "type": "not_found", "message": "There is no published content at this address." }
 ```
+
+#### The fields of each block
+
+Those in bold are required to publish. Be ready for an empty one all the same, such as an image that was deleted without the plugin:
+
+| `type` | `fields` |
+| --- | --- |
+| `hero` | **`heading`**, `text`, `image`, `button_label` and `button_link` |
+| `product_grid` | `heading`, **`source`** (`"products"` or `"collection"`), **`products`** or **`collection`**, and **`limit`** |
+| `image_with_text` | **`image`**, **`heading`**, **`text`**, **`image_side`** (`"left"` or `"right"` of the text), `button_label` and `button_link` |
+| `rich_text` | **`content`**, a rich text |
+| `faq` | `heading` and **`questions`**, a list whose items have **`question`** and **`answer`** |
+| `call_to_action` | **`heading`**, `text`, **`button_label`** and **`button_link`** |
+
+`text` and `answer` are plain, and can have line breaks. In the original, a button has both its label and its link, or neither. Check both all the same: a translation can have one of them alone.
+
+A Product grid shows either chosen products or one collection. `source` says which, and the other one is empty. `limit` is the most products to show, from 1 to 100. `products` has all that were chosen, up to 100, so leave out what Medusa does not return before you cut at `limit`. [`apps/storefront`](../../apps/storefront/lib/products.ts) has an example.
 
 ### `GET /store/content/home`
 
@@ -337,12 +363,52 @@ A save sends everything, and what is left out becomes empty. Send a block's `id`
 }
 ```
 
+The items of a list, such as the questions of an FAQ, are small blocks in the field of the list, each with an `id`, `fields` and [`translations`](#translations) of its own:
+
+```json
+{
+  "type": "faq",
+  "fields": {
+    "heading": "Questions",
+    "questions": [
+      {
+        "id": "sffaqitem_01…",
+        "fields": { "question": "Do you ship abroad?", "answer": "Yes." },
+        "translations": {
+          "de-DE": { "answer": { "value": "Ja.", "original": "Yes." } }
+        }
+      },
+      { "fields": { "question": "Is it linen?", "answer": "Always." } }
+    ]
+  }
+}
+```
+
+Their ids work as those of blocks do. Send an item back with its `id`, also in another place or in another block of the same type, and it stays the same item with its translations. A list has at most 100 items, and its items cannot have a list.
+
+A Product grid has the ids of products, in order, and of a collection of your Medusa store:
+
+```json
+{
+  "type": "product_grid",
+  "fields": {
+    "heading": "New this week",
+    "source": "products",
+    "products": ["prod_01…", "prod_02…"],
+    "collection": "",
+    "limit": 8
+  }
+}
+```
+
+`source` says which of the two is shown. The draft keeps the other one, which is not needed to publish, not looked up and not given to a storefront. A product or a collection that does not exist is a warning on a save and an error on a publish. One that is a draft or in another sales channel is allowed. When one is deleted from Medusa after the publish, the page stays as it is, and the next publish is refused until you take it out.
+
 `sales_channel_ids` is the list of the page's sales channels, or `null` for all of them, which is also what leaving it out means. Like the rest of the draft, it changes for visitors on the next publish. An empty list, or a channel that does not exist, is a warning on a save and an error on a publish.
 
 Saving, publishing and restoring need the draft's current `revision`, which is in `entry.draft` of every answer with an entry. Some answers have details of their own:
 
 - **`409`, `code: "revision_conflict"`:** someone saved the draft in the meantime. `revision`, `saved_at` and `saved_by` say which revision is current, and who saved it and when. Nothing was changed.
-- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. `slug_in_use` also has `used_by`, with the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage. `unknown_image` is at a field with [an image that does not exist](#images).
+- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. A path into a list goes on with the item, as in `blocks.<block id>.fields.questions.<question id>.fields.answer`. A block or an item without an `id` has its position there, from 0. `duplicate_id` is at an `id` that is there twice or that another page has, `invalid_id` at one that the server cannot have given, and `too_many_items` at a list with more than 100 items. `slug_in_use` also has `used_by`, with the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage. `unknown_image` is at a field with [an image that does not exist](#images), and `invalid_option` at a choice whose value is not one of [its options](#content-types-and-blocks). `invalid_number` is at a number that is not a whole one in its range. A field with products has `too_many_items` for more than 100, `duplicate_id` for a product that is there twice, and one `unknown_product` for each that does not exist, with its id in the message. A collection that does not exist gives `unknown_collection`. One answer lists at most 1000 products and collections that do not exist, and a publish is refused until there are none. `invalid_id` is at such a field too, for an id with more than 100 characters.
 - **`400`, `code: "entry_in_use"`:** the page is a homepage, so it cannot be unpublished or deleted. `placements` says where.
 
 ### List entries
@@ -383,7 +449,7 @@ Only an entry in the list has `translation_status`, which tells how far the draf
 }
 ```
 
-- **What counts:** the title and every other text and rich text that is filled in in the original, also for search engines. Links, images and addresses do not count, and neither does a block that is not shown in the language.
+- **What counts:** the title and every other text and rich text that is filled in in the original, also for search engines and in the items of a list. Links, images and addresses do not count, and neither does a block that is not shown in the language.
 - **`missing`** texts have no translation, and **`outdated`** ones were translated from a text that has changed since. With none of either, the language is ready.
 - **`is_enabled`** is `false` where the page is off. The parameter `translations` ignores such a language, and finds a page that is off in every language as `ready`.
 - **The language of the original** is not in the list, and a store without other languages has an empty one.
@@ -422,7 +488,7 @@ They are saved, published, restored and duplicated with the rest of the draft. A
 
 - **`original`** is the text that the translation was made from. When it differs from the page's current text, the translation is out of date. Leave it out, and the server fills in the current text. To keep a translation as it is after the original has changed, send it without its `original`.
 - **Everything is optional.** A text without a translation is in the original language, and an empty `value` is the same as none, so it is not stored.
-- **Texts, rich text, images and links** can be translated. Other fields are the same in every language, and a translation of one is refused with the code `not_translatable`.
+- **Texts, rich text, images and links** can be translated. Other fields are the same in every language, and a translation of one is refused with the code `not_translatable`. So is one of a whole list: each of its items has its own `translations`, and the items and their order are the same in every language.
 - **`slug`** is the page's address in the language. An empty one means the original's. Two pages that share a sales channel cannot have the same address in a language: a save warns with `slug_in_use`, and a publish is refused. `used_by` then has the `title` of the page that has it, and the `sales_channel_ids` that both are in, `null` for all. The path is `translations.de-DE.slug`, also when the German address is the original's and another page has it in German; give the page a German address of its own then. A language that is off, or that you removed from the store, keeps its addresses.
 - **`is_enabled`** is `false` for a language that the page is not ready for: it gives a `404` there. A language is on when you leave it out.
 - **A block's `locales`** is the list of languages that it is shown in, with `"original"` for the original, or `null` for all of them.
@@ -451,7 +517,7 @@ An empty text is one that is missing. `medusa_edits` is `null` when Medusa's tex
 
 - **Keep Medusa's text:** save it as the translation's `value`.
 - **Keep the draft's:** save the text from `medusa` as `replaces`, beside the `value`: `{ "value": "Über uns", "replaces": "Wir über uns" }`. An empty `value` removes the text. When the text changes in Medusa again after that, the publish is refused again. A publish uses `replaces` up, and the draft is returned without it. Load the draft again after a publish: a `replaces` in an older copy counts as a new decision.
-- **Remove the block:** its texts go with it.
+- **Remove the block,** or the item of a list: its texts go with it.
 
 Unpublishing a page also removes the texts that were changed in Medusa. A field that is switched off in Medusa's translation settings is served in the original, is not listed and does not stop a publish.
 
@@ -545,9 +611,14 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 ```
 
 - **`fields`** are in the order of the form. `name` is the key under `fields` in a draft.
-- **`kind`** is `text`, `textarea`, `rich_text`, `link`, `image` or `boolean`. Later versions add more.
+- **`kind`** is `text`, `textarea`, `rich_text`, `link`, `image`, `boolean`, `select`, `number`, `products`, `collection` or `list`. Later versions add more.
+- **`item_label`** is only there for a `list`: what to call one of its items, such as `"Question"`.
+- **`fields` of a `list`** are those of its items, in the same form. Only a block has a list, and an item has none. A `required` list needs an item to publish, and it is never `translatable` itself.
+- **`options`** is only there for a `select`: `[{ "value": "left", "label": "Left" }, …]`. An option can have a `description` too, a sentence that says what it does. A draft has the `value` of one of them, and the first one when you leave the field out. Any other value is refused.
+- **`min`, `max` and `default`** are only there for a `number`, which is a whole one. A draft has the `default` when you leave the field out. A `number` can also have a `description`, which says what it counts.
+- **`only_when`** is only there for a field that counts just while another one of the same block or item has a certain value: `{ "field": "source", "value": "products" }`. Otherwise it is not `required` and not shown to visitors, but a draft keeps its value.
 - **`required`** fields must be filled in to publish. A draft can leave them empty.
-- **`together`** has groups of fields that must be all filled in or all empty to publish.
+- **`together`** has groups of fields that must be all filled in or all empty to publish. A `required` field in a group is needed in any case, and is reported once, as `required`.
 - **`description`** is a sentence that says what a block is for, or `null` when there is none.
 
 ## React to changes

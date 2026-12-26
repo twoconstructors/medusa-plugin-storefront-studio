@@ -32,6 +32,14 @@ export const button = (page: Page, name: string) =>
 /** What opens and closes a block, by its label and its first text. */
 export const toggle = (page: Page, name: string) =>
   editor(page).getByRole("button", { name: new RegExp(`^(Open|Close) ${name}$`) })
+/** The questions of the FAQ that is open. */
+export const questionList = (page: Page) =>
+  editor(page).getByRole("group", { name: "Questions", exact: true })
+/** What opens and closes each question, from top to bottom. */
+export const questionTitles = (page: Page) =>
+  questionList(page).getByRole("heading", { level: 4 }).getByRole("button")
+export const questionTitle = (page: Page, name: string) =>
+  questionTitles(page).and(page.getByRole("button", { name, exact: true }))
 /** What opens after a conflict. */
 export const changesDialog = (
   page: Page,
@@ -49,8 +57,10 @@ export async function expectLive(page: Page, title: string) {
 }
 
 /** How high the area is that a finger can hit, which is more than is drawn. */
-export const tapHeight = (target: Locator) =>
-  target.evaluate((element) => {
+export const tapHeight = async (target: Locator) => {
+  // Also waits until it stands still: a menu is smaller while it opens.
+  await target.scrollIntoViewIfNeeded()
+  return await target.evaluate((element) => {
     const { x, y, width, height } = element.getBoundingClientRect()
     const isHit = (at: number) =>
       element.contains(document.elementFromPoint(x + width / 2, at))
@@ -64,6 +74,7 @@ export const tapHeight = (target: Locator) =>
     }
     return bottom - top + 1
   })
+}
 
 /** What is stored for a rich text of one paragraph. */
 export const richText = (text: string) =>

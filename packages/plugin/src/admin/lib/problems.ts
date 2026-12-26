@@ -1,4 +1,6 @@
 import type { ContentError, DefinitionDescription } from "../../definitions"
+import { itemIn, itemsOf } from "./blocks"
+import { isInUse, itemDefinition } from "./definitions"
 import {
   addressAt,
   isSame,
@@ -10,6 +12,7 @@ import {
 import type { DraftState } from "./draft-store"
 import type { Edit } from "./medusa-edits"
 import { placesOf, translatedPlaces, type Place } from "./places"
+import { idsIn } from "./references"
 
 /** Why the draft could not be published. */
 export type Problem = {
@@ -44,7 +47,13 @@ export function problemsOf(
   if (!unpublished) {
     return []
   }
-  const left = new Set(withoutRepeats(unpublished.errors))
+  /** With the path that each has here. */
+  const left = new Map(
+    withoutRepeats(unpublished.errors).map((error) => [
+      error,
+      ownPath(error.path, unpublished.content.blocks),
+    ])
+  )
   const problems: Problem[] = []
   const isSolved = (place: Place, error: ContentError): boolean => {
     const isOther = isChanged(place, error, content, unpublished.content)
@@ -61,15 +70,19 @@ export function problemsOf(
     ...places,
     ...locales.flatMap((locale) => translatedPlaces(places, locale)),
   ]) {
-    const { block } = place
-    const path = block
-      ? place.path.replace(`blocks.${block.key}.`, `blocks.${block.id}.`)
-      : place.path
-    for (const error of left) {
-      if (error.path === path) {
+    for (const [error, path] of left) {
+      if (path === place.path) {
         left.delete(error)
-        if (!isSolved(place, error)) {
-          problems.push({ error, place })
+        const product = productIn(error, place, unpublished.content)
+        if (product === undefined) {
+          if (!isSolved(place, error)) {
+            problems.push({ error, place })
+          }
+        } else if (isStillChosen(product, place, content)) {
+          problems.push({
+            error,
+            place: { ...place, path: `${place.path}.${product}`, product },
+          })
         }
       }
     }
@@ -77,8 +90,7 @@ export function problemsOf(
   if (edits) {
     // In a language that cannot be chosen: only to settle them, the editor has a
     // place for these too.
-    for (const error of left) {
-      const path = ownPath(error.path, unpublished.content.blocks)
+    for (const [error, path] of left) {
       const place = edits.find((edit) => edit.place.path === path)?.place
       if (error.code === "changed_in_medusa") {
         left.delete(error)
@@ -88,12 +100,14 @@ export function problemsOf(
       }
     }
   }
-  for (const error of left) {
+  for (const error of left.keys()) {
     const hidden = hiddenOf(error.path, unpublished.content, {
       definition,
       blockTypes,
     })
-    if (!hidden.block || blockOf(content, hidden.block.key)) {
+    const { block, item } = hidden
+    const now = block && blockOf(content, block.key)
+    if (!block || (now && (!item || itemIn(now, item.key)))) {
       problems.push({ error, hidden })
     }
   }
@@ -118,14 +132,55 @@ export function errorsByPath(
   return errors
 }
 
-/** Two deleted sales channels are two errors with one text. */
+/**
+ * Two deleted sales channels are two errors with one text. Two deleted products
+ * are two problems: only the message says which product each is about.
+ */
 const withoutRepeats = (errors: ContentError[]): ContentError[] =>
   errors.filter(
-    ({ path, code }, index) =>
+    ({ path, code, message }, index) =>
       errors.findIndex(
-        (other) => other.path === path && other.code === code
+        (other) =>
+          other.path === path &&
+          other.code === code &&
+          (code !== UNKNOWN_PRODUCT || other.message === message)
       ) === index
   )
+
+const UNKNOWN_PRODUCT = "unknown_product"
+
+const productsAt = (content: EditedContent, path: string): string[] =>
+  idsIn(partOf(content, path))
+
+/** The product that an error is about, if it is about one of several. */
+const productIn = (
+  { code, message }: ContentError,
+  { path }: Place,
+  refused: EditedContent
+): string | undefined =>
+  code === UNKNOWN_PRODUCT
+    ? productsAt(refused, path).find((id) => message.includes(`"${id}"`))
+    : undefined
+
+const isStillChosen = (
+  product: string,
+  place: Place,
+  content: EditedContent
+): boolean =>
+  counts(place, content) && productsAt(content, place.path).includes(product)
+
+/** Whether the field is still there, and in the form beside what others have now. */
+function counts(
+  { field, definition, block, item }: Place,
+  content: EditedContent
+): boolean {
+  const now = block && blockOf(content, block.key)
+  const owner = item ? itemIn(now, item.key) : block ? now : content
+  return (
+    owner !== undefined &&
+    (!field || !definition || isInUse(definition, field, owner.fields))
+  )
+}
 
 const blockOf = ({ blocks }: EditedContent, key: string) =>
   blocks.find((block) => block.key === key)
@@ -133,22 +188,28 @@ const blockOf = ({ blocks }: EditedContent, key: string) =>
 const withBlockOf = <Any extends Partial<Place>>(
   content: EditedContent,
   place: Any
-): Any =>
-  place.block
-    ? { ...place, block: blockOf(content, place.block.key) }
-    : place
+): Any => {
+  const block = place.block && blockOf(content, place.block.key)
+  return {
+    ...place,
+    ...(place.block && { block }),
+    ...(place.item && { item: itemIn(block, place.item.key) }),
+  }
+}
 
 /**
- * Whether the value at the place is another one now, or the block is gone. A
- * field that is needed only beside others is not when those are empty.
+ * Whether the value at the place is another one now, or its block or item is gone.
+ * A field that is needed only beside others is not when those are empty, or when
+ * they have another value than it needs.
  */
 function isChanged(
-  { path, field, definition, block }: Place,
+  place: Place,
   { code }: ContentError,
   content: EditedContent,
   refused: EditedContent
 ): boolean {
-  if (block && !blockOf(content, block.key)) {
+  const { path, field, definition } = place
+  if (!counts(place, content)) {
     return true
   }
   if (originalPath(path) === "slug") {
@@ -172,7 +233,7 @@ function isChanged(
 
 /**
  * Reads what a path is about that is not in the form: a language that the store
- * does not have any more, or a whole block.
+ * does not have any more, or a whole block or item.
  */
 function hiddenOf(
   path: string,
@@ -189,8 +250,30 @@ function hiddenOf(
   const owner = inBlock
     ? blockTypes.find(({ type }) => type === block?.type)
     : definition
+  const inOwner = inBlock?.[2] ?? path
+  const inList = inBlock && /^fields\.([^.]+)(.*)$/.exec(inOwner)
+  if (inList) {
+    const [, name, inItem] = inList
+    const field = owner?.fields.find((field) => field.name === name)
+    const locale = /\.translations\.([^.]+)\./.exec(inItem)?.[1]
+    const item = itemsOf(block, name).find(({ id }) =>
+      inItem.startsWith(`.${id}.`)
+    )
+    if (owner && field && item) {
+      const definition = itemDefinition(owner, field)
+      const own = inItem.slice(inItem.lastIndexOf(".") + 1)
+      return {
+        block,
+        item,
+        definition,
+        field: definition.fields.find((field) => field.name === own),
+        locale,
+      }
+    }
+    return { block, definition: owner, field, name, locale }
+  }
   const [, locale, name] =
-    /^translations\.([^.]+)\.(?:fields\.)?(.+)$/.exec(inBlock?.[2] ?? path) ?? []
+    /^translations\.([^.]+)\.(?:fields\.)?(.+)$/.exec(inOwner) ?? []
   return {
     block,
     definition: owner,

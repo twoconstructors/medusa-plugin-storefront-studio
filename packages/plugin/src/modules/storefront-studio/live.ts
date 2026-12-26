@@ -2,6 +2,8 @@ import { MedusaError } from "@medusajs/framework/utils"
 import {
   blockTypes,
   contentTypes,
+  listsIn,
+  listsOf,
   type Definition,
   type DraftContent,
 } from "../../definitions"
@@ -86,22 +88,24 @@ export const localeModel = StorefrontStudioEntryLocale.name
 
 /**
  * The names of the models with the rows of a live entry: its channels, its
- * languages, and the fields of its type and its blocks.
+ * languages, and the fields of its type, its blocks and the items in them.
  */
 export const liveModels = [
   ...new Set([
     channelModel,
     localeModel,
-    ...[...contentTypes.values(), ...blockTypes.values()].map(
-      ({ model }) => model
-    ),
+    ...[...contentTypes.values()].map(({ model }) => model),
+    ...[...blockTypes.values()].flatMap((definition) => [
+      definition.model,
+      ...listsOf(definition).map(([, { model }]) => model),
+    ]),
   ]),
 ]
 
 /**
- * The live rows of checked content. A block has the id that its draft has. The
- * rows of the type's own fields, of a channel and of a language keep theirs while
- * they stay.
+ * The live rows of checked content. A block and an item of a list have the id that
+ * their draft has. The rows of the type's own fields, of a channel and of a
+ * language keep theirs while they stay.
  */
 export function toLiveRows(
   entry: { id: string; type: string },
@@ -140,10 +144,36 @@ export function toLiveRows(
       },
     ],
   }
-  content.blocks.forEach(({ id, type, locales, fields }, rank) => {
-    const model = modelOf(blockTypes, type)
+  const add = (model: string, row: LiveRow) => {
     rows[model] ??= []
-    rows[model].push({ ...fields, id, entry_id: entry.id, rank, locales })
+    rows[model].push(row)
+  }
+  content.blocks.forEach(({ id, type, locales, fields }, rank) => {
+    const definition = definitionOf(blockTypes, type)
+    const lists = listsOf(definition)
+    add(definition.model, {
+      ...Object.fromEntries(
+        Object.entries(fields).filter(
+          ([name]) => !lists.some(([list]) => list === name)
+        )
+      ),
+      id,
+      entry_id: entry.id,
+      rank,
+      locales,
+    })
+    const items = Object.fromEntries(listsIn({ fields }))
+    for (const [name, { model }] of lists) {
+      items[name]?.forEach((item, itemRank) =>
+        add(model, {
+          ...item.fields,
+          id: item.id,
+          entry_id: entry.id,
+          block_id: id,
+          rank: itemRank,
+        })
+      )
+    }
   })
   return rows
 }
@@ -274,6 +304,13 @@ function modelOf(
   definitions: ReadonlyMap<string, Definition>,
   type: string
 ): string {
+  return definitionOf(definitions, type).model
+}
+
+function definitionOf(
+  definitions: ReadonlyMap<string, Definition>,
+  type: string
+): Definition {
   const definition = definitions.get(type)
   if (!definition) {
     throw new MedusaError(
@@ -281,5 +318,5 @@ function modelOf(
       `The type "${type}" has no definition.`
     )
   }
-  return definition.model
+  return definition
 }

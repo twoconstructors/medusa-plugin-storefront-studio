@@ -1,18 +1,23 @@
-import type { FieldDefinition } from "./fields"
+import type { FieldDefinition, ListDefinition } from "./fields"
 
-export type Definition = {
+export type Definition<Field = FieldDefinition | ListDefinition> = {
   type: string
   label: string
   /** Says in one sentence what it is for, where an editor chooses it. */
   description?: string
-  /** The name of the model with a column for each field. */
+  /** The name of the model with a column for each field that is not a list. */
   model: string
-  fields: Record<string, FieldDefinition>
+  fields: Record<string, Field>
   /** Groups of fields that are all filled in or all empty when published. */
   together?: string[][]
 }
 
-type DefinitionOf<Fields extends Definition["fields"]> = Definition & {
+/** Only a block can have a list: an item's row names the block that it is in. */
+export type ContentTypeDefinition = Definition<FieldDefinition>
+
+type DefinitionOf<Fields extends Definition["fields"]> = Definition<
+  Fields[keyof Fields]
+> & {
   fields: Fields
   together?: (keyof Fields & string)[][]
 }
@@ -27,8 +32,40 @@ export function define<Fields extends Definition["fields"]>(
   return definition
 }
 
+/** The lists of a block, by the name of their field. */
+export function listsOf({
+  fields,
+}: Pick<Definition, "fields">): [name: string, list: ListDefinition][] {
+  return Object.entries(fields).flatMap(
+    ([name, field]): [string, ListDefinition][] =>
+      field.kind === "list" ? [[name, field]] : []
+  )
+}
+
+/**
+ * Whether a field counts beside the `values` of the others, which can be broken. A
+ * field without a condition always does.
+ */
+export function isInUse(
+  { fields }: Pick<Definition, "fields">,
+  field: FieldDefinition | ListDefinition,
+  values: Record<string, unknown>
+): boolean {
+  const condition = field.kind === "list" ? undefined : field.onlyWhen
+  const other = condition && fields[condition.field]
+  if (!other || other.kind === "list") {
+    return true
+  }
+  const parsed = other.parse(values[condition.field] ?? other.empty)
+  const value = "value" in parsed ? parsed.value : other.empty
+  return value === condition.value
+}
+
 /** A field's label, made from its name when the definition has none. */
-export function labelOf(definition: Definition, name: string): string {
-  const label = definition.fields[name].label ?? name.replace(/_/g, " ")
+export function labelOf(
+  { fields }: { fields: Record<string, { label?: string }> },
+  name: string
+): string {
+  const label = fields[name].label ?? name.replace(/_/g, " ")
   return label.charAt(0).toUpperCase() + label.slice(1)
 }

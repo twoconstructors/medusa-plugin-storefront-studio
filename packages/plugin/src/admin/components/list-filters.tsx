@@ -397,7 +397,8 @@ const DayInput = ({
   )
 }
 
-const Option = ({
+/** One of several to choose from in a small window, with a mark when it is on. */
+export const Option = ({
   isOn,
   icon,
   onClick,
@@ -426,14 +427,16 @@ const Option = ({
   </button>
 )
 
-/** Up and down go from option to option, beside Tab. */
-const moveWithArrows = (event: KeyboardEvent<HTMLElement>) => {
+/** Up and down go from option to option, beside Tab, also from a search above. */
+export const moveWithArrows = (event: KeyboardEvent<HTMLElement>) => {
   const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
   if (!step) {
     return
   }
   event.preventDefault()
   const options = [...event.currentTarget.querySelectorAll("button")]
-  const next = options.findIndex((one) => one === document.activeElement) + step
-  options[(next + options.length) % options.length].focus()
+  const current = options.findIndex((one) => one === document.activeElement)
+  // Up from what is not an option goes to the last one, as it does from the first.
+  const next = Math.max(current, step > 0 ? -1 : 0) + step
+  options.at(next % options.length)?.focus()
 }

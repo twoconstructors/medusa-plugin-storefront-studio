@@ -8,11 +8,13 @@ import type { Draft, EntryWith } from "../../modules/storefront-studio/entries"
 import { localeWarnings } from "./locale-warnings"
 import { unknownChannels } from "./unknown-channels"
 import { unknownImages } from "./unknown-images"
+import { unknownProducts } from "./unknown-products"
 
 /**
  * Warns about what a draft may have and a publish refuses: an address that is in
- * use, channels that are missing or do not exist, and images that do not exist.
- * Also about languages that the store does not have, which a publish accepts.
+ * use, channels that are missing or do not exist, and images, products and
+ * collections that do not exist. Also about languages that the store does not have,
+ * which a publish accepts.
  */
 export const findWarningsStep = createStep(
   "find-warnings",
@@ -32,6 +34,7 @@ export const findWarningsStep = createStep(
       ...(sales_channel_ids?.length === 0 ? [NO_CHANNEL] : []),
       ...(await unknownChannels(container, sales_channel_ids)),
       ...(await unknownImages(container, type, draft)),
+      ...(await unknownProducts(container, type, draft)),
       ...(await localeWarnings(container, draft)),
     ])
   }

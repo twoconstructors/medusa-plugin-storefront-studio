@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
 import { changesOf, type Change } from "../lib/changes"
+import { useDefinitionTexts } from "../lib/definitions"
 import type { DraftState } from "../lib/draft-store"
 import {
   loadEntry,
@@ -12,6 +13,8 @@ import {
   type LoadedEntry,
 } from "../lib/entries"
 import { useImageNames } from "../lib/images"
+import { useReferenceNames } from "../lib/products"
+import type { ReferenceKind } from "../lib/references"
 import { useErrorText } from "../lib/use-error-text"
 import { useFailureText } from "../lib/use-failure-text"
 import { useFieldName } from "../lib/use-field-name"
@@ -246,6 +249,8 @@ function useNamedChanges(
   languageName: (code: string) => string
 ): NamedChange[] {
   const { t } = useTranslation()
+  const typeTexts = useDefinitionTexts("content_types")
+  const blockTexts = useDefinitionTexts("block_types")
   const { content, stored } = state
   const kept = new Set(content.blocks.map(({ key }) => key))
   const nameOf = useFieldName(blockTypes, [
@@ -264,6 +269,27 @@ function useNamedChanges(
         : []
     )
   )
+
+  const idsOf = (kind: ReferenceKind) =>
+    changes.flatMap((change) =>
+      change.kind === "field" && change.field.kind === kind
+        ? (change.ids ?? [])
+        : []
+    )
+  const products = useReferenceNames("products", idsOf("products"))
+  const collections = useReferenceNames("collection", idsOf("collection"))
+
+  /** Of a choice what its form calls it, unless its option is gone. */
+  const textOf = (change: Extract<Change, { kind: "field" }>) => {
+    const { definition: owner, field, block, ids } = change
+    if (ids) {
+      const names = field.kind === "products" ? products : collections
+      return ids.map(names.textOf).join(", ")
+    }
+    const option = field.options?.find(({ value }) => value === change.text)
+    const { optionLabelOf } = block ? blockTexts : typeTexts
+    return option ? optionLabelOf(owner.type, field, option) : change.text
+  }
 
   return changes.map(
     (change: Change): NamedChange => {
@@ -289,7 +315,10 @@ function useNamedChanges(
                   text: change.text && images.textOf(change.text),
                   note: text("removed"),
                 }
-              : { text: change.text, note: text("emptied") }),
+              : {
+                  text: textOf(change),
+                  note: text("emptied"),
+                }),
           }
         case "confirmed":
         case "kept":
@@ -318,6 +347,8 @@ function useNamedChanges(
             label: nameOf({ name: "sales_channel_ids" }).full,
             note: text("changed"),
           }
+        case "itemOrder":
+          return { label: nameOf(change).full, note: text("reordered") }
         case "order":
           return { label: text("order"), note: text("changed") }
         case "added":

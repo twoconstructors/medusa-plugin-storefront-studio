@@ -29,14 +29,32 @@ export type Image = {
   height: number | null
 }
 
-/** The value of a field. An empty text is `""`, an empty link or image `null`. */
-export type FieldValue =
+/** A product or a collection of Medusa. Load it with Medusa's own Store API. */
+export type Reference = { id: string }
+
+/**
+ * The value of a field that is not a list of items. An empty text is `""`, an
+ * empty link, image or collection `null`, and no products are `[]`.
+ */
+export type SingleValue =
   | string
   | boolean
+  | number
   | RichTextDocument
   | Link
   | Image
+  | Reference
+  | Reference[]
   | null
+
+/** An item of a list in a block. Its `id` stays the same when it is moved. */
+export type Item<Fields = Record<string, SingleValue>> = {
+  id: string
+  fields: Fields
+}
+
+/** The value of a field. An empty list is `[]`. */
+export type FieldValue = SingleValue | Item[]
 
 export type FieldValues = Record<string, FieldValue>
 
@@ -102,5 +120,45 @@ export type HeroFields = {
   button_link: Link | null
 }
 
+/** The `fields` of a block of type `product_grid`. */
+export type ProductGridFields = {
+  heading: string
+  /** Which of the two next fields to show. The other one is empty. */
+  source: "products" | "collection"
+  /** In the order to show them. Can have products that a visitor cannot see. */
+  products: Reference[]
+  collection: Reference | null
+  /** The most products to show. */
+  limit: number
+}
+
+/** The `fields` of a block of type `image_with_text`. */
+export type ImageWithTextFields = {
+  image: Image | null
+  heading: string
+  text: string
+  /** The side of the text that the image is on. */
+  image_side: "left" | "right"
+  button_label: string
+  button_link: Link | null
+}
+
 /** The `fields` of a block of type `rich_text`. */
 export type RichTextFields = { content: RichTextDocument | null }
+
+/** The `fields` of a block of type `faq`. */
+export type FaqFields = {
+  heading: string
+  questions: Item<QuestionFields>[]
+}
+
+/** The `fields` of a question. The answer is plain and can have line breaks. */
+export type QuestionFields = { question: string; answer: string }
+
+/** The `fields` of a block of type `call_to_action`. */
+export type CallToActionFields = {
+  heading: string
+  text: string
+  button_label: string
+  button_link: Link | null
+}

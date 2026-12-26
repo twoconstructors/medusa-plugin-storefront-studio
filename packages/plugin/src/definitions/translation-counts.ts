@@ -1,7 +1,8 @@
 // Without Medusa's framework, because the admin uses this too.
-import type { StoredContent } from "./content"
-import type { DefinitionDescription } from "./describe"
-import type { FieldKind, FieldValue } from "./fields"
+import type { BlockValues, StoredContent } from "./content"
+import type { DefinitionDescription, FieldDescription } from "./describe"
+import type { FieldKind } from "./fields"
+import { listsIn } from "./items"
 import { MAX_LOCALES, ORIGINAL } from "./locales"
 import type { TranslatedFields, TranslatedText } from "./translations"
 
@@ -36,7 +37,7 @@ const TEXT_KINDS: readonly FieldKind[] = ["text", "textarea", "rich_text"]
  * there is nothing to translate.
  */
 export function textState(
-  original: FieldValue | undefined,
+  original: BlockValues[string] | undefined,
   translation: TranslatedText | undefined
 ): "ready" | "missing" | "outdated" | undefined {
   if (typeof original !== "string" || original.trim() === "") {
@@ -51,9 +52,9 @@ export function textState(
 
 /**
  * The texts of a draft in each of these languages: its title, and the texts of
- * its type and of the blocks that are shown there. `null` stands for a language
- * that the draft does not name. Goes through the draft once, however many
- * languages there are.
+ * its type and of the blocks that are shown there, with those of the items in
+ * them. `null` stands for a language that the draft does not name. Goes through
+ * the draft once, however many languages there are.
  */
 export function countTexts<Locale extends string | null>(
   { title, fields, translations = {}, blocks }: StoredContent,
@@ -72,7 +73,7 @@ export function countTexts<Locale extends string | null>(
   /** Counts them as missing first, and then takes off what is translated. */
   const add = (
     names: string[],
-    originals: Record<string, FieldValue>,
+    originals: BlockValues,
     translated: [locale: string, texts: TranslatedFields][],
     shownIn: string[] | null = null
   ) => {
@@ -117,20 +118,41 @@ export function countTexts<Locale extends string | null>(
     )
   )
   add(
-    textNames(type),
+    textNames(type?.fields),
     fields,
     byLocale.map(([locale, own]) => [locale, own.fields])
   )
   const blockTexts = new Map(
-    blockTypes.map((definition) => [definition.type, textNames(definition)])
+    blockTypes.map(({ type, fields }) => [
+      type,
+      {
+        own: textNames(fields),
+        inLists: new Map(
+          fields.flatMap((field) =>
+            field.kind === "list" ? [[field.name, textNames(field.fields)]] : []
+          )
+        ),
+      },
+    ])
   )
   for (const block of blocks) {
+    const texts = blockTexts.get(block.type)
     add(
-      blockTexts.get(block.type) ?? [],
+      texts?.own ?? [],
       block.fields,
       Object.entries(block.translations ?? {}),
       block.locales
     )
+    for (const [list, items] of listsIn(block)) {
+      for (const item of items) {
+        add(
+          texts?.inLists.get(list) ?? [],
+          item.fields,
+          Object.entries(item.translations),
+          block.locales
+        )
+      }
+    }
   }
   return [...counts.values()].map((its) => ({
     ...its,
@@ -140,8 +162,8 @@ export function countTexts<Locale extends string | null>(
 }
 
 /** None for a type that there is no longer: nobody can translate it. */
-function textNames(definition: Described | undefined): string[] {
-  return (definition?.fields ?? []).flatMap(({ name, kind, translatable }) =>
+function textNames(fields: FieldDescription[] = []): string[] {
+  return fields.flatMap(({ name, kind, translatable }) =>
     translatable && TEXT_KINDS.includes(kind) ? [name] : []
   )
 }
@@ -172,6 +194,9 @@ function namedLocales({ translations = {}, blocks }: StoredContent) {
     for (const locales of [
       Object.keys(block.translations ?? {}),
       block.locales ?? [],
+      ...listsIn(block).flatMap(([, items]) =>
+        items.map((item) => Object.keys(item.translations))
+      ),
     ]) {
       for (const locale of locales) {
         if (named.size >= MAX_LOCALES) {

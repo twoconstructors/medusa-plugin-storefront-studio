@@ -279,7 +279,8 @@ const Editor = ({
     }
   }, [])
 
-  // Here, because the list is gone while another tab is shown.
+  // Here, because the list is gone while another tab is shown. Also those of the
+  // items in the blocks.
   const [openBlocks, setOpenBlocks] = useState<ReadonlySet<string>>(new Set())
   const openBlock = (key: string, isOpen: boolean) =>
     setOpenBlocks((current) => {
@@ -332,7 +333,7 @@ const Editor = ({
       return () => cancelAnimationFrame(frame)
     }
   }, [target])
-  const goTo = ({ path, field, block, locale }: Place) => {
+  const goTo = ({ path, field, block, item, locale }: Place) => {
     if (locale !== undefined && !codes.includes(locale)) {
       // It is above the form of the original, whichever tab is open.
       setLocale(undefined)
@@ -350,6 +351,9 @@ const Editor = ({
     setTab(isInContent ? "content" : "settings")
     if (block) {
       openBlock(block.key, true)
+    }
+    if (item) {
+      openBlock(item.key, true)
     }
     setTarget({ path })
   }

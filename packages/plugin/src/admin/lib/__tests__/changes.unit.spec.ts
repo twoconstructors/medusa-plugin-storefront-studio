@@ -5,8 +5,9 @@ import type {
   DraftContent,
   FieldKind,
 } from "../../../definitions"
-import { withKey } from "../blocks"
+import { itemsOf, withItems, withKey, type EditedBlock } from "../blocks"
 import { changesOf } from "../changes"
+import { itemDefinition } from "../definitions"
 import { plainTextOf } from "../plain-rich-text"
 import { isSameDraft } from "../same-draft"
 
@@ -100,6 +101,114 @@ describe("changesOf", () => {
     expect(changesOf({ content: without, stored }, PAGE, [HERO])).toEqual([
       { kind: "removed", block: a },
     ])
+  })
+
+  it("lists a choice only when it is another one", () => {
+    const type = define("hero", { side: "select" })
+    type.fields[0].options = [
+      { value: "left", label: "Left" },
+      { value: "right", label: "Right" },
+    ]
+    const changesIn = (before: DraftBlock["fields"], now: DraftBlock["fields"]) => {
+      const block = withKey(hero(before))
+      const stored = { ...CONTENT, blocks: [block] }
+      const content = { ...stored, blocks: [withKey(hero(now), block)] }
+      return changesOf({ content, stored }, PAGE, [type])
+    }
+    expect(changesIn({}, { side: "left" })).toEqual([])
+    expect(changesIn({ side: "right" }, { side: "left" })).toMatchObject([
+      { kind: "field", field: { name: "side" }, text: "left" },
+    ])
+
+    const added = withKey(hero({ side: "left" }))
+    const content = { ...CONTENT, blocks: [added] }
+    const stored = { ...CONTENT, blocks: [] }
+    expect(changesOf({ content, stored }, PAGE, [type])).toEqual([
+      { kind: "added", block: added },
+    ])
+  })
+
+  describe("in a list", () => {
+    const FAQ = define("faq", { heading: "text", questions: "list" })
+    FAQ.fields[1].fields = define("item", { question: "text", answer: "textarea" })
+      .fields
+    const item = (question: string, answer = "") => ({
+      fields: { question, answer },
+      translations: {},
+    })
+    const faq = withKey({
+      ...hero({ heading: "", questions: [item("A"), item("B"), item("C")] }),
+      type: "faq",
+    })
+    const [a, b, c] = itemsOf(faq, "questions")
+    const changesIn = (now: EditedBlock, ...stored: EditedBlock[]) =>
+      changesOf(
+        {
+          content: { ...CONTENT, blocks: [now] },
+          stored: { ...CONTENT, blocks: stored },
+        },
+        PAGE,
+        [FAQ]
+      )
+
+    it("tells an item that was added, removed, changed and moved apart", () => {
+      const { key } = withKey(faq)
+      const added = { ...item("D", "So."), key }
+      const changed = { ...c, fields: { question: "Cc", answer: "" } }
+      const now = withItems(faq, "questions", [changed, added, a])
+      const definition = itemDefinition(FAQ, FAQ.fields[1])
+      const own = { definition, block: now }
+      expect(changesIn(now, faq)).toEqual([
+        expect.objectContaining({ kind: "field", ...own, item: changed, text: "Cc" }),
+        { kind: "added", ...own, item: added },
+        expect.objectContaining({ kind: "field", ...own, item: added, text: "D" }),
+        expect.objectContaining({ kind: "field", ...own, item: added, text: "So." }),
+        { kind: "removed", ...own, item: b },
+        { kind: "itemOrder", definition: FAQ, field: FAQ.fields[1], block: now },
+      ])
+      expect(changesIn(faq, faq)).toEqual([])
+      expect(changesIn(withItems(faq, "questions", [b, c]), faq)).toMatchObject([
+        { kind: "removed", item: a },
+      ])
+    })
+
+    it("has the translations of an item, in a language that only it names", () => {
+      const text = (value: string, original = "A") => ({ value, original })
+      const withGerman = (question: object, answer?: object) =>
+        withItems(faq, "questions", [
+          {
+            ...a,
+            translations: { de: { question, ...(answer && { answer }) } },
+          } as typeof a,
+          b,
+          c,
+        ])
+      const stored = withGerman(text("Alt"), text("Ja"))
+      const typed = withGerman(text("Neu"))
+      const [item] = itemsOf(typed, "questions")
+      expect(changesIn(typed, stored)).toMatchObject([
+        { kind: "field", locale: "de", item, text: "Neu" },
+        { kind: "field", locale: "de", item, field: { name: "answer" }, text: "" },
+      ])
+      expect(
+        changesIn(withGerman(text("Alt", "Aa"), text("Ja")), stored)
+      ).toMatchObject([{ kind: "confirmed", locale: "de", item: { key: a.key } }])
+      expect(
+        changesIn(
+          withGerman({ ...text("Alt"), replaces: "X" }, text("Ja")),
+          stored
+        )
+      ).toMatchObject([{ kind: "kept", locale: "de", item: { key: a.key } }])
+    })
+
+    it("has only the texts of the items in a block that was added", () => {
+      expect(changesIn(faq)).toMatchObject([
+        { kind: "added", block: faq },
+        { kind: "field", item: a, text: "A" },
+        { kind: "field", item: b, text: "B" },
+        { kind: "field", item: c, text: "C" },
+      ])
+    })
   })
 })
 
@@ -239,6 +348,33 @@ describe("isSameDraft", () => {
 
   it("knows what the server made of a draft", () => {
     expect(isSameDraft(stored, sent)).toBe(true)
+  })
+
+  it("knows it by the items of a list too, also without their ids", () => {
+    const item = (id: string | undefined, question: string) => ({
+      ...(id !== undefined && { id }),
+      fields: { question },
+      translations: {},
+    })
+    const faq = (questions?: DraftBlock["fields"][string]): DraftContent => ({
+      ...CONTENT,
+      blocks: [hero({ heading: "", ...(questions && { questions }) }, "b1")],
+    })
+    const kept = faq([item("a", "Why?"), item("b", "How?")])
+    expect(isSameDraft(kept, faq([item("a", "Why?"), item(undefined, "How?")])))
+      .toBe(true)
+    // The server fills in a list that was missing.
+    expect(isSameDraft(faq([]), faq())).toBe(true)
+    for (const other of [
+      faq([item("a", "Why?"), item("c", "How?")]),
+      faq([item("b", "How?"), item("a", "Why?")]),
+      faq([item("a", "Why?"), item(undefined, "Who?")]),
+      faq([item("a", "Why?")]),
+      faq([]),
+      faq(),
+    ]) {
+      expect(isSameDraft(kept, other)).toBe(false)
+    }
   })
 
   it("sees every other difference", () => {

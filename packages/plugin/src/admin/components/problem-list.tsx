@@ -10,6 +10,8 @@ import {
 import { useImageNames } from "../lib/images"
 import type { Place } from "../lib/places"
 import type { Problem } from "../lib/problems"
+import { useReferenceNames } from "../lib/products"
+import { idsIn, type ReferenceKind } from "../lib/references"
 import { useContentErrorText } from "../lib/use-content-error-text"
 import { useFieldName } from "../lib/use-field-name"
 import { Notice } from "./notice"
@@ -93,6 +95,31 @@ function useProblemText(
         String(partOf(content, originalPath(place.path)) ?? "")
       : ""
   const images = useImageNames(problems.map(imageAt))
+  /** Those of the field that it is about: one of its products, or its collection. */
+  const idsOf = (kind: ReferenceKind, { place }: Problem): string[] => {
+    if (place?.field?.kind !== kind) {
+      return []
+    }
+    return place.product === undefined
+      ? idsIn(partOf(content, place.path))
+      : [place.product]
+  }
+  const products = useReferenceNames(
+    "products",
+    problems.flatMap((problem) => idsOf("products", problem))
+  )
+  const collections = useReferenceNames(
+    "collection",
+    problems.flatMap((problem) => idsOf("collection", problem))
+  )
+  /** The product or the collection that does not exist any more. */
+  const referenceAt = (problem: Problem): string | undefined => {
+    const { place } = problem
+    const [collection] = idsOf("collection", problem)
+    return place?.product !== undefined
+      ? products.textOf(place.product)
+      : collection && collections.textOf(collection)
+  }
 
   return (problem: Problem): string => {
     const { error, place, hidden } = problem
@@ -107,18 +134,24 @@ function useProblemText(
     ) {
       // The text names the field.
       return errorText(error, {
-        label: name.label,
+        label: name.toAdd,
         kind: place.field?.kind,
         block: name.block,
       })
     }
     const locale = (place ?? hidden)?.locale
-    const full = [name.full, images.nameOf(imageAt(problem))]
+    const full = [
+      name.full,
+      images.nameOf(imageAt(problem)),
+      referenceAt(problem),
+    ]
       .filter(Boolean)
       .join(", ")
     const where =
       locale === undefined ? full : `${full} (${languageName(locale)})`
-    const kind = (place ?? hidden)?.field?.kind
+    const kind =
+      // That of several is for the field, which does not say which one it is.
+      place?.product === undefined ? (place ?? hidden)?.field?.kind : undefined
     const isElsewhere =
       hidden?.locale !== undefined && error.code !== "changed_in_medusa"
     const text = isElsewhere

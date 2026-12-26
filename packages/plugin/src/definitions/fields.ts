@@ -2,16 +2,46 @@ import { parseLink } from "./links"
 import { parseRichText, type RichTextDocument } from "./rich-text"
 import { isStorableText } from "./storable-text"
 
-export type FieldKind =
+/** The kinds of a field with one value, in a column of its own. */
+export type ValueKind =
   | "text"
   | "textarea"
   | "rich_text"
   | "boolean"
   | "image"
   | "link"
+  | "select"
+  | "number"
+  | "products"
+  | "collection"
 
-/** A value as a draft and a column hold it. An empty text is `""`. */
-export type FieldValue = string | boolean
+export type FieldKind = ValueKind | "list"
+
+/** One of the values that a `select` can have, and what an editor calls it. */
+export type SelectOption = {
+  value: string
+  label: string
+  /** What it does, for a form that has room for it. */
+  description?: string
+}
+
+/** Another field beside it, and the value that this one has to have. */
+export type FieldCondition = { field: string; value: string | boolean }
+
+/** In one field. */
+export const MAX_PRODUCTS = 100
+
+/**
+ * Of a block, an item, a product and a collection. Medusa's ids are about 30 long.
+ * Each error repeats the block's id in its path, and can have another in its message.
+ */
+export const MAX_ID_LENGTH = 100
+
+/**
+ * A value as a draft and a column hold it. An empty text is `""`. Chosen products
+ * are their ids, in order.
+ */
+export type FieldValue = string | boolean | number | string[]
 
 /** An image as the Store API returns it. */
 export type StoreImage = {
@@ -26,36 +56,86 @@ export type StoreImage = {
 /** By id. Has only images that exist. */
 export type StoreImages = ReadonlyMap<string, StoreImage>
 
-/** A value as the Store API returns it. */
-export type StoreFieldValue =
+/** A product or a collection of Medusa, which a storefront loads itself. */
+export type StoreReference = { id: string }
+
+/** The value of a field that is not a list, as the Store API returns it. */
+export type StoreValue =
   | string
   | boolean
+  | number
   | RichTextDocument
   | { url: string }
   | StoreImage
+  | StoreReference
+  | StoreReference[]
   | null
 
+/** An item of a list as the Store API returns it. */
+export type StoreItem = { id: string; fields: Record<string, StoreValue> }
+
+/** A value as the Store API returns it. */
+export type StoreFieldValue = StoreValue | StoreItem[]
+
 export type FieldProblem = {
-  code: "invalid_type" | "invalid_text" | "invalid_link" | "invalid_rich_text"
+  code:
+    | "invalid_type"
+    | "invalid_text"
+    | "invalid_link"
+    | "invalid_rich_text"
+    | "invalid_option"
+    | "invalid_number"
+    | "invalid_id"
+    | "duplicate_id"
+    | "too_many_items"
   message: string
 }
 
+/** A field with one value. */
 export type FieldDefinition = {
-  kind: FieldKind
+  kind: ValueKind
   label?: string
+  /** Only of a `number`: what it is for, below it in a form. */
+  description?: string
   /** Must have a value to publish. A draft may leave it empty. */
   required: boolean
+  /** The value of a field that nobody has filled in, also in a new block. */
   empty: FieldValue
+  /** Only of a `select`. */
+  options?: readonly SelectOption[]
+  /** Only of a `number`: the smallest and the largest that it can be. */
+  range?: { min: number; max: number }
+  /** Without its condition, a field is not required, checked in Medusa or returned. */
+  onlyWhen?: FieldCondition
   /** Checks a value that is not `null` and returns it as it is stored. */
   parse(value: unknown): { value: FieldValue } | { problem: FieldProblem }
   /** `undefined` for an image that is not one of `images`. */
-  toStore(value: FieldValue, images: StoreImages): StoreFieldValue | undefined
+  toStore(value: FieldValue, images: StoreImages): StoreValue | undefined
+}
+
+/**
+ * A field of a block with several items. Each is a small block: it has an id,
+ * fields and translations of its own, and a row in the table of the list.
+ */
+export type ListDefinition = {
+  kind: "list"
+  label?: string
+  /** What to call one of its items, such as "Question". */
+  itemLabel: string
+  /** Must have an item to publish. */
+  required: boolean
+  /** The name of the model with a column for each field of an item. */
+  model: string
+  /** Of an item, which cannot have a list itself. */
+  fields: Record<string, FieldDefinition>
 }
 
 type TextOptions = { label?: string; required?: boolean }
 
+type ReferenceOptions = TextOptions & Pick<FieldDefinition, "onlyWhen">
+
 function textField(
-  kind: FieldKind,
+  kind: ValueKind,
   { label, required = false }: TextOptions,
   parseText: (text: string) => ReturnType<FieldDefinition["parse"]>,
   toStore: FieldDefinition["toStore"]
@@ -87,13 +167,57 @@ export function plainText(
       }
 }
 
+const ID_TOO_LONG: { problem: FieldProblem } = {
+  problem: {
+    code: "invalid_id",
+    message: `An id can have at most ${MAX_ID_LENGTH} characters.`,
+  },
+}
+
+function parseProducts(value: unknown): ReturnType<FieldDefinition["parse"]> {
+  if (
+    !Array.isArray(value) ||
+    !value.every(
+      (id): id is string =>
+        typeof id === "string" && id.trim() !== "" && isStorableText(id)
+    )
+  ) {
+    return {
+      problem: {
+        code: "invalid_type",
+        message: "This must be a list of product ids.",
+      },
+    }
+  }
+  if (value.length > MAX_PRODUCTS) {
+    return {
+      problem: {
+        code: "too_many_items",
+        message: `There can be at most ${MAX_PRODUCTS} products here.`,
+      },
+    }
+  }
+  if (value.some((id) => id.length > MAX_ID_LENGTH)) {
+    return ID_TOO_LONG
+  }
+  const twice = value.find((id, index) => value.indexOf(id) !== index)
+  return twice === undefined
+    ? { value: [...value] }
+    : {
+        problem: {
+          code: "duplicate_id",
+          message: `The product "${twice}" is there twice.`,
+        },
+      }
+}
+
 /** The helpers that describe a field in a definition. */
 export const field = {
   text: (options: TextOptions = {}) =>
-    textField("text", options, plainText, (value) => value),
+    textField("text", options, plainText, String),
 
   textarea: (options: TextOptions = {}) =>
-    textField("textarea", options, plainText, (value) => value),
+    textField("textarea", options, plainText, String),
 
   richText: (options: TextOptions = {}) =>
     textField(
@@ -148,11 +272,118 @@ export const field = {
               message: "This must be true or false.",
             },
           },
-    toStore: (value) => value,
+    toStore: (value) => value === true,
+  }),
+
+  /** One of its options, and the first of them until another one is chosen. */
+  select: ({
+    label,
+    options,
+  }: {
+    label?: string
+    options: readonly [SelectOption, ...SelectOption[]]
+  }): FieldDefinition => ({
+    kind: "select",
+    label,
+    required: true,
+    empty: options[0].value,
+    options,
+    parse: (value) =>
+      typeof value === "string" &&
+      options.some((option) => option.value === value)
+        ? { value }
+        : {
+            problem: {
+              code: "invalid_option",
+              message: `This must be one of: ${options
+                .map((option) => option.value)
+                .join(", ")}.`,
+            },
+          },
+    toStore: String,
+  }),
+
+  /** A whole number, and `default` until another one is chosen. */
+  number: ({
+    label,
+    description,
+    min,
+    max,
+    default: empty,
+  }: {
+    label?: string
+    description?: string
+    min: number
+    max: number
+    default: number
+  }): FieldDefinition => ({
+    kind: "number",
+    label,
+    description,
+    required: true,
+    empty,
+    range: { min, max },
+    parse: (value) =>
+      typeof value === "number" &&
+      Number.isInteger(value) &&
+      value >= min &&
+      value <= max
+        ? { value }
+        : {
+            problem: {
+              code: "invalid_number",
+              message: `This must be a whole number from ${min} to ${max}.`,
+            },
+          },
+    toStore: Number,
+  }),
+
+  /** Products of Medusa in an order, by their ids. */
+  products: ({
+    label,
+    required = false,
+    onlyWhen,
+  }: ReferenceOptions = {}): FieldDefinition => ({
+    kind: "products",
+    label,
+    required,
+    empty: [],
+    onlyWhen,
+    parse: parseProducts,
+    toStore: (ids) => (ids as string[]).map((id) => ({ id })),
+  }),
+
+  /** The id of a collection of Medusa. */
+  collection: ({ onlyWhen, ...options }: ReferenceOptions = {}) => ({
+    ...textField(
+      "collection",
+      options,
+      (id) => (id.length > MAX_ID_LENGTH ? ID_TOO_LONG : plainText(id)),
+      (value) => (value === "" ? null : { id: String(value) })
+    ),
+    onlyWhen,
+  }),
+
+  /** Only for a block, and with a model that no other list or block has. */
+  list: ({
+    label,
+    itemLabel,
+    required = false,
+    model,
+    fields,
+  }: TextOptions &
+    Pick<ListDefinition, "itemLabel" | "model" | "fields">): ListDefinition => ({
+    kind: "list",
+    label,
+    itemLabel,
+    required,
+    model,
+    fields,
   }),
 }
 
-const HELPERS: Record<FieldKind, () => FieldDefinition> = {
+/** Without those that only their definition describes, such as a `select`. */
+const HELPERS: Partial<Record<FieldKind, () => FieldDefinition>> = {
   text: field.text,
   textarea: field.textarea,
   rich_text: field.richText,
@@ -166,6 +397,6 @@ const HELPERS: Record<FieldKind, () => FieldDefinition> = {
  * `undefined` when it does not pass the field's check.
  */
 export function storedText(kind: FieldKind, text: string): string | undefined {
-  const parsed = HELPERS[kind]().parse(text)
-  return "value" in parsed ? String(parsed.value) : undefined
+  const parsed = HELPERS[kind]?.().parse(text)
+  return parsed && "value" in parsed ? String(parsed.value) : undefined
 }

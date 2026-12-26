@@ -1,6 +1,14 @@
 import type { DefinitionDescription, FieldDescription } from "../../definitions"
-import type { EditedBlock } from "./blocks"
+import { listsIn } from "../../definitions/items"
 import {
+  itemsOf,
+  type EditedBlock,
+  type EditedItem,
+  type EditedValues,
+} from "./blocks"
+import { emptyValue, itemDefinition } from "./definitions"
+import {
+  isSame,
   originalPath,
   partOf,
   translationOf,
@@ -9,6 +17,7 @@ import {
 import type { DraftState } from "./draft-store"
 import { placesOf, translatedPlaces } from "./places"
 import { plainTextOf } from "./plain-rich-text"
+import { idsIn, isReference } from "./references"
 
 /** What differs between the screen and what the changes are based on. */
 export type Change =
@@ -25,9 +34,13 @@ export type Change =
       field: FieldDescription
       /** Missing for a field of the entry itself. */
       block?: EditedBlock
+      /** The item of a list that it is in. The definition is then that of the item. */
+      item?: EditedItem
       locale?: string
-      /** Of an image its id, which is no text to show. */
+      /** Of an image its id, and of a choice its value: neither is one to show. */
       text: string
+      /** Only of products and of a collection, which are shown by their names. */
+      ids?: string[]
     }
   /**
    * A translation that is the same, but was marked as still correct, or was kept
@@ -39,6 +52,7 @@ export type Change =
       definition?: DefinitionDescription
       field?: FieldDescription
       block?: EditedBlock
+      item?: EditedItem
       locale: string
     }
   | {
@@ -46,11 +60,26 @@ export type Change =
       definition: DefinitionDescription
       field: FieldDescription
       block?: EditedBlock
+      item?: EditedItem
       isOn: boolean
     }
   /** Whether the page is on in a language. */
   | { kind: "language"; locale: string; isOn: boolean }
   | { kind: "added" | "removed"; block: EditedBlock }
+  /** An item of a list, with the definition of the item. */
+  | {
+      kind: "added" | "removed"
+      definition: DefinitionDescription
+      block: EditedBlock
+      item: EditedItem
+    }
+  /** The order of a list. */
+  | {
+      kind: "itemOrder"
+      definition: DefinitionDescription
+      field: FieldDescription
+      block: EditedBlock
+    }
   | { kind: "channels" | "order" }
 
 /**
@@ -75,7 +104,6 @@ export function changesOf(
   changes.push(...fieldChanges(definition, content.fields, stored.fields))
 
   const before = new Map(stored.blocks.map((block) => [block.key, block]))
-  const now = new Set(content.blocks.map(({ key }) => key))
   for (const block of content.blocks) {
     const known = before.get(block.key)
     if (!known) {
@@ -84,22 +112,67 @@ export function changesOf(
     const blockType = blockTypes.find(({ type }) => type === block.type)
     if (blockType) {
       changes.push(
-        ...fieldChanges(blockType, block.fields, known?.fields ?? {}, block)
+        ...fieldChanges(blockType, block.fields, known?.fields ?? {}, block),
+        ...blockType.fields
+          .filter(({ kind }) => kind === "list")
+          .flatMap((field) => listChanges(blockType, field, block, known))
       )
     }
   }
-  for (const block of stored.blocks) {
-    if (!now.has(block.key)) {
-      changes.push({ kind: "removed", block })
-    }
-  }
-  const order = content.blocks.filter(({ key }) => before.has(key))
-  const oldOrder = stored.blocks.filter(({ key }) => now.has(key))
-  if (order.some(({ key }, index) => key !== oldOrder[index].key)) {
-    changes.push({ kind: "order" })
-  }
+  const { gone, isMoved } = compareOrder(content.blocks, stored.blocks)
+  changes.push(
+    ...gone.map((block): Change => ({ kind: "removed", block })),
+    ...(isMoved ? [{ kind: "order" } as const] : [])
+  )
   changes.push(...translationChanges({ content, stored }, definition, blockTypes))
   return changes
+}
+
+/** Whether those that are in both have another order, and which are gone. */
+function compareOrder<Thing extends { key: string }>(
+  things: Thing[],
+  stored: Thing[]
+): { gone: Thing[]; isMoved: boolean } {
+  const now = new Set(things.map(({ key }) => key))
+  const before = new Set(stored.map(({ key }) => key))
+  const order = things.filter(({ key }) => before.has(key))
+  const oldOrder = stored.filter(({ key }) => now.has(key))
+  return {
+    gone: stored.filter(({ key }) => !now.has(key)),
+    isMoved: order.some(({ key }, index) => key !== oldOrder[index].key),
+  }
+}
+
+/** Of the items of a list, in the same order as those of the blocks. */
+function listChanges(
+  blockType: DefinitionDescription,
+  field: FieldDescription,
+  block: EditedBlock,
+  /** Missing for a new block, which says already that all of it is added. */
+  known: EditedBlock | undefined
+): Change[] {
+  const definition = itemDefinition(blockType, field)
+  const items = itemsOf(block, field.name)
+  const stored = itemsOf(known, field.name)
+  const before = new Map(stored.map((item) => [item.key, item]))
+  const { gone, isMoved } = compareOrder(items, stored)
+  return [
+    ...items.flatMap((item): Change[] => {
+      const own = before.get(item.key)
+      return [
+        ...(known && !own
+          ? [{ kind: "added" as const, definition, block, item }]
+          : []),
+        ...fieldChanges(definition, item.fields, own?.fields ?? {}, block, item),
+      ]
+    }),
+    ...gone.map(
+      (item): Change => ({ kind: "removed", definition, block, item })
+    ),
+    ...(isMoved
+      ? [{ kind: "itemOrder" as const, definition: blockType, field, block }]
+      : []),
+  ]
 }
 
 /** Also in a language that the store does not have any more. */
@@ -109,17 +182,20 @@ function translationChanges(
   blockTypes: DefinitionDescription[]
 ): Change[] {
   const locales = new Set(
-    [content, stored].flatMap(({ translations, blocks }) =>
-      [translations, ...blocks.map((block) => block.translations)].flatMap(
-        Object.keys
-      )
-    )
+    [content, stored].flatMap(({ translations, blocks }) => [
+      ...Object.keys(translations),
+      ...blocks.flatMap((block) =>
+        [block, ...listsIn(block).flatMap(([, items]) => items)].flatMap(
+          (owner) => Object.keys(owner.translations)
+        )
+      ),
+    ])
   )
   const places = placesOf(content, definition, blockTypes)
   return [...locales].sort().flatMap((locale) => [
     ...switchChanges({ content, stored }, locale),
     ...translatedPlaces(places, locale).flatMap(
-      ({ path, definition, field, block }): Change[] => {
+      ({ path, definition, field, block, item }): Change[] => {
         if (originalPath(path) === "slug") {
           const text = String(partOf(content, path))
           return text === partOf(stored, path)
@@ -131,10 +207,10 @@ function translationChanges(
         const text = now?.value ?? ""
         if (text === (before?.value ?? "")) {
           if (now?.replaces !== undefined && now.replaces !== before?.replaces) {
-            return [{ kind: "kept", definition, field, block, locale }]
+            return [{ kind: "kept", definition, field, block, item, locale }]
           }
           return now && now.original !== before?.original
-            ? [{ kind: "confirmed", definition, field, block, locale }]
+            ? [{ kind: "confirmed", definition, field, block, item, locale }]
             : []
         }
         return [
@@ -144,6 +220,7 @@ function translationChanges(
                 definition,
                 field,
                 block,
+                item,
                 locale,
                 text: field.kind === "rich_text" ? plainTextOf(text) : text,
               }
@@ -165,32 +242,39 @@ function switchChanges(
     : [{ kind: "language", locale, isOn }]
 }
 
-/** A missing value is an empty one. */
+/** A missing value is an empty one. A list has changes of its own. */
 function fieldChanges(
   definition: DefinitionDescription,
-  values: EditedBlock["fields"],
-  before: EditedBlock["fields"],
-  block?: EditedBlock
+  values: EditedValues,
+  before: EditedValues,
+  block?: EditedBlock,
+  item?: EditedItem
 ): Change[] {
   return definition.fields.flatMap((field): Change[] => {
     const { name, kind } = field
+    if (kind === "list") {
+      return []
+    }
     if (kind === "boolean") {
       const isOn = values[name] === true
       return isOn === (before[name] === true)
         ? []
-        : [{ kind: "switch", definition, field, block, isOn }]
+        : [{ kind: "switch", definition, field, block, item, isOn }]
     }
-    const text = String(values[name] ?? "")
-    if (text === String(before[name] ?? "")) {
+    const value = values[name] ?? emptyValue(field)
+    if (isSame(value, before[name] ?? emptyValue(field))) {
       return []
     }
+    const text = String(value)
     return [
       {
         kind: "field",
         definition,
         field,
         block,
+        item,
         text: kind === "rich_text" ? plainTextOf(text) : text,
+        ...(isReference(kind) && { ids: idsIn(value) }),
       },
     ]
   })

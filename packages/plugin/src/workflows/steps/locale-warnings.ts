@@ -1,6 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { Modules, normalizeLocale } from "@medusajs/framework/utils"
 import {
+  itemsIn,
   ORIGINAL,
   type ContentError,
   type DraftContent,
@@ -32,6 +33,9 @@ export async function localeWarnings(
   blocks.forEach((block, index) => {
     const path = `blocks.${block.id ?? index}`
     addTranslated(`${path}.translations`, block.translations)
+    for (const { item, path: itemPath } of itemsIn(block, path)) {
+      addTranslated(`${itemPath}.translations`, item.translations)
+    }
     for (const locale of block.locales ?? []) {
       if (locale !== ORIGINAL) {
         limited.push([locale, `${path}.locales`])

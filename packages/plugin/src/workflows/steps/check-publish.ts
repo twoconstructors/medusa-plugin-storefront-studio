@@ -17,6 +17,7 @@ import { contentTypeOf } from "./content-type-of"
 import { findUnsettledEdits } from "./medusa-texts"
 import { unknownChannels } from "./unknown-channels"
 import { unknownImagesToPublish } from "./unknown-images"
+import { unknownProducts } from "./unknown-products"
 
 /**
  * Checks everything a live entry needs and reports all problems at once. The
@@ -24,7 +25,8 @@ import { unknownImagesToPublish } from "./unknown-images"
  * would not help. The publish itself checks it, the addresses and the placements
  * again, under locks, and the step that writes the translations looks again for
  * edits made in Medusa. The images are not checked again: nobody can delete one
- * while the draft names it.
+ * while the draft names it. Neither are products and collections: they can be
+ * deleted at any time after the publish too.
  */
 export const checkPublishStep = createStep(
   "check-publish",
@@ -52,6 +54,7 @@ export const checkPublishStep = createStep(
         .checkAddresses({ id, type, slug, sales_channel_ids, translations })),
       ...(await unknownChannels(container, sales_channel_ids)),
       ...(await unknownImagesToPublish(container, type, draft)),
+      ...(await unknownProducts(container, type, draft)),
       ...checkPlacements(entry.placements, sales_channel_ids),
       ...(await findUnsettledEdits(container, entry)),
     ]

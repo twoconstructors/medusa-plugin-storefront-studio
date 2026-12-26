@@ -296,10 +296,10 @@ disabledBlocks: ["call_to_action"],
 
 - **Field types:** text, textarea, rich text, number, boolean, select, image, link, one product or an ordered list of them, collection, and a repeatable list, which needs a table of its own.
 - **Images** come from the media library. A block stores the image’s id, and the Store API returns its address, alt text and size.
-- **Products and collections** are stored as ids. The storefront loads them through Medusa’s normal product API, so prices and regions stay correct.
+- **Products and collections** are stored as ids. The storefront loads them through Medusa’s normal product API, so prices and regions stay correct. The editor chooses up to 100 products in a drawer with search, filters and sorting, in the order in which they are ticked. Drafts can be chosen, and are marked. One that is deleted in Medusa later stays in the draft, says so, and must be taken out before the next publish.
 - **Rich text** is stored as structured JSON in a text column, not as HTML, which avoids injecting raw markup into the storefront.
 - **Changed or removed blocks:** existing data is kept, and the editor flags blocks that no longer match their definition. Required fields are checked on publish, not on each draft save.
-- **In the editor**, a closed block shows its first text field as a summary, or, when it is empty or a publish was refused for it, the required field that is missing. A custom block can set a description for the “Add block” drawer and its own field labels.
+- **In the editor**, a closed block shows its first text field as a summary, or, when it is empty or a publish was refused for it, the required field that is missing. The number of chosen products follows it. A custom block can set a description for the “Add block” drawer and its own field labels.
 
 ## Media library
 

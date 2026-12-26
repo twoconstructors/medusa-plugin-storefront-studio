@@ -365,6 +365,7 @@
         "removed": "Removed",
         "order": "Order of the blocks",
         "changed": "Changed",
+        "reordered": "Order changed",
         "emptied": "Emptied",
         "confirmed": "Marked as still correct",
         "kept": "Kept over the text in Medusa",
@@ -412,6 +413,49 @@
         "missing": "Missing image",
         "failed": "The image could not be loaded"
       },
+      "products": {
+        "choose": "Choose products",
+        "edit": "Edit",
+        "editLabel": "Edit: {{label}}",
+        "count_one": "{{count}} product",
+        "count_other": "{{count}} products",
+        "none": "No products",
+        "chosen": "{{count}} chosen",
+        "save": "Save",
+        "list": "Products",
+        "loading": "Loading products",
+        "failed": "The products could not be loaded",
+        "noneInStore": "There are no products in Medusa yet.",
+        "hidden": "Draft products, and products not sold in a storefront’s channel, stay hidden there until they are available.",
+        "gone": "Deleted product",
+        "goneNamed": "{{name}} (deleted)",
+        "unnamed": "Unknown product",
+        "namesFailed": "The names of the products could not be loaded.",
+        "title": "Title",
+        "created": "Created",
+        "status": "Status",
+        "channel": "Sales channel",
+        "statuses": {
+          "published": "Published",
+          "draft": "Draft",
+          "proposed": "Proposed",
+          "rejected": "Rejected"
+        }
+      },
+      "collection": {
+        "choose": "Choose a collection",
+        "search": "Search collections",
+        "loading": "Loading collections…",
+        "failed": "The collections could not be loaded.",
+        "more_one": "{{count}} more. Search for its name.",
+        "more_other": "{{count}} more. Search for a name.",
+        "noResults": "No collection matches your search.",
+        "noneInStore": "There are no collections in Medusa yet.",
+        "gone": "Deleted collection",
+        "goneNamed": "{{name}} (deleted)",
+        "unnamed": "Unknown collection",
+        "namesFailed": "The name of the collection could not be loaded."
+      },
       "blocks": {
         "title": "Blocks",
         "add": "Add block",
@@ -430,6 +474,8 @@
           "isFirst": "This is the first block.",
           "moveDown": "Move down",
           "moveDownKeys": "{{altKey}} ↓",
+          "moveEarlier": "Move earlier",
+          "moveLater": "Move later",
           "isLast": "This is the last block.",
           "remove": "Remove"
         },
@@ -442,6 +488,18 @@
           "search": "Search blocks",
           "noResults": "No block matches your search.",
           "own": "Your blocks"
+        }
+      },
+      "items": {
+        "add": "Add {{item}}",
+        "full": "There can be at most {{count}} here.",
+        "removeLabel": "Remove {{name}}",
+        "moved": "{{name}} is now {{position}} of {{count}}.",
+        "isFirst": "This is the first one.",
+        "isLast": "This is the last one.",
+        "remove": {
+          "title": "Remove this {{item}}?",
+          "text": "{{name}} is removed, with its translations. It can’t be undone."
         }
       },
       "address": {
@@ -485,8 +543,8 @@
         "nothing": "No texts to translate yet",
         "next": "Next missing",
         "noneMissing": "No text is missing.",
-        "fallback": "Missing texts show in {{language}}. Blocks are the same in every language, so add or move them in the original.",
-        "fallback_unnamed": "Missing texts show in the original language. Blocks are the same in every language, so add or move them in the original.",
+        "fallback": "Missing texts show in {{language}}. Blocks are the same in every language, so add, move or set them up in the original.",
+        "fallback_unnamed": "Missing texts show in the original language. Blocks are the same in every language, so add, move or set them up in the original.",
         "isOff": "This page is off in {{language}}, so visitors don’t see it there.",
         "isOff_homepage": "This page is off in {{language}}, so visitors see it there only as the homepage, in the original.",
         "text": "{{language}}: {{text}}",
@@ -589,14 +647,26 @@
         "entry_in_use": "This page is a homepage. Set another homepage first.",
         "changed_in_medusa": "This text was changed in Medusa, under Settings → Translations. Choose which version to keep.",
         "unknown_image": "This image doesn’t exist any more. Choose another one, or remove it.",
+        "unknown_product": "This product doesn’t exist any more. Remove it.",
+        "unknown_collection": "This collection doesn’t exist any more. Choose another one.",
         "unsupported_image": "This is not a JPG, PNG, WebP, GIF or SVG, or the file is damaged.",
         "unsafe_svg": "This SVG has something that is not known to be safe, such as a script or a link. Export it in a simpler form, or as a PNG.",
         "image_too_large": "This file is too large. An image can be up to 20 MB.",
         "invalid_link": "Start the link with https://, http://, a single /, mailto: or tel:.",
+        "invalid_option": "Choose one of the options in the list.",
         "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens between them, and at most 255 characters."
       },
       "images": {
         "changed_in_medusa": "This image was changed in Medusa, under Settings → Translations. Choose which one to keep."
+      },
+      "products": {
+        "required": "Choose at least one product",
+        "required_inBlock": "{{block}}: choose at least one product",
+        "unknown_product": "A product here doesn’t exist any more. Remove it."
+      },
+      "collection": {
+        "required": "Choose a collection",
+        "required_inBlock": "{{block}}: choose a collection"
       },
       "channels": {
         "entry_in_use": "This page is a homepage where these sales channels leave it out. The default homepage needs all of them. Add the missing ones, or set another homepage first.",

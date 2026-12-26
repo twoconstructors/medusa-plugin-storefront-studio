@@ -1,13 +1,33 @@
 import { labelOf, type Definition } from "./define"
-import type { FieldKind } from "./fields"
+import type {
+  FieldCondition,
+  FieldDefinition,
+  FieldKind,
+  SelectOption,
+} from "./fields"
 import { isTranslatable } from "./translatable"
 
 export type FieldDescription = {
   name: string
   kind: FieldKind
   label: string
+  /** Only where the definition has one: what the field is for. */
+  description?: string
   required: boolean
+  /** `false` for a list: its items have translations of their own. */
   translatable: boolean
+  /** Only of a `select`. A new block has the first one. */
+  options?: readonly SelectOption[]
+  /** Only of a `number`, which is a whole one. A new block has the `default`. */
+  min?: number
+  max?: number
+  default?: number
+  /** Only of a field that counts just while another one has this value. */
+  only_when?: FieldCondition
+  /** Only of a `list`: what to call one of its items. */
+  item_label?: string
+  /** Only of a `list`: the fields of each of its items. */
+  fields?: FieldDescription[]
 }
 
 /** What a form is built from. It has no models and no functions. */
@@ -29,15 +49,36 @@ export function describeDefinition(
     type: definition.type,
     label: definition.label,
     description: definition.description ?? null,
-    fields: Object.entries(definition.fields).map(
-      ([name, { kind, required }]) => ({
-        name,
-        kind,
-        label: labelOf(definition, name),
-        required,
-        translatable: isTranslatable(definition.model, name),
-      })
-    ),
+    fields: describeFields(definition),
     together: definition.together ?? [],
   }
 }
+
+function describeFields(
+  definition: Pick<Definition, "model" | "fields">
+): FieldDescription[] {
+  return Object.entries(definition.fields).map(([name, field]) => ({
+    name,
+    kind: field.kind,
+    label: labelOf(definition, name),
+    required: field.required,
+    translatable: isTranslatable(definition.model, name),
+    ...(field.kind === "list"
+      ? { item_label: field.itemLabel, fields: describeFields(field) }
+      : describeValue(field)),
+  }))
+}
+
+/** The keys that only some kinds of a field have. */
+const describeValue = ({
+  description,
+  options,
+  range,
+  empty,
+  onlyWhen,
+}: FieldDefinition): Partial<FieldDescription> => ({
+  ...(description && { description }),
+  ...(options && { options }),
+  ...(range && { ...range, default: Number(empty) }),
+  ...(onlyWhen && { only_when: onlyWhen }),
+})

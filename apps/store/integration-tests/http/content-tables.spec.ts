@@ -5,6 +5,7 @@ import { TABLE_PREFIX } from "medusa-plugin-storefront-studio/constants"
 import {
   blockTypes,
   contentTypes,
+  listsOf,
 } from "medusa-plugin-storefront-studio/definitions/index"
 import {
   STOREFRONT_STUDIO_MODULE,
@@ -12,6 +13,8 @@ import {
 } from "medusa-plugin-storefront-studio/modules/storefront-studio"
 
 jest.setTimeout(120 * 1000)
+
+const TRANSLATABLE = ["text", "textarea", "rich_text", "image", "link"]
 
 const toTableName = (model: string) =>
   model.replace(/(?<!^)([A-Z])/g, "_$1").toLowerCase()
@@ -37,16 +40,21 @@ medusaIntegrationTestRunner({
         const tables = (await columns()).map((name) => name.split(".")[0])
 
         expect([...new Set(tables)].sort()).toEqual([
+          "storefront_studio_call_to_action",
           "storefront_studio_entry",
           "storefront_studio_entry_channel",
           "storefront_studio_entry_locale",
           "storefront_studio_entry_translation",
           "storefront_studio_entry_version",
+          "storefront_studio_faq",
+          "storefront_studio_faq_item",
           "storefront_studio_hero",
           "storefront_studio_image",
           "storefront_studio_image_usage",
+          "storefront_studio_image_with_text",
           "storefront_studio_page",
           "storefront_studio_placement",
+          "storefront_studio_product_grid",
           "storefront_studio_rich_text",
         ])
       })
@@ -230,16 +238,21 @@ medusaIntegrationTestRunner({
         )
 
         expect(own.map(({ model }) => model).sort()).toEqual([
+          "StorefrontStudioCallToAction",
           "StorefrontStudioEntry",
           "StorefrontStudioEntryChannel",
           "StorefrontStudioEntryLocale",
           "StorefrontStudioEntryTranslation",
           "StorefrontStudioEntryVersion",
+          "StorefrontStudioFaq",
+          "StorefrontStudioFaqItem",
           "StorefrontStudioHero",
           "StorefrontStudioImage",
           "StorefrontStudioImageUsage",
+          "StorefrontStudioImageWithText",
           "StorefrontStudioPage",
           "StorefrontStudioPlacement",
+          "StorefrontStudioProductGrid",
           "StorefrontStudioRichText",
         ])
         for (const { prefix, model } of own) {
@@ -249,7 +262,7 @@ medusaIntegrationTestRunner({
         }
       })
 
-      it("have a column for each field, translatable unless it is a boolean", async () => {
+      it("have a column for each field, translatable if it is a text, an image or a link", async () => {
         const names = await columns()
         const translatable = new Map(
           DmlEntity.getTranslatableEntities().map(({ entity, fields }) => [
@@ -258,19 +271,25 @@ medusaIntegrationTestRunner({
           ])
         )
 
+        const definitions = [...contentTypes.values(), ...blockTypes.values()]
         for (const definition of [
-          ...contentTypes.values(),
-          ...blockTypes.values(),
+          ...definitions,
+          ...definitions.flatMap((definition) =>
+            listsOf(definition).map(([, list]) => list)
+          ),
         ]) {
           const table = toTableName(definition.model)
-          const fields = Object.entries(definition.fields)
+          // The items of a list are in a table of their own.
+          const fields = Object.entries(definition.fields).filter(
+            ([, { kind }]) => kind !== "list"
+          )
 
           expect(names).toEqual(
             expect.arrayContaining(fields.map(([name]) => `${table}.${name}`))
           )
           expect(translatable.get(definition.model)).toEqual(
             fields
-              .filter(([, { kind }]) => kind !== "boolean")
+              .filter(([, { kind }]) => TRANSLATABLE.includes(kind))
               .map(([name]) => name)
               .sort()
           )

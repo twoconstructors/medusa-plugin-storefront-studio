@@ -3,11 +3,13 @@ import { MedusaError } from "@medusajs/framework/utils"
 import {
   blockTypes,
   contentTypes,
+  listsOf,
   ORIGINAL,
   storeImageIds,
   toStoreFields,
   toStoreText,
   type Definition,
+  type ListRows,
   type StoreFieldValue,
   type StoreImages,
 } from "../../../../definitions"
@@ -97,12 +99,18 @@ export async function withBlocks<PublishedAt>(
   const images = await imagesOf(scope, [entry], texts)
   return {
     ...toStoreEntry(entry, languages, texts, images),
-    blocks: shownBlocks(entry).map(({ definition, row }) => {
+    blocks: shownBlocks(entry).map(({ definition, row, lists }) => {
       const id = String(row.id)
       return {
         id,
         type: definition.type,
-        fields: toStoreFields(definition, row, images, texts.get(id)),
+        fields: toStoreFields(
+          definition,
+          row,
+          images,
+          texts.get(id),
+          translatedLists(lists, texts)
+        ),
       }
     }),
   }
@@ -120,8 +128,13 @@ async function imagesOf(
 ): Promise<StoreImages> {
   const ids = entries
     .flatMap((entry) => [ownFields(entry), ...shownBlocks(entry)])
-    .flatMap(({ definition, row }) =>
-      storeImageIds(definition, row, texts.get(String(row.id)))
+    .flatMap(({ definition, row, lists }) =>
+      storeImageIds(
+        definition,
+        row,
+        texts.get(String(row.id)),
+        translatedLists(lists, texts)
+      )
     )
   if (ids.length === 0) {
     return new Map()
@@ -171,7 +184,24 @@ function toStoreEntry<PublishedAt>(
 }
 
 /** A live row, with the definition that has its fields. */
-type DefinedRow = { definition: Definition; row: LiveRow }
+type DefinedRow = {
+  definition: Definition
+  row: LiveRow
+  /** The rows of a block's items in their order, by the name of the list. */
+  lists?: Record<string, LiveRow[]>
+}
+
+function translatedLists(
+  lists: DefinedRow["lists"] = {},
+  texts: LiveTexts
+): ListRows {
+  return Object.fromEntries(
+    Object.entries(lists).map(([name, rows]) => [
+      name,
+      rows.map((row) => ({ row, translations: texts.get(String(row.id)) })),
+    ])
+  )
+}
 
 /** The type's own fields of an entry. */
 function ownFields({
@@ -184,23 +214,45 @@ function ownFields({
 
 /**
  * The blocks in their order on the page, without those that are limited to other
- * languages. None for an entry of a list.
+ * languages, each with its items. None for an entry of a list.
  */
 function shownBlocks({
   locale,
   rows,
 }: Pick<LiveEntry, "locale" | "rows">): DefinedRow[] {
   return [...blockTypes.values()]
-    .flatMap((definition) =>
-      (rows[definition.model] ?? [])
+    .flatMap((definition) => {
+      const lists = listsOf(definition).map(
+        ([name, { model }]) => [name, itemsByBlock(rows[model])] as const
+      )
+      return (rows[definition.model] ?? [])
         .filter(
           ({ locales }) =>
             locales === null ||
             (Array.isArray(locales) && locales.includes(locale ?? ORIGINAL))
         )
-        .map((row) => ({ definition, row }))
-    )
-    .sort((a, b) => Number(a.row.rank) - Number(b.row.rank))
+        .map((row) => ({
+          definition,
+          row,
+          lists: Object.fromEntries(
+            lists.map(([name, items]) => [name, items.get(row.id) ?? []])
+          ),
+        }))
+    })
+    .sort((a, b) => byRank(a.row, b.row))
+}
+
+/** The items of one list in their order, by the id of the block they are in. */
+function itemsByBlock(rows: LiveRow[] = []): Map<unknown, LiveRow[]> {
+  const items = new Map<unknown, LiveRow[]>()
+  for (const row of [...rows].sort(byRank)) {
+    items.set(row.block_id, [...(items.get(row.block_id) ?? []), row])
+  }
+  return items
+}
+
+function byRank(a: LiveRow, b: LiveRow): number {
+  return Number(a.rank) - Number(b.rank)
 }
 
 export function contentTypeOf(type: string): Definition {

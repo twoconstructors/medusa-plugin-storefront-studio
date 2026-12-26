@@ -7,11 +7,9 @@ export type ContentError = {
   code:
     | FieldProblem["code"]
     | "changed_in_medusa"
-    | "duplicate_id"
     | "duplicate_locale"
     | "entry_in_use"
     | "incomplete_group"
-    | "invalid_id"
     | "invalid_locale"
     | "invalid_slug"
     | "not_translatable"
@@ -22,9 +20,11 @@ export type ContentError = {
     | "too_many_locales"
     | "unknown_block"
     | "unknown_channel"
+    | "unknown_collection"
     | "unknown_field"
     | "unknown_image"
     | "unknown_locale"
+    | "unknown_product"
   message: string
   /**
    * With `slug_in_use`: a live entry that has the address, and the sales channels

@@ -1,4 +1,6 @@
 // Without Medusa's framework, because the admin uses this too.
+import type { BlockValues } from "./content"
+import { mapItems } from "./items"
 import type {
   EntryTranslation,
   TranslatedFields,
@@ -12,7 +14,10 @@ import type {
 export function withoutReplaces<
   Content extends {
     translations?: Translations<EntryTranslation>
-    blocks: { translations?: Translations<TranslatedFields> }[]
+    blocks: {
+      fields: BlockValues
+      translations?: Translations<TranslatedFields>
+    }[]
   },
 >(content: Content): Content {
   return {
@@ -26,7 +31,10 @@ export function withoutReplaces<
       })),
     }),
     blocks: content.blocks.map((block) => ({
-      ...block,
+      ...mapItems(block, (item) => ({
+        ...item,
+        translations: mapValues(item.translations, withoutReplacesIn),
+      })),
       ...(block.translations && {
         translations: mapValues(block.translations, withoutReplacesIn),
       }),

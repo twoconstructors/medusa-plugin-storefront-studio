@@ -1,7 +1,16 @@
 /// <reference types="jest" />
 import type { ContentError, DraftContent } from "../../../definitions"
-import { moved, withKey, type EditedBlock } from "../blocks"
-import { blockFieldPath, translationPath } from "../draft-parts"
+import {
+  copyOf,
+  itemsOf,
+  moved,
+  withItems,
+  withKey,
+  withNewKey,
+  type EditedBlock,
+  type EditedItem,
+} from "../blocks"
+import { blockFieldPath, itemFieldPath, translationPath } from "../draft-parts"
 import {
   DraftStore,
   FIRST_RETRY_DELAY,
@@ -1011,6 +1020,208 @@ describe("DraftStore with blocks", () => {
 
     await pause()
     expect(requests[1].content.blocks).toEqual([hero("Typed", "new0")])
+    await accept(1)
+    expect(store.getState().progress).toBe("saved")
+    expect(requests).toHaveLength(2)
+  })
+
+  it("sends products that were all taken out while a save was on its way", async () => {
+    const grid = (heading: string, ...products: string[]) => ({
+      ...hero(heading, "g"),
+      fields: { heading, products },
+    })
+    const { store, requests, pause, accept } = open({
+      blocks: [grid("A", "prod_1", "prod_2")],
+    })
+    const path = (name: string) => blockFieldPath(shown(store)[0].key, name)
+    store.change({ [path("heading")]: "B" })
+    await pause()
+    store.change({ [path("products")]: [] })
+    await accept(0)
+    expect(store.isUnsaved()).toBe(true)
+    await pause()
+    expect(requests.map(({ content }) => content.blocks)).toEqual([
+      [grid("B", "prod_1", "prod_2")],
+      [grid("B")],
+    ])
+    await accept(1)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  const item = (question: string, id?: string, link = "") => ({
+    ...(id !== undefined && { id }),
+    fields: { question, link },
+    translations: {},
+  })
+  const faqWith = (...questions: ReturnType<typeof item>[]) => ({
+    ...hero("Help", "a"),
+    type: "faq",
+    fields: { heading: "Help", questions },
+  })
+  /** The items of the first block. */
+  const shownItems = (store: DraftStore<Entry>) =>
+    itemsOf(shown(store)[0], "questions")
+  const changeItems = (
+    store: DraftStore<Entry>,
+    change: (items: EditedItem[]) => EditedItem[]
+  ) =>
+    store.changeBlocks(([faq, ...others]) => [
+      withItems(faq, "questions", change(itemsOf(faq, "questions"))),
+      ...others,
+    ])
+  const inItem = (store: DraftStore<Entry>, { key }: EditedItem, name: string) =>
+    itemFieldPath(blockFieldPath(shown(store)[0].key, "questions"), key, name)
+
+  it("gives a new item its id, and keeps its key, its place and what is typed", async () => {
+    const { store, requests, pause, accept } = open({
+      blocks: [faqWith(item("A", "q1"), item("B", "q2"))],
+    })
+    const added = withNewKey(item(""))
+    changeItems(store, (items) => [...items, added])
+    await pause()
+    expect(requests[0].content.blocks).toEqual([
+      faqWith(item("A", "q1"), item("B", "q2"), item("")),
+    ])
+    // Typed, moved and removed while the answer is on its way.
+    store.change({ [inItem(store, added, "question")]: "C" })
+    changeItems(store, (items) => moved(items, added.key, -1))
+    changeItems(store, ([, ...items]) => items)
+    await accept(0, {
+      blocks: [faqWith(item("A", "q1"), item("B", "q2"), item("", "q3"))],
+    })
+    expect(shownItems(store)).toMatchObject([
+      { ...item("C", "q3"), key: added.key },
+      item("B", "q2"),
+    ])
+
+    await pause()
+    expect(requests[1].content.blocks).toEqual([
+      faqWith(item("C", "q3"), item("B", "q2")),
+    ])
+    await accept(1)
+    expect(store.getState().progress).toBe("saved")
+    expect(requests).toHaveLength(2)
+  })
+
+  it("does not save the move of an item that was undone", async () => {
+    const { store, requests, pause } = open({
+      blocks: [faqWith(item("A", "q1"), item("B", "q2"))],
+    })
+    const [a] = shownItems(store)
+    changeItems(store, (items) => moved(items, a.key, 1))
+    expect(store.isUnsaved()).toBe(true)
+    changeItems(store, (items) => moved(items, a.key, -1))
+    await pause()
+    expect(requests).toHaveLength(0)
+    expect(store.getState().progress).toBe("saved")
+  })
+
+  it("saves the rest without a refused value of an item, by id and by position", async () => {
+    const { store, requests, pause, accept, refuse } = open({
+      blocks: [faqWith(item("A", "q1", "/old"))],
+    })
+    const [a] = shownItems(store)
+    const added = withNewKey(item("B", undefined, "no"))
+    changeItems(store, (items) => [...items, added])
+    store.change({
+      [inItem(store, a, "question")]: "Aa",
+      [inItem(store, a, "link")]: "bad",
+    })
+    await pause()
+    await refuse(
+      0,
+      "blocks.a.fields.questions.q1.fields.link",
+      "blocks.a.fields.questions.1.fields.link"
+    )
+    const [sent] = requests[1].content.blocks
+    expect(sent.fields.questions).toEqual([
+      item("Aa", "q1", "/old"),
+      { ...item("B"), fields: { question: "B", link: null } },
+    ])
+    await accept(1, {
+      blocks: [faqWith(item("Aa", "q1", "/old"), item("B", "q2"))],
+    })
+    expect(shownItems(store)).toMatchObject([
+      item("Aa", "q1", "bad"),
+      item("B", "q2", "no"),
+    ])
+    expect(store.getState().progress).toBe("incomplete")
+    expect(Object.keys(store.getState().refused)).toEqual([
+      inItem(store, a, "link"),
+      inItem(store, added, "link"),
+    ])
+
+    changeItems(store, () => [])
+    expect(store.getState().refused).toEqual({})
+  })
+
+  it("fails when a list as a whole is refused", async () => {
+    const { store, requests, pause, refuse } = open({ blocks: [faqWith()] })
+    changeItems(store, () => [withNewKey(item("A"))])
+    await pause()
+    const path = "blocks.a.fields.questions"
+    await refuse(0, path)
+    expect(requests).toHaveLength(1)
+    expect(store.getState()).toMatchObject({
+      progress: "failed",
+      failure: { reason: "refused", error: refusedAt(path) },
+    })
+  })
+
+  it("keeps the keys of the same items in a newer draft", async () => {
+    const { store } = open({
+      blocks: [faqWith(item("A", "q1"), item("B", "q2"))],
+    })
+    const [a, b] = shownItems(store)
+    changeItems(store, (items) => [withNewKey(item("Mine")), ...items])
+    store.replace({
+      id: "e1",
+      status: "draft",
+      draft: {
+        ...EMPTY,
+        blocks: [faqWith(item("New", "q3"), item("Bb", "q2"), item("A", "q1"))],
+        revision: 5,
+        saved_by: null,
+      },
+      medusa_edits: [],
+    })
+    const [added, ...others] = shownItems(store)
+    expect(others).toEqual([
+      { ...item("Bb", "q2"), key: b.key },
+      { ...item("A", "q1"), key: a.key },
+    ])
+    expect([a.key, b.key, undefined]).not.toContain(added.key)
+    expect(store.isUnsaved()).toBe(false)
+  })
+
+  it("copies a block with its items, which get ids of their own", async () => {
+    const faq = (heading: string, ids: { id?: string; items: string[] }) => ({
+      ...hero(heading, ids.id),
+      type: "faq",
+      fields: {
+        heading,
+        questions: ids.items.map((id) => item("Why?", id || undefined)),
+      },
+    })
+    const stored = faq("Help", { id: "a", items: ["q1", "q2"] })
+    const { store, requests, pause, accept } = open({ blocks: [stored] })
+    const [block] = shown(store)
+    store.changeBlocks(() => [block, copyOf(block)])
+    store.change({ [blockFieldPath(block.key, "heading")]: "More help" })
+    await pause()
+    expect(requests[0].content.blocks).toEqual([
+      faq("More help", { id: "a", items: ["q1", "q2"] }),
+      faq("Help", { items: ["", ""] }),
+    ])
+    const [, { key }] = shown(store)
+    store.change({ [blockFieldPath(key, "heading")]: "Copy" })
+    const copy = faq("Help", { id: "b", items: ["q3", "q4"] })
+    await accept(0, { blocks: [requests[0].content.blocks[0], copy] })
+
+    await pause()
+    expect(requests[1].content.blocks[1]).toEqual(
+      faq("Copy", { id: "b", items: ["q3", "q4"] })
+    )
     await accept(1)
     expect(store.getState().progress).toBe("saved")
     expect(requests).toHaveLength(2)

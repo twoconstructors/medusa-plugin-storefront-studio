@@ -40,6 +40,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **`validateAndTransformBody`** makes an object schema strict, also a `looseObject`. Behind a `.transform()` it stays loose.
 - **Request bodies** are limited to 100 KB. A route that takes a whole draft sets `bodyParser: { sizeLimit }` in `middlewares.ts`. The body is read before the login is checked, also under `/admin`, and Medusa does not export its parser for use after it.
 - **A middleware of a plugin** runs after Medusa's own checks: the login under `/admin`, and the publishable key and `locale` under `/store`. A header that it sets, such as `Cache-Control`, is on every later error too, but not on the errors of those checks.
+- **`GET /store/products`** returns 50 products unless `limit` is sent, also when `id[]` names more, and says nothing of the rest but the `count`. Send as many as there are ids.
 - **`jwtSecret`** can be a text, a `Buffer`, a `KeyObject` or an object with a private key, so code that uses it has to take them all.
 
 ## Admin
