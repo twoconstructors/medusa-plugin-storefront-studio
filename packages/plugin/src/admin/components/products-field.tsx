@@ -185,7 +185,10 @@ const ChosenProduct = ({
             }}
             onKeyDown={(event) => {
               button.onKeyDown?.(event)
-              if (isSorting) {
+              // The key that put it down can still be held, and would open the menu.
+              const isHeld =
+                event.repeat && (event.key === " " || event.key === "Enter")
+              if (isSorting || isHeld) {
                 event.preventDefault()
               }
             }}

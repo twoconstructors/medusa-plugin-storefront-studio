@@ -362,6 +362,44 @@ test("a chosen product is dragged by itself, and still opens its menu", async ({
   expect(await stored()).toEqual([cloth, towel, apron, sheet])
 })
 
+test("a key that is held down puts a product down, and does no more", async ({
+  page,
+  post,
+  makeProducts,
+}) => {
+  const products = await makeProducts("Sheet", "Towel", "Apron")
+  const { entry } = await post(
+    ENTRIES,
+    about({ type: "product_grid", fields: { heading: "New", products } })
+  )
+  await openAdmin(page, `${PATH}/${entry.id}`)
+  await toggle(page, "Product grid: New").click()
+  await expect(chosenProducts(page)).toHaveText(["Sheet", "Towel", "Apron"])
+  const sheet = chosenProduct(page, "Sheet")
+  await sheet.focus()
+
+  for (const [key, order] of [
+    ["Space", ["Towel", "Sheet", "Apron"]],
+    ["Enter", ["Towel", "Apron", "Sheet"]],
+  ] as const) {
+    await page.keyboard.press("Space")
+    await page.keyboard.press("ArrowRight")
+    await page.keyboard.down(key)
+    await expect(chosenProducts(page)).toHaveText(order)
+    await expect(sheet).toBeFocused()
+    // Each one after the first is a repeat: the menu would open, and then be used.
+    await page.keyboard.down(key)
+    await page.waitForTimeout(300)
+    await expect(page.getByRole("menu")).toBeHidden()
+    await page.keyboard.down(key)
+    await page.keyboard.up(key)
+    await page.waitForTimeout(300)
+    await expect(page.getByRole("menu")).toBeHidden()
+    await expect(sheet).toBeFocused()
+    await expect(chosenProducts(page)).toHaveText(order)
+  }
+})
+
 test("a block goes through a long list, which scrolls with it", async ({
   page,
   post,
