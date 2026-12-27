@@ -45,7 +45,12 @@ export type Translating = {
   edits: ReadonlyMap<string, Edit>
   onSettle: SettleEdit
   /** As `DraftStore` has it. */
-  translate: (path: string, value: string, replaces?: string) => void
+  translate: (
+    path: string,
+    value: string,
+    replaces?: string,
+    isTyped?: boolean
+  ) => void
 }
 
 /** All that the check of a translated kind has to know beside the kind. */
@@ -332,14 +337,15 @@ export const TranslationField = ({
             label={label}
             rows={rows}
             value={isBroken ? undefined : translation?.value}
-            onChange={(value) => {
+            onChange={(value, isTyped) => {
               setChanging(true)
               translate(
                 path,
                 String(value),
                 edit && edit.medusa === typing?.settled
                   ? edit.medusa
-                  : undefined
+                  : undefined,
+                isTyped
               )
             }}
           />

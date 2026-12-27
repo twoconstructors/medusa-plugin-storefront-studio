@@ -1,0 +1,253 @@
+import { Button, Skeleton, StatusBadge } from "@medusajs/ui"
+import { useEffect, useRef, type ReactNode, type Ref } from "react"
+import { useTranslation } from "react-i18next"
+import { useVersions, type Entry, type VersionInList } from "../lib/entries"
+import { useUserId } from "../lib/images"
+import { useVersionDate } from "../lib/use-edited-at"
+import { useErrorText } from "../lib/use-error-text"
+import { Notice } from "./notice"
+import { StatusMark } from "./status-mark"
+
+/** A version that is chosen, and what it has to be compared with. */
+export type ChosenVersion = VersionInList & {
+  /** The revision that the newest version was made from. */
+  newestRevision: number
+}
+
+/** The draft, and below it every published version, to look at one and restore it. */
+export const History = ({
+  entry,
+  chosen,
+  onChoose,
+}: {
+  /** As it is stored. Missing for a new one, which has neither. */
+  entry: Entry | undefined
+  /** Missing while the preview shows the draft. */
+  chosen: ChosenVersion | undefined
+  onChoose: (version: ChosenVersion | undefined) => void
+}) => {
+  const { t } = useTranslation()
+  return (
+    <>
+      <p className="sfs-hint text-ui-fg-muted">
+        {t("storefrontStudio.editor.history.text")}
+      </p>
+      {entry ? (
+        <Versions entry={entry} chosen={chosen} onChoose={onChoose} />
+      ) : (
+        <NoVersions />
+      )}
+    </>
+  )
+}
+
+const NoVersions = () => {
+  const { t } = useTranslation()
+  return (
+    <p className="txt-compact-small text-ui-fg-subtle">
+      {t("storefrontStudio.editor.history.none")}
+    </p>
+  )
+}
+
+const Versions = ({
+  entry,
+  chosen,
+  onChoose,
+}: {
+  entry: Entry
+  chosen: ChosenVersion | undefined
+  onChoose: (version: ChosenVersion | undefined) => void
+}) => {
+  const { t } = useTranslation()
+  const date = useVersionDate()
+  const { data: userId, isPending: isUserUnknown } = useUserId()
+  const query = useVersions(entry.id)
+  const { data, refetch, isFetching, isFetchingNextPage } = query
+  const { versions = [], isLive = false } = data ?? {}
+
+  const known = useRef(entry)
+  useEffect(() => {
+    // It can be live since the list was loaded, with a version that is not in it.
+    if (known.current !== entry) {
+      known.current = entry
+      void refetch()
+    }
+  }, [entry])
+
+  /** How many there were when older ones were asked for. */
+  const shown = useRef<number>(undefined)
+  const firstOlder = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (shown.current !== undefined && versions.length > shown.current) {
+      // The button that was used is below them now, or gone.
+      firstOlder.current?.focus()
+      shown.current = undefined
+    }
+  }, [versions.length])
+  const loadOlder = () => {
+    shown.current = versions.length
+    void query.fetchNextPage()
+  }
+
+  const { saved_by: savedBy, saved_at } = entry.draft
+  const edited = {
+    name: savedBy?.name,
+    date: date.inLine(new Date(saved_at)),
+  }
+  const failure = query.isError && (
+    <LoadFailed
+      error={query.error}
+      isLoading={isFetching}
+      onRetry={query.isFetchNextPageError ? loadOlder : () => void refetch()}
+    />
+  )
+
+  return (
+    <>
+      {!query.isFetchNextPageError && failure}
+      <ul className="sfs-versions">
+        <li>
+          <Row
+            title={t("storefrontStudio.editor.history.draft")}
+            text={
+              // Or it would say a name first, and then "you".
+              isUserUnknown
+                ? ""
+                : t(
+                    `storefrontStudio.editor.history.${
+                      savedBy === null
+                        ? "edited"
+                        : savedBy.id === userId
+                          ? "editedByYou"
+                          : "editedBy"
+                    }`,
+                    edited
+                  )
+            }
+            // Otherwise the header or the newest version says how it is.
+            mark={entry.status === "changed" && <StatusMark status="changed" />}
+            isChosen={chosen === undefined}
+            onClick={() => onChoose(undefined)}
+          />
+        </li>
+        {versions.map((version, index) => {
+          const { number, published_at, published_by: by } = version
+          return (
+            <li key={number}>
+              <Row
+                ref={index === shown.current ? firstOlder : undefined}
+                title={date.onItsOwn(new Date(published_at))}
+                text={
+                  by && by.id === userId
+                    ? t("storefrontStudio.editor.history.you")
+                    : by?.name
+                }
+                mark={
+                  index === 0 &&
+                  isLive && (
+                    <StatusBadge className="sfs-status" color="green">
+                      {t("storefrontStudio.editor.history.live")}
+                    </StatusBadge>
+                  )
+                }
+                isChosen={number === chosen?.number}
+                onClick={() =>
+                  onChoose({ ...version, newestRevision: versions[0].revision })
+                }
+              />
+            </li>
+          )
+        })}
+      </ul>
+      {query.isPending && (
+        <div role="status" className="sfs-versions">
+          <span className="sr-only">
+            {t("storefrontStudio.editor.history.loading")}
+          </span>
+          <Skeleton className="sfs-version-skeleton" />
+          <Skeleton className="sfs-version-skeleton" />
+        </div>
+      )}
+      {data && versions.length === 0 && <NoVersions />}
+      {query.isFetchNextPageError && failure}
+      {query.hasNextPage && !query.isFetchNextPageError && (
+        <Button
+          type="button"
+          size="small"
+          variant="secondary"
+          className="sfs-older-versions"
+          isLoading={isFetchingNextPage}
+          onClick={loadOlder}
+        >
+          {t("storefrontStudio.editor.history.older")}
+        </Button>
+      )}
+    </>
+  )
+}
+
+const Row = ({
+  ref,
+  title,
+  text,
+  mark,
+  isChosen,
+  onClick,
+}: {
+  ref?: Ref<HTMLButtonElement>
+  title: string
+  /** Missing when it is not known who it was. */
+  text: string | undefined
+  mark: ReactNode
+  /** Whether the preview shows it. */
+  isChosen: boolean
+  onClick: () => void
+}) => (
+  <button
+    ref={ref}
+    type="button"
+    aria-pressed={isChosen}
+    className="sfs-version-row"
+    onClick={onClick}
+  >
+    <span className="sfs-version-name">
+      <span className="txt-compact-small-plus text-ui-fg-base">{title}</span>
+      {text !== undefined && (
+        <span className="sfs-hint text-ui-fg-muted">{text}</span>
+      )}
+    </span>
+    {mark}
+  </button>
+)
+
+const LoadFailed = ({
+  error,
+  isLoading,
+  onRetry,
+}: {
+  error: unknown
+  isLoading: boolean
+  onRetry: () => void
+}) => {
+  const { t } = useTranslation()
+  const errorText = useErrorText()
+  return (
+    <Notice role="alert" className="sfs-versions-notice">
+      <div className="flex flex-col items-start gap-y-2">
+        <p>
+          {t("storefrontStudio.editor.history.failed")} {errorText(error)}
+        </p>
+        <Button
+          type="button"
+          size="small"
+          variant="secondary"
+          isLoading={isLoading}
+          onClick={onRetry}
+        >
+          {t("storefrontStudio.list.tryAgain")}
+        </Button>
+      </div>
+    </Notice>
+  )
+}

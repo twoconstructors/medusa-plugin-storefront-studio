@@ -16,6 +16,7 @@ import {
   holdChanges,
   PATH,
   prompt,
+  publishPage,
   tapHeight,
   toggle,
 } from "./editor"
@@ -382,7 +383,7 @@ test("a refused publish leads to what each of them needs", async ({
     )
   )
   await openAdmin(page, `${PATH}/${entry.id}`)
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expect(problems(page).getByRole("listitem")).toHaveText([
     "Testimonial: add a quote",
     "Team: add a member",
@@ -403,7 +404,7 @@ test("a refused publish leads to what each of them needs", async ({
   await expect(field(page, "Name").first()).toBeFocused()
   await page.keyboard.type("Linus")
   await expect(problems(page)).toBeHidden()
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "About")
 })
 
@@ -471,7 +472,7 @@ test("a block of a kind that is gone keeps what is in it, and can be moved and r
   const changed = { ...last, fields: { ...last.fields, quote: "Changed" } }
   expect(await stored()).toEqual([gone, first, changed])
 
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expect(problems(page).getByRole("listitem")).toHaveText([
     "Pull quote: This store no longer has this kind of block. Remove it.",
   ])
@@ -485,7 +486,7 @@ test("a block of a kind that is gone keeps what is in it, and can be moved and r
   await expect(problems(page)).toBeHidden()
   await expect(progress(page)).toHaveText("Saved")
   expect(await stored()).toEqual([first, changed])
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "About")
 })
 
@@ -577,7 +578,7 @@ test("a field that is gone can be copied and taken out, also of a member", async
     expect(copy.fields.members[0].fields).toEqual(
       before[1].fields.members[0].fields
     )
-    await button(page, "Publish").click()
+    await publishPage(page)
     await expectLive(page, "About")
   } finally {
     await setLocales(get, post)
@@ -627,7 +628,7 @@ test("a value from when a field was of another kind can be replaced or taken out
   await expect(progress(page)).toHaveText("Saved")
   expect(await stored()).toEqual(kinds)
 
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expect(problems(page).getByRole("listitem")).toHaveText([
     `Testimonial, Quote: ${NO_FIT}`,
     `Testimonial, Name: ${NO_FIT}`,
@@ -758,7 +759,7 @@ test("a translation that no longer fits is where it can be settled", async ({
     await expect(kept(page)).toContainText("Since 1990")
     await toggle(page, "Rich text").click()
 
-    await button(page, "Publish").click()
+    await publishPage(page)
     await expect(problems(page).getByRole("listitem")).toContainText([
       `Rich text, Text: ${NO_FIT}`,
       /^Product grid: choose at least one product/,
@@ -874,7 +875,7 @@ test("a block that is switched off is not offered, and works where it is", async
   await toggle(page, "Testimonial: Lovely").click()
   await field(page, "Quote").fill("Lovelier")
   await expect(progress(page)).toHaveText("Saved")
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "About")
 
   await page.reload()

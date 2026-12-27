@@ -8,6 +8,7 @@ import {
 } from "./blocks"
 import { emptyValue, itemDefinition } from "./definitions"
 import {
+  hasSameChannels,
   originalPath,
   partOf,
   translationOf,
@@ -46,10 +47,10 @@ export type Change =
     }
   /**
    * A translation that is the same, but was marked as still correct, or was kept
-   * over a text that was edited in Medusa.
+   * over a text that was edited in Medusa. Or neither any more, after an undo.
    */
   | {
-      kind: "confirmed" | "kept"
+      kind: "confirmed" | "unconfirmed" | "kept" | "unkept"
       /** Missing for the title. */
       definition?: DefinitionDescription
       field?: FieldDescription
@@ -85,6 +86,8 @@ export type Change =
     }
   /** Whether the page is on in a language. */
   | { kind: "language"; locale: string; isOn: boolean }
+  /** The languages that a block is shown in. */
+  | { kind: "blockLanguages"; block: EditedBlock }
   | { kind: "added" | "removed"; block: EditedBlock }
   /** An item of a list, with the definition of the item. */
   | {
@@ -117,8 +120,7 @@ export function changesOf(
       changes.push({ kind, text: content[kind] })
     }
   }
-  const { sales_channel_ids: ids } = content
-  if (JSON.stringify(ids) !== JSON.stringify(stored.sales_channel_ids)) {
+  if (!hasSameChannels(content, stored)) {
     changes.push({ kind: "channels" })
   }
   changes.push(...fieldChanges(definition, content.fields, stored.fields))
@@ -128,6 +130,9 @@ export function changesOf(
     const known = before.get(block.key)
     if (!known) {
       changes.push({ kind: "added", block })
+    }
+    if (!isSame(block.locales, known?.locales ?? null)) {
+      changes.push({ kind: "blockLanguages", block })
     }
     const blockType = blockTypes.find(({ type }) => type === block.type)
     if (blockType) {
@@ -147,6 +152,40 @@ export function changesOf(
   )
   changes.push(...translationChanges({ content, stored }, definition, blockTypes))
   return changes
+}
+
+/** Without what is in a block or an item that is added, which says all of it. */
+export function withoutAddedParts(changes: Change[]): Change[] {
+  const added = new Set(
+    changes.flatMap((change) =>
+      change.kind === "added"
+        ? ["item" in change ? change.item.key : change.block.key]
+        : []
+    )
+  )
+  return changes.filter(
+    (change) =>
+      change.kind === "added" ||
+      !(
+        ("block" in change && change.block && added.has(change.block.key)) ||
+        ("item" in change && change.item && added.has(change.item.key))
+      )
+  )
+}
+
+/**
+ * The changes in groups, for one line each: all that is different in one block, in
+ * the original or in one language. What is in no block is a group of its own.
+ */
+export function groupChanges(changes: Change[]): Change[][] {
+  const groups = new Map<string, Change[]>()
+  changes.forEach((change, index) => {
+    const block = "block" in change ? change.block : undefined
+    const locale = "locale" in change ? change.locale : undefined
+    const name = block ? `${block.key} ${locale ?? ""}` : String(index)
+    groups.set(name, [...(groups.get(name) ?? []), change])
+  })
+  return [...groups.values()]
 }
 
 /** Whether those that are in both have another order, and which are gone. */
@@ -301,12 +340,21 @@ function translationChanges(
         const before = translationOf(stored, path)
         const text = now?.value ?? ""
         if (text === (before?.value ?? "")) {
-          if (now?.replaces !== undefined && now.replaces !== before?.replaces) {
-            return [{ kind: "kept", definition, field, block, item, locale }]
+          const place = { definition, field, block, item, locale }
+          if (now?.replaces !== before?.replaces) {
+            const isKept = now?.replaces !== undefined
+            return [{ kind: isKept ? "kept" : "unkept", ...place }]
           }
-          return now && now.original !== before?.original
-            ? [{ kind: "confirmed", definition, field, block, item, locale }]
-            : []
+          if (!now || now.original === before?.original) {
+            return []
+          }
+          // The stored original counts too: while the server refuses the one on
+          // the screen, a translation is confirmed beside that.
+          const original = originalPath(path)
+          const isCurrent = [content, stored].some(
+            (one) => partOf(one, original) === now.original
+          )
+          return [{ kind: isCurrent ? "confirmed" : "unconfirmed", ...place }]
         }
         return [
           definition && field

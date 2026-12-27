@@ -277,7 +277,14 @@ describe("moving", () => {
     expect(moved(blocks, b.key, 1)).toEqual([a, c, b])
   })
 
-  it("changes nothing at an end", () => {
+  it("goes past several, which keep their order", () => {
+    expect(moved(blocks, a.key, 2)).toEqual([b, c, a])
+    expect(moved(blocks, c.key, -2)).toEqual([c, a, b])
+  })
+
+  it("changes nothing at an end, or when it stays", () => {
+    expect(moved(blocks, a.key, 3)).toBe(blocks)
+    expect(moved(blocks, b.key, 0)).toBe(blocks)
     expect(moved(blocks, a.key, -1)).toBe(blocks)
     expect(moved(blocks, c.key, 1)).toBe(blocks)
     expect(moved(blocks, "gone", 1)).toBe(blocks)

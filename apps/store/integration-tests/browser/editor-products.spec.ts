@@ -13,6 +13,7 @@ import {
   holdChanges,
   PATH,
   progress,
+  publishPage,
   tapHeight,
   toggle,
   watchChanges,
@@ -386,7 +387,7 @@ test("a refused publish leads to what is missing, and to each product that is go
   await remove(`/admin/products/${ids[0]}`)
   await remove(`/admin/products/${ids[2]}`)
   await remove(`/admin/collections/${winter}`)
-  await button(page, "Publish").click()
+  await publishPage(page)
 
   await expect(problems(page).getByRole("listitem")).toHaveText([
     "Product grid (Empty): choose at least one product",
@@ -447,7 +448,7 @@ test("a refused publish leads to what is missing, and to each product that is go
   await pickerAction(page, "Save").click()
   await expect(problems(page)).toBeHidden()
 
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "Shop")
 
   // Opened again, nobody knows what a deleted one was called.
@@ -478,7 +479,7 @@ test("each refused publish finds out again which products are gone", async ({
   await expect(chosenProducts(page)).toHaveText(["Sheet", "Towel", "Apron"])
 
   await remove(`/admin/products/${ids[0]}`)
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expect(problems(page).getByRole("listitem")).toHaveCount(1)
   await expect(chosenProducts(page)).toHaveText([
     "Sheet (deleted)",
@@ -488,7 +489,7 @@ test("each refused publish finds out again which products are gone", async ({
 
   // The first one is still there, so the field was refused all the time.
   await remove(`/admin/products/${ids[2]}`)
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expect(problems(page).getByRole("listitem")).toHaveCount(2)
   await expect(chosenProducts(page)).toHaveText([
     "Sheet (deleted)",
@@ -516,7 +517,7 @@ test("a draft product can be chosen and published", async ({
   await productTick(page, "Secret towel").click()
   await pickerAction(page, "Save").click()
   await expect(chosenProducts(page)).toHaveText(["Secret towel"])
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "Shop")
 })
 

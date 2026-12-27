@@ -1,0 +1,502 @@
+import { MagnifyingGlass, PencilSquare, Plus, Trash } from "@medusajs/icons"
+import {
+  Badge,
+  Button,
+  Drawer,
+  Heading,
+  Skeleton,
+  Switch,
+  Text,
+} from "@medusajs/ui"
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react"
+import { useTranslation } from "react-i18next"
+import type { DefinitionDescription } from "../../definitions"
+import { withoutReplaces } from "../../definitions/replaces"
+import { changesOf, withoutAddedParts, type Change } from "../lib/changes"
+import {
+  partsOf,
+  translationPath,
+  withParts,
+  type DraftParts,
+  type EditedContent,
+} from "../lib/draft-parts"
+import { contentBeside } from "../lib/draft-store"
+import {
+  useLiveVersion,
+  type Entry,
+  type PublishedVersion,
+} from "../lib/entries"
+import { isSame } from "../lib/is-same"
+import type { Languages } from "../lib/languages"
+import { useSalesChannels } from "../lib/sales-channels"
+import type { LanguageStatus } from "../lib/translation-status"
+import { useSince, useWordList } from "../lib/use-edited-at"
+import { useErrorText } from "../lib/use-error-text"
+import { useSummaryLines, type SummaryLine } from "../lib/use-summary-lines"
+import { ActionButton } from "./action-button"
+import { PUBLISH_BUTTON_ID } from "./editor-header"
+import { hideLiveMessage } from "./live-message"
+
+/**
+ * What a publish will change, before it does. The draft is saved by then. A language
+ * that is switched here is only given to `onPublish`.
+ */
+export const PublishSummary = ({
+  title,
+  entry,
+  content,
+  definition,
+  blockTypes,
+  languages,
+  status,
+  languageName,
+  isHomepage,
+  onPublish,
+  onClose,
+}: {
+  title: string
+  entry: Entry
+  content: EditedContent
+  definition: DefinitionDescription
+  blockTypes: DefinitionDescription[]
+  /** Missing when it is not known which there are. */
+  languages: Languages | undefined
+  /** Of the languages in the draft. */
+  status: LanguageStatus[]
+  /** Of a language by its code, also of one that the store does not have. */
+  languageName: (code: string) => string
+  /** A homepage is there in every language, if need be in the original. */
+  isHomepage: boolean
+  /** With the languages that were switched, as parts of the draft. */
+  onPublish: (switched: DraftParts) => void
+  onClose: () => void
+}) => {
+  const { t } = useTranslation()
+  const isLive = entry.live !== null
+  const live = useLiveVersion(entry.id, { enabled: isLive })
+  /** By path, all that were touched, also those that are as they were again. */
+  const [touched, setTouched] = useState<DraftParts>({})
+  const published = withParts(content, touched)
+
+  // Of the publish before this one. It would lie on the buttons.
+  useEffect(hideLiveMessage, [])
+
+  // The keys of the blocks stay as they are while this is open.
+  const stored = useMemo(
+    () => live.data && contentBeside(withoutReplaces(live.data), content),
+    [live.data, content]
+  )
+  const changes = stored
+    ? withoutAddedParts(
+        changesOf({ content: published, stored }, definition, blockTypes)
+      )
+    : []
+  const codes = languages?.languages.map(({ code }) => code) ?? []
+  // Told beside its switch. In the list, it would move the switches when it is used.
+  const isBesideSwitch = (change: Change) =>
+    change.kind === "language" && codes.includes(change.locale)
+  const switched = new Set(
+    changes.flatMap((change) =>
+      change.kind === "language" && isBesideSwitch(change)
+        ? [change.locale]
+        : []
+    )
+  )
+
+  const publish = () => {
+    const before = partsOf(content, Object.keys(touched))
+    onPublish(
+      Object.fromEntries(
+        Object.entries(touched).filter(
+          ([path, isOn]) => !isSame(isOn, before[path])
+        )
+      )
+    )
+  }
+
+  return (
+    <Drawer open onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <Drawer.Content
+        className="sfs-side-drawer sfs-publish-summary"
+        aria-describedby={undefined}
+        // Not on a button: the key that opened it could go on and publish.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          if (event.currentTarget instanceof HTMLElement) {
+            event.currentTarget.focus()
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          document.getElementById(PUBLISH_BUTTON_ID)?.focus()
+        }}
+      >
+        <Drawer.Header className="sfs-summary-title">
+          <Drawer.Title asChild>
+            <Heading level="h2">
+              {t("storefrontStudio.editor.publish.summary.title", { title })}
+            </Heading>
+          </Drawer.Title>
+        </Drawer.Header>
+        <Drawer.Body className="sfs-drawer-body">
+          {isLive ? (
+            <Changes live={live}>
+              {stored && (
+                <ChangeList
+                  changes={changes.filter((change) => !isBesideSwitch(change))}
+                  contents={{ content: published, stored }}
+                  blockTypes={blockTypes}
+                  languageName={languageName}
+                  hasSwitched={switched.size > 0}
+                />
+              )}
+            </Changes>
+          ) : (
+            <GoesLive slug={content.slug} />
+          )}
+          {languages && languages.languages.length > 0 && (
+            <LanguageList
+              languages={languages}
+              status={status.map((its) => ({
+                ...its,
+                is_enabled: Boolean(
+                  touched[translationPath("is_enabled", its.locale)] ??
+                    its.is_enabled
+                ),
+              }))}
+              switched={switched}
+              isHomepage={isHomepage}
+              onSwitch={(code, isOn) =>
+                setTouched((touched) => ({
+                  ...touched,
+                  [translationPath("is_enabled", code)]: isOn,
+                }))
+              }
+            />
+          )}
+          <Channels ids={content.sales_channel_ids} isLive={isLive} />
+        </Drawer.Body>
+        <Drawer.Footer>
+          <Button
+            type="button"
+            size="small"
+            variant="secondary"
+            onClick={onClose}
+          >
+            {t("storefrontStudio.dialog.cancel")}
+          </Button>
+          <Button type="button" size="small" onClick={publish}>
+            {t("storefrontStudio.editor.publish.action")}
+          </Button>
+        </Drawer.Footer>
+      </Drawer.Content>
+    </Drawer>
+  )
+}
+
+const Section = ({
+  title,
+  children,
+}: {
+  title: string
+  children: ReactNode
+}) => {
+  const id = useId()
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-y-2">
+      <h3 id={id} className="txt-compact-small-plus">
+        {title}
+      </h3>
+      {children}
+    </section>
+  )
+}
+
+/** In place of the list for a page that nobody sees yet, or not any more. */
+const GoesLive = ({ slug }: { slug: string }) => {
+  const { t } = useTranslation()
+  const text = (key: string) =>
+    t(`storefrontStudio.editor.publish.summary.${key}`, { address: `/${slug}` })
+  return (
+    <Section title={text("changes")}>
+      <ul className="sfs-summary-list shadow-elevation-card-rest rounded-lg">
+        <Line
+          kind="added"
+          name={text("goesLive")}
+          // Without one, the publish says that it is missing.
+          text={slug === "" ? "" : text("goesLiveAt")}
+        />
+      </ul>
+    </Section>
+  )
+}
+
+/** Shows what is different from the live version, once that is there. */
+const Changes = ({
+  live: { data, error, isFetching, refetch },
+  children,
+}: {
+  live: ReturnType<typeof useLiveVersion>
+  children: ReactNode
+}) => {
+  const { t } = useTranslation()
+  const errorText = useErrorText()
+  const since = useSince()
+  const text = (key: string) =>
+    t(`storefrontStudio.editor.publish.summary.${key}`)
+
+  return (
+    <Section title={data ? since(publishedAt(data)) : text("changes")}>
+      {data ? (
+        children
+      ) : error ? (
+        <div className="flex flex-col items-start gap-y-2">
+          <Text size="small" leading="compact" role="alert">
+            {text("failed")} {errorText(error)}
+          </Text>
+          <ActionButton
+            variant="secondary"
+            reason={undefined}
+            isBusy={isFetching}
+            onClick={() => void refetch()}
+          >
+            {t("storefrontStudio.list.tryAgain")}
+          </ActionButton>
+        </div>
+      ) : (
+        <div role="status">
+          <span className="sr-only">{text("loading")}</span>
+          <Skeleton style={{ height: 59 }} />
+        </div>
+      )}
+    </Section>
+  )
+}
+
+const publishedAt = ({ published_at }: PublishedVersion) =>
+  new Date(published_at)
+
+const ChangeList = ({
+  changes,
+  contents,
+  blockTypes,
+  languageName,
+  hasSwitched,
+}: {
+  changes: Change[]
+  contents: { content: EditedContent; stored: EditedContent }
+  blockTypes: DefinitionDescription[]
+  languageName: (code: string) => string
+  /** Whether a language is on or off in place of what it is now. */
+  hasSwitched: boolean
+}) => {
+  const { t } = useTranslation()
+  const lines = useSummaryLines(changes, contents, blockTypes, languageName)
+  return lines.length > 0 ? (
+    <ul className="sfs-summary-list shadow-elevation-card-rest rounded-lg">
+      {lines.map((line, index) => (
+        <Line key={index} {...line} />
+      ))}
+    </ul>
+  ) : (
+    <Text size="small" leading="compact" className="text-ui-fg-subtle">
+      {t(
+        `storefrontStudio.editor.publish.summary.${hasSwitched ? "onlyLanguages" : "nothing"}`
+      )}
+    </Text>
+  )
+}
+
+const ICONS = {
+  changed: PencilSquare,
+  added: Plus,
+  removed: Trash,
+  search: MagnifyingGlass,
+}
+
+const Line = ({ kind, name, text }: SummaryLine) => {
+  const Icon = ICONS[kind]
+  return (
+    <li>
+      <Icon aria-hidden className="text-ui-fg-muted" />
+      <div className="sfs-change">
+        <span className="txt-compact-small-plus">{name}</span>
+        <span className="sfs-hint text-ui-fg-muted">{text}</span>
+      </div>
+    </li>
+  )
+}
+
+const LanguageList = ({
+  languages: { languages, original },
+  status,
+  switched,
+  isHomepage,
+  onSwitch,
+}: {
+  languages: Languages
+  status: LanguageStatus[]
+  /** The codes of those that are not on or off as in the live version. */
+  switched: ReadonlySet<string>
+  isHomepage: boolean
+  onSwitch: (code: string, isOn: boolean) => void
+}) => {
+  const { t } = useTranslation()
+  const id = useId()
+  const stateText = useStateText(original?.name)
+  const originalText = t("storefrontStudio.editor.translate.original", {
+    context: "unnamed",
+  })
+
+  return (
+    <Section title={t("storefrontStudio.editor.publish.summary.languages")}>
+      <ul className="sfs-summary-languages shadow-elevation-card-rest rounded-lg">
+        <li>
+          <div className="sfs-summary-language">
+            <div className="sfs-change">
+              <span className="txt-compact-small-plus">
+                {original?.name ?? originalText}
+              </span>
+              {original && (
+                <span className="sfs-hint text-ui-fg-muted">
+                  {originalText}
+                </span>
+              )}
+            </div>
+            <Badge size="2xsmall" className="sfs-translations-badge shrink-0">
+              {t("storefrontStudio.editor.publish.summary.alwaysLive")}
+            </Badge>
+          </div>
+        </li>
+        {languages.map(({ code, name }) => {
+          const its = status.find(({ locale }) => locale === code)
+          return (
+            <li key={code}>
+              {/* All of the row can be clicked. */}
+              <label className="sfs-summary-language">
+                <span className="sfs-change">
+                  <span
+                    id={`${id}-${code}`}
+                    className="txt-compact-small-plus"
+                  >
+                    {name}
+                  </span>
+                  <span
+                    id={`${id}-${code}-state`}
+                    className="sfs-hint text-ui-fg-muted"
+                  >
+                    {its && stateText(its, switched.has(code))}
+                  </span>
+                </span>
+                <Switch
+                  className="shrink-0"
+                  // Without the state, which would be part of its name.
+                  aria-labelledby={`${id}-${code}`}
+                  aria-describedby={`${id}-${code}-state`}
+                  checked={its?.is_enabled ?? true}
+                  onCheckedChange={(isOn) => onSwitch(code, isOn)}
+                />
+              </label>
+            </li>
+          )
+        })}
+      </ul>
+      <span className="sfs-hint text-ui-fg-muted">
+        {isHomepage
+          ? t("storefrontStudio.editor.publish.summary.homepage", {
+              language: original?.name,
+              context: original ? undefined : "unnamed",
+            })
+          : t("storefrontStudio.editor.languages.text")}
+      </span>
+    </Section>
+  )
+}
+
+/** Says how far a language is, and that it is switched on or off with this publish. */
+const useStateText = (originalName: string | undefined) => {
+  const { t } = useTranslation()
+  return (
+    { is_enabled, total, missing, outdated }: LanguageStatus,
+    isSwitched: boolean
+  ): string => {
+    const translated =
+      total === 0
+        ? t("storefrontStudio.editor.translate.nothing")
+        : missing === 0
+          ? t("storefrontStudio.editor.publish.summary.translated", {
+              count: total,
+            })
+          : t("storefrontStudio.editor.publish.summary.missing", {
+              count: missing,
+              language: originalName,
+              // What is off shows nothing in the original.
+              context: !is_enabled
+                ? "off"
+                : originalName === undefined
+                  ? "unnamed"
+                  : undefined,
+            })
+    const sentences = [
+      translated,
+      outdated > 0 &&
+        t("storefrontStudio.pages.translations.outdated", { count: outdated }),
+      isSwitched &&
+        t(`storefrontStudio.editor.changes.${is_enabled ? "on" : "off"}`),
+    ].filter((sentence) => sentence !== false)
+    return sentences.length === 1
+      ? sentences[0]
+      : sentences.map((sentence) => `${sentence}.`).join(" ")
+  }
+}
+
+/** Stands for the channels in their sentence, to set them apart in it. */
+const PLACE = "\u0000"
+
+const Channels = ({
+  ids,
+  isLive,
+}: {
+  ids: string[] | null
+  isLive: boolean
+}) => {
+  const { t } = useTranslation()
+  const listOf = useWordList()
+  const { data: channels } = useSalesChannels({ enabled: ids !== null })
+  const text = (key: string, values: Record<string, string> = {}) =>
+    t(`storefrontStudio.editor.publish.summary.${key}`, values)
+
+  const names =
+    ids === null
+      ? text("allChannels")
+      : channels
+        ? listOf(
+            ids.map(
+              (id) =>
+                channels.find((channel) => channel.id === id)?.name ??
+                t("storefrontStudio.channels.deleted")
+            )
+          )
+        : t("storefrontStudio.channels.number", { count: ids.length })
+  const [before, after] = text("channels", { channels: PLACE }).split(PLACE)
+
+  return (
+    <div className="sfs-tip bg-ui-bg-subtle txt-compact-small text-ui-fg-subtle rounded-lg border">
+      <span aria-hidden className="sfs-tip-bar" />
+      <p className="sfs-notice-text">
+        {ids?.length === 0 ? (
+          text("noChannels")
+        ) : (
+          <>
+            {before}
+            <strong className="txt-compact-small-plus text-ui-fg-base">
+              {names}
+            </strong>
+            {after}
+          </>
+        )}
+        {isLive && ` ${text("history")}`}
+      </p>
+    </div>
+  )
+}

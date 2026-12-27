@@ -4,6 +4,7 @@ import { isRecord } from "../../definitions/is-record"
 import type { EditedBlock, EditedItem } from "./blocks"
 import { labelFromName } from "./definitions"
 import { useImageNames } from "./images"
+import type { Language } from "./languages"
 import { isEmptyValue } from "./leftovers"
 import { plainTextOf } from "./plain-rich-text"
 import { useReferenceNames } from "./products"
@@ -13,9 +14,13 @@ import { isCollectionId, isImageId, isProductId } from "./references"
 export const LanguagesContext = createContext<{
   /** The codes of those that can be chosen. */
   locales: string[]
+  /** Whether it is known which they are. If not, there are no `locales`. */
+  state: "loading" | "failed" | "known"
+  /** The language of the original, if it is known. */
+  original: Language | null
   /** Of a language by its code, also of one that the store does not have. */
   nameOf: (code: string) => string
-}>({ locales: [], nameOf: (code) => code })
+}>({ locales: [], state: "loading", original: null, nameOf: (code) => code })
 
 /** A text with what it is, such as the name of a field or of a language. */
 export type Part = { label?: string; text: string }

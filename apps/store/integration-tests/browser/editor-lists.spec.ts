@@ -13,6 +13,7 @@ import {
   PATH,
   progress,
   prompt,
+  publishPage,
   questionList as list,
   questionTitle as title,
   questionTitles as titles,
@@ -125,7 +126,7 @@ test("questions are added, and are there after a reload", async ({
   await title(page, "Is it linen?").click()
   await expect(field(page, "Question")).toHaveValue("Is it linen?")
   await expect(field(page, "Answer")).toHaveValue("Always.")
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "About")
 })
 
@@ -359,7 +360,7 @@ test("a refused publish leads to the list, and to each text that is missing", as
     )
   )
   await openAdmin(page, `${PATH}/${entry.id}`)
-  await button(page, "Publish").click()
+  await publishPage(page)
 
   await expect(problems(page).getByRole("listitem")).toHaveText([
     "FAQ: add a question",
@@ -396,7 +397,7 @@ test("a refused publish leads to the list, and to each text that is missing", as
   await page.keyboard.type("Yes.")
   await expect(problems(page)).toBeHidden()
 
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "About")
 })
 

@@ -12,6 +12,7 @@ import {
   PATH,
   progress,
   prompt,
+  publishPage,
   questionList as list,
   questionTitle as title,
   questionTitles as titles,
@@ -153,7 +154,6 @@ const take = (page: Page, label: string) =>
   button(page, `Use the live text: ${label}`)
 const problems = (page: Page) =>
   editor(page).getByRole("region", { name: /^Fix \d+ things? to publish$/ })
-const publish = (page: Page) => button(page, "Publish").click()
 
 test.beforeEach(({ get, post }) => setLocales(get, post, DE, LV))
 test.afterEach(({ get, post }) => setLocales(get, post))
@@ -233,7 +233,7 @@ test("a question and its answer are translated, and are there after a reload", a
   await choose(page, "Original")
   await expect(field(page, "Question")).toHaveValue("Do you ship?")
   await expect(button(page, "Add question")).toBeVisible()
-  await publish(page)
+  await publishPage(page)
   await expectLive(page, "About us")
   expect(await visit()).toEqual([
     { question: "Versendet ihr?", answer: "Ja.\nÜberallhin." },
@@ -355,7 +355,7 @@ test("a question that is moved keeps its translations, and one that is removed t
   await expect(progress(page)).toHaveText("Saved")
   expect((await faqOf(id)).fields.questions).toEqual([wash, linen])
 
-  await publish(page)
+  await publishPage(page)
   await expectLive(page, "About us")
   expect(await visit()).toEqual([
     { question: "Kann ich es waschen?", answer: "Bei 40 °C." },
@@ -413,7 +413,7 @@ test("a question that was edited in Medusa is settled either way", async ({
     answer: { value: "Klar.", original: "Yes." },
   })
 
-  await publish(page)
+  await publishPage(page)
   await expectLive(page, "About us")
   expect((await visit())[1]).toEqual({
     question: "Versendet ihr?",
@@ -435,7 +435,7 @@ test("a refused publish leads to each question that was edited in Medusa", async
   await expect(progress(page)).toHaveText("Saved")
   await editInMedusa(ship.id, { question: "Liefert ihr?" })
   await editInMedusa(linen.id, { answer: "Klar." })
-  await publish(page)
+  await publishPage(page)
 
   const problem = problems(page).getByRole("button")
   const text =
@@ -456,7 +456,7 @@ test("a refused publish leads to each question that was edited in Medusa", async
   await take(page, "Answer").click()
   await expect(problems(page)).toBeHidden()
 
-  await publish(page)
+  await publishPage(page)
   await expectLive(page, "Who we are")
   expect(await visit()).toEqual([
     { question: "Versendet ihr?", answer: "Ja." },
@@ -486,7 +486,7 @@ test("a question in a language that the store has removed can be settled", async
   await openAdmin(page, `${PATH}/${id}`)
   await field(page, "Title").fill("Who we are")
   await expect(progress(page)).toHaveText("Saved")
-  await publish(page)
+  await publishPage(page)
   await expect(problems(page).getByRole("listitem")).toHaveCount(2)
 
   // It is above the form of the original, and in no language that can be chosen.
@@ -508,7 +508,7 @@ test("a question in a language that the store has removed can be settled", async
   await expect(problems(page)).toBeHidden()
   await expect(button(page, "Publish")).toBeFocused()
 
-  await publish(page)
+  await publishPage(page)
   await expectLive(page, "Who we are")
   const [{ translations }] = await sql(
     "select translations from translation where reference_id = $1 and locale_code = $2",

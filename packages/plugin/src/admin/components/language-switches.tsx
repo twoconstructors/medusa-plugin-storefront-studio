@@ -1,6 +1,7 @@
 import { Switch } from "@medusajs/ui"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
+import { translationPath } from "../lib/draft-parts"
 import type { Language } from "../lib/languages"
 import type { LanguageStatus } from "../lib/translation-status"
 import { LanguageState } from "./language-select"
@@ -40,7 +41,11 @@ export const LanguageSwitches = ({
         {languages.map(({ code, name }) => {
           const its = status.find(({ locale }) => locale === code)
           return (
-            <label key={code} className="sfs-language-switch">
+            <label
+              key={code}
+              className="sfs-language-switch"
+              data-path={translationPath("is_enabled", code)}
+            >
               <span
                 id={`${id}-${code}`}
                 className="txt-compact-small-plus sfs-cut"

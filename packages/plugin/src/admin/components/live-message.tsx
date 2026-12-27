@@ -9,6 +9,17 @@ import { useLivePage } from "../lib/use-storefronts"
 /** In milliseconds. Longer than Medusa's own, because there is a link in it. */
 const DURATION = 8_000
 
+/** The last one, also when its time is over. */
+let shown: ReturnType<typeof toast.custom> | undefined
+
+/** Before something opens that it would cover. */
+export const hideLiveMessage = () => {
+  if (shown !== undefined) {
+    toast.dismiss(shown)
+    shown = undefined
+  }
+}
+
 /**
  * Says once that the page is live, with a link to it. It is a message of Medusa,
  * so it stays when the editor is closed.
@@ -29,7 +40,7 @@ export const LiveMessage = ({
 
   useEffect(() => {
     const open = t("storefrontStudio.livePage.open")
-    toast.custom(
+    shown = toast.custom(
       () => (
         <Message
           title={t("storefrontStudio.editor.publish.done", { title })}

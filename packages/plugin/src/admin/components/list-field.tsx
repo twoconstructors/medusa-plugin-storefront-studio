@@ -21,6 +21,7 @@ import { itemDefinition, useDefinitionTexts } from "../lib/definitions"
 import {
   blockFieldPath,
   itemFieldPath,
+  itemPath,
   localeOf,
   withTranslatedTexts,
 } from "../lib/draft-parts"
@@ -36,6 +37,7 @@ import { DefinitionFields } from "./definition-fields"
 import { CONTROL, ErrorHint } from "./form-field"
 import { Leftovers, MisfitValue } from "./kept-value"
 import { moveWithKeys, MOVE_KEYS, PlaceMenu } from "./place-menu"
+import { DragHandle, Sortable, useSortableRow } from "./sortable"
 import {
   LeftToDo,
   TranslationFields,
@@ -43,9 +45,14 @@ import {
 } from "./translation-fields"
 
 const toggleId = (key: string) => `sfs-item-${key}`
+const handleId = (key: string) => `sfs-item-handle-${key}`
 const menuId = (key: string) => `sfs-item-menu-${key}`
 const binId = (key: string) => `sfs-item-bin-${key}`
 const fieldsId = (key: string) => `sfs-item-fields-${key}`
+
+/** What opens an item. */
+export const itemButton = (key: string): HTMLElement | null =>
+  document.getElementById(toggleId(key))
 
 /** How high a longer text of an item is when it is empty. */
 const ROWS = 3
@@ -77,7 +84,7 @@ export const ListField = ({
   translating: Translating | undefined
   openKeys: ReadonlySet<string>
   onOpenChange: (key: string, isOpen: boolean) => void
-  store: Pick<DraftStore<never>, "change" | "changeBlocks">
+  store: Pick<DraftStore<never>, "change" | "changeBlocks" | "willBeForGood">
 }) => {
   const { t } = useTranslation()
   const { labelOf, fieldLabelOf } = useDefinitionTexts("block_types")
@@ -106,18 +113,28 @@ export const ListField = ({
     locale === undefined ? block : withTranslatedTexts(block, locale)
   const shownItems = itemsOf(shownBlock, field.name)
 
-  const changeItems = (change: (items: EditedItem[]) => EditedItem[]) =>
-    store.changeBlocks((blocks) =>
-      blocks.map((other) =>
-        other.key === block.key
-          ? withItems(other, field.name, change(itemsOf(other, field.name)))
-          : other
-      )
+  type ChangeItems = (items: EditedItem[]) => EditedItem[]
+  const withChanged = (change: ChangeItems) => (blocks: EditedBlock[]) =>
+    blocks.map((other) =>
+      other.key === block.key
+        ? withItems(other, field.name, change(itemsOf(other, field.name)))
+        : other
     )
+  /** The change is about the item with the key, or without one about the list. */
+  const changeItems = (change: ChangeItems, key?: string) =>
+    store.changeBlocks(
+      withChanged(change),
+      key === undefined ? path : itemPath(path, key)
+    )
+  const without = (key: string) => (items: EditedItem[]) =>
+    items.filter((item) => item.key !== key)
+  /** Whether removing the item cannot be undone. */
+  const isForGood = ({ key }: EditedItem) =>
+    store.willBeForGood(withChanged(without(key)))
 
   const add = () => {
     const item = newItem(definition)
-    changeItems((items) => [...items, item])
+    changeItems((items) => [...items, item], item.key)
     onOpenChange(item.key, true)
     setNextFocus(
       () =>
@@ -128,12 +145,13 @@ export const ListField = ({
     )
   }
 
-  const move = (item: EditedItem, by: -1 | 1, focusId: string) => {
+  const withKey = (key: string) => items.find((item) => item.key === key)
+  const move = (item: EditedItem, by: number, focusId: string) => {
     const result = moved(items, item.key, by)
     if (result === items) {
       return
     }
-    changeItems((items) => moved(items, item.key, by))
+    changeItems((items) => moved(items, item.key, by), item.key)
     setAnnouncement(
       t("storefrontStudio.editor.items.moved", {
         name: nameOf(definition, item, block).name,
@@ -147,7 +165,7 @@ export const ListField = ({
   const remove = ({ key }: EditedItem) => {
     const index = items.findIndex((item) => item.key === key)
     const neighbour = items[index + 1] ?? items[index - 1]
-    changeItems((items) => items.filter((item) => item.key !== key))
+    changeItems(without(key), key)
     setRemovingKey(undefined)
     focusNext(neighbour ? toggleId(neighbour.key) : addId)
   }
@@ -186,49 +204,70 @@ export const ListField = ({
         />
       )}
       {items.length > 0 && (
-        <ol className="sfs-list-items">
-          {items.map((item, index) => {
-            const { name, text, numbered } = nameOf(
-              definition,
-              shownItems[index],
-              shownBlock
-            )
-            return (
-              <Item
-                key={item.key}
-                item={item}
-                definition={definition}
-                name={name}
-                title={text}
-                numbered={numbered}
-                path={path}
-                refused={refused}
-                problems={problems}
-                translating={translating}
-                status={
-                  locale === undefined
-                    ? undefined
-                    : countItem(block, field.name, item, blockType, locale)
-                }
-                isCounted={locale === undefined || isShownIn(block, locale)}
-                isOpen={openKeys.has(item.key)}
-                isFirst={index === 0}
-                isLast={index === items.length - 1}
-                onToggle={() => onOpenChange(item.key, !openKeys.has(item.key))}
-                onChange={(field, value) =>
-                  store.change({ [itemFieldPath(path, item.key, field)]: value })
-                }
-                onTakeOut={(parts) => store.change(parts)}
-                onMove={(by, focusId) => move(item, by, focusId)}
-                onRemove={() =>
-                  hasContent(item, definition)
-                    ? setRemovingKey(item.key)
-                    : remove(item)
-                }
-              />
-            )
-          })}
-        </ol>
+        <Sortable
+          keys={items.map(({ key }) => key)}
+          isOff={translating !== undefined}
+          nameOf={(key) => {
+            const item = withKey(key)
+            return item ? nameOf(definition, item, block).name : ""
+          }}
+          onAnnounce={setAnnouncement}
+          onMove={(key, by, focusId) => {
+            const item = withKey(key)
+            if (item) {
+              move(item, by, focusId)
+            }
+          }}
+        >
+          <ol className="sfs-list-items">
+            {items.map((item, index) => {
+              const { name, text, numbered } = nameOf(
+                definition,
+                shownItems[index],
+                shownBlock
+              )
+              return (
+                <Item
+                  key={item.key}
+                  item={item}
+                  definition={definition}
+                  name={name}
+                  title={text}
+                  numbered={numbered}
+                  path={path}
+                  refused={refused}
+                  problems={problems}
+                  translating={translating}
+                  status={
+                    locale === undefined
+                      ? undefined
+                      : countItem(block, field.name, item, blockType, locale)
+                  }
+                  isCounted={locale === undefined || isShownIn(block, locale)}
+                  isOpen={openKeys.has(item.key)}
+                  isFirst={index === 0}
+                  isLast={index === items.length - 1}
+                  onToggle={() =>
+                    onOpenChange(item.key, !openKeys.has(item.key))
+                  }
+                  onChange={(field, value, isTyped) =>
+                    store.change(
+                      { [itemFieldPath(path, item.key, field)]: value },
+                      isTyped
+                    )
+                  }
+                  onTakeOut={(parts) => store.change(parts)}
+                  onMove={(by, focusId) => move(item, by, focusId)}
+                  onRemove={() =>
+                    hasContent(item, definition) || isForGood(item)
+                      ? setRemovingKey(item.key)
+                      : remove(item)
+                  }
+                />
+              )
+            })}
+          </ol>
+        </Sortable>
       )}
       {error && (
         <ErrorHint id={`${id}-error`}>
@@ -261,6 +300,7 @@ export const ListField = ({
           title={t("storefrontStudio.editor.items.remove.title", named)}
           text={t("storefrontStudio.editor.items.remove.text", {
             name: nameOf(definition, removing, block).name,
+            context: isForGood(removing) ? "forGood" : undefined,
           })}
           cancel={t("storefrontStudio.dialog.cancel")}
           action={t("storefrontStudio.editor.blocks.actions.remove")}
@@ -317,11 +357,12 @@ const Item = ({
   onToggle: () => void
   onChange: Parameters<typeof DefinitionFields>[0]["onChange"]
   onTakeOut: Parameters<typeof Leftovers>[0]["onChange"]
-  onMove: (by: -1 | 1, focusId: string) => void
+  onMove: (by: number, focusId: string) => void
   onRemove: () => void
 }) => {
   const { t } = useTranslation()
   const { key, fields } = item
+  const { row, button, isSorting } = useSortableRow(key)
   const pathOf = (field: string) => itemFieldPath(path, key, field)
   const locale = translating?.language.code
   /** Also those of a single product in one of its fields. */
@@ -344,12 +385,19 @@ const Item = ({
   const errorId = `${toggleId(key)}-error`
 
   return (
-    <li className="sfs-item bg-ui-bg-base shadow-borders-base rounded-md">
+    <li
+      {...row}
+      className="sfs-item bg-ui-bg-base shadow-borders-base rounded-md"
+    >
       <div
         className="sfs-item-bar"
-        onKeyDownCapture={translating ? undefined : moveWithKeys(onMove)}
+        onKeyDownCapture={
+          translating || isSorting ? undefined : moveWithKeys(onMove)
+        }
       >
-        {/* Where the drawing has a handle, until an item can be dragged. */}
+        {!translating && (
+          <DragHandle id={handleId(key)} name={name} button={button} />
+        )}
         {!translating && (
           <PlaceMenu
             id={menuId(key)}

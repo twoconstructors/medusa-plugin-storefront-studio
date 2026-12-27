@@ -12,6 +12,7 @@ import {
   PATH,
   progress,
   prompt,
+  publishPage,
   tab,
   tapHeight,
   toggle,
@@ -534,7 +535,7 @@ test("a restored version whose image is gone says so, and the refused publish le
   await post(`${path}/versions/1/restore`, { revision: revision() })
 
   await openAdmin(page, `${PATH}/${entry.id}`)
-  await button(page, "Publish").click()
+  await publishPage(page)
   const problem = problems(page).getByRole("button")
   await expect(problem).toHaveText(
     "Hero, Image: This image doesn’t exist any more. Choose another one, or remove it."
@@ -550,7 +551,7 @@ test("a restored version whose image is gone says so, and the refused publish le
   await remove(page).click()
   await expect(problems(page)).toBeHidden()
   await expect(progress(page)).toHaveText("Saved")
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "About us")
 })
 
@@ -608,7 +609,7 @@ test("an image that was changed in Medusa is settled, both ways", async ({
     { value: towel, original: image, replaces: hat },
     { value: hat, original: image },
   ])
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "About us")
 })
 

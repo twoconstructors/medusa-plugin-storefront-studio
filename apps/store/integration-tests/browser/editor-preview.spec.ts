@@ -11,6 +11,7 @@ import {
   PATH,
   progress,
   prompt,
+  publishPage,
   tab,
   tapHeight,
   toggle,
@@ -635,9 +636,12 @@ test("without a storefront, it is explained how to set one up", async ({
     editor(page).getByRole("heading", { name: "No preview yet" })
   ).toBeVisible()
   await expect(frameElement(page)).toHaveCount(0)
+  // Changes can be undone without one.
   await expect(
     editor(page).locator(".sfs-preview-bar").getByRole("button")
-  ).toHaveCount(0)
+  ).toHaveCount(2)
+  await expect(button(page, "Undo")).toBeVisible()
+  await expect(button(page, "Redo")).toBeVisible()
 
   const open = button(page, "How to set up the preview")
   await open.click()
@@ -658,7 +662,7 @@ test("without a storefront, it is explained how to set one up", async ({
   await expect(drawer).toBeHidden()
   await expect(open).toBeFocused()
 
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "About us")
 })
 
@@ -810,7 +814,7 @@ test("on a phone, editing and preview are two tabs that lose nothing", async ({
   expect(await frame.evaluate(() => window.scrollY)).toBe(scrolled)
 
   // Why a publish was refused is in the form.
-  await button(page, "Publish").click()
+  await publishPage(page)
   const problems = editor(page).getByRole("region", { name: /to publish$/ })
   await expect(problems).toBeFocused()
   await expect(tab(page, "Edit")).toHaveAttribute("aria-selected", "true")

@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test"
 import {
   addUser,
   answerOf,
-  button,
   changesDialog,
   editor,
   ENTRIES,
@@ -10,6 +9,7 @@ import {
   field,
   PATH,
   progress,
+  publishPage,
   tab,
   tapHeight,
 } from "./editor"
@@ -75,7 +75,6 @@ const ABOUT = { title: "About", slug: "about" }
 const TEAM = "“Team” already uses this address"
 const SAME = "Same address as in English"
 
-const publish = (page: Page) => button(page, "Publish")
 const problems = (page: Page) =>
   editor(page).getByRole("region", { name: /^Fix \d+ things? to publish$/ })
 const section = (page: Page, name: string) =>
@@ -136,7 +135,7 @@ test.describe("with other languages", () => {
     await page.keyboard.press("Escape")
     await german.fill("mes")
 
-    await publish(page).click()
+    await publishPage(page)
     await expectLive(page, "About")
     expect(await visit("mes", DE)).toBe("About")
     expect(await visit("about", DE)).toBe(404)
@@ -148,7 +147,7 @@ test.describe("with other languages", () => {
     // The placeholder is what an empty one means.
     await field(page, "English").fill("us")
     await expect(german).toHaveAttribute("placeholder", "/us")
-    await publish(page).click()
+    await publishPage(page)
     await expectLive(page, "About")
     expect(await visit("us", DE)).toBe("About")
     expect(await visit("mes", DE)).toBe(404)
@@ -178,7 +177,7 @@ test.describe("with other languages", () => {
     await field(page, "German").fill("")
     await tab(page, "Content").click()
     await expect(field(page, "Address")).not.toHaveAttribute("aria-invalid")
-    await publish(page).click()
+    await publishPage(page)
     await expect(problems(page).getByRole("listitem")).toHaveText([
       `Address (German): ${TEAM}`,
     ])
@@ -192,7 +191,7 @@ test.describe("with other languages", () => {
     await page.keyboard.type("ueber")
     await expect(problems(page)).toBeHidden()
     await expect(field(page, "German")).toHaveValue("/ueber")
-    await publish(page).click()
+    await publishPage(page)
     await expectLive(page, "About")
     await expect(field(page, "English")).toHaveValue("/about")
     await expect(section(page, "Address")).toContainText(
@@ -232,7 +231,7 @@ test.describe("with other languages", () => {
     })
     // Visitors notice only with the publish.
     expect(await visit("ueber", DE)).toBe("Über")
-    await publish(page).click()
+    await publishPage(page)
     await expectLive(page, "About")
     expect(await visit("ueber", DE)).toBe(404)
     expect(await visit("about", DE)).toBe(404)
@@ -247,7 +246,7 @@ test.describe("with other languages", () => {
     await section(page, "Translations").getByText("German").click()
     await expect(german).toBeChecked()
     await expect(editor(page)).not.toContainText("This page is off in German")
-    await publish(page).click()
+    await publishPage(page)
     await expectLive(page, "About")
     expect(await visit("ueber", DE)).toBe("Über")
   })
@@ -285,7 +284,7 @@ test.describe("with other languages", () => {
     await expect(editor(page)).toContainText(
       "visitors see it there only as the homepage, in the original."
     )
-    await publish(page).click()
+    await publishPage(page)
     await expectLive(page, "About")
     expect(await visit("about", DE)).toBe(404)
     expect(await visit(null, DE)).toBe("About")
@@ -323,7 +322,7 @@ test.describe("with other languages", () => {
     await createLive({ title: "Team", slug: "team", translations: french })
     const id = await create({ ...ABOUT, translations: french })
     await openAdmin(page, `${PATH}/${id}`)
-    await publish(page).click()
+    await publishPage(page)
     await expect(problems(page).getByRole("listitem")).toHaveText([
       `Address (fr-FR): ${TEAM}. This can’t be edited here, so change it through the API.`,
     ])

@@ -62,6 +62,8 @@ export const richTextExtensions = [
     underline: false,
     // It would change a text that is only looked at.
     trailingNode: false,
+    // The page has one list of changes to undo, with those of every field.
+    undoRedo: false,
   }),
 ]
 

@@ -6,7 +6,12 @@ import type {
   FieldValue,
 } from "../../definitions"
 import { isRecord } from "../../definitions/is-record"
-import { isItems, mapItems, withoutIds } from "../../definitions/items"
+import {
+  isItems,
+  listsIn,
+  mapItems,
+  withoutIds,
+} from "../../definitions/items"
 import { withoutReplaces } from "../../definitions/replaces"
 import { emptyFields, itemDefinition } from "./definitions"
 import { isSame } from "./is-same"
@@ -58,6 +63,31 @@ export const withoutKeys = ({
     block,
     ({ key: _itemKey, ...item }) => item
   )
+
+/** The ids of all blocks and items that have one, by their keys. */
+export const idsByKey = (blocks: EditedBlock[]): [key: string, id: string][] =>
+  blocks
+    .flatMap((block) => [
+      block,
+      ...listsIn(block).flatMap(([, items]) => items as EditedItem[]),
+    ])
+    .flatMap(({ key, id }) => (id === undefined ? [] : [[key, id]]))
+
+/** The block with it and all items in it changed. */
+export const mapWithItems = (
+  block: EditedBlock,
+  map: <Thing extends EditedBlock | EditedItem>(thing: Thing) => Thing
+): EditedBlock => mapItems<EditedBlock, EditedItem>(map(block), map)
+
+/** With the ids that are known for its key and those of its items. */
+export const withIds = (
+  block: EditedBlock,
+  ids: ReadonlyMap<string, string>
+): EditedBlock =>
+  mapWithItems(block, (thing) => {
+    const id = ids.get(thing.key) ?? thing.id
+    return id === thing.id ? thing : { ...thing, id }
+  })
 
 const mapValues = <From, To>(
   values: Record<string, From>,
@@ -194,22 +224,21 @@ function withAllowed<Owner extends EditedBlock | EditedItem>(
 }
 
 /**
- * The same blocks, or items of a list, with one of them one place up (-1) or down
- * (1), if it can be.
+ * The same blocks, or items of a list, with one of them some places down, or up
+ * when `by` is negative, if there are as many.
  */
 export function moved<Thing extends { key: string }>(
   things: Thing[],
   key: string,
-  by: -1 | 1
+  by: number
 ): Thing[] {
   const from = things.findIndex((thing) => thing.key === key)
   const to = from + by
-  if (from < 0 || to < 0 || to >= things.length) {
+  if (by === 0 || from < 0 || to < 0 || to >= things.length) {
     return things
   }
   const result = [...things]
-  result[from] = things[to]
-  result[to] = things[from]
+  result.splice(to, 0, ...result.splice(from, 1))
   return result
 }
 

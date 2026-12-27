@@ -47,6 +47,7 @@ export const EditorState = ({
   state,
   reason,
   selectors,
+  isPreparing,
   onPublish,
 }: {
   title: string
@@ -55,6 +56,8 @@ export const EditorState = ({
   reason: string | undefined
   /** Of the storefront in the preview, and of the language. */
   selectors: ReactNode
+  /** Whether it was used, and what is not saved is saved first. */
+  isPreparing: boolean
   onPublish: () => void
 }) => {
   const { t } = useTranslation()
@@ -96,7 +99,7 @@ export const EditorState = ({
       <ActionButton
         id={PUBLISH_BUTTON_ID}
         className="sfs-publish"
-        isBusy={progress === "publishing"}
+        isBusy={isPreparing || progress === "publishing"}
         reason={reason && t(`storefrontStudio.editor.publish.reasons.${reason}`)}
         onClick={onPublish}
       >

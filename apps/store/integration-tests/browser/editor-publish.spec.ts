@@ -16,6 +16,8 @@ import {
   OWN_ADDRESS,
   PATH,
   progress,
+  publishPage,
+  publishSummary,
   richText,
   richTextBox,
   tab,
@@ -50,7 +52,7 @@ test("a page goes live with its last letter, and again after a change", async ({
 
   await field(page, "Title").pressSequentially("Contact")
   // Long before the pause that starts a save.
-  await publish(page).click()
+  await publishPage(page)
 
   await expectLive(page, "Contact")
   await expect(page).toHaveURL(OWN_ADDRESS)
@@ -87,7 +89,7 @@ test("a page goes live with its last letter, and again after a change", async ({
   expect((await read()).status).toBe("changed")
 
   const changes = await holdChanges(page)
-  await publish(page).click()
+  await publishPage(page)
   await expect(progress(page)).toHaveText("Publishing…")
   await expect(publish(page)).toBeDisabled()
   await expect(editor(page).locator(".sfs-editor-form[inert]")).not.toHaveCount(
@@ -124,7 +126,7 @@ test("everything that is missing is listed at once, with a way to it", async ({
   await expect(blockTitles).toHaveText([/Contact$/, /No text$/])
   await tab(page, "Settings").click()
 
-  await publish(page).click()
+  await publishPage(page)
 
   await expect(problems(page)).toBeFocused()
   await expect(problems(page)).toHaveAccessibleName(
@@ -176,7 +178,7 @@ test("everything that is missing is listed at once, with a way to it", async ({
   await field(page, "Button label").fill("")
   await expect(problems(page)).toBeHidden()
 
-  await publish(page).click()
+  await publishPage(page)
   await expectLive(page, "A")
 })
 
@@ -195,7 +197,7 @@ test("an address in use is told while typing, and again on publish", async ({
   await expect(progress(page)).toHaveText("Saved")
   await expect(problems(page)).toBeHidden()
 
-  await publish(page).click()
+  await publishPage(page)
   await expect(listed(page)).toHaveText([`Address: ${inUse}`])
   await expect(field(page, "Address")).toHaveAttribute("aria-invalid", "true")
   const link = problems(page).getByRole("button", { name: /^Address:/ })
@@ -209,7 +211,7 @@ test("an address in use is told while typing, and again on publish", async ({
   await expect(field(page, "Address")).not.toHaveAttribute("aria-invalid")
   await expect(progress(page)).toHaveText("Saved")
   await expect(field(page, "Address")).toHaveAccessibleDescription("")
-  await publish(page).click()
+  await publishPage(page)
   await expectLive(page, "About")
 
   // Published just now, it has its address in the other tab.
@@ -217,7 +219,7 @@ test("an address in use is told while typing, and again on publish", async ({
   await field(page, "Address").fill("about")
   await expect(field(page, "Address")).toHaveAccessibleDescription(inUse)
   await tab(page, "Content").click()
-  await publish(page).click()
+  await publishPage(page)
   await expect(listed(page)).toHaveText([`Address: ${inUse}`])
   await link.click()
   await expect(tab(page, "Settings")).toHaveAttribute("aria-selected", "true")
@@ -279,7 +281,7 @@ test("a homepage cannot leave the channel that shows it", async ({
     .click()
   await tab(page, "Content").click()
 
-  await publish(page).click()
+  await publishPage(page)
 
   await expect(listed(page)).toHaveText([
     /^Sales channels.*This page is a homepage/,
@@ -288,7 +290,7 @@ test("a homepage cannot leave the channel that shows it", async ({
   await expect(radio("Only some")).toBeFocused()
   await radio("All sales channels").click()
   await expect(problems(page)).toBeHidden()
-  await publish(page).click()
+  await publishPage(page)
   await expectLive(page, "Home")
 })
 
@@ -329,7 +331,7 @@ test.describe("with a second language", () => {
     await openAdmin(page, `${PATH}/${id}`)
     await field(page, "Title").fill("About us")
 
-    await publish(page).click()
+    await publishPage(page)
 
     await expect(listed(page)).toHaveText([
       /^Title \(German\): This text was changed in Medusa/,
@@ -355,7 +357,7 @@ test.describe("with a second language", () => {
     await post("/admin/translations/batch", {
       update: [{ id: translations[0].id, translations: { title: "Über" } }],
     })
-    await publish(page).click()
+    await publishPage(page)
     await expect(listed(page)).toHaveText([/^Address \(German\)/])
   })
 
@@ -388,7 +390,7 @@ test.describe("with a second language", () => {
     })
     await openAdmin(page, `${PATH}/${id}`)
     await field(page, "Title").fill("Welcome")
-    await publish(page).click()
+    await publishPage(page)
 
     await expect(listed(page)).toHaveCount(1)
     await problems(page).getByRole("button").click()
@@ -407,7 +409,7 @@ test.describe("with a second language", () => {
     await post("/admin/translations/batch", {
       update: [{ id: translations[0].id, translations: { button_link: "" } }],
     })
-    await publish(page).click()
+    await publishPage(page)
     await expectLive(page, "Welcome")
     await expect(button(page, "Change Button link")).toBeVisible()
   })
@@ -433,7 +435,7 @@ test("a publish stops when someone else saved, and shows theirs first", async ({
     })
   )
 
-  await publish(page).click()
+  await publishPage(page)
 
   await expect(changesDialog(page)).toHaveAccessibleName(
     "Ben O'Neil saved this page while you were editing"
@@ -455,7 +457,7 @@ test("a publish stops when someone else saved, and shows theirs first", async ({
   await changesDialog(page).getByRole("button", { name: load }).click()
   await expect(field(page, "Title")).toHaveValue("Theirs")
   await expect(alert(page)).toBeHidden()
-  await publish(page).click()
+  await publishPage(page)
   await expectLive(page, "Theirs")
   expect((await get(`${ENTRIES}/${entry.id}`)).entry).toMatchObject({
     status: "published",
@@ -480,7 +482,7 @@ test("a publish without a connection waits for a click", async ({
   await expect(field(page, "Title")).toHaveValue("About")
   await context.setOffline(true)
 
-  await publish(page).click()
+  await publishPage(page)
 
   await expect(alert(page)).toContainText("The page was not published.")
   await expect(alert(page)).toContainText("Your changes are saved. Try again.")
@@ -491,6 +493,7 @@ test("a publish without a connection waits for a click", async ({
   expect(await status()).toBe("draft")
 
   await button(page, "Try again").click()
+  await publishSummary(page)
   await expectLive(page, "About")
   await expect(alert(page)).toBeHidden()
   expect(await status()).toBe("published")
@@ -510,7 +513,7 @@ test("a publish whose answer is lost is looked up, not repeated", async ({
   const sent = watchChanges(page)
   await loseNextAnswer(page)
 
-  await publish(page).click()
+  await publishPage(page)
   await expectLive(page, "About")
   await expect(alert(page)).toBeHidden()
   expect(sent).toHaveLength(1)
@@ -525,7 +528,7 @@ test("a publish whose answer is lost is looked up, not repeated", async ({
       ? route.abort()
       : route.fallback()
   )
-  await publish(page).click()
+  await publishPage(page)
   await expect(alert(page)).toContainText("The page may be published already")
   isDown = false
   await expectLive(page, "About us")
@@ -552,7 +555,7 @@ test("text typed after a lost publish is not called saved, and can be copied", a
       ? route.abort()
       : route.fallback()
   )
-  await publish(page).click()
+  await publishPage(page)
   await expect(alert(page)).toContainText("The page may be published already")
 
   await field(page, "Title").fill("About us")
@@ -598,7 +601,7 @@ test("closing during a publish that fails shows why", async ({
     await route.fulfill({ status: 500, json: {} })
   })
 
-  await publish(page).click()
+  await publishPage(page)
   await expect(progress(page)).toHaveText("Publishing…")
   await close(page)
   fail()
@@ -656,7 +659,7 @@ for (const { name, title, status, reason } of [
     await answerAfterClick(page)
 
     const answer = page.waitForResponse(/\/publish$/)
-    await publish(page).click()
+    await publishPage(page)
     expect((await answer).status()).toBe(status)
     await (await answer).finished()
     await expect(progress(page)).toHaveText("Publishing…")
@@ -681,7 +684,7 @@ test("closing waits for a publish, and stays when it is refused", async ({
   await expect(field(page, "Address")).toHaveValue("/about")
   const changes = await holdChanges(page)
 
-  await publish(page).click()
+  await publishPage(page)
   await close(page)
   await changes.letOneThrough()
   await expect(listed(page)).toHaveText(["Add a title"])
@@ -689,7 +692,7 @@ test("closing waits for a publish, and stays when it is refused", async ({
   await field(page, "Title").fill("About")
   await changes.letOneThrough()
   await expect(progress(page)).toHaveText("Saved")
-  await publish(page).click()
+  await publishPage(page)
   await close(page)
   await expect(editor(page)).toBeVisible()
   await changes.letOneThrough()
@@ -736,7 +739,7 @@ test.describe("with a finger", () => {
       expect(isScrolledSideways).toBe(false)
     }
 
-    await publish(page).click()
+    await publishPage(page)
     await expect(listed(page)).toHaveCount(3)
     const links = await problems(page).getByRole("button").all()
     await fits(publish(page), problems(page), ...links)
@@ -748,7 +751,7 @@ test.describe("with a finger", () => {
     await links[1].click()
     await field(page, "Heading").fill("Hello")
     await field(page, "Button link").fill("/contact")
-    await publish(page).click()
+    await publishPage(page)
     await expect(progress(page)).toHaveText("Saved, published")
     // A finger gets the reason too, from the button itself.
     const reason = page.getByRole("tooltip")

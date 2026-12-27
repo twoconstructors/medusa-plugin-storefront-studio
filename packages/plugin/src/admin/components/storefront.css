@@ -350,8 +350,13 @@ div.sfs-sheet[data-state] {
 .sfs-side-drawer,
 .sfs-sheet,
 .sfs-confirm,
-.sfs-changes {
+.sfs-changes,
+.sfs-ask {
   border: 0;
+}
+
+.sfs-ask {
+  max-width: min(420px, calc(100% - 32px));
 }
 
 /* The full-screen editor: a header, and below it the form beside the preview. */
@@ -603,8 +608,16 @@ body:has(.sfs-editor) [data-sonner-toast] {
   background: var(--border-base);
 }
 
+.sfs-preview-divider:has(+ .sfs-preview-address) {
+  margin-right: 4px;
+}
+
 .sfs-preview-bar > button {
   color: var(--fg-muted);
+}
+
+.sfs-redo-icon {
+  transform: scaleX(-1);
 }
 
 .sfs-preview-bar button[aria-disabled="true"] {
@@ -661,6 +674,81 @@ body:has(.sfs-editor) [data-sonner-toast] {
 
 .sfs-preview-frame:is([data-ready="false"], [data-empty="true"]) {
   visibility: hidden;
+}
+
+/* Above it, that this is a version from the history. */
+.sfs-version-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  min-height: 49px;
+  border-color: var(--tag-blue-border);
+  padding: 8px 16px;
+  background: var(--bg-highlight);
+  color: var(--tag-blue-text);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.sfs-version-bar > p {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* The draft and the versions that were published. */
+.sfs-versions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sfs-version-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border-radius: 8px;
+  outline: none;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.sfs-version-row:hover {
+  background: var(--bg-base-hover);
+}
+
+.sfs-version-row[aria-pressed="true"] {
+  background: var(--bg-base);
+  box-shadow: 0 0 0 2px var(--border-interactive);
+}
+
+/* Apart from the one that is chosen, which has a line around it too. */
+.sfs-version-row:focus-visible {
+  background: var(--bg-highlight);
+  box-shadow: 0 0 0 2px var(--border-interactive);
+}
+
+.sfs-version-name {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 38px;
+  justify-content: center;
+  overflow-wrap: anywhere;
+}
+
+.sfs-version-skeleton {
+  height: 58px;
+}
+
+.sfs-older-versions {
+  align-self: center;
+}
+
+.sfs-versions-notice {
+  margin-bottom: 0;
 }
 
 /* In place of a page that has no blocks. */
@@ -922,8 +1010,71 @@ textarea.sfs-input {
 }
 
 .sfs-block-summary {
+  display: flex;
+  gap: 0.25em;
   font-size: 12px;
   line-height: 16px;
+}
+
+/* Without room, the text of the block is cut off before the languages are. */
+.sfs-block-summary > .sfs-cut:not(:last-child) {
+  flex-shrink: 1000;
+  min-width: 48px;
+}
+
+/* The languages of a block, in a list beside its menu. */
+div.sfs-block-languages {
+  width: 250px;
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+}
+
+.sfs-block-languages-title {
+  padding: 8px 8px 5px;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.sfs-block-languages [role="menuitemcheckbox"] {
+  align-items: flex-start;
+  padding-block: 5px;
+  font-weight: 400;
+}
+
+.sfs-block-language {
+  min-width: 0;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* A box with a tick, as Medusa's own, which cannot be in a menu. */
+.sfs-block-languages [role="menuitemcheckbox"] > span:first-child {
+  top: 7.5px;
+  border-radius: 3px;
+  background: var(--bg-base);
+  box-shadow: var(--borders-base);
+  color: var(--fg-on-inverted);
+}
+
+.sfs-block-languages [data-state="checked"] > span:first-child {
+  background: var(--bg-interactive);
+  box-shadow: var(--borders-interactive-with-shadow);
+}
+
+.sfs-block-languages [aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.sfs-block-languages [aria-disabled="true"] > span:first-child {
+  opacity: 0.5;
+}
+
+.sfs-block-languages-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 5px 8px 8px;
+  overflow-wrap: anywhere;
 }
 
 .sfs-block-fields {
@@ -931,6 +1082,44 @@ textarea.sfs-input {
   flex-direction: column;
   gap: 14px;
   padding: 6px 14px 14px;
+}
+
+/* What a block or an item is dragged by. A finger on it drags, and does not scroll. */
+.sfs-handle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 2px;
+  touch-action: none;
+}
+
+.sfs-handle,
+.sfs-chosen-product {
+  cursor: grab;
+}
+
+[data-dragged] {
+  position: relative;
+  z-index: 1;
+  box-shadow: var(--elevation-flyout);
+}
+
+/* The preview would keep the mouse to itself, also when its button is let go. */
+.sfs-editor:has([data-dragged]) iframe {
+  pointer-events: none;
+}
+
+.sfs-editor:has([data-dragged]),
+.sfs-editor:has([data-dragged]) * {
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sfs-editor:has([data-dragged]) li {
+    transition: none !important;
+  }
 }
 
 /* A list in a block, such as the questions of an FAQ. */
@@ -956,12 +1145,17 @@ textarea.sfs-input {
   min-height: 28px;
 }
 
+/* The dots are drawn a bit further from the edge than those of a block. */
+.sfs-item-bar > .sfs-handle {
+  padding-inline: 4px;
+}
+
 /* In a language, it has no button at its sides. */
 .sfs-item-title:first-child {
   padding-left: 6px;
 }
 
-/* All of the row between its two buttons. */
+/* All of the row between its buttons. */
 .sfs-item-title > button {
   flex: 1 1 0;
   min-width: 0;
@@ -1430,13 +1624,39 @@ button.sfs-drop:focus-visible {
 }
 
 .sfs-chosen-products > li {
+  position: relative;
   max-width: 100%;
 }
 
+.sfs-chosen-products > li[data-dragged] {
+  border-radius: 6px;
+}
+
+/* Where the one that is dragged will be, in the middle between two, and over it. */
+.sfs-chosen-products > li[data-drop]::after {
+  position: absolute;
+  z-index: 2;
+  inset-block: 0;
+  width: 2px;
+  background: var(--border-interactive);
+  content: "";
+}
+
+.sfs-chosen-products > li[data-drop="before"]::after {
+  left: -3px;
+}
+
+.sfs-chosen-products > li[data-drop="after"]::after {
+  right: -3px;
+}
+
+/* A finger that holds one drags it, and does not select its name. */
 .sfs-chosen-product {
   display: flex;
   align-items: center;
   max-width: 100%;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .sfs-chosen-product > * {
@@ -1675,6 +1895,45 @@ button.sfs-drop:focus-visible {
   white-space: pre-wrap;
 }
 
+/* What a publish will change, before it does. */
+.sfs-publish-summary {
+  max-width: min(560px, calc(100% - 16px));
+  overflow-wrap: anywhere;
+}
+
+/* A long title of a page leaves room for the cross. */
+.sfs-summary-title > :first-child {
+  min-width: 0;
+}
+
+.sfs-summary-list > li {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+:is(.sfs-summary-list, .sfs-summary-languages) > li + li {
+  border-top: 1px solid var(--border-base);
+}
+
+/* Beside the first line. */
+.sfs-summary-list svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.sfs-summary-language {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+}
+
+/* All of it can be clicked. */
+label.sfs-summary-language {
+  cursor: pointer;
+}
+
 .sfs-changes-footer {
   flex-shrink: 0;
   row-gap: 8px;
@@ -1769,8 +2028,18 @@ button.sfs-drop:focus-visible {
     border-radius: 8px;
   }
 
-  .sfs-no-preview button {
+  .sfs-no-preview button,
+  .sfs-version-bar button,
+  .sfs-older-versions,
+  .sfs-ask button {
     min-height: 44px;
+  }
+
+  .sfs-version-bar {
+    margin: 12px 12px 0;
+    border: 1px solid var(--tag-blue-border);
+    border-radius: 8px;
+    padding: 8px 8px 8px 12px;
   }
 
   .sfs-editor-title {
@@ -1810,6 +2079,15 @@ button.sfs-drop:focus-visible {
 
   .sfs-editor-language[data-translating="true"] svg {
     color: var(--fg-interactive);
+  }
+
+  .sfs-block-languages [role="menuitemcheckbox"] {
+    min-height: 44px;
+    padding-block: 12px;
+  }
+
+  .sfs-block-languages [role="menuitemcheckbox"] > span:first-child {
+    top: 14.5px;
   }
 
   .sfs-language-menu [role="option"],
@@ -1900,7 +2178,9 @@ button.sfs-drop:focus-visible {
   .sfs-names-again,
   .sfs-collection-bin,
   .sfs-collections button,
-  .sfs-product-picker > :last-child button {
+  .sfs-product-picker > :last-child button,
+  .sfs-publish-summary section > div > button,
+  .sfs-publish-summary > :last-child button {
     min-width: 44px;
     min-height: 44px;
   }
@@ -1949,6 +2229,11 @@ button.sfs-drop:focus-visible {
 
   .sfs-block-bar > button::before {
     inset: -8px -4px;
+  }
+
+  /* Up to the edge of the block, and over its icon. */
+  .sfs-block-bar > .sfs-handle::before {
+    inset-inline: -10px -15px;
   }
 
   .sfs-image-card > button::before {

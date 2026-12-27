@@ -6,7 +6,7 @@ import type {
   FieldKind,
 } from "../../../definitions"
 import { itemsOf, withItems, withKey, type EditedBlock } from "../blocks"
-import { changesOf } from "../changes"
+import { changesOf, groupChanges } from "../changes"
 import { itemDefinition } from "../definitions"
 import { plainTextOf } from "../plain-rich-text"
 import { isSameDraft } from "../same-draft"
@@ -103,6 +103,99 @@ describe("changesOf", () => {
     ])
   })
 
+  it("lists that a block is limited to languages, and that it is not any more", () => {
+    const block = withKey(hero({ heading: "A" }))
+    const limited = { ...block, locales: ["lv-LV"] }
+    const changesFrom = (before: EditedBlock[], now: EditedBlock) =>
+      changesOf(
+        {
+          content: { ...CONTENT, blocks: [now] },
+          stored: { ...CONTENT, blocks: before },
+        },
+        PAGE,
+        [HERO]
+      )
+    expect(changesFrom([block], limited)).toEqual([
+      { kind: "blockLanguages", block: limited },
+    ])
+    expect(changesFrom([limited], block)).toEqual([
+      { kind: "blockLanguages", block },
+    ])
+    expect(changesFrom([limited], limited)).toEqual([])
+    // Such as a copy that is not stored yet.
+    expect(changesFrom([], limited).slice(0, 2)).toEqual([
+      { kind: "added", block: limited },
+      { kind: "blockLanguages", block: limited },
+    ])
+  })
+
+  it("lists the channels only when they are others, in whatever order", () => {
+    const changesIn = (now: string[] | null, before: string[] | null) =>
+      changesOf(
+        {
+          content: { ...CONTENT, blocks: [], sales_channel_ids: now },
+          stored: { ...CONTENT, blocks: [], sales_channel_ids: before },
+        },
+        PAGE,
+        []
+      )
+    const changed = [{ kind: "channels" }]
+    expect(changesIn(["b", "a"], ["a", "b"])).toEqual([])
+    expect(changesIn(["b"], ["a", "b"])).toEqual(changed)
+    expect(changesIn(["b", "c"], ["a", "b"])).toEqual(changed)
+    // All of them, and none.
+    expect(changesIn(null, [])).toEqual(changed)
+    expect(changesIn([], null)).toEqual(changed)
+    expect(changesIn(null, null)).toEqual([])
+  })
+
+  it("are one group for each block in each language, and one for each setting", () => {
+    const [a, b] = ["A", "B"].map((heading) =>
+      withKey(hero({ heading, link: "/" }))
+    )
+    const stored = { ...CONTENT, blocks: [a, b] }
+    const german = { heading: { value: "Aa", original: "A" } }
+    const content = {
+      ...stored,
+      title: "Us",
+      fields: { seo_title: "Us", hidden: true },
+      translations: {
+        de: {
+          fields: {},
+          slug: "",
+          is_enabled: true,
+          title: { value: "Wir", original: "Us" },
+        },
+      },
+      blocks: [
+        {
+          ...a,
+          fields: { heading: "Aa", link: "/a" },
+          locales: ["de"],
+          translations: { de: german, lv: german },
+        },
+        { ...b, fields: { heading: "B", link: "/b" } },
+      ],
+    } as never
+    const groups = groupChanges(changesOf({ content, stored }, PAGE, [HERO]))
+    expect(
+      groups.map((group) => [
+        "block" in group[0] && group[0].block?.key,
+        "locale" in group[0] ? group[0].locale : undefined,
+        ...group.map(({ kind }) => kind),
+      ])
+    ).toEqual([
+      [false, undefined, "title"],
+      [undefined, undefined, "field"],
+      [undefined, undefined, "switch"],
+      [a.key, undefined, "blockLanguages", "field", "field"],
+      [b.key, undefined, "field"],
+      [false, "de", "title"],
+      [a.key, "de", "field"],
+      [a.key, "lv", "field"],
+    ])
+  })
+
   it("lists a choice only when it is another one", () => {
     const type = define("hero", { side: "select" })
     type.fields[0].options = [
@@ -190,15 +283,18 @@ describe("changesOf", () => {
         { kind: "field", locale: "de", item, text: "Neu" },
         { kind: "field", locale: "de", item, field: { name: "answer" }, text: "" },
       ])
-      expect(
-        changesIn(withGerman(text("Alt", "Aa"), text("Ja")), stored)
-      ).toMatchObject([{ kind: "confirmed", locale: "de", item: { key: a.key } }])
-      expect(
-        changesIn(
-          withGerman({ ...text("Alt"), replaces: "X" }, text("Ja")),
-          stored
-        )
-      ).toMatchObject([{ kind: "kept", locale: "de", item: { key: a.key } }])
+      const old = withGerman(text("Alt", "Aa"), text("Ja"))
+      const kept = withGerman({ ...text("Alt"), replaces: "X" }, text("Ja"))
+      for (const [block, before, kind] of [
+        [stored, old, "confirmed"],
+        [old, stored, "unconfirmed"],
+        [kept, stored, "kept"],
+        [stored, kept, "unkept"],
+      ] as const) {
+        expect(changesIn(block, before)).toMatchObject([
+          { kind, locale: "de", item: { key: a.key } },
+        ])
+      }
     })
 
     it("has only the texts of the items in a block that was added", () => {
@@ -268,6 +364,32 @@ describe("changesOf, in other languages", () => {
     expect(
       changesOf({ content, stored: { ...CONTENT, blocks: [] } }, PAGE, [HERO])
     ).toMatchObject([{ kind: "title", locale: "de", text: "Wir" }])
+  })
+
+  it("lists what an undo takes back when the text stays the same", () => {
+    const withTitle = (title?: object) => ({
+      ...CONTENT,
+      title: "Us",
+      blocks: [],
+      translations: { de: inLanguage(title ? { title } : {}) },
+    })
+    const correct = withTitle(text("Wir", "Us"))
+    const outdated = withTitle(text("Wir", "We"))
+    const kept = withTitle({ ...text("Wir", "Us"), replaces: "Uns" })
+    const keptEmpty = withTitle({ ...text("", "Us"), replaces: "Uns" })
+    for (const [content, stored, kind] of [
+      [outdated, correct, "unconfirmed"],
+      [correct, outdated, "confirmed"],
+      [correct, kept, "unkept"],
+      [withTitle(), keptEmpty, "unkept"],
+      [keptEmpty, withTitle(), "kept"],
+      // It was confirmed beside the stored title, because the new one is refused.
+      [{ ...correct, title: "No!" }, outdated, "confirmed"],
+    ] as const) {
+      expect(changesOf({ content, stored }, PAGE, [HERO])).toContainEqual(
+        expect.objectContaining({ kind, locale: "de" })
+      )
+    }
   })
 
   it("lists addresses and switches, but no language that has nothing", () => {
