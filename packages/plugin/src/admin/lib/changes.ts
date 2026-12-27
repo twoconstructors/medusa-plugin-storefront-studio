@@ -46,10 +46,10 @@ export type Change =
     }
   /**
    * A translation that is the same, but was marked as still correct, or was kept
-   * over a text that was edited in Medusa.
+   * over a text that was edited in Medusa. Or neither any more, after an undo.
    */
   | {
-      kind: "confirmed" | "kept"
+      kind: "confirmed" | "unconfirmed" | "kept" | "unkept"
       /** Missing for the title. */
       definition?: DefinitionDescription
       field?: FieldDescription
@@ -325,12 +325,21 @@ function translationChanges(
         const before = translationOf(stored, path)
         const text = now?.value ?? ""
         if (text === (before?.value ?? "")) {
-          if (now?.replaces !== undefined && now.replaces !== before?.replaces) {
-            return [{ kind: "kept", definition, field, block, item, locale }]
+          const place = { definition, field, block, item, locale }
+          if (now?.replaces !== before?.replaces) {
+            const isKept = now?.replaces !== undefined
+            return [{ kind: isKept ? "kept" : "unkept", ...place }]
           }
-          return now && now.original !== before?.original
-            ? [{ kind: "confirmed", definition, field, block, item, locale }]
-            : []
+          if (!now || now.original === before?.original) {
+            return []
+          }
+          // The stored original counts too: while the server refuses the one on
+          // the screen, a translation is confirmed beside that.
+          const original = originalPath(path)
+          const isCurrent = [content, stored].some(
+            (one) => partOf(one, original) === now.original
+          )
+          return [{ kind: isCurrent ? "confirmed" : "unconfirmed", ...place }]
         }
         return [
           definition && field

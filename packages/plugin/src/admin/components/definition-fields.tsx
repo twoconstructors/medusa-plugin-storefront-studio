@@ -85,7 +85,7 @@ export const DefinitionFields = ({
         path={pathOf(field.name)}
         error={errorAt(errors, pathOf(field.name), field)}
         hint={hints[field.name]}
-        onChange={(value) => onChange(field.name, value, isTyped(field.kind))}
+        onChange={(value, isTyped) => onChange(field.name, value, isTyped)}
       />
     ))
     const [{ name, kind }] = row
@@ -98,17 +98,6 @@ export const DefinitionFields = ({
       </div>
     )
   })
-
-const TYPED: readonly FieldKind[] = [
-  "text",
-  "textarea",
-  "rich_text",
-  "link",
-  "number",
-]
-
-/** Whether a field of the kind is typed in, where one change follows another. */
-export const isTyped = (kind: FieldKind): boolean => TYPED.includes(kind)
 
 /** Of a field with several products also that of the first of them that has one. */
 const errorAt = (
@@ -147,7 +136,7 @@ const DefinitionField = ({
   path: string
   error: ContentError | undefined
   hint: string | undefined
-  onChange: (value: FieldValue) => void
+  onChange: (value: FieldValue, isTyped: boolean) => void
 }) => {
   const { kind, required, options } = field
   const {
@@ -181,7 +170,9 @@ const DefinitionField = ({
             path={path}
             onTakeOut={
               // A choice always has one of its options.
-              kind === "select" ? undefined : () => onChange(emptyValue(field))
+              kind === "select"
+                ? undefined
+                : () => onChange(emptyValue(field), false)
             }
           />
         )
@@ -249,10 +240,13 @@ export const FieldControl = ({
   /** For an `image`, what it is for. */
   hint?: string
   value: FieldValue | undefined
-  onChange: (value: FieldValue) => void
+  /** What is typed without a long pause is one change to undo. The rest is not. */
+  onChange: (value: FieldValue, isTyped: boolean) => void
 }) => {
   const { t } = useTranslation()
   const text = String(value ?? "")
+  const type = (value: FieldValue) => onChange(value, true)
+  const choose = (value: FieldValue) => onChange(value, false)
 
   switch (kind) {
     case "text":
@@ -262,7 +256,7 @@ export const FieldControl = ({
           className="sfs-input"
           autoComplete="off"
           value={text}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => type(event.target.value)}
         />
       )
     case "textarea":
@@ -274,7 +268,7 @@ export const FieldControl = ({
           style={{ "--sfs-rows": rows } as CSSProperties}
           autoComplete="off"
           value={text}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => type(event.target.value)}
         />
       )
     case "link":
@@ -288,7 +282,7 @@ export const FieldControl = ({
           inputMode="url"
           placeholder={t("storefrontStudio.editor.link")}
           value={text}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => type(event.target.value)}
         />
       )
     case "rich_text":
@@ -305,7 +299,7 @@ export const FieldControl = ({
         <Switch
           {...control}
           checked={value === true}
-          onCheckedChange={onChange}
+          onCheckedChange={choose}
         />
       )
     case "number":
@@ -316,7 +310,7 @@ export const FieldControl = ({
           autoComplete="off"
           inputMode="numeric"
           value={text}
-          onChange={(event) => onChange(typedNumber(event.target.value))}
+          onChange={(event) => type(typedNumber(event.target.value))}
         />
       )
     case "products":
@@ -327,7 +321,7 @@ export const FieldControl = ({
           path={path}
           error={error}
           value={idsIn(value)}
-          onChange={onChange}
+          onChange={choose}
         />
       )
     case "collection":
@@ -337,7 +331,7 @@ export const FieldControl = ({
           label={label}
           error={error}
           value={text}
-          onChange={onChange}
+          onChange={choose}
         />
       )
     case "select":
@@ -346,7 +340,7 @@ export const FieldControl = ({
           {...control}
           aria-label={label}
           value={text}
-          onValueChange={onChange}
+          onValueChange={choose}
         >
           {options.map((option) => (
             <RadioGroup.ChoiceBox
@@ -359,7 +353,7 @@ export const FieldControl = ({
           ))}
         </RadioGroup>
       ) : (
-        <Select value={text} onValueChange={onChange}>
+        <Select value={text} onValueChange={choose}>
           <Select.Trigger {...control} className="sfs-input" aria-label={label}>
             {/* Only when what was chosen is gone from the options. */}
             <Select.Value placeholder={t("storefrontStudio.editor.select")} />
@@ -380,7 +374,7 @@ export const FieldControl = ({
           label={label}
           value={text}
           hint={hint}
-          onChange={onChange}
+          onChange={choose}
         />
       )
   }

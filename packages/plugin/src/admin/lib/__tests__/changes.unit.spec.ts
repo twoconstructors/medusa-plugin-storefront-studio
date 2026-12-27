@@ -216,15 +216,18 @@ describe("changesOf", () => {
         { kind: "field", locale: "de", item, text: "Neu" },
         { kind: "field", locale: "de", item, field: { name: "answer" }, text: "" },
       ])
-      expect(
-        changesIn(withGerman(text("Alt", "Aa"), text("Ja")), stored)
-      ).toMatchObject([{ kind: "confirmed", locale: "de", item: { key: a.key } }])
-      expect(
-        changesIn(
-          withGerman({ ...text("Alt"), replaces: "X" }, text("Ja")),
-          stored
-        )
-      ).toMatchObject([{ kind: "kept", locale: "de", item: { key: a.key } }])
+      const old = withGerman(text("Alt", "Aa"), text("Ja"))
+      const kept = withGerman({ ...text("Alt"), replaces: "X" }, text("Ja"))
+      for (const [block, before, kind] of [
+        [stored, old, "confirmed"],
+        [old, stored, "unconfirmed"],
+        [kept, stored, "kept"],
+        [stored, kept, "unkept"],
+      ] as const) {
+        expect(changesIn(block, before)).toMatchObject([
+          { kind, locale: "de", item: { key: a.key } },
+        ])
+      }
     })
 
     it("has only the texts of the items in a block that was added", () => {
@@ -294,6 +297,32 @@ describe("changesOf, in other languages", () => {
     expect(
       changesOf({ content, stored: { ...CONTENT, blocks: [] } }, PAGE, [HERO])
     ).toMatchObject([{ kind: "title", locale: "de", text: "Wir" }])
+  })
+
+  it("lists what an undo takes back when the text stays the same", () => {
+    const withTitle = (title?: object) => ({
+      ...CONTENT,
+      title: "Us",
+      blocks: [],
+      translations: { de: inLanguage(title ? { title } : {}) },
+    })
+    const correct = withTitle(text("Wir", "Us"))
+    const outdated = withTitle(text("Wir", "We"))
+    const kept = withTitle({ ...text("Wir", "Us"), replaces: "Uns" })
+    const keptEmpty = withTitle({ ...text("", "Us"), replaces: "Uns" })
+    for (const [content, stored, kind] of [
+      [outdated, correct, "unconfirmed"],
+      [correct, outdated, "confirmed"],
+      [correct, kept, "unkept"],
+      [withTitle(), keptEmpty, "unkept"],
+      [keptEmpty, withTitle(), "kept"],
+      // It was confirmed beside the stored title, because the new one is refused.
+      [{ ...correct, title: "No!" }, outdated, "confirmed"],
+    ] as const) {
+      expect(changesOf({ content, stored }, PAGE, [HERO])).toContainEqual(
+        expect.objectContaining({ kind, locale: "de" })
+      )
+    }
   })
 
   it("lists addresses and switches, but no language that has nothing", () => {

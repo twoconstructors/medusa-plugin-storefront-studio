@@ -153,7 +153,7 @@ const IN_ITEM = /^fields\.([^.]+)\.([^.]+)\.(.+)$/
 
 /**
  * The server names a block and an item by its id, or by its position when it has
- * none. A path that is not in a block stays as it is.
+ * none or one that is refused. A path that is not in a block stays as it is.
  */
 export function ownPath(path: string, sent: EditedBlock[]): string {
   const found = findNamed(path, BLOCK, sent)
@@ -179,13 +179,13 @@ function findNamed<Thing extends { id?: string }>(
   start: string,
   things: Thing[]
 ): [thing: Thing, rest: string] | undefined {
-  for (const [index, thing] of things.entries()) {
-    const own = `${start}${thing.id ?? index}.`
-    if (path.startsWith(own)) {
-      return [thing, path.slice(own.length)]
-    }
-  }
-  return undefined
+  const at = (name: string | number) => `${start}${name}.`
+  const byId = things.find(
+    ({ id }) => id !== undefined && path.startsWith(at(id))
+  )
+  const index = things.findIndex((_, index) => path.startsWith(at(index)))
+  const thing = byId ?? things[index]
+  return thing && [thing, path.slice(at(byId?.id ?? index).length)]
 }
 
 const blockOf = ({ blocks }: EditedContent, key: string) =>
@@ -429,8 +429,8 @@ function withText(
 
 /**
  * Where `content` has another value, also in an item of a list, and where it has
- * lost a field of a block or an item. It has every field of the entry itself that
- * `other` has.
+ * lost a field: one that was taken out, or that an undo takes back to when the
+ * draft did not have it yet. The server fills in one that its definition has.
  */
 export function differingValues(
   content: EditedContent,
@@ -440,7 +440,9 @@ export function differingValues(
     "title",
     "slug",
     "sales_channel_ids",
-    ...Object.keys(content.fields).map((name) => FIELD + name),
+    ...Object.keys({ ...content.fields, ...other.fields }).map(
+      (name) => FIELD + name
+    ),
     ...translatedPaths(content.translations, other.translations, (own) => [
       "slug",
       "is_enabled",

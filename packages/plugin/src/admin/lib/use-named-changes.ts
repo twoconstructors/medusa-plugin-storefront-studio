@@ -104,7 +104,9 @@ export function useNamedChanges(
                 }),
           }
         case "confirmed":
+        case "unconfirmed":
         case "kept":
+        case "unkept":
           return {
             label: inLanguage(
               nameOf({ name: "title", ...change }).full,

@@ -858,8 +858,7 @@ export class DraftStore<Entry extends StoredEntry> {
   }
 
   private refuse(errors: ContentError[], sent: EditedContent): void {
-    // Chosen products have the same codes, but not this path.
-    if (errors.some(({ path }) => path.endsWith(".id")) && this.dropOldIds()) {
+    if (this.dropRefusedIds(errors, sent)) {
       return
     }
     const changed = differingValues(sent, this.stored)
@@ -885,24 +884,29 @@ export class DraftStore<Entry extends StoredEntry> {
 
   /**
    * The server takes the id of what an undo brings back, unless it is of a form that
-   * its definition had before. Without one, it gets a new one. `false` when there is
-   * no such id.
+   * its definition had before, or another entry has it by now. Without one, it gets a
+   * new one. `false` when no such id was refused, so that this comes to an end.
    */
-  private dropOldIds(): boolean {
+  private dropRefusedIds(errors: ContentError[], sent: EditedContent): boolean {
     const stored = new Set(idsByKey(this.stored.blocks).map(([key]) => key))
-    const old = idsByKey(this.content.blocks)
+    const old = idsByKey(sent.blocks)
       .map(([key]) => key)
       .filter((key) => !stored.has(key))
-    old.forEach((key) => this.ids.delete(key))
+    // Chosen products have the same codes, but not such a path.
+    const paths = errors.map(({ path }) => ownPath(path, sent.blocks))
+    const refused = old.filter((key) =>
+      paths.some((path) => path.endsWith(`.${key}.id`))
+    )
+    refused.forEach((key) => this.ids.delete(key))
     this.content = {
       ...this.content,
       blocks: this.content.blocks.map((block) =>
         mapWithItems(block, (thing) =>
-          old.includes(thing.key) ? { ...thing, id: undefined } : thing
+          refused.includes(thing.key) ? { ...thing, id: undefined } : thing
         )
       ),
     }
-    return old.length > 0
+    return refused.length > 0
   }
 
   /**

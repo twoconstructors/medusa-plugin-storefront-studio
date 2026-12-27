@@ -39,7 +39,8 @@ export const RichTextField = ({
   label: string
   /** As it is stored: Tiptap's JSON, or `""`. */
   value: string
-  onChange: (value: string) => void
+  /** A change from the toolbar or of only the formatting is not typed. */
+  onChange: (value: string, isTyped: boolean) => void
   "aria-invalid"?: true
   "aria-describedby"?: string
 }) => {
@@ -71,12 +72,17 @@ export const RichTextField = ({
         return true
       },
     },
-    onUpdate: ({ editor }) => {
+    onUpdate: ({ editor, transaction }) => {
       const changed = toValue(editor)
       // An empty heading is still an empty text, for example.
       if (changed !== shown.current) {
         shown.current = changed
-        onChange(changed)
+        onChange(
+          changed,
+          !transaction.getMeta(BY_TOOLBAR) &&
+            // The keys for bold, for example, leave the text as it is.
+            textIn(transaction.before) !== textIn(editor.state.doc)
+        )
       }
     },
   })
@@ -104,6 +110,16 @@ export const RichTextField = ({
     </div>
   )
 }
+
+/** Marks what a button of the toolbar or the form of a link does. */
+const BY_TOOLBAR = "sfsToolbar"
+
+const fromToolbar = (editor: Editor) =>
+  editor.chain().focus().setMeta(BY_TOOLBAR, true)
+
+/** Without the formatting. */
+const textIn = (doc: Editor["state"]["doc"]): string =>
+  doc.textBetween(0, doc.content.size, "\n", "\n")
 
 type Format = {
   /** Of its text, below `storefrontStudio.editor.richText`. */
@@ -237,7 +253,7 @@ const Toolbar = ({
           key={name}
           {...propsOf(name)}
           aria-pressed={isActive && active.includes(name)}
-          onClick={() => apply(editor.chain().focus()).run()}
+          onClick={() => apply(fromToolbar(editor)).run()}
         >
           {icon}
         </ToolbarButton>
@@ -286,7 +302,7 @@ const LinkButton = ({
   })
 
   const change = (apply: (chain: ChainedCommands) => ChainedCommands) => {
-    apply(editor.chain().focus()).run()
+    apply(fromToolbar(editor)).run()
     isDone.current = true
     setOpen(false)
   }

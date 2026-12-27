@@ -171,8 +171,8 @@ test("a text with formatting goes back like any other field", async ({
   const box = richTextBox(page)
   await box.click()
   await page.keyboard.press("End")
+  // Without a pause: only what is typed goes together.
   await page.keyboard.type(" there")
-  await page.waitForTimeout(PAUSE)
   await page.keyboard.press("ControlOrMeta+a")
   await button(page, "Bold").click()
   await expect(box.locator("strong")).toHaveText("Hello there")
@@ -196,6 +196,51 @@ test("a text with formatting goes back like any other field", async ({
   await page.keyboard.type("!")
   await expect(box).toHaveText("Hello there!")
   await expect(redo(page)).toBeDisabled()
+})
+
+test("each formatting of a text is a change of its own", async ({
+  page,
+  open,
+}) => {
+  await open({ type: "rich_text", fields: { content: richText("Hello") } })
+  await toggle(page, "Rich text: Hello").click()
+  const box = richTextBox(page)
+  await box.click()
+  await page.keyboard.press("End")
+  await page.keyboard.type(" you")
+  // Those that change no text: a button, the keys, and the form of a link.
+  await button(page, "Heading 2").click()
+  await page.keyboard.press("ControlOrMeta+a")
+  await page.keyboard.press("ControlOrMeta+i")
+  await button(page, "Link").click()
+  const form = page.getByRole("dialog", { name: "Link" })
+  await form.getByRole("textbox").fill("/help")
+  await form.getByRole("textbox").press("Enter")
+  await expect(box.locator("h2 a")).toHaveText("Hello you")
+  // And one that adds something, right before what is typed.
+  await page.keyboard.press("End")
+  await button(page, "Line break").click()
+  await page.keyboard.type("Bye")
+  await expect(box.locator("h2")).toContainText("Bye")
+
+  await pressUndo(page)
+  await expect(box).not.toContainText("Bye")
+  await expect(box.locator("h2 br:not(.ProseMirror-trailingBreak)")).toHaveCount(1)
+  await pressUndo(page)
+  await expect(box.locator("h2 br:not(.ProseMirror-trailingBreak)")).toHaveCount(0)
+  await expect(box.locator("h2 a")).toHaveText("Hello you")
+  await pressUndo(page)
+  await expect(box.locator("a")).toHaveCount(0)
+  await expect(box.locator("h2 em")).toHaveText("Hello you")
+  await pressUndo(page)
+  await expect(box.locator("em")).toHaveCount(0)
+  await expect(box.locator("h2")).toHaveText("Hello you")
+  await pressUndo(page)
+  await expect(box.locator("h2")).toHaveCount(0)
+  await expect(box).toHaveText("Hello you")
+  await pressUndo(page)
+  await expect(box).toHaveText("Hello")
+  await expect(undo(page)).toBeDisabled()
 })
 
 test("blocks go back to their place, and one that was removed after its save", async ({
@@ -388,6 +433,49 @@ test.describe("with another language", () => {
       value: "Eins",
       original: "One",
     })
+  })
+
+  test("a translation goes back, also when its text stays the same", async ({
+    page,
+    open,
+    stored,
+  }) => {
+    const id = await open({
+      type: "rich_text",
+      fields: { content: richText("Hello") },
+      translations: {
+        [DE]: { content: { value: richText("Hallo"), original: richText("Hi") } },
+      },
+    })
+    await chooseLanguage(page, /^German/)
+    await toggle(page, "Rich text: Hallo").click()
+    await button(page, "Still correct: Text").click()
+    await expect(button(page, "Still correct: Text")).toHaveCount(0)
+    const box = richTextBox(page)
+    await expect(box).toBeFocused()
+    await page.keyboard.press("End")
+    await page.keyboard.type(" du")
+    await page.keyboard.press("ControlOrMeta+a")
+    await button(page, "Bold").click()
+    await expect(box.locator("strong")).toHaveText("Hallo du")
+
+    await pressUndo(page)
+    await expect(box.locator("strong")).toHaveCount(0)
+    await expect(box).toHaveText("Hallo du")
+    await pressUndo(page)
+    await expect(box).toHaveText("Hallo")
+    await pressUndo(page)
+    await expect(button(page, "Still correct: Text")).toBeVisible()
+    await expect(message(page)).toHaveText(
+      "Undone. Rich text, Text (German): Out of date again"
+    )
+    expect((await stored(id)).blocks[0].translations[DE].content.original).toBe(
+      richText("Hi")
+    )
+    await pressRedo(page)
+    await expect(message(page)).toHaveText(
+      "Redone. Rich text, Text (German): Marked as still correct"
+    )
   })
 })
 

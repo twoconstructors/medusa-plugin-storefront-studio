@@ -11,8 +11,9 @@ const isInEditor = (target: EventTarget | null): boolean =>
 
 /**
  * The keys to undo and to redo in the editor, in every field of it: the browser's
- * own would know only that field. Dialogs and drawers over the form are elsewhere in
- * the document, and keep the browser's.
+ * own list knows only what was typed, and not in which part of the page. Dialogs and
+ * drawers over the form are elsewhere in the document, and keep the browser's, as far
+ * as it stays in them.
  */
 export function useUndoKeys(onStep: (kind: Kind) => void): void {
   const step = useRef(onStep)

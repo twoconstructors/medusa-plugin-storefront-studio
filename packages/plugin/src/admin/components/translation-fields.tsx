@@ -26,7 +26,7 @@ import { isUnshowable } from "../lib/misfits"
 import { plainTextOf } from "../lib/plain-rich-text"
 import { useOriginalText } from "../lib/use-original-text"
 import { useReadable } from "../lib/use-readable"
-import { FieldControl, isTyped, rowsIn } from "./definition-fields"
+import { FieldControl, rowsIn } from "./definition-fields"
 import { EditChoice, TwoVersions, type SettleEdit } from "./edit-choice"
 import { focusField, FormField } from "./form-field"
 import { ImageField } from "./image-field"
@@ -337,7 +337,7 @@ export const TranslationField = ({
             label={label}
             rows={rows}
             value={isBroken ? undefined : translation?.value}
-            onChange={(value) => {
+            onChange={(value, isTyped) => {
               setChanging(true)
               translate(
                 path,
@@ -345,7 +345,7 @@ export const TranslationField = ({
                 edit && edit.medusa === typing?.settled
                   ? edit.medusa
                   : undefined,
-                isTyped(kind)
+                isTyped
               )
             }}
           />

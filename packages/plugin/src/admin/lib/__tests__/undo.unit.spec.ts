@@ -743,6 +743,77 @@ describe("DraftStore that undoes at a bad moment", () => {
     expect(store.getState().progress).toBe("saved")
     expect(blocks()[0]).toMatchObject({ key, id: expect.stringMatching(/^new_/) })
   })
+
+  it("gives a new id only to what the errors name, and comes to an end", async () => {
+    const { store, blocks, requests, save, pause, refuse, accept } = open({
+      blocks: [hero("old_1", "One"), faq("f1", "A", "B"), hero("h3", "Three")],
+    })
+    store.changeBlocks(() => [], blockPath(blocks()[0].key))
+    await save()
+    store.undo()
+    await pause()
+    const idsIn = (index: number) =>
+      requests[index].content.blocks.map(({ id }) => id)
+    const itemIdsIn = (index: number) =>
+      (requests[index].content.blocks[1].fields.questions as { id?: string }[]).map(
+        ({ id }) => id
+      )
+    // By its place, as the server names one with a wrong prefix.
+    await refuse(1, "blocks.0.id", "invalid_id")
+    expect(idsIn(2)).toEqual([undefined, "f1", "h3"])
+    expect(itemIdsIn(2)).toEqual(["f1_A", "f1_B"])
+    // By its id, as it names one that another entry has.
+    await refuse(2, "blocks.f1.fields.questions.f1_B.id", "duplicate_id")
+    expect(idsIn(3)).toEqual([undefined, "f1", "h3"])
+    expect(itemIdsIn(3)).toEqual(["f1_A", undefined])
+    await refuse(3, "blocks.h3.id", "duplicate_id")
+    expect(idsIn(4)).toEqual([undefined, "f1", undefined])
+    // There is nothing to leave out for the same error once more.
+    await refuse(4, "blocks.2.id", "duplicate_id")
+    expect(requests).toHaveLength(5)
+    expect(store.getState().failure).toMatchObject({ reason: "refused" })
+    void store.save()
+    await accept(5)
+    expect(store.getState().progress).toBe("saved")
+    expect(blocks().map(({ id }) => id)).toEqual([
+      expect.stringMatching(/^new_/),
+      "f1",
+      expect.stringMatching(/^new_/),
+    ])
+  })
+
+  it("takes back a field of the page that the draft did not have yet", async () => {
+    const { store, requests, pause, accept } = open({ title: "A", fields: {} })
+    store.change({ "fields.seo_title": "New" })
+    await pause()
+    await accept(0)
+    expect(store.getState().progress).toBe("saved")
+
+    store.undo()
+    expect(store.getState()).toMatchObject({
+      progress: "saving",
+      content: { fields: {} },
+    })
+    await pause()
+    // Left out, so that the server fills in what is empty for the field.
+    expect(requests[1].content.fields).toEqual({})
+    requests[1].answer({
+      entry: {
+        id: "e1",
+        status: "draft",
+        draft: { ...EMPTY, title: "A", revision: 3, saved_by: null },
+        medusa_edits: [],
+      },
+    })
+    await pause()
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      content: { fields: { seo_title: "" } },
+    })
+    expect(requests).toHaveLength(2)
+    store.redo()
+    expect(store.getState().content.fields).toEqual({ seo_title: "New" })
+  })
 })
 
 describe("what the server would refuse as new", () => {

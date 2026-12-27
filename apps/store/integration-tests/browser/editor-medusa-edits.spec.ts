@@ -202,6 +202,22 @@ test("the draft's text is kept, and takes the place of Medusa's", async ({
   })
   expect((await visit(DE)).title).toBe("Wir")
 
+  // An undo makes it open again, but not in the way of the cursor.
+  const message = editor(page).locator("[aria-live] > p", {
+    hasText: /^(Un|Re)done/,
+  })
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect(notice(page)).toContainText("1 text was changed")
+  await expect(field(page, "Heading")).toBeFocused()
+  await expect(message).toHaveText(
+    "Undone. Hero, Heading (German): No longer kept over the text in Medusa"
+  )
+  await page.keyboard.press("ControlOrMeta+Shift+z")
+  await expect(notice(page)).toBeHidden()
+  await expect(message).toHaveText(
+    "Redone. Hero, Heading (German): Kept over the text in Medusa"
+  )
+
   // It is settled, so what is typed next does not ask again.
   await field(page, "Heading").fill("Guten Tag")
   await expect(progress(page)).toHaveText("Saved")
