@@ -70,6 +70,7 @@ export const PlaceMenu = ({
   side,
   alignOffset,
   onAction,
+  children,
 }: {
   id: string
   name: string
@@ -91,6 +92,8 @@ export const PlaceMenu = ({
   side: "right" | "bottom"
   alignOffset?: number
   onAction: (action: PlaceAction) => void
+  /** What it has besides, between moving and removing. */
+  children?: ReactNode
 }) => {
   const { t } = useTranslation()
   const [isOpen, setOpen] = useState(false)
@@ -164,6 +167,12 @@ export const PlaceMenu = ({
           shortcut={{ text: text("moveDownKeys"), keys: "Alt+ArrowDown" }}
           onSelect={choose("down")}
         />
+        {children && (
+          <>
+            <DropdownMenu.Separator />
+            {children}
+          </>
+        )}
         {canRemove && (
           <>
             <DropdownMenu.Separator />

@@ -20,6 +20,7 @@ import { useErrorText } from "../lib/use-error-text"
 import { useFailureText } from "../lib/use-failure-text"
 import { useFieldName } from "../lib/use-field-name"
 import { useReadable } from "../lib/use-readable"
+import { useShownText } from "../lib/use-shown-text"
 import { Failure } from "./failure"
 
 /**
@@ -248,6 +249,7 @@ function useNamedChanges(
     ...content.blocks,
     ...stored.blocks.filter(({ key }) => !kept.has(key)),
   ])
+  const shownText = useShownText()
   const text = (key: string) => t(`storefrontStudio.editor.changes.${key}`)
   const inLanguage = (label: string, locale: string | undefined) =>
     locale === undefined ? label : `${label} (${languageName(locale)})`
@@ -344,6 +346,13 @@ function useNamedChanges(
               change.locale
             ),
             note: text(change.isOn ? "on" : "off"),
+          }
+        case "blockLanguages":
+          return {
+            label: `${nameOf(change).full}, ${t("storefrontStudio.editor.blocks.languages.name")}`,
+            note:
+              shownText(change.block) ??
+              t("storefrontStudio.editor.blocks.languages.everywhere"),
           }
         case "channels":
           return {

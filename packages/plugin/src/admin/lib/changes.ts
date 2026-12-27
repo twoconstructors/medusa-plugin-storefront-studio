@@ -85,6 +85,8 @@ export type Change =
     }
   /** Whether the page is on in a language. */
   | { kind: "language"; locale: string; isOn: boolean }
+  /** The languages that a block is shown in. */
+  | { kind: "blockLanguages"; block: EditedBlock }
   | { kind: "added" | "removed"; block: EditedBlock }
   /** An item of a list, with the definition of the item. */
   | {
@@ -128,6 +130,9 @@ export function changesOf(
     const known = before.get(block.key)
     if (!known) {
       changes.push({ kind: "added", block })
+    }
+    if (!isSame(block.locales, known?.locales ?? null)) {
+      changes.push({ kind: "blockLanguages", block })
     }
     const blockType = blockTypes.find(({ type }) => type === block.type)
     if (blockType) {

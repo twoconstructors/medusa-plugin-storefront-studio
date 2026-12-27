@@ -14,7 +14,12 @@ import {
   type EditedBlock,
   type EditedItem,
 } from "../blocks"
-import { blockFieldPath, itemFieldPath, translationPath } from "../draft-parts"
+import {
+  blockFieldPath,
+  blockLocalesPath,
+  itemFieldPath,
+  translationPath,
+} from "../draft-parts"
 import {
   DraftStore,
   FIRST_RETRY_DELAY,
@@ -1050,6 +1055,48 @@ describe("DraftStore with blocks", () => {
     await accept(1)
     expect(store.getState().progress).toBe("saved")
     expect(requests).toHaveLength(2)
+  })
+
+  it("saves the languages of a block, also those chosen while a save was on its way", async () => {
+    const { store, requests, pause, accept, refuse } = open({
+      blocks: [hero("A", "a"), hero("B", "b")],
+    })
+    const [a, b] = shown(store)
+    store.change({ [blockLocalesPath(a.key)]: ["original"] })
+    await pause()
+    expect(requests[0].content.blocks).toEqual([
+      { ...hero("A", "a"), locales: ["original"] },
+      hero("B", "b"),
+    ])
+    store.change({ [blockLocalesPath(a.key)]: ["original", "lv-LV"] })
+    store.change({ [blockLocalesPath(b.key)]: ["lv-LV"] })
+    await accept(0)
+    expect(shown(store).map(({ locales }) => locales)).toEqual([
+      ["original", "lv-LV"],
+      ["lv-LV"],
+    ])
+    await pause()
+    expect(requests[1].content.blocks).toEqual([
+      { ...hero("A", "a"), locales: ["original", "lv-LV"] },
+      { ...hero("B", "b"), locales: ["lv-LV"] },
+    ])
+    await accept(1)
+    expect(store.getState().progress).toBe("saved")
+
+    // All again, and with a change that is refused beside it.
+    store.change({
+      [blockLocalesPath(a.key)]: null,
+      [blockLocalesPath(b.key)]: ["?"],
+    })
+    await pause()
+    await refuse(2, "blocks.b.locales")
+    expect(requests[3].content.blocks).toEqual([
+      hero("A", "a"),
+      { ...hero("B", "b"), locales: ["lv-LV"] },
+    ])
+    await accept(3)
+    expect(store.getState().progress).toBe("incomplete")
+    expect(requests).toHaveLength(4)
   })
 
   it("sends products that were all taken out while a save was on its way", async () => {

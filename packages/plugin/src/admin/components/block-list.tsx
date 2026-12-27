@@ -23,6 +23,7 @@ import {
 import { isInUse, useDefinitionTexts } from "../lib/definitions"
 import {
   blockFieldPath,
+  blockLocalesPath,
   blockTypePath,
   isInBlock,
   localeOf,
@@ -34,8 +35,10 @@ import { idsIn } from "../lib/references"
 import { useBlockName } from "../lib/use-block-name"
 import { inSentence } from "../lib/use-content-error-text"
 import { useNextFocus } from "../lib/use-next-focus"
+import { useShownText } from "../lib/use-shown-text"
 import { AddBlockDrawer } from "./add-block-drawer"
 import { AskPrompt } from "./ask-prompt"
+import { useBlockLanguages } from "./block-languages"
 import { BlockIcon } from "./block-picture"
 import { DefinitionFields } from "./definition-fields"
 import { CONTROL } from "./form-field"
@@ -319,6 +322,7 @@ const Block = ({
   const { t } = useTranslation()
   const { fieldLabelOf } = useDefinitionTexts("block_types")
   const { key, type, fields } = block
+  const shownText = useShownText()
   const { row, button, isSorting } = useSortableRow(key)
   const isOpen = openKeys.has(key)
   const onToggle = () => onOpenChange(key, !isOpen)
@@ -408,6 +412,15 @@ const Block = ({
             field: inSentence(neededLabel),
             label: neededLabel,
           })
+  const shownSummary = isOpen ? "" : summaryText
+  const languages = useBlockLanguages(block, {
+    isGone: !definition,
+    onChange: (locales) => store.change({ [blockLocalesPath(key)]: locales }),
+  })
+  // In a language, a mark says whether it is shown there.
+  const shownIn = translating
+    ? undefined
+    : shownText(block, shownSummary === "" ? undefined : "inLine")
 
   return (
     <li
@@ -436,9 +449,19 @@ const Block = ({
           >
             {label}
           </Text>
-          {!isOpen && summaryText !== "" && (
-            <span className="sfs-block-summary sfs-cut text-ui-fg-muted">
-              {summaryText}
+          {(shownSummary !== "" || shownIn !== undefined) && (
+            <span className="sfs-block-summary text-ui-fg-muted">
+              {shownSummary !== "" && (
+                <span className="sfs-cut">
+                  {shownIn === undefined ? shownSummary : `${shownSummary},`}
+                </span>
+              )}
+              {shownIn !== undefined && (
+                <>
+                  {" "}
+                  <span className="sfs-cut">{shownIn}</span>
+                </>
+              )}
             </span>
           )}
         </h3>
@@ -490,7 +513,9 @@ const Block = ({
             side="right"
             alignOffset={-36}
             onAction={onAction}
-          />
+          >
+            {languages}
+          </PlaceMenu>
         )}
         <IconButton
           type="button"

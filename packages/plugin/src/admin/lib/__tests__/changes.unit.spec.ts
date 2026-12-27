@@ -103,6 +103,32 @@ describe("changesOf", () => {
     ])
   })
 
+  it("lists that a block is limited to languages, and that it is not any more", () => {
+    const block = withKey(hero({ heading: "A" }))
+    const limited = { ...block, locales: ["lv-LV"] }
+    const changesFrom = (before: EditedBlock[], now: EditedBlock) =>
+      changesOf(
+        {
+          content: { ...CONTENT, blocks: [now] },
+          stored: { ...CONTENT, blocks: before },
+        },
+        PAGE,
+        [HERO]
+      )
+    expect(changesFrom([block], limited)).toEqual([
+      { kind: "blockLanguages", block: limited },
+    ])
+    expect(changesFrom([limited], block)).toEqual([
+      { kind: "blockLanguages", block },
+    ])
+    expect(changesFrom([limited], limited)).toEqual([])
+    // Such as a copy that is not stored yet.
+    expect(changesFrom([], limited).slice(0, 2)).toEqual([
+      { kind: "added", block: limited },
+      { kind: "blockLanguages", block: limited },
+    ])
+  })
+
   it("lists a choice only when it is another one", () => {
     const type = define("hero", { side: "select" })
     type.fields[0].options = [

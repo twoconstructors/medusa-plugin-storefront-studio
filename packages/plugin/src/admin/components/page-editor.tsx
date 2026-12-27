@@ -456,7 +456,18 @@ const Editor = ({
 
   return (
     <ImageSavedContext value={countImageSave}>
-      <LanguagesContext value={{ locales: codes, nameOf: languageName }}>
+      <LanguagesContext
+        value={{
+          locales: codes,
+          state: languages
+            ? "known"
+            : languagesQuery.isError
+              ? "failed"
+              : "loading",
+          original: languages?.original ?? null,
+          nameOf: languageName,
+        }}
+      >
         <EditorHeader>
           <EditorState
             title={pageTitle}

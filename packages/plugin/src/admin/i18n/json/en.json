@@ -497,6 +497,21 @@
           "isLast": "This is the last block.",
           "remove": "Remove"
         },
+        "languages": {
+          "action": "Show in languages",
+          "title": "Show this block in",
+          "last": "Keep at least one language.",
+          "removed": "Also kept: {{languages}}, which this store no longer has.",
+          "others": "Other blocks stay in every language.",
+          "failed": "The languages could not be loaded.",
+          "only": "Shown in {{languages}} only",
+          "only_inLine": "shown in {{languages}} only",
+          "nowhere": "Not shown in any language",
+          "nowhere_inLine": "not shown in any language",
+          "everywhere": "Shown in every language",
+          "theOriginal": "the original",
+          "name": "Languages"
+        },
         "remove": {
           "title": "Remove this block?",
           "text": "{{name}} is removed from the page, with its translations. It can’t be undone."
