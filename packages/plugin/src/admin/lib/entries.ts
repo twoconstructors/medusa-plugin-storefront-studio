@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
@@ -13,6 +14,8 @@ import { emptyContent } from "./definitions"
 import type {
   PublishDraft,
   ReadEntry,
+  ReadVersion,
+  RestoreVersion,
   SaveFailure,
   SendDraft,
   StoredDraft,
@@ -142,28 +145,53 @@ const pathOf = (id: string) => `${ENTRIES}/${encodeURIComponent(id)}`
 export type LoadedEntry = { entry: Entry; wasPublished: boolean }
 
 /**
- * How long loading, saving or publishing an entry may take. Without an end, a connection that
- * is lost without a word would stop the editor for minutes.
+ * How long loading an entry may take, or a change of it. Without an end, a connection
+ * that is lost without a word would stop the editor for minutes.
  */
 const ENTRY_TIMEOUT = 60_000
 
 export async function loadEntry(id: string): Promise<LoadedEntry> {
-  const path = pathOf(id)
   const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
   const [{ entry }, { count }] = await Promise.all([
-    sdk.client.fetch<{ entry: Entry }>(path, { signal }),
-    sdk.client.fetch<{ count: number }>(`${path}/versions`, {
-      query: { limit: 1 },
-      signal,
-    }),
+    sdk.client.fetch<{ entry: Entry }>(pathOf(id), { signal }),
+    loadVersions(id, { limit: 1 }, signal),
   ])
   return { entry, wasPublished: count > 0 }
 }
 
-/** A published version, as it was when it was published. */
-export type PublishedVersion = DraftContent & {
+/** A published version, as a list has it. */
+export type VersionInList = {
   number: number
+  /** Of the draft that was published. */
+  revision: number
   published_at: string
+  /** `null` when it was no user, or one that is gone. */
+  published_by: { id: string; name: string } | null
+}
+
+/** A published version, as it was when it was published. */
+export type PublishedVersion = VersionInList & DraftContent
+
+const loadVersions = (
+  id: string,
+  query: { offset?: number; limit: number },
+  signal: AbortSignal
+) =>
+  sdk.client.fetch<{ versions: VersionInList[]; count: number }>(
+    `${pathOf(id)}/versions`,
+    { query, signal }
+  )
+
+async function loadVersion(
+  id: string,
+  number: number,
+  signal: AbortSignal
+): Promise<PublishedVersion> {
+  const { version } = await sdk.client.fetch<{ version: PublishedVersion }>(
+    `${pathOf(id)}/versions/${number}`,
+    { signal }
+  )
+  return version
 }
 
 /**
@@ -173,19 +201,9 @@ export type PublishedVersion = DraftContent & {
 export async function loadNewestVersion(
   id: string
 ): Promise<PublishedVersion | undefined> {
-  const path = `${pathOf(id)}/versions`
   const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
-  const { versions } = await sdk.client.fetch<{
-    versions: { number: number }[]
-  }>(path, { query: { limit: 1 }, signal })
-  if (versions.length === 0) {
-    return undefined
-  }
-  const { version } = await sdk.client.fetch<{ version: PublishedVersion }>(
-    `${path}/${versions[0].number}`,
-    { signal }
-  )
-  return version
+  const [newest] = (await loadVersions(id, { limit: 1 }, signal)).versions
+  return newest && (await loadVersion(id, newest.number, signal))
 }
 
 /** What visitors see of an entry that is live. */
@@ -207,6 +225,62 @@ export const useLiveVersion = (id: string, { enabled }: { enabled: boolean }) =>
     networkMode: "always",
   })
 
+/** How many versions of an entry are loaded at a time. */
+const VERSIONS_PAGE = 20
+
+/**
+ * The versions of an entry, newest first and in pages, and whether the newest one is
+ * live: it can have been taken offline since the editor was opened.
+ */
+export const useVersions = (id: string) =>
+  useInfiniteQuery({
+    queryKey: [QUERY_KEY, "versions", id],
+    queryFn: async ({ pageParam: offset }) => {
+      const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
+      const [page, opened] = await Promise.all([
+        loadVersions(id, { offset, limit: VERSIONS_PAGE }, signal),
+        offset === 0
+          ? sdk.client.fetch<{ entry: Entry }>(pathOf(id), { signal })
+          : undefined,
+      ])
+      return { ...page, isLive: opened != null && opened.entry.live !== null }
+    },
+    initialPageParam: 0,
+    getNextPageParam: ({ versions, count }, pages) => {
+      const loaded = pages.reduce((sum, page) => sum + page.versions.length, 0)
+      return versions.length > 0 && loaded < count ? loaded : undefined
+    },
+    select: ({ pages }) => ({
+      // A publish between two pages moves one of them to the next page.
+      versions: [
+        ...new Map(
+          pages
+            .flatMap(({ versions }) => versions)
+            .map((version) => [version.number, version])
+        ).values(),
+      ],
+      isLive: pages[0].isLive,
+    }),
+    staleTime: 0,
+    gcTime: 0,
+    networkMode: "always",
+  })
+
+/** A version, which never changes. */
+export const useVersion = (id: string | undefined, number: number | undefined) =>
+  useQuery({
+    queryKey: [QUERY_KEY, "version", id, number],
+    queryFn: () =>
+      loadVersion(
+        id as string,
+        number as number,
+        AbortSignal.timeout(ENTRY_TIMEOUT)
+      ),
+    enabled: id !== undefined && number !== undefined,
+    staleTime: Infinity,
+    networkMode: "always",
+  })
+
 /** Creates an entry of the type, or saves the draft of the one that is given. */
 export const sendDraft =
   (type: string): SendDraft<Entry> =>
@@ -222,13 +296,36 @@ export const sendDraft =
 export const publishDraft: PublishDraft<Entry> = ({ id, draft }) =>
   sendChange(`${pathOf(id)}/publish`, { revision: draft.revision }, true)
 
-/** A token for a storefront to show the entry's draft with, for 15 minutes. */
-export async function createPreviewToken(id: string): Promise<string> {
+export const restoreVersion: RestoreVersion<Entry> = ({ id, draft }, number) =>
+  sendChange<{ entry: Entry; warnings: ContentError[] }>(
+    `${pathOf(id)}/versions/${number}/restore`,
+    { revision: draft.revision },
+    true
+  )
+
+/** For when the answer to a restore was lost. */
+export const readVersion: ReadVersion<Entry> = async ({ id }, number) => {
+  try {
+    const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
+    return { content: await loadVersion(id, number, signal) }
+  } catch (error) {
+    return { failure: toFailure(error, true) }
+  }
+}
+
+/**
+ * A token for a storefront to show the entry's draft with, or one published version,
+ * for 15 minutes.
+ */
+export async function createPreviewToken(
+  id: string,
+  version?: number
+): Promise<string> {
   const { token } = await sdk.client.fetch<{ token: string }>(
     `${pathOf(id)}/preview-token`,
     {
       method: "POST",
-      body: {},
+      body: { version },
       signal: AbortSignal.timeout(ENTRY_TIMEOUT),
     }
   )

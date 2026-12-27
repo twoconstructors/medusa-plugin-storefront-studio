@@ -26,14 +26,13 @@ export const useStorefronts = () =>
   })
 
 /**
- * The storefronts that show the entry as it is stored, and the one that the
- * preview is on. A new entry is in all channels until it is stored.
+ * The storefronts that show what is in these sales channels, or in all with `null`,
+ * and the one that the preview is on.
  */
-export function useShownStorefronts(entry: Entry | undefined) {
+export function useShownStorefronts(channelIds: string[] | null) {
   const query = useStorefronts()
   const [chosen, setChosen] = useState<number>()
   const last = useRef<number>(undefined)
-  const channelIds = entry ? entry.draft.sales_channel_ids : null
   const shown = (query.data ?? [])
     // Two can have the same name.
     .map((storefront, index) => ({ ...storefront, index }))

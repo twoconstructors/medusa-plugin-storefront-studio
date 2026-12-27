@@ -4,6 +4,7 @@ import type {
   DraftContent,
 } from "../../definitions"
 import { isItems, listsIn } from "../../definitions/items"
+import { withoutReplaces } from "../../definitions/replaces"
 import {
   idsByKey,
   itemsOf,
@@ -46,7 +47,7 @@ export const LAST_RETRY_DELAY = 30_000
 export type StoredDraft = DraftContent & {
   revision: number
   /** `null` when it was no user, such as an API key. */
-  saved_by: { name: string } | null
+  saved_by: { id: string; name: string } | null
 }
 
 /** An entry as the server has it. `published` is live just as its draft is. */
@@ -57,7 +58,7 @@ type StoredEntry = {
   medusa_edits: MedusaEdit[] | null
 }
 
-/** Why a draft is not saved, or not published. */
+/** Why a draft is not saved or not published, or a version is not restored. */
 export type SaveFailure =
   /**
    * The connection was lost, or the server broke. It `mayBeStored` when the
@@ -92,10 +93,22 @@ export type PublishDraft<Entry> = (
   { entry: Entry } | { errors: ContentError[] } | { failure: SaveFailure }
 >
 
+/** Makes a published version the entry's draft, with answers like those to a save. */
+export type RestoreVersion<Entry> = (
+  entry: Entry,
+  number: number
+) => ReturnType<SendDraft<Entry>>
+
 /** Reads the entry as it is stored now. It never throws. */
 export type ReadEntry<Entry> = (
   entry: Entry
 ) => Promise<{ entry: Entry } | { failure: SaveFailure }>
+
+/** Reads what a published version of the entry has. It never throws. */
+export type ReadVersion<Entry> = (
+  entry: Entry,
+  number: number
+) => Promise<{ content: DraftContent } | { failure: SaveFailure }>
 
 export type DraftState<Entry> = {
   /** As the server last answered. Missing until it is stored. */
@@ -123,18 +136,24 @@ export type DraftState<Entry> = {
     | "incomplete"
     | "failed"
     | "publishing"
+    | "restoring"
     | "live"
   /**
-   * Why the last save or publish failed. It stays until there is another answer,
-   * also while saving is tried again by itself. A new entry is `maybe_created`
-   * when the answer was lost: sent again, there could be two.
+   * Why the last save, publish or restore failed. It stays until there is another
+   * answer, also while saving is tried again by itself. A new entry is
+   * `maybe_created` when the answer was lost: sent again, there could be two.
    */
   failure: SaveFailure | { reason: "maybe_created" } | undefined
   /**
    * What the failure stopped. `maybe_publish` when the answer to a publish was
-   * lost, so that the entry can be live or not.
+   * lost, so that the entry can be live or not, and `maybe_restore` when that to a
+   * restore was, so that the draft can be another one.
    */
-  failed: "save" | "publish" | "maybe_publish"
+  failed: "save" | "publish" | "maybe_publish" | "restore" | "maybe_restore"
+  /** Whether another draft may take the place of this one. Do not change it then. */
+  isRestoring: boolean
+  /** The last version that became the draft. Another object each time. */
+  restored: { number: number } | undefined
   /** Whether there is a change that the failure keeps from being saved. */
   isBlocked: boolean
   canUndo: boolean
@@ -167,8 +186,8 @@ export type Undone = {
  * that the server refuses stays on the screen, and the rest is saved without it.
  *
  * When an answer is lost, it reads the entry before it saves again, so that its
- * own save does not look like someone else's. It publishes only when it is told
- * to, never again by itself.
+ * own save does not look like someone else's. It publishes or restores a version
+ * only when it is told to, never again by itself.
  *
  * It has the one list of changes to undo. An undo is a change of the draft like any
  * other, and is saved like one.
@@ -180,7 +199,9 @@ export class DraftStore<Entry extends StoredEntry> {
   private readonly empty: DraftContent
   private readonly send: SendDraft<Entry>
   private readonly publishDraft: PublishDraft<Entry>
+  private readonly restoreVersion: RestoreVersion<Entry>
   private readonly read: ReadEntry<Entry>
+  private readonly readVersion: ReadVersion<Entry>
   private readonly isForGood: IsForGood
 
   private readonly changes = new UndoList()
@@ -204,13 +225,16 @@ export class DraftStore<Entry extends StoredEntry> {
   private unanswered: EditedContent[] = []
   /** Whether the answer to a publish was lost. The entry can be live. */
   private isPublishLost = false
+  /** The version that is the draft or not, because the answer to that was lost. */
+  private lostRestore: number | undefined
   /** Whether any of that could have been done since the entry was read. */
   private mustRead = false
 
   private warnings: ContentError[] = []
   private unpublished: DraftState<Entry>["unpublished"]
   private isJustPublished = false
-  private hasPublished = false
+  private restored: DraftState<Entry>["restored"]
+  private hasSucceeded = false
 
   /** Until the pause in typing is long enough. */
   private timer: ReturnType<typeof setTimeout> | undefined
@@ -219,8 +243,10 @@ export class DraftStore<Entry extends StoredEntry> {
   private retries = 0
   private isOpen = false
   private running: Promise<void> | undefined
-  /** With the saves before it. */
-  private publishing: Promise<void> | undefined
+  /** The publish or the restore that is running, with the saves before it. */
+  private task:
+    | { progress: "publishing" | "restoring"; done: Promise<void> }
+    | undefined
 
   private state: DraftState<Entry>
   private readonly listeners = new Set<() => void>()
@@ -231,7 +257,9 @@ export class DraftStore<Entry extends StoredEntry> {
     empty: DraftContent
     send: SendDraft<Entry>
     publish: PublishDraft<Entry>
+    restore: RestoreVersion<Entry>
     read: ReadEntry<Entry>
+    readVersion: ReadVersion<Entry>
     /** By default, every change can be undone. */
     isForGood?: IsForGood
   }) {
@@ -241,7 +269,9 @@ export class DraftStore<Entry extends StoredEntry> {
     this.content = this.stored
     this.send = options.send
     this.publishDraft = options.publish
+    this.restoreVersion = options.restore
     this.read = options.read
+    this.readVersion = options.readVersion
     this.isForGood = options.isForGood ?? (() => false)
     this.learnIds()
     this.state = this.toState()
@@ -423,7 +453,7 @@ export class DraftStore<Entry extends StoredEntry> {
     clearTimeout(this.timer)
     this.timer = undefined
     // A publish saves by itself what is changed before it or during it.
-    if (!this.isStopped() && !this.publishing) {
+    if (!this.isStopped() && !this.task) {
       if (this.hasMoreToSend()) {
         this.timer = setTimeout(() => void this.run(), SAVE_DELAY)
       } else if (!this.running) {
@@ -438,19 +468,20 @@ export class DraftStore<Entry extends StoredEntry> {
   /**
    * Whether the server may have something else than the screen. That is so during
    * every save: a change that was undone meanwhile is still on its way. A publish
-   * counts too, because its answer is worth waiting for.
+   * and a restore count too, because their answer is worth waiting for.
    */
   isUnsaved(): boolean {
-    return this.isPublishing() || this.hasUnsaved()
+    return this.isBusy() || this.hasUnsaved()
   }
 
-  isPublishing(): boolean {
-    return this.publishing !== undefined
+  /** Whether it is being published, or a version is being restored. */
+  isBusy(): boolean {
+    return this.task !== undefined
   }
 
-  /** Whether the last publish made it live, also when it was changed since. */
-  didPublish(): boolean {
-    return this.hasPublished
+  /** Whether the last of those was done, also when the draft was changed since. */
+  didSucceed(): boolean {
+    return this.hasSucceeded
   }
 
   private hasUnsaved(): boolean {
@@ -500,6 +531,7 @@ export class DraftStore<Entry extends StoredEntry> {
     this.refusals.clear()
     this.unanswered = []
     this.isPublishLost = false
+    this.lostRestore = undefined
     this.mustRead = false
     this.isBlocked = false
     this.untold = undefined
@@ -515,12 +547,23 @@ export class DraftStore<Entry extends StoredEntry> {
    * then. If not, the state tells why.
    */
   async prepare(): Promise<boolean> {
+    return (await this.settle()) && this.entry?.status !== "published"
+  }
+
+  /**
+   * Saves what the screen shows, and tells whether that and nothing else is the
+   * draft that is stored. If not, the state tells why.
+   */
+  async settle(): Promise<boolean> {
+    return (await this.finish()) && this.isSettled()
+  }
+
+  private isSettled(): boolean {
     return (
-      (await this.finish()) &&
+      this.entry !== undefined &&
       !this.isStopped() &&
       !this.isPublishLost &&
-      this.entry !== undefined &&
-      this.entry.status !== "published"
+      this.lostRestore === undefined
     )
   }
 
@@ -529,23 +572,175 @@ export class DraftStore<Entry extends StoredEntry> {
    * saving has stopped. The state then tells what came of it.
    */
   publish(): Promise<void> {
-    this.publishing ??= this.publishAll().finally(() => {
-      this.publishing = undefined
-      this.takeStock()
-      if (this.failure === undefined && this.hasMoreToSend()) {
-        // It was changed during the publish.
-        void this.run()
-      } else if (this.retryTimer === undefined) {
-        this.waitForConnection()
-      }
+    return this.start("publishing", () => this.publishAll())
+  }
+
+  /**
+   * Saves what the screen shows and puts a published version in its place, unless
+   * it cannot be saved. The state then tells what came of it.
+   */
+  restore(number: number): Promise<void> {
+    return this.start("restoring", () => this.restoreAll(number))
+  }
+
+  /** One at a time: what is running is not started again. */
+  private start(
+    progress: "publishing" | "restoring",
+    doAll: () => Promise<void>
+  ): Promise<void> {
+    if (!this.task) {
+      this.hasSucceeded = false
+      const done = doAll().finally(() => {
+        this.task = undefined
+        this.takeStock()
+        if (this.failure === undefined && this.hasMoreToSend()) {
+          // It was changed during the publish.
+          void this.run()
+        } else if (this.retryTimer === undefined) {
+          this.waitForConnection()
+        }
+        this.update()
+      })
+      this.task = { progress, done }
       this.update()
-    })
+    }
+    return this.task.done
+  }
+
+  private async restoreAll(number: number): Promise<void> {
+    let isDone = false
+    while (
+      !isDone &&
+      (await this.saveAll()) &&
+      this.isSettled() &&
+      this.entry
+    ) {
+      // What comes of this one counts.
+      this.untold = undefined
+      isDone = await this.restoreOnce(this.entry, number)
+    }
+  }
+
+  /** Not done when the same draft has a new revision, on which it is based then. */
+  private async restoreOnce(entry: Entry, number: number): Promise<boolean> {
+    const result = await this.restoreVersion(entry, number)
+    if ("entry" in result) {
+      this.takeRestored(result.entry, number, result.warnings)
+      return true
+    }
+    this.failed = "restore"
+    if ("errors" in result) {
+      this.failure = { reason: "refused", error: result.errors[0] }
+      return true
+    }
+    const { failure } = result
+    if (failure.reason === "conflict") {
+      if (await this.takeOverOwn(entry)) {
+        return false
+      }
+      // It can be an earlier restore of the same version, which arrived late.
+      const found = await this.compare(entry, number)
+      if ("isVersion" in found) {
+        this.takeRestored(found.entry, number)
+        return true
+      }
+    }
+    this.failure = failure
+    if (failure.reason === "deleted") {
+      this.forgetStored()
+    } else if (failure.reason === "no_answer" && failure.mayBeStored) {
+      this.lostRestore = number
+      this.mustRead = true
+      await this.findRestored(entry, number)
+    }
+    return true
+  }
+
+  private takeRestored(
+    entry: Entry,
+    number: number,
+    warnings: ContentError[] = []
+  ): void {
+    this.replace(entry)
+    this.failed = "save"
+    this.warnings = warnings
+    this.restored = { number }
+    this.hasSucceeded = true
     this.update()
-    return this.publishing
+  }
+
+  /** Finds out whether a restore without an answer has changed the draft. */
+  private async findRestored(entry: Entry, number: number): Promise<void> {
+    const found = await this.compare(entry, number)
+    if ("failure" in found) {
+      this.failed = "maybe_restore"
+      this.failure = found.failure
+      if (found.failure.reason === "deleted") {
+        this.failed = "restore"
+        this.lostRestore = undefined
+        this.forgetStored()
+      }
+      return
+    }
+    if ("isVersion" in found) {
+      this.takeRestored(found.entry, number)
+      return
+    }
+    this.mustRead = false
+    this.lostRestore = undefined
+    this.failed = "restore"
+    if ("own" in found) {
+      if (found.entry.draft.revision !== entry.draft.revision) {
+        this.accept(found.entry, found.own)
+      }
+      this.failure = { reason: "no_answer", mayBeStored: false }
+    } else {
+      this.failure = {
+        reason: "conflict",
+        savedBy: found.entry.draft.saved_by?.name ?? null,
+      }
+    }
+  }
+
+  /**
+   * What is stored now, after a request to restore a version: the draft from before
+   * it, the version, or someone else's draft.
+   */
+  private async compare(
+    entry: Entry,
+    number: number
+  ): Promise<
+    | { entry: Entry; own: EditedContent }
+    | { entry: Entry; isVersion: true }
+    | { entry: Entry }
+    | { failure: SaveFailure }
+  > {
+    const read = await this.read(entry)
+    if ("failure" in read) {
+      return read
+    }
+    const { draft } = read.entry
+    if (draft.revision === entry.draft.revision) {
+      return { entry: read.entry, own: this.stored }
+    }
+    const version = await this.readVersion(entry, number)
+    if ("failure" in version) {
+      return version
+    }
+    // First, because the draft from before it can be the same.
+    if (
+      isSameDraft(
+        toDraft(contentOf(draft)),
+        toDraft(contentOf(withoutReplaces(version.content)))
+      )
+    ) {
+      return { entry: read.entry, isVersion: true }
+    }
+    const own = this.findOwn(read.entry)
+    return { entry: read.entry, ...(own && { own }) }
   }
 
   private async publishAll(): Promise<void> {
-    this.hasPublished = false
     if (this.isPublishLost) {
       await this.save()
       if (this.isPublishLost) {
@@ -564,8 +759,8 @@ export class DraftStore<Entry extends StoredEntry> {
     ) {
       isDone = await this.publishOnce(this.entry)
     }
-    this.hasPublished = this.entry?.status === "published"
-    this.isJustPublished = this.hasPublished && !this.hasUnsaved()
+    this.hasSucceeded = this.entry?.status === "published"
+    this.isJustPublished = this.hasSucceeded && !this.hasUnsaved()
   }
 
   /** Not done when the same draft has a new revision, which is then published. */
@@ -681,12 +876,12 @@ export class DraftStore<Entry extends StoredEntry> {
 
   /**
    * Saves also what is typed meanwhile, and tells whether all of it is saved. A
-   * publish that is running is done then too. Why it failed stays in the state,
-   * where another save would replace it.
+   * publish or a restore that is running is done then too. Why it failed stays in
+   * the state, where another save would replace it.
    */
   async finish(): Promise<boolean> {
-    if (this.publishing) {
-      await this.publishing
+    if (this.task) {
+      await this.task.done
       if (this.failure !== undefined) {
         return !this.hasUnsaved()
       }
@@ -766,9 +961,14 @@ export class DraftStore<Entry extends StoredEntry> {
 
   /**
    * Finds out whether the server has one of the saves without an answer, and
-   * whether a publish without one has made the entry live.
+   * whether a publish without one has made the entry live, or a restore the draft
+   * another one.
    */
   private async readAgain(entry: Entry): Promise<void> {
+    if (this.lostRestore !== undefined) {
+      await this.findRestored(entry, this.lostRestore)
+      return
+    }
     const result = await this.read(entry)
     const wasPublished = this.isPublishLost
     this.failed = wasPublished ? "maybe_publish" : "save"
@@ -965,8 +1165,8 @@ export class DraftStore<Entry extends StoredEntry> {
     // After a publish that failed for good, all is saved but what is typed next.
     const failed = this.isStopped() && isChanged ? "save" : this.failed
     let progress: DraftState<Entry>["progress"] = "saved"
-    if (this.publishing) {
-      progress = "publishing"
+    if (this.task) {
+      progress = this.task.progress
     } else if (
       this.failure !== undefined &&
       (failed === "save" || isBlocked)
@@ -993,6 +1193,9 @@ export class DraftStore<Entry extends StoredEntry> {
       progress,
       failure: this.failure,
       failed,
+      isRestoring:
+        this.task?.progress === "restoring" || this.lostRestore !== undefined,
+      restored: this.restored,
       isBlocked,
       canUndo: this.changes.canUndo,
       canRedo: this.changes.canRedo,

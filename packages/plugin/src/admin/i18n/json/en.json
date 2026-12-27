@@ -266,10 +266,15 @@
           "text": "Add your storefront’s address to the plugin’s options to see drafts here. You can edit and publish without it."
         },
         "noBlocks": "Blocks you add show up here.",
+        "noBlocks_version": "This version has no blocks.",
+        "versionFailed": "The version could not be loaded",
+        "versionNotLoaded": "The version is not loaded yet",
         "notStored": "The page is not saved yet",
         "notShown": {
           "title": "No storefront shows this page",
-          "text": "It is in none of the sales channels that your storefronts show. You can choose others under Settings."
+          "title_version": "No storefront shows this version",
+          "text": "It is in none of the sales channels that your storefronts show. You can choose others under Settings.",
+          "text_version": "It is in none of the sales channels that your storefronts show. You can restore it, and then choose others under Settings."
         },
         "late": {
           "title": "{{name}} doesn’t answer",
@@ -308,6 +313,7 @@
         "incomplete": "Not everything is saved",
         "failed": "Not saved",
         "publishing": "Publishing…",
+        "restoring": "Restoring…",
         "published": "published",
         "notPublished": "not published"
       },
@@ -319,7 +325,9 @@
           "unchanged": "Nothing has changed since the last publish.",
           "refused": "A value has an error and is not saved. Correct it first.",
           "notSaved": "Your last changes are not saved.",
-          "notNewest": "There is a newer version. Load it first."
+          "notNewest": "There is a newer version. Load it first.",
+          "restoring": "A version is being restored.",
+          "maybeRestored": "It is not known yet whether the version was restored."
         },
         "summary": {
           "title": "Publish {{title}}",
@@ -363,12 +371,16 @@
       "failed": {
         "save": "Your changes are not saved.",
         "publish": "The page was not published.",
-        "maybe_publish": "The page may be published already, but the answer was lost."
+        "maybe_publish": "The page may be published already, but the answer was lost.",
+        "restore": "The version was not restored.",
+        "maybe_restore": "The version may be your draft already, but the answer was lost."
       },
       "failure": {
         "no_answer": "There is no connection to the server, or it has a problem. Saving is tried again by itself.",
         "no_answer_publish": "The connection was lost, or the server has a problem. Your changes are saved. Try again.",
         "no_answer_maybe_publish": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the page is live.",
+        "no_answer_restore": "The connection was lost, or the server has a problem. Your draft is as it was. Try again.",
+        "no_answer_maybe_restore": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether it is. Until then, you can’t change anything.",
         "conflict": "Someone else saved this page first.",
         "deleted": "This page was deleted in the meantime. Copy the texts that you want to keep.",
         "signed_out": "Your login has ended. Sign in again in another tab, then come back and try again.",
@@ -386,6 +398,8 @@
         "copyNoName": "Copy what you need, then load the newer version and carry on from there.",
         "publish": "Load {{name}}’s version, look at it, and then publish it.",
         "publishNoName": "Load the newer version, look at it, and then publish it.",
+        "restore": "Load {{name}}’s version and look at it. You can still restore the other one then.",
+        "restoreNoName": "Load the newer version and look at it. You can still restore the other one then.",
         "load": "Load {{name}}’s version",
         "loadNoName": "Load the newer version"
       },
@@ -421,12 +435,36 @@
         "nothingToUndo": "There is nothing to undo.",
         "nothingToRedo": "There is nothing to redo.",
         "publishing": "The page is being published.",
+        "viewing": "You’re looking at an earlier version.",
         "undone": "Undone. {{changes}}",
         "redone": "Redone. {{changes}}"
       },
       "tabs": {
         "content": "Content",
-        "settings": "Settings"
+        "settings": "Settings",
+        "history": "History"
+      },
+      "history": {
+        "text": "Every publish is kept. Restoring one replaces your draft, and visitors see nothing until you publish.",
+        "none": "There are no published versions yet.",
+        "loading": "Loading the versions",
+        "failed": "The versions could not be loaded.",
+        "older": "Show older versions",
+        "draft": "Draft",
+        "edited": "Edited {{date}}",
+        "editedBy": "Edited by {{name}}, {{date}}",
+        "editedByYou": "Edited by you, {{date}}",
+        "you": "You",
+        "live": "Live now",
+        "viewing": "You’re looking at the version from {{date}}",
+        "restore": "Restore as draft",
+        "restored": "The version from {{date}} is your draft now.",
+        "confirm": {
+          "title": "Replace your draft?",
+          "text": "Your draft has changes you haven’t published. Restoring the version from {{date}} replaces them.",
+          "live": "The live page doesn’t change.",
+          "action": "Replace draft"
+        }
       },
       "titleField": "Title",
       "titleHint": "Shown in this admin, and as the page’s name in menus and search results",
@@ -788,6 +826,8 @@
     },
     "date": {
       "today": "Today, {{time}}",
+      "todayInLine": "today {{time}}",
+      "dayAndTime": "{{day}}, {{time}}",
       "changesSince": "Changes since {{day}}",
       "changesSinceToday": "Changes since today, {{time}}"
     },

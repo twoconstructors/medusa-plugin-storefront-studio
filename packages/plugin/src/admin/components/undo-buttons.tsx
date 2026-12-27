@@ -17,23 +17,19 @@ const KEYS: Record<UndoKind, string> = {
 export const UndoButtons = ({
   canUndo,
   canRedo,
-  isPublishing,
+  reason,
   onStep,
 }: {
   canUndo: boolean
   canRedo: boolean
-  isPublishing: boolean
+  /** Why neither can be used now, whatever there is to undo. */
+  reason: string | undefined
   onStep: (kind: UndoKind) => void
 }) => {
   const { t } = useTranslation()
-  const reasonNot = (isPossible: boolean, nothing: string) => {
-    if (isPublishing) {
-      return t("storefrontStudio.editor.undo.publishing")
-    }
-    return isPossible
-      ? undefined
-      : t(`storefrontStudio.editor.undo.${nothing}`)
-  }
+  const reasonNot = (isPossible: boolean, nothing: string) =>
+    reason ??
+    (isPossible ? undefined : t(`storefrontStudio.editor.undo.${nothing}`))
   return (
     <div className="sfs-preview-buttons">
       <BarButton

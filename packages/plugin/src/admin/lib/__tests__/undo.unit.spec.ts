@@ -147,7 +147,9 @@ function open(draft?: Partial<DraftContent>) {
       new Promise((answer) => {
         publishes.push({ entry, answer })
       }),
+    restore: () => new Promise(() => {}),
     read: () => new Promise((answer) => reads.push(answer)),
+    readVersion: () => new Promise(() => {}),
     isForGood: (before, after, stored) =>
       losesOutdated(outdatedPaths(stored, PAGE, TYPES), before, after, stored),
   })

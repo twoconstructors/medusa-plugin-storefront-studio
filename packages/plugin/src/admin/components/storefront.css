@@ -350,8 +350,13 @@ div.sfs-sheet[data-state] {
 .sfs-side-drawer,
 .sfs-sheet,
 .sfs-confirm,
-.sfs-changes {
+.sfs-changes,
+.sfs-ask {
   border: 0;
+}
+
+.sfs-ask {
+  max-width: min(420px, calc(100% - 32px));
 }
 
 /* The full-screen editor: a header, and below it the form beside the preview. */
@@ -669,6 +674,81 @@ body:has(.sfs-editor) [data-sonner-toast] {
 
 .sfs-preview-frame:is([data-ready="false"], [data-empty="true"]) {
   visibility: hidden;
+}
+
+/* Above it, that this is a version from the history. */
+.sfs-version-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  min-height: 49px;
+  border-color: var(--tag-blue-border);
+  padding: 8px 16px;
+  background: var(--bg-highlight);
+  color: var(--tag-blue-text);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.sfs-version-bar > p {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* The draft and the versions that were published. */
+.sfs-versions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sfs-version-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border-radius: 8px;
+  outline: none;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.sfs-version-row:hover {
+  background: var(--bg-base-hover);
+}
+
+.sfs-version-row[aria-pressed="true"] {
+  background: var(--bg-base);
+  box-shadow: 0 0 0 2px var(--border-interactive);
+}
+
+/* Apart from the one that is chosen, which has a line around it too. */
+.sfs-version-row:focus-visible {
+  background: var(--bg-highlight);
+  box-shadow: 0 0 0 2px var(--border-interactive);
+}
+
+.sfs-version-name {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 38px;
+  justify-content: center;
+  overflow-wrap: anywhere;
+}
+
+.sfs-version-skeleton {
+  height: 58px;
+}
+
+.sfs-older-versions {
+  align-self: center;
+}
+
+.sfs-versions-notice {
+  margin-bottom: 0;
 }
 
 /* In place of a page that has no blocks. */
@@ -1948,8 +2028,18 @@ label.sfs-summary-language {
     border-radius: 8px;
   }
 
-  .sfs-no-preview button {
+  .sfs-no-preview button,
+  .sfs-version-bar button,
+  .sfs-older-versions,
+  .sfs-ask button {
     min-height: 44px;
+  }
+
+  .sfs-version-bar {
+    margin: 12px 12px 0;
+    border: 1px solid var(--tag-blue-border);
+    border-radius: 8px;
+    padding: 8px 8px 8px 12px;
   }
 
   .sfs-editor-title {

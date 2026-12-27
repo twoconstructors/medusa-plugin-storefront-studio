@@ -29,19 +29,49 @@ export const useEditedAt = () => {
 export const useSince = () => {
   const { t } = useTranslation()
   const format = useDateFormat()
+  const dayOf = useLongDay()
 
   return (date: Date): string =>
     isToday(date)
       ? t("storefrontStudio.date.changesSinceToday", {
           time: format(date, TIME),
         })
-      : t("storefrontStudio.date.changesSince", {
-          day: format(date, {
-            day: "numeric",
-            month: "long",
-            ...(!isThisYear(date) && { year: "numeric" }),
-          }),
-        })
+      : t("storefrontStudio.date.changesSince", { day: dayOf(date) })
+}
+
+/** When a version was published, or the draft beside it was edited. */
+export const useVersionDate = () => {
+  const { t } = useTranslation()
+  const format = useDateFormat()
+  const dayOf = useLongDay()
+  /** `Intl` would write "18 December at 09:12". */
+  const moment = (date: Date, today: string): string => {
+    const time = format(date, TIME)
+    return isToday(date)
+      ? t(`storefrontStudio.date.${today}`, { time })
+      : t("storefrontStudio.date.dayAndTime", { day: dayOf(date), time })
+  }
+
+  return {
+    /** "18 December, 09:12", or "Today, 14:20". */
+    onItsOwn: (date: Date) => moment(date, "today"),
+    /** "18 December, 09:12", or "today 14:20". */
+    inLine: (date: Date) => moment(date, "todayInLine"),
+    /** "18 December", or "today 14:20", because a day can have several. */
+    dayInLine: (date: Date) =>
+      isToday(date) ? moment(date, "todayInLine") : dayOf(date),
+  }
+}
+
+/** "18 December", with the year when it is another one. */
+const useLongDay = () => {
+  const format = useDateFormat()
+  return (date: Date) =>
+    format(date, {
+      day: "numeric",
+      month: "long",
+      ...(!isThisYear(date) && { year: "numeric" }),
+    })
 }
 
 /** "Heading, text and button label", as the language of the admin writes it. */

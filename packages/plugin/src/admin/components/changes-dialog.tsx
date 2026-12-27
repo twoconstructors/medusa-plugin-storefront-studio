@@ -67,8 +67,8 @@ export const ChangesDialog = ({
       ? `${t("storefrontStudio.editor.conflict.notSaved", {
           count: changes.length,
         })} ${conflictText("copy")}`
-      : // After a publish, there is nothing that has to be copied first.
-        `${t(`storefrontStudio.editor.failed.${failed}`)} ${conflictText("publish")}`
+      : // After a publish or a restore, there is nothing that has to be copied first.
+        `${t(`storefrontStudio.editor.failed.${failed}`)} ${conflictText(failed === "restore" ? "restore" : "publish")}`
 
   const load = useMutation({
     mutationFn: (id: string) => loadEntry(id),
