@@ -84,7 +84,13 @@ export const RichTextField = ({
   useEffect(() => {
     if (value !== shown.current) {
       shown.current = value
+      const { content: before } = editor.state.doc
       editor.commands.setContent(toDocument(value), { emitUpdate: false })
+      // Behind what is different, for whoever undoes something and types on.
+      const end = before.findDiffEnd(editor.state.doc.content)
+      if (end) {
+        editor.commands.setTextSelection(end.b)
+      }
     }
   }, [value])
 

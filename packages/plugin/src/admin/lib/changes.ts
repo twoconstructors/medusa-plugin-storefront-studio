@@ -154,6 +154,25 @@ export function changesOf(
   return changes
 }
 
+/** Without what is in a block or an item that is added, which says all of it. */
+export function withoutAddedParts(changes: Change[]): Change[] {
+  const added = new Set(
+    changes.flatMap((change) =>
+      change.kind === "added"
+        ? ["item" in change ? change.item.key : change.block.key]
+        : []
+    )
+  )
+  return changes.filter(
+    (change) =>
+      change.kind === "added" ||
+      !(
+        ("block" in change && change.block && added.has(change.block.key)) ||
+        ("item" in change && change.item && added.has(change.item.key))
+      )
+  )
+}
+
 /** Whether those that are in both have another order, and which are gone. */
 function compareOrder<Thing extends { key: string }>(
   things: Thing[],

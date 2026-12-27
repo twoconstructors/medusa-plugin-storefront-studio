@@ -26,7 +26,7 @@ import { isUnshowable } from "../lib/misfits"
 import { plainTextOf } from "../lib/plain-rich-text"
 import { useOriginalText } from "../lib/use-original-text"
 import { useReadable } from "../lib/use-readable"
-import { FieldControl, rowsIn } from "./definition-fields"
+import { FieldControl, isTyped, rowsIn } from "./definition-fields"
 import { EditChoice, TwoVersions, type SettleEdit } from "./edit-choice"
 import { focusField, FormField } from "./form-field"
 import { ImageField } from "./image-field"
@@ -45,7 +45,12 @@ export type Translating = {
   edits: ReadonlyMap<string, Edit>
   onSettle: SettleEdit
   /** As `DraftStore` has it. */
-  translate: (path: string, value: string, replaces?: string) => void
+  translate: (
+    path: string,
+    value: string,
+    replaces?: string,
+    isTyped?: boolean
+  ) => void
 }
 
 /** All that the check of a translated kind has to know beside the kind. */
@@ -339,7 +344,8 @@ export const TranslationField = ({
                 String(value),
                 edit && edit.medusa === typing?.settled
                   ? edit.medusa
-                  : undefined
+                  : undefined,
+                isTyped(kind)
               )
             }}
           />

@@ -6,7 +6,12 @@ import type {
   FieldValue,
 } from "../../definitions"
 import { isRecord } from "../../definitions/is-record"
-import { isItems, mapItems, withoutIds } from "../../definitions/items"
+import {
+  isItems,
+  listsIn,
+  mapItems,
+  withoutIds,
+} from "../../definitions/items"
 import { withoutReplaces } from "../../definitions/replaces"
 import { emptyFields, itemDefinition } from "./definitions"
 import { isSame } from "./is-same"
@@ -58,6 +63,31 @@ export const withoutKeys = ({
     block,
     ({ key: _itemKey, ...item }) => item
   )
+
+/** The ids of all blocks and items that have one, by their keys. */
+export const idsByKey = (blocks: EditedBlock[]): [key: string, id: string][] =>
+  blocks
+    .flatMap((block) => [
+      block,
+      ...listsIn(block).flatMap(([, items]) => items as EditedItem[]),
+    ])
+    .flatMap(({ key, id }) => (id === undefined ? [] : [[key, id]]))
+
+/** The block with it and all items in it changed. */
+export const mapWithItems = (
+  block: EditedBlock,
+  map: <Thing extends EditedBlock | EditedItem>(thing: Thing) => Thing
+): EditedBlock => mapItems<EditedBlock, EditedItem>(map(block), map)
+
+/** With the ids that are known for its key and those of its items. */
+export const withIds = (
+  block: EditedBlock,
+  ids: ReadonlyMap<string, string>
+): EditedBlock =>
+  mapWithItems(block, (thing) => {
+    const id = ids.get(thing.key) ?? thing.id
+    return id === thing.id ? thing : { ...thing, id }
+  })
 
 const mapValues = <From, To>(
   values: Record<string, From>,

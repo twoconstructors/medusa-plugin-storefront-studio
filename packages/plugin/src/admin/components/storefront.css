@@ -603,8 +603,16 @@ body:has(.sfs-editor) [data-sonner-toast] {
   background: var(--border-base);
 }
 
+.sfs-preview-divider:has(+ .sfs-preview-address) {
+  margin-right: 4px;
+}
+
 .sfs-preview-bar > button {
   color: var(--fg-muted);
+}
+
+.sfs-redo-icon {
+  transform: scaleX(-1);
 }
 
 .sfs-preview-bar button[aria-disabled="true"] {

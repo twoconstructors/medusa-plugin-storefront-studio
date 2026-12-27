@@ -5,7 +5,10 @@ import type {
 } from "../../definitions"
 import { isItems, listsIn } from "../../definitions/items"
 import {
+  idsByKey,
   itemsOf,
+  mapWithItems,
+  withIds,
   withItems,
   withKey,
   withNewKey,
@@ -27,6 +30,7 @@ import {
 import { isSame } from "./is-same"
 import type { MedusaEdit } from "./medusa-edits"
 import { isSameDraft } from "./same-draft"
+import { UndoList } from "./undo"
 
 /** How long a pause in typing starts a save, in milliseconds. */
 export const SAVE_DELAY = 500
@@ -133,6 +137,28 @@ export type DraftState<Entry> = {
   failed: "save" | "publish" | "maybe_publish"
   /** Whether there is a change that the failure keeps from being saved. */
   isBlocked: boolean
+  canUndo: boolean
+  canRedo: boolean
+}
+
+type UpdateBlocks = (blocks: EditedBlock[]) => EditedBlock[]
+
+/**
+ * Whether the server would refuse to go back from `after` to `before`, because that
+ * has something which it only keeps where it is stored.
+ */
+type IsForGood = (
+  before: EditedContent,
+  after: EditedContent,
+  stored: EditedContent
+) => boolean
+
+/** What an undo or a redo did. */
+export type Undone = {
+  /** Where, as `change` and `changeBlocks` were told it. */
+  path: string
+  before: EditedContent
+  after: EditedContent
 }
 
 /**
@@ -143,6 +169,9 @@ export type DraftState<Entry> = {
  * When an answer is lost, it reads the entry before it saves again, so that its
  * own save does not look like someone else's. It publishes only when it is told
  * to, never again by itself.
+ *
+ * It has the one list of changes to undo. An undo is a change of the draft like any
+ * other, and is saved like one.
  */
 export class DraftStore<Entry extends StoredEntry> {
   private entry: Entry | undefined
@@ -152,6 +181,14 @@ export class DraftStore<Entry extends StoredEntry> {
   private readonly send: SendDraft<Entry>
   private readonly publishDraft: PublishDraft<Entry>
   private readonly read: ReadEntry<Entry>
+  private readonly isForGood: IsForGood
+
+  private readonly changes = new UndoList()
+  /**
+   * By their keys, those of all blocks and items that were ever stored. One that
+   * comes back can have been taken out before its id was known.
+   */
+  private readonly ids = new Map<string, string>()
 
   private readonly refusals = new Map<
     string,
@@ -195,6 +232,8 @@ export class DraftStore<Entry extends StoredEntry> {
     send: SendDraft<Entry>
     publish: PublishDraft<Entry>
     read: ReadEntry<Entry>
+    /** By default, every change can be undone. */
+    isForGood?: IsForGood
   }) {
     this.entry = options.entry
     this.empty = options.empty
@@ -203,6 +242,8 @@ export class DraftStore<Entry extends StoredEntry> {
     this.send = options.send
     this.publishDraft = options.publish
     this.read = options.read
+    this.isForGood = options.isForGood ?? (() => false)
+    this.learnIds()
     this.state = this.toState()
   }
 
@@ -233,9 +274,14 @@ export class DraftStore<Entry extends StoredEntry> {
     this.clearTimers()
   }
 
-  /** Changes what the screen shows, and saves it after a pause. */
-  change(parts: DraftParts): void {
-    this.show(withParts(this.content, parts))
+  /**
+   * Changes what the screen shows, and saves it after a pause. The first of the
+   * parts is the field where it happened. What `isTyped` there without a long pause
+   * is undone at once.
+   */
+  change(parts: DraftParts, isTyped = false): void {
+    const [path = ""] = Object.keys(parts)
+    this.edit(withParts(this.content, parts), path, isTyped)
   }
 
   /**
@@ -247,18 +293,22 @@ export class DraftStore<Entry extends StoredEntry> {
   translate(
     path: string,
     value: string,
-    replaces = translationOf(this.content, path)?.replaces
+    replaces = translationOf(this.content, path)?.replaces,
+    isTyped = false
   ): void {
     const isMissing = value.trim() === "" && !replaces
-    this.change({
-      [path]: isMissing
-        ? null
-        : {
-            value,
-            original: this.savedOriginal(path),
-            ...(replaces !== undefined && { replaces }),
-          },
-    })
+    this.change(
+      {
+        [path]: isMissing
+          ? null
+          : {
+              value,
+              original: this.savedOriginal(path),
+              ...(replaces !== undefined && { replaces }),
+            },
+      },
+      isTyped
+    )
   }
 
   /**
@@ -307,9 +357,64 @@ export class DraftStore<Entry extends StoredEntry> {
     return String(partOf(source, original) ?? "")
   }
 
-  /** Adds, moves or removes blocks or items, and saves that after a pause. */
-  changeBlocks(update: (blocks: EditedBlock[]) => EditedBlock[]): void {
-    this.show({ ...this.content, blocks: update(this.content.blocks) })
+  /**
+   * Adds, moves or removes blocks or items, and saves that after a pause. `path` is
+   * the `blockPath` or the `itemPath` of the one that it is about.
+   */
+  changeBlocks(update: UpdateBlocks, path = "blocks"): void {
+    this.edit(this.withBlocks(update), path)
+  }
+
+  /**
+   * Whether that takes out what the server would refuse as new, so that it cannot be
+   * undone. Whoever does it is asked first.
+   */
+  willBeForGood(update: UpdateBlocks): boolean {
+    return this.isForGood(this.content, this.withBlocks(update), this.stored)
+  }
+
+  private withBlocks(update: UpdateBlocks): EditedContent {
+    return { ...this.content, blocks: update(this.content.blocks) }
+  }
+
+  private edit(content: EditedContent, path: string, isTyped = false): void {
+    if (this.isForGood(this.content, content, this.stored)) {
+      this.changes.startAgain(isTyped ? path : undefined)
+    } else {
+      this.changes.add(path, this.content, content, isTyped)
+    }
+    this.show(content)
+  }
+
+  /**
+   * Takes back the last change, also one that is saved or live already, and saves
+   * the draft without it. Gives what it did, or `undefined` when there is none.
+   */
+  undo(): Undone | undefined {
+    return this.take(this.changes.undo(this.content))
+  }
+
+  redo(): Undone | undefined {
+    return this.take(this.changes.redo(this.content))
+  }
+
+  private take(change: ReturnType<UndoList["undo"]>): Undone | undefined {
+    if (!change) {
+      return undefined
+    }
+    const { path, content } = change
+    const before = this.content
+    this.show({
+      ...content,
+      blocks: content.blocks.map((block) => withIds(block, this.ids)),
+    })
+    return { path, before, after: this.content }
+  }
+
+  private learnIds(): void {
+    for (const [key, id] of idsByKey(this.stored.blocks)) {
+      this.ids.set(key, id)
+    }
   }
 
   private show(content: EditedContent): void {
@@ -383,7 +488,7 @@ export class DraftStore<Entry extends StoredEntry> {
     }
   }
 
-  /** Goes on from a newer draft. What was not saved is gone. */
+  /** Goes on from a newer draft. What was not saved is gone, and so is what to undo. */
   replace(entry: Entry): void {
     this.clearTimers()
     this.entry = entry
@@ -394,6 +499,8 @@ export class DraftStore<Entry extends StoredEntry> {
       entry.draft.blocks.map((block) => knownAs(block, this.content.blocks))
     )
     this.content = this.stored
+    this.learnIds()
+    this.changes.startAgain()
     this.refusals.clear()
     this.unanswered = []
     this.isPublishLost = false
@@ -457,6 +564,7 @@ export class DraftStore<Entry extends StoredEntry> {
     const result = await this.publishDraft(entry)
     if ("entry" in result) {
       this.accept(result.entry, content)
+      this.changes.forgetReplaces()
       return true
     }
     if ("errors" in result) {
@@ -676,6 +784,9 @@ export class DraftStore<Entry extends StoredEntry> {
       }
       return
     }
+    if (wasPublished && status === "published") {
+      this.changes.forgetReplaces()
+    }
     if (wasPublished && !isMoved && status === "published") {
       this.accept(result.entry, this.stored)
       this.isJustPublished = this.changedPaths().length === 0
@@ -730,6 +841,7 @@ export class DraftStore<Entry extends StoredEntry> {
     }
     this.entry = entry
     this.stored = contentOf(entry.draft, sent.blocks)
+    this.learnIds()
     const stored = new Map(this.stored.blocks.map((block) => [block.key, block]))
     this.content = withParts(
       {
@@ -746,6 +858,10 @@ export class DraftStore<Entry extends StoredEntry> {
   }
 
   private refuse(errors: ContentError[], sent: EditedContent): void {
+    // Chosen products have the same codes, but not this path.
+    if (errors.some(({ path }) => path.endsWith(".id")) && this.dropOldIds()) {
+      return
+    }
     const changed = differingValues(sent, this.stored)
     for (const error of errors) {
       const path = ownPath(error.path, sent.blocks)
@@ -765,6 +881,28 @@ export class DraftStore<Entry extends StoredEntry> {
       }
       this.refusals.set(path, { value: partOf(sent, path), error })
     }
+  }
+
+  /**
+   * The server takes the id of what an undo brings back, unless it is of a form that
+   * its definition had before. Without one, it gets a new one. `false` when there is
+   * no such id.
+   */
+  private dropOldIds(): boolean {
+    const stored = new Set(idsByKey(this.stored.blocks).map(([key]) => key))
+    const old = idsByKey(this.content.blocks)
+      .map(([key]) => key)
+      .filter((key) => !stored.has(key))
+    old.forEach((key) => this.ids.delete(key))
+    this.content = {
+      ...this.content,
+      blocks: this.content.blocks.map((block) =>
+        mapWithItems(block, (thing) =>
+          old.includes(thing.key) ? { ...thing, id: undefined } : thing
+        )
+      ),
+    }
+    return old.length > 0
   }
 
   /**
@@ -842,6 +980,8 @@ export class DraftStore<Entry extends StoredEntry> {
       failure: this.failure,
       failed,
       isBlocked,
+      canUndo: this.changes.canUndo,
+      canRedo: this.changes.canRedo,
     }
   }
 

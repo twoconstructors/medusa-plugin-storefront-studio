@@ -57,6 +57,21 @@ export const blockLocalesPath = (key: string) => `${BLOCK}${key}.${LOCALES}`
 export const itemFieldPath = (list: string, key: string, name: string) =>
   `${list}.${key}.${FIELD}${name}`
 
+/** Of a whole block, or of an item in the list with the path. No part has these. */
+export const blockPath = (key: string) => BLOCK + key
+export const itemPath = (list: string, key: string) => `${list}.${key}`
+
+/** What such a path names. `undefined` for the path of a part. */
+export function wholeAt(
+  path: string
+): { block: string; item?: { list: string; key: string } } | undefined {
+  const [, block, list, key] =
+    /^blocks\.([^.]+)(?:\.fields\.([^.]+)\.([^.]+))?$/.exec(path) ?? []
+  return block === undefined
+    ? undefined
+    : { block, ...(list !== undefined && { item: { list, key } }) }
+}
+
 /** Of a block of a type that there is no longer, as the server's error has it. */
 export const blockTypePath = (key: string) => `${BLOCK}${key}.type`
 
@@ -68,6 +83,10 @@ export function leftoverPath(original: string): string {
   const { owner, name } = read(original)
   return `${owner}leftovers.${name}`
 }
+
+/** Of the block that what has the path is in, if it is in one. */
+export const keyOfBlockAt = (path: string): string | undefined =>
+  read(path).key
 
 /** Whether what has the path is in the block. */
 export const isInBlock = (path: string, key: string) =>

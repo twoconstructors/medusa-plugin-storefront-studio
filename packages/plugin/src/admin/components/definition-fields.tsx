@@ -57,7 +57,7 @@ export const DefinitionFields = ({
   rows?: number
   /** The form of a list, which only a block has. */
   listOf?: (field: FieldDescription) => ReactNode
-  onChange: (name: string, value: FieldValue) => void
+  onChange: (name: string, value: FieldValue, isTyped: boolean) => void
 }) =>
   fieldRows(definition).map((wholeRow) => {
     const isShown = (field: FieldDescription) =>
@@ -85,7 +85,7 @@ export const DefinitionFields = ({
         path={pathOf(field.name)}
         error={errorAt(errors, pathOf(field.name), field)}
         hint={hints[field.name]}
-        onChange={(value) => onChange(field.name, value)}
+        onChange={(value) => onChange(field.name, value, isTyped(field.kind))}
       />
     ))
     const [{ name, kind }] = row
@@ -98,6 +98,17 @@ export const DefinitionFields = ({
       </div>
     )
   })
+
+const TYPED: readonly FieldKind[] = [
+  "text",
+  "textarea",
+  "rich_text",
+  "link",
+  "number",
+]
+
+/** Whether a field of the kind is typed in, where one change follows another. */
+export const isTyped = (kind: FieldKind): boolean => TYPED.includes(kind)
 
 /** Of a field with several products also that of the first of them that has one. */
 const errorAt = (

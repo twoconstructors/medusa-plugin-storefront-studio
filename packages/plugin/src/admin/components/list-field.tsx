@@ -21,6 +21,7 @@ import { itemDefinition, useDefinitionTexts } from "../lib/definitions"
 import {
   blockFieldPath,
   itemFieldPath,
+  itemPath,
   localeOf,
   withTranslatedTexts,
 } from "../lib/draft-parts"
@@ -48,6 +49,10 @@ const handleId = (key: string) => `sfs-item-handle-${key}`
 const menuId = (key: string) => `sfs-item-menu-${key}`
 const binId = (key: string) => `sfs-item-bin-${key}`
 const fieldsId = (key: string) => `sfs-item-fields-${key}`
+
+/** What opens an item. */
+export const itemButton = (key: string): HTMLElement | null =>
+  document.getElementById(toggleId(key))
 
 /** How high a longer text of an item is when it is empty. */
 const ROWS = 3
@@ -79,7 +84,7 @@ export const ListField = ({
   translating: Translating | undefined
   openKeys: ReadonlySet<string>
   onOpenChange: (key: string, isOpen: boolean) => void
-  store: Pick<DraftStore<never>, "change" | "changeBlocks">
+  store: Pick<DraftStore<never>, "change" | "changeBlocks" | "willBeForGood">
 }) => {
   const { t } = useTranslation()
   const { labelOf, fieldLabelOf } = useDefinitionTexts("block_types")
@@ -108,18 +113,28 @@ export const ListField = ({
     locale === undefined ? block : withTranslatedTexts(block, locale)
   const shownItems = itemsOf(shownBlock, field.name)
 
-  const changeItems = (change: (items: EditedItem[]) => EditedItem[]) =>
-    store.changeBlocks((blocks) =>
-      blocks.map((other) =>
-        other.key === block.key
-          ? withItems(other, field.name, change(itemsOf(other, field.name)))
-          : other
-      )
+  type ChangeItems = (items: EditedItem[]) => EditedItem[]
+  const withChanged = (change: ChangeItems) => (blocks: EditedBlock[]) =>
+    blocks.map((other) =>
+      other.key === block.key
+        ? withItems(other, field.name, change(itemsOf(other, field.name)))
+        : other
     )
+  /** The change is about the item with the key, or without one about the list. */
+  const changeItems = (change: ChangeItems, key?: string) =>
+    store.changeBlocks(
+      withChanged(change),
+      key === undefined ? path : itemPath(path, key)
+    )
+  const without = (key: string) => (items: EditedItem[]) =>
+    items.filter((item) => item.key !== key)
+  /** Whether removing the item cannot be undone. */
+  const isForGood = ({ key }: EditedItem) =>
+    store.willBeForGood(withChanged(without(key)))
 
   const add = () => {
     const item = newItem(definition)
-    changeItems((items) => [...items, item])
+    changeItems((items) => [...items, item], item.key)
     onOpenChange(item.key, true)
     setNextFocus(
       () =>
@@ -136,7 +151,7 @@ export const ListField = ({
     if (result === items) {
       return
     }
-    changeItems((items) => moved(items, item.key, by))
+    changeItems((items) => moved(items, item.key, by), item.key)
     setAnnouncement(
       t("storefrontStudio.editor.items.moved", {
         name: nameOf(definition, item, block).name,
@@ -150,7 +165,7 @@ export const ListField = ({
   const remove = ({ key }: EditedItem) => {
     const index = items.findIndex((item) => item.key === key)
     const neighbour = items[index + 1] ?? items[index - 1]
-    changeItems((items) => items.filter((item) => item.key !== key))
+    changeItems(without(key), key)
     setRemovingKey(undefined)
     focusNext(neighbour ? toggleId(neighbour.key) : addId)
   }
@@ -235,15 +250,16 @@ export const ListField = ({
                   onToggle={() =>
                     onOpenChange(item.key, !openKeys.has(item.key))
                   }
-                  onChange={(field, value) =>
-                    store.change({
-                      [itemFieldPath(path, item.key, field)]: value,
-                    })
+                  onChange={(field, value, isTyped) =>
+                    store.change(
+                      { [itemFieldPath(path, item.key, field)]: value },
+                      isTyped
+                    )
                   }
                   onTakeOut={(parts) => store.change(parts)}
                   onMove={(by, focusId) => move(item, by, focusId)}
                   onRemove={() =>
-                    hasContent(item, definition)
+                    hasContent(item, definition) || isForGood(item)
                       ? setRemovingKey(item.key)
                       : remove(item)
                   }
@@ -284,6 +300,7 @@ export const ListField = ({
           title={t("storefrontStudio.editor.items.remove.title", named)}
           text={t("storefrontStudio.editor.items.remove.text", {
             name: nameOf(definition, removing, block).name,
+            context: isForGood(removing) ? "forGood" : undefined,
           })}
           cancel={t("storefrontStudio.dialog.cancel")}
           action={t("storefrontStudio.editor.blocks.actions.remove")}

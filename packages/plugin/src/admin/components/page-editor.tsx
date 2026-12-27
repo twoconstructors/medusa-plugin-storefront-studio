@@ -14,14 +14,20 @@ import { useHref, useLocation, useNavigate } from "react-router-dom"
 import type { ContentError } from "../../definitions"
 import { suggestSlug } from "../../definitions/slug"
 import { countTexts } from "../../definitions/translation-counts"
+import { itemsOf } from "../lib/blocks"
 import {
   addressAt,
+  blockFieldPath,
+  blockLocalesPath,
+  keyOfBlockAt,
   localeOf,
   originalPath,
   translationOf,
   translationPath,
+  wholeAt,
+  type EditedContent,
 } from "../lib/draft-parts"
-import { DraftStore, type DraftState } from "../lib/draft-store"
+import { DraftStore, type DraftState, type Undone } from "../lib/draft-store"
 import { isDragging } from "../lib/dragging"
 import {
   publishDraft,
@@ -38,7 +44,8 @@ import { ImageSavedContext } from "../lib/image-saved"
 import { useLanguages } from "../lib/languages"
 import { misfitErrors, misfitsIn } from "../lib/leftovers"
 import { editsOf } from "../lib/medusa-edits"
-import { nextMissing, shownPath, type Place } from "../lib/places"
+import { losesOutdated, outdatedPaths } from "../lib/outdated"
+import { nextMissing, placesOf, shownPath, type Place } from "../lib/places"
 import { errorsByPath, problemsOf } from "../lib/problems"
 import { PAGES_PATH } from "../lib/sections"
 import { withShortNames } from "../lib/short-names"
@@ -47,9 +54,10 @@ import { useLeaveGuard } from "../lib/use-leave-guard"
 import { asShown } from "../lib/use-page-title"
 import { LanguagesContext } from "../lib/use-readable"
 import { useShownStorefronts } from "../lib/use-storefronts"
+import { useUndoKeys } from "../lib/use-undo-keys"
 import { AddressField, AddressSettings } from "./address-field"
 import { AskPrompt } from "./ask-prompt"
-import { BlockList } from "./block-list"
+import { BlockList, blockButton, blockMenuButton } from "./block-list"
 import { ChangesDialog } from "./changes-dialog"
 import { ChannelsField } from "./channels-field"
 import { DefinitionFields } from "./definition-fields"
@@ -60,6 +68,7 @@ import { EditsNotice, OtherEdits, UnknownEdits } from "./edits-notice"
 import { focusField, FormField } from "./form-field"
 import { LanguageSelect, LoadLanguages } from "./language-select"
 import { LanguageSwitches } from "./language-switches"
+import { itemButton } from "./list-field"
 import { LiveMessage } from "./live-message"
 import { LoadFailure } from "./load-failure"
 import { Notice } from "./notice"
@@ -73,6 +82,7 @@ import {
   type Translating,
 } from "./translation-fields"
 import { TranslationSummary } from "./translation-summary"
+import { UndoButtons, UndoneMessage, type UndoKind } from "./undo-buttons"
 
 const TYPE = "page"
 
@@ -183,6 +193,17 @@ const Editor = ({
         send: sendDraft(TYPE),
         publish: publishDraft,
         read: readEntry,
+        isForGood: (() => {
+          // The stored draft is the same during many changes.
+          let known: { stored: EditedContent; paths: string[] } | undefined
+          return (before, after, stored) => {
+            if (known?.stored !== stored) {
+              const paths = outdatedPaths(stored, definition, blockTypes)
+              known = { stored, paths }
+            }
+            return losesOutdated(known.paths, before, after, stored)
+          }
+        })(),
       })
   )
   useEffect(() => {
@@ -345,11 +366,12 @@ const Editor = ({
     }
   }, [isPublishing])
   useEffect(() => problemList.current?.focus(), [refusal])
-  const [target, setTarget] = useState<{ path: string }>()
+  /** What gives the focus to the place that was asked for. */
+  const [target, setTarget] = useState<{ focus: () => void }>()
   useEffect(() => {
     if (target) {
       // A tab has its fields only a moment after it was opened.
-      const frame = requestAnimationFrame(() => focusField(target.path))
+      const frame = requestAnimationFrame(() => target.focus())
       return () => cancelAnimationFrame(frame)
     }
   }, [target])
@@ -358,7 +380,7 @@ const Editor = ({
     if (locale !== undefined && !codes.includes(locale)) {
       // It is above the form of the original, whichever tab is open.
       setLocale(undefined)
-      setTarget({ path })
+      setTarget({ focus: () => focusField(path) })
       return
     }
     const isInContent =
@@ -376,7 +398,7 @@ const Editor = ({
     if (item) {
       openBlock(item.key, true)
     }
-    setTarget({ path: shownPath(place) })
+    setTarget({ focus: () => focusField(shownPath(place)) })
   }
   /** Where the next missing text is looked for from. */
   const lastPath = useRef<string>(undefined)
@@ -424,11 +446,90 @@ const Editor = ({
     setShowingChanges(false)
   }
   const changeTitle = (title: string) =>
-    store.change({
-      title,
-      ...(followsTitle.current &&
-        !isPublished && { slug: suggestSlug(title) }),
-    })
+    store.change(
+      {
+        title,
+        ...(followsTitle.current &&
+          !isPublished && { slug: suggestSlug(title) }),
+      },
+      true
+    )
+
+  const [lastStep, setLastStep] = useState<{
+    kind: UndoKind
+    undone: Undone
+    count: number
+  }>()
+  const goToUndone = ({ path, before, after }: Undone) => {
+    // On a phone with a keyboard, it can be the preview's turn.
+    setView("edit")
+    const focus = (element: HTMLElement | null | undefined) => {
+      element?.focus()
+      element?.scrollIntoView({ block: "nearest" })
+    }
+    const whole = wholeAt(path)
+    const block = keyOfBlockAt(path)
+    if (whole || (block !== undefined && path === blockLocalesPath(block))) {
+      // Only the original has the buttons for these.
+      setLocale(undefined)
+      setTab("content")
+    }
+    if (whole?.item) {
+      const { list, key } = whole.item
+      const listPath = blockFieldPath(whole.block, list)
+      const itemsIn = (content: EditedContent) =>
+        itemsOf(
+          content.blocks.find(({ key }) => key === whole.block),
+          list
+        )
+      openBlock(whole.block, true)
+      const next = keyNear(key, itemsIn(before), itemsIn(after))
+      setTarget({
+        focus: () =>
+          next === undefined ? focusField(listPath) : focus(itemButton(next)),
+      })
+    } else if (whole) {
+      const next = keyNear(whole.block, before.blocks, after.blocks)
+      setTarget({ focus: () => focus(blockButton(next)) })
+    } else if (block !== undefined && path === blockLocalesPath(block)) {
+      setTarget({ focus: () => focus(blockMenuButton(block)) })
+    } else {
+      const original = originalPath(path)
+      const place = placesOf(after, definition, blockTypes).find(
+        ({ path }) => path === original
+      )
+      goTo({ ...place, path, locale: localeOf(path) })
+      setTarget({
+        focus: () => {
+          const { activeElement } = document
+          if (
+            localeOf(path) !== undefined &&
+            activeElement instanceof HTMLElement
+          ) {
+            // A translation goes by how it was when it got the focus.
+            activeElement.blur()
+          }
+          if (!focusField(path) && block !== undefined) {
+            focus(blockButton(block))
+          }
+        },
+      })
+    }
+  }
+  const step = (kind: UndoKind) => {
+    const undone = store.isPublishing()
+      ? undefined
+      : kind === "undo"
+        ? store.undo()
+        : store.redo()
+    if (undone) {
+      followsTitle.current = hasSuggestedSlug(undone.after)
+      setLastStep((last) => ({ kind, undone, count: (last?.count ?? 0) + 1 }))
+      goToUndone(undone)
+    }
+  }
+  useUndoKeys(step)
+
   const translating: Translating | undefined = language && {
     language,
     originalName: languages?.original?.name,
@@ -513,6 +614,14 @@ const Editor = ({
               locale={language?.code}
               storefronts={storefronts}
               imageSaves={imageSaves}
+              history={
+                <UndoButtons
+                  canUndo={state.canUndo}
+                  canRedo={state.canRedo}
+                  isPublishing={isPublishing}
+                  onStep={step}
+                />
+              }
             />
           }
         >
@@ -654,7 +763,7 @@ const Editor = ({
                           error={errors.slug}
                           onChange={(slug) => {
                             followsTitle.current = false
-                            store.change({ slug })
+                            store.change({ slug }, true)
                           }}
                           hint={
                             followsTitle.current
@@ -691,7 +800,7 @@ const Editor = ({
                   languages={languages}
                   isPublished={isPublished}
                   errors={errors}
-                  onChange={(path, slug) => store.change({ [path]: slug })}
+                  onChange={(path, slug) => store.change({ [path]: slug }, true)}
                 />
                 <LanguageSwitches
                   languages={languages?.languages ?? []}
@@ -730,8 +839,8 @@ const Editor = ({
                       pathOf={fieldPath}
                       errors={errors}
                       hints={searchHints}
-                      onChange={(name, value) =>
-                        store.change({ [fieldPath(name)]: value })
+                      onChange={(name, value, isTyped) =>
+                        store.change({ [fieldPath(name)]: value }, isTyped)
                       }
                     />
                   )}
@@ -740,6 +849,19 @@ const Editor = ({
             </div>
           </Tabs>
         </EditorViews>
+        <div aria-live="polite" className="sr-only">
+          {lastStep && (
+            // Another one each time, or the same words would not be read again.
+            <p key={lastStep.count}>
+              <UndoneMessage
+                {...lastStep}
+                definition={definition}
+                blockTypes={blockTypes}
+                languageName={languageName}
+              />
+            </p>
+          )}
+        </div>
         {entry && state.progress === "live" && (
           <LiveMessage
             title={pageTitle}
@@ -776,6 +898,23 @@ const Editor = ({
  */
 const hasSuggestedSlug = ({ title, slug }: { title: string; slug: string }) =>
   slug === suggestSlug(title)
+
+/**
+ * The block or the item with the key. When that is gone, the one that has taken its
+ * place, or the last one. `undefined` when there is none.
+ */
+function keyNear(
+  key: string,
+  before: { key: string }[],
+  after: { key: string }[]
+): string | undefined {
+  const index = before.findIndex((thing) => thing.key === key)
+  return (
+    after.find((thing) => thing.key === key) ??
+    after[index] ??
+    after.at(-1)
+  )?.key
+}
 
 const fieldPath = (name: string) => `fields.${name}`
 

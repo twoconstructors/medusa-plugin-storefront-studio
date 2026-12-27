@@ -635,9 +635,12 @@ test("without a storefront, it is explained how to set one up", async ({
     editor(page).getByRole("heading", { name: "No preview yet" })
   ).toBeVisible()
   await expect(frameElement(page)).toHaveCount(0)
+  // Changes can be undone without one.
   await expect(
     editor(page).locator(".sfs-preview-bar").getByRole("button")
-  ).toHaveCount(0)
+  ).toHaveCount(2)
+  await expect(button(page, "Undo")).toBeVisible()
+  await expect(button(page, "Redo")).toBeVisible()
 
   const open = button(page, "How to set up the preview")
   await open.click()

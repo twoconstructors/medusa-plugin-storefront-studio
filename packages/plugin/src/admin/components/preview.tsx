@@ -53,6 +53,7 @@ export const Preview = ({
   locale,
   storefronts: { query, shown, current, choose },
   imageSaves,
+  history,
 }: {
   type: string
   title: string
@@ -63,6 +64,8 @@ export const Preview = ({
   storefronts: ShownStorefronts
   /** How often an alt text was saved, which is live and in no draft. */
   imageSaves: number
+  /** The buttons to undo and to redo, which need no storefront. */
+  history: ReactNode
 }) => {
   const { t } = useTranslation()
   const errorText = useErrorText()
@@ -81,6 +84,7 @@ export const Preview = ({
           entry={entry}
           locale={locale}
           storefront={current}
+          history={history}
           selector={
             <StorefrontSelect
               className="sfs-preview-storefront"
@@ -94,8 +98,8 @@ export const Preview = ({
           onReload={reload}
         />
       ) : (
-        // Drawn so. Nothing in it is of use before a storefront is set up.
-        <div className="sfs-preview-bar bg-ui-bg-base border-b" />
+        // Nothing else in it is of use before a storefront is set up.
+        <div className="sfs-preview-bar bg-ui-bg-base border-b">{history}</div>
       )}
       {current && entry && (
         <PreviewFrame
@@ -219,6 +223,7 @@ const PreviewBar = ({
   entry,
   locale,
   storefront,
+  history,
   selector,
   width,
   onWidth,
@@ -230,6 +235,7 @@ const PreviewBar = ({
   locale: string | undefined
   /** Missing when none shows the entry. */
   storefront: Storefront | undefined
+  history: ReactNode
   /** For a phone, whose header has no room for it. */
   selector: ReactNode
   width: string
@@ -247,6 +253,8 @@ const PreviewBar = ({
 
   return (
     <div className="sfs-preview-bar bg-ui-bg-base border-b">
+      {history}
+      <span className="sfs-preview-divider" />
       <span className="sfs-preview-address sfs-cut text-ui-fg-muted">
         {storefront && entry && (
           <PageAddress storefront={storefront} entry={entry} />
@@ -317,7 +325,7 @@ const PageAddress = ({
   )
 }
 
-const BarButton = ({
+export const BarButton = ({
   label,
   reason,
   onClick,

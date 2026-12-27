@@ -24,6 +24,7 @@ import { isInUse, useDefinitionTexts } from "../lib/definitions"
 import {
   blockFieldPath,
   blockLocalesPath,
+  blockPath,
   blockTypePath,
   isInBlock,
   localeOf,
@@ -56,6 +57,13 @@ const ADD_BUTTON_ID = "sfs-add-block"
 const toggleId = (key: string) => `sfs-block-${key}`
 const handleId = (key: string) => `sfs-block-handle-${key}`
 const menuId = (key: string) => `sfs-block-menu-${key}`
+
+/** What leads to a block, or without one to a list that has none. */
+export const blockButton = (key: string | undefined): HTMLElement | null =>
+  document.getElementById(key === undefined ? ADD_BUTTON_ID : toggleId(key))
+/** What opens the menu of a block. */
+export const blockMenuButton = (key: string): HTMLElement | null =>
+  document.getElementById(menuId(key))
 const fieldsId = (key: string) => `sfs-block-fields-${key}`
 
 /** The first field of an open block, or its bar when it has none to edit. */
@@ -96,7 +104,7 @@ export const BlockList = ({
   /** Of the blocks, and of the items in them. */
   openKeys: ReadonlySet<string>
   onOpenChange: (key: string, isOpen: boolean) => void
-  store: Pick<DraftStore<never>, "change" | "changeBlocks">
+  store: Pick<DraftStore<never>, "change" | "changeBlocks" | "willBeForGood">
 }) => {
   const { t } = useTranslation()
   const nameOf = useBlockName(blockTypes)
@@ -114,7 +122,7 @@ export const BlockList = ({
 
   const add = (definition: DefinitionDescription) => {
     const block = newBlock(definition)
-    store.changeBlocks((blocks) => [...blocks, block])
+    store.changeBlocks((blocks) => [...blocks, block], blockPath(block.key))
     onOpenChange(block.key, true)
     setAdding(false)
     setNextFocus(() => firstField(block.key))
@@ -130,10 +138,12 @@ export const BlockList = ({
       definition,
       stored.find(({ key }) => key === block.key)
     )
-    store.changeBlocks((blocks) =>
-      blocks.flatMap((other) =>
-        other.key === block.key ? [other, copy] : [other]
-      )
+    store.changeBlocks(
+      (blocks) =>
+        blocks.flatMap((other) =>
+          other.key === block.key ? [other, copy] : [other]
+        ),
+      blockPath(copy.key)
     )
     onOpenChange(copy.key, openKeys.has(block.key))
     focusNext(toggleId(copy.key))
@@ -144,7 +154,10 @@ export const BlockList = ({
     if (result === blocks) {
       return
     }
-    store.changeBlocks((blocks) => moved(blocks, block.key, by))
+    store.changeBlocks(
+      (blocks) => moved(blocks, block.key, by),
+      blockPath(block.key)
+    )
     setAnnouncement(
       t("storefrontStudio.editor.blocks.moved", {
         name: nameOf(block).name,
@@ -155,10 +168,12 @@ export const BlockList = ({
     focusNext(focusId)
   }
 
+  const without = (key: string) => (blocks: EditedBlock[]) =>
+    blocks.filter((block) => block.key !== key)
   const remove = ({ key }: EditedBlock) => {
     const index = blocks.findIndex((block) => block.key === key)
     const neighbour = blocks[index + 1] ?? blocks[index - 1]
-    store.changeBlocks((blocks) => blocks.filter((block) => block.key !== key))
+    store.changeBlocks(without(key), blockPath(key))
     setRemovingKey(undefined)
     focusNext(neighbour ? toggleId(neighbour.key) : ADD_BUTTON_ID)
   }
@@ -167,7 +182,10 @@ export const BlockList = ({
     if (action === "duplicate") {
       duplicate(block)
     } else if (action === "remove") {
-      if (hasContent(block, definitionOf(block))) {
+      if (
+        hasContent(block, definitionOf(block)) ||
+        store.willBeForGood(without(block.key))
+      ) {
         setRemovingKey(block.key)
       } else {
         remove(block)
@@ -269,6 +287,9 @@ export const BlockList = ({
           title={t("storefrontStudio.editor.blocks.remove.title")}
           text={t("storefrontStudio.editor.blocks.remove.text", {
             name: nameOf(removing).name,
+            context: store.willBeForGood(without(removing.key))
+              ? "forGood"
+              : undefined,
           })}
           cancel={t("storefrontStudio.dialog.cancel")}
           action={t("storefrontStudio.editor.blocks.actions.remove")}
@@ -315,7 +336,7 @@ const Block = ({
   isFirst: boolean
   isLast: boolean
   onOpenChange: (key: string, isOpen: boolean) => void
-  store: Pick<DraftStore<never>, "change" | "changeBlocks">
+  store: Pick<DraftStore<never>, "change" | "changeBlocks" | "willBeForGood">
   onAction: (action: PlaceAction) => void
   onMove: (by: number, focusId: string) => void
 }) => {
@@ -570,8 +591,8 @@ const Block = ({
                 pathOf={pathOf}
                 errors={{ ...problems, ...refused }}
                 listOf={listOf}
-                onChange={(field, value) =>
-                  store.change({ [pathOf(field)]: value })
+                onChange={(field, value, isTyped) =>
+                  store.change({ [pathOf(field)]: value }, isTyped)
                 }
               />
               <Leftovers

@@ -380,6 +380,15 @@
         "allCopied": "All texts are copied.",
         "copyFailed": "The browser didn’t allow this. Select the text and copy it yourself."
       },
+      "undo": {
+        "undo": "Undo",
+        "redo": "Redo",
+        "nothingToUndo": "There is nothing to undo.",
+        "nothingToRedo": "There is nothing to redo.",
+        "publishing": "The page is being published.",
+        "undone": "Undone. {{changes}}",
+        "redone": "Redone. {{changes}}"
+      },
       "tabs": {
         "content": "Content",
         "settings": "Settings"
@@ -398,7 +407,7 @@
         "unused": "No language shows this translation.",
         "confirm": {
           "title": "Take this out?",
-          "text": "What “{{label}}” has now is removed. It can’t be undone, so copy it first if you still need it."
+          "text": "What “{{label}}” has now is removed. It can’t be undone, and neither can what you changed before it. Copy it first if you still need it."
         }
       },
       "richText": {
@@ -514,7 +523,8 @@
         },
         "remove": {
           "title": "Remove this block?",
-          "text": "{{name}} is removed from the page, with its translations. It can’t be undone."
+          "text": "{{name}} is removed from the page, with its translations.",
+          "text_forGood": "{{name}} is removed from the page, with its translations. It can’t be undone, and neither can what you changed before it."
         },
         "drawer": {
           "title": "Add a block",
@@ -533,7 +543,8 @@
         "isLast": "This is the last one.",
         "remove": {
           "title": "Remove this {{item}}?",
-          "text": "{{name}} is removed, with its translations. It can’t be undone."
+          "text": "{{name}} is removed, with its translations.",
+          "text_forGood": "{{name}} is removed, with its translations. It can’t be undone, and neither can what you changed before it."
         }
       },
       "drag": {
