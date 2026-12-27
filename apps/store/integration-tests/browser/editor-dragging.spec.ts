@@ -408,16 +408,20 @@ test("a block goes through a long list, which scrolls with it", async ({
   await openAdmin(page, `${PATH}/${entry.id}`)
   await expect(order(page)).toHaveCount(25)
   const room = (await form(page).boundingBox())!
+  const end = await form(page).evaluate(
+    ({ scrollHeight, clientHeight }) => scrollHeight - clientHeight
+  )
 
   const start = await middleOf(handle(page, "Hero: N1"))
   await page.mouse.move(start.x, start.y)
   await page.mouse.down()
   await page.mouse.move(start.x, room.y + room.height - 10, { steps: 10 })
   await expect(told(page, "Hero: N1 would be 25 of 25.")).toBeAttached()
-  // It is held at the end, and the form does not grow below it.
-  const end = await scrolled(page)
+  // It is held at the end, and the form does not grow below it. The last place is
+  // told a little before the end is reached.
+  await expect.poll(() => scrolled(page)).toBeGreaterThan(end - 2)
   await page.waitForTimeout(500)
-  expect(await scrolled(page)).toBe(end)
+  expect(await scrolled(page)).toBeLessThan(end + 2)
   await page.mouse.up()
   await expect(order(page).last()).toHaveText(/N1$/)
   await expect(handle(page, "Hero: N1")).toBeInViewport()

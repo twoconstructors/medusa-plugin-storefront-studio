@@ -35,7 +35,7 @@ const fieldAt = (path: string) =>
 
 /**
  * What a field in the editor is changed with, by its `data-path`, or its first
- * button when it has only those.
+ * button when it has only those. A handle to drag with solves no problem.
  */
 export function controlAt(path: string): HTMLElement | null {
   const field = fieldAt(path)
@@ -44,7 +44,7 @@ export function controlAt(path: string): HTMLElement | null {
     // Of a choice whose option is gone, none is chosen.
     "[role=radio]",
     // Not those of what it has and cannot show: that is to be replaced.
-    "button:not(.sfs-kept button)",
+    "button:not(.sfs-kept button, .sfs-handle)",
   ]) {
     const found = field?.querySelector<HTMLElement>(control)
     if (found) {
