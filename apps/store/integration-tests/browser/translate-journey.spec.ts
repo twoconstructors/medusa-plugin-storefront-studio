@@ -8,6 +8,7 @@ import {
   field,
   PATH,
   progress,
+  publishPage,
   richTextBox,
   tab,
 } from "./editor"
@@ -73,7 +74,7 @@ test("a page is written, translated and published, and kept up to date", async (
   ).toBeVisible()
   await tab(page, "Settings").click()
   await field(page, "German").fill("kontakt")
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "Contact")
   expect(await visit("contact")).toBe(404)
   const german = await visit("kontakt")
@@ -100,7 +101,7 @@ test("a page is written, translated and published, and kept up to date", async (
     update: [{ id: translations[0].id, translations: { title: "Kontakt!" } }],
   })
   expect((await visit("kontakt")).title).toBe("Kontakt!")
-  await button(page, "Publish").click()
+  await publishPage(page)
   await editor(page)
     .getByRole("region", { name: "Fix 1 thing to publish" })
     .getByRole("button")
@@ -108,7 +109,7 @@ test("a page is written, translated and published, and kept up to date", async (
   await button(page, "Use the live text: Title").click()
   await expect(field(page, "Title")).toHaveValue("Kontakt!")
   await field(page, "Title").fill("Kontakt zu uns")
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "Contact us")
   expect((await visit("kontakt")).title).toBe("Kontakt zu uns")
 

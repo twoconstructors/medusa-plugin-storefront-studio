@@ -6,7 +6,7 @@ import type {
   FieldKind,
 } from "../../../definitions"
 import { itemsOf, withItems, withKey, type EditedBlock } from "../blocks"
-import { changesOf } from "../changes"
+import { changesOf, groupChanges } from "../changes"
 import { itemDefinition } from "../definitions"
 import { plainTextOf } from "../plain-rich-text"
 import { isSameDraft } from "../same-draft"
@@ -126,6 +126,53 @@ describe("changesOf", () => {
     expect(changesFrom([], limited).slice(0, 2)).toEqual([
       { kind: "added", block: limited },
       { kind: "blockLanguages", block: limited },
+    ])
+  })
+
+  it("are one group for each block in each language, and one for each setting", () => {
+    const [a, b] = ["A", "B"].map((heading) =>
+      withKey(hero({ heading, link: "/" }))
+    )
+    const stored = { ...CONTENT, blocks: [a, b] }
+    const german = { heading: { value: "Aa", original: "A" } }
+    const content = {
+      ...stored,
+      title: "Us",
+      fields: { seo_title: "Us", hidden: true },
+      translations: {
+        de: {
+          fields: {},
+          slug: "",
+          is_enabled: true,
+          title: { value: "Wir", original: "Us" },
+        },
+      },
+      blocks: [
+        {
+          ...a,
+          fields: { heading: "Aa", link: "/a" },
+          locales: ["de"],
+          translations: { de: german, lv: german },
+        },
+        { ...b, fields: { heading: "B", link: "/b" } },
+      ],
+    } as never
+    const groups = groupChanges(changesOf({ content, stored }, PAGE, [HERO]))
+    expect(
+      groups.map((group) => [
+        "block" in group[0] && group[0].block?.key,
+        "locale" in group[0] ? group[0].locale : undefined,
+        ...group.map(({ kind }) => kind),
+      ])
+    ).toEqual([
+      [false, undefined, "title"],
+      [undefined, undefined, "field"],
+      [undefined, undefined, "switch"],
+      [a.key, undefined, "blockLanguages", "field", "field"],
+      [b.key, undefined, "field"],
+      [false, "de", "title"],
+      [a.key, "de", "field"],
+      [a.key, "lv", "field"],
     ])
   })
 

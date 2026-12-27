@@ -1815,6 +1815,45 @@ button.sfs-drop:focus-visible {
   white-space: pre-wrap;
 }
 
+/* What a publish will change, before it does. */
+.sfs-publish-summary {
+  max-width: min(560px, calc(100% - 16px));
+  overflow-wrap: anywhere;
+}
+
+/* A long title of a page leaves room for the cross. */
+.sfs-summary-title > :first-child {
+  min-width: 0;
+}
+
+.sfs-summary-list > li {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+:is(.sfs-summary-list, .sfs-summary-languages) > li + li {
+  border-top: 1px solid var(--border-base);
+}
+
+/* Beside the first line. */
+.sfs-summary-list svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.sfs-summary-language {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+}
+
+/* All of it can be clicked. */
+label.sfs-summary-language {
+  cursor: pointer;
+}
+
 .sfs-changes-footer {
   flex-shrink: 0;
   row-gap: 8px;
@@ -2049,7 +2088,9 @@ button.sfs-drop:focus-visible {
   .sfs-names-again,
   .sfs-collection-bin,
   .sfs-collections button,
-  .sfs-product-picker > :last-child button {
+  .sfs-product-picker > :last-child button,
+  .sfs-publish-summary section > div > button,
+  .sfs-publish-summary > :last-child button {
     min-width: 44px;
     min-height: 44px;
   }

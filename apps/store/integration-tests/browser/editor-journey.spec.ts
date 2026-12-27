@@ -6,6 +6,7 @@ import {
   field,
   PATH,
   progress,
+  publishPage,
   richText,
   richTextBox,
   tab,
@@ -38,7 +39,6 @@ test("an admin makes a page for one channel, and changes it later", async ({
   }
   const inShop = await openShop("Shop")
   const inWholesale = await openShop("Wholesale")
-  const publish = button(page, "Publish")
   const problems = editor(page).getByRole("region", { name: /^Fix \d+ things? to publish$/ })
   const addBlock = async (label: string) => {
     await button(page, "Add block").click()
@@ -76,7 +76,7 @@ test("an admin makes a page for one channel, and changes it later", async ({
   await expect(progress(page)).toHaveText("Saved")
 
   // It is told what is missing, and visitors get nothing of it.
-  await publish.click()
+  await publishPage(page)
   await expect(problems.getByRole("listitem")).toHaveText([
     "Hero: add a heading",
     "Hero: add a button link, or leave both empty",
@@ -90,7 +90,7 @@ test("an admin makes a page for one channel, and changes it later", async ({
   await page.keyboard.type("/sale")
   await expect(problems).toBeHidden()
 
-  await publish.click()
+  await publishPage(page)
   await expectLive(page, "Summer sale")
   const live = await inShop("summer-sale")
   expect(live).toMatchObject({
@@ -124,7 +124,7 @@ test("an admin makes a page for one channel, and changes it later", async ({
   await titles(page).first().click()
   await toggle(page, "Hero: Last days").click()
   await expect(field(page, "Heading")).toHaveValue("Last days")
-  await publish.click()
+  await publishPage(page)
   await expectLive(page, "Summer sale")
   expect((await inShop("summer-sale")).blocks[1].fields.heading).toBe(
     "Last days"

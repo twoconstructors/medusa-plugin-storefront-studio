@@ -12,6 +12,7 @@ import {
   PATH,
   progress,
   prompt,
+  publishPage,
   tapHeight,
   toggle,
 } from "./editor"
@@ -170,7 +171,7 @@ test("an Image with text is made, and its image changes sides by keyboard", asyn
   await toggle(page, "Image with text: Our workshop").click()
   await expect(side(page)).toHaveText("Right")
 
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "About")
 })
 
@@ -220,7 +221,7 @@ test("a Call to action is made, and shown in the preview", async ({
       },
     },
   ])
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "About")
 })
 
@@ -238,7 +239,7 @@ test("a refused publish leads to each field that is missing", async ({
     )
   )
   await openAdmin(page, `${PATH}/${entry.id}`)
-  await button(page, "Publish").click()
+  await publishPage(page)
 
   await expect(problems(page).getByRole("listitem")).toHaveText([
     "Image with text: add an image",
@@ -281,7 +282,7 @@ test("a refused publish leads to each field that is missing", async ({
   await page.keyboard.type("/contact")
   await expect(problems(page)).toBeHidden()
 
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "About")
 })
 

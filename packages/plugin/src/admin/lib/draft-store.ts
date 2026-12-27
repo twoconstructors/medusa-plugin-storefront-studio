@@ -492,12 +492,8 @@ export class DraftStore<Entry extends StoredEntry> {
   replace(entry: Entry): void {
     this.clearTimers()
     this.entry = entry
-    // The same blocks and items keep their keys, so that those that are open stay
-    // open.
-    this.stored = contentOf(
-      entry.draft,
-      entry.draft.blocks.map((block) => knownAs(block, this.content.blocks))
-    )
+    // So that the blocks and items that are open stay open.
+    this.stored = contentBeside(entry.draft, this.content)
     this.content = this.stored
     this.learnIds()
     this.changes.startAgain()
@@ -512,6 +508,20 @@ export class DraftStore<Entry extends StoredEntry> {
     this.isJustPublished = false
     this.failure = undefined
     this.update()
+  }
+
+  /**
+   * Saves what the screen shows, and tells whether there is something to publish
+   * then. If not, the state tells why.
+   */
+  async prepare(): Promise<boolean> {
+    return (
+      (await this.finish()) &&
+      !this.isStopped() &&
+      !this.isPublishLost &&
+      this.entry !== undefined &&
+      this.entry.status !== "published"
+    )
   }
 
   /**
@@ -1015,6 +1025,19 @@ function withItemsOnScreen(
       )
     }, stored)
 }
+
+/**
+ * Another version of a draft, in which the same blocks and items, by their ids, have
+ * the keys that they have in `content`.
+ */
+export const contentBeside = (
+  version: DraftContent,
+  { blocks }: Pick<EditedContent, "blocks">
+): EditedContent =>
+  contentOf(
+    version,
+    version.blocks.map((block) => knownAs(block, blocks))
+  )
 
 /** The block that has the same id, with its items as those of `block` are. */
 function knownAs(

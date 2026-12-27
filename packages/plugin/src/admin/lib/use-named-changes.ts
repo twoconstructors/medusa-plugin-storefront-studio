@@ -19,21 +19,29 @@ type NamedChange = {
   note: string
 }
 
+/** What to call the places in two contents, also in a block that only one of them has. */
+export function useNamesIn(
+  { content, stored }: Pick<DraftState<never>, "content" | "stored">,
+  blockTypes: DefinitionDescription[]
+) {
+  const kept = new Set(content.blocks.map(({ key }) => key))
+  return useFieldName(blockTypes, [
+    ...content.blocks,
+    ...stored.blocks.filter(({ key }) => !kept.has(key)),
+  ])
+}
+
 /** What the changes between two contents are called, and what can be copied of them. */
 export function useNamedChanges(
   changes: Change[],
-  { content, stored }: Pick<DraftState<never>, "content" | "stored">,
+  contents: Pick<DraftState<never>, "content" | "stored">,
   blockTypes: DefinitionDescription[],
   languageName: (code: string) => string
 ): NamedChange[] {
   const { t } = useTranslation()
   const typeTexts = useDefinitionTexts("content_types")
   const blockTexts = useDefinitionTexts("block_types")
-  const kept = new Set(content.blocks.map(({ key }) => key))
-  const nameOf = useFieldName(blockTypes, [
-    ...content.blocks,
-    ...stored.blocks.filter(({ key }) => !kept.has(key)),
-  ])
+  const nameOf = useNamesIn(contents, blockTypes)
   const shownText = useShownText()
   const text = (key: string) => t(`storefrontStudio.editor.changes.${key}`)
   const inLanguage = (label: string, locale: string | undefined) =>

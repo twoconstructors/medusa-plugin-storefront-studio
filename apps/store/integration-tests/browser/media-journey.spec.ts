@@ -9,6 +9,7 @@ import {
   field,
   PATH,
   progress,
+  publishPage,
 } from "./editor"
 import {
   fileOf,
@@ -82,7 +83,7 @@ test("an image is uploaded, described, translated, used and published, and an un
   await expect(picker(page)).toBeHidden()
   await expect(imageCard(page, "Image")).toContainText("Alt text: Linen shirt")
   await expect(progress(page)).toHaveText("Saved")
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "About us")
 
   // In the storefront. Of its pages, only the preview has a language.

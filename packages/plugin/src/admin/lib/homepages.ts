@@ -1,5 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
-import { ENTRIES, QUERY_KEY, type EntryList } from "./entries"
+import {
+  ENTRIES,
+  loadNewestVersion,
+  QUERY_KEY,
+  type EntryList,
+} from "./entries"
 import { sdk } from "./sdk"
 
 const HOMEPAGE = "homepage"
@@ -84,20 +89,11 @@ async function listHomepages(): Promise<Homepage[]> {
 
 /**
  * The sales channels that a live page is in, or `null` for all of them. The
- * draft can have others already; the newest version is the one that is live.
+ * draft can have others already.
  */
 export async function findLiveChannels(entryId: string): Promise<string[] | null> {
-  const path = `${ENTRIES}/${entryId}/versions`
-  const { versions } = await sdk.client.fetch<{
-    versions: { number: number }[]
-  }>(path, { query: { limit: 1 } })
-  if (versions.length === 0) {
-    return []
-  }
-  const { version } = await sdk.client.fetch<{
-    version: { sales_channel_ids: string[] | null }
-  }>(`${path}/${versions[0].number}`)
-  return version.sales_channel_ids
+  const version = await loadNewestVersion(entryId)
+  return version ? version.sales_channel_ids : []
 }
 
 /** Changes at once what visitors see. A `null` channel is the default. */

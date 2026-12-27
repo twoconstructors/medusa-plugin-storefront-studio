@@ -11,6 +11,7 @@ import {
   PATH,
   progress,
   prompt,
+  publishPage,
   toggle,
 } from "./editor"
 import { picker, pickerButton, storeImage, tile } from "./images"
@@ -72,7 +73,7 @@ test("a page of a store's own blocks is built, translated and published, and los
   const preview = editor(page).frameLocator("iframe")
   await expect(preview.getByText("Leinen fürs Leben.")).toBeVisible()
   await expect(preview.getByText("Weberin")).toBeVisible()
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "Our team")
 
   // What a visitor of the example storefront sees.
@@ -122,7 +123,7 @@ test("a page of a store's own blocks is built, translated and published, and los
   )
   await page.reload()
   await field(page, "Title").fill("The team")
-  await button(page, "Publish").click()
+  await publishPage(page)
   const problem = editor(page)
     .getByRole("region", { name: /^Fix 1 thing to publish$/ })
     .getByRole("button")
@@ -135,7 +136,7 @@ test("a page of a store's own blocks is built, translated and published, and los
   await page.getByRole("menuitem", { name: "Remove" }).click()
   await prompt(page).getByRole("button", { name: "Remove" }).click()
   await expect(toggle(page, "Team: Who we are")).toBeFocused()
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "The team")
   const { entry } = await get(`${ENTRIES}/${id}`)
   expect(entry.draft.blocks).toHaveLength(1)

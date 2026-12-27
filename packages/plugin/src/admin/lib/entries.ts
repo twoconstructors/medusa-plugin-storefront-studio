@@ -160,6 +160,53 @@ export async function loadEntry(id: string): Promise<LoadedEntry> {
   return { entry, wasPublished: count > 0 }
 }
 
+/** A published version, as it was when it was published. */
+export type PublishedVersion = DraftContent & {
+  number: number
+  published_at: string
+}
+
+/**
+ * The newest version, which is the one that is live when the entry is. `undefined`
+ * when it was never published.
+ */
+export async function loadNewestVersion(
+  id: string
+): Promise<PublishedVersion | undefined> {
+  const path = `${pathOf(id)}/versions`
+  const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
+  const { versions } = await sdk.client.fetch<{
+    versions: { number: number }[]
+  }>(path, { query: { limit: 1 }, signal })
+  if (versions.length === 0) {
+    return undefined
+  }
+  const { version } = await sdk.client.fetch<{ version: PublishedVersion }>(
+    `${path}/${versions[0].number}`,
+    { signal }
+  )
+  return version
+}
+
+/** What visitors see of an entry that is live. */
+export const useLiveVersion = (id: string, { enabled }: { enabled: boolean }) =>
+  useQuery({
+    queryKey: [QUERY_KEY, "live-version", id],
+    queryFn: async () => {
+      const version = await loadNewestVersion(id)
+      if (!version) {
+        throw new Error("A live entry has a version.")
+      }
+      return version
+    },
+    enabled,
+    // Never what was live before.
+    staleTime: 0,
+    gcTime: 0,
+    // Without a connection, an error now and not a wait until there is one.
+    networkMode: "always",
+  })
+
 /** Creates an entry of the type, or saves the draft of the one that is given. */
 export const sendDraft =
   (type: string): SendDraft<Entry> =>

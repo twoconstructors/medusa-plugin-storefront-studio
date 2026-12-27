@@ -8,6 +8,7 @@ import {
   liveMessage,
   PATH,
   progress,
+  publishPage,
 } from "./editor"
 import { expect, openAdmin, test, titles } from "./test"
 
@@ -36,7 +37,7 @@ test("a page is created, seen in the preview, published and opened live", async 
   // Until it is published, only the preview shows it.
   const address = `${storefront}/about-us`
   expect((await page.request.get(address)).status()).toBe(404)
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "About us")
 
   const [opened] = await Promise.all([

@@ -320,6 +320,39 @@
           "refused": "A value has an error and is not saved. Correct it first.",
           "notSaved": "Your last changes are not saved.",
           "notNewest": "There is a newer version. Load it first."
+        },
+        "summary": {
+          "title": "Publish {{title}}",
+          "changes": "Changes",
+          "loading": "Loading the live version",
+          "failed": "The live version could not be loaded, so what is different isn’t shown. You can still publish.",
+          "nothing": "Nothing is different from the live version.",
+          "onlyLanguages": "Only the languages below are different.",
+          "goesLive": "This page goes live",
+          "goesLiveAt": "Visitors find it at {{address}}",
+          "fields": {
+            "changed": "{{fields}} changed",
+            "confirmed": "{{fields}} marked as still correct",
+            "unconfirmed": "{{fields}} out of date again",
+            "kept": "{{fields}} kept over the text in Medusa",
+            "unkept": "{{fields}} no longer kept over the text in Medusa"
+          },
+          "languages": "Languages",
+          "alwaysLive": "Always live",
+          "translated_one": "{{count}} text translated",
+          "translated_other": "All {{count}} texts translated",
+          "missing_one": "{{count}} text missing, which shows in {{language}}",
+          "missing_other": "{{count}} texts missing, which show in {{language}}",
+          "missing_unnamed_one": "{{count}} text missing, which shows in the original",
+          "missing_unnamed_other": "{{count}} texts missing, which show in the original",
+          "missing_off_one": "{{count}} text missing",
+          "missing_off_other": "{{count}} texts missing",
+          "homepage": "This is a homepage, so a language you turn off shows the {{language}} page until it’s ready.",
+          "homepage_unnamed": "This is a homepage, so a language you turn off shows the original page until it’s ready.",
+          "channels": "Goes live in {{channels}} at once.",
+          "allChannels": "all sales channels",
+          "noChannels": "No sales channel is chosen.",
+          "history": "The version that is live now stays in History."
         }
       },
       "problems": {
@@ -520,6 +553,7 @@
           "nowhere": "Not shown in any language",
           "nowhere_inLine": "not shown in any language",
           "everywhere": "Shown in every language",
+          "everywhere_inLine": "shown in every language",
           "theOriginal": "the original",
           "name": "Languages"
         },
@@ -753,7 +787,9 @@
       "error": "The languages could not be loaded"
     },
     "date": {
-      "today": "Today, {{time}}"
+      "today": "Today, {{time}}",
+      "changesSince": "Changes since {{day}}",
+      "changesSinceToday": "Changes since today, {{time}}"
     },
     "list": {
       "search": "Search",

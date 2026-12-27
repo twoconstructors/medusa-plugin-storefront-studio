@@ -10,6 +10,7 @@ import {
   liveMessage,
   PATH,
   progress,
+  publishPage,
 } from "./editor"
 import { setStorefronts, type Storefront } from "./preview"
 import { expect, openAdmin, PHONE, test as base } from "./test"
@@ -155,7 +156,7 @@ test("after a publish, the page opens on the storefront that is chosen", async (
   await page.getByRole("option", { name: "Outlet" }).click()
   await field(page, "Address").fill("about-us")
 
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "About")
 
   const message = liveMessage(page, "About")
@@ -179,7 +180,7 @@ test("after a publish that no storefront shows, the message says so", async ({
   await page.setViewportSize(PHONE)
   await openAdmin(page, `${PATH}/${id}`)
 
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expect(progress(page)).toHaveText("Saved, published")
 
   const message = liveMessage(page, "A page with a title that is quite long")

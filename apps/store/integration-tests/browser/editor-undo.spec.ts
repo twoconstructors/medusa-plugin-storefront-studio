@@ -13,6 +13,7 @@ import {
   loseNextAnswer,
   PATH,
   prompt,
+  publishPage,
   questionTitle,
   questionTitles,
   richText,
@@ -349,7 +350,7 @@ test("an undo opens the tab where it happened, also across a publish", async ({
   await field(page, "Title").fill("About us")
   await toggle(page, "Hero: One").click()
   await field(page, "Heading").fill("Two")
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "About us")
 
   await field(page, "Heading").press("ControlOrMeta+z")

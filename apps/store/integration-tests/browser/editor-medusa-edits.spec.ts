@@ -10,6 +10,7 @@ import {
   field,
   PATH,
   progress,
+  publishPage,
   richText,
   tab,
   tapHeight,
@@ -146,7 +147,6 @@ async function choose(page: Page, name: string | RegExp) {
   await selector(page).click()
   await page.getByRole("option", { name }).click()
 }
-const publish = (page: Page) => button(page, "Publish").click()
 
 test.beforeEach(({ get, post }) => setLocales(get, post, DE, LV))
 test.afterEach(({ get, post }) => setLocales(get, post))
@@ -223,7 +223,7 @@ test("the draft's text is kept, and takes the place of Medusa's", async ({
   await expect(progress(page)).toHaveText("Saved")
   await expect(notice(page)).toBeHidden()
 
-  await publish(page)
+  await publishPage(page)
   await expectLive(page, "About us")
   const german = await visit(DE)
   expect(german.title).toBe("Über uns")
@@ -272,7 +272,7 @@ test("Medusa's text is taken, as a translation of the original as it is now", as
   await field(page, "Title").fill("Wir alle")
   await expect(progress(page)).toHaveText("Saved")
   await expect(field(page, "Title")).toHaveValue("Wir alle")
-  await publish(page)
+  await publishPage(page)
   await expectLive(page, "Who we are")
   expect((await visit(DE)).title).toBe("Wir alle")
 })
@@ -316,7 +316,7 @@ test("a text that was removed on either side is shown as removed", async ({
   await expect(progress(page)).toHaveText("Saved")
   expect((await draftOf(id)).translations[DE]).not.toHaveProperty("title")
 
-  await publish(page)
+  await publishPage(page)
   await expectLive(page, "About us")
   const german = await visit(DE)
   expect(german.title).toBe("About us")
@@ -346,7 +346,7 @@ test("a broken rich text can only be replaced", async ({
   await expect(versions(page, "Text")).toBeVisible()
 
   await keep(page, "Text").click()
-  await publish(page)
+  await publishPage(page)
   await expectLive(page, "About us")
   expect((await visit(DE)).blocks[1].content).toEqual(
     JSON.parse(richText("Geschichte"))
@@ -365,7 +365,7 @@ test("an edit made while the editor is open is shown when the publish is refused
   await expect(progress(page)).toHaveText("Saved")
   await expect(notice(page)).toHaveCount(0)
   await editInMedusa(id, "entry", { title: "Wir" })
-  await publish(page)
+  await publishPage(page)
 
   const problem = problems(page).getByRole("button")
   await expect(problem).toHaveText(
@@ -381,12 +381,12 @@ test("an edit made while the editor is open is shown when the publish is refused
 
   // It changes again after the choice, which was about another text.
   await editInMedusa(id, "entry", { title: "Wir alle" })
-  await publish(page)
+  await publishPage(page)
   await expect(problems(page)).toBeVisible()
   await expect(versions(page, "Title")).toContainText("Live nowWir alle")
   await take(page, "Title").click()
   await expect(problems(page)).toBeHidden()
-  await publish(page)
+  await publishPage(page)
   await expectLive(page, "Who we are")
   expect((await visit(DE)).title).toBe("Wir alle")
 })
@@ -442,7 +442,7 @@ test("typing the same text as Medusa's by chance settles nothing", async ({
   expect((await draftOf(id)).translations[DE].title).not.toHaveProperty(
     "replaces"
   )
-  await publish(page)
+  await publishPage(page)
   await expect(problems(page).getByRole("listitem")).toHaveCount(1)
   expect((await visit(DE)).title).toBe("Wir")
 })
@@ -509,7 +509,7 @@ test("a text in a language that the store has removed can be settled", async ({
   await openAdmin(page, `${PATH}/${id}`)
   await expect(notice(page)).toContainText("(lv-LV)")
   await field(page, "Title").fill("Who we are")
-  await publish(page)
+  await publishPage(page)
 
   await expect(problems(page).getByRole("listitem")).toHaveCount(2)
   await tab(page, "Settings").click()
@@ -539,7 +539,7 @@ test("a text in a language that the store has removed can be settled", async ({
   await expect(problems(page)).toBeHidden()
   await expect(notice(page)).toBeHidden()
   await expect(button(page, "Publish")).toBeFocused()
-  await publish(page)
+  await publishPage(page)
   await expectLive(page, "Who we are")
   const [{ translations }] = await sql(
     "select translations from translation where reference_id = $1 and locale_code = $2",
@@ -571,7 +571,7 @@ test("the next change is found in every tab, and an image that is gone is not ta
   await keep(page, "Image").click()
   await expect(versions(page, "Image")).toHaveCount(0)
   await expect(button(page, "Add image: Image")).toBeFocused()
-  await publish(page)
+  await publishPage(page)
   await expectLive(page, "About us")
 })
 

@@ -76,6 +76,21 @@ export const itemDefinition = (
   together: [],
 })
 
+/** The list that has the items of a definition of `itemDefinition`, and its block. */
+export const listOfItems = (
+  blockTypes: DefinitionDescription[],
+  { type }: Pick<DefinitionDescription, "type">
+): { definition: DefinitionDescription; field: FieldDescription } | undefined =>
+  blockTypes
+    .flatMap((definition) =>
+      definition.fields.map((field) => ({ definition, field }))
+    )
+    .find(
+      ({ definition, field }) =>
+        field.kind === "list" &&
+        itemDefinition(definition, field).type === type
+    )
+
 /** The content of a new entry of the type, with every field. */
 export const emptyContent = ({
   fields,

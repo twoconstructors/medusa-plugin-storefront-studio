@@ -173,6 +173,21 @@ export function withoutAddedParts(changes: Change[]): Change[] {
   )
 }
 
+/**
+ * The changes in groups, for one line each: all that is different in one block, in
+ * the original or in one language. What is in no block is a group of its own.
+ */
+export function groupChanges(changes: Change[]): Change[][] {
+  const groups = new Map<string, Change[]>()
+  changes.forEach((change, index) => {
+    const block = "block" in change ? change.block : undefined
+    const locale = "locale" in change ? change.locale : undefined
+    const name = block ? `${block.key} ${locale ?? ""}` : String(index)
+    groups.set(name, [...(groups.get(name) ?? []), change])
+  })
+  return [...groups.values()]
+}
+
 /** Whether those that are in both have another order, and which are gone. */
 function compareOrder<Thing extends { key: string }>(
   things: Thing[],

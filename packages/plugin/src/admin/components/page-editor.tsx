@@ -74,6 +74,7 @@ import { LoadFailure } from "./load-failure"
 import { Notice } from "./notice"
 import { Preview } from "./preview"
 import { ProblemList } from "./problem-list"
+import { PublishSummary } from "./publish-summary"
 import { SettingsSection } from "./settings-section"
 import { StorefrontSelect } from "./storefront-select"
 import {
@@ -366,6 +367,21 @@ const Editor = ({
     }
   }, [isPublishing])
   useEffect(() => problemList.current?.focus(), [refusal])
+  const [isPreparing, setPreparing] = useState(false)
+  /** Whether the summary is open, from which it is published. */
+  const [isReviewing, setReviewing] = useState(false)
+  const review = async () => {
+    setPreparing(true)
+    const isReady = await store.prepare()
+    setPreparing(false)
+    if (isReady) {
+      setReviewing(true)
+    } else if (store.getState().entry?.status !== "published") {
+      // The form says why it is not saved, as after a refused publish.
+      setView("edit")
+      setRefusal({})
+    }
+  }
   /** What gives the focus to the place that was asked for. */
   const [target, setTarget] = useState<{ focus: () => void }>()
   useEffect(() => {
@@ -600,7 +616,8 @@ const Editor = ({
                 )}
               </>
             }
-            onPublish={() => void store.publish()}
+            isPreparing={isPreparing}
+            onPublish={() => void review()}
           />
         </EditorHeader>
         <EditorViews
@@ -878,6 +895,27 @@ const Editor = ({
             languageName={languageName}
             onLoad={loadNewer}
             onClose={() => setShowingChanges(false)}
+          />
+        )}
+        {entry && isReviewing && !isShowingChanges && !guard.isLeaving && (
+          <PublishSummary
+            title={pageTitle}
+            entry={entry}
+            content={content}
+            definition={definition}
+            blockTypes={blockTypes}
+            languages={languages}
+            status={statuses}
+            languageName={languageName}
+            isHomepage={isHome}
+            onPublish={(switched) => {
+              setReviewing(false)
+              if (Object.keys(switched).length > 0) {
+                store.change(switched)
+              }
+              void store.publish()
+            }}
+            onClose={() => setReviewing(false)}
           />
         )}
         {guard.isAsking && (

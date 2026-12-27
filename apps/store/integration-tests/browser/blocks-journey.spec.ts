@@ -8,6 +8,7 @@ import {
   field,
   PATH,
   progress,
+  publishPage,
   toggle,
 } from "./editor"
 import { picker, pickerButton, storeImage, tile } from "./images"
@@ -100,7 +101,7 @@ test("a page is built from all four blocks, translated and published", async ({
   const preview = editor(page).frameLocator("iframe")
   await expect(preview.getByText("Liefert ihr ins Ausland?")).toBeVisible()
   await expect(preview.getByText("Medusa Sweatshirt")).toBeVisible()
-  await button(page, "Publish").click()
+  await publishPage(page)
   await expectLive(page, "Our shop")
 
   // What a visitor of the example storefront sees, with Medusa's own products.

@@ -21,6 +21,7 @@ import {
   translationPath,
 } from "../draft-parts"
 import {
+  contentBeside,
   DraftStore,
   FIRST_RETRY_DELAY,
   LAST_RETRY_DELAY,
@@ -365,6 +366,104 @@ describe("DraftStore", () => {
     await fail(0, OFFLINE)
     expect(await finished).toBe(false)
     expect(requests).toHaveLength(1)
+  })
+})
+
+describe("DraftStore before a publish", () => {
+  it("saves what is on the screen, and publishes nothing", async () => {
+    const { store, requests, publishes, accept } = open()
+    // A new page without anything in it.
+    expect(await store.prepare()).toBe(false)
+
+    store.change({ title: "A" })
+    const prepared = store.prepare()
+    await accept(0)
+    expect(await prepared).toBe(true)
+    expect(requests).toHaveLength(1)
+    expect(publishes).toHaveLength(0)
+  })
+
+  it("is not ready while something is not saved, or not known to be", async () => {
+    const { store, fail, refuse, accept, find } = open({ slug: "a" })
+    store.change({ slug: "b" })
+    let prepared = store.prepare()
+    await refuse(0, "slug")
+    expect(await prepared).toBe(false)
+
+    store.change({ slug: "c" })
+    prepared = store.prepare()
+    await fail(1, OFFLINE)
+    expect(await prepared).toBe(false)
+
+    prepared = store.prepare()
+    await accept(2)
+    expect(await prepared).toBe(true)
+
+    store.change({ slug: "d" })
+    prepared = store.prepare()
+    await fail(3, LOST)
+    expect(await prepared).toBe(false)
+    prepared = store.prepare()
+    await find(7, { slug: "theirs" }, "Ann")
+    expect(await prepared).toBe(false)
+  })
+
+  it("has nothing to publish when it is live as it is", async () => {
+    const { store, answerPublish } = open({ title: "A" })
+    void store.publish()
+    // It waits for the one that is under way.
+    const prepared = store.prepare()
+    await answerPublish(0)
+    expect(await prepared).toBe(false)
+  })
+
+  it("looks up a publish whose answer was lost, and does not publish again", async () => {
+    const { store, publishes, answerPublish, failToFind, find } = open({
+      title: "A",
+    })
+    void store.publish()
+    await answerPublish(0, { failure: LOST })
+    await failToFind(OFFLINE)
+
+    const prepared = store.prepare()
+    await find(1, { title: "A" }, undefined, "published")
+    expect(await prepared).toBe(false)
+    expect(store.getState().progress).toBe("live")
+    expect(publishes).toHaveLength(1)
+  })
+})
+
+describe("contentBeside", () => {
+  it("gives the same blocks and items their keys, whatever is in them", () => {
+    const item = (id: string, question: string) => ({
+      id,
+      fields: { question, link: "" },
+      translations: {},
+    })
+    const block = (id: string, ...questions: object[]) => ({
+      id,
+      type: "faq",
+      locales: null,
+      fields: { heading: "", questions } as never,
+      translations: {},
+    })
+    const { store } = open({
+      blocks: [block("b1", item("i1", "New"), item("i2", "B")), block("b2")],
+    })
+    const { content } = store.getState()
+    const live = contentBeside(
+      { ...EMPTY, blocks: [block("b3"), block("b1", item("i3", "C"), item("i1", "A"))] },
+      content
+    )
+
+    const [first] = content.blocks
+    const [gone, same] = live.blocks
+    expect(content.blocks.map(({ key }) => key)).not.toContain(gone.key)
+    expect(same.key).toBe(first.key)
+    const [c, a] = itemsOf(same, "questions")
+    const [now, b] = itemsOf(first, "questions")
+    expect(a).toMatchObject({ key: now.key, fields: { question: "A" } })
+    expect([now.key, b.key]).not.toContain(c.key)
   })
 })
 
