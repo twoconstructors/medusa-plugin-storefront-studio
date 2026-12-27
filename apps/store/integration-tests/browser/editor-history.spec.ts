@@ -491,7 +491,7 @@ test("knows of a page that is offline whether its draft was ever published", asy
   await restoreButton(page).click()
   await expectRestored(page, "One")
 
-  // This one is in no version of its own.
+  // A restored draft counts as not published, although a version has the same.
   await tab(page, "History").click()
   await row(page, 0).click()
   await restoreButton(page).click()

@@ -203,6 +203,7 @@ export class DraftStore<Entry extends StoredEntry> {
   private readonly read: ReadEntry<Entry>
   private readonly readVersion: ReadVersion<Entry>
   private readonly isForGood: IsForGood
+  private readonly withEveryField: (content: DraftContent) => DraftContent
 
   private readonly changes = new UndoList()
   /**
@@ -262,6 +263,11 @@ export class DraftStore<Entry extends StoredEntry> {
     readVersion: ReadVersion<Entry>
     /** By default, every change can be undone. */
     isForGood?: IsForGood
+    /**
+     * Fills in the fields that are missing, as the server does with content from
+     * before its definitions had them. By default, none are.
+     */
+    withEveryField?: (content: DraftContent) => DraftContent
   }) {
     this.entry = options.entry
     this.empty = options.empty
@@ -273,6 +279,7 @@ export class DraftStore<Entry extends StoredEntry> {
     this.read = options.read
     this.readVersion = options.readVersion
     this.isForGood = options.isForGood ?? (() => false)
+    this.withEveryField = options.withEveryField ?? ((content) => content)
     this.learnIds()
     this.state = this.toState()
   }
@@ -728,12 +735,7 @@ export class DraftStore<Entry extends StoredEntry> {
       return version
     }
     // First, because the draft from before it can be the same.
-    if (
-      isSameDraft(
-        toDraft(contentOf(draft)),
-        toDraft(contentOf(withoutReplaces(version.content)))
-      )
-    ) {
+    if (this.isStoredAs(draft, contentOf(withoutReplaces(version.content)))) {
       return { entry: read.entry, isVersion: true }
     }
     const own = this.findOwn(read.entry)
@@ -1012,9 +1014,16 @@ export class DraftStore<Entry extends StoredEntry> {
    * before it back, with a new revision. `undefined` for someone else's.
    */
   private findOwn({ draft }: Entry): EditedContent | undefined {
-    const stored = toDraft(contentOf(draft))
     return [...this.unanswered, this.stored].find((known) =>
-      isSameDraft(stored, toDraft(known))
+      this.isStoredAs(draft, known)
+    )
+  }
+
+  /** Whether the draft that is stored is what the server makes of the content. */
+  private isStoredAs(draft: StoredDraft, content: EditedContent): boolean {
+    return isSameDraft(
+      this.withEveryField(toDraft(contentOf(draft))),
+      this.withEveryField(toDraft(content))
     )
   }
 

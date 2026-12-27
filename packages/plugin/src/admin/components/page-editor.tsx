@@ -15,6 +15,7 @@ import type { ContentError } from "../../definitions"
 import { suggestSlug } from "../../definitions/slug"
 import { countTexts } from "../../definitions/translation-counts"
 import { itemsOf } from "../lib/blocks"
+import { withEveryField } from "../lib/definitions"
 import {
   addressAt,
   blockFieldPath,
@@ -208,6 +209,8 @@ const Editor = ({
         restore: restoreVersion,
         read: readEntry,
         readVersion,
+        withEveryField: (content) =>
+          withEveryField(content, definition, blockTypes),
         isForGood: (() => {
           // The stored draft is the same during many changes.
           let known: { stored: EditedContent; paths: string[] } | undefined
@@ -1104,7 +1107,10 @@ function missingImages({
   )
 }
 
-/** Whether the stored draft has something that would be lost with it. */
+/**
+ * Whether the stored draft has changes that are not published. One that was restored
+ * counts as such until it is published, even if nothing was changed since.
+ */
 const hasUnpublished = (
   { status, draft }: Entry,
   { newestRevision }: ChosenVersion

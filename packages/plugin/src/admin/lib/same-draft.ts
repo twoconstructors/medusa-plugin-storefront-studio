@@ -6,7 +6,8 @@ import { isItems } from "../../definitions/items"
  * Whether a stored draft is the one that was sent, for when the answer to a save
  * was lost. The server gives a new block and a new item of a list its id, takes
  * the spaces off a link, empties a text of only spaces and fills in a field that
- * was missing, and its database does not keep the order of the keys.
+ * was missing, and its database does not keep the order of the keys. A choice or a
+ * number that was missing is only known by its definition: `withEveryField` first.
  */
 export const isSameDraft = (
   stored: DraftContent,

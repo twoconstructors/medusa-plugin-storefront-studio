@@ -14,6 +14,7 @@ import {
   type EditedBlock,
   type EditedItem,
 } from "../blocks"
+import { withEveryField } from "../definitions"
 import {
   blockFieldPath,
   blockLocalesPath,
@@ -93,7 +94,10 @@ const refusedAt = (path: string): ContentError => ({
 })
 
 /** A store whose requests wait until the test answers them. */
-function open(draft?: Partial<DraftContent>) {
+function open(
+  draft?: Partial<DraftContent>,
+  withEveryField?: (content: DraftContent) => DraftContent
+) {
   const requests: {
     content: DraftContent
     entry: Entry | undefined
@@ -132,6 +136,7 @@ function open(draft?: Partial<DraftContent>) {
       }),
     read: () => new Promise((answer) => reads.push(answer)),
     readVersion: () => new Promise((answer) => versionReads.push(answer)),
+    withEveryField,
   })
   /** Lets the answer arrive, and what follows from it happen. */
   const settle = () => jest.advanceTimersByTimeAsync(0)
@@ -611,6 +616,23 @@ describe("DraftStore without an answer", () => {
     expect(requests[1].content).toMatchObject({ title: "B", slug: "b" })
     await accept(1)
     expect(store.getState().progress).toBe("saved")
+  })
+
+  it("knows its own save of a draft from before a number was there", async () => {
+    const { store, pause, fail, find } = open(
+      { title: "A", fields: {} },
+      (content) => ({ ...content, fields: { limit: 4, ...content.fields } })
+    )
+    store.change({ title: "B" })
+    await pause()
+    await fail(0, LOST)
+    void store.save()
+    await find(2, { title: "B", fields: { limit: 4 } }, "Me")
+    expect(store.getState()).toMatchObject({
+      content: { title: "B" },
+      progress: "saved",
+      failure: undefined,
+    })
   })
 
   it("reads also when the change was undone, because it can be stored", async () => {
@@ -1379,8 +1401,11 @@ describe("DraftStore while restoring a version", () => {
   })
 
   describe("whose answer is lost", () => {
-    const lose = async (draft: Partial<DraftContent> = { title: "A" }) => {
-      const test = open(draft)
+    const lose = async (
+      draft: Partial<DraftContent> = { title: "A" },
+      withEveryField?: (content: DraftContent) => DraftContent
+    ) => {
+      const test = open(draft, withEveryField)
       test.store.open()
       void test.store.restore(1)
       await test.answerRestore(0, {}, { failure: LOST })
@@ -1476,6 +1501,94 @@ describe("DraftStore while restoring a version", () => {
       settled = store.settle()
       expect(await settled).toBe(true)
       expect(restores).toHaveLength(1)
+    })
+
+    describe("and whose version is older than some fields", () => {
+      const side = {
+        ...text("side"),
+        kind: "select" as const,
+        options: ["left", "right"].map((value) => ({ value, label: value })),
+      }
+      const limit = {
+        ...text("limit"),
+        kind: "number" as const,
+        min: 1,
+        max: 9,
+        default: 4,
+      }
+      const type: DefinitionDescription = {
+        ...FAQ,
+        type: "page",
+        fields: [side, limit],
+      }
+      const faq: DefinitionDescription = {
+        ...FAQ,
+        fields: [
+          side,
+          limit,
+          {
+            ...text("questions"),
+            kind: "list",
+            fields: [text("question"), side, limit],
+          },
+        ],
+      }
+      const of = (
+        own: DraftContent["fields"],
+        ofBlock: DraftContent["fields"],
+        ofItem: DraftContent["fields"]
+      ): Partial<DraftContent> => ({
+        ...OLD,
+        fields: own,
+        blocks: [
+          {
+            id: "b1",
+            type: "faq",
+            locales: null,
+            translations: {},
+            fields: {
+              ...ofBlock,
+              questions: [
+                {
+                  id: "i1",
+                  fields: { question: "Why?", ...ofItem },
+                  translations: {},
+                },
+              ],
+            },
+          },
+        ],
+      })
+      const filled = { side: "left", limit: 4 }
+      const restore = async (stored: Partial<DraftContent>) => {
+        const test = await lose({ title: "A" }, (content) =>
+          withEveryField(content, type, [faq])
+        )
+        await test.find(2, stored, "Me")
+        await test.findVersion(of({}, {}, {}))
+        return test.store.getState()
+      }
+
+      it("knows it with the empty values that the server filled in", async () => {
+        expect(await restore(of(filled, filled, filled))).toMatchObject({
+          content: OLD,
+          failure: undefined,
+          restored: { number: 1 },
+        })
+      })
+
+      it.each([
+        ["a choice of the page", of({ ...filled, side: "right" }, filled, filled)],
+        ["a number of a block", of(filled, { ...filled, limit: 5 }, filled)],
+        ["a choice of an item", of(filled, filled, { ...filled, side: "right" })],
+      ])("sees that someone changed %s", async (_name, stored) => {
+        expect(await restore(stored)).toMatchObject({
+          content: { title: "A" },
+          failure: { reason: "conflict", savedBy: "Me" },
+          failed: "restore",
+          restored: undefined,
+        })
+      })
     })
 
     it("tells of someone else's save, and of a page that is gone", async () => {

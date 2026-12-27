@@ -38,7 +38,7 @@ export const VersionBar = ({
   )
 }
 
-/** Before the changes of a draft are lost that no version has. */
+/** Before the changes of a draft are lost that are not published. */
 export const RestorePrompt = ({
   date,
   onCancel,
