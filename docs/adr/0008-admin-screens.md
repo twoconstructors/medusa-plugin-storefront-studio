@@ -36,9 +36,8 @@ D4 adds the first screens, and every later deliverable of the Editing track adds
 **The summary before a publish** opens from "Publish" in the editor, once all that is on the screen is saved. While something cannot be saved, or it is not known whether an earlier publish went through, it does not open, and the form says why. Amended 2026-12-27 (D11.4).
 
 - **What is different** is found by comparing the draft with the content of the live version, which is the newest one in the history, and has the names of the list of unsaved changes. A block has one line for the original and one for each language, and a change of the order is one line. The version is loaded each time, and never waited for: the page can be published without it.
-- **A language that is switched** in the summary is saved with the publish, as one change to undo. It is told in the language's own row and not in the list, which would move the switches while they are used. Only a language that has no row there, because the store does not have it any more, has a line in the list.
+- **A language that is switched** in the summary is saved with the publish, as one change to undo. It is told in the language's own row and not in the list, which would move the switches while they are used. A language that has no row has a line in the list: one that the store does not have any more, and each one while the languages are loading or could not be loaded.
 - **The focus** goes to the summary and not to its "Publish", so that the key that opened it does not publish as well. The message of an earlier publish goes away when it opens, because it would lie over the buttons.
-- **"Try again"** after a publish that failed publishes at once: the summary was seen before that.
 
 **Names from Medusa** are asked for by id, at most 100 in one request, and only to be shown: a field works with the ids. So a name that is gone, could not be loaded or may not be seen by the user's role never changes what is chosen, and the field says which of these it is. Amended 2026-12-26 (D9.6).
 

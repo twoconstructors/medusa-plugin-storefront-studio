@@ -35,10 +35,11 @@ export const summary = (page: Page) =>
 /** Publishes what is open, by way of its summary. */
 export async function publishPage(page: Page) {
   await button(page, "Publish").click()
-  await summary(page)
-    .getByRole("button", { name: "Publish", exact: true })
-    .click()
+  await publishSummary(page)
 }
+/** Publishes from the summary that is open, or about to open. */
+export const publishSummary = (page: Page) =>
+  summary(page).getByRole("button", { name: "Publish", exact: true }).click()
 /** What opens and closes a block, by its label and its first text. */
 export const toggle = (page: Page, name: string) =>
   editor(page).getByRole("button", { name: new RegExp(`^(Open|Close) ${name}$`) })

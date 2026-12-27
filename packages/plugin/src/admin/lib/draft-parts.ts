@@ -451,9 +451,22 @@ export function differingValues(
     ]),
     ...pathsInAll(content.blocks, other.blocks, BLOCK),
   ]
-  return paths.filter(
-    (path) => !isSame(partOf(content, path), partOf(other, path))
+  return paths.filter((path) =>
+    path === "sales_channel_ids"
+      ? !hasSameChannels(content, other)
+      : !isSame(partOf(content, path), partOf(other, path))
   )
+}
+
+/**
+ * Whatever their order is: one that is ticked again comes last. All of them,
+ * which is `null`, are not the same as none.
+ */
+export function hasSameChannels(
+  { sales_channel_ids: ids }: Pick<EditedContent, "sales_channel_ids">,
+  { sales_channel_ids: others }: Pick<EditedContent, "sales_channel_ids">
+): boolean {
+  return isSame(ids && [...ids].sort(), others && [...others].sort())
 }
 
 /** Of what is in these blocks or items, except in those that are the very same. */

@@ -2,6 +2,7 @@
 import type { Page } from "@playwright/test"
 import {
   addUser,
+  alert,
   answerOf,
   button,
   changesDialog,
@@ -10,12 +11,14 @@ import {
   expectLive,
   field,
   liveMessage,
+  loseNextAnswer,
   OWN_ADDRESS,
   PATH,
   richText,
   summary,
   tab,
   tapHeight,
+  toggle,
   watchChanges,
 } from "./editor"
 import { hero } from "./preview"
@@ -361,6 +364,14 @@ test.describe("with other languages", () => {
     await expect(languageSwitch(page, "German")).toHaveAccessibleDescription(
       "1 text translated. 1 out of date."
     )
+
+    // A page without a title has none either.
+    const empty = await create({ slug: "empty" })
+    await page.goto(`/app${PATH}/${empty.id}`)
+    await publish(page).click()
+    await expect(languageSwitch(page, "German")).toHaveAccessibleDescription(
+      "No texts to translate yet"
+    )
   })
 
   test("someone else's save while it is open stops the publish, and keeps the switch to copy", async ({
@@ -522,10 +533,148 @@ test("without the live version, it says so and still publishes", async ({
   await expectLive(page, "About us")
 })
 
+test("after a publish that is not live, the summary shows what was typed since", async ({
+  page,
+  createLive,
+  save,
+  stored,
+}) => {
+  const { id, blocks } = await createLive({ ...ABOUT, blocks: [hero("Hello")] })
+  await save(id, { ...ABOUT, title: "About us", blocks })
+  await openSummary(page, id)
+  await expect(lines(page)).toHaveText([/^Title\s*Changed$/])
+  const sent = watchChanges(page)
+  // The publish never arrives, which nobody can find out for a while.
+  let isDown = true
+  await page.route(`**${ENTRIES}/${id}/publish`, (route) =>
+    route.abort("connectionreset")
+  )
+  await page.route(`**${ENTRIES}/${id}`, (route) =>
+    isDown ? route.abort() : route.fallback()
+  )
+  await action(page, "Publish").click()
+  await expect(alert(page)).toContainText("The page may be published already")
+
+  await toggle(page, "Hero: Hello").click()
+  await field(page, "Heading").fill("Typed since")
+  await expect(alert(page)).toContainText("Your changes are not saved.")
+  isDown = false
+  await button(page, "Try again").click()
+  await expect(alert(page)).toContainText("The page was not published.")
+  expect((await stored(id)).status).toBe("changed")
+
+  await button(page, "Try again").click()
+  await expect(lines(page)).toHaveText([
+    /^Title\s*Changed$/,
+    /^Hero.*\s*Heading changed$/,
+  ])
+  expect(publishes(sent)).toHaveLength(1)
+  await action(page, "Cancel").click()
+  await expect(publish(page)).toBeFocused()
+  expect(await stored(id)).toMatchObject({
+    status: "changed",
+    live: { title: "About" },
+  })
+
+  await page.unroute(`**${ENTRIES}/${id}/publish`)
+  await publish(page).click()
+  await action(page, "Publish").click()
+  await expectLive(page, "About us")
+  expect(publishes(sent)).toHaveLength(2)
+})
+
+test("trying again after a lost answer finds out that the page is live, without a summary", async ({
+  page,
+  create,
+}) => {
+  const { id } = await create(ABOUT)
+  await openSummary(page, id)
+  const sent = watchChanges(page)
+  await loseNextAnswer(page)
+  let isDown = true
+  await page.route(`**${ENTRIES}/${id}`, (route) =>
+    isDown ? route.abort() : route.fallback()
+  )
+  await action(page, "Publish").click()
+  await expect(alert(page)).toContainText("The page may be published already")
+
+  // Still nobody knows, so there is nothing to look at yet.
+  await button(page, "Try again").click()
+  await expect(publish(page)).toBeFocused()
+  await expect(alert(page)).toContainText("The page may be published already")
+  await expect(summary(page)).toHaveCount(0)
+
+  isDown = false
+  await button(page, "Try again").click()
+  await expectLive(page, "About")
+  await expect(alert(page)).toBeHidden()
+  await expect(summary(page)).toHaveCount(0)
+  await expect(publish(page)).toBeFocused()
+  expect(publishes(sent)).toHaveLength(1)
+})
+
+test("channels that are ticked again are not a change", async ({
+  page,
+  post,
+  createLive,
+  save,
+}) => {
+  const ids: string[] = []
+  for (const name of ["Shop", "Wholesale"]) {
+    const { sales_channel } = await post("/admin/sales-channels", { name })
+    ids.push(sales_channel.id)
+  }
+  const { id } = await createLive({ ...ABOUT, sales_channel_ids: ids })
+  await save(id, { ...ABOUT, title: "About us", sales_channel_ids: ids })
+  await openAdmin(page, `${PATH}/${id}`)
+  await tab(page, "Settings").click()
+  const shop = editor(page).getByRole("checkbox", { name: "Shop" })
+  const progress = page.locator(".sfs-editor-progress")
+  for (const isTicked of [false, true]) {
+    await shop.click()
+    await expect(shop).toBeChecked({ checked: isTicked })
+    await expect(progress).toHaveText("Saved")
+  }
+
+  await publish(page).click()
+
+  await expect(lines(page)).toHaveText([/^Title\s*Changed$/])
+})
+
 test.describe("on a phone", () => {
   test.use({ hasTouch: true, viewport: PHONE })
   test.beforeEach(({ get, post }) => setLocales(get, post, DE, LV))
   test.afterEach(({ get, post }) => setLocales(get, post))
+
+  test("a save that fails on a live page leads from the preview to the reason", async ({
+    page,
+    createLive,
+  }) => {
+    const { id } = await createLive(ABOUT)
+    await openAdmin(page, `${PATH}/${id}`)
+    await expect(field(page, "Title")).toHaveValue("About")
+    let fail = () => {}
+    const isClicked = new Promise<void>((resolve) => (fail = resolve))
+    await page.route(`**${ENTRIES}/${id}`, async (route) => {
+      if (route.request().method() === "GET") {
+        await route.fallback()
+        return
+      }
+      await isClicked
+      await route.abort("connectionreset")
+    })
+    await field(page, "Title").fill("About us")
+    await tab(page, "Preview").click()
+    await expect(tab(page, "Preview")).toHaveAttribute("aria-selected", "true")
+
+    await publish(page).click()
+    fail()
+
+    await expect(tab(page, "Edit")).toHaveAttribute("aria-selected", "true")
+    await expect(alert(page)).toContainText("Your changes are not saved.")
+    await expect(alert(page)).toBeInViewport()
+    await expect(summary(page)).toHaveCount(0)
+  })
 
   test("it fits, and a finger can hit all of it", async ({
     page,

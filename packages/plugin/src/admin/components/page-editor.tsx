@@ -376,8 +376,8 @@ const Editor = ({
     setPreparing(false)
     if (isReady) {
       setReviewing(true)
-    } else if (store.getState().entry?.status !== "published") {
-      // The form says why it is not saved, as after a refused publish.
+    } else if (store.isUnsaved() || store.getState().failure) {
+      // The form says why. Otherwise it is live already, as it is.
       setView("edit")
       setRefusal({})
     }
@@ -670,7 +670,8 @@ const Editor = ({
                   onPublishAgain={() => {
                     // The button that was used is gone in a moment.
                     document.getElementById(PUBLISH_BUTTON_ID)?.focus()
-                    void store.publish()
+                    // The draft can be another by now than the one that was seen.
+                    void review()
                   }}
                   onCreateAgain={() => void store.createAgain()}
                   onShowChanges={() => setShowingChanges(true)}

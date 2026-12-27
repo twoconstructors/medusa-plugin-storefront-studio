@@ -17,6 +17,7 @@ import {
   PATH,
   progress,
   publishPage,
+  publishSummary,
   richText,
   richTextBox,
   tab,
@@ -492,6 +493,7 @@ test("a publish without a connection waits for a click", async ({
   expect(await status()).toBe("draft")
 
   await button(page, "Try again").click()
+  await publishSummary(page)
   await expectLive(page, "About")
   await expect(alert(page)).toBeHidden()
   expect(await status()).toBe("published")

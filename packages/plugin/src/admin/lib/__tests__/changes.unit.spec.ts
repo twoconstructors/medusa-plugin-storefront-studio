@@ -129,6 +129,26 @@ describe("changesOf", () => {
     ])
   })
 
+  it("lists the channels only when they are others, in whatever order", () => {
+    const changesIn = (now: string[] | null, before: string[] | null) =>
+      changesOf(
+        {
+          content: { ...CONTENT, blocks: [], sales_channel_ids: now },
+          stored: { ...CONTENT, blocks: [], sales_channel_ids: before },
+        },
+        PAGE,
+        []
+      )
+    const changed = [{ kind: "channels" }]
+    expect(changesIn(["b", "a"], ["a", "b"])).toEqual([])
+    expect(changesIn(["b"], ["a", "b"])).toEqual(changed)
+    expect(changesIn(["b", "c"], ["a", "b"])).toEqual(changed)
+    // All of them, and none.
+    expect(changesIn(null, [])).toEqual(changed)
+    expect(changesIn([], null)).toEqual(changed)
+    expect(changesIn(null, null)).toEqual([])
+  })
+
   it("are one group for each block in each language, and one for each setting", () => {
     const [a, b] = ["A", "B"].map((heading) =>
       withKey(hero({ heading, link: "/" }))

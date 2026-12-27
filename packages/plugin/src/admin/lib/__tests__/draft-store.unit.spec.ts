@@ -431,6 +431,38 @@ describe("DraftStore before a publish", () => {
     expect(store.getState().progress).toBe("live")
     expect(publishes).toHaveLength(1)
   })
+
+  it("is ready again when the lost publish is not live, and not while nobody knows", async () => {
+    const { store, publishes, answerPublish, failToFind, find } = open({
+      title: "A",
+    })
+    void store.publish()
+    await answerPublish(0, { failure: LOST })
+    await failToFind(OFFLINE)
+
+    let prepared = store.prepare()
+    await failToFind(OFFLINE)
+    expect(await prepared).toBe(false)
+    expect(store.getState().failure).toEqual(OFFLINE)
+
+    prepared = store.prepare()
+    await find(1, { title: "A" })
+    expect(await prepared).toBe(true)
+    expect(publishes).toHaveLength(1)
+  })
+
+  it("has nothing to save when a channel was unticked and ticked again", async () => {
+    const { store, requests, pause } = open({ sales_channel_ids: ["a", "b"] })
+    store.change({ sales_channel_ids: ["b"] })
+    store.change({ sales_channel_ids: ["b", "a"] })
+    expect(store.isUnsaved()).toBe(false)
+    await pause()
+    expect(requests).toHaveLength(0)
+    store.undo()
+    expect(store.getState().content.sales_channel_ids).toEqual(["b"])
+    store.undo()
+    expect(store.getState().content.sales_channel_ids).toEqual(["a", "b"])
+  })
 })
 
 describe("contentBeside", () => {
@@ -1112,6 +1144,12 @@ describe("DraftStore while publishing", () => {
         isBlocked: false,
         entry: { status: "draft" },
       })
+      expect(publishes).toHaveLength(1)
+
+      // It can be looked at before it is published again.
+      expect(await store.prepare()).toBe(true)
+      expect(store.getState().failure).toBeUndefined()
+      expect(requests).toHaveLength(2)
       expect(publishes).toHaveLength(1)
     })
   })

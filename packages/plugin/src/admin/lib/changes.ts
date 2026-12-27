@@ -8,6 +8,7 @@ import {
 } from "./blocks"
 import { emptyValue, itemDefinition } from "./definitions"
 import {
+  hasSameChannels,
   originalPath,
   partOf,
   translationOf,
@@ -119,8 +120,7 @@ export function changesOf(
       changes.push({ kind, text: content[kind] })
     }
   }
-  const { sales_channel_ids: ids } = content
-  if (JSON.stringify(ids) !== JSON.stringify(stored.sales_channel_ids)) {
+  if (!hasSameChannels(content, stored)) {
     changes.push({ kind: "channels" })
   }
   changes.push(...fieldChanges(definition, content.fields, stored.fields))
