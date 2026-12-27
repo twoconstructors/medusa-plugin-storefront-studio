@@ -22,6 +22,7 @@ import {
   translationPath,
 } from "../lib/draft-parts"
 import { DraftStore, type DraftState } from "../lib/draft-store"
+import { isDragging } from "../lib/dragging"
 import {
   publishDraft,
   readEntry,
@@ -121,6 +122,13 @@ export const PageEditor = ({
               ? opener
               : document.getElementById(CREATE_BUTTON_ID)
           back?.focus()
+        }}
+        onEscapeKeyDown={(event) => {
+          // It puts back what is dragged, and does not close the editor as well, not
+          // even when it is held down.
+          if (isDragging() || event.repeat) {
+            event.preventDefault()
+          }
         }}
         onInteractOutside={(event) => {
           // A message lies over the editor, and is not a way out of it.

@@ -161,6 +161,15 @@ importers:
 
   packages/plugin:
     dependencies:
+      '@dnd-kit/core':
+        specifier: 6.3.1
+        version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@dnd-kit/sortable':
+        specifier: 10.0.0
+        version: 10.0.0(@dnd-kit/core@6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@dnd-kit/utilities':
+        specifier: 3.2.2
+        version: 3.2.2(react@19.3.1)
       '@tiptap/core':
         specifier: 3.35.3
         version: 3.35.3(@tiptap/pm@3.35.3)
@@ -8913,7 +8922,7 @@ snapshots:
     dependencies:
       '@graphql-codegen/plugin-helpers': 8.0.0(graphql@17.1.0)
       graphql: 17.1.0
-      tslib: 2.8.1
+      tslib: 2.9.1
 
   '@graphql-codegen/typescript@7.0.2(graphql@17.1.0)':
     dependencies:
@@ -8936,7 +8945,7 @@ snapshots:
       graphql: 17.1.0
       graphql-tag: 2.13.0(graphql@17.1.0)
       parse-filepath: 1.0.2
-      tslib: 2.8.1
+      tslib: 2.9.1
 
   '@graphql-tools/apollo-engine-loader@9.0.11(graphql@17.1.0)':
     dependencies:
@@ -8955,14 +8964,14 @@ snapshots:
   '@graphql-tools/optimize@3.0.0(graphql@17.1.0)':
     dependencies:
       graphql: 17.1.0
-      tslib: 2.8.1
+      tslib: 2.9.1
 
   '@graphql-tools/relay-operation-optimizer@8.0.12(graphql@17.1.0)':
     dependencies:
       '@ardatan/relay-compiler': 13.0.6(graphql@17.1.0)
       '@graphql-tools/utils': 13.2.4(graphql@17.1.0)
       graphql: 17.1.0
-      tslib: 2.8.1
+      tslib: 2.9.1
 
   '@graphql-tools/schema@11.0.11(graphql@17.1.0)':
     dependencies:
@@ -14225,7 +14234,7 @@ snapshots:
   graphql-tag@2.13.0(graphql@17.1.0):
     dependencies:
       graphql: 17.1.0
-      tslib: 2.8.1
+      tslib: 2.9.1
 
   graphql@17.1.0: {}
 

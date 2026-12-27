@@ -36,6 +36,7 @@ import { DefinitionFields } from "./definition-fields"
 import { CONTROL, ErrorHint } from "./form-field"
 import { Leftovers, MisfitValue } from "./kept-value"
 import { moveWithKeys, MOVE_KEYS, PlaceMenu } from "./place-menu"
+import { DragHandle, Sortable, useSortableRow } from "./sortable"
 import {
   LeftToDo,
   TranslationFields,
@@ -43,6 +44,7 @@ import {
 } from "./translation-fields"
 
 const toggleId = (key: string) => `sfs-item-${key}`
+const handleId = (key: string) => `sfs-item-handle-${key}`
 const menuId = (key: string) => `sfs-item-menu-${key}`
 const binId = (key: string) => `sfs-item-bin-${key}`
 const fieldsId = (key: string) => `sfs-item-fields-${key}`
@@ -128,7 +130,8 @@ export const ListField = ({
     )
   }
 
-  const move = (item: EditedItem, by: -1 | 1, focusId: string) => {
+  const withKey = (key: string) => items.find((item) => item.key === key)
+  const move = (item: EditedItem, by: number, focusId: string) => {
     const result = moved(items, item.key, by)
     if (result === items) {
       return
@@ -186,49 +189,69 @@ export const ListField = ({
         />
       )}
       {items.length > 0 && (
-        <ol className="sfs-list-items">
-          {items.map((item, index) => {
-            const { name, text, numbered } = nameOf(
-              definition,
-              shownItems[index],
-              shownBlock
-            )
-            return (
-              <Item
-                key={item.key}
-                item={item}
-                definition={definition}
-                name={name}
-                title={text}
-                numbered={numbered}
-                path={path}
-                refused={refused}
-                problems={problems}
-                translating={translating}
-                status={
-                  locale === undefined
-                    ? undefined
-                    : countItem(block, field.name, item, blockType, locale)
-                }
-                isCounted={locale === undefined || isShownIn(block, locale)}
-                isOpen={openKeys.has(item.key)}
-                isFirst={index === 0}
-                isLast={index === items.length - 1}
-                onToggle={() => onOpenChange(item.key, !openKeys.has(item.key))}
-                onChange={(field, value) =>
-                  store.change({ [itemFieldPath(path, item.key, field)]: value })
-                }
-                onTakeOut={(parts) => store.change(parts)}
-                onMove={(by, focusId) => move(item, by, focusId)}
-                onRemove={() =>
-                  hasContent(item, definition)
-                    ? setRemovingKey(item.key)
-                    : remove(item)
-                }
-              />
-            )
-          })}
-        </ol>
+        <Sortable
+          keys={items.map(({ key }) => key)}
+          isOff={translating !== undefined}
+          nameOf={(key) => {
+            const item = withKey(key)
+            return item ? nameOf(definition, item, block).name : ""
+          }}
+          onAnnounce={setAnnouncement}
+          onMove={(key, by, focusId) => {
+            const item = withKey(key)
+            if (item) {
+              move(item, by, focusId)
+            }
+          }}
+        >
+          <ol className="sfs-list-items">
+            {items.map((item, index) => {
+              const { name, text, numbered } = nameOf(
+                definition,
+                shownItems[index],
+                shownBlock
+              )
+              return (
+                <Item
+                  key={item.key}
+                  item={item}
+                  definition={definition}
+                  name={name}
+                  title={text}
+                  numbered={numbered}
+                  path={path}
+                  refused={refused}
+                  problems={problems}
+                  translating={translating}
+                  status={
+                    locale === undefined
+                      ? undefined
+                      : countItem(block, field.name, item, blockType, locale)
+                  }
+                  isCounted={locale === undefined || isShownIn(block, locale)}
+                  isOpen={openKeys.has(item.key)}
+                  isFirst={index === 0}
+                  isLast={index === items.length - 1}
+                  onToggle={() =>
+                    onOpenChange(item.key, !openKeys.has(item.key))
+                  }
+                  onChange={(field, value) =>
+                    store.change({
+                      [itemFieldPath(path, item.key, field)]: value,
+                    })
+                  }
+                  onTakeOut={(parts) => store.change(parts)}
+                  onMove={(by, focusId) => move(item, by, focusId)}
+                  onRemove={() =>
+                    hasContent(item, definition)
+                      ? setRemovingKey(item.key)
+                      : remove(item)
+                  }
+                />
+              )
+            })}
+          </ol>
+        </Sortable>
       )}
       {error && (
         <ErrorHint id={`${id}-error`}>
@@ -317,11 +340,12 @@ const Item = ({
   onToggle: () => void
   onChange: Parameters<typeof DefinitionFields>[0]["onChange"]
   onTakeOut: Parameters<typeof Leftovers>[0]["onChange"]
-  onMove: (by: -1 | 1, focusId: string) => void
+  onMove: (by: number, focusId: string) => void
   onRemove: () => void
 }) => {
   const { t } = useTranslation()
   const { key, fields } = item
+  const { row, button, isSorting } = useSortableRow(key)
   const pathOf = (field: string) => itemFieldPath(path, key, field)
   const locale = translating?.language.code
   /** Also those of a single product in one of its fields. */
@@ -344,12 +368,19 @@ const Item = ({
   const errorId = `${toggleId(key)}-error`
 
   return (
-    <li className="sfs-item bg-ui-bg-base shadow-borders-base rounded-md">
+    <li
+      {...row}
+      className="sfs-item bg-ui-bg-base shadow-borders-base rounded-md"
+    >
       <div
         className="sfs-item-bar"
-        onKeyDownCapture={translating ? undefined : moveWithKeys(onMove)}
+        onKeyDownCapture={
+          translating || isSorting ? undefined : moveWithKeys(onMove)
+        }
       >
-        {/* Where the drawing has a handle, until an item can be dragged. */}
+        {!translating && (
+          <DragHandle id={handleId(key)} name={name} button={button} />
+        )}
         {!translating && (
           <PlaceMenu
             id={menuId(key)}

@@ -42,6 +42,7 @@ import { CONTROL } from "./form-field"
 import { Leftovers, UnknownBlock } from "./kept-value"
 import { ListField } from "./list-field"
 import { moveWithKeys, MOVE_KEYS, PlaceMenu, type PlaceAction } from "./place-menu"
+import { DragHandle, Sortable, useSortableRow } from "./sortable"
 import {
   LeftToDo,
   TranslationFields,
@@ -50,6 +51,7 @@ import {
 
 const ADD_BUTTON_ID = "sfs-add-block"
 const toggleId = (key: string) => `sfs-block-${key}`
+const handleId = (key: string) => `sfs-block-handle-${key}`
 const menuId = (key: string) => `sfs-block-menu-${key}`
 const fieldsId = (key: string) => `sfs-block-fields-${key}`
 
@@ -134,7 +136,7 @@ export const BlockList = ({
     focusNext(toggleId(copy.key))
   }
 
-  const move = (block: EditedBlock, by: -1 | 1, focusId: string) => {
+  const move = (block: EditedBlock, by: number, focusId: string) => {
     const result = moved(blocks, block.key, by)
     if (result === blocks) {
       return
@@ -172,6 +174,7 @@ export const BlockList = ({
     }
   }
 
+  const withKey = (key: string) => blocks.find((block) => block.key === key)
   const removing = blocks.find(({ key }) => key === removingKey)
   const shownAs = (block: EditedBlock) =>
     translating
@@ -192,30 +195,46 @@ export const BlockList = ({
         {t("storefrontStudio.editor.blocks.title")}
       </h2>
       {blocks.length > 0 && (
-        <ol className="flex flex-col gap-y-3">
-          {blocks.map((block, index) => (
-            <Block
-              key={block.key}
-              block={block}
-              definition={definitionOf(block)}
-              {...nameOf(shownAs(block))}
-              refused={refused}
-              problems={problems}
-              translating={translating}
-              status={
-                translating &&
-                countBlock(block, blockTypes, translating.language.code)
-              }
-              openKeys={openKeys}
-              isFirst={index === 0}
-              isLast={index === blocks.length - 1}
-              onOpenChange={onOpenChange}
-              store={store}
-              onAction={(action) => act(block, action)}
-              onMove={(by, focusId) => move(block, by, focusId)}
-            />
-          ))}
-        </ol>
+        <Sortable
+          keys={blocks.map(({ key }) => key)}
+          isOff={translating !== undefined}
+          nameOf={(key) => {
+            const block = withKey(key)
+            return block ? nameOf(block).name : ""
+          }}
+          onAnnounce={setAnnouncement}
+          onMove={(key, by, focusId) => {
+            const block = withKey(key)
+            if (block) {
+              move(block, by, focusId)
+            }
+          }}
+        >
+          <ol className="flex flex-col gap-y-3">
+            {blocks.map((block, index) => (
+              <Block
+                key={block.key}
+                block={block}
+                definition={definitionOf(block)}
+                {...nameOf(shownAs(block))}
+                refused={refused}
+                problems={problems}
+                translating={translating}
+                status={
+                  translating &&
+                  countBlock(block, blockTypes, translating.language.code)
+                }
+                openKeys={openKeys}
+                isFirst={index === 0}
+                isLast={index === blocks.length - 1}
+                onOpenChange={onOpenChange}
+                store={store}
+                onAction={(action) => act(block, action)}
+                onMove={(by, focusId) => move(block, by, focusId)}
+              />
+            ))}
+          </ol>
+        </Sortable>
       )}
       {!translating && (
         <Button
@@ -295,11 +314,12 @@ const Block = ({
   onOpenChange: (key: string, isOpen: boolean) => void
   store: Pick<DraftStore<never>, "change" | "changeBlocks">
   onAction: (action: PlaceAction) => void
-  onMove: (by: -1 | 1, focusId: string) => void
+  onMove: (by: number, focusId: string) => void
 }) => {
   const { t } = useTranslation()
   const { fieldLabelOf } = useDefinitionTexts("block_types")
   const { key, type, fields } = block
+  const { row, button, isSorting } = useSortableRow(key)
   const isOpen = openKeys.has(key)
   const onToggle = () => onOpenChange(key, !isOpen)
   const locale = translating?.language.code
@@ -391,13 +411,19 @@ const Block = ({
 
   return (
     <li
+      {...row}
       className="bg-ui-bg-component shadow-elevation-card-rest rounded-lg"
       data-path={definition ? undefined : blockTypePath(key)}
     >
       <div
         className="sfs-block-bar"
-        onKeyDownCapture={translating ? undefined : moveWithKeys(onMove)}
+        onKeyDownCapture={
+          translating || isSorting ? undefined : moveWithKeys(onMove)
+        }
       >
+        {!translating && (
+          <DragHandle id={handleId(key)} name={name} button={button} />
+        )}
         <BlockIcon type={type} />
         {/* A larger target for a mouse or a finger than the button at the end. */}
         <h3 className="sfs-block-name" onClick={onToggle}>

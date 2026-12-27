@@ -521,6 +521,13 @@
           "text": "{{name}} is removed, with its translations. It can’t be undone."
         }
       },
+      "drag": {
+        "handle": "Move {{name}}",
+        "how": "To move it, press Space, then the arrow keys, and Space again. Escape puts it back.",
+        "pickedUp": "{{name}} is picked up. It is {{position}} of {{count}}.",
+        "over": "{{name}} would be {{position}} of {{count}}.",
+        "putBack": "{{name}} stays {{position}} of {{count}}."
+      },
       "address": {
         "title": "Address",
         "text": "Changes go live when you publish.",

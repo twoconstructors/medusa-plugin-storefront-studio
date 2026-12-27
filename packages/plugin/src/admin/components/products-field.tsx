@@ -9,10 +9,11 @@ import type { ControlProps } from "./form-field"
 import { NamesFailure } from "./names-failure"
 import { moveWithKeys, PlaceMenu } from "./place-menu"
 import { ProductPicker } from "./product-picker"
+import { Sortable, useSortableRow } from "./sortable"
 
 /**
- * The chosen products in their order, each with a menu to move it and to take it
- * out, and the button that opens the list of all products.
+ * The chosen products in their order, which can be dragged and have a menu each to
+ * move them and to take them out, and the button that opens the list of all.
  */
 export const ProductsField = ({
   id,
@@ -42,7 +43,7 @@ export const ProductsField = ({
     setNextFocus(() => document.getElementById(id))
   const badgeId = (product: string) => `${id}-${product}`
 
-  const move = (product: string, by: -1 | 1, focusId: string) => {
+  const move = (product: string, by: number, focusId: string) => {
     const things = value.map((key) => ({ key }))
     const result = moved(things, product, by)
     if (result === things) {
@@ -70,61 +71,30 @@ export const ProductsField = ({
     <>
       <div className="sfs-chosen">
         {value.length > 0 && (
-          <ol aria-label={label} className="sfs-chosen-products">
-            {value.map((product, index) => {
-              const name = names.textOf(product)
-              return (
-                <li
+          <Sortable
+            keys={value}
+            isColumn={false}
+            nameOf={names.textOf}
+            onAnnounce={setAnnouncement}
+            onMove={move}
+          >
+            <ol aria-label={label} className="sfs-chosen-products">
+              {value.map((product, index) => (
+                <ChosenProduct
                   key={product}
-                  data-path={`${path}.${product}`}
-                  onKeyDownCapture={moveWithKeys((by, focusId) =>
-                    move(product, by, focusId)
-                  )}
-                >
-                  <PlaceMenu
-                    id={badgeId(product)}
-                    name={name}
-                    trigger={
-                      <button
-                        type="button"
-                        title={name}
-                        className="sfs-chosen-product rounded-md outline-hidden focus-visible:shadow-borders-focus"
-                      >
-                        <Badge
-                          size="2xsmall"
-                          color={names.isGone(product) ? "red" : "grey"}
-                        >
-                          <span className="sfs-cut">{name}</span>
-                        </Badge>
-                      </button>
-                    }
-                    canRemove
-                    isInLine
-                    whyNotUp={
-                      index === 0
-                        ? t("storefrontStudio.editor.items.isFirst")
-                        : undefined
-                    }
-                    whyNotDown={
-                      index === value.length - 1
-                        ? t("storefrontStudio.editor.items.isLast")
-                        : undefined
-                    }
-                    side="bottom"
-                    onAction={(action) =>
-                      action === "remove"
-                        ? remove(product)
-                        : move(
-                            product,
-                            action === "up" ? -1 : 1,
-                            badgeId(product)
-                          )
-                    }
-                  />
-                </li>
-              )
-            })}
-          </ol>
+                  id={badgeId(product)}
+                  product={product}
+                  path={`${path}.${product}`}
+                  name={names.textOf(product)}
+                  isGone={names.isGone(product)}
+                  isFirst={index === 0}
+                  isLast={index === value.length - 1}
+                  onMove={(by, focusId) => move(product, by, focusId)}
+                  onRemove={() => remove(product)}
+                />
+              ))}
+            </ol>
+          </Sortable>
         )}
         <Button
           id={id}
@@ -166,5 +136,84 @@ export const ProductsField = ({
         />
       )}
     </>
+  )
+}
+
+/** Dragged by itself. A click or Enter opens its menu, and Space picks it up. */
+const ChosenProduct = ({
+  id,
+  product,
+  path,
+  name,
+  isGone,
+  isFirst,
+  isLast,
+  onMove,
+  onRemove,
+}: {
+  id: string
+  product: string
+  path: string
+  name: string
+  isGone: boolean
+  isFirst: boolean
+  isLast: boolean
+  onMove: (by: number, focusId: string) => void
+  onRemove: () => void
+}) => {
+  const { t } = useTranslation()
+  const { row, button, isSorting } = useSortableRow(product)
+  return (
+    <li
+      {...row}
+      data-path={path}
+      onKeyDownCapture={isSorting ? undefined : moveWithKeys(onMove)}
+    >
+      <PlaceMenu
+        id={id}
+        name={name}
+        trigger={
+          <button
+            type="button"
+            title={name}
+            className="sfs-chosen-product rounded-md outline-hidden focus-visible:shadow-borders-focus"
+            {...button}
+            onPointerDown={(event) => {
+              button.onPointerDown?.(event)
+              // The menu would open before it is known whether this is a drag.
+              event.preventDefault()
+            }}
+            onKeyDown={(event) => {
+              button.onKeyDown?.(event)
+              if (isSorting) {
+                event.preventDefault()
+              }
+            }}
+            // Where Space clicks a button when it is let go.
+            onKeyUp={(event) => {
+              if (event.key === " ") {
+                event.preventDefault()
+              }
+            }}
+          >
+            <Badge size="2xsmall" color={isGone ? "red" : "grey"}>
+              <span className="sfs-cut">{name}</span>
+            </Badge>
+          </button>
+        }
+        canRemove
+        isInLine
+        whyNotUp={
+          isFirst ? t("storefrontStudio.editor.items.isFirst") : undefined
+        }
+        whyNotDown={
+          isLast ? t("storefrontStudio.editor.items.isLast") : undefined
+        }
+        side="bottom"
+        onAction={(action) =>
+          action === "remove" ? onRemove() : onMove(action === "up" ? -1 : 1, id)
+        }
+      />
+    </li>
   )
 }

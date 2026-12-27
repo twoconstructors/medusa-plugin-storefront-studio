@@ -9,6 +9,7 @@ import {
 import { DropdownMenu, IconButton } from "@medusajs/ui"
 import {
   useRef,
+  useState,
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
@@ -30,7 +31,7 @@ export const MOVE_KEYS = "Alt+ArrowUp Alt+ArrowDown"
  * the bar that can have it needs an id.
  */
 export const moveWithKeys =
-  (onMove: (by: -1 | 1, focusId: string) => void) =>
+  (onMove: (by: number, focusId: string) => void) =>
   (event: KeyboardEvent<HTMLElement>) => {
     const { altKey, ctrlKey, metaKey, shiftKey, target } = event
     const by = { ArrowUp: -1, ArrowDown: 1 }[event.key] as -1 | 1 | undefined
@@ -74,7 +75,10 @@ export const PlaceMenu = ({
   name: string
   /** Of the button that opens it. */
   icon?: ReactNode
-  /** A button of its own look, in place of one with an icon. */
+  /**
+   * A button of its own look, in place of one with an icon. The menu opens when it
+   * is clicked, so that its `onPointerDown` can prevent that it opens before.
+   */
   trigger?: ReactElement
   canDuplicate?: boolean
   canRemove?: boolean
@@ -89,6 +93,7 @@ export const PlaceMenu = ({
   onAction: (action: PlaceAction) => void
 }) => {
   const { t } = useTranslation()
+  const [isOpen, setOpen] = useState(false)
   const chosen = useRef<PlaceAction>(undefined)
   const choose = (action: PlaceAction) => () => {
     chosen.current = action
@@ -99,10 +104,11 @@ export const PlaceMenu = ({
     })
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={isOpen} onOpenChange={setOpen}>
       <DropdownMenu.Trigger
         asChild
         id={id}
+        onClick={trigger && (() => setOpen(true))}
         aria-label={t("storefrontStudio.editor.blocks.actions.label", {
           name,
         })}

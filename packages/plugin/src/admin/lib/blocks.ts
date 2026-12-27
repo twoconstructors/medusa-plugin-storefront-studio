@@ -194,22 +194,21 @@ function withAllowed<Owner extends EditedBlock | EditedItem>(
 }
 
 /**
- * The same blocks, or items of a list, with one of them one place up (-1) or down
- * (1), if it can be.
+ * The same blocks, or items of a list, with one of them some places down, or up
+ * when `by` is negative, if there are as many.
  */
 export function moved<Thing extends { key: string }>(
   things: Thing[],
   key: string,
-  by: -1 | 1
+  by: number
 ): Thing[] {
   const from = things.findIndex((thing) => thing.key === key)
   const to = from + by
-  if (from < 0 || to < 0 || to >= things.length) {
+  if (by === 0 || from < 0 || to < 0 || to >= things.length) {
     return things
   }
   const result = [...things]
-  result[from] = things[to]
-  result[to] = things[from]
+  result.splice(to, 0, ...result.splice(from, 1))
   return result
 }
 
