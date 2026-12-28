@@ -311,6 +311,26 @@ test("an alt text that is not saved is not lost without a question", async ({
   await expect(imageCard(page, "Image")).toContainText("Alt text: Bath towel")
 })
 
+test("the library opened before the field has its image chooses it later", async ({
+  page,
+  store,
+  openHero,
+}) => {
+  const image = await store("shirt.png", { alt: "Shirt" })
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  await page.route(`**${IMAGES}/${image}`, async (route) => {
+    await held
+    await route.fallback()
+  })
+  await openHero({ image })
+  await replace(page).click()
+  await expect(tile(page, "shirt.png")).toHaveAttribute("aria-pressed", "false")
+  answer()
+  await expect(tile(page, "shirt.png")).toHaveAttribute("aria-pressed", "true")
+  await expect(altField(page)).toHaveValue("Shirt")
+})
+
 test("going back without the alt text still asks about the page", async ({
   page,
   store,

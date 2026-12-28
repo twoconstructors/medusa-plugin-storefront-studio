@@ -60,7 +60,8 @@ import { losesOutdated, outdatedPaths } from "../lib/outdated"
 import { nextMissing, placesOf, shownPath, type Place } from "../lib/places"
 import { errorsByPath, problemsOf } from "../lib/problems"
 import { useEditedProduct, type EditedProduct } from "../lib/product-descriptions"
-import { editorPath, listPath } from "../lib/sections"
+import { returnFocusTo } from "../lib/return-focus"
+import { editorPath, listPath, openedFromIn } from "../lib/sections"
 import { withShortNames } from "../lib/short-names"
 import { useVersionDate } from "../lib/use-edited-at"
 import { useFailureText } from "../lib/use-failure-text"
@@ -123,7 +124,8 @@ const textsOf = (type: EditedType) =>
 
 /**
  * The full-screen editor of a page or of a product's description, over the list that
- * it was opened from. That list's search and filters stay in the address.
+ * it was opened from. That list's search and filters stay in the address. One that was
+ * opened from Medusa's page of the product leads back there.
  */
 export const EntryEditor = ({
   type,
@@ -137,18 +139,36 @@ export const EntryEditor = ({
 }) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { search } = useLocation()
+  const { search, state } = useLocation()
+  const openedFrom = openedFromIn(state)
   const opened = useOpenedEntry(type, entryId)
   const refreshLists = useRefreshLists()
   const [opener] = useState(() => document.activeElement)
   const texts = textsOf(type)
   const productId = opened.data?.entry?.product_id
+  /** Missing for a page. It has a title, an address and channels of its own. */
+  const product = useEditedProduct(productId)
 
-  const close = () =>
+  const showList = () =>
     navigate({ pathname: listPath(type), search }, { replace: true })
+  const close = () =>
+    // Medusa has no page any more of a product that is deleted.
+    openedFrom && product?.state !== "gone"
+      ? navigate(openedFrom, { replace: true })
+      : showList()
 
-  // However it is left. The list is there again, but as it was before.
-  useEffect(() => () => void refreshLists(), [])
+  const addressBefore = useHref(openedFrom?.pathname ?? "")
+  // However it is left, also by the browser's own button.
+  useEffect(
+    () => () => {
+      // The list is there again, but as it was before.
+      void refreshLists()
+      if (openedFrom && window.location.pathname === addressBefore) {
+        returnFocusTo(openedFrom.pathname)
+      }
+    },
+    []
+  )
 
   return (
     <FocusModal open onOpenChange={(isOpen) => !isOpen && close()}>
@@ -190,7 +210,12 @@ export const EntryEditor = ({
       >
         {opened.data ? (
           <EditedTypeContext value={type}>
-            <Editor type={type} opened={opened.data} onCreated={onCreated} />
+            <Editor
+              type={type}
+              opened={opened.data}
+              product={product}
+              onCreated={onCreated}
+            />
           </EditedTypeContext>
         ) : (
           <>
@@ -205,7 +230,7 @@ export const EntryEditor = ({
                 error={opened.error}
                 isFetching={opened.isFetching}
                 onRetry={() => opened.refetch()}
-                onClose={close}
+                onClose={showList}
               />
             ) : (
               <Loading text={t(`${texts}.loading`)} />
@@ -220,15 +245,16 @@ export const EntryEditor = ({
 const Editor = ({
   type,
   opened: { definition, blockTypes, empty, entry: openedEntry, wasPublished },
+  product,
   onCreated,
 }: {
   type: EditedType
   opened: OpenedEntry
+  /** Missing for a page. */
+  product: EditedProduct | undefined
   onCreated: ((entryId: string) => void) | undefined
 }) => {
   const { t } = useTranslation()
-  /** Missing for a page. It has a title, an address and channels of its own. */
-  const product = useEditedProduct(openedEntry?.product_id)
   const isPage = product === undefined
   const [store] = useState(
     () =>

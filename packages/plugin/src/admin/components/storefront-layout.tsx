@@ -4,14 +4,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { NavLink, useLocation, useNavigate } from "react-router-dom"
 import { sectionGroups } from "../lib/sections"
-import styles from "./storefront.css?inline"
+import { StudioStyles } from "./studio-styles"
 
 /** Around the screen of every section: our own menu, and the section beside it. */
 export const StorefrontLayout = ({ children }: { children: ReactNode }) => (
   <div className="sfs-screen">
-    <style href="storefront-studio" precedence="default">
-      {styles}
-    </style>
+    <StudioStyles />
     <div className="sfs-layout">
       <SectionMenu />
       <SectionSelector />

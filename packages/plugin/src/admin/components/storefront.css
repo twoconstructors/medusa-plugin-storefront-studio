@@ -277,6 +277,79 @@ div.sfs-sheet[data-state] {
   gap: 16px;
 }
 
+/* Our section on Medusa's own page of a product, with the measures of that page. */
+.sfs-product-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+}
+
+.sfs-product-section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sfs-product-section-text,
+.sfs-product-section-row {
+  border-top: 1px solid var(--border-base);
+  color: var(--fg-subtle);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.sfs-product-section-text {
+  padding: 16px 24px;
+}
+
+.sfs-text-start {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.sfs-text-start strong {
+  color: var(--fg-base);
+  font-weight: 500;
+}
+
+.sfs-product-section-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding: 14px 24px;
+}
+
+.sfs-product-section-row > dt {
+  font-weight: 500;
+}
+
+.sfs-product-section-line {
+  width: 70%;
+  height: 12px;
+  margin-block: 4px;
+}
+
+.sfs-product-section-line:last-child {
+  width: 45%;
+}
+
+.sfs-product-section-word {
+  width: 96px;
+  height: 12px;
+  margin-block: 4px;
+}
+
+.sfs-product-section-notice {
+  margin-bottom: 0;
+}
+
 .sfs-marks {
   display: flex;
   flex-wrap: wrap;
@@ -2319,6 +2392,33 @@ label.sfs-summary-language {
   .sfs-picker-upload ~ button,
   .sfs-image-uses a {
     min-height: 44px;
+  }
+
+  /* As in the header of a list: with the room around it, it is large enough. */
+  .sfs-product-section-actions > :is(a, button) {
+    position: relative;
+    overflow: visible;
+    padding: 8px 14px;
+  }
+
+  .sfs-product-section-actions > :is(a, button)::after {
+    border-radius: inherit;
+  }
+
+  .sfs-product-section-actions > :is(a, button)::before {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
+  }
+
+  .sfs-product-section-row .sfs-translations-mark {
+    position: relative;
+  }
+
+  .sfs-product-section-row .sfs-translations-mark::before {
+    position: absolute;
+    inset: -12px 0;
+    content: "";
   }
 }
 

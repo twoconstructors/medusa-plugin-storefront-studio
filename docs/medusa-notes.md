@@ -57,9 +57,10 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 ## Admin
 
 - **Widget zones** must be a plain string literal. With `as any`, the build drops the widget.
-- **`product.details`** renders at the bottom of the product page.
+- **`product.details`** renders at the bottom of the product page's main column, below Medusa's own metadata and JSON, and so do its `.before` and `.after`: Medusa 2.25 puts every widget behind its own sections. Only a user can move one. Medusa keeps that under the `id` in `defineWidgetConfig`, or else under the path of the file.
+- **A screen of Medusa** is loaded anew when an editor at another address leads back to it, so the element that had the focus is gone. What opened the editor has to take the focus itself once it is there again, as `return-focus.ts` does.
 - **Tailwind:** the store's admin build can skip classes that only the plugin uses. Use inline styles or our own stylesheet for layout.
-- **A stylesheet of the plugin** is built to a file that the store never loads. Import it with `?inline`, which gives its text, and put that in a `<style href precedence>`, as `storefront-layout.tsx` does.
+- **A stylesheet of the plugin** is built to a file that the store never loads. Import it with `?inline`, which gives its text, and put that in a `<style href precedence>`, as `studio-styles.tsx` does.
 - **A menu label that is a translation key** needs `translationNs: "translation"` in `defineRouteConfig`. Without it, the key itself is shown.
 - **The admin's language codes** can be written as `ptBR`, which `Intl` refuses with an error.
 - **`RouteFocusModal.Title`** ignores `className`; use `asChild`.

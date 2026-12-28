@@ -207,6 +207,7 @@ A post is a page with an excerpt, a cover, an author, a date and any number of c
 
 Decided on 22 December 2026: an editor opens the rich description from the Medusa product page, or from a list of all products in the Storefront section. Both open the same entry, and each product has only one.
 
+- **On the product’s page,** the section “Storefront description” shows the status of the rich description, the start of its text, its blocks, its translations, and who edited it when. “Edit” opens the editor, which leads back to that page. Without a rich description, the section says that visitors get Medusa’s plain one, and has “Write description”.
 - **In the list,** the name of a product with a rich description opens the editor. For any other product, “Write description” in its menu begins the first draft, so that looking at a product never does.
 - **What it holds:** a rich description, and optional blocks for the rest of the product page. It has drafts, translations, versions and live preview like a page.
 - **Medusa’s own description stays** as plain text, for product cards, search and feeds. The first draft starts from it. The two are not kept in sync afterwards.

@@ -1,3 +1,6 @@
+import type { Location } from "react-router-dom"
+import { isRecord } from "../../definitions/is-record"
+
 export const PAGES_PATH = "/storefront/pages"
 
 /** Stands where the id would be in the address of a page that is not stored. */
@@ -14,6 +17,30 @@ export const listPath = (type: string): string =>
 /** Where an entry is edited. */
 export const editorPath = ({ type, id }: { type: string; id: string }) =>
   `${listPath(type)}/${id}`
+
+/** Medusa's own page of a product. */
+export const medusaProductPath = (id: string) => `/products/${id}`
+
+/** A screen outside our section that an editor was opened from, and leads back to. */
+export type OpenedFrom = Pick<Location, "pathname" | "search">
+
+/**
+ * What the browser's history keeps beside the address of an editor. It is there again
+ * after a reload, and does not go along when the address is copied.
+ */
+export const openedFromState = ({ pathname, search }: OpenedFrom) => ({
+  openedFrom: { pathname, search },
+})
+
+/** `undefined` for an editor that was opened over its own list. */
+export function openedFromIn(state: unknown): OpenedFrom | undefined {
+  const from = isRecord(state) ? state.openedFrom : undefined
+  return isRecord(from) &&
+    typeof from.pathname === "string" &&
+    typeof from.search === "string"
+    ? { pathname: from.pathname, search: from.search }
+    : undefined
+}
 
 /** The plugin's own menu. A section is added here when its screen exists. */
 export const sectionGroups = [

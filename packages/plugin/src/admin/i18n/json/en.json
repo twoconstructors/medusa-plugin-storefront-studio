@@ -157,6 +157,21 @@
       "write": {
         "error": "The description of {{title}} could not be started"
       },
+      "section": {
+        "title": "Storefront description",
+        "loading": "Loading the storefront description",
+        "failed": "The storefront description could not be loaded.",
+        "gone": "This product no longer exists in Medusa.",
+        "none": "None yet. Your storefront shows the plain description above. The first draft starts from it.",
+        "noneAtAll": "None yet. The plain description above is empty too, so your storefront shows none.",
+        "noText": "No text yet.",
+        "edit": "Edit storefront description",
+        "blocks": "Blocks",
+        "noBlocks": "None",
+        "several": "{{name}} ({{number}})",
+        "editedByYou": "{{date}}, by you",
+        "editedBy": "{{date}}, by {{name}}"
+      },
       "editor": {
         "title": "Product description",
         "loading": "Loading the description",

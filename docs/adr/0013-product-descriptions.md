@@ -32,6 +32,8 @@ A store needs more than Medusa's plain description on a product page. The spec d
 
 **The editor** is that of a page ([0008](0008-admin-screens.md)), without a title, an address, channels and Settings. It reads the product with the list's route, again whenever its window gets the focus, and works without it: when the product cannot be loaded, or the role may not read products, the description can still be saved and published. The preview is offered on the storefronts that show one of the product's channels, and there is none while these are not known. Amended 2026-12-28 (D12.7).
 
+**The section on Medusa's page of the product** shows what is stored now, and reads it with the list's route each time that the page or its window is opened again. When it cannot be loaded, or the role may not read products, only the section says so. "Write description" is the same create as in the list, so two tabs that begin at once open the same draft. Amended 2026-12-28 (D12.8).
+
 **The address on the storefront** comes from `product_path`, a key of each storefront in the plugin's option, with `/products/:handle` as the default. `:handle` has to be in it, and no other placeholder can be, or the server does not start. The admin links to every published product that a storefront shows, with or without a rich description, because its page is there either way. A role that may not read sales channels gets no link, and the reason in its place: which storefront shows the product cannot be told without them. Amended 2026-12-28 (D12.6).
 
 ## Consequences

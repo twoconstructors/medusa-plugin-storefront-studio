@@ -1,5 +1,6 @@
 /** The editor of a product's description, which is that of a page in most things. */
 import type { Page } from "@playwright/test"
+import { describedAs, description, test } from "./descriptions"
 import {
   addUser,
   alert,
@@ -14,7 +15,6 @@ import {
   progress,
   prompt,
   publishSummary,
-  richText,
   summary,
   tab,
   tapHeight,
@@ -22,7 +22,6 @@ import {
   watchChanges,
 } from "./editor"
 import { hero, setStorefronts } from "./preview"
-import { test as base } from "./products"
 import { expect, openAdmin, PHONE, setLocales } from "./test"
 
 const LIST = "/storefront/products"
@@ -30,60 +29,6 @@ const PRODUCTS = "**/admin/content/products?*"
 const DE = "de-DE"
 const LV = "lv-LV"
 
-type Described = { id: string; productId: string }
-
-const test = base.extend<{
-  /** A product in the store's only channel. */
-  makeShirt: (more?: object) => Promise<string>
-  /** The same with a description, which has this content. */
-  describe: (content?: object, product?: object) => Promise<Described>
-  publish: (id: string) => Promise<void>
-}>({
-  makeShirt: async ({ get, makeProducts }, use) => {
-    await use(async (more) => {
-      const { sales_channels } = await get("/admin/sales-channels")
-      const main = sales_channels.find(
-        ({ name }: { name: string }) => name === "Default Sales Channel"
-      )
-      const [id] = await makeProducts({
-        title: "Linen shirt",
-        handle: "linen-shirt",
-        description: "Plain linen",
-        sales_channels: [{ id: main.id }],
-        ...more,
-      })
-      return id
-    })
-  },
-  describe: async ({ post, makeShirt }, use) => {
-    await use(async (content = {}, product) => {
-      const productId = await makeShirt(product)
-      const { entry } = await post(ENTRIES, {
-        type: "product",
-        product_id: productId,
-      })
-      await post(`${ENTRIES}/${entry.id}`, {
-        revision: entry.draft.revision,
-        ...content,
-      })
-      return { id: entry.id, productId }
-    })
-  },
-  publish: async ({ get, post }, use) => {
-    await use(async (id) => {
-      const { revision } = (await get(`${ENTRIES}/${id}`)).entry.draft
-      await post(`${ENTRIES}/${id}/publish`, { revision })
-    })
-  },
-})
-
-const describedAs = (text: string, more: object = {}) => ({
-  fields: { description: richText(text) },
-  ...more,
-})
-
-const description = (page: Page) =>
-  editor(page).getByRole("textbox", { name: "Description", exact: true })
 /** What the form says of the product itself. */
 const box = (page: Page) => editor(page).locator(".sfs-described-product")
 const frame = (page: Page) => editor(page).frameLocator("iframe")

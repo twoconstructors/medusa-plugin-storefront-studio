@@ -4,18 +4,15 @@ import {
   PencilSquare,
   Trash,
 } from "@medusajs/icons"
-import { DropdownMenu, toast } from "@medusajs/ui"
-import { useMutation } from "@tanstack/react-query"
-import { useRef } from "react"
+import { DropdownMenu } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
-import { matchPath, useLocation, useNavigate } from "react-router-dom"
-import { createDescription, useRefreshLists } from "../lib/entries"
+import { useLocation, useNavigate } from "react-router-dom"
 import type { DescribedProduct } from "../lib/product-descriptions"
 import { editorPath, PRODUCTS_PATH } from "../lib/sections"
 import { liveProductOf } from "../lib/storefronts"
-import { useErrorText } from "../lib/use-error-text"
 import { usePageTitle } from "../lib/use-page-title"
 import { useStorefronts } from "../lib/use-storefronts"
+import { useWriteDescription } from "../lib/use-write-description"
 import { MenuAction } from "./menu-action"
 import { focusRowMenu, RowMenu } from "./row-menu"
 
@@ -27,48 +24,15 @@ export type ProductDialog = "unpublish" | "delete"
  * draft before that.
  */
 const useEdit = ({ id, entry }: DescribedProduct, title: string) => {
-  const { t } = useTranslation()
-  const errorText = useErrorText()
   const navigate = useNavigate()
   const location = useLocation()
-  /** Where the user is when an answer arrives, not where they asked for it. */
-  const current = useRef(location)
-  current.current = location
-  const refreshLists = useRefreshLists()
-  const create = useMutation({
-    mutationFn: createDescription,
-    networkMode: "always",
-    // Also when it is not opened.
-    onSuccess: () => void refreshLists(),
-    onError: (error) => {
-      toast.error(t("storefrontStudio.products.write.error", { title }), {
-        description: errorText(error),
-      })
-      // The product can be gone, or its draft be there after all.
-      void refreshLists()
-    },
-  })
-  const open = (entry: { type: string; id: string }) =>
-    navigate({
-      pathname: editorPath(entry),
-      search: current.current.search,
-    })
+  const open = (
+    entry: { type: string; id: string },
+    { search }: { search: string }
+  ) => navigate({ pathname: editorPath(entry), search })
+  const { write } = useWriteDescription({ id, title }, PRODUCTS_PATH, open)
 
-  return () => {
-    if (entry) {
-      open(entry)
-    } else if (!create.isPending) {
-      create.mutate(id, {
-        // Not called after the row is gone. It is still there while the editor of
-        // another product is open over the list, which then stays open.
-        onSuccess: ({ entry }) => {
-          if (matchPath(PRODUCTS_PATH, current.current.pathname)) {
-            open(entry)
-          }
-        },
-      })
-    }
-  }
+  return () => (entry ? open(entry, location) : write())
 }
 
 export const ProductActions = ({

@@ -1,5 +1,11 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import {
+  keepPreviousData,
+  skipToken,
+  useQuery,
+  type UseQueryResult,
+} from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
+import type { StoredDraft } from "./draft-store"
 import { DESCRIBED_PRODUCTS, QUERY_KEY, type EntryInList } from "./entries"
 import type { ListedProduct } from "./products"
 import { sdk } from "./sdk"
@@ -17,7 +23,18 @@ export type DescribedProduct = Pick<
   /** `null` when the user may not see them, and never for all of them. */
   sales_channel_ids: string[] | null
   /** `null` when there is none yet. */
-  entry: EntryInList | null
+  entry: DescriptionInList | null
+}
+
+/** A description in a list, whose draft has what the product's page in Medusa shows. */
+export type DescriptionInList = Omit<EntryInList, "draft"> & {
+  draft: EntryInList["draft"] &
+    Pick<StoredDraft, "saved_by"> & {
+      /** The rich text as it is stored, in the original. */
+      fields: { description?: string }
+      /** Of each block, in order. */
+      block_types: string[]
+    }
 }
 
 /** What the list can be filtered by. `none` is for a product without one. */
@@ -50,6 +67,69 @@ export const useDescribedProducts = (query: {
 /** How long a request may take, in milliseconds. */
 const REQUEST_TIMEOUT = 60_000
 
+/** One product, as the list has it. `null` when there is none with the id. */
+async function readProduct(id: string): Promise<DescribedProduct | null> {
+  const { products } = await sdk.client.fetch<{ products: DescribedProduct[] }>(
+    PRODUCTS,
+    { query: { id, limit: 1 }, signal: AbortSignal.timeout(REQUEST_TIMEOUT) }
+  )
+  return products[0] ?? null
+}
+
+/** For a product that is shown while others change it, often in another tab. */
+const ALWAYS_NEW = {
+  staleTime: 0,
+  refetchOnWindowFocus: "always",
+  retry: (count: number, error: Error) => !isRefusal(error) && count < 1,
+  networkMode: "always",
+} as const
+
+type Refetch = UseQueryResult["refetch"]
+
+/** TanStack Query only sees a tab that was hidden, not a window beside this one. */
+function useReadOnFocus(refetch: Refetch, isEnabled: boolean) {
+  useEffect(() => {
+    if (!isEnabled) {
+      return
+    }
+    const readAgain = () => void refetch({ cancelRefetch: false })
+    window.addEventListener("focus", readAgain)
+    return () => window.removeEventListener("focus", readAgain)
+  }, [isEnabled, refetch])
+}
+
+/** TanStack Query forgets an error without data as soon as it tries again. */
+function useLastError({
+  error,
+  isPending,
+}: Pick<UseQueryResult, "error" | "isPending">): Error | null {
+  const [last, setLast] = useState(error)
+  if (!isPending && last !== error) {
+    setLast(error)
+  }
+  return isPending ? last : error
+}
+
+let visits = 0
+
+/** The product and its description, for Medusa's own page of the product. */
+export function useProductOnItsPage(id: string) {
+  // Never what it was before the editor, which leads back to that page. A request
+  // from then can still be on its way, and would be taken for the one of now.
+  const [visit] = useState(() => visits++)
+  const query = useQuery({
+    ...ALWAYS_NEW,
+    // Among the lists, which are loaded again when a first draft is stored.
+    queryKey: [QUERY_KEY, DESCRIBED_PRODUCTS, "one", id, visit],
+    queryFn: () => readProduct(id),
+    gcTime: 0,
+  })
+  const { data, isFetching, refetch } = query
+  useReadOnFocus(refetch, true)
+  const error = useLastError(query)
+  return { product: data, error, isFetching, refetch: () => void refetch() }
+}
+
 /**
  * The product that the editor's description is of. The editor works without it: a
  * draft can be saved and published, whether or not its product could be loaded.
@@ -69,43 +149,18 @@ export function useEditedProduct(
   id: string | null | undefined
 ): EditedProduct | undefined {
   const pageTitle = usePageTitle()
-  const { data, error, isPending, isFetching, refetch } = useQuery({
+  const query = useQuery({
+    ...ALWAYS_NEW,
     queryKey: [QUERY_KEY, "described-product", id],
-    queryFn: async () => {
-      const { products } = await sdk.client.fetch<{
-        products: DescribedProduct[]
-      }>(PRODUCTS, {
-        query: { id, limit: 1 },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT),
-      })
-      return products[0] ?? null
-    },
-    enabled: id != null,
-    // Medusa's own screens change it, often in another tab.
-    staleTime: 0,
-    refetchOnWindowFocus: "always",
-    retry: (count, error) => !isRefusal(error) && count < 1,
-    networkMode: "always",
+    queryFn: id == null ? skipToken : () => readProduct(id),
   })
-  const hasProduct = id != null
-  useEffect(() => {
-    if (!hasProduct) {
-      return
-    }
-    // TanStack Query only sees a tab that was hidden, not a window beside this one.
-    const readAgain = () => void refetch({ cancelRefetch: false })
-    window.addEventListener("focus", readAgain)
-    return () => window.removeEventListener("focus", readAgain)
-  }, [hasProduct, refetch])
+  const { data, isFetching, refetch } = query
+  useReadOnFocus(refetch, id != null)
   const lastName = useRef<string>(undefined)
   if (data) {
     lastName.current = pageTitle(data.title)
   }
-  // TanStack Query forgets an error without data as soon as it tries again.
-  const [lastError, setLastError] = useState(error)
-  if (!isPending && lastError !== error) {
-    setLastError(error)
-  }
+  const failure = useLastError(query)
   if (id == null) {
     return undefined
   }
@@ -121,7 +176,6 @@ export function useEditedProduct(
   if (data === null) {
     return { ...shared, state: "gone" }
   }
-  const failure = isPending ? lastError : error
   if (!failure) {
     return { ...shared, state: "loading" }
   }

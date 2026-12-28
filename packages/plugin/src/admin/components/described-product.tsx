@@ -3,6 +3,7 @@ import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { useHref } from "react-router-dom"
 import type { EditedProduct } from "../lib/product-descriptions"
+import { medusaProductPath } from "../lib/sections"
 
 /**
  * Above a description: whose it is, what Medusa has of the product and not this
@@ -57,7 +58,7 @@ export const DescribedProductNotice = ({
 /** Opens beside the editor, which keeps what there is to undo. */
 const OpenProduct = ({ id }: { id: string }) => {
   const { t } = useTranslation()
-  const address = useHref(`/products/${id}`)
+  const address = useHref(medusaProductPath(id))
   return (
     <Button asChild size="small" variant="secondary">
       <a href={address} target="_blank" rel="noreferrer">

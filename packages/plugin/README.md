@@ -1,8 +1,8 @@
 # medusa-plugin-storefront-studio
 
-Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
+Content pages and rich product descriptions for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with six kinds of blocks: Hero, Product grid, Image with text, Rich text, FAQ and Call to action, and with [blocks of your own](#your-own-blocks). The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language.
+> **Before the first release.** The plugin is not on npm yet. It has pages with six kinds of blocks: Hero, Product grid, Image with text, Rich text, FAQ and Call to action, and with [blocks of your own](#your-own-blocks). The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language. Each product can have [a rich description](#product-descriptions), with blocks, translations, history and preview as a page has.
 
 ## Set up
 
@@ -317,7 +317,9 @@ The texts are in English.
 - **Unpublish** takes the rich description offline and keeps its draft and history. Visitors get Medusa's plain description instead.
 - **Delete** removes the rich description for good, after you type the product's name. The product stays.
 
-A user needs Medusa's permission to read products to see this list.
+**On a product's own page in Medusa,** the section **Storefront description** shows the status of the rich description, the start of its text, its blocks, its translations, and who edited it when. **Edit** opens the editor, and closing that leads back to the product's page. When there is no rich description yet, **Write description** begins one there. The section is at the bottom of the page. Like the other parts of the page, it can be moved with Medusa's own means of arranging it.
+
+A user needs Medusa's permission to read products to see the list and what is in the section.
 
 A description opens in [the editor](#the-editor) of the pages, with these differences:
 

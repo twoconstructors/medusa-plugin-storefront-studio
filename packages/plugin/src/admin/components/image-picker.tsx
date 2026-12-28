@@ -76,6 +76,10 @@ export const ImagePicker = ({
   const images = useImages(list.request)
 
   const [chosen, setChosen] = useState(current)
+  if (!chosen && current) {
+    // The field was still loading it when the library was opened.
+    setChosen(current)
+  }
   /** The alt text, once someone has typed there. */
   const [typed, setTyped] = useState<string>()
   const save = useSaveImage({ ...NO_IMAGE, ...chosen, translations: {} })

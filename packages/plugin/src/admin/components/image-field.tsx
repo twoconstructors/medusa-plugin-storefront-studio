@@ -59,9 +59,10 @@ export const ImageField = ({
       return
     }
     isRetrying.current = false
-    // A browser takes the focus from a button that loads. Not from elsewhere.
-    if (!document.activeElement || document.activeElement === document.body) {
-      const target = retryButton.current ?? document.getElementById(id)
+    const target = retryButton.current ?? document.getElementById(id)
+    // A browser takes the focus from a button that loads, and the editor's dialog can
+    // have it since. Not from elsewhere.
+    if (!document.activeElement || document.activeElement.contains(target)) {
       target?.focus()
     }
   }, [isFetching])
