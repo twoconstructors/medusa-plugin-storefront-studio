@@ -5,6 +5,7 @@ import { adminPlacementsMiddlewares } from "./admin/content/placements/middlewar
 import { storeEntriesMiddlewares } from "./store/content/entries/middlewares"
 import { storeHomeMiddlewares } from "./store/content/home/middlewares"
 import { storePreviewMiddlewares } from "./store/content/preview/middlewares"
+import { storeProductsMiddlewares } from "./store/content/products/middlewares"
 
 export default defineMiddlewares({
   routes: [
@@ -14,5 +15,6 @@ export default defineMiddlewares({
     ...storeEntriesMiddlewares,
     ...storeHomeMiddlewares,
     ...storePreviewMiddlewares,
+    ...storeProductsMiddlewares,
   ],
 })

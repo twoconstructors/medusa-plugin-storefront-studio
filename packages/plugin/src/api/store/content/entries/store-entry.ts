@@ -46,6 +46,8 @@ export type Alternate = { locale: string | null; slug: string }
 export type StoreEntry<PublishedAt = string> = {
   id: string
   type: string
+  /** The product that it describes. `null` for every other type. */
+  product_id: string | null
   /** The language of the answer. `null` for the original. */
   locale: string | null
   title: string
@@ -162,13 +164,15 @@ function toStoreEntry<PublishedAt>(
   texts: LiveTexts,
   images: StoreImages
 ): StoreEntry<PublishedAt> {
-  const { id, title, published_at, is_homepage, locale, rows } = entry
+  const { id, product_id, title, published_at, is_homepage, locale, rows } =
+    entry
   const { definition: type, row } = ownFields(entry)
   const addresses = toAddresses(entry)
   const slugIn = (code: string) => addressIn(addresses, code) ?? entry.slug
   return {
     id,
     type: type.type,
+    product_id,
     locale,
     // A record's entry has no title, also when someone gives it one in Medusa.
     title:
@@ -262,8 +266,7 @@ function byRank(a: LiveRow, b: LiveRow): number {
 
 /**
  * For the routes that find entries by their type and address. One that describes a
- * record of Medusa has no address, and whether visitors may see it depends on the
- * record.
+ * record of Medusa has no address, and a route of its own.
  */
 export function addressedTypeOf(type: string): Definition {
   const definition = contentTypeOf(type)

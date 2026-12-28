@@ -7,6 +7,7 @@ import {
   type Definition,
   type DraftContent,
 } from "../../definitions"
+import { productIdOf } from "./entries"
 import {
   StorefrontStudioEntryChannel,
   StorefrontStudioEntryLocale,
@@ -38,6 +39,8 @@ export type LiveState = {
 export type LiveEntry<PublishedAt = string> = {
   id: string
   type: string
+  /** The product that it describes. `null` for every other type. */
+  product_id: string | null
   /** `""` for one that describes a record of Medusa, and so is `slug`. */
   title: string
   slug: string
@@ -282,6 +285,7 @@ export function toLiveEntry(
   entry: Pick<LiveState, "title" | "slug" | "published_at"> & {
     id: string
     type: string
+    record_id: string | null
   },
   rows: LiveRows,
   homepageId: string | undefined,
@@ -293,6 +297,7 @@ export function toLiveEntry(
     : {
         id,
         type,
+        product_id: productIdOf(entry),
         title,
         slug: slug ?? "",
         published_at: new Date(published_at).toISOString(),

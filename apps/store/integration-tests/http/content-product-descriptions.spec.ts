@@ -922,29 +922,6 @@ medusaIntegrationTestRunner({
       ])
     })
 
-    // Until the preview asks for the product's channels.
-    it("has no preview yet, whichever channel a key has", async () => {
-      const { id } = await create()
-      await publish(id)
-
-      for (const body of [{}, { version: 1 }]) {
-        const { token } = await change(`/${id}/preview-token`, body)
-        const { status, data } = await api
-          .get(`/store/content/preview/${id}`, {
-            headers: {
-              ...storefront.headers,
-              "x-storefront-studio-preview-token": token,
-            },
-          })
-          .catch(({ response }) => response)
-        expect({ body, status, type: data.type }).toEqual({
-          body,
-          status: 404,
-          type: "not_found",
-        })
-      }
-    })
-
     it("is not in the list of pages, nor at an address", async () => {
       const { entry: page } = await change("", {
         type: "page",

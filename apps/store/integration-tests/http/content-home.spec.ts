@@ -159,6 +159,7 @@ medusaIntegrationTestRunner({
         entry: {
           id,
           type: "page",
+          product_id: null,
           locale: null,
           title: "Start",
           slug: "start",

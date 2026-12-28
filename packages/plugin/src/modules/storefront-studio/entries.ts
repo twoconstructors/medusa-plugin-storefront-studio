@@ -112,6 +112,8 @@ export type PreviewVersion = {
   /** The entry's. */
   id: string
   type: string
+  /** The product that it describes. `null` for every other type. */
+  product_id: string | null
   /** When this version was published. For a draft, when the live one was. */
   published_at: string | null
   /** Of the channel that the answer is for, or the default one for several. */

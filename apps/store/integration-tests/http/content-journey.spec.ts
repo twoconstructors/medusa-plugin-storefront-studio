@@ -106,6 +106,7 @@ medusaIntegrationTestRunner({
       expect(first).toEqual({
         id,
         type: "page",
+        product_id: null,
         locale: null,
         title: "About us",
         slug: "about-us",

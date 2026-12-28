@@ -27,7 +27,7 @@ const TYPE_ROW_ID = "type_row"
  */
 export async function toPreviewEntry(
   scope: MedusaStoreRequest["scope"],
-  { id, type, published_at, is_homepage, content }: PreviewVersion,
+  { id, type, product_id, published_at, is_homepage, content }: PreviewVersion,
   languages: StoreLanguages
 ): Promise<WholeStoreEntry<string | null>> {
   const { locale } = languages
@@ -70,7 +70,17 @@ export async function toPreviewEntry(
   }
   return await withBlocks(
     scope,
-    { id, type, title, slug, published_at, is_homepage, locale, rows },
+    {
+      id,
+      type,
+      product_id,
+      title,
+      slug,
+      published_at,
+      is_homepage,
+      locale,
+      rows,
+    },
     languages,
     texts
   )

@@ -1,9 +1,10 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
+import { Modules, ProductStatus } from "@medusajs/framework/utils"
 import {
   createApiKeysWorkflow,
   createSalesChannelsWorkflow,
   createUserAccountWorkflow,
+  linkProductsToSalesChannelWorkflow,
   linkSalesChannelsToApiKeyWorkflow,
 } from "@medusajs/medusa/core-flows"
 import {
@@ -324,6 +325,7 @@ medusaIntegrationTestRunner({
         expect(await preview(id, await tokenFor(id))).toEqual({
           id,
           type: "page",
+          product_id: null,
           locale: null,
           title: "About us",
           slug: "about-us",
@@ -705,6 +707,150 @@ medusaIntegrationTestRunner({
           expect({ query, status }).toEqual({ query, status: 400 })
           expect(data).not.toHaveProperty("entry")
         }
+      })
+    })
+
+    describe("the description of a product", () => {
+      const product = () => getContainer().resolve(Modules.PRODUCT)
+      /** One that is not published, with a draft in two languages. */
+      const createDescribed = async (
+        channelIds = [webshop],
+        handle = "shirt"
+      ) => {
+        const container = getContainer()
+        const [{ id: productId }] = await product().createProducts([
+          { title: "Shirt", handle, status: ProductStatus.DRAFT },
+        ])
+        for (const id of channelIds) {
+          await linkProductsToSalesChannelWorkflow(container).run({
+            input: { id, add: [productId] },
+          })
+        }
+        const { result } = await storefrontStudioCreateEntryWorkflow(
+          container
+        ).run({
+          input: { type: "product", product_id: productId, user_id: null },
+        })
+        const { id } = result.entry
+        const { draft } = await save(id, 1, {
+          fields: { description: JSON.stringify(richText("Soft linen")) },
+          translations: {
+            "de-DE": {
+              is_enabled: false,
+              fields: {
+                description: text(JSON.stringify(richText("Weiches Leinen"))),
+              },
+            },
+          },
+          blocks: [hero("Care")],
+        })
+        return { id, productId, block: draft.blocks[0].id }
+      }
+      const setStatus = async (id: string, status: ProductStatus) =>
+        await product().updateProducts(id, { status })
+
+      it("is shown before the product is published", async () => {
+        const { id, productId, block } = await createDescribed()
+        const token = await tokenFor(id)
+
+        const alternates = [
+          { locale: "en-US", slug: "" },
+          { locale: "fr-FR", slug: "" },
+        ]
+        expect(await preview(id, token)).toEqual({
+          id,
+          type: "product",
+          product_id: productId,
+          locale: null,
+          title: "",
+          slug: "",
+          alternates,
+          published_at: null,
+          is_homepage: false,
+          fields: { description: richText("Soft linen") },
+          blocks: [
+            {
+              id: block,
+              type: "hero",
+              fields: {
+                heading: "Care",
+                text: "",
+                image: null,
+                button_label: "",
+                button_link: null,
+              },
+            },
+          ],
+        })
+        // Also in a language that is off, as for a page.
+        expect(await preview(`${id}?locale=de-DE`, token)).toMatchObject({
+          locale: "de-DE",
+          alternates,
+          fields: { description: richText("Weiches Leinen") },
+        })
+        const { status } = await get(`/store/content/products/${productId}`)
+        expect(status).toBe(404)
+      })
+
+      it("is what visitors see once both are published", async () => {
+        const { id, productId } = await createDescribed()
+        await publish(id, 2)
+        await setStatus(productId, ProductStatus.PUBLISHED)
+        const { status, data } = await get(
+          `/store/content/products/${productId}`
+        )
+        expect(status).toBe(200)
+
+        const versionToken = await tokenFor(id, { version: 1 })
+        for (const token of [await tokenFor(id), versionToken]) {
+          expect(await preview(id, token)).toEqual(data.entry)
+        }
+
+        // An earlier version too, whatever the status is since.
+        await save(id, 2, {
+          fields: { description: JSON.stringify(richText("Newer")) },
+        })
+        await setStatus(productId, ProductStatus.DRAFT)
+        expect(await preview(id, versionToken)).toEqual(data.entry)
+        expect((await preview(id, await tokenFor(id))).fields).toEqual({
+          description: richText("Newer"),
+        })
+      })
+
+      it("needs a key with one of the product's channels", async () => {
+        const { id, productId } = await createDescribed([outlet])
+        await publish(id, 2)
+        const tokens = [await tokenFor(id), await tokenFor(id, { version: 1 })]
+        const both = await createKey([webshop, outlet])
+        const own = storefront
+
+        for (const status of [ProductStatus.DRAFT, ProductStatus.PUBLISHED]) {
+          await setStatus(productId, status)
+          for (const token of tokens) {
+            storefront = own
+            await expectGone(id, token)
+            storefront = both
+            await preview(id, token)
+            await preview(`${id}?sales_channel_id=${outlet}`, token)
+            await expectGone(`${id}?sales_channel_id=${webshop}`, token)
+          }
+        }
+        // And the token, as for a page.
+        await expectRefused(id)
+
+        const nowhere = await createDescribed([], "nowhere")
+        await expectGone(nowhere.id, await tokenFor(nowhere.id))
+      })
+
+      it("is gone with its product", async () => {
+        const { id, productId } = await createDescribed()
+        const token = await tokenFor(id)
+        await preview(id, token)
+
+        // Without an event, so the description is still there.
+        await product().softDeleteProducts([productId])
+
+        await expectGone(id, token)
       })
     })
 

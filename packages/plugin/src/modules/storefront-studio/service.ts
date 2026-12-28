@@ -1351,6 +1351,8 @@ export default class StorefrontStudioService extends MedusaService({
   /**
    * The draft, or the published version with this number, for someone who may see
    * it before it is live. `undefined` when it is gone, or in none of the channels.
+   * Those of a version with a `product_id` are the product's: the caller asks
+   * Medusa for them before it shows the version.
    */
   @InjectManager()
   async findPreview(
@@ -1375,9 +1377,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<PreviewVersion | undefined> {
     const entry = await findEntry(this, id, sharedContext)
-    // Which channels may see one that describes a record is the record's to say,
-    // and nothing asks for them yet.
-    if (!entry || contentTypes.get(entry.type)?.record !== undefined) {
+    if (!entry) {
       return undefined
     }
     const [version] = await this.listStorefrontStudioEntryVersions(
@@ -1406,6 +1406,7 @@ export default class StorefrontStudioService extends MedusaService({
     return {
       id,
       type: entry.type,
+      product_id: productIdOf(entry),
       published_at: publishedAt && new Date(publishedAt).toISOString(),
       is_homepage: (await findHomepageId(channelIds, sharedContext)) === id,
       content,
@@ -1590,6 +1591,48 @@ export default class StorefrontStudioService extends MedusaService({
       locale,
       sharedContext
     )
+  }
+
+  /**
+   * The live entry that describes this record of Medusa, with all its live rows.
+   * `locale` is as for `findLiveEntry`. Whether visitors may see the record is not
+   * known here: the caller asks Medusa.
+   */
+  @InjectManager()
+  async findLiveRecordEntry(
+    type: string,
+    recordId: string,
+    locale: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LiveEntry | undefined> {
+    return await this.findLiveRecordEntry_(
+      type,
+      recordId,
+      locale,
+      inOneSnapshot(sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async findLiveRecordEntry_(
+    type: string,
+    recordId: string,
+    locale: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LiveEntry | undefined> {
+    // PostgreSQL would fail on it, and no entry can have it.
+    if (!isStorableText(recordId)) {
+      return undefined
+    }
+    // Only a page is ever a homepage.
+    const entry = await this.readLiveEntry_(
+      await findRecordEntry(type, recordId, sharedContext),
+      undefined,
+      locale,
+      sharedContext
+    )
+    // One that is off in the language comes back in the original.
+    return entry?.locale === locale ? entry : undefined
   }
 
   /**

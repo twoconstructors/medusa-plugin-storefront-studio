@@ -18,7 +18,7 @@ A store needs more than Medusa's plain description on a product page. The spec d
 
 **What belongs to the product stays there.** The entry's `title` and `slug` are `""` in the draft, in every language, and its live `slug` is `null`. `sales_channel_ids` is always `null`. A save with anything else is refused, with the code `belongs_to_product`. A title that someone gives the entry in Medusa's translation screen is ignored, also by the Store API: no draft could settle it. Amended 2026-12-28 (D12.1). Whether an entry is live is therefore read from `published_at`, for every type. Where an admin screen needs a name, it is the product's title now.
 
-**The Store API** has `GET /store/content/products/:product_id`, which returns `{ entry }` in the shape of [0005](0005-the-content-api.md) with a key `product_id`, and `title` and `slug` as `""`. Entries of other types have `product_id: null`. The routes under `/store/content/entries` answer `404` for the type `product`.
+**The Store API** has `GET /store/content/products/:product_id`, which returns `{ entry }` in the shape of [0005](0005-the-content-api.md) with a key `product_id`, and `title` and `slug` as `""`. Entries of other types have `product_id: null`. The routes under `/store/content/entries` answer `404` for the type `product`. `alternates` says in which languages the description is live, with `""` for each address. Amended 2026-12-28 (D12.3).
 
 **Visibility follows the product,** which is asked for on each request. The description of a product that is gone, is not published or is in none of the request's channels gets the usual `404`, and so does one that is off in the language of the answer. A storefront then shows Medusa's plain text.
 

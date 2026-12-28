@@ -71,10 +71,16 @@ export type Alternate = { locale: string | null; slug: string }
 export type EntrySummary<Fields = FieldValues> = {
   id: string
   type: string
+  /** The product that a description is for. `null` for every other type. */
+  product_id: string | null
   /** The language of the answer. `null` for the original. */
   locale: string | null
+  /** `""` for the description of a product, whose title Medusa has. */
   title: string
-  /** The whole address. Do not take it for one part of a path. */
+  /**
+   * The whole address. Do not take it for one part of a path. `""` for the
+   * description of a product, which is where the product is.
+   */
   slug: string
   /** Where the entry is live: the original first, then the other languages. */
   alternates: Alternate[]
@@ -93,6 +99,15 @@ export type PreviewEntry<Fields = FieldValues> = Omit<
   Entry<Fields>,
   "published_at"
 > & { published_at: string | null }
+
+/**
+ * The description of a product, the `entry` in the answer of
+ * `GET /store/content/products/:product_id`.
+ */
+export type ProductEntry = Entry<ProductFields> & {
+  type: "product"
+  product_id: string
+}
 
 /** The answer of `GET /store/content/entries/:type`. */
 export type EntryList<Fields = FieldValues> = {

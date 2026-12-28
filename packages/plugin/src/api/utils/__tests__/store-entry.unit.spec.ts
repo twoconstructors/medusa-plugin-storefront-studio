@@ -8,6 +8,7 @@ describe("the title in a language", () => {
     const entry = {
       id: "sfentry_1",
       type,
+      product_id: null,
       title,
       slug: "",
       published_at: "2026-12-28T00:00:00.000Z",

@@ -398,13 +398,14 @@ Adding or removing a language of the store sends no event of this plugin, so ref
 
 ### `GET /store/content/entries/:type/:slug`
 
-One entry with its blocks, in the order of the page. The only type so far is `page`. With `/page/ueber-uns?locale=de-DE`:
+One entry with its blocks, in the order of the page. The only type with addresses so far is `page`; the description of a product has [a route of its own](#get-storecontentproductsproduct_id). With `/page/ueber-uns?locale=de-DE`:
 
 ```json
 {
   "entry": {
     "id": "sfentry_01…",
     "type": "page",
+    "product_id": null,
     "locale": "de-DE",
     "title": "Über uns",
     "slug": "ueber-uns",
@@ -457,6 +458,7 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
 }
 ```
 
+- **`product_id`** is the product that a description is for, and `null` for a page.
 - **`locale`** is the language of the answer, or `null` for the original. It is the language that you asked for also when some texts, or all of them, are not translated.
 - **`alternates`** has the page's address in every language that it is live in, for a language switcher and `hreflang` tags. The original comes first. Its `locale` is your `defaultLocale`, or `null` when you did not set that option.
 - **`slug` is the page's whole address** in the language of the answer, without the leading slash. Today it is one part, such as `about-us`, but a later version may allow `about/team`. Do not build a storefront route that takes only one part: in Next.js, use `[...slug]` and join the parts with `/`. Pass the slug through `encodeURIComponent` when you put it in the request's address.
@@ -502,6 +504,48 @@ The homepage, as `{ "entry": … }` in the form above. It is the sales channel's
 
 It is also `404` while the homepage is offline, even when that is the channel's own and there is a default. This is rare, because a homepage cannot be unpublished. It can happen when a publish of the page fails in a later step, such as one of your own workflow's, and another page has taken its old address in the meantime: the page cannot go back there and ends up offline. Publish it again, with a free address, or choose another homepage.
 
+### `GET /store/content/products/:product_id`
+
+The rich description of a product, with its blocks, as `{ "entry": … }` in the form above. Ask with the id that Medusa's own Store API has for the product:
+
+```json
+{
+  "entry": {
+    "id": "sfentry_01…",
+    "type": "product",
+    "product_id": "prod_01…",
+    "locale": null,
+    "title": "",
+    "slug": "",
+    "alternates": [
+      { "locale": "en-US", "slug": "" },
+      { "locale": "de-DE", "slug": "" }
+    ],
+    "published_at": "2026-12-28T10:00:00.000Z",
+    "is_homepage": false,
+    "fields": {
+      "description": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [{ "type": "text", "text": "Soft linen." }]
+          }
+        ]
+      }
+    },
+    "blocks": []
+  }
+}
+```
+
+- **`fields.description`** is a rich text. `blocks` can be empty.
+- **`title` and `slug`** are always `""`, also in `alternates`, which only says in which languages the description is live. The product's name and address are Medusa's.
+- **Visitors see it when they can see the product.** The product has to be published, and in one of the request's sales channels. Medusa is asked on each request, so a change of either shows or hides the description at once.
+- **A `404` means: show Medusa's own `description`.** It is the same answer whether there is no description, it is not published or it is off in the language, or the product cannot be seen.
+
+When you cache the answer, refresh it after Medusa's own product events too. A product that is unpublished or leaves a sales channel sends no event of this plugin.
+
 ### `GET /store/content/entries/:type`
 
 The published entries of a type, for sitemaps and static builds. They have the form above, without `blocks`. The last published comes first.
@@ -510,7 +554,7 @@ The published entries of a type, for sitemaps and static builds. They have the f
 { "entries": [], "count": 0, "offset": 0, "limit": 20 }
 ```
 
-`limit` is 20 unless you give another, and at most 100. Use `offset` to get the next page. `count` is the number of entries on all pages. A publish, an unpublish or a delete between two requests moves the entries, so one can appear twice or be missed. An unknown type gives the same `404`.
+`limit` is 20 unless you give another, and at most 100. Use `offset` to get the next page. `count` is the number of entries on all pages. A publish, an unpublish or a delete between two requests moves the entries, so one can appear twice or be missed. An unknown type gives the same `404`, and so does `product`: only [its own route](#get-storecontentproductsproduct_id) has descriptions.
 
 The list includes pages that are hidden from search engines. Leave those with `fields.hide_from_search` out of a sitemap. Without a `locale`, it has every page, with its address in each language in `alternates`, so a sitemap needs no requests for the other languages. With a `locale`, it has the pages that are on in that language.
 
@@ -532,6 +576,7 @@ What differs from a published entry:
 - **`published_at`** is when the page that is live was published, or `null` when none is. For an earlier version, it is when that one was published.
 - **Texts** are those of the draft, and what is not translated is in the original, and so is a field that is switched off in Medusa's translation settings. A language that is switched off for the page is shown, so that its editor can see it. As on the live page, it is not in `alternates`. The alt text of an image is the one that is live, because an image has no draft.
 - **The sales channels** are those of the draft too: a page that is in none of the request's channels gives the usual `404`, and so does one that was deleted.
+- **The description of a product** is shown before the product is published, because it is written first. The key needs one of the sales channels that the product has now. Medusa's own Store API does not return such a product, so show the description and the blocks alone.
 - **A token that is missing, changed, expired or for another entry** gives a `401` with `code: "invalid_preview_token"`. Get a new one and try again.
 - **Nothing may be kept:** every answer of this route has `Cache-Control: no-store`, also an error. An error that Medusa gives before the route, such as the `400` for a missing publishable key, does not.
 
