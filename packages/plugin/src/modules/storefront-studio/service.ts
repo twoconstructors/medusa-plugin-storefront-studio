@@ -1380,6 +1380,15 @@ export default class StorefrontStudioService extends MedusaService({
     if (!entry) {
       return undefined
     }
+    const productId = productIdOf(entry)
+    if (
+      productId === null &&
+      contentTypes.get(entry.type)?.record !== undefined
+    ) {
+      // Its channels are those of a record that the caller could not ask for, and
+      // its own `null` would mean all.
+      return undefined
+    }
     const [version] = await this.listStorefrontStudioEntryVersions(
       {
         entry_id: id,
@@ -1406,7 +1415,7 @@ export default class StorefrontStudioService extends MedusaService({
     return {
       id,
       type: entry.type,
-      product_id: productIdOf(entry),
+      product_id: productId,
       published_at: publishedAt && new Date(publishedAt).toISOString(),
       is_homepage: (await findHomepageId(channelIds, sharedContext)) === id,
       content,

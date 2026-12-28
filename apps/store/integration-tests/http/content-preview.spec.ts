@@ -852,6 +852,22 @@ medusaIntegrationTestRunner({
 
         await expectGone(id, token)
       })
+
+      it("stays hidden when it is not known whose it is", async () => {
+        const { id } = await createDescribed()
+        await publish(id, 2)
+        const tokens = [await tokenFor(id), await tokenFor(id, { version: 1 })]
+
+        // Nothing does this, but its channels could not be asked for then.
+        await dbConnection.raw(
+          "update storefront_studio_entry set record_id = null where id = ?",
+          [id]
+        )
+
+        for (const token of tokens) {
+          await expectGone(id, token)
+        }
+      })
     })
 
     describe("a token", () => {

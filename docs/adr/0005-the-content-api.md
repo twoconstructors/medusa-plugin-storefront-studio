@@ -40,7 +40,7 @@ The live tables are read in one repeatable-read transaction, so a publish in the
 
 A type's own fields are always under `fields`, on the entry and on each block, so they cannot clash with the plugin's keys. A list in a block is an array of `{ id, fields }`, one for each item in order. Amended 2026-12-26 (D9.2). Products are an array of `{ id }` in order and a collection is `{ id }` or `null`, to which more keys can be added; the plugin does not return a product's title or price. Amended 2026-12-26 (D9.5). `slug` is the page's whole address and may one day contain a slash; the documentation tells storefronts not to assume one part.
 
-`GET /store/content/products/:product_id` returns the description of a product as one entry, with its `product_id`, which is `null` for every other type. Its `title`, and its `slug` in every language, also in `alternates`, are `""`. Whether there is an answer depends on the product too ([0013](0013-product-descriptions.md)). Amended 2026-12-28 (D12.3).
+`GET /store/content/products/:product_id` returns the description of a product as one entry, with its `product_id`, which is `null` for every other type. Its `title`, and its `slug` in every language, also in `alternates`, are `""`. Whether there is an answer depends on the product too ([0013](0013-product-descriptions.md)). What is found by a product's id is the one exception to one set of routes for all types, here and under `/admin/content`. Amended 2026-12-28 (D12.3).
 
 **Admin routes** are one set for all types, under `/admin/content/entries`, for any signed-in admin user:
 
@@ -105,7 +105,7 @@ Other errors have Medusa's own form, `{ type, message }`, with a `code` where th
 ## Rules
 
 - **Response shape.** Return the own fields of a type, a block or a list's item under `fields`, never beside the plugin's keys. Add keys to a published shape; do not rename or remove them.
-- **Routes.** Store routes are under `/store/content`, admin routes under `/admin/content`, one set for every content type, with GET, POST and DELETE only. Every change runs a workflow.
+- **Routes.** Store routes are under `/store/content`, admin routes under `/admin/content`, one set for every content type, with GET, POST and DELETE only. Only what is found by a product's id has a route of its own, under `products`. Every change runs a workflow. (with: 0013)
 - **Not live.** On store routes, answer an unknown type, an unknown slug, an entry that is not live, one that is in none of the request's channels, one that is off in the language of the answer and an address of another language with the same 404. Only the homepage's own route falls back to the original, and only the preview with its token shows what is not live or off in a language. (with: 0007, 0009)
 - **Live reads.** Read the live tables for one answer in one repeatable-read transaction, so that it is never half old and half new.
 - **Own errors.** Send `revision_conflict` as 409, `invalid_content` as 400 with every error's `path`, `code` and `message`, `entry_in_use` as 400 with the `placements`, and `image_in_use` as 400 with `used_in`, from the route itself. A `slug_in_use` also has `used_by`: the `title` of a live entry that has the address, and the `sales_channel_ids` that both are in, `null` for all. (with: 0011)
