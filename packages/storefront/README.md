@@ -35,7 +35,11 @@ The rich description of a product is a `ProductEntry`, the `entry` in the answer
 {entry && <ContentBlocks blocks={entry.blocks} components={components} />}
 ```
 
-A `404` means that there is none to show, so show Medusa's plain one. The preview has the description of a product that is not published too, which Medusa does not return: show the description and the blocks alone. The [product page](../../apps/storefront/components/product-content.tsx) of `apps/storefront` does all of that.
+A `404` means that there is none to show, so show Medusa's plain one. The preview has the description of a product that is not published too, which Medusa does not return: show the description and the blocks alone.
+
+Keep the page in one language. The plugin answers in the original when the store does not have the language that you ask for, and for its `defaultLocale`, but Medusa goes on serving the translations of a language that was removed. So check the language with `GET /store/locales` first, ask for the product and the description in it, and when the description's `locale` is another, `null` for the original, load the product in that one. Do the same in the preview, and load the products of a grid in the entry's `locale`. In `apps/storefront`, the language of a product page is `locale` in its address, as in `/products/towel?locale=de-DE`, and the original without it.
+
+`apps/storefront` does all of that: [`product-page.ts`](../../apps/storefront/lib/product-page.ts) loads what the page shows, and [`product-content.tsx`](../../apps/storefront/components/product-content.tsx) shows it.
 
 ### Your store's own blocks
 

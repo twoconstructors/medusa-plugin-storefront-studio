@@ -1,31 +1,32 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { ProductContent } from "../../../components/product-content"
-import { getDescription } from "../../../lib/content"
-import { getProduct } from "../../../lib/products"
+import { decodedPart, textOf } from "../../../lib/address"
+import { getProductPage } from "../../../lib/product-page"
 
 type Props = PageProps<"/products/[handle]">
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const product = await getProduct(await handleOf(params))
-  return product
-    ? { title: product.title, description: product.description || undefined }
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const found = await find(props)
+  return found
+    ? {
+        title: found.product.title,
+        description: found.product.description || undefined,
+      }
     : {}
 }
 
-export default async function ProductPage({ params }: Props) {
-  const product = await getProduct(await handleOf(params))
-  if (!product) {
+/** `locale` in the query names a language, such as `/products/towel?locale=de-DE`. */
+export default async function ProductPage(props: Props) {
+  const found = await find(props)
+  if (!found) {
     notFound()
   }
-  return (
-    <ProductContent
-      product={product}
-      entry={await getDescription(product.id)}
-    />
-  )
+  return <ProductContent product={found.product} entry={found.entry} />
 }
 
-/** Next.js leaves it encoded. */
-const handleOf = async (params: Props["params"]) =>
-  decodeURIComponent((await params).handle)
+async function find({ params, searchParams }: Props) {
+  const handle = decodedPart((await params).handle)
+  const { locale } = await searchParams
+  return handle === null ? null : await getProductPage(handle, textOf(locale))
+}

@@ -27,14 +27,18 @@ export const getPage = cache((slug: string) =>
 )
 
 /**
- * The rich description of a product, or `null` to show Medusa's plain one. Never
- * throws: a product can be bought without its rich description.
+ * The rich description of a product, or `null` to show Medusa's plain one. Its
+ * `locale` is the language that it is in, which can be the original for one that
+ * was asked for. Never throws: a product can be bought without it.
  */
 export async function getDescription(
-  productId: string
+  productId: string,
+  locale: string
 ): Promise<ProductEntry | null> {
   try {
-    return await getLive(`products/${encodeURIComponent(productId)}`)
+    return await getLive(
+      `products/${encodeURIComponent(productId)}${localeQuery(locale)}`
+    )
   } catch (error) {
     console.error("The description of a product could not be loaded", error)
     return null
@@ -67,9 +71,9 @@ export async function getPreview(
   if (!SENDABLE.test(token)) {
     return "refused"
   }
-  const query = locale &&`?${new URLSearchParams({ locale })}`
+  const path = `preview/${encodeURIComponent(id)}${localeQuery(locale)}`
   try {
-    const answer = await get(`preview/${encodeURIComponent(id)}${query}`, {
+    const answer = await get(path, {
       "x-storefront-studio-preview-token": token,
     })
     if (answer.ok) {
@@ -88,5 +92,8 @@ export async function getPreview(
   return "failed"
 }
 
-const get = (path: string, headers?: Record<string, string>) =>
+const localeQuery = (locale: string) =>
+  locale && `?${new URLSearchParams({ locale })}`
+
+const get = (path: string,headers?: Record<string, string>) =>
   getFromStore(`content/${path}`, headers)

@@ -7,3 +7,25 @@ export function getFromStore(path: string, headers?: Record<string, string>) {
     cache: "no-store",
   })
 }
+
+export async function getJson(path: string) {
+  const answer = await getFromStore(path)
+  if (!answer.ok) {
+    throw new Error(`Medusa answered ${answer.status} for ${path}`)
+  }
+  return await answer.json()
+}
+
+/**
+ * The store's own code for the language that an address names, or `""` for the
+ * original. Medusa has to be asked: it goes on serving the translations of a
+ * language that the store has removed, while the plugin answers in the original.
+ */
+export async function languageOf(asked: string): Promise<string> {
+  if (!asked) {
+    return ""
+  }
+  const { locales }: { locales: { code: string }[] } = await getJson("locales")
+  const isAsked = (code: string) => code.toLowerCase() === asked.toLowerCase()
+  return locales.find(({ code }) => isAsked(code))?.code ?? ""
+}

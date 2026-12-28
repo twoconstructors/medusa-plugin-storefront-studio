@@ -2,6 +2,7 @@ import {
   ContentBlocks,
   type Block,
   type BlockComponents,
+  type ProductGridFields,
 } from "medusa-storefront-studio-react"
 import { CallToAction } from "./call-to-action"
 import { Faq } from "./faq"
@@ -14,7 +15,6 @@ import { Testimonial } from "./testimonial"
 
 const components: BlockComponents = {
   hero: Hero,
-  product_grid: ProductGrid,
   image_with_text: ImageWithText,
   rich_text: RichTextBlock,
   faq: Faq,
@@ -24,7 +24,18 @@ const components: BlockComponents = {
   team: Team,
 }
 
-/** The blocks of a page or of a product's description. */
-export function Blocks({ blocks }: { blocks: Block[] }) {
-  return <ContentBlocks blocks={blocks} components={components} />
+type Content = { blocks: Block[]; locale: string | null }
+
+/** The blocks of a page or of a product's description, in its language. */
+export function Blocks({ entry: { blocks, locale } }: { entry: Content }) {
+  // The texts of the others are in the entry. A grid asks Medusa for its own.
+  const Grid = (block: Block<ProductGridFields>) => (
+    <ProductGrid {...block} locale={locale ?? ""} />
+  )
+  return (
+    <ContentBlocks
+      blocks={blocks}
+      components={{ ...components, product_grid: Grid }}
+    />
+  )
 }

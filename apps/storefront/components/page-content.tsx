@@ -5,7 +5,7 @@ import { Blocks } from "./blocks"
 export function PageContent({ page }: { page: Page | PreviewPage }) {
   return (
     <main>
-      <Blocks blocks={page.blocks} />
+      <Blocks entry={page} />
     </main>
   )
 }

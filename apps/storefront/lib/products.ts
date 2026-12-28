@@ -1,6 +1,6 @@
 import type { ProductGridFields } from "medusa-storefront-studio-react"
 import { cache } from "react"
-import { getFromStore } from "./medusa"
+import { getJson } from "./medusa"
 
 type Price = { calculated_amount: number | null; currency_code: string | null }
 
@@ -16,53 +16,55 @@ export type Product = {
 
 const FIELDS = "id,title,handle,description,thumbnail"
 
-/** `null` when visitors cannot see it. Asked once for each request. */
-export const getProduct = cache((handle: string) =>
-  findProduct({ handle: [handle] })
-)
+/*
+ * A `locale` below is one that the store has, or `""` for the original. Medusa
+ * gives the original of each text that is not translated.
+ */
+
+/** `null` when visitors cannot see it. */
+export const getProduct = (handle: string, locale: string) =>
+  findProduct({ handle: [handle] }, locale)
 
 /**
- * The product of a preview, in the language that is previewed. `null` for one that
- * visitors cannot see yet. Never throws, so that the page stays connected to the
- * editor.
+ * The product of a preview. `null` for one that visitors cannot see yet. Never
+ * throws, so that the page stays connected to the editor.
  */
 export async function getPreviewProduct(
   id: string,
   locale: string
 ): Promise<Product | null> {
   try {
-    return await findProduct({
-      "id[]": [id],
-      ...(locale && { locale: [locale] }),
-    })
+    return await findProduct({ "id[]": [id] }, locale)
   } catch (error) {
     console.error("The product of a preview could not be loaded", error)
     return null
   }
 }
 
-const findProduct = async (filter: Record<string, string[]>) =>
-  (await listProducts(filter, 1)).at(0) ?? null
+const findProduct = async (filter: Record<string, string[]>, locale: string) =>
+  (await listProducts(filter, 1, locale)).at(0) ?? null
 
 /**
  * The products to show in a grid. Medusa returns only those that are published in
  * this storefront's sales channel, so there can be fewer than were chosen. Never
  * throws: without its products, a page is still worth showing.
  */
-export async function getProducts({
-  source,
-  products,
-  collection,
-  limit,
-}: ProductGridFields): Promise<Product[]> {
+export async function getProducts(
+  { source, products, collection, limit }: ProductGridFields,
+  locale: string
+): Promise<Product[]> {
   const chosen = products.map(({ id }) => id)
   try {
     if (source === "collection") {
       return collection
-        ? await listProducts({ "collection_id[]": [collection.id] }, limit)
+        ? await listProducts(
+            { "collection_id[]": [collection.id] },
+            limit,
+            locale
+          )
         : []
     }
-    const found = await listProducts({ "id[]": chosen }, chosen.length)
+    const found = await listProducts({ "id[]": chosen }, chosen.length, locale)
     const byId = new Map(found.map((product) => [product.id, product]))
     return chosen
       .flatMap((id) => byId.get(id) ?? [])
@@ -75,7 +77,8 @@ export async function getProducts({
 
 async function listProducts(
   filter: Record<string, string[]>,
-  limit: number
+  limit: number,
+  locale: string
 ): Promise<Product[]> {
   if (limit === 0) {
     return []
@@ -88,6 +91,9 @@ async function listProducts(
   if (region) {
     query.set("region_id", region)
     query.set("fields", `${FIELDS},*variants.calculated_price`)
+  }
+  if (locale) {
+    query.set("locale", locale)
   }
   for (const [name, values] of Object.entries(filter)) {
     values.forEach((value) => query.append(name, value))
@@ -120,11 +126,3 @@ const getRegion = cache(async (): Promise<string | undefined> => {
   const { regions } = await getJson("regions?limit=1&order=created_at")
   return regions[0]?.id
 })
-
-async function getJson(path: string) {
-  const answer = await getFromStore(path)
-  if (!answer.ok) {
-    throw new Error(`Medusa answered ${answer.status} for ${path}`)
-  }
-  return await answer.json()
-}

@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { EditorConnection } from "../../components/editor-connection"
 import { PageContent } from "../../components/page-content"
 import { ProductContent } from "../../components/product-content"
+import { textOf } from "../../lib/address"
 import {
   getPreview,
   type PreviewPage as PreviewedPage,
@@ -27,8 +28,7 @@ export default async function PreviewPage({
   searchParams,
 }: PageProps<"/preview">) {
   const { id, token, locale } = await searchParams
-  const language = textOf(locale)
-  const preview = await getPreview(textOf(id), textOf(token), language)
+  const preview = await getPreview(textOf(id), textOf(token), textOf(locale))
   return (
     <>
       <EditorConnection adminUrl={adminUrl()} />
@@ -37,26 +37,17 @@ export default async function PreviewPage({
           <p>{PROBLEMS[preview]}</p>
         </main>
       ) : (
-        <Preview entry={preview} locale={language} />
+        <Preview entry={preview} />
       )}
     </>
   )
 }
 
-async function Preview({
-  entry,
-  locale,
-}: {
-  entry: PreviewedPage | PreviewProduct
-  locale: string
-}) {
+async function Preview({ entry }: { entry: PreviewedPage | PreviewProduct }) {
   if (entry.type === "page") {
     return <PageContent page={entry} />
   }
-  const product = await getPreviewProduct(entry.product_id, locale)
+  // The language of the answer, which can be another than the one asked for.
+  const product = await getPreviewProduct(entry.product_id, entry.locale ?? "")
   return <ProductContent product={product} entry={entry} />
 }
-
-/** A parameter can be missing, or there more than once. */
-const textOf = (value: string | string[] | undefined) =>
-  typeof value === "string" ? value : ""

@@ -31,7 +31,7 @@ export function ProductContent({ product, entry }: Props) {
           <p className="plain-description">{product.description}</p>
         )
       )}
-      {entry && <Blocks blocks={entry.blocks} />}
+      {entry && <Blocks entry={entry} />}
     </main>
   )
 }

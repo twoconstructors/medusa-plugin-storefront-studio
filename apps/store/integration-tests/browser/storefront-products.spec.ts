@@ -6,6 +6,8 @@ import { test as base } from "./products"
 import { expect, setLocales } from "./test"
 
 const DE = "de-DE"
+/** The language of the originals, which is the store's `defaultLocale`. */
+const EN = "en-US"
 const PHOTO = "https://images.example.com/towel.png"
 
 type Draft = { fields?: object; blocks?: object[]; translations?: object }
@@ -18,6 +20,10 @@ const test = base.extend<{
   /** Creates a product's description, saves it, and gives back its entry's id. */
   describe: (productId: string, draft: Draft) => Promise<string>
   previewOf: (id: string, locale?: string) => Promise<string>
+  /** Chooses the store's languages, which the test's end takes out again. */
+  setLanguages: (...codes: string[]) => Promise<void>
+  /** Translates a product in Medusa. */
+  translate: (id: string, locale: string, texts: object) => Promise<void>
 }>({
   addressOf: async ({}, use) => {
     await use(
@@ -64,6 +70,19 @@ const test = base.extend<{
       })
     })
   },
+  setLanguages: async ({ get, post }, use) => {
+    await use((...codes) => setLocales(get, post, ...codes))
+    await setLocales(get, post)
+  },
+  translate: async ({ post }, use) => {
+    await use(async (reference_id, locale_code, translations) => {
+      await post("/admin/translations/batch", {
+        create: [
+          { reference: "product", reference_id, locale_code, translations },
+        ],
+      })
+    })
+  },
 })
 
 const rich = (...content: object[]) => JSON.stringify({ type: "doc", content })
@@ -71,6 +90,21 @@ const heading = (text: string) => ({
   type: "heading",
   attrs: { level: 2 },
   content: [{ type: "text", text }],
+})
+
+const gridOf = (...products: string[]) => ({
+  type: "product_grid",
+  fields: { products },
+})
+/** A description in English and in German. */
+const inBoth = (blocks: object[]): Draft => ({
+  fields: { description: rich(paragraph("Soft linen")) },
+  blocks,
+  translations: {
+    [DE]: {
+      fields: { description: { value: rich(paragraph("Weiches Leinen")) } },
+    },
+  },
 })
 
 const headings = (page: Page) => page.getByRole("heading")
@@ -121,7 +155,7 @@ test("a product in a grid leads to its page", async ({
     type: "page",
     title: "Shop",
     slug: "shop",
-    blocks: [{ type: "product_grid", fields: { products: [id] } }],
+    blocks: [gridOf(id)],
   })
   await post(`${ENTRIES}/${entry.id}/publish`, { revision: 1 })
 
@@ -132,6 +166,58 @@ test("a product in a grid leads to its page", async ({
   await expect(headings(page)).toHaveText(["Towel"])
 })
 
+test("a product page is all in one language", async ({
+  page,
+  addressOf,
+  makeTowel,
+  describe,
+  setLanguages,
+  translate,
+  post,
+}) => {
+  await setLanguages(DE, EN)
+  const id = await makeTowel()
+  await translate(id, DE, {
+    title: "Handtuch",
+    description: "Ein einfaches Handtuch",
+  })
+  await translate(id, EN, { title: "Bath towel", description: "From the US" })
+  const expectIn = async (locale: string, title: string, text: string) => {
+    await page.goto(addressOf(`towel?locale=${locale}`))
+    await expect(page).toHaveTitle(title)
+    await expect(page.getByRole("main"), locale).toHaveText(text)
+  }
+
+  // Only with Medusa's own texts.
+  const plain = "Towel€25.00A plain towel"
+  await expectIn("", "Towel", plain)
+  await expectIn(DE, "Handtuch", "Handtuch€25.00Ein einfaches Handtuch")
+  await expectIn("de-de", "Handtuch", "Handtuch€25.00Ein einfaches Handtuch")
+  await expectIn("fr-FR", "Towel", plain)
+  // Medusa itself goes on serving a language that was removed.
+  await setLanguages(EN)
+  await expectIn(DE, "Towel", plain)
+
+  await setLanguages(DE, EN)
+  const entry = await describe(id, inBoth([gridOf(id)]))
+  await post(`${ENTRIES}/${entry}/publish`, { revision: 2 })
+  const original = "Towel€25.00Soft linenTowel€25.00"
+  await expectIn("", "Towel", original)
+  await expectIn(
+    DE,
+    "Handtuch",
+    "Handtuch€25.00Weiches LeinenHandtuch€25.00"
+  )
+  await expect(page.getByRole("link", { name: "Handtuch" })).toHaveAttribute(
+    "href",
+    `/products/towel?locale=${DE}`
+  )
+  // The plugin has only the original in the language of the originals.
+  await expectIn(EN, "Towel", original)
+  await setLanguages(EN)
+  await expectIn(DE, "Towel", original)
+})
+
 test("a product that visitors cannot see is not found", async ({
   page,
   addressOf,
@@ -139,7 +225,8 @@ test("a product that visitors cannot see is not found", async ({
 }) => {
   await makeTowel("draft")
 
-  for (const handle of ["nothing", "towel"]) {
+  // PostgreSQL would refuse the last one with an error.
+  for (const handle of ["nothing", "towel", "%00"]) {
     const answer = await page.goto(addressOf(handle))
     expect(answer?.status(), handle).toBe(404)
   }
@@ -151,47 +238,46 @@ test("the preview shows a published product with its draft", async ({
   makeTowel,
   describe,
   previewOf,
-  get,
-  post,
 }) => {
-  await setLocales(get, post, DE)
-  try {
-    const productId = await makeTowel()
-    await post("/admin/translations/batch", {
-      create: [
-        {
-          reference: "product",
-          reference_id: productId,
-          locale_code: DE,
-          translations: { title: "Handtuch" },
-        },
-      ],
-    })
-    const id = await describe(productId, {
-      fields: { description: rich(paragraph("Soft linen")) },
-      blocks: [hero("Care")],
-      translations: {
-        [DE]: {
-          fields: {
-            description: { value: rich(paragraph("Weiches Leinen")) },
-          },
-        },
-      },
-    })
+  const id = await describe(await makeTowel(), {
+    fields: { description: rich(paragraph("Soft linen")) },
+    blocks: [hero("Care")],
+  })
 
-    await page.goto(await previewOf(id))
-    await expect(headings(page)).toHaveText(["Towel", "Care"])
-    await expect(page.getByText("€25.00")).toBeVisible()
-    await expect(photo(page, "Towel")).toHaveAttribute("src", PHOTO)
-    await expect(page.getByText("Soft linen")).toBeVisible()
-    await expect(page.getByText("A plain towel")).toHaveCount(0)
+  await page.goto(await previewOf(id))
 
-    await page.goto(await previewOf(id, DE))
-    await expect(headings(page)).toHaveText(["Handtuch", "Care"])
-    await expect(page.getByText("Weiches Leinen")).toBeVisible()
-  } finally {
-    await setLocales(get, post)
-  }
+  await expect(headings(page)).toHaveText(["Towel", "Care"])
+  await expect(page.getByText("€25.00")).toBeVisible()
+  await expect(photo(page, "Towel")).toHaveAttribute("src", PHOTO)
+  await expect(page.getByText("Soft linen")).toBeVisible()
+  await expect(page.getByText("A plain towel")).toHaveCount(0)
+})
+
+test("the preview is all in the language of the draft that it gets", async ({
+  page,
+  makeTowel,
+  describe,
+  previewOf,
+  setLanguages,
+  translate,
+}) => {
+  await setLanguages(DE, EN)
+  const productId = await makeTowel()
+  await translate(productId, DE, { title: "Handtuch" })
+  await translate(productId, EN, { title: "Bath towel" })
+  const id = await describe(productId, inBoth([gridOf(productId)]))
+
+  const german = "Handtuch€25.00Weiches LeinenHandtuch€25.00"
+  const original = "Towel€25.00Soft linenTowel€25.00"
+  await page.goto(await previewOf(id, DE))
+  await expect(page.getByRole("main")).toHaveText(german)
+  await page.goto(await previewOf(id, EN))
+  await expect(page.getByRole("main")).toHaveText(original)
+
+  // Medusa itself goes on serving a language that was removed.
+  await setLanguages(EN)
+  await page.goto(await previewOf(id, DE))
+  await expect(page.getByRole("main")).toHaveText(original)
 })
 
 test("the preview shows a draft product without what Medusa keeps back", async ({
