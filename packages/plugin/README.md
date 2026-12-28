@@ -317,7 +317,7 @@ The texts are in English.
 - **Unpublish** takes the rich description offline and keeps its draft and history. Visitors get Medusa's plain description instead.
 - **Delete** removes the rich description for good, after you type the product's name. The product stays.
 
-**On a product's own page in Medusa,** the section **Storefront description** shows the status of the rich description, the start of its text, its blocks, its translations, and who edited it when. **Edit** opens the editor, and closing that leads back to the product's page. When there is no rich description yet, **Write description** begins one there. The section is at the bottom of the page. Like the other parts of the page, it can be moved with Medusa's own means of arranging it.
+**On a product's own page in Medusa,** the section **Storefront description** shows the status of the rich description, the start of its text, its blocks, its translations, and who edited it when. **Edit** opens the editor, and closing that leads back to the product's page, or to the list when the product is gone or the description was deleted before the editor could load it. When there is no rich description yet, **Write description** begins one there. The section is at the bottom of the page. Like the other parts of the page, it can be moved with Medusa's own means of arranging it.
 
 A user needs Medusa's permission to read products to see the list and what is in the section.
 

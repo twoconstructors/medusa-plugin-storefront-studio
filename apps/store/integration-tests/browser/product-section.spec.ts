@@ -381,26 +381,34 @@ test("a section that cannot be loaded says why, and leaves the page alone", asyn
   )
 })
 
-test("the editor of a deleted product leads to the list", async ({
-  page,
-  get,
-  remove,
-  describe,
-}) => {
-  const { productId } = await describe(describedAs("Woven"))
-  await openAdmin(page, `/products/${productId}`)
-  await openEditor(page)
-  await remove(`/admin/products/${productId}`)
-  await expect
-    .poll(async () => (await get(ENTRIES)).count, { timeout: 15_000 })
-    .toBe(0)
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")))
-  await expect(editor(page)).toContainText(
-    "This product no longer exists in Medusa"
-  )
-  await close(page)
-  await expect(page).toHaveURL(/\/storefront\/products$/)
-})
+for (const isReloaded of [false, true]) {
+  const when = isReloaded ? ", also after a reload" : ""
+  test(`the editor of a deleted product leads to the list${when}`, async ({
+    page,
+    get,
+    remove,
+    describe,
+  }) => {
+    const { productId } = await describe(describedAs("Woven"))
+    await openAdmin(page, `/products/${productId}`)
+    await openEditor(page)
+    await remove(`/admin/products/${productId}`)
+    await expect
+      .poll(async () => (await get(ENTRIES)).count, { timeout: 15_000 })
+      .toBe(0)
+    if (isReloaded) {
+      await page.reload()
+      await expect(editor(page)).toContainText("This description doesn’t exist")
+    } else {
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+      await expect(editor(page)).toContainText(
+        "This product no longer exists in Medusa"
+      )
+    }
+    await close(page)
+    await expect(page).toHaveURL(/\/storefront\/products$/)
+  })
+}
 
 test.describe("on a phone", () => {
   test.use({ hasTouch: true, viewport: PHONE })

@@ -64,6 +64,7 @@ import { returnFocusTo } from "../lib/return-focus"
 import { editorPath, listPath, openedFromIn } from "../lib/sections"
 import { withShortNames } from "../lib/short-names"
 import { useVersionDate } from "../lib/use-edited-at"
+import { isMissing } from "../lib/use-error-text"
 import { useFailureText } from "../lib/use-failure-text"
 import { useLeaveGuard } from "../lib/use-leave-guard"
 import { asShown } from "../lib/use-page-title"
@@ -151,9 +152,13 @@ export const EntryEditor = ({
 
   const showList = () =>
     navigate({ pathname: listPath(type), search }, { replace: true })
+  /**
+   * Medusa has no page any more of a product that is deleted. Without its description,
+   * which goes with it, nothing here says which product it was.
+   */
+  const isGone = product?.state === "gone" || isMissing(opened.error)
   const close = () =>
-    // Medusa has no page any more of a product that is deleted.
-    openedFrom && product?.state !== "gone"
+    openedFrom && !isGone
       ? navigate(openedFrom, { replace: true })
       : showList()
 
