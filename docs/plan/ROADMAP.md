@@ -15,14 +15,6 @@ Rows are built in number order. What each delivers is described in the [product 
 
 <!-- One entry per planned row: "### D<n> — <title>", its one-line scope, what it needs, the records it will likely write or touch. -->
 
-### D12 — Product descriptions
-
-One rich description per product, edited from the product page or a list of all products, with preview, translations and versions, and removed with its product.
-
-- Track: Beyond pages
-- Needs: D6, D11
-- Records: product descriptions
-
 ### D13 — Site settings
 
 The settings form with drafts, translations and versions, a default set and a set per channel, and the Store API route.
