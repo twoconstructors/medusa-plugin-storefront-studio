@@ -123,6 +123,15 @@ medusaIntegrationTestRunner({
       }
       throw new Error("It did not happen")
     }
+    /** Waits until one change waits for a lock in the database. */
+    const untilOneWaits = async () =>
+      await until(async () => {
+        const { rows } = await dbConnection.raw(
+          `select count(*)::int as count from pg_stat_activity
+           where datname = current_database() and wait_event_type = 'Lock'`
+        )
+        return rows[0].count === 1
+      })
     /** Waits until only these products have a description. */
     const untilDescribed = async (...ids: string[]) => {
       const wanted = [...ids].sort().join()
@@ -325,6 +334,31 @@ medusaIntegrationTestRunner({
       expect(await create(shirt)).toEqual(entry)
     })
 
+    it("stays when the product is restored while the delete waits", async () => {
+      const [shirt] = await addProducts("Shirt")
+      const entry = await publish(await create(shirt))
+      const before = await everything()
+      // Without the event, so that only the run below is about it.
+      await products().softDeleteProducts([shirt])
+      const holder = await dbConnection.transaction()
+      await holder.raw(
+        "select id from storefront_studio_entry where id = ? for update",
+        [entry.id]
+      )
+
+      // It has seen that the product is gone, and waits for the entry.
+      const deleting = storefrontStudioDeleteProductDescriptionWorkflow(
+        getContainer()
+      ).run({ input: { product_id: shirt } })
+      await untilOneWaits()
+      await products().restoreProducts([shirt])
+      await holder.commit()
+
+      expect((await deleting).result.deleted).toBeNull()
+      expect(await everything()).toEqual(before)
+      expect(await create(shirt)).toEqual(entry)
+    })
+
     describe("a create at the same moment", () => {
       it("is refused when the product goes before it is stored", async () => {
         const [shirt, cap] = await addProducts("Shirt", "Cap")
@@ -337,13 +371,7 @@ medusaIntegrationTestRunner({
 
         // It has read the product, and waits for the lock.
         const creating = tryToCreate(shirt)
-        await until(async () => {
-          const { rows } = await dbConnection.raw(
-            `select count(*)::int as count from pg_stat_activity
-             where datname = current_database() and wait_event_type = 'Lock'`
-          )
-          return rows[0].count === 1
-        })
+        await untilOneWaits()
         await deleteProducts(shirt, cap)
         // Nobody looks for the description of the first one again after this.
         await untilDescribed()

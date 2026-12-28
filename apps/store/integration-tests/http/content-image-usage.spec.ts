@@ -544,6 +544,25 @@ medusaIntegrationTestRunner({
         expect(data.used_in).toEqual(used_in)
       })
 
+      it("has no title when Medusa's products cannot be read", async () => {
+        const image = await addImage()
+        const shirt = await describeProduct("Shirt", image)
+        const used_in = [{ ...shirt, type: "product", title: "" }]
+        jest
+          .spyOn(products(), "listProducts")
+          .mockRejectedValue(new Error("Medusa is down"))
+
+        const saved = await ok(post(`${IMAGES}/${image}`, { alt: "Linen" }))
+        expect(saved.image).toMatchObject({ alt: "Linen", used_in })
+        expect(await readImage(image)).toEqual(saved.image)
+        const { status, data } = await deleteImage(image)
+        expect({ status, code: data.code }).toEqual({
+          status: 400,
+          code: "image_in_use",
+        })
+        expect(data.used_in).toEqual(used_in)
+      })
+
       it("has no title when the product is gone", async () => {
         const image = await addImage()
         const shirt = await describeProduct("Shirt", image)

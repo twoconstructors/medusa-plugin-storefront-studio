@@ -17,9 +17,10 @@ describe("the title of an entry that describes a product", () => {
     title: "About",
   }
   const listProducts = jest.fn(async () => [{ id: "prod_1", title: "Shirt" }])
+  const logError = jest.fn()
   const request = (permissions?: string[]) =>
     ({
-      scope: { resolve: () => ({ listProducts }) },
+      scope: { resolve: () => ({ listProducts, error: logError }) },
       rbac_context: permissions && { permissions },
     }) as unknown as Parameters<typeof withProductTitles>[0]
 
@@ -56,6 +57,20 @@ describe("the title of an entry that describes a product", () => {
       )
     }
     expect(listProducts).not.toHaveBeenCalled()
+  })
+
+  it("is left out, and logged, when the products cannot be read", async () => {
+    hasRoles(false)
+    listProducts.mockRejectedValueOnce(new Error("Medusa is down"))
+
+    expect(await withProductTitles(request(), [entry, page])).toEqual([
+      entry,
+      page,
+    ])
+    expect(logError).toHaveBeenCalledTimes(1)
+    expect(logError).toHaveBeenCalledWith(
+      expect.stringContaining("Medusa is down")
+    )
   })
 
   it("asks Medusa once for both lists, and not without a product", async () => {

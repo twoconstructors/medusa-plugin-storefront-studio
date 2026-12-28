@@ -1,18 +1,24 @@
 import { isGranted } from "@medusajs/framework"
 import type { AuthenticatedMedusaRequest } from "@medusajs/framework/http"
 import { MedusaModule } from "@medusajs/framework/modules-sdk"
-import { Modules, PolicyOperation } from "@medusajs/framework/utils"
+import {
+  ContainerRegistrationKeys,
+  Modules,
+  PolicyOperation,
+} from "@medusajs/framework/utils"
 import type {
   ImageEntry,
   ImageUse,
 } from "../../modules/storefront-studio/images"
+import { messageOf } from "../../workflows/steps/medusa-texts"
 
 type ScopedRequest = Pick<AuthenticatedMedusaRequest, "scope" | "rbac_context">
 
 /**
  * Puts the product's title now where an entry describes a product, and sorts the
- * entries by title again. The title stays `""` when the product is gone, and for a
- * role that may not read products.
+ * entries by title again. The title stays `""` when the product is gone, for a role
+ * that may not read products, and when the products cannot be read: an answer about
+ * an image that is saved, or cannot be deleted, must not fail for that.
  */
 async function titlesFor(
   req: ScopedRequest,
@@ -24,10 +30,20 @@ async function titlesFor(
   if (ids.length === 0 || !mayReadProducts(req)) {
     return (entries) => entries
   }
-  const products = await req.scope
-    .resolve(Modules.PRODUCT)
-    .listProducts({ id: ids }, { select: ["id", "title"], take: ids.length })
-  const titles = new Map(products.map(({ id, title }) => [id, title]))
+  let titles: Map<string, string>
+  try {
+    const products = await req.scope
+      .resolve(Modules.PRODUCT)
+      .listProducts({ id: ids }, { select: ["id", "title"], take: ids.length })
+    titles = new Map(products.map(({ id, title }) => [id, title]))
+  } catch (error) {
+    req.scope
+      .resolve(ContainerRegistrationKeys.LOGGER)
+      .error(
+        `The titles of the products whose descriptions use an image could not be read: ${messageOf(error)}`
+      )
+    return (entries) => entries
+  }
   return (entries) =>
     entries
       .map((entry) =>

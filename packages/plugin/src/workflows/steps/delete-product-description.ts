@@ -20,19 +20,32 @@ export const deleteProductDescriptionStep = createStep(
       STOREFRONT_STUDIO_MODULE
     )
     const find = async () => await service.findRecordEntryId("product", productId)
-    const id = await find()
-    if (
-      id === undefined ||
+    const isThere = async () =>
       (await existingProducts(container, [productId])).has(productId)
-    ) {
+    const id = await find()
+    if (id === undefined || (await isThere())) {
       return new StepResponse(null)
     }
+    let isRestored = false
     try {
       const deleted = await deleteWithTexts(container, id, (removeTexts) =>
-        service.deleteEntry(id, removeTexts)
+        service.deleteEntry(id, async (state) => {
+          // Again, because this can have waited for its turn and for the lock.
+          isRestored = await isThere()
+          if (isRestored) {
+            throw new MedusaError(
+              MedusaError.Types.NOT_ALLOWED,
+              `The product "${productId}" is there again.`
+            )
+          }
+          await removeTexts(state)
+        })
       )
       return new StepResponse({ id, ...deleted })
     } catch (error) {
+      if (isRestored) {
+        return new StepResponse(null)
+      }
       // Someone else has just deleted it, such as a create that is undone.
       if (
         MedusaError.isMedusaError(error) &&
