@@ -46,7 +46,9 @@ The database uses port 5432. If Docker says the port is taken, stop the other Po
 | `pnpm gate` | `check`, then the production builds of the store and the storefront, the API tests and the browser tests; needs `pnpm db:up` |
 | `pnpm test:browser` | Builds the packages, the store and the storefront, and runs the browser tests. Add a name, such as `storefront-section`, to run one file |
 
-CI runs all of `pnpm gate` on every pull request, split over parallel jobs: one for `check` and the API tests, and three with a third of the browser tests each. The job `gate` passes only when all of them did. A browser job that fails keeps `apps/store/test-results` as an artifact of the run for a week.
+A package or an app is built again only when its files, the packages it uses, the settings, the lockfile or the build itself changed. `node scripts/build.cjs packages --force`, or `apps`, builds in any case. The API tests and the browser tests run up to four files at the same time, by the number of processor threads. Each browser worker starts a store and a storefront of its own, and their logs are in `apps/store/test-results`.
+
+CI runs all of `pnpm gate` on Linux, and only when it is started by hand: `gh workflow run ci.yml --ref <branch>`. Do so before a release to npm, because the gate runs on the computer of whoever merges. The job `gate` passes only when all the others did. A browser job that fails keeps `apps/store/test-results` as an artifact of the run for a week.
 
 The browser tests use [Playwright](https://playwright.dev) and need its Chromium once on each machine, and again after an upgrade of Playwright:
 

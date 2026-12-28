@@ -26,8 +26,9 @@
     "gate": "pnpm gate"
   },
   "ci": {
-    "default": "on",
-    "workflow": "ci.yml"
+    "default": "off",
+    "workflow": "ci.yml",
+    "main": "off"
   },
   "release": null,
   "merge": "merge-commit"

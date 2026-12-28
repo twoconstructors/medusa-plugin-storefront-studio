@@ -1,15 +1,17 @@
 /**
- * Runs before the browser tests: starts the production builds of the store and
- * of the storefront, with a database and ports of their own, and gives back what
- * stops and removes them.
+ * The store and the storefront of the browser tests. Before the tests, one
+ * database is filled. Each worker of Playwright then starts the production
+ * builds with a copy of it and with ports of its own, so that the workers do not
+ * see each other's content.
  */
 import { spawn, type ChildProcess } from "node:child_process"
-import { existsSync, mkdirSync, openSync, readFileSync } from "node:fs"
+import { existsSync, mkdirSync, openSync, readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { getFreePort, TestDatabaseUtils } from "@medusajs/test-utils"
 import { Client } from "@medusajs/framework/pg"
 import { loadEnv } from "@medusajs/framework/utils"
-import { ADMIN } from "./test"
+
+export const ADMIN = { email: "admin@example.com", password: "supersecret" }
 
 const STORE = join(__dirname, "../..")
 const STORE_BUILD = join(STORE, ".medusa/server")
@@ -17,7 +19,8 @@ const STOREFRONT = join(STORE, "../storefront")
 const RESULTS = join(STORE, "test-results")
 const START_TIMEOUT = 120_000
 
-export default async function startStore() {
+/** Playwright runs this once, before its workers, and what it returns at the end. */
+export default async function prepareDatabase() {
   for (const built of [
     join(STORE_BUILD, "public/admin/index.html"),
     join(STOREFRONT, ".next/BUILD_ID"),
@@ -26,11 +29,35 @@ export default async function startStore() {
       throw new Error(`Run \`pnpm test:browser\`: ${built} is not there.`)
     }
   }
+  // Images that an earlier run uploaded, when the build is still the same.
+  rmSync(join(STORE_BUILD, "static"), { recursive: true, force: true })
+  // The workers get these too.
   loadEnv("test", STORE)
 
-  const database = TestDatabaseUtils.dbTestUtilFactory()
-  const databaseName = `storefront_studio_browser_${process.pid}`
-  const databaseUrl = TestDatabaseUtils.getDatabaseURL(databaseName)
+  const database = `storefront_studio_browser_${process.pid}`
+  process.env.BROWSER_TEST_DATABASE = database
+  const env = { DATABASE_URL: TestDatabaseUtils.getDatabaseURL(database) }
+
+  mkdirSync(RESULTS, { recursive: true })
+  await onServer(`create database "${database}"`)
+  try {
+    await finish(medusa("prepare", ["db:migrate"], env))
+    await finish(
+      medusa("prepare", ["user", "-e", ADMIN.email, "-p", ADMIN.password], env)
+    )
+  } catch (error) {
+    await drop(database)
+    throw new Error(
+      `The database was not made: ${error.message}\n${lastLines("prepare")}`
+    )
+  }
+  return () => drop(database)
+}
+
+/** Starts a worker's own store and storefront. `worker` is no other worker's. */
+export async function startStore(worker: number) {
+  const database = `${process.env.BROWSER_TEST_DATABASE}_${worker}`
+  const databaseUrl = TestDatabaseUtils.getDatabaseURL(database)
   // Only for this machine: the admin's password is in this repository. Two names
   // of it, so that the storefront is another site than the admin.
   const host = "127.0.0.1"
@@ -39,30 +66,23 @@ export default async function startStore() {
   const storefrontHost = "localhost"
   const storefrontPort = String(await getFreePort())
   const storefrontUrl = `http://${storefrontHost}:${storefrontPort}`
-
-  mkdirSync(RESULTS, { recursive: true })
-  const medusa = (...args: string[]) =>
-    start(require.resolve("@medusajs/cli/cli.js"), args, {
-      name: "store",
-      cwd: STORE_BUILD,
-      env: {
-        DATABASE_URL: databaseUrl,
-        STOREFRONT_URL: storefrontUrl,
-        MEDUSA_DISABLE_TELEMETRY: "1",
-      },
-    })
+  const storeLog = `store-${worker}`
+  const storefrontLog = `storefront-${worker}`
 
   const running: ChildProcess[] = []
   const stop = async () => {
     await Promise.all(running.map(stopProcess))
-    await database.shutdown(databaseName)
+    await drop(database)
   }
 
-  await database.create(databaseName)
+  await onServer(
+    `create database "${database}" template "${process.env.BROWSER_TEST_DATABASE}"`
+  )
   try {
-    await finish(medusa("db:migrate"))
-    await finish(medusa("user", "-e", ADMIN.email, "-p", ADMIN.password))
-    const store = medusa("start", "--host", host, "--port", port)
+    const store = medusa(storeLog, ["start", "--host", host, "--port", port], {
+      DATABASE_URL: databaseUrl,
+      STOREFRONT_URL: storefrontUrl,
+    })
     running.push(store)
     await isReady(store, `${url}/health`)
 
@@ -70,7 +90,7 @@ export default async function startStore() {
       require.resolve("next/dist/bin/next", { paths: [STOREFRONT] }),
       ["start", "--hostname", storefrontHost, "--port", storefrontPort],
       {
-        name: "storefront",
+        name: storefrontLog,
         cwd: STOREFRONT,
         env: {
           MEDUSA_URL: url,
@@ -85,16 +105,34 @@ export default async function startStore() {
   } catch (error) {
     await stop()
     throw new Error(
-      `The store or the storefront did not start: ${error.message}\n${lastLines("store")}\n${lastLines("storefront")}`
+      `The store or the storefront did not start: ${error.message}\n${lastLines(storeLog)}\n${lastLines(storefrontLog)}`
     )
   }
-
-  // For the tests, which run in another process.
-  process.env.BROWSER_TEST_URL = url
-  process.env.BROWSER_TEST_STOREFRONT_URL = storefrontUrl
-  process.env.BROWSER_TEST_DATABASE_URL = databaseUrl
-  return stop
+  return { url, storefrontUrl, databaseUrl, stop }
 }
+
+const drop = (database: string) =>
+  onServer(`drop database if exists "${database}" with (force)`)
+
+/** Runs one statement about a database, which needs a connection to another. */
+async function onServer(statement: string): Promise<void> {
+  const client = new Client({
+    connectionString: TestDatabaseUtils.getDatabaseURL("postgres"),
+  })
+  await client.connect()
+  try {
+    await client.query(statement)
+  } finally {
+    await client.end()
+  }
+}
+
+const medusa = (name: string, args: string[], env: NodeJS.ProcessEnv) =>
+  start(require.resolve("@medusajs/cli/cli.js"), args, {
+    name,
+    cwd: STORE_BUILD,
+    env: { MEDUSA_DISABLE_TELEMETRY: "1", ...env },
+  })
 
 /** Without a shell or pnpm in between, so that a kill stops the program itself. */
 function start(

@@ -6,10 +6,9 @@ import {
   type Page,
 } from "@playwright/test"
 import { Client } from "@medusajs/framework/pg"
+import { ADMIN, startStore } from "./start-store"
 
-export { expect }
-
-export const ADMIN = { email: "admin@example.com", password: "supersecret" }
+export { ADMIN, expect }
 
 export const PHONE = { width: 390, height: 844 }
 
@@ -31,7 +30,19 @@ export async function signIn(request: APIRequestContext, user = ADMIN) {
   return { authorization: `Bearer ${token}` }
 }
 
-export const test = base.extend<Fixtures>({
+export const test = base.extend<Fixtures, { ownStore: void }>({
+  /** Each worker has a store of its own. After a failed test, a new worker starts. */
+  ownStore: [
+    async ({}, use, { workerIndex }) => {
+      const store = await startStore(workerIndex)
+      process.env.BROWSER_TEST_URL = store.url
+      process.env.BROWSER_TEST_STOREFRONT_URL = store.storefrontUrl
+      process.env.BROWSER_TEST_DATABASE_URL = store.databaseUrl
+      await use()
+      await store.stop()
+    },
+    { scope: "worker", auto: true, timeout: 300_000 },
+  ],
   baseURL: async ({}, use) => {
     await use(process.env.BROWSER_TEST_URL)
   },

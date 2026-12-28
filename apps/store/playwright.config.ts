@@ -1,11 +1,12 @@
 import { defineConfig, devices } from "@playwright/test"
+import workers from "./integration-tests/workers"
 
 export default defineConfig({
   testDir: "./integration-tests/browser",
   outputDir: "./test-results",
   globalSetup: "./integration-tests/browser/start-store.ts",
-  // The tests share one store and one database.
-  workers: 1,
+  // The tests of one file run one by one, and so do the files of one worker.
+  workers,
   forbidOnly: Boolean(process.env.CI),
   timeout: 60_000,
   expect: { timeout: 15_000 },

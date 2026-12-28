@@ -1,9 +1,9 @@
 name: ci
 
+# Only by hand, to save minutes: `gh workflow run ci.yml --ref <branch>`. The proof
+# of a merge is `pnpm gate` on the owner's computer; this one is on Linux.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
