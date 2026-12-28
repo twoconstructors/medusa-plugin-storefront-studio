@@ -11,7 +11,7 @@ A [Medusa](https://medusajs.com) plugin for the content around your products: pa
 | `packages/plugin` | The plugin, published as `medusa-plugin-storefront-studio` |
 | `packages/storefront` | [React components for storefronts](packages/storefront/README.md), `medusa-storefront-studio-react`, not published yet |
 | `apps/store` | A standard Medusa store with demo products, used to develop and test the plugin |
-| `apps/storefront` | A Next.js storefront that shows the store's pages and previews, and an example to copy from |
+| `apps/storefront` | A Next.js storefront that shows the store's pages, its products at `/products/:handle` and previews, and an example to copy from |
 | `docs` | The product spec, notes on Medusa's behaviour, and Slipway's plans and decision records |
 
 ## Run it

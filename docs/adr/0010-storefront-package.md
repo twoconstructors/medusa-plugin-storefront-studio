@@ -23,7 +23,7 @@ It loads nothing itself. A Product grid has only the ids of its products, so the
 
 `ContentBlocks` and `RichText` have no state or effects, so that they render on a server. `PreviewConnection` is a client component in an entry point of its own.
 
-**The Next.js parts are an example,** in `apps/storefront`: a private app with the App Router, whose live pages, preview page and security headers a store can copy. It is also what the browser tests use. Amended 2026-12-25 (D6.4). Its Product grid shows how to load products: in the chosen order, without those that Medusa does not return for the key's sales channels, cut at `limit` only then, and with the prices of the store's first region. Amended 2026-12-26 (D9.5).
+**The Next.js parts are an example,** in `apps/storefront`: a private app with the App Router, whose live pages, preview page and security headers a store can copy. It is also what the browser tests use. Amended 2026-12-25 (D6.4). Its Product grid shows how to load products: in the chosen order, without those that Medusa does not return for the key's sales channels, cut at `limit` only then, and with the prices of the store's first region. Amended 2026-12-26 (D9.5). Its product page shows how to use a description ([0013](0013-product-descriptions.md)): it loads the product from Medusa, shows Medusa's plain text when there is no rich one, and the preview page shows the same with the draft. Amended 2026-12-28 (D12.4).
 
 ## Consequences
 

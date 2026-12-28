@@ -7,9 +7,42 @@ type Price = { calculated_amount: number | null; currency_code: string | null }
 export type Product = {
   id: string
   title: string
+  handle: string
+  /** Medusa's own, which is plain text. */
+  description: string | null
   thumbnail: string | null
   variants?: { calculated_price?: Price | null }[]
 }
+
+const FIELDS = "id,title,handle,description,thumbnail"
+
+/** `null` when visitors cannot see it. Asked once for each request. */
+export const getProduct = cache((handle: string) =>
+  findProduct({ handle: [handle] })
+)
+
+/**
+ * The product of a preview, in the language that is previewed. `null` for one that
+ * visitors cannot see yet. Never throws, so that the page stays connected to the
+ * editor.
+ */
+export async function getPreviewProduct(
+  id: string,
+  locale: string
+): Promise<Product | null> {
+  try {
+    return await findProduct({
+      "id[]": [id],
+      ...(locale && { locale: [locale] }),
+    })
+  } catch (error) {
+    console.error("The product of a preview could not be loaded", error)
+    return null
+  }
+}
+
+const findProduct = async (filter: Record<string, string[]>) =>
+  (await listProducts(filter, 1)).at(0) ?? null
 
 /**
  * The products to show in a grid. Medusa returns only those that are published in
@@ -50,16 +83,33 @@ async function listProducts(
   const region = await getRegion()
   const query = new URLSearchParams({
     limit: String(limit),
-    fields: "id,title,thumbnail",
+    fields: FIELDS,
   })
   if (region) {
     query.set("region_id", region)
-    query.set("fields", "id,title,thumbnail,*variants.calculated_price")
+    query.set("fields", `${FIELDS},*variants.calculated_price`)
   }
   for (const [name, values] of Object.entries(filter)) {
     values.forEach((value) => query.append(name, value))
   }
   return (await getJson(`products?${query}`)).products
+}
+
+/** The lowest price of its variants, or `null` when none has one. */
+export function priceOf({ variants = [] }: Product): string | null {
+  const [lowest] = variants
+    .flatMap(({ calculated_price: price }) =>
+      price?.currency_code && price.calculated_amount !== null
+        ? { amount: price.calculated_amount, currency: price.currency_code }
+        : []
+    )
+    .sort((a, b) => a.amount - b.amount)
+  return lowest
+    ? new Intl.NumberFormat("en", {
+        style: "currency",
+        currency: lowest.currency,
+      }).format(lowest.amount)
+    : null
 }
 
 /**

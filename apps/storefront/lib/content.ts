@@ -2,24 +2,46 @@ import type {
   Entry,
   PageFields,
   PreviewEntry,
+  ProductEntry,
+  ProductFields,
 } from "medusa-storefront-studio-react"
 import { cache } from "react"
 import { getFromStore } from "./medusa"
 
 export type Page = Entry<PageFields>
-export type PreviewPage = PreviewEntry<PageFields>
+export type PreviewPage = PreviewEntry<PageFields> & { type: "page" }
+/** The description of a product. */
+export type PreviewProduct = PreviewEntry<ProductFields> & {
+  type: "product"
+  product_id: string
+}
 
 /** Why there is nothing to preview. */
 export type PreviewProblem = "refused" | "missing" | "failed"
 
 /** `null` when there is none. Asked once for each request. */
-export const getHomepage = cache(() => getLive("home"))
+export const getHomepage = cache(() => getLive<Page>("home"))
 
 export const getPage = cache((slug: string) =>
-  getLive(`entries/page/${encodeURIComponent(slug)}`)
+  getLive<Page>(`entries/page/${encodeURIComponent(slug)}`)
 )
 
-async function getLive(path: string): Promise<Page | null> {
+/**
+ * The rich description of a product, or `null` to show Medusa's plain one. Never
+ * throws: a product can be bought without its rich description.
+ */
+export async function getDescription(
+  productId: string
+): Promise<ProductEntry | null> {
+  try {
+    return await getLive(`products/${encodeURIComponent(productId)}`)
+  } catch (error) {
+    console.error("The description of a product could not be loaded", error)
+    return null
+  }
+}
+
+async function getLive<Found>(path: string): Promise<Found | null> {
   const answer = await get(path)
   if (answer.status === 404) {
     return null
@@ -41,7 +63,7 @@ export async function getPreview(
   id: string,
   token: string,
   locale: string
-): Promise<PreviewPage | PreviewProblem> {
+): Promise<PreviewPage | PreviewProduct | PreviewProblem> {
   if (!SENDABLE.test(token)) {
     return "refused"
   }

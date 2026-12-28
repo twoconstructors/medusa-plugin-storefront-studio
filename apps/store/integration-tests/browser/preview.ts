@@ -36,6 +36,15 @@ export function tokenFor(entry_id: string, validFor: number): string {
 export const expiredToken = (entry_id: string) =>
   tokenFor(entry_id, -LIFETIME)
 
+/** The storefront's preview page, as the editor opens it. */
+export const previewAddress = (query: {
+  type: string
+  id: string
+  token: string
+  locale?: string
+}) =>
+  `${process.env.BROWSER_TEST_STOREFRONT_URL}/preview?${new URLSearchParams(query)}`
+
 export const hero = (heading: string, fields: object = {}) => ({
   type: "hero",
   fields: { heading, ...fields },

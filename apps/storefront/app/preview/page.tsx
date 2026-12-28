@@ -1,7 +1,14 @@
 import type { Metadata } from "next"
 import { EditorConnection } from "../../components/editor-connection"
 import { PageContent } from "../../components/page-content"
-import { getPreview, type PreviewProblem } from "../../lib/content"
+import { ProductContent } from "../../components/product-content"
+import {
+  getPreview,
+  type PreviewPage as PreviewedPage,
+  type PreviewProblem,
+  type PreviewProduct,
+} from "../../lib/content"
+import { getPreviewProduct } from "../../lib/products"
 import { adminUrl } from "../../lib/settings"
 
 export const metadata: Metadata = { title: "Preview" }
@@ -14,14 +21,14 @@ const PROBLEMS: Record<PreviewProblem, string> = {
 
 /**
  * What the editor shows in its frame. `../../proxy.ts` sets its headers. The
- * address also has the content's `type`, which matters once a storefront shows
- * something other than pages.
+ * address also has the content's `type`, but so does the answer.
  */
 export default async function PreviewPage({
   searchParams,
 }: PageProps<"/preview">) {
   const { id, token, locale } = await searchParams
-  const preview = await getPreview(textOf(id), textOf(token), textOf(locale))
+  const language = textOf(locale)
+  const preview = await getPreview(textOf(id), textOf(token), language)
   return (
     <>
       <EditorConnection adminUrl={adminUrl()} />
@@ -30,10 +37,24 @@ export default async function PreviewPage({
           <p>{PROBLEMS[preview]}</p>
         </main>
       ) : (
-        <PageContent page={preview} />
+        <Preview entry={preview} locale={language} />
       )}
     </>
   )
+}
+
+async function Preview({
+  entry,
+  locale,
+}: {
+  entry: PreviewedPage | PreviewProduct
+  locale: string
+}) {
+  if (entry.type === "page") {
+    return <PageContent page={entry} />
+  }
+  const product = await getPreviewProduct(entry.product_id, locale)
+  return <ProductContent product={product} entry={entry} />
 }
 
 /** A parameter can be missing, or there more than once. */

@@ -16,11 +16,26 @@ const Text = ({ fields }) => <RichText content={fields.content} />
 
 - **`ContentBlocks`** renders each block with your component for its type, which gets the block's `id`, `type` and `fields`. A block of a type that has no component is left out.
 - **`RichText`** renders the document in a rich text field, as plain HTML elements without classes. It never renders HTML from the content, and shows a link that is not safe as its text.
-- **Types** for the answers of the Store API, such as `Entry<PageFields>`, `PreviewEntry`, `Block<HeroFields>` and `Image`. Each block of the plugin has a type for its `fields`: `HeroFields`, `ProductGridFields`, `ImageWithTextFields`, `RichTextFields`, `FaqFields` and `CallToActionFields`. A list in a block, such as the `questions` of an FAQ, is an array of `Item`, each with an `id` for React's `key` and its own `fields`. An image has its `width` and `height`, or `null` for both: give them to your `<img>`, so that the page does not jump while it loads.
+- **Types** for the answers of the Store API, such as `Entry<PageFields>`, `ProductEntry`, `PreviewEntry`, `Block<HeroFields>` and `Image`. Each block of the plugin has a type for its `fields`: `HeroFields`, `ProductGridFields`, `ImageWithTextFields`, `RichTextFields`, `FaqFields` and `CallToActionFields`. A list in a block, such as the `questions` of an FAQ, is an array of `Item`, each with an `id` for React's `key` and its own `fields`. An image has its `width` and `height`, or `null` for both: give them to your `<img>`, so that the page does not jump while it loads.
 
 A `ProductGridFields` has only the ids of products and of a collection, because prices and stock belong to Medusa's own Store API. Load the products there, keep the chosen order, leave out what it does not return, and only then cut at `limit`. The grid of [`apps/storefront`](../../apps/storefront/components/product-grid.tsx) does all of that.
 
 Both components render on a server.
+
+### Product pages
+
+The rich description of a product is a `ProductEntry`, the `entry` in the answer of [`GET /store/content/products/:product_id`](../plugin/README.md#get-storecontentproductsproduct_id). Load the product from Medusa's own Store API, and ask for its description with its id:
+
+```tsx
+{entry?.fields.description ? (
+  <RichText content={entry.fields.description} />
+) : (
+  <p>{product.description}</p>
+)}
+{entry && <ContentBlocks blocks={entry.blocks} components={components} />}
+```
+
+A `404` means that there is none to show, so show Medusa's plain one. The preview has the description of a product that is not published too, which Medusa does not return: show the description and the blocks alone. The [product page](../../apps/storefront/components/product-content.tsx) of `apps/storefront` does all of that.
 
 ### Your store's own blocks
 
