@@ -20,6 +20,7 @@ Pages come first, but settings, menus, product descriptions, posts and types a s
 | `storefront_studio_entry_channel` | `entry_id`, `sales_channel_id` |
 | `storefront_studio_entry_translation` | `entry_id`, `locale`, `total`, `missing`, `outdated`, `is_enabled`: how far the draft's translations are ([0007](0007-languages-and-translations.md)). Amended 2026-12-25 (D7.1) |
 | `storefront_studio_page` | `entry_id`, `seo_title`, `seo_description`, `seo_image`, `hide_from_search` |
+| `storefront_studio_product_description` | `entry_id`, `description` ([0013](0013-product-descriptions.md)). Amended 2026-12-28 (D12.1). |
 
 The images of the media library are not entries, and only their `alt` is translatable ([0011](0011-media-library.md)). Amended 2026-12-25 (D8.2). Which of them a version names is in `storefront_studio_image_usage`, which belongs to the entry. Amended 2026-12-25 (D8.3).
 
@@ -29,9 +30,11 @@ The items of a list in a block ([0004](0004-block-and-field-definitions.md)) hav
 
 **The draft is one JSON snapshot.** `content` holds the entry's settings, its sales channels, its type's fields, its blocks in order and its translations ([0007](0007-languages-and-translations.md)). Content stored before there were channels has no key for them, which means all channels, and content stored before there were translations has none. Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.1). An entry always has exactly one version row with status `draft`; a partial unique index holds that. Published versions are rows with status `published` and a `number` that counts up within the entry. All are kept, without a limit.
 
-**The live tables hold published content only.** Before the first publish and after an unpublish, the entry row's title is `""`, its slug, `published_at` and `texts_version_id` are `null`, `all_channels` is `true`, and there are no rows for its channels, languages, fields or blocks. A public route reads live tables and never `content`. Amended 2026-12-22 (D1.2). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.2). Amended 2026-12-23 (D3.3). The exception is the table of a block, or of a list, whose definition is gone: the plugin cannot reach it, so a publish, an unpublish and a delete leave its rows as they are. Nobody sees them, but those of a live page show again when the definition comes back, until the page is published ([0012](0012-custom-blocks.md)). Amended 2026-12-26 (D10.4).
+**The live tables hold published content only.** Before the first publish and after an unpublish, the entry row's title is `""`, its slug, `published_at` and `texts_version_id` are `null`, `all_channels` is `true`, and there are no rows for its channels, languages, fields or blocks. `published_at` alone tells whether an entry is live: one that describes a product has no title and no slug when it is live either ([0013](0013-product-descriptions.md)). Amended 2026-12-28 (D12.1). A public route reads live tables and never `content`. Amended 2026-12-22 (D1.2). Amended 2026-12-23 (D2.1). Amended 2026-12-23 (D3.2). Amended 2026-12-23 (D3.3). The exception is the table of a block, or of a list, whose definition is gone: the plugin cannot reach it, so a publish, an unpublish and a delete leave its rows as they are. Nobody sees them, but those of a live page show again when the definition comes back, until the page is published ([0012](0012-custom-blocks.md)). Amended 2026-12-26 (D10.4).
 
 **Revisions.** Each save raises the draft's `revision` by one. A published version keeps the revision it was made from, so "has unpublished changes" is a comparison of two numbers.
+
+**A record of Medusa has at most one entry of a type.** `record_id` names it, and a partial unique index on `type` and `record_id` holds that ([0013](0013-product-descriptions.md)). Amended 2026-12-28 (D12.1).
 
 **Slugs.** `slug` is the whole address of the page, without the leading slash. In this version the server's check allows one part: lower-case a–z, digits and single hyphens between them. The database stores plain text and does not enforce that, so addresses such as `about/team` can be allowed later without a migration.
 

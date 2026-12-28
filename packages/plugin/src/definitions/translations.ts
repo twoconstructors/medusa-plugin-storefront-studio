@@ -2,6 +2,7 @@ import { normalizeLocale } from "@medusajs/framework/utils"
 import {
   checkSlug,
   goneFields,
+  refuseOfRecord,
   refuseUnknownKeys,
   staysAsStored,
   type Check,
@@ -47,7 +48,7 @@ export type EntryTranslation = {
 /** By language code, in the form that Medusa gives it. */
 export type Translations<Translation> = Record<string, Translation>
 
-/** Every type has a title, so no definition has a field for it. */
+/** No definition has a field for the title: it is a column of the entry. */
 export const titleField = field.text()
 
 /** `stored` has those of the stored draft. */
@@ -83,9 +84,17 @@ export function checkEntryTranslations(
       `${path}.title`,
       check
     )
+    const slug = checkSlug(translation.slug, `${path}.slug`, errors)
+    if (type.record !== undefined) {
+      refuseOfRecord(
+        { title: title !== undefined, slug: slug !== "" },
+        path,
+        errors
+      )
+    }
     return {
       is_enabled: isEnabled === true,
-      slug: checkSlug(translation.slug, `${path}.slug`, errors),
+      slug,
       ...(title && { title }),
       fields: checkFields(
         type,

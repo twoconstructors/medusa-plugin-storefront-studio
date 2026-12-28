@@ -1,3 +1,4 @@
+import { FetchError } from "@medusajs/js-sdk"
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -28,6 +29,9 @@ import { isRefusal } from "./use-error-text"
 /** The parts of a listed entry that the screens use. */
 export type ListedEntry = {
   id: string
+  type: string
+  /** The product that it describes. `null` for any other type. */
+  product_id: string | null
   status: "draft" | "published" | "changed"
   /** What visitors see. `null` when the entry is not live. */
   live: { title: string; slug: string } | null
@@ -49,6 +53,9 @@ export type EntryList = { entries: EntryInList[]; count: number }
 
 /** Begins the key of every query of ours. */
 export const QUERY_KEY = "storefront-studio"
+
+/** Follows in the key of a list of products with their descriptions. */
+export const DESCRIBED_PRODUCTS = "described-products"
 
 export const ENTRIES = "/admin/content/entries"
 
@@ -121,6 +128,10 @@ export const useOpenedEntry = (type: string, id: string | undefined) =>
       )
       if (!definition) {
         throw new Error(`There is no content type "${type}".`)
+      }
+      if (opened && opened.entry.type !== type) {
+        // An address that was changed by hand. Its form would fit nothing in it.
+        throw new FetchError("Not found", "Not Found", 404)
       }
       return {
         definition,
@@ -390,11 +401,26 @@ export function toFailure(
   return { reason: "refused", error }
 }
 
-/** Loads the lists of entries again. */
+/** Loads the lists of entries again, and that of the products with theirs. */
 export const useRefreshLists = () => {
   const client = useQueryClient()
-  return () => client.invalidateQueries({ queryKey: [QUERY_KEY, "entries"] })
+  return () =>
+    Promise.all(
+      ["entries", DESCRIBED_PRODUCTS].map((list) =>
+        client.invalidateQueries({ queryKey: [QUERY_KEY, list] })
+      )
+    )
 }
+
+/**
+ * Creates the description of a product, with a first draft made from Medusa's text.
+ * It gives back the one that is there when there is one, so it can be repeated.
+ */
+export const createDescription = (product_id: string) =>
+  sdk.client.fetch<{ entry: Entry }>(ENTRIES, {
+    method: "POST",
+    body: { type: "product", product_id },
+  })
 
 /** Loads again what the screen shows, and is done when that is there. */
 export const useRefresh = () => {

@@ -1,4 +1,7 @@
-import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import type {
+  AuthenticatedMedusaRequest,
+  MedusaResponse,
+} from "@medusajs/framework/http"
 import { isRecord } from "../../definitions/is-record"
 import {
   ENTRY_IN_USE,
@@ -10,6 +13,7 @@ import {
   type InvalidContentError,
   type RevisionConflictError,
 } from "../../modules/storefront-studio/errors"
+import { withProductTitles } from "./product-titles"
 import { findSavers } from "./saved-by"
 
 /**
@@ -17,7 +21,7 @@ import { findSavers } from "./saved-by"
  * drops their details and replaces the text of a conflict.
  */
 export async function sendOwnErrors(
-  req: MedusaRequest,
+  req: AuthenticatedMedusaRequest,
   res: MedusaResponse,
   run: () => Promise<void>
 ): Promise<void> {
@@ -38,7 +42,8 @@ export async function sendOwnErrors(
       const { type, code, message, placements } = error
       res.status(400).json({ type, code, message, placements })
     } else if (isImageInUse(error)) {
-      const { type, code, message, used_in } = error
+      const { type, code, message } = error
+      const used_in = await withProductTitles(req, error.used_in)
       res.status(400).json({ type, code, message, used_in })
     } else {
       throw error

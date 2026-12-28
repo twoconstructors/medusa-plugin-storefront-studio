@@ -14,6 +14,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Translation references** are `toSnakeCase(model.name)`, and `model.name` is PascalCase. Put the `StorefrontStudio` prefix in the names of the plugin's own models too. A store's blocks have names of their own ([0012](adr/0012-custom-blocks.md)).
 - **All modules share** one list of translatable fields by model name, and one of id prefixes. Two models with one name or one prefix are mixed up without an error. `MedusaModule.getAllJoinerConfigs()` has the names and prefixes of the other modules, but Medusa fills it after it has created the services, so read it in `onApplicationStart`.
 - **Index names:** the table prefix is long, so check that generated names stay under PostgreSQL's 63 bytes. A unique index over `entry_id` and `sales_channel_id` on the entry channel table gets a 68-character name: give it a `name` of its own.
+- **A new `where` of an index** that keeps its columns is not noticed by `plugin:db:generate`: the snapshot changes, the migration does not. Add the drop and the create to the migration by hand.
 - **`deleted_at`** gets an index of its own on every table. Ours are deleted for good, so each model ends with `.skipDeletedAtIndex()`.
 - **Translatable fields** are saved to `translation_settings.fields` once, on first start. A field added later needs a script in the plugin's `src/migration-scripts`, which `db:migrate` runs. A whole new model needs none. For a model of a store, the script goes in the store's own `src/migration-scripts`. A model that is gone, or no longer translatable, at a start gets `is_active: false` there, and stays switched off when it comes back, until someone switches it on in Medusa's translation settings.
 - **A migration script** is remembered in `script_migrations` by its file name alone, so one name in the store and all of its plugins together runs once: start it with `storefront-studio-`. It runs after the migrations, and `medusaIntegrationTestRunner` does not run any, so a test calls it itself.
@@ -45,17 +46,21 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 
 - **An error thrown in a workflow step** reaches the caller as a plain object with the same properties. `instanceof` fails, so compare its `code`.
 - **`validateAndTransformBody`** makes an object schema strict, also a `looseObject`. Behind a `.transform()` it stays loose.
+- **`product.deleted`** is sent once for each product, and only when the outermost workflow has succeeded. The Product Module's own methods, such as `softDeleteProducts`, do not send it. A subscriber that fails is not called again unless the event bus is set up to retry, and the log does not say for which product.
 - **Request bodies** are limited to 100 KB. A route that takes a whole draft sets `bodyParser: { sizeLimit }` in `middlewares.ts`. The body is read before the login is checked, also under `/admin`, and Medusa does not export its parser for use after it.
 - **A middleware of a plugin** runs after Medusa's own checks: the login under `/admin`, and the publishable key and `locale` under `/store`. A header that it sets, such as `Cache-Control`, is on every later error too, but not on the errors of those checks.
 - **`GET /store/products`** returns 50 products unless `limit` is sent, also when `id[]` names more, and says nothing of the rest but the `count`. Send as many as there are ids.
+- **The `q` of a list** goes into a pattern as it is, so `%`, `_` and `\` in it mean something else unless they are escaped. Its words are looked for one by one, and each has to be somewhere: for a product in the title, subtitle or description, or in a variant's title, SKU, barcode, EAN or UPC, but not in the handle.
+- **A filter with many ids** in a module's `list…` methods is slow, because MikroORM writes each value into the query: 10,000 take a quarter of a second. `$in` and `$nin` also take a list with one `raw("select jsonb_array_elements_text(?::jsonb)", [JSON.stringify(ids)])`, which takes a tenth of that. `content-product-list.spec.ts` tests it.
 - **`jwtSecret`** can be a text, a `Buffer`, a `KeyObject` or an object with a private key, so code that uses it has to take them all.
 
 ## Admin
 
 - **Widget zones** must be a plain string literal. With `as any`, the build drops the widget.
-- **`product.details`** renders at the bottom of the product page.
+- **`product.details`** renders at the bottom of the product page's main column, below Medusa's own metadata and JSON, and so do its `.before` and `.after`: Medusa 2.25 puts every widget behind its own sections. Only a user can move one. Medusa keeps that under the `id` in `defineWidgetConfig`, or else under the path of the file.
+- **A screen of Medusa** is loaded anew when an editor at another address leads back to it, so the element that had the focus is gone. What opened the editor has to take the focus itself once it is there again, as `return-focus.ts` does.
 - **Tailwind:** the store's admin build can skip classes that only the plugin uses. Use inline styles or our own stylesheet for layout.
-- **A stylesheet of the plugin** is built to a file that the store never loads. Import it with `?inline`, which gives its text, and put that in a `<style href precedence>`, as `storefront-layout.tsx` does.
+- **A stylesheet of the plugin** is built to a file that the store never loads. Import it with `?inline`, which gives its text, and put that in a `<style href precedence>`, as `studio-styles.tsx` does.
 - **A menu label that is a translation key** needs `translationNs: "translation"` in `defineRouteConfig`. Without it, the key itself is shown.
 - **The admin's language codes** can be written as `ptBR`, which `Intl` refuses with an error.
 - **`RouteFocusModal.Title`** ignores `className`; use `asChild`.

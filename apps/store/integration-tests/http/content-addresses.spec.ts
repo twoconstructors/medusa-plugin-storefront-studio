@@ -520,13 +520,20 @@ medusaIntegrationTestRunner({
           { locale: "it-IT", slug: "chi-siamo" },
           { locale: "pl-PL", slug: "about" },
         ]
-        const data = { id, type: "page", slug: "about-us", locales: addresses }
+        const data = {
+          id,
+          type: "page",
+          product_id: null,
+          slug: "about-us",
+          locales: addresses,
+        }
         expect(await eventsSoFar()).toEqual([
           {
             name: EntryEvents.PUBLISHED,
             data: {
               id,
               type: "page",
+              product_id: null,
               slug: "about",
               locales: [
                 { locale: "de-DE", slug: "ueber-uns" },
@@ -540,6 +547,7 @@ medusaIntegrationTestRunner({
             data: {
               id,
               type: "page",
+              product_id: null,
               slug: "about-us",
               previous_slug: "about",
               locales: [

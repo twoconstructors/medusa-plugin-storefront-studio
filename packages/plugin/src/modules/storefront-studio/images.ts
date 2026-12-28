@@ -63,14 +63,25 @@ export type Image = {
   created_by: string | null
 }
 
-/** An entry that names an image, with the title of its draft. */
-export type ImageEntry = { id: string; type: string; title: string }
+/**
+ * An entry that names an image, with the title of its draft. One that describes a
+ * product has `""` there, and `product_id`, with which the admin routes look up the
+ * product's title.
+ */
+export type ImageEntry = {
+  id: string
+  type: string
+  product_id: string | null
+  title: string
+}
 
 /** An entry that is live with an image, with its addresses as an event has them. */
 export type LiveImageEntry = {
   id: string
   type: string
-  slug: string
+  product_id: string | null
+  /** `null` for one that describes a product. */
+  slug: string | null
   locales: LocaleAddress[]
 }
 

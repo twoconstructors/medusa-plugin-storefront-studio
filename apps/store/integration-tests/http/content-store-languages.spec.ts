@@ -171,6 +171,7 @@ medusaIntegrationTestRunner({
         expect(await visit(`${PAGES}/ueber-uns${german}`)).toEqual({
           id: entry.id,
           type: "page",
+          product_id: null,
           locale: "de-DE",
           title: "Über uns",
           slug: "ueber-uns",

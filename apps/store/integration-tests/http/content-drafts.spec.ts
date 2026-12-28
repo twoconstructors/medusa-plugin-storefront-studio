@@ -164,6 +164,7 @@ medusaIntegrationTestRunner({
           entry: {
             id: expect.stringMatching(/^sfentry_/),
             type: "page",
+            product_id: null,
             status: "draft",
             created_at: expect.stringMatching(/^\d{4}-.*Z$/),
             published_at: null,
@@ -597,6 +598,7 @@ medusaIntegrationTestRunner({
         const { entry } = first.data
         expect(entry).toMatchObject({
           type: "page",
+          product_id: null,
           status: "draft",
           published_at: null,
           draft: {
@@ -634,6 +636,7 @@ medusaIntegrationTestRunner({
         expect(data.entries[0]).toEqual({
           id: first.id,
           type: "page",
+          product_id: null,
           status: "draft",
           created_at: first.created_at,
           published_at: null,
@@ -733,6 +736,10 @@ medusaIntegrationTestRunner({
         const other = await create({ title: "Other" })
         for (const entry_id of [id, other.id]) {
           await service().createStorefrontStudioPages({ entry_id })
+          await service().createStorefrontStudioProductDescriptions({
+            entry_id,
+            description: "",
+          })
           await service().createStorefrontStudioRichTexts({
             entry_id,
             rank: 0,
@@ -786,7 +793,7 @@ medusaIntegrationTestRunner({
            where table_schema = 'public' and column_name = 'entry_id'
              and starts_with(table_name, 'storefront_studio_')`
         )
-        expect(tables).toHaveLength(14)
+        expect(tables).toHaveLength(15)
         for (const { name } of tables) {
           const { rows } = await dbConnection.raw(
             "select entry_id from ??",

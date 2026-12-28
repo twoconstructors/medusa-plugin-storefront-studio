@@ -46,6 +46,7 @@ import {
   reportClashes,
 } from "../../definitions/store-blocks"
 import {
+  productIdOf,
   toDraft,
   toDraftSummary,
   toEntry,
@@ -61,12 +62,14 @@ import {
   type ListedDraft,
   type ListedEntry,
   type PreviewVersion,
+  type RecordEntry,
   type TranslationStatus,
   type Version,
   type VersionRow,
   type VersionSummary,
 } from "./entries"
 import {
+  EntryChangedError,
   EntryInUseError,
   ImageInUseError,
   InvalidContentError,
@@ -138,6 +141,14 @@ export type PreviousDraft = {
   saved_revision: number
   content: StoredContent
   updated_by: string | null
+}
+
+export type CreateEntryInput = {
+  type: string
+  /** What the entry describes, for a type that describes records of Medusa. */
+  record_id?: string | null
+  content: DraftContent
+  user_id: string | null
 }
 
 export type SaveDraftInput = {
@@ -315,34 +326,67 @@ export default class StorefrontStudioService extends MedusaService({
     return this.options_.storefronts
   }
 
-  /** Creates an entry that is not live. Its content must have been checked. */
+  /**
+   * Creates an entry that is not live. Its content must have been checked. A
+   * record of Medusa has at most one entry of a type: when there is one already, it
+   * is returned as it is, and `is_new` is `false`.
+   */
   @InjectManager()
   @EmitEvents()
   async createEntry(
-    input: { type: string; content: DraftContent; user_id: string | null },
+    input: CreateEntryInput,
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<EntryWith<Draft>> {
-    const imageIds = imageIdsIn(input.type, input.content)
-    const { entry, version } = await inTurn(imageIds, () =>
-      this.createEntry_(input, imageIds, sharedContext)
+  ): Promise<{ entry: EntryWith<Draft>; is_new: boolean }> {
+    const { type, record_id, content } = input
+    const imageIds = imageIdsIn(type, content)
+    const created = await inTurn(
+      [...imageIds, ...(record_id ? [record_id] : [])],
+      () => this.createEntry_(input, imageIds, sharedContext)
     )
-    return toEntry(entry, toDraft(version), undefined, [])
+    return "existing" in created
+      ? { entry: created.existing, is_new: false }
+      : {
+          entry: toEntry(
+            created.entry,
+            toDraft(created.version),
+            undefined,
+            []
+          ),
+          is_new: true,
+        }
   }
 
   @InjectTransactionManager()
   protected async createEntry_(
-    input: { type: string; content: DraftContent; user_id: string | null },
+    input: CreateEntryInput,
     imageIds: string[],
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ entry: EntryRow; version: VersionRow }> {
+  ): Promise<
+    { entry: EntryRow; version: VersionRow } | { existing: EntryWith<Draft> }
+  > {
+    const { type, record_id = null } = input
+    if ((contentTypes.get(type)?.record !== undefined) !== (record_id !== null)) {
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
+        `An entry of the type "${type}" ${record_id === null ? "needs" : "cannot have"} a record that it describes.`
+      )
+    }
     const images = await lockImages(imageIds, sharedContext)
+    if (record_id !== null) {
+      await lockKeys(
+        [`storefront_studio_record:${type}:${record_id}`],
+        sharedContext
+      )
+      // Read after the lock, so this finds what another one has just created.
+      const id = await findRecordEntry(type, record_id, sharedContext)
+      if (id !== undefined) {
+        return { existing: await this.retrieveEntry_(id, sharedContext) }
+      }
+    }
     // There is no earlier draft that an id could come from.
     refuseBlockIds(input.content.blocks, () => true)
     const content = withBlockIds(input.content)
-    const entry = await this.entries_.create(
-      { type: input.type },
-      sharedContext
-    )
+    const entry = await this.entries_.create({ type, record_id }, sharedContext)
     const version = await this.versions_.upsert(
       {
         entry_id: entry.id,
@@ -464,9 +508,21 @@ export default class StorefrontStudioService extends MedusaService({
     return drafts.length
   }
 
+  /** The id of the entry that describes a record of Medusa, such as a product. */
+  @InjectManager()
+  async findRecordEntryId(
+    type: string,
+    recordId: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string | undefined> {
+    return await findRecordEntry(type, recordId, sharedContext)
+  }
+
   /**
-   * Undoes `createEntry`, unless the entry was published and placed since.
-   * `removeTexts` is as for `deleteEntry`.
+   * Undoes `createEntry`, unless the entry was published and placed since. One
+   * that describes a record of Medusa also stays when it was saved or published
+   * since: someone else can have got the same one from a create of their own, and
+   * the next create returns it. `removeTexts` is as for `deleteEntry`.
    */
   @InjectManager()
   @EmitEvents()
@@ -476,22 +532,29 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
     try {
-      await this.deleteEntryRows_(id, removeTexts, sharedContext)
+      await this.deleteEntryRows_(id, removeTexts, true, sharedContext)
     } catch (error) {
-      if (!(error instanceof EntryInUseError)) {
+      const reason =
+        error instanceof EntryInUseError
+          ? `it is in use as ${error.placements.map(describeSlot).join(", ")}`
+          : error instanceof EntryChangedError
+            ? "it was saved or published since"
+            : undefined
+      if (reason === undefined) {
         throw error
       }
       this.logger_.warn(
-        `The entry "${id}" stays, although creating it is undone: it is in use as ${error.placements.map(describeSlot).join(", ")}.`
+        `The entry "${id}" stays, although creating it is undone: ${reason}.`
       )
     }
   }
 
   /**
-   * Deletes an entry for good, with its history. `slug` and `locales` are the
-   * addresses it had when it was live. One that is placed is refused.
-   * `removeTexts` runs before anything is deleted, under the entry's lock, and
-   * removes its translations from Medusa: nobody can publish new ones after it.
+   * Deletes an entry for good, with its history. Returns what an event has of it:
+   * `slug` and `locales` are the addresses it had when it was live. One that is
+   * placed is refused. `removeTexts` runs before anything is deleted, under the
+   * entry's lock, and removes its translations from Medusa: nobody can publish new
+   * ones after it.
    */
   @InjectManager()
   @EmitEvents()
@@ -499,31 +562,58 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     removeTexts?: (state: TextState) => Promise<void>,
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ type: string; slug: string | null; locales: LocaleAddress[] }> {
-    const deleted = await this.deleteEntryRows_(id, removeTexts, sharedContext)
+  ): Promise<{
+    type: string
+    product_id: string | null
+    slug: string | null
+    locales: LocaleAddress[]
+  }> {
+    const deleted = await this.deleteEntryRows_(
+      id,
+      removeTexts,
+      false,
+      sharedContext
+    )
     if (!deleted) {
       throw notFound(id)
     }
-    const { type, addresses } = deleted
-    return { type, slug: addresses.slug, locales: localeAddresses(addresses) }
+    const { type, product_id, addresses } = deleted
+    return {
+      type,
+      product_id,
+      slug: addresses.slug,
+      locales: localeAddresses(addresses),
+    }
   }
 
   /**
    * Deletes the entry and its rows in every table, under the locks of the entry,
-   * its draft and its live addresses. Returns its type and those, if there was one.
+   * its draft and its live addresses. Returns its type, its product and those, if
+   * there was one. `isUndo` is for undoing its creation, and refuses one that
+   * describes a record of Medusa and was changed since.
    */
   @InjectTransactionManager()
   protected async deleteEntryRows_(
     id: string,
     removeTexts: ((state: TextState) => Promise<void>) | undefined,
+    isUndo: boolean,
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ type: string; addresses: Addresses } | undefined> {
+  ): Promise<
+    | { type: string; product_id: string | null; addresses: Addresses }
+    | undefined
+  > {
     const entry = await this.lockEntry_(id, sharedContext)
     if (!entry) {
       return undefined
     }
     await refusePlaced(id, sharedContext)
     const { type } = entry
+    const product_id = productIdOf(entry)
+    const keepsChanged = isUndo && contentTypes.get(type)?.record !== undefined
+    // Before Medusa's texts are touched. Nobody can publish it from here on.
+    if (keepsChanged) {
+      await refuseChanged(id, sharedContext)
+    }
     const live = await this.readLive_(entry, sharedContext)
     const addresses = toAddresses(live)
     // Before the locks on the addresses, which other entries can wait for.
@@ -539,6 +629,10 @@ export default class StorefrontStudioService extends MedusaService({
     // new rows behind. Not before `removeTexts`, which needs a connection while
     // saves that wait for the lock hold theirs.
     await this.lockDraft_(id, sharedContext)
+    // Again, for a save that was done in between.
+    if (keepsChanged) {
+      await refuseChanged(id, sharedContext)
+    }
     // Someone who deletes one of its images deletes the same rows of its use.
     await lockImagesOf(id, sharedContext)
     await lockAddresses(type, [addresses], sharedContext)
@@ -546,7 +640,7 @@ export default class StorefrontStudioService extends MedusaService({
       await table.delete({ entry_id: id }, sharedContext)
     }
     await this.entries_.delete(id, sharedContext)
-    return { type, addresses }
+    return { type, product_id, addresses }
   }
 
   /**
@@ -654,7 +748,8 @@ export default class StorefrontStudioService extends MedusaService({
       live.rows,
       {
         title: content.title,
-        slug: content.slug,
+        // Only an entry that describes a record has none.
+        slug: content.slug === "" ? null : content.slug,
         published_at: publishedAt,
         all_channels: sales_channel_ids === null,
         // Until `changeTexts` has written the new ones.
@@ -1257,6 +1352,8 @@ export default class StorefrontStudioService extends MedusaService({
   /**
    * The draft, or the published version with this number, for someone who may see
    * it before it is live. `undefined` when it is gone, or in none of the channels.
+   * Those of a version with a `product_id` are the product's: the caller asks
+   * Medusa for them before it shows the version.
    */
   @InjectManager()
   async findPreview(
@@ -1282,6 +1379,15 @@ export default class StorefrontStudioService extends MedusaService({
   ): Promise<PreviewVersion | undefined> {
     const entry = await findEntry(this, id, sharedContext)
     if (!entry) {
+      return undefined
+    }
+    const productId = productIdOf(entry)
+    if (
+      productId === null &&
+      contentTypes.get(entry.type)?.record !== undefined
+    ) {
+      // Its channels are those of a record that the caller could not ask for, and
+      // its own `null` would mean all.
       return undefined
     }
     const [version] = await this.listStorefrontStudioEntryVersions(
@@ -1310,6 +1416,7 @@ export default class StorefrontStudioService extends MedusaService({
     return {
       id,
       type: entry.type,
+      product_id: productId,
       published_at: publishedAt && new Date(publishedAt).toISOString(),
       is_homepage: (await findHomepageId(channelIds, sharedContext)) === id,
       content,
@@ -1344,10 +1451,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entries: ListedEntry[]; count: number }> {
     const { conditions, values } = entryConditions(filters, locales)
-    const from = `from storefront_studio_entry_version v
-      join storefront_studio_entry e on e.id = v.entry_id and e.deleted_at is null
-      where v.status = 'draft' and v.deleted_at is null
-        ${conditions.map((condition) => `and ${condition}`).join(" ")}`
+    const from = draftsWith(conditions)
 
     const [{ count }] = await read<{ count: string }>(
       `select count(*) as count ${from}`,
@@ -1409,6 +1513,84 @@ export default class StorefrontStudioService extends MedusaService({
           : []
       }),
     }
+  }
+
+  /**
+   * The ids of the records of Medusa, such as products, whose entry of the type
+   * has one of the statuses. A record can be gone from Medusa already.
+   */
+  @InjectManager()
+  async listRecordIds(
+    type: string,
+    statuses: EntryStatus[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string[]> {
+    const { conditions, values } = entryConditions({ type, status: statuses }, [])
+    const rows = await read<{ record_id: string }>(
+      `select e.record_id ${draftsWith(conditions)} and e.record_id is not null`,
+      values,
+      sharedContext
+    )
+    return rows.map(({ record_id }) => record_id)
+  }
+
+  /**
+   * The entries of a type that describe these records of Medusa, in no order, for
+   * those that have one. `locales` is as for `listEntries`.
+   */
+  @InjectManager()
+  async listRecordEntries(
+    type: string,
+    recordIds: string[],
+    locales: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<RecordEntry[]> {
+    return await this.listRecordEntries_(
+      type,
+      recordIds,
+      locales,
+      inOneSnapshot(sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async listRecordEntries_(
+    type: string,
+    recordIds: string[],
+    locales: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<RecordEntry[]> {
+    const { entries } = await this.listEntries_(
+      { type, record_id: recordIds },
+      { order: "created_at", offset: 0, limit: recordIds.length },
+      locales,
+      sharedContext
+    )
+    const ids = entries.map(({ id }) => id)
+    // Not the whole content, which has every translation and block.
+    const contents = await read<
+      { entry_id: string } & Pick<
+        RecordEntry["draft"],
+        "fields" | "block_types"
+      >
+    >(
+      `select entry_id, content->'fields' as fields,
+         jsonb_path_query_array(content, '$.blocks[*].type') as block_types
+       from storefront_studio_entry_version
+       where entry_id = any(${textArray(ids)}) and status = 'draft'
+         and deleted_at is null`,
+      ids,
+      sharedContext
+    )
+    const contentById = new Map(
+      contents.map(({ entry_id, ...content }) => [entry_id, content])
+    )
+    return entries.flatMap((entry) => {
+      const content = contentById.get(entry.id)
+      return content
+        ? [{ ...entry, draft: { ...entry.draft, ...content } }]
+        : []
+    })
   }
 
   /**
@@ -1494,6 +1676,48 @@ export default class StorefrontStudioService extends MedusaService({
       locale,
       sharedContext
     )
+  }
+
+  /**
+   * The live entry that describes this record of Medusa, with all its live rows.
+   * `locale` is as for `findLiveEntry`. Whether visitors may see the record is not
+   * known here: the caller asks Medusa.
+   */
+  @InjectManager()
+  async findLiveRecordEntry(
+    type: string,
+    recordId: string,
+    locale: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LiveEntry | undefined> {
+    return await this.findLiveRecordEntry_(
+      type,
+      recordId,
+      locale,
+      inOneSnapshot(sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async findLiveRecordEntry_(
+    type: string,
+    recordId: string,
+    locale: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LiveEntry | undefined> {
+    // PostgreSQL would fail on it, and no entry can have it.
+    if (!isStorableText(recordId)) {
+      return undefined
+    }
+    // Only a page is ever a homepage.
+    const entry = await this.readLiveEntry_(
+      await findRecordEntry(type, recordId, sharedContext),
+      undefined,
+      locale,
+      sharedContext
+    )
+    // One that is off in the language comes back in the original.
+    return entry?.locale === locale ? entry : undefined
   }
 
   /**
@@ -1603,7 +1827,7 @@ export default class StorefrontStudioService extends MedusaService({
                and l.deleted_at is null
            )`
     const from = `from storefront_studio_entry e
-      where e.type = ? and e.slug is not null and e.deleted_at is null
+      where e.type = ? and e.published_at is not null and e.deleted_at is null
         and ${isInChannels(channelIds)} ${isOn}`
     const values = [type, ...channelIds, ...(locale === null ? [] : [locale])]
     const [{ count }] = await read<{ count: string }>(
@@ -1663,6 +1887,12 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ type: string; content: DraftContent }> {
     const { type, draft: current } = await this.retrieveEntry(id, sharedContext)
+    if (contentTypes.get(type)?.record !== undefined) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "This belongs to one product, which has no second one, so it cannot be duplicated."
+      )
+    }
     const draft = withoutReplaces(current)
     // The addresses in every language together: an entry without one of its own
     // in a language has the original's there.
@@ -2122,9 +2352,11 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveImageEntry[]> {
     const entries = await read<
-      Omit<LiveImageEntry, "locales"> & { locale_rows: LiveRow[] }
+      Pick<EntryRow, "id" | "type" | "record_id" | "slug"> & {
+        locale_rows: LiveRow[]
+      }
     >(
-      `select e.id, e.type, e.slug, coalesce((
+      `select e.id, e.type, e.record_id, e.slug, coalesce((
          select json_agg(json_build_object('locale', l.locale, 'slug', l.slug))
          from storefront_studio_entry_locale l
          where l.entry_id = e.id and l.deleted_at is null
@@ -2135,8 +2367,9 @@ export default class StorefrontStudioService extends MedusaService({
       [id],
       sharedContext
     )
-    return entries.map(({ locale_rows, ...entry }) => ({
+    return entries.map(({ locale_rows, record_id, ...entry }) => ({
       ...entry,
+      product_id: productIdOf({ ...entry, record_id }),
       locales: localeAddresses(
         toAddresses({ slug: entry.slug, rows: { [localeModel]: locale_rows } })
       ),
@@ -2524,6 +2757,14 @@ function translationState(locales: string[]): string {
   )`
 }
 
+/** In SQL, each entry `e` with its draft `v` that passes the conditions. */
+function draftsWith(conditions: string[]): string {
+  return `from storefront_studio_entry_version v
+    join storefront_studio_entry e on e.id = v.entry_id and e.deleted_at is null
+    where v.status = 'draft' and v.deleted_at is null
+      ${conditions.map((condition) => `and ${condition}`).join(" ")}`
+}
+
 /** The filters in SQL, for the entry `e` and its draft `v`. */
 function entryConditions(
   filters: EntryFilters,
@@ -2538,9 +2779,13 @@ function entryConditions(
     conditions.push(condition)
     values.push(...itsValues)
   }
-  const { type, q, id, status, sales_channel_id, translations } = filters
+  const { type, record_id, q, id, status, sales_channel_id, translations } =
+    filters
   if (type) {
     add("e.type = ?", type)
+  }
+  if (record_id) {
+    add(`e.record_id = any(${textArray(record_id)})`, ...record_id)
   }
   if (q) {
     const pattern = containing(q)
@@ -2796,6 +3041,23 @@ async function refusePlaced(
   }
 }
 
+/** Refuses a locked entry that was saved or published since it was created. */
+async function refuseChanged(
+  entryId: string,
+  sharedContext: Context
+): Promise<void> {
+  const changed = await read(
+    `select 1 from storefront_studio_entry_version
+     where entry_id = ? and deleted_at is null
+       and (status = 'published' or revision > 1) limit 1`,
+    [entryId],
+    sharedContext
+  )
+  if (changed.length > 0) {
+    throw new EntryChangedError()
+  }
+}
+
 /** Why a locked entry, as it is live, cannot be used there, if it cannot. */
 async function placementProblem(
   entry: EntryRow,
@@ -2842,6 +3104,20 @@ async function findEntry(
     sharedContext
   )
   return entry
+}
+
+async function findRecordEntry(
+  type: string,
+  recordId: string,
+  sharedContext: Context
+): Promise<string | undefined> {
+  const [entry] = await read<{ id: string }>(
+    `select id from storefront_studio_entry
+     where type = ? and record_id = ? and deleted_at is null`,
+    [type, recordId],
+    sharedContext
+  )
+  return entry?.id
 }
 
 /** The images that content names, also those that do not exist. */
@@ -2924,19 +3200,26 @@ async function findImageUse(
   id: string,
   sharedContext: Context
 ): Promise<ImageUse> {
-  const entries = await read<ImageEntry & { is_used: boolean; count: number }>(
-    `select e.id, e.type, draft.title,
+  const rows = await read<
+    Omit<ImageEntry, "product_id"> &
+      Pick<EntryRow, "record_id"> & { is_used: boolean; count: number }
+  >(
+    `select e.id, e.type, e.record_id, draft.title,
        bool_or(${needsItsImages}) as is_used, count(*)::int as count
      from ${imageUse}
      join storefront_studio_entry_version draft
        on draft.entry_id = e.id and draft.status = 'draft'
          and draft.deleted_at is null
      where u.image_id = ? and u.deleted_at is null
-     group by e.id, e.type, draft.title
+     group by e.id, e.type, e.record_id, draft.title
      order by lower(draft.title), e.id`,
     [id],
     sharedContext
   )
+  const entries = rows.map(({ record_id, ...entry }) => ({
+    ...entry,
+    product_id: productIdOf({ ...entry, record_id }),
+  }))
   return {
     used_in: entries.flatMap(({ is_used, count: _count, ...entry }) =>
       is_used ? [entry] : []
@@ -3015,7 +3298,7 @@ async function takenLanguages(
   const own = Object.entries(translations).flatMap(([locale, translation]) =>
     translation.slug === "" ? [] : [{ locale, slug: translation.slug }]
   )
-  // No entry has an empty address.
+  // Nobody takes an empty one. An entry that describes a record has only that.
   const original = slug ?? ""
   if (original === "" && own.length === 0) {
     return []

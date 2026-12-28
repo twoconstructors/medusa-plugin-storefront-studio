@@ -356,6 +356,36 @@ test("the pages that use an image are links, and it cannot be deleted", async ({
   ).toHaveValue("Home")
 })
 
+test("a product's description that uses an image opens in its own editor", async ({
+  page,
+  request,
+  post,
+}) => {
+  const id = await store(request, "shirt.png")
+  const { product } = await post("/admin/products", {
+    title: "Linen shirt",
+    options: [{ title: "Size", values: ["M"] }],
+  })
+  const { entry } = await post(ENTRIES, {
+    type: "product",
+    product_id: product.id,
+  })
+  await post(`${ENTRIES}/${entry.id}`, {
+    revision: entry.draft.revision,
+    blocks: [{ type: "hero", fields: { heading: "Hello", image: id } }],
+  })
+  await openAdmin(page, `${PATH}/${id}`)
+
+  await drawer(page).getByRole("link", { name: /^Linen shirt/ }).click()
+  await expect(page).toHaveURL(
+    new RegExp(`/app/storefront/products/${entry.id}$`)
+  )
+  await expect(page.getByRole("dialog")).toHaveAccessibleName("Linen shirt")
+
+  const headers = await signIn(request)
+  await request.delete(`/admin/products/${product.id}`, { headers })
+})
+
 test("an unused image is deleted, and the keyboard goes on", async ({
   page,
   request,

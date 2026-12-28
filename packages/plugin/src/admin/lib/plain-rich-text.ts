@@ -29,7 +29,7 @@ export function documentIn(text: string): Record<string, unknown> | undefined {
   }
 }
 
-const childrenOf = (node: unknown): unknown[] =>
+export const childrenOf = (node: unknown): unknown[] =>
   isRecord(node) && Array.isArray(node.content) ? node.content : []
 
 function linesOf(node: unknown): string[] {

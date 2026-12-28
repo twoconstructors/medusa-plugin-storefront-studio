@@ -1,8 +1,9 @@
 import type { InferTypeOf } from "@medusajs/framework/types"
-import type {
-  DraftContent,
-  LanguageCounts,
-  StoredContent,
+import {
+  contentTypes,
+  type DraftContent,
+  type LanguageCounts,
+  type StoredContent,
 } from "../../definitions"
 import type {
   StorefrontStudioEntry,
@@ -38,6 +39,8 @@ export type DateFilter = Partial<Record<"$gte" | "$gt" | "$lte" | "$lt", Date>>
 /** An entry has to pass every filter that is there. */
 export type EntryFilters = {
   type?: string
+  /** The ids of records of Medusa, such as products, that entries describe. */
+  record_id?: string[]
   /** Looked for in the draft's title and slug. */
   q?: string
   id?: string[]
@@ -72,6 +75,8 @@ type DraftDetails = Pick<
 export type EntryWith<DraftForm> = {
   id: string
   type: string
+  /** The product that the entry describes. `null` for every other type. */
+  product_id: string | null
   status: EntryStatus
   created_at: string
   published_at: string | null
@@ -85,6 +90,18 @@ export type EntryWith<DraftForm> = {
 export type ListedEntry = EntryWith<ListedDraft> & {
   /** For each language that the store has now, besides the original's. */
   translation_status: TranslationStatus[]
+}
+
+/**
+ * An entry that describes a record of Medusa, such as a product, with what a
+ * summary of it shows: the original of its own fields, and which blocks it has.
+ */
+export type RecordEntry = Omit<ListedEntry, "draft"> & {
+  draft: ListedDraft &
+    Pick<DraftContent, "fields"> & {
+      /** The type of each block, in order. */
+      block_types: string[]
+    }
 }
 
 /** The texts of a draft in a language of the store. */
@@ -109,6 +126,8 @@ export type PreviewVersion = {
   /** The entry's. */
   id: string
   type: string
+  /** The product that it describes. `null` for every other type. */
+  product_id: string | null
   /** When this version was published. For a draft, when the live one was. */
   published_at: string | null
   /** Of the channel that the answer is for, or the default one for several. */
@@ -170,6 +189,16 @@ export function toVersion(version: VersionRow): Version {
   return { ...toVersionSummary(version), ...toDetails(version.content) }
 }
 
+/** Of an entry's row, in which it is missing when it was only just created. */
+export function productIdOf({
+  type,
+  record_id,
+}: Pick<EntryRow, "type"> & { record_id?: string | null }): string | null {
+  return contentTypes.get(type)?.record === "product"
+    ? (record_id ?? null)
+    : null
+}
+
 /** `publishedRevision` is the draft revision that the live version came from. */
 export function toEntry<DraftForm extends DraftSummary>(
   entry: EntryRow,
@@ -182,6 +211,7 @@ export function toEntry<DraftForm extends DraftSummary>(
   return {
     id: entry.id,
     type: entry.type,
+    product_id: productIdOf(entry),
     status:
       publishedAt === null
         ? "draft"
@@ -193,7 +223,7 @@ export function toEntry<DraftForm extends DraftSummary>(
     live:
       publishedAt === null
         ? null
-        : // An entry that is live always has an address.
+        : // Both are empty for one that describes a product.
           { title: entry.title, slug: entry.slug ?? "" },
     placements,
     draft,

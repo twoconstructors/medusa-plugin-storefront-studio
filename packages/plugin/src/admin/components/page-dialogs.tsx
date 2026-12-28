@@ -1,9 +1,12 @@
-import { Input, Label, toast } from "@medusajs/ui"
-import { useId, useState } from "react"
+import { toast } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
 import { deleteEntry, unpublishEntry, type ListedEntry } from "../lib/entries"
-import { asShown, usePageTitle } from "../lib/use-page-title"
-import { ConfirmDialog, type DialogProps } from "./confirm-dialog"
+import { usePageTitle } from "../lib/use-page-title"
+import {
+  ConfirmByNameDialog,
+  ConfirmDialog,
+  type DialogProps,
+} from "./confirm-dialog"
 
 type PageDialogProps = DialogProps & { entry: ListedEntry }
 
@@ -38,12 +41,11 @@ export const UnpublishDialog = ({ entry, ...props }: PageDialogProps) => {
 export const DeleteDialog = ({ entry, ...props }: PageDialogProps) => {
   const { t } = useTranslation()
   const title = usePageTitle()(entry.draft.title)
-  const [typed, setTyped] = useState("")
-  const inputId = useId()
 
   return (
-    <ConfirmDialog
+    <ConfirmByNameDialog
       {...props}
+      name={title}
       title={t("storefrontStudio.pages.delete.title", { title })}
       description={
         <p>
@@ -55,25 +57,10 @@ export const DeleteDialog = ({ entry, ...props }: PageDialogProps) => {
         </p>
       }
       action={t("storefrontStudio.pages.actions.delete")}
-      isDangerous
-      isReady={asShown(typed) === title}
       change={() => deleteEntry(entry.id)}
       onDone={() =>
         toast.success(t("storefrontStudio.pages.delete.done", { title }))
       }
-    >
-      <div className="flex flex-col gap-y-1">
-        <Label htmlFor={inputId} size="small" weight="plus">
-          {t("storefrontStudio.pages.delete.confirm", { title })}
-        </Label>
-        <Input
-          id={inputId}
-          autoFocus
-          autoComplete="off"
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-        />
-      </div>
-    </ConfirmDialog>
+    />
   )
 }

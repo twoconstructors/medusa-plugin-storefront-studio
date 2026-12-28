@@ -3,8 +3,9 @@ import { Button, toast } from "@medusajs/ui"
 import { useEffect, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { Entry } from "../lib/entries"
+import type { EditedProduct } from "../lib/product-descriptions"
 import type { Storefront } from "../lib/storefronts"
-import { useLivePage } from "../lib/use-storefronts"
+import { useLivePage, useLiveProduct } from "../lib/use-storefronts"
 
 /** In milliseconds. Longer than Medusa's own, because there is a link in it. */
 const DURATION = 8_000
@@ -20,14 +21,11 @@ export const hideLiveMessage = () => {
   }
 }
 
-/**
- * Says once that the page is live, with a link to it. It is a message of Medusa,
- * so it stays when the editor is closed.
- */
-export const LiveMessage = ({
-  title,
+/** Says once that the page is live, with a link to it. */
+export const LivePageMessage = ({
   entry,
   storefront,
+  ...props
 }: {
   title: string
   /** As the publish has answered it. */
@@ -37,15 +35,63 @@ export const LiveMessage = ({
 }) => {
   const { t } = useTranslation()
   const { address, reason } = useLivePage(entry, storefront)
+  return (
+    <LiveMessage
+      {...props}
+      text={reason && t(`storefrontStudio.livePage.reasons.${reason}`)}
+      open={t("storefrontStudio.livePage.open")}
+      address={address}
+    />
+  )
+}
 
+/** The same of a description, with a link to its product. */
+export const LiveDescriptionMessage = ({
+  product: { product },
+  storefront,
+  ...props
+}: {
+  title: string
+  product: EditedProduct
+  storefront: Storefront | undefined
+}) => {
+  const { t } = useTranslation()
+  const { address, reason } = useLiveProduct(product, storefront)
+  return (
+    <LiveMessage
+      {...props}
+      text={
+        reason &&
+        t(
+          reason === "notPublished"
+            ? "storefrontStudio.products.editor.liveLater"
+            : `storefrontStudio.products.openLive.${reason}`
+        )
+      }
+      open={t("storefrontStudio.products.actions.openLive")}
+      address={address}
+    />
+  )
+}
+
+/** It is a message of Medusa, so it stays when the editor is closed. */
+const LiveMessage = ({
+  title,
+  text,
+  open,
+  address,
+}: {
+  title: string
+  /** Why nobody can be sent there. */
+  text: string | undefined
+  /** What the link is called. */
+  open: string
+  address: string | undefined
+}) => {
   useEffect(() => {
-    const open = t("storefrontStudio.livePage.open")
     shown = toast.custom(
       () => (
-        <Message
-          title={t("storefrontStudio.editor.publish.done", { title })}
-          text={reason && t(`storefrontStudio.livePage.reasons.${reason}`)}
-        >
+        <Message title={title} text={text}>
           {address === undefined ? (
             <Button type="button" size="small" variant="secondary" disabled>
               {open}

@@ -22,7 +22,7 @@ import {
   type OpenedImage,
 } from "../lib/images"
 import { useLanguages } from "../lib/languages"
-import { MEDIA_PATH, PAGES_PATH } from "../lib/sections"
+import { editorPath, MEDIA_PATH } from "../lib/sections"
 import { withShortNames } from "../lib/short-names"
 import { useDiscardGuard } from "../lib/use-discard-guard"
 import { toLocale } from "../lib/use-edited-at"
@@ -442,7 +442,7 @@ const OpenedImageForm = ({
   )
 }
 
-/** The pages, each with a way to it. They are the only type that there is yet. */
+/** The pages and the descriptions of products, each with a way to its editor. */
 const UsedIn = ({
   entries,
   types,
@@ -471,7 +471,7 @@ const UsedIn = ({
             return (
               <li key={id}>
                 <Link
-                  to={`${PAGES_PATH}/${id}`}
+                  to={editorPath({ type, id })}
                   className="txt-compact-small outline-hidden"
                 >
                   <span className="sfs-cut font-medium text-ui-fg-base">

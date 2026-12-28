@@ -1,0 +1,101 @@
+import {
+  ArrowUpRightOnBox,
+  EyeSlash,
+  PencilSquare,
+  Trash,
+} from "@medusajs/icons"
+import { DropdownMenu } from "@medusajs/ui"
+import { useTranslation } from "react-i18next"
+import { useLocation, useNavigate } from "react-router-dom"
+import type { DescribedProduct } from "../lib/product-descriptions"
+import { editorPath, PRODUCTS_PATH } from "../lib/sections"
+import { liveProductOf } from "../lib/storefronts"
+import { usePageTitle } from "../lib/use-page-title"
+import { useStorefronts } from "../lib/use-storefronts"
+import { useWriteDescription } from "../lib/use-write-description"
+import { MenuAction } from "./menu-action"
+import { focusRowMenu, RowMenu } from "./row-menu"
+
+/** The actions that ask something first. */
+export type ProductDialog = "unpublish" | "delete"
+
+/**
+ * Opens the editor over the list. A product without a description gets its first
+ * draft before that.
+ */
+const useEdit = ({ id, entry }: DescribedProduct, title: string) => {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const open = (
+    entry: { type: string; id: string },
+    { search }: { search: string }
+  ) => navigate({ pathname: editorPath(entry), search })
+  const { write } = useWriteDescription({ id, title }, PRODUCTS_PATH, open)
+
+  return () => (entry ? open(entry, location) : write())
+}
+
+export const ProductActions = ({
+  product,
+  onOpen,
+}: {
+  product: DescribedProduct
+  onOpen: (dialog: ProductDialog) => void
+}) => {
+  const { t } = useTranslation()
+  const title = usePageTitle()(product.title)
+  const { address, reason } = liveProductOf(product, useStorefronts().data)
+  const edit = useEdit(product, title)
+
+  const none = product.entry
+    ? undefined
+    : t("storefrontStudio.products.actions.none")
+  const notLive = product.entry?.live
+    ? undefined
+    : t("storefrontStudio.products.unpublish.notLive")
+
+  return (
+    <RowMenu
+      rowId={product.id}
+      label={t("storefrontStudio.products.actions.label", { title })}
+    >
+      {(afterwards) => (
+        <>
+          <MenuAction
+            icon={<PencilSquare />}
+            label={t(
+              `storefrontStudio.products.actions.${product.entry ? "edit" : "write"}`
+            )}
+            onSelect={afterwards(() => {
+              // The editor gives the focus back to what has it now.
+              focusRowMenu(product.id)
+              edit()
+            })}
+          />
+          <MenuAction
+            icon={<ArrowUpRightOnBox />}
+            label={t("storefrontStudio.products.actions.openLive")}
+            reason={
+              reason && t(`storefrontStudio.products.openLive.${reason}`)
+            }
+            href={address}
+          />
+          <DropdownMenu.Separator />
+          <MenuAction
+            icon={<EyeSlash />}
+            label={t("storefrontStudio.products.actions.unpublish")}
+            reason={none ?? notLive}
+            onSelect={afterwards(() => onOpen("unpublish"))}
+          />
+          <MenuAction
+            icon={<Trash />}
+            label={t("storefrontStudio.products.actions.delete")}
+            isDangerous
+            reason={none}
+            onSelect={afterwards(() => onOpen("delete"))}
+          />
+        </>
+      )}
+    </RowMenu>
+  )
+}

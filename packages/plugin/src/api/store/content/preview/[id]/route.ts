@@ -9,6 +9,7 @@ import {
 } from "../../../../../modules/storefront-studio"
 import { INVALID_PREVIEW_TOKEN } from "../../../../../modules/storefront-studio/errors"
 import { previewKeyOf, readPreviewToken } from "../../../../utils/preview-token"
+import { isInChannels } from "../../../../utils/product-visibility"
 import { channelsOf } from "../../../../utils/store-channels"
 import { languagesOf } from "../../../../utils/store-languages"
 import { notLive } from "../../entries/store-entry"
@@ -34,6 +35,14 @@ export async function GET(
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
     .findPreview(subject.entry_id, subject.version, channelIds)
   if (!version) {
+    throw notLive()
+  }
+  // A description is written before its product is published.
+  const { product_id } = version
+  if (
+    product_id !== null &&
+    !(await isInChannels(req.scope, product_id, channelIds))
+  ) {
     throw notLive()
   }
   const languages = await languagesOf(req)

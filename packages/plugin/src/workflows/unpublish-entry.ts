@@ -22,10 +22,16 @@ export const storefrontStudioUnpublishEntryWorkflow = createWorkflow(
   function (input: UnpublishEntryWorkflowInput) {
     const { entry, previous, slug, locales } = unpublishEntryStep(input.id)
     removeTranslationsStep(previous)
-    when({ slug }, (freed) => freed.slug !== null).then(() => {
+    when({ previous }, (freed) => freed.previous !== null).then(() => {
       emitEventStep({
         eventName: EntryEvents.UNPUBLISHED,
-        data: { id: entry.id, type: entry.type, slug, locales },
+        data: {
+          id: entry.id,
+          type: entry.type,
+          product_id: entry.product_id,
+          slug,
+          locales,
+        },
       })
     })
     return new WorkflowResponse({ entry })

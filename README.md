@@ -2,7 +2,7 @@
 
 A [Medusa](https://medusajs.com) plugin for the content around your products: pages built from blocks, navigation menus, site settings and rich product descriptions, all managed in the Medusa admin. A store does not need a separate CMS beside it.
 
-> **Status: before the first release.** Pages with six kinds of blocks, Hero, Product grid, Image with text, Rich text, FAQ and Call to action, and with blocks that a store [defines itself](packages/plugin/README.md#your-own-blocks), can be drafted, translated, published and read, with an address in each of the store's languages. They are for all sales channels or chosen ones, and each channel can have its own homepage. Medusa's admin has a Storefront section with a list of the pages, where you can search, filter and sort them, duplicate, unpublish and delete one, and choose the homepages, and an editor that creates, changes, translates and publishes them, with a live preview of the draft on your own storefront, undo and redo, and a history of published versions to look at and restore. A media library has the images for them, with an alt text in each language. [The plugin's README](packages/plugin/README.md) describes the setup with its peer dependencies, the screens, the routes, the events and the hook, and [the product spec](docs/product-spec.md) says what is planned.
+> **Status: before the first release.** Pages with six kinds of blocks, Hero, Product grid, Image with text, Rich text, FAQ and Call to action, and with blocks that a store [defines itself](packages/plugin/README.md#your-own-blocks), can be drafted, translated, published and read, with an address in each of the store's languages. They are for all sales channels or chosen ones, and each channel can have its own homepage. Medusa's admin has a Storefront section with a list of the pages, where you can search, filter and sort them, duplicate, unpublish and delete one, and choose the homepages, and an editor that creates, changes, translates and publishes them, with a live preview of the draft on your own storefront, undo and redo, and a history of published versions to look at and restore. A media library has the images for them, with an alt text in each language. Each product of the store can have a rich description with blocks, which is written from Medusa's page of the product or from a list of all products, in the same editor, and is deleted with its product. [The plugin's README](packages/plugin/README.md) describes the setup with its peer dependencies, the screens, the routes, the events and the hook, and [the product spec](docs/product-spec.md) says what is planned.
 
 ## What is in here
 
@@ -11,7 +11,7 @@ A [Medusa](https://medusajs.com) plugin for the content around your products: pa
 | `packages/plugin` | The plugin, published as `medusa-plugin-storefront-studio` |
 | `packages/storefront` | [React components for storefronts](packages/storefront/README.md), `medusa-storefront-studio-react`, not published yet |
 | `apps/store` | A standard Medusa store with demo products, used to develop and test the plugin |
-| `apps/storefront` | A Next.js storefront that shows the store's pages and previews, and an example to copy from |
+| `apps/storefront` | A Next.js storefront that shows the store's pages, its products at `/products/:handle` and previews, and an example to copy from |
 | `docs` | The product spec, notes on Medusa's behaviour, and Slipway's plans and decision records |
 
 ## Run it

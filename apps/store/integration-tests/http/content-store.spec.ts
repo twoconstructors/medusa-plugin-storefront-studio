@@ -180,6 +180,7 @@ medusaIntegrationTestRunner({
           entry: {
             id: entry.id,
             type: "page",
+            product_id: null,
             locale: null,
             title: "About us",
             slug: "about-us",
@@ -384,6 +385,7 @@ medusaIntegrationTestRunner({
             {
               id: second.id,
               type: "page",
+              product_id: null,
               locale: null,
               title: "Second",
               slug: "second",
@@ -400,6 +402,7 @@ medusaIntegrationTestRunner({
             {
               id: first.id,
               type: "page",
+              product_id: null,
               locale: null,
               title: "First",
               slug: "first",

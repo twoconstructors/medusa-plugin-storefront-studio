@@ -1,9 +1,19 @@
-/** What the tests of a Product grid share. */
+/** What the tests of a Product grid and of product descriptions share. */
 import type { Page } from "@playwright/test"
 import { button, editor } from "./editor"
 import { signIn, test as base } from "./test"
 
-type NewProduct = { title: string; status?: string; collection_id?: string }
+type NewProduct = {
+  title: string
+  handle?: string
+  description?: string
+  status?: string
+  collection_id?: string
+  thumbnail?: string
+  /** Visitors see a product only in its channels, and it has none by itself. */
+  sales_channels?: { id: string }[]
+  variants?: object[]
+}
 
 /** With products and collections of the test's own, which are gone after it. */
 export const test = base.extend<{

@@ -70,6 +70,31 @@ export function parseRichText(
   }
 }
 
+/**
+ * A plain text in the form that a rich text is stored: a paragraph for each part
+ * between empty lines, with the line breaks in it. `""` when there is nothing to
+ * see in it.
+ */
+export function toRichText(text: string): string {
+  const content = text
+    .replace(/\r\n?/g, "\n")
+    .split(/\n[^\S\n]*\n/)
+    .map((part) => part.trim())
+    .filter((part) => part !== "")
+    .map((part): RichTextNode => ({
+      type: "paragraph",
+      content: part
+        .split("\n")
+        .flatMap((line, index): RichTextNode[] => [
+          ...(index > 0 ? [{ type: "hardBreak" }] : []),
+          ...(line === "" ? [] : [{ type: "text", text: line }]),
+        ]),
+    }))
+  return content.some(hasVisibleText)
+    ? JSON.stringify({ type: "doc", content })
+    : ""
+}
+
 function cleanChildren(
   parent: Record<string, unknown>,
   parentType: string,

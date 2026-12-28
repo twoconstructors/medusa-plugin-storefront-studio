@@ -54,6 +54,7 @@ medusaIntegrationTestRunner({
           "storefront_studio_image_with_text",
           "storefront_studio_page",
           "storefront_studio_placement",
+          "storefront_studio_product_description",
           "storefront_studio_product_grid",
           "storefront_studio_rich_text",
         ])
@@ -74,7 +75,7 @@ medusaIntegrationTestRunner({
 
       it("have index names that PostgreSQL did not have to cut", async () => {
         const { rows } = await dbConnection.raw(
-          `select indexname as name from pg_indexes
+          `select indexname as name, indexdef as definition from pg_indexes
            where schemaname = 'public' and starts_with(tablename, ?)`,
           [TABLE_PREFIX]
         )
@@ -92,6 +93,14 @@ medusaIntegrationTestRunner({
             "IDX_storefront_studio_image_usage_image_id",
           ])
         )
+        // As the list asks for what is live, or PostgreSQL would not use it. The
+        // migration has this by hand.
+        expect(
+          rows.find(
+            ({ name }) =>
+              name === "IDX_storefront_studio_entry_type_published_at_id"
+          ).definition
+        ).toContain("(published_at IS NOT NULL)")
         // PostgreSQL cuts a longer name to 63 bytes and gives no error, so a
         // name of exactly 63 is one that was too long.
         expect(names.filter((name) => Buffer.byteLength(name) >= 63)).toEqual([])
@@ -252,6 +261,7 @@ medusaIntegrationTestRunner({
           "StorefrontStudioImageWithText",
           "StorefrontStudioPage",
           "StorefrontStudioPlacement",
+          "StorefrontStudioProductDescription",
           "StorefrontStudioProductGrid",
           "StorefrontStudioRichText",
         ])

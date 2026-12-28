@@ -18,6 +18,7 @@ import {
   translationPath,
   type EditedContent,
 } from "./draft-parts"
+import { describesProduct } from "./edited-type"
 
 /** A place in the form, for a link that leads there. */
 export type Place = {
@@ -46,8 +47,9 @@ export type Place = {
 export const shownPath = ({ path, shownAt = path }: Place): string => shownAt
 
 /**
- * From top to bottom, as in the form of a page that was never published. A list has
- * a place of its own, before those of its items. A block of a type that there is no
+ * From top to bottom, as in the form of a page that was never published, or in that
+ * of a product's description, whose own fields are above its blocks. A list has a
+ * place of its own, before those of its items. A block of a type that there is no
  * longer has only one, which is its row.
  */
 export function placesOf(
@@ -80,22 +82,26 @@ export function placesOf(
       ]
     })
   }
-  return [
-    { path: "title" },
-    { path: "slug" },
-    ...blocks.flatMap((block) =>
-      inBlock(
-        block,
-        blockTypes.find(({ type }) => type === block.type)
-      )
-    ),
-    { path: "sales_channel_ids" },
-    ...definition.fields.map((field) => ({
-      path: `fields.${field.name}`,
-      field,
-      definition,
-    })),
-  ]
+  const inBlocks = blocks.flatMap((block) =>
+    inBlock(
+      block,
+      blockTypes.find(({ type }) => type === block.type)
+    )
+  )
+  const own = definition.fields.map((field) => ({
+    path: `fields.${field.name}`,
+    field,
+    definition,
+  }))
+  return describesProduct(definition)
+    ? [...own, ...inBlocks]
+    : [
+        { path: "title" },
+        { path: "slug" },
+        ...inBlocks,
+        { path: "sales_channel_ids" },
+        ...own,
+      ]
 }
 
 /** What the form has in a language, of the places that it has in the original. */

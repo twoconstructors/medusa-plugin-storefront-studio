@@ -10,6 +10,7 @@ import { storefrontStudioDeleteImageWorkflow } from "../../../../../workflows/de
 import { storefrontStudioSaveImageWorkflow } from "../../../../../workflows/save-image"
 import { imageTranslations } from "../../../../../workflows/steps/image-texts"
 import { sendOwnErrors } from "../../../../utils/own-errors"
+import { withEntryTitles } from "../../../../utils/product-titles"
 import { withUploaders } from "../../../../utils/saved-by"
 import { storeLanguages } from "../../../../utils/store-languages"
 import type { AdminSaveImage } from "../validators"
@@ -25,7 +26,7 @@ export async function GET(
   const { others } = await storeLanguages(req.scope)
   const translations = await imageTranslations(req.scope, id, others)
   const [image] = await withUploaders(req.scope, [{ ...found, translations }])
-  res.json({ image })
+  res.json({ image: await withEntryTitles(req, image) })
 }
 
 export async function POST(
@@ -36,7 +37,7 @@ export async function POST(
     input: { ...req.validatedBody, id: req.params.id },
   })
   const [image] = await withUploaders(req.scope, [result.image])
-  res.json({ image })
+  res.json({ image: await withEntryTitles(req, image) })
 }
 
 export async function DELETE(

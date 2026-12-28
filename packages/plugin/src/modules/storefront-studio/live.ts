@@ -7,6 +7,7 @@ import {
   type Definition,
   type DraftContent,
 } from "../../definitions"
+import { productIdOf } from "./entries"
 import {
   StorefrontStudioEntryChannel,
   StorefrontStudioEntryLocale,
@@ -21,6 +22,7 @@ export type LiveRows = Record<string, LiveRow[]>
 /** What visitors see of an entry: columns of its own row, and its other rows. */
 export type LiveState = {
   title: string
+  /** `null` also for a live entry that describes a record of Medusa. */
   slug: string | null
   published_at: Date | string | null
   /** If not, `rows` has a row for each channel. */
@@ -37,6 +39,9 @@ export type LiveState = {
 export type LiveEntry<PublishedAt = string> = {
   id: string
   type: string
+  /** The product that it describes. `null` for every other type. */
+  product_id: string | null
+  /** `""` for one that describes a record of Medusa, and so is `slug`. */
   title: string
   slug: string
   /** Only a preview can have `null`. */
@@ -280,19 +285,21 @@ export function toLiveEntry(
   entry: Pick<LiveState, "title" | "slug" | "published_at"> & {
     id: string
     type: string
+    record_id: string | null
   },
   rows: LiveRows,
   homepageId: string | undefined,
   locale: string | null
 ): LiveEntry | undefined {
   const { id, type, title, slug, published_at } = entry
-  return slug === null || published_at === null
+  return published_at === null
     ? undefined
     : {
         id,
         type,
+        product_id: productIdOf(entry),
         title,
-        slug,
+        slug: slug ?? "",
         published_at: new Date(published_at).toISOString(),
         is_homepage: id === homepageId,
         locale: locale !== null && isLiveIn(rows, locale) ? locale : null,

@@ -52,7 +52,8 @@ export async function unknownProducts(
     }))
 }
 
-async function existingProducts(
+/** The ones of these products that exist, whatever their status. */
+export async function existingProducts(
   container: MedusaContainer,
   ids: string[]
 ): Promise<Set<string>> {

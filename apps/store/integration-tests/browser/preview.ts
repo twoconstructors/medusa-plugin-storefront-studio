@@ -10,13 +10,20 @@ export type Storefront = {
   url: string
   sales_channel_ids: string[] | null
   preview_path: string
+  /** Only the tests of products need another one than the default. */
+  product_path?: string
 }
 
 /** Another option than the one that the test store has. */
-export const setStorefronts = (page: Page, ...storefronts: Storefront[]) =>
-  page.route("**/admin/content/storefronts", (route) =>
+export const setStorefronts = (page: Page, ...options: Storefront[]) => {
+  const storefronts = options.map((storefront) => ({
+    product_path: "/products/:handle",
+    ...storefront,
+  }))
+  return page.route("**/admin/content/storefronts", (route) =>
     route.fulfill({ json: { storefronts } })
   )
+}
 
 const LIFETIME = 15 * 60 * 1000
 
@@ -35,6 +42,15 @@ export function tokenFor(entry_id: string, validFor: number): string {
 /** One that ran out long ago. */
 export const expiredToken = (entry_id: string) =>
   tokenFor(entry_id, -LIFETIME)
+
+/** The storefront's preview page, as the editor opens it. */
+export const previewAddress = (query: {
+  type: string
+  id: string
+  token: string
+  locale?: string
+}) =>
+  `${process.env.BROWSER_TEST_STOREFRONT_URL}/preview?${new URLSearchParams(query)}`
 
 export const hero = (heading: string, fields: object = {}) => ({
   type: "hero",

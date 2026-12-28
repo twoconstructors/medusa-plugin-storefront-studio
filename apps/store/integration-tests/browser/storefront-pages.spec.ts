@@ -1,6 +1,12 @@
 import type { Page } from "@playwright/test"
 import { ENTRIES } from "./editor"
-import { expiredToken, hero, paragraph, textBlock } from "./preview"
+import {
+  expiredToken,
+  hero,
+  paragraph,
+  previewAddress,
+  textBlock,
+} from "./preview"
 import { expect, test as base } from "./test"
 
 type Draft = { title: string; slug: string; blocks: object[]; fields?: object }
@@ -21,12 +27,11 @@ const test = base.extend<{
       async (draft) => (await post(ENTRIES, { type: "page", ...draft })).entry.id
     )
   },
-  previewOf: async ({ post, storefront }, use) => {
+  previewOf: async ({ post }, use) => {
     await use(async (id, given) => {
       const token =
         given ?? (await post(`${ENTRIES}/${id}/preview-token`, {})).token
-      const query = new URLSearchParams({ type: "page", id, token })
-      return `${storefront}/preview?${query}`
+      return previewAddress({ type: "page", id, token })
     })
   },
 })

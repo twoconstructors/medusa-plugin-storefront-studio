@@ -26,6 +26,7 @@ import type {
   ImageWithTextFields,
   PageFields,
   PreviewEntry,
+  ProductFields,
   ProductGridFields,
   RichTextDocument,
   RichTextFields,
@@ -67,6 +68,7 @@ const page: PageFields = {
   seo_image: image,
   hide_from_search: true,
 }
+const product: ProductFields = { description: document }
 const hero: HeroFields = {
   heading: "a",
   text: "b",
@@ -113,6 +115,7 @@ const emptyPage: PageFields = {
   seo_image: null,
   hide_from_search: false,
 }
+const emptyProduct: ProductFields = { description: null }
 const emptyHero: HeroFields = {
   heading: "",
   text: "",
@@ -159,10 +162,13 @@ describe("the types of the answers", () => {
   })
 
   it("have the fields of every content type", () => {
-    expect([...contentTypes.keys()]).toEqual(["page"])
+    expect([...contentTypes.keys()]).toEqual(["page", "product"])
     const type = contentTypes.get("page")
     expect(fieldsOf(type, { ...page, seo_image: "image_1" })).toEqual(page)
     expect(fieldsOf(type, {})).toEqual(emptyPage)
+    const productType = contentTypes.get("product")
+    expect(fieldsOf(productType, { description: stored })).toEqual(product)
+    expect(fieldsOf(productType, {})).toEqual(emptyProduct)
   })
 
   it("have the fields of every block", () => {

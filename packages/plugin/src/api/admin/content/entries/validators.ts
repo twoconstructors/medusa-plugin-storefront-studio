@@ -51,8 +51,16 @@ export type AdminCreatePreviewToken = z.infer<typeof AdminCreatePreviewToken>
  */
 
 export const AdminCreateEntry = z
-  .looseObject({ type: z.string() })
-  .transform(({ type, ...content }) => ({ type, content }))
+  .looseObject({
+    type: z.string(),
+    /** For the type `product`: a create returns the entry that it has already. */
+    product_id: z.string().nullish(),
+  })
+  .transform(({ type, product_id, ...content }) => ({
+    type,
+    product_id,
+    content,
+  }))
 export type AdminCreateEntry = z.infer<typeof AdminCreateEntry>
 
 export const AdminSaveDraft = z

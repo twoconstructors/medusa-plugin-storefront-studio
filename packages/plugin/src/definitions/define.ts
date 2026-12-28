@@ -13,7 +13,13 @@ export type Definition<Field = FieldDefinition | ListDefinition> = {
 }
 
 /** Only a block can have a list: an item's row names the block that it is in. */
-export type ContentTypeDefinition = Definition<FieldDefinition>
+export type ContentTypeDefinition = Definition<FieldDefinition> & {
+  /**
+   * The kind of Medusa's record that each entry of the type describes. Such an
+   * entry has no title, address or channels: those are the record's.
+   */
+  record?: "product"
+}
 
 type DefinitionOf<Fields extends Definition["fields"]> = Definition<
   Fields[keyof Fields]

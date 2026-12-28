@@ -7,6 +7,7 @@ import { imageWithTextBlock } from "./blocks/image-with-text"
 import { productGridBlock } from "./blocks/product-grid"
 import { richTextBlock } from "./blocks/rich-text"
 import { pageType } from "./content-types/page"
+import { productType } from "./content-types/product"
 import type { ContentTypeDefinition, Definition } from "./define"
 
 /** A block that a store defines, with the models that its definition names. */
@@ -36,7 +37,7 @@ const disabled = new Set<string>()
 let ofStore: readonly StoreBlock[] = []
 
 export const contentTypes: ReadonlyMap<string, ContentTypeDefinition> = new Map(
-  [[pageType.type, pageType]]
+  [pageType, productType].map((definition) => [definition.type, definition])
 )
 
 /**

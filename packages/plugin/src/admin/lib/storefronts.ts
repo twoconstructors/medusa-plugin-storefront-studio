@@ -7,6 +7,8 @@ export type Storefront = {
   sales_channel_ids: string[] | null
   /** Where its preview page is, below `url`. */
   preview_path: string
+  /** Where a product's page is, below `url`, with `:handle` for its handle. */
+  product_path: string
 }
 
 /** Which entry is the homepage of a channel, or the default with `null`. */
@@ -103,6 +105,62 @@ export function livePageOf(
     }),
   }
 }
+
+/** Where visitors find a product, or why nobody can be sent there. */
+export type LiveProduct =
+  | { address: string; reason?: undefined }
+  | {
+      address?: undefined
+      reason:
+        | "notPublished"
+        | "noStorefront"
+        | "notShown"
+        | "channelsHidden"
+        | "unknown"
+    }
+
+/**
+ * Where a product of Medusa is, on the first storefront that shows its channels.
+ * Whether it has a rich description makes no difference.
+ */
+export function liveProductOf(
+  product: {
+    handle: string
+    status: string
+    /** `null` when the user may not see them, and never for all of them. */
+    sales_channel_ids: string[] | null
+  },
+  /** `undefined` when not known. */
+  storefronts: Storefront[] | undefined
+): LiveProduct {
+  if (product.status !== "published") {
+    return { reason: "notPublished" }
+  }
+  if (!storefronts) {
+    return { reason: "unknown" }
+  }
+  if (storefronts.length === 0) {
+    return { reason: "noStorefront" }
+  }
+  const channelIds = product.sales_channel_ids
+  if (channelIds === null) {
+    return { reason: "channelsHidden" }
+  }
+  const storefront = storefronts.find((storefront) =>
+    showsChannels(storefront, channelIds)
+  )
+  if (!storefront) {
+    return { reason: "notShown" }
+  }
+  return { address: productAddress(storefront, product.handle) }
+}
+
+/** Where visitors find a product, once they can see it. */
+export const productAddress = (
+  { url, product_path }: Storefront,
+  handle: string
+): string =>
+  url + product_path.split(":handle").join(encodeURIComponent(handle))
 
 /**
  * Its preview page, for as long as the token is valid. Without a language, it

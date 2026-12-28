@@ -207,6 +207,8 @@ A post is a page with an excerpt, a cover, an author, a date and any number of c
 
 Decided on 22 December 2026: an editor opens the rich description from the Medusa product page, or from a list of all products in the Storefront section. Both open the same entry, and each product has only one.
 
+- **On the product’s page,** the section “Storefront description” shows the status of the rich description, the start of its text, its blocks, its translations, and who edited it when. “Edit” opens the editor, which leads back to that page, or to the list when the product is gone or the description was deleted before the editor could load it. Without a rich description, the section says that visitors get Medusa’s plain one, and has “Write description”.
+- **In the list,** the name of a product with a rich description opens the editor. For any other product, “Write description” in its menu begins the first draft, so that looking at a product never does.
 - **What it holds:** a rich description, and optional blocks for the rest of the product page. It has drafts, translations, versions and live preview like a page.
 - **Medusa’s own description stays** as plain text, for product cards, search and feeds. The first draft starts from it. The two are not kept in sync afterwards.
 - **No rich description yet:** the storefront shows Medusa’s plain one. The products list shows which products have none, a draft or a published one.
@@ -338,7 +340,7 @@ The editor sends the frame a new token before the old one expires, and keeps try
 - **The widths** are 768 pixels for a tablet, 390 for a phone, and for a desktop all the room beside the form, so that the storefront shows what it has for that width.
 - **While a page has no blocks,** the preview says that blocks show up there, in place of the storefront.
 - **When a storefront does not answer** within 10 seconds, its place says so, with what to check, and the page can still be edited and published.
-- **Earlier versions:** History shows them in the same preview, so a token can name a version as well as the draft. A version is shown on the storefronts of its own channels. Without a storefront, it can still be restored.
+- **Earlier versions:** History shows them in the same preview, so a token can name a version as well as the draft. A version is shown on the storefronts of its own channels, and that of a product’s description on those of the product’s channels now. Without a storefront, it can still be restored.
 - **In a new tab,** the preview works until its token runs out, because the editor cannot renew it there.
 - **Address patterns (proposed):** the options also hold a path for each type, such as `/blog/:slug`. The defaults follow Medusa’s starter storefront. “Open live page”, the menu editor and the menu API all use them.
 
@@ -346,7 +348,8 @@ The editor sends the frame a new token before the old one expires, and keeps try
 
 Pages, posts, product descriptions and custom types share one full-screen editor with three tabs: Content, Settings and History. Product descriptions have no Settings tab.
 
-- **Content** starts with the title, which menus and search results also use, and then the blocks. Until a page is published for the first time, its address is here, below the title.
+- **For a product,** Content starts with a box that names it, says that its name, price and photos stay in Medusa, and opens it there in a new tab. Below are the description and the optional blocks. Languages are switched in the summary before a publish, which therefore also opens for a live description without changes: one that is off shows Medusa’s plain description. A product that is not published in Medusa says so, and its description can be published already.
+- **Content** of a page starts with the title, which menus and search results also use, and then the blocks. Until a page is published for the first time, its address is here, below the title.
 - **Settings** holds the address in each language, the languages that are on, the sales channels and the SEO fields. The original’s address moves here from Content with the first publish, and stays here when the page is unpublished, so it is never in both.
 - **Adding a block** always opens the same drawer on the right, also on an empty page.
 - **Undo and Redo** sit above the preview. They cover changes made since the page was opened, in Content, Settings and every language, and each one saves the draft again, also after a publish. Ctrl or Cmd with Z undoes, and with Shift and Z, or Ctrl with Y, redoes. Typing in one field without a long pause is one change. An undo opens the place where the change was. What the store no longer allows, such as a block that is switched off, cannot come back: the editor asks before it is taken out, and the list of changes starts again. So does it with someone else’s version, and with one that is restored. History covers older versions. The phone editor leaves the buttons out.

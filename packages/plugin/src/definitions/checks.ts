@@ -7,6 +7,7 @@ export type ContentError = {
   path: string
   code:
     | FieldProblem["code"]
+    | "belongs_to_product"
     | "changed_in_medusa"
     | "disabled_block"
     | "duplicate_locale"
@@ -117,6 +118,26 @@ export function checkSlug(
     })
   }
   return slug
+}
+
+/**
+ * Refuses what an entry that describes a record of Medusa cannot have, because the
+ * record has it. `filled` tells for each key whether there is something in it.
+ */
+export function refuseOfRecord(
+  filled: Record<string, boolean>,
+  path: string,
+  errors: ContentError[]
+): void {
+  for (const [key, isFilled] of Object.entries(filled)) {
+    if (isFilled) {
+      errors.push({
+        path: path === "" ? key : `${path}.${key}`,
+        code: "belongs_to_product",
+        message: "This belongs to the product. Change it there.",
+      })
+    }
+  }
 }
 
 /**

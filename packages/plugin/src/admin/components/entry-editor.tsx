@@ -33,6 +33,11 @@ import {
 import { DraftStore, type DraftState, type Undone } from "../lib/draft-store"
 import { isDragging } from "../lib/dragging"
 import {
+  EditedTypeContext,
+  useTextContext,
+  type EditedType,
+} from "../lib/edited-type"
+import {
   publishDraft,
   readEntry,
   readVersion,
@@ -54,9 +59,12 @@ import { editsOf } from "../lib/medusa-edits"
 import { losesOutdated, outdatedPaths } from "../lib/outdated"
 import { nextMissing, placesOf, shownPath, type Place } from "../lib/places"
 import { errorsByPath, problemsOf } from "../lib/problems"
-import { PAGES_PATH } from "../lib/sections"
+import { useEditedProduct, type EditedProduct } from "../lib/product-descriptions"
+import { returnFocusTo } from "../lib/return-focus"
+import { editorPath, listPath, openedFromIn } from "../lib/sections"
 import { withShortNames } from "../lib/short-names"
 import { useVersionDate } from "../lib/use-edited-at"
+import { isMissing } from "../lib/use-error-text"
 import { useFailureText } from "../lib/use-failure-text"
 import { useLeaveGuard } from "../lib/use-leave-guard"
 import { asShown } from "../lib/use-page-title"
@@ -69,6 +77,7 @@ import { BlockList, blockButton, blockMenuButton } from "./block-list"
 import { ChangesDialog } from "./changes-dialog"
 import { ChannelsField } from "./channels-field"
 import { DefinitionFields } from "./definition-fields"
+import { DescribedProductNotice } from "./described-product"
 import type { SettleEdit } from "./edit-choice"
 import { EditorHeader, EditorState, PUBLISH_BUTTON_ID } from "./editor-header"
 import { EditorViews } from "./editor-views"
@@ -78,12 +87,13 @@ import { History, type ChosenVersion } from "./history"
 import { LanguageSelect, LoadLanguages } from "./language-select"
 import { LanguageSwitches } from "./language-switches"
 import { itemButton } from "./list-field"
-import { LiveMessage } from "./live-message"
+import { LiveDescriptionMessage, LivePageMessage } from "./live-message"
 import { LoadFailure } from "./load-failure"
 import { Notice } from "./notice"
 import { Preview } from "./preview"
 import { ProblemList } from "./problem-list"
 import { PublishSummary } from "./publish-summary"
+import { focusRowMenu } from "./row-menu"
 import { SettingsSection } from "./settings-section"
 import { StorefrontSelect } from "./storefront-select"
 import {
@@ -95,40 +105,75 @@ import { TranslationSummary } from "./translation-summary"
 import { UndoButtons, UndoneMessage, type UndoKind } from "./undo-buttons"
 import { RestorePrompt, VersionBar } from "./version-bar"
 
-const TYPE = "page"
-
 /** The tab that has no form. */
 const HISTORY = "history"
 
 /** The button that opens a new page. The list has one, and never two. */
 export const CREATE_BUTTON_ID = "sfs-create-page"
 
+/** Above the list of the products, which has no button for a new one. */
+export const PRODUCTS_HEADING_ID = "sfs-products-heading"
+
 /** About how much of a title a search engine shows. */
 const SEARCH_TITLE_LENGTH = 60
 
+/** The key above what is said before there is anything to edit. */
+const textsOf = (type: EditedType) =>
+  type === "product"
+    ? "storefrontStudio.products.editor"
+    : "storefrontStudio.editor"
+
 /**
- * The full-screen editor of a page, or without an id of a new one, over the list
- * that it was opened from. That list's search and filters stay in the address.
+ * The full-screen editor of a page or of a product's description, over the list that
+ * it was opened from. That list's search and filters stay in the address. One that was
+ * opened from Medusa's page of the product leads back there.
  */
-export const PageEditor = ({
-  pageId,
+export const EntryEditor = ({
+  type,
+  entryId,
   onCreated,
 }: {
-  pageId: string | undefined
-  onCreated: (pageId: string) => void
+  type: EditedType
+  /** Missing for a new page. A description is created before it is opened. */
+  entryId: string | undefined
+  onCreated?: (entryId: string) => void
 }) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { search } = useLocation()
-  const opened = useOpenedEntry(TYPE, pageId)
+  const { search, state } = useLocation()
+  const openedFrom = openedFromIn(state)
+  const opened = useOpenedEntry(type, entryId)
   const refreshLists = useRefreshLists()
   const [opener] = useState(() => document.activeElement)
+  const texts = textsOf(type)
+  const productId = opened.data?.entry?.product_id
+  /** Missing for a page. It has a title, an address and channels of its own. */
+  const product = useEditedProduct(productId)
 
+  const showList = () =>
+    navigate({ pathname: listPath(type), search }, { replace: true })
+  /**
+   * Medusa has no page any more of a product that is deleted. Without its description,
+   * which goes with it, nothing here says which product it was.
+   */
+  const isGone = product?.state === "gone" || isMissing(opened.error)
   const close = () =>
-    navigate({ pathname: PAGES_PATH, search }, { replace: true })
+    openedFrom && !isGone
+      ? navigate(openedFrom, { replace: true })
+      : showList()
 
-  // However it is left. The list is there again, but as it was before.
-  useEffect(() => () => void refreshLists(), [])
+  const addressBefore = useHref(openedFrom?.pathname ?? "")
+  // However it is left, also by the browser's own button.
+  useEffect(
+    () => () => {
+      // The list is there again, but as it was before.
+      void refreshLists()
+      if (openedFrom && window.location.pathname === addressBefore) {
+        returnFocusTo(openedFrom.pathname)
+      }
+    },
+    []
+  )
 
   return (
     <FocusModal open onOpenChange={(isOpen) => !isOpen && close()}>
@@ -138,14 +183,18 @@ export const PageEditor = ({
         onCloseAutoFocus={(event) => {
           // Without a trigger of its own, the modal would drop the focus.
           event.preventDefault()
-          const back =
-            pageId !== undefined &&
+          if (
+            entryId !== undefined &&
             opener instanceof HTMLElement &&
             opener !== document.body &&
             opener.isConnected
-              ? opener
-              : document.getElementById(CREATE_BUTTON_ID)
-          back?.focus()
+          ) {
+            opener.focus()
+          } else if (type === "page") {
+            document.getElementById(CREATE_BUTTON_ID)?.focus()
+          } else if (productId == null || !focusRowMenu(productId)) {
+            document.getElementById(PRODUCTS_HEADING_ID)?.focus()
+          }
         }}
         onEscapeKeyDown={(event) => {
           // It puts back what is dragged, and does not close the editor as well, not
@@ -165,24 +214,31 @@ export const PageEditor = ({
         }}
       >
         {opened.data ? (
-          <Editor opened={opened.data} onCreated={onCreated} />
+          <EditedTypeContext value={type}>
+            <Editor
+              type={type}
+              opened={opened.data}
+              product={product}
+              onCreated={onCreated}
+            />
+          </EditedTypeContext>
         ) : (
           <>
             <EditorHeader>
               <FocusModal.Title asChild>
-                <h1 className="sr-only">{t("storefrontStudio.editor.title")}</h1>
+                <h1 className="sr-only">{t(`${texts}.title`)}</h1>
               </FocusModal.Title>
             </EditorHeader>
             {opened.isError ? (
               <LoadFailure
-                texts="storefrontStudio.editor"
+                texts={texts}
                 error={opened.error}
                 isFetching={opened.isFetching}
                 onRetry={() => opened.refetch()}
-                onClose={close}
+                onClose={showList}
               />
             ) : (
-              <Loading />
+              <Loading text={t(`${texts}.loading`)} />
             )}
           </>
         )}
@@ -192,19 +248,25 @@ export const PageEditor = ({
 }
 
 const Editor = ({
+  type,
   opened: { definition, blockTypes, empty, entry: openedEntry, wasPublished },
+  product,
   onCreated,
 }: {
+  type: EditedType
   opened: OpenedEntry
-  onCreated: (pageId: string) => void
+  /** Missing for a page. */
+  product: EditedProduct | undefined
+  onCreated: ((entryId: string) => void) | undefined
 }) => {
   const { t } = useTranslation()
+  const isPage = product === undefined
   const [store] = useState(
     () =>
       new DraftStore<Entry>({
         entry: openedEntry,
         empty,
-        send: sendDraft(TYPE),
+        send: sendDraft(type),
         publish: publishDraft,
         restore: restoreVersion,
         read: readEntry,
@@ -235,8 +297,7 @@ const Editor = ({
   }, [store])
   const state = useSyncExternalStore(store.subscribe, store.getState)
   const { entry, content, stored, refused, failure } = state
-  const pageTitle =
-    asShown(content.title) || t("storefrontStudio.editor.untitled")
+  const { title, summaryTitle, doneText } = useTitles(content.title, product)
   const { progress, isRestoring } = state
   const isPublishing = progress === "publishing"
   /** What is typed while the draft may be replaced would be lost. */
@@ -318,9 +379,16 @@ const Editor = ({
     if (failure?.reason === "conflict") {
       setShowingChanges(true)
     }
+    if (failure?.reason === "deleted") {
+      // Its product can be gone too.
+      product?.refetch()
+    }
   }, [failure])
 
-  const guard = useLeaveGuard(store, entry && `${PAGES_PATH}/${entry.id}`)
+  const guard = useLeaveGuard(
+    store,
+    entry && editorPath({ type, id: entry.id })
+  )
   useEffect(() => {
     // The connection came back while it was asking.
     if (guard.isAsking && !store.isUnsaved()) {
@@ -331,7 +399,7 @@ const Editor = ({
   useEffect(() => {
     // Not on the way out, which this would call off.
     if (createdId !== undefined && !guard.isLeaving) {
-      onCreated(createdId)
+      onCreated?.(createdId)
     }
   }, [createdId, guard.isLeaving])
 
@@ -372,9 +440,12 @@ const Editor = ({
   const [chosen, setChosen] = useState<ChosenVersion>()
   const version = useVersion(entry?.id, chosen?.number)
   const storefronts = useShownStorefronts(
-    // A new entry is in all channels until it is stored.
-    (chosen && version.data ? version.data : entry?.draft)?.sales_channel_ids ??
-      null
+    product
+      ? // Those that it has now, also for a version from before. `null` is unknown.
+        (product.product?.sales_channel_ids ?? undefined)
+      : // A new entry is in all channels until it is stored.
+        ((chosen && version.data ? version.data : entry?.draft)
+          ?.sales_channel_ids ?? null)
   )
   /** How often an alt text was saved here, which the preview shows too. */
   const [imageSaves, setImageSaves] = useState(0)
@@ -405,9 +476,14 @@ const Editor = ({
   const [isPreparing, setPreparing] = useState(false)
   /** Whether the summary is open, from which it is published. */
   const [isReviewing, setReviewing] = useState(false)
-  const review = async () => {
+  /**
+   * Whether the summary is the only place that switches a language, because there
+   * are no Settings. It then opens for what is live as it is too.
+   */
+  const isSwitchedInSummary = !isPage && codes.length > 0
+  const review = async (alsoUnchanged = false) => {
     setPreparing(true)
-    const isReady = await store.prepare()
+    const isReady = await (alsoUnchanged ? store.settle() : store.prepare())
     setPreparing(false)
     if (isReady) {
       setReviewing(true)
@@ -438,6 +514,7 @@ const Editor = ({
       return
     }
     const isInContent =
+      !isPage ||
       block !== undefined ||
       originalPath(path) === "title" ||
       (path === "slug" && !isPublished)
@@ -601,8 +678,15 @@ const Editor = ({
             // A translation goes by how it was when it got the focus.
             activeElement.blur()
           }
-          if (!focusField(path) && block !== undefined) {
-            focus(blockButton(block))
+          if (!focusField(path)) {
+            // The switch of a description's language is only in the summary.
+            focus(
+              block !== undefined
+                ? blockButton(block)
+                : activeElement instanceof HTMLElement
+                  ? activeElement
+                  : undefined
+            )
           }
         },
       })
@@ -621,8 +705,11 @@ const Editor = ({
     }
   }
   useUndoKeys(step)
+  const publishingText = t("storefrontStudio.editor.undo.publishing", {
+    context: isPage ? undefined : "product",
+  })
   const reasonNotToStep = isPublishing
-    ? t("storefrontStudio.editor.undo.publishing")
+    ? publishingText
     : isRestoring
       ? t("storefrontStudio.editor.publish.reasons.restoring")
       : chosen && t("storefrontStudio.editor.undo.viewing")
@@ -631,7 +718,7 @@ const Editor = ({
   const reasonNotToRestore =
     reason === undefined || reason === "unchanged"
       ? isPublishing
-        ? t("storefrontStudio.editor.undo.publishing")
+        ? publishingText
         : undefined
       : t(`storefrontStudio.editor.publish.reasons.${reason}`)
 
@@ -659,6 +746,31 @@ const Editor = ({
     seo_image: t("storefrontStudio.editor.search.image"),
   }
   const searchTitleId = useId()
+  /** The fields of the type: of a page those for search engines. */
+  const ownFields = (hints?: Record<string, string>) =>
+    translating ? (
+      <TranslationFields
+        // Each language has its own, and what is done there stays there.
+        key={`own-${translating.language.code}`}
+        group="content_types"
+        definition={definition}
+        pathOf={fieldPath}
+        translating={translating}
+        hints={hints}
+      />
+    ) : (
+      <DefinitionFields
+        group="content_types"
+        definition={definition}
+        values={content.fields}
+        pathOf={fieldPath}
+        errors={errors}
+        hints={hints}
+        onChange={(name, value, isTyped) =>
+          store.change({ [fieldPath(name)]: value }, isTyped)
+        }
+      />
+    )
   /** What is about the draft and stops nothing is only above its form. */
   const isForm = tab !== HISTORY
 
@@ -678,9 +790,14 @@ const Editor = ({
       >
         <EditorHeader>
           <EditorState
-            title={pageTitle}
+            title={title}
             state={state}
-            reason={reason}
+            reason={
+              reason === "unchanged" && isSwitchedInSummary
+                ? undefined
+                : reason
+            }
+            doneText={doneText}
             selectors={
               <>
                 <StorefrontSelect
@@ -708,7 +825,7 @@ const Editor = ({
               </>
             }
             isPreparing={isPreparing}
-            onPublish={() => void review()}
+            onPublish={() => void review(isSwitchedInSummary)}
           />
         </EditorHeader>
         <EditorViews
@@ -725,9 +842,10 @@ const Editor = ({
                 />
               )}
               <Preview
-                type={TYPE}
-                title={pageTitle}
+                type={type}
+                title={title}
                 entry={entry}
+                product={product}
                 version={chosen && version}
                 locale={language?.code}
                 storefronts={storefronts}
@@ -750,9 +868,11 @@ const Editor = ({
                 <Tabs.Trigger ref={contentTab} value="content">
                   {t("storefrontStudio.editor.tabs.content")}
                 </Tabs.Trigger>
-                <Tabs.Trigger value="settings">
-                  {t("storefrontStudio.editor.tabs.settings")}
-                </Tabs.Trigger>
+                {isPage && (
+                  <Tabs.Trigger value="settings">
+                    {t("storefrontStudio.editor.tabs.settings")}
+                  </Tabs.Trigger>
+                )}
                 <Tabs.Trigger value={HISTORY}>
                   {t("storefrontStudio.editor.tabs.history")}
                 </Tabs.Trigger>
@@ -769,6 +889,7 @@ const Editor = ({
               {/* The dialog says the same, and offers the same. */}
               {failure && !(isShowingChanges && failure.reason === "conflict") && (
                 <FailureNotice
+                  type={type}
                   state={state}
                   failure={failure}
                   onRetry={() => void store.save()}
@@ -843,7 +964,12 @@ const Editor = ({
                 className="sfs-editor-form"
                 inert={isInert}
               >
-                {translating ? (
+                {product ? (
+                  <>
+                    <DescribedProductNotice product={product} />
+                    {ownFields()}
+                  </>
+                ) : translating ? (
                   <TranslationField
                     // Each language has its own, and what is done there stays there.
                     key={`title-${translating.language.code}`}
@@ -907,69 +1033,55 @@ const Editor = ({
                   stored={stored.blocks}
                   refused={refused}
                   problems={problemByPath}
-                  hasTitle={!isPublished}
+                  hasTitle={!isPage || !isPublished}
                   translating={translating}
                   openKeys={openBlocks}
                   onOpenChange={openBlock}
                   store={store}
                 />
               </Tabs.Content>
-              <Tabs.Content
-                value="settings"
-                className="sfs-editor-form"
-                inert={isInert}
-              >
-                <AddressSettings
-                  content={content}
-                  languages={languages}
-                  isPublished={isPublished}
-                  errors={errors}
-                  onChange={(path, slug) => store.change({ [path]: slug }, true)}
-                />
-                <LanguageSwitches
-                  languages={languages?.languages ?? []}
-                  status={statuses}
-                  isHomepage={isHome}
-                  onChange={(code, isOn) =>
-                    store.change({ [translationPath("is_enabled", code)]: isOn })
-                  }
-                />
-                <ChannelsField
-                  ids={content.sales_channel_ids}
-                  error={errors.sales_channel_ids}
-                  onChange={(sales_channel_ids) =>
-                    store.change({ sales_channel_ids })
-                  }
-                />
-                {/* Only these follow the language that is chosen. */}
-                <SettingsSection
-                  key={`search-${language?.code}`}
-                  id={searchTitleId}
-                  title={t("storefrontStudio.editor.search.title")}
+              {isPage && (
+                <Tabs.Content
+                  value="settings"
+                  className="sfs-editor-form"
+                  inert={isInert}
                 >
-                  {translating ? (
-                    <TranslationFields
-                      group="content_types"
-                      definition={definition}
-                      pathOf={fieldPath}
-                      translating={translating}
-                      hints={searchHints}
-                    />
-                  ) : (
-                    <DefinitionFields
-                      group="content_types"
-                      definition={definition}
-                      values={content.fields}
-                      pathOf={fieldPath}
-                      errors={errors}
-                      hints={searchHints}
-                      onChange={(name, value, isTyped) =>
-                        store.change({ [fieldPath(name)]: value }, isTyped)
-                      }
-                    />
-                  )}
-                </SettingsSection>
-              </Tabs.Content>
+                  <AddressSettings
+                    content={content}
+                    languages={languages}
+                    isPublished={isPublished}
+                    errors={errors}
+                    onChange={(path, slug) =>
+                      store.change({ [path]: slug }, true)
+                    }
+                  />
+                  <LanguageSwitches
+                    languages={languages?.languages ?? []}
+                    status={statuses}
+                    isHomepage={isHome}
+                    onChange={(code, isOn) =>
+                      store.change({
+                        [translationPath("is_enabled", code)]: isOn,
+                      })
+                    }
+                  />
+                  <ChannelsField
+                    ids={content.sales_channel_ids}
+                    error={errors.sales_channel_ids}
+                    onChange={(sales_channel_ids) =>
+                      store.change({ sales_channel_ids })
+                    }
+                  />
+                  {/* Only these follow the language that is chosen. */}
+                  <SettingsSection
+                    key={`search-${language?.code}`}
+                    id={searchTitleId}
+                    title={t("storefrontStudio.editor.search.title")}
+                  >
+                    {ownFields(searchHints)}
+                  </SettingsSection>
+                </Tabs.Content>
+              )}
               <Tabs.Content
                 value={HISTORY}
                 className="sfs-editor-form"
@@ -1000,13 +1112,21 @@ const Editor = ({
             </p>
           )}
         </div>
-        {entry && progress === "live" && (
-          <LiveMessage
-            title={pageTitle}
-            entry={entry}
-            storefront={storefronts.current}
-          />
-        )}
+        {entry &&
+          progress === "live" &&
+          (product ? (
+            <LiveDescriptionMessage
+              title={doneText}
+              product={product}
+              storefront={storefronts.current}
+            />
+          ) : (
+            <LivePageMessage
+              title={doneText}
+              entry={entry}
+              storefront={storefronts.current}
+            />
+          ))}
         {/* One question at a time: whoever leaves is asked about that first. */}
         {isShowingChanges && !guard.isLeaving && (
           <ChangesDialog
@@ -1020,7 +1140,8 @@ const Editor = ({
         )}
         {entry && isReviewing && !isShowingChanges && !guard.isLeaving && (
           <PublishSummary
-            title={pageTitle}
+            title={summaryTitle}
+            product={product}
             entry={entry}
             content={content}
             definition={definition}
@@ -1062,6 +1183,36 @@ const Editor = ({
       </LanguagesContext>
     </ImageSavedContext>
   )
+}
+
+/** What is edited, by its name, and that name in the texts about its publish. */
+function useTitles(pageTitle: string, product: EditedProduct | undefined) {
+  const { t } = useTranslation()
+  if (!product) {
+    const title = asShown(pageTitle) || t("storefrontStudio.editor.untitled")
+    return {
+      title,
+      summaryTitle: t("storefrontStudio.editor.publish.summary.title", { title }),
+      doneText: t("storefrontStudio.editor.publish.done", { title }),
+    }
+  }
+  const { name } = product
+  const isSeen = product.product?.status === "published"
+  const text = (key: string) =>
+    name === undefined
+      ? t(`storefrontStudio.products.editor.${key}NoName`)
+      : t(`storefrontStudio.products.editor.${key}`, { title: name })
+  return {
+    title:
+      name ??
+      // It is there in a moment.
+      (product.state === "loading"
+        ? "…"
+        : t("storefrontStudio.products.editor.title")),
+    summaryTitle: text("publish"),
+    // Visitors cannot see it as long as its product is not published.
+    doneText: text(isSeen ? "live" : "published"),
+  }
 }
 
 /**
@@ -1156,6 +1307,7 @@ function reasonNotToPublish({
  * restored, with what can be done about it.
  */
 const FailureNotice = ({
+  type,
   state,
   failure,
   onRetry,
@@ -1164,6 +1316,7 @@ const FailureNotice = ({
   onCreateAgain,
   onShowChanges,
 }: {
+  type: EditedType
   state: DraftState<Entry>
   failure: NonNullable<DraftState<Entry>["failure"]>
   /** Saves, or finds out what came of a restore. */
@@ -1176,7 +1329,8 @@ const FailureNotice = ({
   const { t } = useTranslation()
   const failureText = useFailureText()
   const loginAddress = useHref("/login")
-  const listAddress = useHref(PAGES_PATH)
+  const listAddress = useHref(listPath(type))
+  const context = useTextContext()
   const { reason } = failure
   const { failed } = state
   const isUnsaved = failed === "save" || state.isBlocked
@@ -1185,7 +1339,7 @@ const FailureNotice = ({
     <Notice role="alert">
       <div className="flex flex-col items-start gap-y-2">
         <p>
-          {t(`storefrontStudio.editor.failed.${failed}`)}{" "}
+          {t(`storefrontStudio.editor.failed.${failed}`, { context })}{" "}
           {isUnsaved &&
             failed !== "save" &&
             `${t("storefrontStudio.editor.failed.save")} `}
@@ -1299,21 +1453,18 @@ const LeavePrompt = ({
   )
 }
 
-const Loading = () => {
-  const { t } = useTranslation()
-  return (
-    <div className="sfs-editor-main">
-      <div role="status" className="sfs-editor-panel">
-        <div className="sfs-editor-tab-bar border-b" />
-        <span className="sr-only">{t("storefrontStudio.editor.loading")}</span>
-        <div className="sfs-editor-body sfs-editor-form">
-          <Skeleton style={{ height: 56 }} />
-          <Skeleton style={{ height: 52 }} />
-        </div>
-      </div>
-      <div className="sfs-preview">
-        <div className="sfs-preview-bar bg-ui-bg-base border-b" />
+const Loading = ({ text }: { text: string }) => (
+  <div className="sfs-editor-main">
+    <div role="status" className="sfs-editor-panel">
+      <div className="sfs-editor-tab-bar border-b" />
+      <span className="sr-only">{text}</span>
+      <div className="sfs-editor-body sfs-editor-form">
+        <Skeleton style={{ height: 56 }} />
+        <Skeleton style={{ height: 52 }} />
       </div>
     </div>
-  )
-}
+    <div className="sfs-preview">
+      <div className="sfs-preview-bar bg-ui-bg-base border-b" />
+    </div>
+  </div>
+)

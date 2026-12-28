@@ -2,24 +2,50 @@ import type {
   Entry,
   PageFields,
   PreviewEntry,
+  ProductEntry,
+  ProductFields,
 } from "medusa-storefront-studio-react"
 import { cache } from "react"
 import { getFromStore } from "./medusa"
 
 export type Page = Entry<PageFields>
-export type PreviewPage = PreviewEntry<PageFields>
+export type PreviewPage = PreviewEntry<PageFields> & { type: "page" }
+/** The description of a product. */
+export type PreviewProduct = PreviewEntry<ProductFields> & {
+  type: "product"
+  product_id: string
+}
 
 /** Why there is nothing to preview. */
 export type PreviewProblem = "refused" | "missing" | "failed"
 
 /** `null` when there is none. Asked once for each request. */
-export const getHomepage = cache(() => getLive("home"))
+export const getHomepage = cache(() => getLive<Page>("home"))
 
 export const getPage = cache((slug: string) =>
-  getLive(`entries/page/${encodeURIComponent(slug)}`)
+  getLive<Page>(`entries/page/${encodeURIComponent(slug)}`)
 )
 
-async function getLive(path: string): Promise<Page | null> {
+/**
+ * The rich description of a product, or `null` to show Medusa's plain one. Its
+ * `locale` is the language that it is in, which can be the original for one that
+ * was asked for. Never throws: a product can be bought without it.
+ */
+export async function getDescription(
+  productId: string,
+  locale: string
+): Promise<ProductEntry | null> {
+  try {
+    return await getLive(
+      `products/${encodeURIComponent(productId)}${localeQuery(locale)}`
+    )
+  } catch (error) {
+    console.error("The description of a product could not be loaded", error)
+    return null
+  }
+}
+
+async function getLive<Found>(path: string): Promise<Found | null> {
   const answer = await get(path)
   if (answer.status === 404) {
     return null
@@ -41,13 +67,13 @@ export async function getPreview(
   id: string,
   token: string,
   locale: string
-): Promise<PreviewPage | PreviewProblem> {
+): Promise<PreviewPage | PreviewProduct | PreviewProblem> {
   if (!SENDABLE.test(token)) {
     return "refused"
   }
-  const query = locale &&`?${new URLSearchParams({ locale })}`
+  const path = `preview/${encodeURIComponent(id)}${localeQuery(locale)}`
   try {
-    const answer = await get(`preview/${encodeURIComponent(id)}${query}`, {
+    const answer = await get(path, {
       "x-storefront-studio-preview-token": token,
     })
     if (answer.ok) {
@@ -66,5 +92,8 @@ export async function getPreview(
   return "failed"
 }
 
-const get = (path: string, headers?: Record<string, string>) =>
+const localeQuery = (locale: string) =>
+  locale && `?${new URLSearchParams({ locale })}`
+
+const get = (path: string,headers?: Record<string, string>) =>
   getFromStore(`content/${path}`, headers)

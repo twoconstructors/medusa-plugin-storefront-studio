@@ -195,11 +195,14 @@ function rowsById(
     return new Map()
   }
   const { translations = {}, blocks } = content
+  const typeDefinition = contentTypes.get(type)
   const rows: TextRow[] = [
     {
       reference: toSnakeCase(StorefrontStudioEntry.name),
       id,
-      fields: ["title"],
+      // Without one of its own, a text that someone gives it in Medusa's screen
+      // is not an edit: no draft could settle it.
+      fields: typeDefinition?.record === undefined ? ["title"] : [],
       translations: mapLocales(
         translations,
         ({ title }): TranslatedFields => (title ? { title } : {})
@@ -211,7 +214,6 @@ function rowsById(
       },
     },
   ]
-  const typeDefinition = contentTypes.get(type)
   if (typeDefinition) {
     rows.push({
       ...describe(typeDefinition),

@@ -1,8 +1,8 @@
 # medusa-plugin-storefront-studio
 
-Content pages for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
+Content pages and rich product descriptions for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with six kinds of blocks: Hero, Product grid, Image with text, Rich text, FAQ and Call to action, and with [blocks of your own](#your-own-blocks). The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language.
+> **Before the first release.** The plugin is not on npm yet. It has pages with six kinds of blocks: Hero, Product grid, Image with text, Rich text, FAQ and Call to action, and with [blocks of your own](#your-own-blocks). The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language. Each product can have [a rich description](#product-descriptions), with blocks, translations, history and preview as a page has.
 
 ## Set up
 
@@ -36,7 +36,7 @@ options: {
 
 ### Storefronts
 
-A storefront can show a draft before it is published, beside the form in [the editor](#the-editor). It gets the draft with [a short-lived token](#preview-a-draft), and needs [a preview page](#the-preview-page) for that. Name each storefront that has one. The option also says where [published pages](#the-storefront-section) can be opened: a homepage at the storefront's `url`, and any other page at `url`, a slash and its address. Without this option there is no preview and no link to a published page, and everything else works:
+A storefront can show a draft before it is published, beside the form in [the editor](#the-editor). It gets the draft with [a short-lived token](#preview-a-draft), and needs [a preview page](#the-preview-page) for that. Name each storefront that has one. The option also says where [published pages](#the-storefront-section) can be opened: a homepage at the storefront's `url`, any other page at `url`, a slash and its address, and a product at `url` and `product_path`. Without this option there is no preview and no link to a published page or a product, and everything else works:
 
 ```ts
 options: {
@@ -46,6 +46,7 @@ options: {
       url: "https://balticlinen.example/lv",
       sales_channel_ids: ["sc_01…"],
       preview_path: "/preview",
+      product_path: "/products/:handle",
     },
   ],
 }
@@ -55,6 +56,7 @@ options: {
 - **`url`** is where the storefront's pages begin. It starts with `https://` or `http://` and can have a path, such as a country code, but no query, hash or login. A slash at its end is dropped.
 - **`sales_channel_ids`** are the channels that the storefront shows, the same as those of its publishable key. Leave it out when it shows all of them.
 - **`preview_path`** is where its preview page is, below `url`. It is `/preview` when you leave it out.
+- **`product_path`** is where its page of a product is, below `url`, with `:handle` in the place of the product's handle. No other placeholder is allowed, such as `:country` or `[country]`. It is `/products/:handle` when you leave it out.
 
 A malformed or misspelt key stops the server with a message that names it.
 
@@ -289,7 +291,7 @@ An earlier version of a page still has the block. After restoring one, the edito
 
 ## The Storefront section
 
-Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages** and [**Media**](#media). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
+Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages**, [**Media**](#media) and [**Product descriptions**](#product-descriptions). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
 
 - **Translations** says "All ready", "1 of 2 ready" or "Not started", over the languages that are on for the page. A language is ready when no text is missing or out of date. Point at it, tap it or go to it with the keyboard to read which languages need work: how many of their texts are missing or out of date, or that they are not started. A page that is off in every language has nothing left to translate, so it says "All ready".
 - **On a phone,** a page has its title and its status, and its translations only when they need work. Tap it to open it, tap the translations to read which languages need work, or tap the three dots for its menu. The number of results is shown only when the list has more than one page. The button at the top opens the menu with the sections. In a window that is too narrow for all columns, the list scrolls sideways.
@@ -304,6 +306,28 @@ Medusa's menu gets one item, **Storefront**, which has a menu of its own with **
 A homepage has a house beside its title that names its sales channels. It can be neither unpublished nor deleted until another page has taken its place; the menu says so.
 
 The texts are in English.
+
+### Product descriptions
+
+**Product descriptions**, at `/app/storefront/products`, lists all products of your Medusa store, the last created first. Each has Medusa's plain description beside the status, the translations and the last edit of its rich one, or "None yet".
+
+- **Find products** by Medusa's own search, by filtering on the status of the rich description, and by sorting on the product's title or creation. All of it is in the address, so you can bookmark a list.
+- **Write description,** in a product's menu, begins the rich description with Medusa's plain text and its translations, and opens the editor. From then on, click the product's name, or **Edit** in its menu.
+- **Open on storefront,** in a product's menu, opens its page in a new tab, on the first of your [storefronts](#storefronts) that shows one of its sales channels. It works without a rich description too. When the product is not published in Medusa, no storefront shows it, or the user may not read sales channels in Medusa, the menu says so.
+- **Unpublish** takes the rich description offline and keeps its draft and history. Visitors get Medusa's plain description instead.
+- **Delete** removes the rich description for good, after you type the product's name. The product stays.
+
+**On a product's own page in Medusa,** the section **Storefront description** shows the status of the rich description, the start of its text, its blocks, its translations, and who edited it when. **Edit** opens the editor, and closing that leads back to the product's page, or to the list when the product is gone or the description was deleted before the editor could load it. When there is no rich description yet, **Write description** begins one there. The section is at the bottom of the page. Like the other parts of the page, it can be moved with Medusa's own means of arranging it.
+
+A user needs Medusa's permission to read products to see the list and what is in the section.
+
+A description opens in [the editor](#the-editor) of the pages, with these differences:
+
+- **The product** is named above the form. Its name, price, photos, address and sales channels stay in Medusa, and **Open product** opens it there in a new tab.
+- **The description** is a rich text that is required to publish. Blocks below it are optional, and your storefront shows them below the product.
+- **There is no Settings tab.** Switch languages in the summary that **Publish** opens, also when nothing else has changed since the last publish. A language that is off shows Medusa's plain description.
+- **The preview** shows the product's page on the storefronts that show one of its sales channels. A product that is not published in Medusa is shown without its name, price and photos. Its description can be published already, and visitors see it once the product is published.
+- **When the product is deleted** in Medusa, its description is too. The editor says so if it is open, and the texts can still be copied.
 
 ### The editor
 
@@ -363,7 +387,7 @@ Click an image to open it. It has an address of its own, such as `/app/storefron
 - **The file name** is what the library calls the image. Visitors do not see it.
 - **The alt text** is read out to people who cannot see the image. It is the same everywhere the image is used. There is no draft: visitors get it as soon as you click **Save**.
 - **In a store with several languages,** choose one above the image to translate the alt text. The original is above the field. An empty translation shows the original. The rest of the drawer is only in the original.
-- **Used in** lists the pages that use the image, in a draft or live, in any language. Click one to open it.
+- **Used in** lists the pages and product descriptions that use the image, in a draft or live, in any language. Click one to open it.
 - **What you did not save** is lost when you close the drawer, choose another language or go to another page, so you are asked first.
 - **When the answer to a save is lost,** the drawer looks whether it was made. When it cannot find out, it says that your changes may be saved already. Click **Save** again: it looks first, and sends only what is missing.
 - **Delete** removes the image and its file for good. It cannot be used while a page uses the image. When only earlier versions of pages do, you are told which ones, because the image would be missing if you restored one.
@@ -398,13 +422,14 @@ Adding or removing a language of the store sends no event of this plugin, so ref
 
 ### `GET /store/content/entries/:type/:slug`
 
-One entry with its blocks, in the order of the page. The only type so far is `page`. With `/page/ueber-uns?locale=de-DE`:
+One entry with its blocks, in the order of the page. The only type with addresses so far is `page`; the description of a product has [a route of its own](#get-storecontentproductsproduct_id). With `/page/ueber-uns?locale=de-DE`:
 
 ```json
 {
   "entry": {
     "id": "sfentry_01…",
     "type": "page",
+    "product_id": null,
     "locale": "de-DE",
     "title": "Über uns",
     "slug": "ueber-uns",
@@ -457,6 +482,7 @@ One entry with its blocks, in the order of the page. The only type so far is `pa
 }
 ```
 
+- **`product_id`** is the product that a description is for, and `null` for a page.
 - **`locale`** is the language of the answer, or `null` for the original. It is the language that you asked for also when some texts, or all of them, are not translated.
 - **`alternates`** has the page's address in every language that it is live in, for a language switcher and `hreflang` tags. The original comes first. Its `locale` is your `defaultLocale`, or `null` when you did not set that option.
 - **`slug` is the page's whole address** in the language of the answer, without the leading slash. Today it is one part, such as `about-us`, but a later version may allow `about/team`. Do not build a storefront route that takes only one part: in Next.js, use `[...slug]` and join the parts with `/`. Pass the slug through `encodeURIComponent` when you put it in the request's address.
@@ -502,6 +528,48 @@ The homepage, as `{ "entry": … }` in the form above. It is the sales channel's
 
 It is also `404` while the homepage is offline, even when that is the channel's own and there is a default. This is rare, because a homepage cannot be unpublished. It can happen when a publish of the page fails in a later step, such as one of your own workflow's, and another page has taken its old address in the meantime: the page cannot go back there and ends up offline. Publish it again, with a free address, or choose another homepage.
 
+### `GET /store/content/products/:product_id`
+
+The rich description of a product, with its blocks, as `{ "entry": … }` in the form above. Ask with the id that Medusa's own Store API has for the product:
+
+```json
+{
+  "entry": {
+    "id": "sfentry_01…",
+    "type": "product",
+    "product_id": "prod_01…",
+    "locale": null,
+    "title": "",
+    "slug": "",
+    "alternates": [
+      { "locale": "en-US", "slug": "" },
+      { "locale": "de-DE", "slug": "" }
+    ],
+    "published_at": "2026-12-28T10:00:00.000Z",
+    "is_homepage": false,
+    "fields": {
+      "description": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [{ "type": "text", "text": "Soft linen." }]
+          }
+        ]
+      }
+    },
+    "blocks": []
+  }
+}
+```
+
+- **`fields.description`** is a rich text. `blocks` can be empty.
+- **`title` and `slug`** are always `""`, also in `alternates`, which only says in which languages the description is live. The product's name and address are Medusa's.
+- **Visitors see it when they can see the product.** The product has to be published, and in one of the request's sales channels. Medusa is asked on each request, so a change of either shows or hides the description at once.
+- **A `404` means: show Medusa's own `description`.** It is the same answer whether there is no description, it is not published or it is off in the language, or the product cannot be seen.
+
+When you cache the answer, refresh it after Medusa's own product events too. A product that is unpublished or leaves a sales channel sends no event of this plugin.
+
 ### `GET /store/content/entries/:type`
 
 The published entries of a type, for sitemaps and static builds. They have the form above, without `blocks`. The last published comes first.
@@ -510,7 +578,7 @@ The published entries of a type, for sitemaps and static builds. They have the f
 { "entries": [], "count": 0, "offset": 0, "limit": 20 }
 ```
 
-`limit` is 20 unless you give another, and at most 100. Use `offset` to get the next page. `count` is the number of entries on all pages. A publish, an unpublish or a delete between two requests moves the entries, so one can appear twice or be missed. An unknown type gives the same `404`.
+`limit` is 20 unless you give another, and at most 100. Use `offset` to get the next page. `count` is the number of entries on all pages. A publish, an unpublish or a delete between two requests moves the entries, so one can appear twice or be missed. An unknown type gives the same `404`, and so does `product`: only [its own route](#get-storecontentproductsproduct_id) has descriptions.
 
 The list includes pages that are hidden from search engines. Leave those with `fields.hide_from_search` out of a sitemap. Without a `locale`, it has every page, with its address in each language in `alternates`, so a sitemap needs no requests for the other languages. With a `locale`, it has the pages that are on in that language.
 
@@ -532,6 +600,7 @@ What differs from a published entry:
 - **`published_at`** is when the page that is live was published, or `null` when none is. For an earlier version, it is when that one was published.
 - **Texts** are those of the draft, and what is not translated is in the original, and so is a field that is switched off in Medusa's translation settings. A language that is switched off for the page is shown, so that its editor can see it. As on the live page, it is not in `alternates`. The alt text of an image is the one that is live, because an image has no draft.
 - **The sales channels** are those of the draft too: a page that is in none of the request's channels gives the usual `404`, and so does one that was deleted.
+- **The description of a product** is shown before the product is published, because it is written first. The key needs one of the sales channels that the product has now. Medusa's own Store API does not return such a product, so show the description and the blocks alone.
 - **A token that is missing, changed, expired or for another entry** gives a `401` with `code: "invalid_preview_token"`. Get a new one and try again.
 - **Nothing may be kept:** every answer of this route has `Cache-Control: no-store`, also an error. An error that Medusa gives before the route, such as the `400` for a missing publishable key, does not.
 
@@ -553,7 +622,8 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/entries/:id/versions/:number` | Returns one version with its content |
 | `POST /admin/content/entries/:id/versions/:number/restore` | Copies a version into the draft |
 | `POST /admin/content/entries/:id/preview-token` | Returns a token [to preview the draft](#preview-a-draft) or one version |
-| `GET /admin/content/storefronts` | Returns `{ storefronts }`, [the option](#storefronts) with all four keys: `sales_channel_ids` is `null` for all channels |
+| `GET /admin/content/products` | [Lists the products](#list-products-with-their-descriptions) of your Medusa store with their descriptions, with filters, sorting, `offset` and `limit` |
+| `GET /admin/content/storefronts` | Returns `{ storefronts }`, [the option](#storefronts) with all five keys: `sales_channel_ids` is `null` for all channels |
 | `GET /admin/content/languages` | Returns `{ languages, original }`: the store's languages that pages can be translated to, each as `{ code, name }`, and in the same form your `defaultLocale`, or `null` without it |
 | `GET /admin/content/placements` | Lists the homepages, the default first, with `offset` and `limit` |
 | `POST /admin/content/placements` | Sets or replaces a homepage, at once |
@@ -656,7 +726,7 @@ Saving, publishing and restoring need the draft's current `revision`, which is i
 
 An entry in the list has the keys of an entry elsewhere but `medusa_edits`, and its `draft` has no `fields`, `translations` and `blocks`. `live` is what visitors see, as `{ title, slug }` in the original, or `null` when the entry is not live. When a new address is not published yet, `live.slug` is the one that works and `draft.slug` the one to come.
 
-Only an entry in the list has `translation_status`, which tells how far the draft's translations are in each language that the store has now:
+Only an entry in the list, and one in [the list of products](#list-products-with-their-descriptions), has `translation_status`, which tells how far the draft's translations are in each language that the store has now:
 
 ```json
 {
@@ -676,6 +746,47 @@ Only an entry in the list has `translation_status`, which tells how far the draf
 - **`missing`** texts have no translation, and **`outdated`** ones were translated from a text that has changed since. With none of either, the language is ready.
 - **`is_enabled`** is `false` where the page is off. The parameter `translations` ignores such a language, and finds a page that is off in every language as `ready`.
 - **The language of the original** is not in the list, and a store without other languages has an empty one.
+
+### List products with their descriptions
+
+`GET /admin/content/products` returns `{ products, count, offset, limit }`, with every product of your Medusa store, also those without a description:
+
+```json
+{
+  "id": "prod_01…",
+  "title": "Linen shirt",
+  "handle": "linen-shirt",
+  "description": "A light summer shirt, woven in Riga.",
+  "thumbnail": "https://…",
+  "status": "published",
+  "created_at": "2026-12-28T10:00:00.000Z",
+  "sales_channel_ids": ["sc_01…"],
+  "entry": {
+    "id": "sfentry_01…",
+    "type": "product",
+    "product_id": "prod_01…",
+    "status": "changed",
+    "draft": {
+      "revision": 2,
+      "fields": { "description": "{\"type\":\"doc\",\"content\":[…]}" },
+      "block_types": ["image_with_text"]
+    }
+  }
+}
+```
+
+- **The product's own keys** are what Medusa has now. `description` is its plain text or `null`, `status` says whether the product is published, and `sales_channel_ids` which channels it is in, `[]` for none. It is `null` for a role that may not read sales channels, and never stands for all channels, as it does in a draft.
+- **`entry`** is the rich description, or `null` when there is none. It has all the keys of an entry in [the list of entries](#list-entries), of which the example leaves out some. Only here, its `draft` also has the original of its `fields`, and `block_types`, the type of each block in order.
+
+The parameters have the form of [those for entries](#list-entries):
+
+| Parameter | Finds |
+| --- | --- |
+| `q` | Products with these words where Medusa's own list looks for them, such as the title, the plain description and a variant's SKU |
+| `id` | These products |
+| `status` | Products whose description is `draft`, `published` or `changed`, or `none` for those without one |
+
+`id` and `status` also take a list. `order` is `title` or `created_at`, with a `-` before it for descending, and the last created comes first when you leave it out. In a store with Medusa's roles and permissions, a role needs `product:read`, and `sales_channel:read` to get the `sales_channel_ids`.
 
 ### Translations
 

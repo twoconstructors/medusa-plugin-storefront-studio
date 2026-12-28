@@ -46,6 +46,16 @@ export class EntryInUseError extends MedusaError {
   }
 }
 
+/** Undoing the creation of an entry would delete what someone made of it since. */
+export class EntryChangedError extends MedusaError {
+  constructor() {
+    super(
+      MedusaError.Types.NOT_ALLOWED,
+      "This was saved or published since it was created."
+    )
+  }
+}
+
 /** The image cannot be deleted while content uses it. Lists the entries. */
 export class ImageInUseError extends MedusaError {
   readonly used_in: ImageEntry[]

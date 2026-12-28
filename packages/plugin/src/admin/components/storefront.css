@@ -18,7 +18,10 @@
 }
 
 .sfs-menu {
+  display: flex;
   flex: 0 0 200px;
+  flex-direction: column;
+  gap: 12px;
   padding: 4px 0;
 }
 
@@ -159,6 +162,34 @@ div.sfs-sheet[data-state] {
   padding-right: 16px;
 }
 
+/* Medusa's products: a row has room for its picture, or for two lines of a text. */
+.sfs-product-table th {
+  height: 49px;
+}
+
+.sfs-product-table td {
+  height: 61px;
+}
+
+.sfs-product-column {
+  width: 22.2%;
+}
+
+.sfs-plain-column {
+  width: 25.5%;
+}
+
+.sfs-product-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sfs-product-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 /* A store without pages. Medusa's own has a fixed height and less room. */
 .sfs-no-pages {
   display: flex;
@@ -244,6 +275,79 @@ div.sfs-sheet[data-state] {
   display: flex;
   justify-content: space-between;
   gap: 16px;
+}
+
+/* Our section on Medusa's own page of a product, with the measures of that page. */
+.sfs-product-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+}
+
+.sfs-product-section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sfs-product-section-text,
+.sfs-product-section-row {
+  border-top: 1px solid var(--border-base);
+  color: var(--fg-subtle);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.sfs-product-section-text {
+  padding: 16px 24px;
+}
+
+.sfs-text-start {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.sfs-text-start strong {
+  color: var(--fg-base);
+  font-weight: 500;
+}
+
+.sfs-product-section-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding: 14px 24px;
+}
+
+.sfs-product-section-row > dt {
+  font-weight: 500;
+}
+
+.sfs-product-section-line {
+  width: 70%;
+  height: 12px;
+  margin-block: 4px;
+}
+
+.sfs-product-section-line:last-child {
+  width: 45%;
+}
+
+.sfs-product-section-word {
+  width: 96px;
+  height: 12px;
+  margin-block: 4px;
+}
+
+.sfs-product-section-notice {
+  margin-bottom: 0;
 }
 
 .sfs-marks {
@@ -972,6 +1076,14 @@ textarea.sfs-input {
   margin-bottom: -4px;
 }
 
+.sfs-optional-blocks {
+  padding-top: 4px;
+}
+
+.sfs-optional-blocks > .sfs-blocks-title {
+  margin-bottom: 0;
+}
+
 .sfs-add-block {
   width: 100%;
   padding-inline: 8px;
@@ -1589,6 +1701,11 @@ button.sfs-drop:focus-visible {
   border-radius: 4px;
 }
 
+.sfs-product-name > .sfs-product-picture {
+  width: 32px;
+  height: 32px;
+}
+
 .sfs-product-picture > img {
   width: 100%;
   height: 100%;
@@ -1743,6 +1860,11 @@ button.sfs-drop:focus-visible {
   background: var(--tag-neutral-icon);
 }
 
+.sfs-described-product > :is(a, button) {
+  flex-shrink: 0;
+  align-self: center;
+}
+
 /* Looks like one of Medusa's text areas, with the buttons inside. */
 .sfs-rich-text {
   border-radius: 6px;
@@ -1775,6 +1897,11 @@ button.sfs-drop:focus-visible {
   padding: 8px 10px;
   outline: none;
   overflow-wrap: anywhere;
+}
+
+/* A description, which is most of its form, and not one text of a block. */
+.sfs-editor-form > .sfs-field .sfs-rich-text [role="textbox"] {
+  min-height: 180px;
 }
 
 .sfs-rich-text h2,
@@ -2105,7 +2232,8 @@ label.sfs-summary-language {
   .sfs-still-correct,
   .sfs-edits-notice button,
   .sfs-edit button,
-  .sfs-kept button {
+  .sfs-kept button,
+  .sfs-described-product > :is(a, button) {
     min-height: 44px;
   }
 
@@ -2265,6 +2393,33 @@ label.sfs-summary-language {
   .sfs-image-uses a {
     min-height: 44px;
   }
+
+  /* As in the header of a list: with the room around it, it is large enough. */
+  .sfs-product-section-actions > :is(a, button) {
+    position: relative;
+    overflow: visible;
+    padding: 8px 14px;
+  }
+
+  .sfs-product-section-actions > :is(a, button)::after {
+    border-radius: inherit;
+  }
+
+  .sfs-product-section-actions > :is(a, button)::before {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
+  }
+
+  .sfs-product-section-row .sfs-translations-mark {
+    position: relative;
+  }
+
+  .sfs-product-section-row .sfs-translations-mark::before {
+    position: absolute;
+    inset: -12px 0;
+    content: "";
+  }
 }
 
 /* Also on a small laptop, where the menu would leave the table too little. */
@@ -2354,13 +2509,15 @@ label.sfs-summary-language {
     padding-top: 0;
   }
 
-  .sfs-title > a {
+  .sfs-title > a,
+  .sfs-product-title {
     font-size: 14px;
     line-height: 20px;
   }
 
-  /* All of the row opens the page, but not its marks and its menu. */
-  .sfs-title > a::after {
+  /* All of the row opens the editor, but not its marks and its menu. */
+  .sfs-title > a::after,
+  a.sfs-product-title::after {
     position: absolute;
     inset: 0;
     content: "";

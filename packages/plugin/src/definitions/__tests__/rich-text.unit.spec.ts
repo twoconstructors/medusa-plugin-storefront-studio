@@ -1,4 +1,4 @@
-import { parseRichText } from "../rich-text"
+import { parseRichText, toRichText } from "../rich-text"
 
 const text = (value: string, marks?: unknown[]) => ({
   type: "text",
@@ -151,3 +151,46 @@ function stringifyDeep(node: unknown): string {
   }
   return open + JSON.stringify(current) + close
 }
+
+describe("toRichText", () => {
+  const made = (value: string) => {
+    const json = toRichText(value)
+    // As a draft stores it, so nothing in it is refused or changed.
+    expect(parseRichText(json)).toEqual({ value: json })
+    return json === "" ? "" : JSON.parse(json).content
+  }
+
+  it("makes a paragraph of each part between empty lines", () => {
+    expect(made("One")).toEqual([paragraph(text("One"))])
+    expect(made("\n One \r\n\r\nTwo\n \t\n\n\nThree\r\rFour\n")).toEqual([
+      paragraph(text("One")),
+      paragraph(text("Two")),
+      paragraph(text("Three")),
+      paragraph(text("Four")),
+    ])
+  })
+
+  it("keeps the line breaks in a paragraph", () => {
+    expect(made("One\r\nTwo\nThree")).toEqual([
+      paragraph(
+        text("One"),
+        { type: "hardBreak" },
+        text("Two"),
+        { type: "hardBreak" },
+        text("Three")
+      ),
+    ])
+  })
+
+  it("is empty for a text without anything to see", () => {
+    for (const empty of ["", "  ", "\n\n \n", "\u200b"]) {
+      expect(made(empty)).toBe("")
+    }
+  })
+
+  it("takes markup and JSON as the text that they are", () => {
+    for (const plain of ["<b>Hi</b>", '{"type":"doc"}']) {
+      expect(made(plain)).toEqual([paragraph(text(plain))])
+    }
+  })
+})

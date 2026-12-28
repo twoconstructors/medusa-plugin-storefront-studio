@@ -5,7 +5,8 @@
       "selector": "Storefront section",
       "chosen": "Storefront section: {{name}}",
       "sections": "Storefront sections",
-      "website": "Website"
+      "website": "Website",
+      "store": "Store"
     },
     "pages": {
       "title": "Pages",
@@ -45,7 +46,6 @@
         "title": "Delete {{title}}?",
         "text": "The page is deleted with its translations and all earlier versions. It can’t be undone.",
         "textLive": "Visitors will get “page not found”, and the page is deleted with its translations and all earlier versions. It can’t be undone.",
-        "confirm": "Type {{title}} to confirm",
         "done": "{{title}} was deleted"
       },
       "homepage": {
@@ -103,6 +103,126 @@
         "create": "Create page"
       },
       "error": "The pages could not be loaded"
+    },
+    "products": {
+      "title": "Product descriptions",
+      "text": "Products without one show Medusa’s plain description on your storefront.",
+      "loading": "Loading products",
+      "error": "The products could not be loaded",
+      "forbidden": "Your role in Medusa may not see products.",
+      "created": "Created",
+      "none": "None yet",
+      "noPlain": "Empty",
+      "columns": {
+        "product": "Product",
+        "plain": "Plain description in Medusa",
+        "rich": "Rich description",
+        "translations": "Translations",
+        "edited": "Edited",
+        "actions": "Actions"
+      },
+      "actions": {
+        "label": "Actions for {{title}}",
+        "edit": "Edit",
+        "write": "Write description",
+        "openLive": "Open on storefront",
+        "unpublish": "Unpublish",
+        "delete": "Delete",
+        "none": "No rich description yet"
+      },
+      "openLive": {
+        "notPublished": "This product isn’t published in Medusa.",
+        "noStorefront": "No storefront is set up.",
+        "notShown": "No storefront shows this product’s sales channels.",
+        "channelsHidden": "Your role in Medusa may not see this product’s sales channels.",
+        "unknown": "It isn’t known yet which storefront shows this product."
+      },
+      "thenPlain": "Wherever visitors can see the product, they get Medusa’s plain description instead, at once and in every language.",
+      "thenNothing": "Visitors will see no description at once and in every language, because the plain one in Medusa is empty.",
+      "unpublish": {
+        "notLive": "This description isn’t published.",
+        "title": "Unpublish the description of {{title}}?",
+        "stays": "The description, its translations and its history stay here, so you can publish it again.",
+        "done": "The description of {{title}} was unpublished"
+      },
+      "delete": {
+        "title": "Delete the description of {{title}}?",
+        "text": "The description is deleted with its translations and all earlier versions. It can’t be undone. The product stays.",
+        "done": "The description of {{title}} was deleted"
+      },
+      "empty": {
+        "title": "No products yet",
+        "text": "Products that you add in Medusa show up here, so that you can describe them."
+      },
+      "write": {
+        "error": "The description of {{title}} could not be started"
+      },
+      "section": {
+        "title": "Storefront description",
+        "loading": "Loading the storefront description",
+        "failed": "The storefront description could not be loaded.",
+        "gone": "This product no longer exists in Medusa.",
+        "none": "None yet. Your storefront shows the plain description above. The first draft starts from it.",
+        "noneAtAll": "None yet. The plain description above is empty too, so your storefront shows none.",
+        "noText": "No text yet.",
+        "edit": "Edit storefront description",
+        "blocks": "Blocks",
+        "noBlocks": "None",
+        "several": "{{name}} ({{number}})",
+        "editedByYou": "{{date}}, by you",
+        "editedBy": "{{date}}, by {{name}}"
+      },
+      "editor": {
+        "title": "Product description",
+        "loading": "Loading the description",
+        "error": "The description could not be loaded",
+        "missing": {
+          "title": "This description doesn’t exist",
+          "text": "It may have been deleted, on its own or with its product.",
+          "back": "Show all products"
+        },
+        "keeps": "keeps its name, price and photos from Medusa.",
+        "notPublished": "It isn’t published in Medusa yet, so visitors don’t see it. You can publish its description already. The preview shows only that.",
+        "open": "Open product",
+        "gone": "This product no longer exists in Medusa, and its description is deleted with it. Copy the texts that you want to keep.",
+        "forbidden": "Your role in Medusa may not see products, so the name of this one isn’t shown. You can still edit and publish its description.",
+        "failed": "The product could not be loaded from Medusa. You can still edit and publish its description.",
+        "notShown": {
+          "none": {
+            "title": "No storefront shows this product",
+            "text": "It is in none of the sales channels that your storefronts show. You can change its sales channels in Medusa."
+          },
+          "channelsHidden": {
+            "title": "There is no preview",
+            "text": "Your role in Medusa may not see this product’s sales channels, so it isn’t known which storefront shows it."
+          },
+          "loading": {
+            "title": "The product is loading",
+            "text": ""
+          },
+          "gone": {
+            "title": "This product doesn’t exist",
+            "text": "It was deleted in Medusa."
+          },
+          "forbidden": {
+            "title": "There is no preview",
+            "text": "Your role in Medusa may not see products, so it isn’t known which storefront shows this one."
+          },
+          "failed": {
+            "title": "The product could not be loaded",
+            "text": "Without it, it isn’t known which storefront shows it."
+          }
+        },
+        "publish": "Publish the description of {{title}}",
+        "publishNoName": "Publish this description",
+        "live": "The description of {{title}} is live",
+        "liveNoName": "The description is live",
+        "published": "The description of {{title}} is published",
+        "publishedNoName": "The description is published",
+        "liveLater": "The product isn’t published in Medusa. Visitors see the description once it is.",
+        "itsChannels": "Goes live at once in all of the product’s sales channels.",
+        "noChannels": "The product is in no sales channel, so no storefront shows it."
+      }
     },
     "media": {
       "title": "Media",
@@ -173,6 +293,7 @@
           "earlier_one": "{{count}} earlier version of {{title}} used it. If you restore it, the image will be missing.",
           "earlier_other": "{{count}} earlier versions of {{title}} used it. If you restore one, the image will be missing.",
           "earlierOfSeveral": "Earlier versions of these pages used it: {{titles}}. If you restore one, the image will be missing.",
+          "earlierOfSeveral_product": "Earlier versions of these used it: {{titles}}. If you restore one, the image will be missing.",
           "done": "{{name}} was deleted"
         }
       },
@@ -337,7 +458,9 @@
           "nothing": "Nothing is different from the live version.",
           "onlyLanguages": "Only the languages below are different.",
           "goesLive": "This page goes live",
+          "goesLive_product": "This description goes live",
           "goesLiveAt": "Visitors find it at {{address}}",
+          "goesLiveAt_product": "In place of Medusa’s plain one",
           "fields": {
             "changed": "{{fields}} changed",
             "confirmed": "{{fields}} marked as still correct",
@@ -371,7 +494,9 @@
       "failed": {
         "save": "Your changes are not saved.",
         "publish": "The page was not published.",
+        "publish_product": "The description was not published.",
         "maybe_publish": "The page may be published already, but the answer was lost.",
+        "maybe_publish_product": "The description may be published already, but the answer was lost.",
         "restore": "The version was not restored.",
         "maybe_restore": "The version may be your draft already, but the answer was lost."
       },
@@ -379,10 +504,13 @@
         "no_answer": "There is no connection to the server, or it has a problem. Saving is tried again by itself.",
         "no_answer_publish": "The connection was lost, or the server has a problem. Your changes are saved. Try again.",
         "no_answer_maybe_publish": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the page is live.",
+        "no_answer_maybe_publish_product": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the description is live.",
         "no_answer_restore": "The connection was lost, or the server has a problem. Your draft is as it was. Try again.",
         "no_answer_maybe_restore": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether it is. Until then, you can’t change anything.",
         "conflict": "Someone else saved this page first.",
+        "conflict_product": "Someone else saved this description first.",
         "deleted": "This page was deleted in the meantime. Copy the texts that you want to keep.",
+        "deleted_product": "This description was deleted in the meantime, on its own or with its product. Copy the texts that you want to keep.",
         "signed_out": "Your login has ended. Sign in again in another tab, then come back and try again.",
         "maybe_created": "The connection was lost while this page was being created, so it may exist already. Look for it in the list of pages. If it is there and you create it again, you have it twice."
       },
@@ -391,7 +519,9 @@
       "createAgain": "Create it again",
       "conflict": {
         "title": "{{name}} saved this page while you were editing",
+        "title_product": "{{name}} saved this description while you were editing",
         "titleNoName": "This page was saved while you were editing",
+        "titleNoName_product": "This description was saved while you were editing",
         "notSaved_one": "Your last change isn’t saved.",
         "notSaved_other": "Your last {{count}} changes aren’t saved.",
         "copy": "Copy what you need, then load {{name}}’s version and carry on from there.",
@@ -435,6 +565,7 @@
         "nothingToUndo": "There is nothing to undo.",
         "nothingToRedo": "There is nothing to redo.",
         "publishing": "The page is being published.",
+        "publishing_product": "The description is being published.",
         "viewing": "You’re looking at an earlier version.",
         "undone": "Undone. {{changes}}",
         "redone": "Redone. {{changes}}"
@@ -463,6 +594,7 @@
           "title": "Replace your draft?",
           "text": "Your draft has changes you haven’t published. Restoring the version from {{date}} replaces them.",
           "live": "The live page doesn’t change.",
+          "live_product": "The live description doesn’t change.",
           "action": "Replace draft"
         }
       },
@@ -555,6 +687,7 @@
       },
       "blocks": {
         "title": "Blocks",
+        "title_product": "Blocks below the product",
         "add": "Add block",
         "open": "Open {{name}}",
         "close": "Close {{name}}",
@@ -598,7 +731,9 @@
         "remove": {
           "title": "Remove this block?",
           "text": "{{name}} is removed from the page, with its translations.",
-          "text_forGood": "{{name}} is removed from the page, with its translations. It can’t be undone, and neither can what you changed before it."
+          "text_product": "{{name}} is removed from the description, with its translations.",
+          "text_forGood": "{{name}} is removed from the page, with its translations. It can’t be undone, and neither can what you changed before it.",
+          "text_product_forGood": "{{name}} is removed from the description, with its translations. It can’t be undone, and neither can what you changed before it."
         },
         "drawer": {
           "title": "Add a block",
@@ -637,6 +772,7 @@
       "languages": {
         "title": "Translations",
         "text": "A language that is off gets “page not found”.",
+        "text_product": "A language that is off shows Medusa’s plain description.",
         "text_homepage": "A language that is off gets “page not found” at this page’s address. As the homepage, it still shows there, in the original."
       },
       "channels": {
@@ -672,6 +808,7 @@
         "fallback": "Missing texts show in {{language}}. Blocks are the same in every language, so add, move or set them up in the original.",
         "fallback_unnamed": "Missing texts show in the original language. Blocks are the same in every language, so add, move or set them up in the original.",
         "isOff": "This page is off in {{language}}, so visitors don’t see it there.",
+        "isOff_product": "This description is off in {{language}}, so visitors see Medusa’s plain one there. You can turn it on when you publish.",
         "isOff_homepage": "This page is off in {{language}}, so visitors see it there only as the homepage, in the original.",
         "text": "{{language}}: {{text}}",
         "text_unnamed": "Original: {{text}}",
@@ -752,6 +889,7 @@
       }
     },
     "dialog": {
+      "typeToConfirm": "Type {{name}} to confirm",
       "cancel": "Cancel",
       "close": "Close"
     },

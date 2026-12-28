@@ -1,8 +1,8 @@
 import { NoResults } from "@medusajs/dashboard/components"
 import { ExclamationCircle } from "@medusajs/icons"
-import { Button, clx, Table, Text } from "@medusajs/ui"
+import { Button, clx, Skeleton, Table, Text } from "@medusajs/ui"
 import type { UseQueryResult } from "@tanstack/react-query"
-import { useEffect } from "react"
+import { useEffect, type ComponentType, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { useErrorText } from "../lib/use-error-text"
 import type { ListQuery } from "../lib/use-list-query"
@@ -13,12 +13,56 @@ const EMPTY_HEIGHT = 240
 /** What can be loaded again when it failed. */
 export type Failable = Pick<UseQueryResult, "error" | "isFetching" | "refetch">
 
+/** The first time, before there is anything to show. `text` is a key. */
+export const ListLoading = ({ text }: { text: string }) => {
+  const { t } = useTranslation()
+  return (
+    <div role="status" className="flex flex-col gap-y-2 px-6 py-4">
+      <span className="sr-only">{t(text)}</span>
+      {Array.from({ length: 6 }, (_, index) => (
+        <Skeleton key={index} style={{ height: 32 }} />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * When there is nothing at all yet. Medusa's `NoRecords` cannot have the sizes and
+ * spaces that were drawn.
+ */
+export const EmptyList = ({
+  icon: Icon,
+  title,
+  text,
+  children,
+}: {
+  icon: ComponentType<{ "aria-hidden": true; className: string }>
+  title: string
+  text: string
+  /** What makes the first one, if that can be done here. */
+  children?: ReactNode
+}) => (
+  <div className="sfs-no-pages border-t">
+    <Icon aria-hidden className="text-ui-fg-muted" />
+    <div className="flex flex-col">
+      <h2 className="txt-compact-small-plus text-ui-fg-base">{title}</h2>
+      <Text size="small" leading="compact" className="text-ui-fg-muted">
+        {text}
+      </Text>
+    </div>
+    {children}
+  </div>
+)
+
 /** In place of a list that could not be loaded. `text` is a key. */
 export const ListFailure = ({
   text,
+  reason,
   failed: { error, isFetching, refetch },
 }: {
   text: string
+  /** When more is known than the error itself says. */
+  reason?: string
   failed: Failable
 }) => {
   const { t } = useTranslation()
@@ -35,7 +79,7 @@ export const ListFailure = ({
           {t(text)}
         </Text>
         <Text size="small" className="text-ui-fg-muted">
-          {errorText(error)}
+          {reason ?? errorText(error)}
         </Text>
       </div>
       <Button

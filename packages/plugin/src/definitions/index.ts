@@ -1,4 +1,4 @@
-export type { ContentError } from "./checks"
+export { refuseUnknownKeys, type ContentError } from "./checks"
 export * from "./content"
 export {
   listsOf,
@@ -41,7 +41,7 @@ export {
   isTranslatable,
 } from "./registry"
 export { withoutReplaces } from "./replaces"
-export type { RichTextDocument } from "./rich-text"
+export { toRichText, type RichTextDocument } from "./rich-text"
 export { copySlug, suggestSlug } from "./slug"
 export { countByLanguage, type LanguageCounts } from "./translation-counts"
 export type {

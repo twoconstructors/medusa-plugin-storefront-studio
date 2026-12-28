@@ -48,6 +48,7 @@ export const EditorState = ({
   reason,
   selectors,
   isPreparing,
+  doneText,
   onPublish,
 }: {
   title: string
@@ -58,6 +59,8 @@ export const EditorState = ({
   selectors: ReactNode
   /** Whether it was used, and what is not saved is saved first. */
   isPreparing: boolean
+  /** What a publish has done, once it has. */
+  doneText: string
   onPublish: () => void
 }) => {
   const { t } = useTranslation()
@@ -93,8 +96,7 @@ export const EditorState = ({
       {selectors}
       {/* The message on the screen is outside the editor, where nothing is read. */}
       <span aria-live="polite" className="sr-only">
-        {progress === "live" &&
-          t("storefrontStudio.editor.publish.done", { title })}
+        {progress === "live" && doneText}
       </span>
       <ActionButton
         id={PUBLISH_BUTTON_ID}

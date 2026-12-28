@@ -1,9 +1,10 @@
-import { Button, Prompt } from "@medusajs/ui"
+import { Button, Input, Label, Prompt } from "@medusajs/ui"
 import { useMutation } from "@tanstack/react-query"
-import type { ReactNode } from "react"
+import { useId, useState, type ComponentProps, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { useRefresh } from "../lib/entries"
 import { useErrorText } from "../lib/use-error-text"
+import { asShown } from "../lib/use-page-title"
 import { Failure } from "./failure"
 
 /** What every dialog of a list gets from it. */
@@ -97,5 +98,35 @@ export const ConfirmDialog = ({
         </form>
       </Prompt.Content>
     </Prompt>
+  )
+}
+
+/** For what cannot come back: the name has to be typed first, as it is shown. */
+export const ConfirmByNameDialog = ({
+  name,
+  ...props
+}: Omit<
+  ComponentProps<typeof ConfirmDialog>,
+  "isDangerous" | "isReady" | "children"
+> & { name: string }) => {
+  const { t } = useTranslation()
+  const [typed, setTyped] = useState("")
+  const inputId = useId()
+
+  return (
+    <ConfirmDialog {...props} isDangerous isReady={asShown(typed) === name}>
+      <div className="flex flex-col gap-y-1">
+        <Label htmlFor={inputId} size="small" weight="plus">
+          {t("storefrontStudio.dialog.typeToConfirm", { name })}
+        </Label>
+        <Input
+          id={inputId}
+          autoFocus
+          autoComplete="off"
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+        />
+      </div>
+    </ConfirmDialog>
   )
 }
