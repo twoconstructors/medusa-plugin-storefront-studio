@@ -2,6 +2,7 @@ import { defineMiddlewares } from "@medusajs/framework/http"
 import { adminEntriesMiddlewares } from "./admin/content/entries/middlewares"
 import { adminImagesMiddlewares } from "./admin/content/images/middlewares"
 import { adminPlacementsMiddlewares } from "./admin/content/placements/middlewares"
+import { adminProductsMiddlewares } from "./admin/content/products/middlewares"
 import { storeEntriesMiddlewares } from "./store/content/entries/middlewares"
 import { storeHomeMiddlewares } from "./store/content/home/middlewares"
 import { storePreviewMiddlewares } from "./store/content/preview/middlewares"
@@ -12,6 +13,7 @@ export default defineMiddlewares({
     ...adminEntriesMiddlewares,
     ...adminImagesMiddlewares,
     ...adminPlacementsMiddlewares,
+    ...adminProductsMiddlewares,
     ...storeEntriesMiddlewares,
     ...storeHomeMiddlewares,
     ...storePreviewMiddlewares,

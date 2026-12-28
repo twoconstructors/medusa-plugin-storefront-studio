@@ -598,6 +598,7 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/entries/:id/versions/:number` | Returns one version with its content |
 | `POST /admin/content/entries/:id/versions/:number/restore` | Copies a version into the draft |
 | `POST /admin/content/entries/:id/preview-token` | Returns a token [to preview the draft](#preview-a-draft) or one version |
+| `GET /admin/content/products` | [Lists the products](#list-products-with-their-descriptions) of your Medusa store with their descriptions, with filters, sorting, `offset` and `limit` |
 | `GET /admin/content/storefronts` | Returns `{ storefronts }`, [the option](#storefronts) with all four keys: `sales_channel_ids` is `null` for all channels |
 | `GET /admin/content/languages` | Returns `{ languages, original }`: the store's languages that pages can be translated to, each as `{ code, name }`, and in the same form your `defaultLocale`, or `null` without it |
 | `GET /admin/content/placements` | Lists the homepages, the default first, with `offset` and `limit` |
@@ -701,7 +702,7 @@ Saving, publishing and restoring need the draft's current `revision`, which is i
 
 An entry in the list has the keys of an entry elsewhere but `medusa_edits`, and its `draft` has no `fields`, `translations` and `blocks`. `live` is what visitors see, as `{ title, slug }` in the original, or `null` when the entry is not live. When a new address is not published yet, `live.slug` is the one that works and `draft.slug` the one to come.
 
-Only an entry in the list has `translation_status`, which tells how far the draft's translations are in each language that the store has now:
+Only an entry in the list, and one in [the list of products](#list-products-with-their-descriptions), has `translation_status`, which tells how far the draft's translations are in each language that the store has now:
 
 ```json
 {
@@ -721,6 +722,47 @@ Only an entry in the list has `translation_status`, which tells how far the draf
 - **`missing`** texts have no translation, and **`outdated`** ones were translated from a text that has changed since. With none of either, the language is ready.
 - **`is_enabled`** is `false` where the page is off. The parameter `translations` ignores such a language, and finds a page that is off in every language as `ready`.
 - **The language of the original** is not in the list, and a store without other languages has an empty one.
+
+### List products with their descriptions
+
+`GET /admin/content/products` returns `{ products, count, offset, limit }`, with every product of your Medusa store, also those without a description:
+
+```json
+{
+  "id": "prod_01…",
+  "title": "Linen shirt",
+  "handle": "linen-shirt",
+  "description": "A light summer shirt, woven in Riga.",
+  "thumbnail": "https://…",
+  "status": "published",
+  "created_at": "2026-12-28T10:00:00.000Z",
+  "sales_channel_ids": ["sc_01…"],
+  "entry": {
+    "id": "sfentry_01…",
+    "type": "product",
+    "product_id": "prod_01…",
+    "status": "changed",
+    "draft": {
+      "revision": 2,
+      "fields": { "description": "{\"type\":\"doc\",\"content\":[…]}" },
+      "block_types": ["image_with_text"]
+    }
+  }
+}
+```
+
+- **The product's own keys** are what Medusa has now. `description` is its plain text or `null`, `status` says whether the product is published, and `sales_channel_ids` which channels it is in.
+- **`entry`** is the rich description, or `null` when there is none. It has all the keys of an entry in [the list of entries](#list-entries), of which the example leaves out some. Only here, its `draft` also has the original of its `fields`, and `block_types`, the type of each block in order.
+
+The parameters have the form of [those for entries](#list-entries):
+
+| Parameter | Finds |
+| --- | --- |
+| `q` | Products with these words where Medusa's own list looks for them, such as the title, the plain description and a variant's SKU |
+| `id` | These products |
+| `status` | Products whose description is `draft`, `published` or `changed`, or `none` for those without one |
+
+`id` and `status` also take a list. `order` is `title` or `created_at`, with a `-` before it for descending, and the last created comes first when you leave it out. In a store with Medusa's roles and permissions, a role needs `product:read`.
 
 ### Translations
 

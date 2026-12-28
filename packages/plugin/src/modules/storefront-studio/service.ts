@@ -62,6 +62,7 @@ import {
   type ListedDraft,
   type ListedEntry,
   type PreviewVersion,
+  type RecordEntry,
   type TranslationStatus,
   type Version,
   type VersionRow,
@@ -1450,10 +1451,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entries: ListedEntry[]; count: number }> {
     const { conditions, values } = entryConditions(filters, locales)
-    const from = `from storefront_studio_entry_version v
-      join storefront_studio_entry e on e.id = v.entry_id and e.deleted_at is null
-      where v.status = 'draft' and v.deleted_at is null
-        ${conditions.map((condition) => `and ${condition}`).join(" ")}`
+    const from = draftsWith(conditions)
 
     const [{ count }] = await read<{ count: string }>(
       `select count(*) as count ${from}`,
@@ -1515,6 +1513,84 @@ export default class StorefrontStudioService extends MedusaService({
           : []
       }),
     }
+  }
+
+  /**
+   * The ids of the records of Medusa, such as products, whose entry of the type
+   * has one of the statuses. A record can be gone from Medusa already.
+   */
+  @InjectManager()
+  async listRecordIds(
+    type: string,
+    statuses: EntryStatus[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string[]> {
+    const { conditions, values } = entryConditions({ type, status: statuses }, [])
+    const rows = await read<{ record_id: string }>(
+      `select e.record_id ${draftsWith(conditions)} and e.record_id is not null`,
+      values,
+      sharedContext
+    )
+    return rows.map(({ record_id }) => record_id)
+  }
+
+  /**
+   * The entries of a type that describe these records of Medusa, in no order, for
+   * those that have one. `locales` is as for `listEntries`.
+   */
+  @InjectManager()
+  async listRecordEntries(
+    type: string,
+    recordIds: string[],
+    locales: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<RecordEntry[]> {
+    return await this.listRecordEntries_(
+      type,
+      recordIds,
+      locales,
+      inOneSnapshot(sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async listRecordEntries_(
+    type: string,
+    recordIds: string[],
+    locales: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<RecordEntry[]> {
+    const { entries } = await this.listEntries_(
+      { type, record_id: recordIds },
+      { order: "created_at", offset: 0, limit: recordIds.length },
+      locales,
+      sharedContext
+    )
+    const ids = entries.map(({ id }) => id)
+    // Not the whole content, which has every translation and block.
+    const contents = await read<
+      { entry_id: string } & Pick<
+        RecordEntry["draft"],
+        "fields" | "block_types"
+      >
+    >(
+      `select entry_id, content->'fields' as fields,
+         jsonb_path_query_array(content, '$.blocks[*].type') as block_types
+       from storefront_studio_entry_version
+       where entry_id = any(${textArray(ids)}) and status = 'draft'
+         and deleted_at is null`,
+      ids,
+      sharedContext
+    )
+    const contentById = new Map(
+      contents.map(({ entry_id, ...content }) => [entry_id, content])
+    )
+    return entries.flatMap((entry) => {
+      const content = contentById.get(entry.id)
+      return content
+        ? [{ ...entry, draft: { ...entry.draft, ...content } }]
+        : []
+    })
   }
 
   /**
@@ -2681,6 +2757,14 @@ function translationState(locales: string[]): string {
   )`
 }
 
+/** In SQL, each entry `e` with its draft `v` that passes the conditions. */
+function draftsWith(conditions: string[]): string {
+  return `from storefront_studio_entry_version v
+    join storefront_studio_entry e on e.id = v.entry_id and e.deleted_at is null
+    where v.status = 'draft' and v.deleted_at is null
+      ${conditions.map((condition) => `and ${condition}`).join(" ")}`
+}
+
 /** The filters in SQL, for the entry `e` and its draft `v`. */
 function entryConditions(
   filters: EntryFilters,
@@ -2695,9 +2779,13 @@ function entryConditions(
     conditions.push(condition)
     values.push(...itsValues)
   }
-  const { type, q, id, status, sales_channel_id, translations } = filters
+  const { type, record_id, q, id, status, sales_channel_id, translations } =
+    filters
   if (type) {
     add("e.type = ?", type)
+  }
+  if (record_id) {
+    add(`e.record_id = any(${textArray(record_id)})`, ...record_id)
   }
   if (q) {
     const pattern = containing(q)

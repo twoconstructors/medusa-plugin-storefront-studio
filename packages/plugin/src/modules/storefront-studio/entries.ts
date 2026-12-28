@@ -39,6 +39,8 @@ export type DateFilter = Partial<Record<"$gte" | "$gt" | "$lte" | "$lt", Date>>
 /** An entry has to pass every filter that is there. */
 export type EntryFilters = {
   type?: string
+  /** The ids of records of Medusa, such as products, that entries describe. */
+  record_id?: string[]
   /** Looked for in the draft's title and slug. */
   q?: string
   id?: string[]
@@ -88,6 +90,18 @@ export type EntryWith<DraftForm> = {
 export type ListedEntry = EntryWith<ListedDraft> & {
   /** For each language that the store has now, besides the original's. */
   translation_status: TranslationStatus[]
+}
+
+/**
+ * An entry that describes a record of Medusa, such as a product, with what a
+ * summary of it shows: the original of its own fields, and which blocks it has.
+ */
+export type RecordEntry = Omit<ListedEntry, "draft"> & {
+  draft: ListedDraft &
+    Pick<DraftContent, "fields"> & {
+      /** The type of each block, in order. */
+      block_types: string[]
+    }
 }
 
 /** The texts of a draft in a language of the store. */

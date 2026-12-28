@@ -29,7 +29,19 @@ export async function isInChannels(
   return product !== undefined && shares(product, channelIds)
 }
 
+/** The sales channels that each of these products is in now, by its id. */
+export async function channelsOfProducts(
+  scope: Scope,
+  productIds: string[]
+): Promise<Map<string, string[]>> {
+  const products = await findProducts(scope, productIds)
+  return new Map(
+    products.map((product) => [product.id, channelIdsOf(product).sort()])
+  )
+}
+
 type FoundProduct = {
+  id: string
   status: string
   /** Missing for a product that is in no channel. */
   sales_channels_link?: ({ sales_channel_id: string } | null)[] | null
@@ -39,19 +51,31 @@ async function findProduct(
   scope: Scope,
   id: string
 ): Promise<FoundProduct | undefined> {
-  const { data } = await scope.resolve(ContainerRegistrationKeys.QUERY).graph({
-    entity: "product",
-    fields: ["status", "sales_channels_link.sales_channel_id"],
-    filters: { id },
-  })
-  return data[0] as FoundProduct | undefined
+  const [product] = await findProducts(scope, [id])
+  return product
 }
 
-function shares(
-  { sales_channels_link }: FoundProduct,
-  channelIds: string[]
-): boolean {
-  return (sales_channels_link ?? []).some(
-    (link) => link !== null && channelIds.includes(link.sales_channel_id)
+async function findProducts(
+  scope: Scope,
+  ids: string[]
+): Promise<FoundProduct[]> {
+  if (ids.length === 0) {
+    return []
+  }
+  const { data } = await scope.resolve(ContainerRegistrationKeys.QUERY).graph({
+    entity: "product",
+    fields: ["id", "status", "sales_channels_link.sales_channel_id"],
+    filters: { id: ids },
+  })
+  return data as FoundProduct[]
+}
+
+function shares(product: FoundProduct, channelIds: string[]): boolean {
+  return channelIdsOf(product).some((id) => channelIds.includes(id))
+}
+
+function channelIdsOf({ sales_channels_link }: FoundProduct): string[] {
+  return (sales_channels_link ?? []).flatMap(
+    (link) => link?.sales_channel_id ?? []
   )
 }
