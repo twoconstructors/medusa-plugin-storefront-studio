@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
 import { changesOf } from "../lib/changes"
 import type { DraftState } from "../lib/draft-store"
+import { useTextContext } from "../lib/edited-type"
 import {
   loadEntry,
   toFailure,
@@ -38,6 +39,7 @@ export const ChangesDialog = ({
   onClose: () => void
 }) => {
   const { t } = useTranslation()
+  const context = useTextContext()
   const errorText = useErrorText()
   const failureText = useFailureText()
   const [focused] = useState(() => document.activeElement)
@@ -59,8 +61,8 @@ export const ChangesDialog = ({
   /** With the name of whoever saved, if there is one. */
   const conflictText = (key: string) =>
     name
-      ? t(`storefrontStudio.editor.conflict.${key}`, { name })
-      : t(`storefrontStudio.editor.conflict.${key}NoName`)
+      ? t(`storefrontStudio.editor.conflict.${key}`, { name, context })
+      : t(`storefrontStudio.editor.conflict.${key}NoName`, { context })
   const text = !conflict
     ? t("storefrontStudio.editor.changes.text")
     : changes.length > 0
@@ -68,7 +70,7 @@ export const ChangesDialog = ({
           count: changes.length,
         })} ${conflictText("copy")}`
       : // After a publish or a restore, there is nothing that has to be copied first.
-        `${t(`storefrontStudio.editor.failed.${failed}`)} ${conflictText(failed === "restore" ? "restore" : "publish")}`
+        `${t(`storefrontStudio.editor.failed.${failed}`, { context })} ${conflictText(failed === "restore" ? "restore" : "publish")}`
 
   const load = useMutation({
     mutationFn: (id: string) => loadEntry(id),

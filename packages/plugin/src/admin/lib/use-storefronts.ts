@@ -2,13 +2,16 @@ import { useQuery } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
 import { QUERY_KEY, type Entry, type ListedEntry } from "./entries"
 import { findLiveChannels, listHomepagePlacements } from "./homepages"
+import type { DescribedProduct } from "./product-descriptions"
 import { sdk } from "./sdk"
 import {
   isHomepageOf,
   livePageOf,
+  liveProductOf,
   showsChannels,
   storefrontToShow,
   type LivePage,
+  type LiveProduct,
   type Storefront,
 } from "./storefronts"
 
@@ -27,16 +30,19 @@ export const useStorefronts = () =>
 
 /**
  * The storefronts that show what is in these sales channels, or in all with `null`,
- * and the one that the preview is on.
+ * and the one that the preview is on. There is none while the channels are not known.
  */
-export function useShownStorefronts(channelIds: string[] | null) {
+export function useShownStorefronts(channelIds: string[] | null | undefined) {
   const query = useStorefronts()
   const [chosen, setChosen] = useState<number>()
   const last = useRef<number>(undefined)
   const shown = (query.data ?? [])
     // Two can have the same name.
     .map((storefront, index) => ({ ...storefront, index }))
-    .filter((storefront) => showsChannels(storefront, channelIds))
+    .filter(
+      (storefront) =>
+        channelIds !== undefined && showsChannels(storefront, channelIds)
+    )
   const current = storefrontToShow(shown, { chosen, last: last.current })
   useEffect(() => {
     if (current) {
@@ -97,9 +103,25 @@ export function useLivePage(
   const known = entry.status === "changed" ? null : entry.draft.sales_channel_ids
 
   return livePageOf(entry, {
-    storefronts:
-      storefronts && preferred ? [preferred, ...storefronts] : storefronts,
+    storefronts: inOrder(storefronts, preferred),
     channelIds: isAsked ? asked : known,
     homepages,
   })
 }
+
+/** The same of a product, which has its description on its own page. */
+export function useLiveProduct(
+  /** Missing when it is not known. */
+  product: DescribedProduct | undefined,
+  preferred?: Storefront
+): LiveProduct {
+  const { data: storefronts } = useStorefronts()
+  return product
+    ? liveProductOf(product, inOrder(storefronts, preferred))
+    : { reason: "unknown" }
+}
+
+const inOrder = (
+  storefronts: Storefront[] | undefined,
+  preferred: Storefront | undefined
+) => (storefronts && preferred ? [preferred, ...storefronts] : storefronts)

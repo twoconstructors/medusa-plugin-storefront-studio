@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useLocation, useNavigate, useParams } from "react-router-dom"
-import { PageEditor } from "../../../../components/page-editor"
+import { EntryEditor } from "../../../../components/entry-editor"
 import { NEW_PAGE, PAGES_PATH } from "../../../../lib/sections"
 
 /**
@@ -15,9 +15,10 @@ const PageEditorPage = () => {
   const isNew = id === NEW_PAGE || id === createdId
 
   return (
-    <PageEditor
+    <EntryEditor
       key={isNew ? NEW_PAGE : id}
-      pageId={isNew ? undefined : id}
+      type="page"
+      entryId={isNew ? undefined : id}
       onCreated={(newId) => {
         setCreatedId(newId)
         navigate({ pathname: `${PAGES_PATH}/${newId}`, search }, { replace: true })

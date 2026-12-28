@@ -1,11 +1,12 @@
 import { toast } from "@medusajs/ui"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
+import { describesProduct } from "../lib/edited-type"
 import { deleteUnusedImage, type OpenedImage } from "../lib/images"
 import { asShown, usePageTitle } from "../lib/use-page-title"
 import { ConfirmDialog } from "./confirm-dialog"
 
-/** Asks before an image is deleted, and names the pages that could miss it. */
+/** Asks before an image is deleted, and names the entries that could miss it. */
 export const DeleteImageDialog = ({
   image: { id, name: storedName, earlier_versions },
   onDeleted,
@@ -74,6 +75,8 @@ const EarlierVersions = ({
           })
         : t("storefrontStudio.media.image.confirmDelete.earlierOfSeveral", {
             titles: titles.join(", "),
+            // Then they are not all pages.
+            context: entries.some(describesProduct) ? "product" : undefined,
           })}
     </p>
   )

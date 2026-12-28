@@ -7,6 +7,14 @@ export const MEDIA_PATH = "/storefront/media"
 
 export const PRODUCTS_PATH = "/storefront/products"
 
+/** The list that has the entries of a type, which their editor opens over. */
+export const listPath = (type: string): string =>
+  type === "product" ? PRODUCTS_PATH : PAGES_PATH
+
+/** Where an entry is edited. */
+export const editorPath = ({ type, id }: { type: string; id: string }) =>
+  `${listPath(type)}/${id}`
+
 /** The plugin's own menu. A section is added here when its screen exists. */
 export const sectionGroups = [
   {

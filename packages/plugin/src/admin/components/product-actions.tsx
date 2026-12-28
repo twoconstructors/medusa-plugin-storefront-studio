@@ -1,15 +1,59 @@
-import { ArrowUpRightOnBox, EyeSlash, Trash } from "@medusajs/icons"
-import { DropdownMenu } from "@medusajs/ui"
+import {
+  ArrowUpRightOnBox,
+  EyeSlash,
+  PencilSquare,
+  Trash,
+} from "@medusajs/icons"
+import { DropdownMenu, toast } from "@medusajs/ui"
+import { useMutation } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
+import { useLocation, useNavigate } from "react-router-dom"
+import { createDescription, useRefreshLists } from "../lib/entries"
 import type { DescribedProduct } from "../lib/product-descriptions"
+import { editorPath } from "../lib/sections"
 import { liveProductOf } from "../lib/storefronts"
+import { useErrorText } from "../lib/use-error-text"
 import { usePageTitle } from "../lib/use-page-title"
 import { useStorefronts } from "../lib/use-storefronts"
 import { MenuAction } from "./menu-action"
-import { RowMenu } from "./row-menu"
+import { focusRowMenu, RowMenu } from "./row-menu"
 
 /** The actions that ask something first. */
 export type ProductDialog = "unpublish" | "delete"
+
+/**
+ * Opens the editor over the list. A product without a description gets its first
+ * draft before that.
+ */
+const useEdit = ({ id, entry }: DescribedProduct, title: string) => {
+  const { t } = useTranslation()
+  const errorText = useErrorText()
+  const navigate = useNavigate()
+  const { search } = useLocation()
+  const refreshLists = useRefreshLists()
+  const create = useMutation({
+    mutationFn: createDescription,
+    networkMode: "always",
+    onError: (error) => {
+      toast.error(t("storefrontStudio.products.write.error", { title }), {
+        description: errorText(error),
+      })
+      // The product can be gone, or its draft be there after all.
+      void refreshLists()
+    },
+  })
+  const open = (entry: { type: string; id: string }) =>
+    navigate({ pathname: editorPath(entry), search })
+
+  return () => {
+    if (entry) {
+      open(entry)
+    } else if (!create.isPending) {
+      // Here, so that it opens nothing after the list was left.
+      create.mutate(id, { onSuccess: ({ entry }) => open(entry) })
+    }
+  }
+}
 
 export const ProductActions = ({
   product,
@@ -21,6 +65,7 @@ export const ProductActions = ({
   const { t } = useTranslation()
   const title = usePageTitle()(product.title)
   const { address, reason } = liveProductOf(product, useStorefronts().data)
+  const edit = useEdit(product, title)
 
   const none = product.entry
     ? undefined
@@ -36,6 +81,17 @@ export const ProductActions = ({
     >
       {(afterwards) => (
         <>
+          <MenuAction
+            icon={<PencilSquare />}
+            label={t(
+              `storefrontStudio.products.actions.${product.entry ? "edit" : "write"}`
+            )}
+            onSelect={afterwards(() => {
+              // The editor gives the focus back to what has it now.
+              focusRowMenu(product.id)
+              edit()
+            })}
+          />
           <MenuAction
             icon={<ArrowUpRightOnBox />}
             label={t("storefrontStudio.products.actions.openLive")}

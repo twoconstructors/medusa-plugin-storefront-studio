@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next"
 import type { DraftState } from "./draft-store"
+import { useTextContext } from "./edited-type"
 import { useCodeText } from "./use-error-text"
 
 /**
@@ -9,6 +10,7 @@ import { useCodeText } from "./use-error-text"
 export const useFailureText = () => {
   const { t } = useTranslation()
   const codeText = useCodeText()
+  const context = useTextContext()
   return (
     failure: NonNullable<DraftState<never>["failure"]>,
     {
@@ -28,6 +30,6 @@ export const useFailureText = () => {
       failure.reason === "no_answer" && !isOfSave
         ? `no_answer_${failed}`
         : failure.reason
-    return t(`storefrontStudio.editor.failure.${key}`)
+    return t(`storefrontStudio.editor.failure.${key}`, { context })
   }
 }

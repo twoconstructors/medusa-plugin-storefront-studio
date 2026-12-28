@@ -152,12 +152,15 @@ export function liveProductOf(
   if (!storefront) {
     return { reason: "notShown" }
   }
-  const { url, product_path } = storefront
-  const path = product_path
-    .split(":handle")
-    .join(encodeURIComponent(product.handle))
-  return { address: url + path }
+  return { address: productAddress(storefront, product.handle) }
 }
+
+/** Where visitors find a product, once they can see it. */
+export const productAddress = (
+  { url, product_path }: Storefront,
+  handle: string
+): string =>
+  url + product_path.split(":handle").join(encodeURIComponent(handle))
 
 /**
  * Its preview page, for as long as the token is valid. Without a language, it

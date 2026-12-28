@@ -1,5 +1,6 @@
 import { History as HistoryIcon } from "@medusajs/icons"
 import { useTranslation } from "react-i18next"
+import { useTextContext } from "../lib/edited-type"
 import { ActionButton } from "./action-button"
 import { AskPrompt } from "./ask-prompt"
 
@@ -49,13 +50,14 @@ export const RestorePrompt = ({
   onConfirm: () => void
 }) => {
   const { t } = useTranslation()
+  const context = useTextContext()
   return (
     <AskPrompt
       title={t("storefrontStudio.editor.history.confirm.title")}
       text={
         <>
           <p>{t("storefrontStudio.editor.history.confirm.text", { date })}</p>
-          <p>{t("storefrontStudio.editor.history.confirm.live")}</p>
+          <p>{t("storefrontStudio.editor.history.confirm.live", { context })}</p>
         </>
       }
       cancel={t("storefrontStudio.dialog.cancel")}

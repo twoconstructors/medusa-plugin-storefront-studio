@@ -26,7 +26,13 @@ import {
   type PublishedVersion,
 } from "../lib/entries"
 import { keepToken } from "../lib/keep-token"
-import { pageAddress, previewAddress, type Storefront } from "../lib/storefronts"
+import type { DescribedProduct, EditedProduct } from "../lib/product-descriptions"
+import {
+  pageAddress,
+  previewAddress,
+  productAddress,
+  type Storefront,
+} from "../lib/storefronts"
 import { useErrorText } from "../lib/use-error-text"
 import { useIsHomepageOf, type ShownStorefronts } from "../lib/use-storefronts"
 import { PreviewSetupDrawer } from "./preview-setup-drawer"
@@ -56,7 +62,31 @@ type Shown = {
   /** Missing for the draft. */
   number?: number
   slug: string
-  hasBlocks: boolean
+  /** The page of a product always has something, whatever its description has. */
+  hasContent: boolean
+}
+
+/**
+ * What stands in place of the preview when no storefront shows the entry. A page has
+ * its sales channels here, but those of a product are in Medusa.
+ */
+function useNotShown(product: EditedProduct | undefined, isVersion: boolean) {
+  const { t } = useTranslation()
+  if (!product) {
+    const context = isVersion ? "version" : undefined
+    const text = (key: string) =>
+      t(`storefrontStudio.editor.preview.notShown.${key}`, { context })
+    return { title: text("title"), text: text("text") }
+  }
+  const reason =
+    product.state !== "known"
+      ? product.state
+      : product.product.sales_channel_ids === null
+        ? "channelsHidden"
+        : "none"
+  const text = (key: string) =>
+    t(`storefrontStudio.products.editor.notShown.${reason}.${key}`)
+  return { title: text("title"), text: text("text") }
 }
 
 /**
@@ -67,6 +97,7 @@ export const Preview = ({
   type,
   title,
   entry,
+  product,
   version,
   locale,
   storefronts: { query, shown, current, choose },
@@ -77,6 +108,8 @@ export const Preview = ({
   title: string
   /** As it is stored. Missing for a new one. */
   entry: Entry | undefined
+  /** Whose description it is. Missing for a page. */
+  product: EditedProduct | undefined
   /** The version that is shown in place of the draft, which has to be loaded. */
   version: UseQueryResult<PublishedVersion> | undefined
   /** The language that it is shown in. Missing for the original. */
@@ -101,10 +134,9 @@ export const Preview = ({
       entry,
       number: version?.data?.number,
       slug: content.slug,
-      hasBlocks: content.blocks.length > 0,
+      hasContent: product !== undefined || content.blocks.length > 0,
     }
-  /** For the texts about a version, which can be other ones. */
-  const context = version && "version"
+  const notShown = useNotShown(product, version !== undefined)
 
   return (
     <>
@@ -112,6 +144,8 @@ export const Preview = ({
         <PreviewBar
           type={type}
           page={page}
+          product={product?.product}
+          notShown={notShown.title}
           isLoading={version !== undefined && !version.data}
           locale={locale}
           storefront={current}
@@ -159,8 +193,13 @@ export const Preview = ({
           id={page.entry.id}
           number={page.number}
           locale={locale}
-          version={`${page.number ?? page.entry.draft.revision}-${imageSaves}`}
-          hasBlocks={page.hasBlocks}
+          version={[
+            page.number ?? page.entry.draft.revision,
+            imageSaves,
+            // A storefront gets its name and price only once it is published.
+            product?.product?.status ?? "",
+          ].join("-")}
+          hasContent={page.hasContent}
           storefront={current}
           width={width}
           onReload={reload}
@@ -172,15 +211,23 @@ export const Preview = ({
           <EmptySheet width={width} />
         </div>
       )}
-      {hasStorefronts && !current && (page || !version) && (
-        <Place
-          icon={<EyeSlash aria-hidden />}
-          title={t("storefrontStudio.editor.preview.notShown.title", {
-            context,
-          })}
-          text={t("storefrontStudio.editor.preview.notShown.text", { context })}
-        />
-      )}
+      {hasStorefronts &&
+        !current &&
+        (page || !version) &&
+        (product?.state === "loading" ? (
+          <div className="sfs-preview-area">
+            <LoadingPreview />
+          </div>
+        ) : (
+          <Place icon={<EyeSlash aria-hidden />} {...notShown}>
+            {product?.state === "failed" && (
+              <ReloadButton
+                isLoading={product.isFetching}
+                onClick={product.refetch}
+              />
+            )}
+          </Place>
+        ))}
       {query.data?.length === 0 && (
         <Place
           icon={<EyeSlash aria-hidden />}
@@ -294,6 +341,8 @@ const ReloadButton = (props: ComponentProps<typeof Button>) => {
 const PreviewBar = ({
   type,
   page,
+  product,
+  notShown: textNotShown,
   isLoading,
   locale,
   storefront,
@@ -306,6 +355,10 @@ const PreviewBar = ({
   type: string
   /** Missing for a new entry, of which there is nothing to load yet. */
   page: Shown | undefined
+  /** Missing for a page, and when it is not known. */
+  product: DescribedProduct | undefined
+  /** What to say when no storefront shows it. */
+  notShown: string
   /** Whether it is missing because the version is not loaded. */
   isLoading: boolean
   locale: string | undefined
@@ -320,12 +373,7 @@ const PreviewBar = ({
 }) => {
   const { t } = useTranslation()
   const openTab = useOpenTab()
-  const notShown =
-    storefront || isLoading
-      ? undefined
-      : t("storefrontStudio.editor.preview.notShown.title", {
-          context: page?.number === undefined ? undefined : "version",
-        })
+  const notShown = storefront || isLoading ? undefined : textNotShown
   const reason =
     notShown ??
     (page
@@ -339,9 +387,12 @@ const PreviewBar = ({
       {history}
       <span className="sfs-preview-divider" />
       <span className="sfs-preview-address sfs-cut text-ui-fg-muted">
-        {storefront && page && (
-          <PageAddress storefront={storefront} page={page} />
-        )}
+        {storefront &&
+          (product ? (
+            <Address address={productAddress(storefront, product.handle)} />
+          ) : (
+            page && <PageAddress storefront={storefront} page={page} />
+          ))}
       </span>
       {selector}
       <div
@@ -395,19 +446,19 @@ const PageAddress = ({
   storefront: Storefront
   page: Shown
 }) => {
-  const { t } = useTranslation()
   const isHomepage = useIsHomepageOf(storefront, entry)
-  const address = pageAddress(storefront, { slug, isHomepage }).replace(
-    /^https?:\/\//,
-    ""
-  )
+  return <Address address={pageAddress(storefront, { slug, isHomepage })} />
+}
 
+const Address = ({ address }: { address: string }) => {
+  const { t } = useTranslation()
+  const shown = address.replace(/^https?:\/\//, "")
   return (
-    <span title={address}>
+    <span title={shown}>
       <span className="sr-only">
         {t("storefrontStudio.editor.preview.address")}{" "}
       </span>
-      {address}
+      {shown}
     </span>
   )
 }
@@ -500,7 +551,7 @@ const PreviewFrame = ({
   locale,
   title,
   version,
-  hasBlocks,
+  hasContent,
   storefront,
   width,
   onReload,
@@ -514,8 +565,8 @@ const PreviewFrame = ({
   title: string
   /** Of what it shows. A draft has another one after each save. */
   version: string
-  /** Whether that has any. Without, a sheet that says so is in front. */
-  hasBlocks: boolean
+  /** Without, a sheet in front says that there are no blocks. */
+  hasContent: boolean
   storefront: Storefront
   width: string
   onReload: () => void
@@ -615,7 +666,7 @@ const PreviewFrame = ({
           data-width={width}
           data-ready={isReady}
           // It stays connected, so that the first block appears at once.
-          data-empty={!hasBlocks}
+          data-empty={!hasContent}
           title={t("storefrontStudio.editor.preview.frame", { title })}
           src={previewAddress(storefront, {
             type,
@@ -628,10 +679,10 @@ const PreviewFrame = ({
           sandbox="allow-scripts allow-same-origin"
         />
       )}
-      {!hasBlocks && !hasFailed && (
+      {!hasContent && !hasFailed && (
         <EmptySheet width={width} isVersion={number !== undefined} />
       )}
-      {hasBlocks && !isReady && !hasFailed && <LoadingPreview />}
+      {hasContent && !isReady && !hasFailed && <LoadingPreview />}
       <div aria-live="polite" style={{ display: "contents" }}>
         {hasFailed &&
           (opened ? (

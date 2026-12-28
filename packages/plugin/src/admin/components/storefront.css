@@ -1003,6 +1003,14 @@ textarea.sfs-input {
   margin-bottom: -4px;
 }
 
+.sfs-optional-blocks {
+  padding-top: 4px;
+}
+
+.sfs-optional-blocks > .sfs-blocks-title {
+  margin-bottom: 0;
+}
+
 .sfs-add-block {
   width: 100%;
   padding-inline: 8px;
@@ -1779,6 +1787,11 @@ button.sfs-drop:focus-visible {
   background: var(--tag-neutral-icon);
 }
 
+.sfs-described-product > :is(a, button) {
+  flex-shrink: 0;
+  align-self: center;
+}
+
 /* Looks like one of Medusa's text areas, with the buttons inside. */
 .sfs-rich-text {
   border-radius: 6px;
@@ -1811,6 +1824,11 @@ button.sfs-drop:focus-visible {
   padding: 8px 10px;
   outline: none;
   overflow-wrap: anywhere;
+}
+
+/* A description, which is most of its form, and not one text of a block. */
+.sfs-editor-form > .sfs-field .sfs-rich-text [role="textbox"] {
+  min-height: 180px;
 }
 
 .sfs-rich-text h2,
@@ -2141,7 +2159,8 @@ label.sfs-summary-language {
   .sfs-still-correct,
   .sfs-edits-notice button,
   .sfs-edit button,
-  .sfs-kept button {
+  .sfs-kept button,
+  .sfs-described-product > :is(a, button) {
     min-height: 44px;
   }
 
@@ -2396,8 +2415,9 @@ label.sfs-summary-language {
     line-height: 20px;
   }
 
-  /* All of the row opens the page, but not its marks and its menu. */
-  .sfs-title > a::after {
+  /* All of the row opens the editor, but not its marks and its menu. */
+  .sfs-title > a::after,
+  a.sfs-product-title::after {
     position: absolute;
     inset: 0;
     content: "";

@@ -2,6 +2,7 @@ import { Photo, Tag } from "@medusajs/icons"
 import { clx, Container, Heading, Table, Text } from "@medusajs/ui"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { Link, useLocation } from "react-router-dom"
 import type { EntryInList } from "../lib/entries"
 import { useLanguages, type Language } from "../lib/languages"
 import {
@@ -9,6 +10,7 @@ import {
   useDescribedProducts,
   type DescribedProduct,
 } from "../lib/product-descriptions"
+import { editorPath } from "../lib/sections"
 import { useEditedAt } from "../lib/use-edited-at"
 import { isRefusal } from "../lib/use-error-text"
 import {
@@ -18,6 +20,7 @@ import {
 } from "../lib/use-list-query"
 import { usePageTitle } from "../lib/use-page-title"
 import { useStorefronts } from "../lib/use-storefronts"
+import { PRODUCTS_HEADING_ID } from "./entry-editor"
 import { ListBar } from "./list-bar"
 import {
   EmptyList,
@@ -89,7 +92,12 @@ export const ProductList = () => {
     <Container className="p-0">
       <div className="sfs-list-header">
         <div>
-          <div ref={heading} tabIndex={-1} className="outline-hidden">
+          <div
+            ref={heading}
+            id={PRODUCTS_HEADING_ID}
+            tabIndex={-1}
+            className="outline-hidden"
+          >
             <Heading>{t("storefrontStudio.products.title")}</Heading>
           </div>
           {!isEmpty && (
@@ -253,10 +261,14 @@ const ProductRow = ({
 }) => {
   const { t } = useTranslation()
   const editedAt = useEditedAt()
+  // The list stays as it is while the editor is open over it.
+  const { search } = useLocation()
   const { entry, thumbnail } = product
   const title = usePageTitle()(product.title)
   const plain = product.description?.trim()
   const nothing = <span className="text-ui-fg-muted">–</span>
+  const titleClass =
+    "sfs-product-title sfs-image-line text-ui-fg-base font-medium"
 
   return (
     <Table.Row>
@@ -271,12 +283,20 @@ const ProductRow = ({
             )}
           </span>
           <div className="sfs-product-text">
-            <span
-              title={title}
-              className="sfs-product-title sfs-image-line text-ui-fg-base font-medium"
-            >
-              {title}
-            </span>
+            {entry ? (
+              <Link
+                to={{ pathname: editorPath(entry), search }}
+                title={title}
+                className={titleClass}
+              >
+                {title}
+              </Link>
+            ) : (
+              // Only "Write description" begins one.
+              <span title={title} className={titleClass}>
+                {title}
+              </span>
+            )}
             <div className="sfs-narrow">
               {entry ? (
                 <div className="sfs-marks">

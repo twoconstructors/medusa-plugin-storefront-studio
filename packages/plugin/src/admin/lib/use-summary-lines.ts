@@ -3,6 +3,7 @@ import type { DefinitionDescription } from "../../definitions"
 import { groupChanges, type Change } from "./changes"
 import { listOfItems } from "./definitions"
 import type { DraftState } from "./draft-store"
+import { describesProduct } from "./edited-type"
 import { inSentence } from "./use-content-error-text"
 import { useWordList } from "./use-edited-at"
 import { useNamedChanges, useNamesIn } from "./use-named-changes"
@@ -21,6 +22,16 @@ const NOTES = ["confirmed", "unconfirmed", "kept", "unkept"]
 
 const blockOf = (change: Change | undefined) =>
   change && "block" in change ? change.block : undefined
+
+/** Whether it is in a field that the entry itself has. */
+const isOwnField = (change: Change): boolean =>
+  !blockOf(change) && "field" in change && change.field !== undefined
+
+/** Whether that is what visitors read, and nothing for search engines. */
+const isContent = (change: Change): boolean =>
+  "definition" in change &&
+  change.definition !== undefined &&
+  describesProduct(change.definition)
 
 /**
  * One line for each block and each setting that is different, and for their texts in
@@ -105,7 +116,7 @@ export function useSummaryLines(
     if (!block) {
       const setting = settings.shift()
       return {
-        kind: "field" in first && first.field ? "search" : "changed",
+        kind: isOwnField(first) && !isContent(first) ? "search" : "changed",
         name: setting?.label ?? "",
         // The text itself can be long, and is in the form.
         text: setting?.text ? text("changes.changed") : (setting?.note ?? ""),

@@ -4,7 +4,7 @@ import {
   EllipsisHorizontal,
   Plus,
 } from "@medusajs/icons"
-import { Badge, Button, IconButton, Text } from "@medusajs/ui"
+import { Badge, Button, clx, IconButton, Text } from "@medusajs/ui"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import type {
@@ -31,6 +31,7 @@ import {
   withTranslatedTexts,
 } from "../lib/draft-parts"
 import type { DraftStore } from "../lib/draft-store"
+import { useTextContext } from "../lib/edited-type"
 import { countBlock, isShownIn } from "../lib/places"
 import { idsIn } from "../lib/references"
 import { useBlockName } from "../lib/use-block-name"
@@ -107,6 +108,7 @@ export const BlockList = ({
   store: Pick<DraftStore<never>, "change" | "changeBlocks" | "willBeForGood">
 }) => {
   const { t } = useTranslation()
+  const context = useTextContext()
   const nameOf = useBlockName(blockTypes)
   const [isAdding, setAdding] = useState(false)
   const [removingKey, setRemovingKey] = useState<string>()
@@ -205,15 +207,28 @@ export const BlockList = ({
     return null
   }
 
+  // As drawn: closer together where they only follow something else.
+  const isOptional = context === "product"
+  const list = isOptional ? "flex flex-col gap-y-2" : "flex flex-col gap-y-3"
+
   return (
-    <section className="flex flex-col gap-y-3" aria-labelledby="sfs-blocks">
+    <section
+      className={clx(list, isOptional && "sfs-optional-blocks")}
+      aria-labelledby="sfs-blocks"
+    >
       <h2
         id="sfs-blocks"
         className={
           hasTitle ? "sfs-blocks-title txt-compact-small-plus" : "sr-only"
         }
       >
-        {t("storefrontStudio.editor.blocks.title")}
+        {t("storefrontStudio.editor.blocks.title", { context })}
+        {isOptional && !translating && (
+          <span className="font-normal text-ui-fg-muted">
+            {" "}
+            {t("storefrontStudio.editor.optional")}
+          </span>
+        )}
       </h2>
       {blocks.length > 0 && (
         <Sortable
@@ -231,7 +246,7 @@ export const BlockList = ({
             }
           }}
         >
-          <ol className="flex flex-col gap-y-3">
+          <ol className={list}>
             {blocks.map((block, index) => (
               <Block
                 key={block.key}
@@ -287,9 +302,12 @@ export const BlockList = ({
           title={t("storefrontStudio.editor.blocks.remove.title")}
           text={t("storefrontStudio.editor.blocks.remove.text", {
             name: nameOf(removing).name,
-            context: store.willBeForGood(without(removing.key))
-              ? "forGood"
-              : undefined,
+            context: [
+              context,
+              store.willBeForGood(without(removing.key)) && "forGood",
+            ]
+              .filter(Boolean)
+              .join("_"),
           })}
           cancel={t("storefrontStudio.dialog.cancel")}
           action={t("storefrontStudio.editor.blocks.actions.remove")}

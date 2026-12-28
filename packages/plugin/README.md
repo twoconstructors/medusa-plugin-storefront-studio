@@ -312,11 +312,20 @@ The texts are in English.
 **Product descriptions**, at `/app/storefront/products`, lists all products of your Medusa store, the last created first. Each has Medusa's plain description beside the status, the translations and the last edit of its rich one, or "None yet".
 
 - **Find products** by Medusa's own search, by filtering on the status of the rich description, and by sorting on the product's title or creation. All of it is in the address, so you can bookmark a list.
+- **Write description,** in a product's menu, begins the rich description with Medusa's plain text and its translations, and opens the editor. From then on, click the product's name, or **Edit** in its menu.
 - **Open on storefront,** in a product's menu, opens its page in a new tab, on the first of your [storefronts](#storefronts) that shows one of its sales channels. It works without a rich description too. When the product is not published in Medusa, no storefront shows it, or the user may not read sales channels in Medusa, the menu says so.
 - **Unpublish** takes the rich description offline and keeps its draft and history. Visitors get Medusa's plain description instead.
 - **Delete** removes the rich description for good, after you type the product's name. The product stays.
 
 A user needs Medusa's permission to read products to see this list.
+
+A description opens in [the editor](#the-editor) of the pages, with these differences:
+
+- **The product** is named above the form. Its name, price, photos, address and sales channels stay in Medusa, and **Open product** opens it there in a new tab.
+- **The description** is a rich text that is required to publish. Blocks below it are optional, and your storefront shows them below the product.
+- **There is no Settings tab.** Switch languages in the summary that **Publish** opens. A language that is off shows Medusa's plain description.
+- **The preview** shows the product's page on the storefronts that show one of its sales channels. A product that is not published in Medusa is shown without its name, price and photos. Its description can be published already, and visitors see it once the product is published.
+- **When the product is deleted** in Medusa, its description is too. The editor says so if it is open, and the texts can still be copied.
 
 ### The editor
 
@@ -376,7 +385,7 @@ Click an image to open it. It has an address of its own, such as `/app/storefron
 - **The file name** is what the library calls the image. Visitors do not see it.
 - **The alt text** is read out to people who cannot see the image. It is the same everywhere the image is used. There is no draft: visitors get it as soon as you click **Save**.
 - **In a store with several languages,** choose one above the image to translate the alt text. The original is above the field. An empty translation shows the original. The rest of the drawer is only in the original.
-- **Used in** lists the pages that use the image, in a draft or live, in any language. Click one to open it.
+- **Used in** lists the pages and product descriptions that use the image, in a draft or live, in any language. Click one to open it.
 - **What you did not save** is lost when you close the drawer, choose another language or go to another page, so you are asked first.
 - **When the answer to a save is lost,** the drawer looks whether it was made. When it cannot find out, it says that your changes may be saved already. Click **Save** again: it looks first, and sends only what is missing.
 - **Delete** removes the image and its file for good. It cannot be used while a page uses the image. When only earlier versions of pages do, you are told which ones, because the image would be missing if you restored one.

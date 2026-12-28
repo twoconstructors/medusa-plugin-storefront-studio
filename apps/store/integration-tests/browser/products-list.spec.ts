@@ -315,6 +315,51 @@ test("a store without products says so", async ({ page, addProduct }) => {
   await expect(names(page)).toHaveText(["Shirt"])
 })
 
+test("a name and the menu open the editor, and a draft begins only when asked", async ({
+  page,
+  get,
+  addProduct,
+}) => {
+  await addProduct("Shirt", "published")
+  await addProduct("Towel")
+  await openAdmin(page, `${PATH}?order=title`)
+  const editor = page.getByRole("dialog")
+  const close = async () => {
+    await page.keyboard.press("Escape")
+    await expect(editor).toHaveCount(0)
+    expect(query(page)).toEqual({ order: "title" })
+  }
+
+  const link = page.getByRole("link", { name: "Shirt", exact: true })
+  await link.click()
+  await expect(editor).toHaveAccessibleName("Shirt")
+  expect(query(page)).toEqual({ order: "title" })
+  await close()
+  await expect(link).toBeFocused()
+  await choose(page, "Shirt", "Edit")
+  await expect(editor).toHaveAccessibleName("Shirt")
+  await close()
+  await expect(actions(page, "Shirt")).toBeFocused()
+
+  await expect(page.getByRole("link", { name: "Towel" })).toHaveCount(0)
+  await page.route(`**${ENTRIES}`, (route) => route.abort())
+  await choose(page, "Towel", "Write description")
+  const message = page.locator("[data-sonner-toast]", {
+    hasText: "The description of Towel could not be started",
+  })
+  await expect(message).toContainText("Check your connection and try again.")
+  await expect(actions(page, "Towel")).toBeFocused()
+  await expect(page).toHaveURL(/\/products\?order=title$/)
+  expect((await get(ENTRIES)).count).toBe(1)
+
+  await page.unroute(`**${ENTRIES}`)
+  await choose(page, "Towel", "Write description")
+  await expect(editor).toHaveAccessibleName("Towel")
+  await close()
+  await expect(actions(page, "Towel")).toBeFocused()
+  await expect(cells(page, "Towel").nth(2)).toHaveText("Draft")
+})
+
 test("the menu leads to the product on the storefront", async ({
   page,
   context,
@@ -590,12 +635,16 @@ test("the keyboard reaches all of a row", async ({
 
   await page.getByRole("button", { name: "Sort" }).focus()
   await press("Tab")
+  await expect(names(page)).toBeFocused()
+  await press("Tab")
   await expect(page.getByRole("tooltip")).toHaveText(
     "German (Germany) not started"
   )
   await press("Tab")
   await expect(actions(page, "Shirt")).toBeFocused()
   await press("Enter")
+  await expect(item(page, "Edit")).toBeFocused()
+  await press("ArrowDown")
   await expect(openLive(page)).toBeFocused()
   await press("ArrowDown")
   await expect(item(page, "Unpublish")).toBeFocused()
@@ -611,7 +660,7 @@ test("the keyboard reaches all of a row", async ({
   await expect(actions(page, "Shirt")).toBeFocused()
 
   await press("Enter")
-  await expect(openLive(page)).toBeFocused()
+  await expect(item(page, "Edit")).toBeFocused()
   await press("End")
   await expect(item(page, "Delete")).toBeFocused()
   await press("Enter")

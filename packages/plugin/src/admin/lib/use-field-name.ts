@@ -6,6 +6,7 @@ import {
   labelFromName,
   useDefinitionTexts,
 } from "./definitions"
+import { describesProduct } from "./edited-type"
 import { useItemName, useShortBlockName } from "./use-block-name"
 
 type Named = {
@@ -26,7 +27,7 @@ type Named = {
  * What to call a field away from its form, such as "Hero, Heading" or "FAQ,
  * Question (Why?), Answer". Without a field, it is the block or the item. The page
  * and its search result both have a title, so those of the type name their part of
- * the settings.
+ * the settings. A product's description has only its own.
  */
 export const useFieldName = (
   blockTypes: DefinitionDescription[],
@@ -55,7 +56,10 @@ export const useFieldName = (
       block && item && definition && itemName(definition, item, block).short
     const inBlock =
       block && [blockName(block), ownItem].filter(Boolean).join(", ")
-    const owner = inBlock ?? (field && t("storefrontStudio.editor.search.title"))
+    const isSearch = field && !(definition && describesProduct(definition))
+    const owner =
+      inBlock ??
+      (isSearch ? t("storefrontStudio.editor.search.title") : undefined)
     return {
       label,
       /** What to add where it is empty: to a list, an item. */

@@ -21,6 +21,7 @@ import {
   type EditedContent,
 } from "../lib/draft-parts"
 import { contentBeside } from "../lib/draft-store"
+import { useTextContext } from "../lib/edited-type"
 import {
   useLiveVersion,
   type Entry,
@@ -28,6 +29,7 @@ import {
 } from "../lib/entries"
 import { isSame } from "../lib/is-same"
 import type { Languages } from "../lib/languages"
+import type { DescribedProduct, EditedProduct } from "../lib/product-descriptions"
 import { useSalesChannels } from "../lib/sales-channels"
 import type { LanguageStatus } from "../lib/translation-status"
 import { useSince, useWordList } from "../lib/use-edited-at"
@@ -43,6 +45,7 @@ import { hideLiveMessage } from "./live-message"
  */
 export const PublishSummary = ({
   title,
+  product,
   entry,
   content,
   definition,
@@ -54,7 +57,10 @@ export const PublishSummary = ({
   onPublish,
   onClose,
 }: {
+  /** Of the summary, with the name of what it is about. */
   title: string
+  /** Whose description it is. Missing for a page. */
+  product: EditedProduct | undefined
   entry: Entry
   content: EditedContent
   definition: DefinitionDescription
@@ -133,9 +139,7 @@ export const PublishSummary = ({
       >
         <Drawer.Header className="sfs-summary-title">
           <Drawer.Title asChild>
-            <Heading level="h2">
-              {t("storefrontStudio.editor.publish.summary.title", { title })}
-            </Heading>
+            <Heading level="h2">{title}</Heading>
           </Drawer.Title>
         </Drawer.Header>
         <Drawer.Body className="sfs-drawer-body">
@@ -174,7 +178,15 @@ export const PublishSummary = ({
               }
             />
           )}
-          <Channels ids={content.sales_channel_ids} isLive={isLive} />
+          <Tip>
+            {product ? (
+              <ProductVisibility product={product.product} />
+            ) : (
+              <Channels ids={content.sales_channel_ids} />
+            )}
+            {isLive &&
+              ` ${t("storefrontStudio.editor.publish.summary.history")}`}
+          </Tip>
         </Drawer.Body>
         <Drawer.Footer>
           <Button
@@ -215,16 +227,22 @@ const Section = ({
 /** In place of the list for a page that nobody sees yet, or not any more. */
 const GoesLive = ({ slug }: { slug: string }) => {
   const { t } = useTranslation()
+  const context = useTextContext()
   const text = (key: string) =>
-    t(`storefrontStudio.editor.publish.summary.${key}`, { address: `/${slug}` })
+    t(`storefrontStudio.editor.publish.summary.${key}`, {
+      address: `/${slug}`,
+      context,
+    })
   return (
     <Section title={text("changes")}>
       <ul className="sfs-summary-list shadow-elevation-card-rest rounded-lg">
         <Line
           kind="added"
           name={text("goesLive")}
-          // Without one, the publish says that it is missing.
-          text={slug === "" ? "" : text("goesLiveAt")}
+          // Without an address, the publish says that it is missing.
+          text={
+            slug === "" && context !== "product" ? "" : text("goesLiveAt")
+          }
         />
       </ul>
     </Section>
@@ -342,6 +360,7 @@ const LanguageList = ({
   onSwitch: (code: string, isOn: boolean) => void
 }) => {
   const { t } = useTranslation()
+  const context = useTextContext()
   const id = useId()
   const stateText = useStateText(original?.name)
   const originalText = t("storefrontStudio.editor.translate.original", {
@@ -407,7 +426,7 @@ const LanguageList = ({
               language: original?.name,
               context: original ? undefined : "unnamed",
             })
-          : t("storefrontStudio.editor.languages.text")}
+          : t("storefrontStudio.editor.languages.text", { context })}
       </span>
     </Section>
   )
@@ -450,16 +469,41 @@ const useStateText = (originalName: string | undefined) => {
   }
 }
 
+const Tip = ({ children }: { children: ReactNode }) => (
+  <div className="sfs-tip bg-ui-bg-subtle txt-compact-small text-ui-fg-subtle rounded-lg border">
+    <span aria-hidden className="sfs-tip-bar" />
+    <p className="sfs-notice-text">{children}</p>
+  </div>
+)
+
+/** Who will see a description, which depends on its product in Medusa. */
+const ProductVisibility = ({
+  product,
+}: {
+  /** Missing when it is not known. */
+  product: DescribedProduct | undefined
+}) => {
+  const { t } = useTranslation()
+  const text = (key: string) => t(`storefrontStudio.products.editor.${key}`)
+  if (product && product.status !== "published") {
+    return text("liveLater")
+  }
+  const channelIds = product?.sales_channel_ids
+  return channelIds ? (
+    channelIds.length > 0 ? (
+      <Channels ids={channelIds} />
+    ) : (
+      text("noChannels")
+    )
+  ) : (
+    text("itsChannels")
+  )
+}
+
 /** Stands for the channels in their sentence, to set them apart in it. */
 const PLACE = "\u0000"
 
-const Channels = ({
-  ids,
-  isLive,
-}: {
-  ids: string[] | null
-  isLive: boolean
-}) => {
+const Channels = ({ ids }: { ids: string[] | null }) => {
   const { t } = useTranslation()
   const listOf = useWordList()
   const { data: channels } = useSalesChannels({ enabled: ids !== null })
@@ -480,23 +524,13 @@ const Channels = ({
         : t("storefrontStudio.channels.number", { count: ids.length })
   const [before, after] = text("channels", { channels: PLACE }).split(PLACE)
 
-  return (
-    <div className="sfs-tip bg-ui-bg-subtle txt-compact-small text-ui-fg-subtle rounded-lg border">
-      <span aria-hidden className="sfs-tip-bar" />
-      <p className="sfs-notice-text">
-        {ids?.length === 0 ? (
-          text("noChannels")
-        ) : (
-          <>
-            {before}
-            <strong className="txt-compact-small-plus text-ui-fg-base">
-              {names}
-            </strong>
-            {after}
-          </>
-        )}
-        {isLive && ` ${text("history")}`}
-      </p>
-    </div>
+  return ids?.length === 0 ? (
+    text("noChannels")
+  ) : (
+    <>
+      {before}
+      <strong className="txt-compact-small-plus text-ui-fg-base">{names}</strong>
+      {after}
+    </>
   )
 }
