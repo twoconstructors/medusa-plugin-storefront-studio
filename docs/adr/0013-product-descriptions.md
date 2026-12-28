@@ -30,7 +30,7 @@ A store needs more than Medusa's plain description on a product page. The spec d
 
 **The list** is `GET /admin/content/products`: Medusa's products, each with its entry's summary or `null`. It asks for the permission to read products, as Medusa's own route does, and tells a product's channels only to a role that may read sales channels. The filter by status, which has `none` for a product without a description, reads the ids from the plugin's tables and gives them to the Product Module. The plugin never joins Medusa's tables in SQL. It is sorted by the product's title or creation, and not by when a description was edited, which only the plugin knows. [0005](0005-the-content-api.md) has its parameters and its answer. Amended 2026-12-28 (D12.5).
 
-**The address on the storefront** comes from `product_path`, a key of each storefront in the plugin's option, with `/products/:handle` as the default. `:handle` has to be in it, and no other placeholder can be, or the server does not start. The admin links to every published product that a storefront shows, with or without a rich description, because its page is there either way. Amended 2026-12-28 (D12.6).
+**The address on the storefront** comes from `product_path`, a key of each storefront in the plugin's option, with `/products/:handle` as the default. `:handle` has to be in it, and no other placeholder can be, or the server does not start. The admin links to every published product that a storefront shows, with or without a rich description, because its page is there either way. A role that may not read sales channels gets no link, and the reason in its place: which storefront shows the product cannot be told without them. Amended 2026-12-28 (D12.6).
 
 ## Consequences
 

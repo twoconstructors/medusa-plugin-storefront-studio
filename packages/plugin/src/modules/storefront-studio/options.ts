@@ -175,10 +175,13 @@ function parsePath(value: unknown, path: string): string {
   return value
 }
 
-/** Nothing else could be filled in, so `/:country/products/:handle` would be a wrong link. */
+/**
+ * Nothing but the handle is filled in, so a link would have any other placeholder
+ * in it as it is, also one in the form of a router: `[country]`, `{locale}`, `*`.
+ */
 function parseProductPath(value: unknown, path: string): string {
   const names =
-    typeof value === "string" && PATH.test(value)
+    typeof value === "string" && PATH.test(value) && !/[[\]{}*<>]/.test(value)
       ? (value.match(/:\w+/g) ?? [])
       : []
   if (names.length === 0 || names.some((name) => name !== ":handle")) {

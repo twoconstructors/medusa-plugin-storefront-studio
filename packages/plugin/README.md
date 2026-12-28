@@ -56,7 +56,7 @@ options: {
 - **`url`** is where the storefront's pages begin. It starts with `https://` or `http://` and can have a path, such as a country code, but no query, hash or login. A slash at its end is dropped.
 - **`sales_channel_ids`** are the channels that the storefront shows, the same as those of its publishable key. Leave it out when it shows all of them.
 - **`preview_path`** is where its preview page is, below `url`. It is `/preview` when you leave it out.
-- **`product_path`** is where its page of a product is, below `url`, with `:handle` in the place of the product's handle. No other placeholder is allowed. It is `/products/:handle` when you leave it out.
+- **`product_path`** is where its page of a product is, below `url`, with `:handle` in the place of the product's handle. No other placeholder is allowed, such as `:country` or `[country]`. It is `/products/:handle` when you leave it out.
 
 A malformed or misspelt key stops the server with a message that names it.
 
@@ -312,7 +312,7 @@ The texts are in English.
 **Product descriptions**, at `/app/storefront/products`, lists all products of your Medusa store, the last created first. Each has Medusa's plain description beside the status, the translations and the last edit of its rich one, or "None yet".
 
 - **Find products** by Medusa's own search, by filtering on the status of the rich description, and by sorting on the product's title or creation. All of it is in the address, so you can bookmark a list.
-- **Open on storefront,** in a product's menu, opens its page in a new tab, on the first of your [storefronts](#storefronts) that shows one of its sales channels. It works without a rich description too. When the product is not published in Medusa, or no storefront shows it, the menu says so.
+- **Open on storefront,** in a product's menu, opens its page in a new tab, on the first of your [storefronts](#storefronts) that shows one of its sales channels. It works without a rich description too. When the product is not published in Medusa, no storefront shows it, or the user may not read sales channels in Medusa, the menu says so.
 - **Unpublish** takes the rich description offline and keeps its draft and history. Visitors get Medusa's plain description instead.
 - **Delete** removes the rich description for good, after you type the product's name. The product stays.
 

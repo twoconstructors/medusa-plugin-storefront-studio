@@ -159,6 +159,14 @@ describe("parseOptions", () => {
       "/products/:handler",
       "/products/:id",
       "/:country/products/:handle",
+      "/[country]/products/:handle",
+      "/{locale}/products/:handle",
+      "/<locale>/products/:handle",
+      "/*/:handle",
+      "/products/:handle*",
+      "/products/[handle]",
+      // Half of one is no part of an address either.
+      ...["[", "]", "{", "}", "<", ">"].map((sign) => `/a${sign}/:handle`),
     ].map((product_path): [string, object] => [
       "storefronts[0].product_path",
       withStorefront({ product_path }),
