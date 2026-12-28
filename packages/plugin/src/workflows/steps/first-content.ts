@@ -1,5 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { MedusaError, Modules } from "@medusajs/framework/utils"
+import { Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import {
   isLocaleCode,
@@ -14,6 +14,7 @@ import {
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
 import { InvalidContentError } from "../../modules/storefront-studio/errors"
+import { productNotFound } from "./check-product"
 import { contentTypeOf } from "./content-type-of"
 import { supportedLocales } from "./locale-warnings"
 
@@ -77,10 +78,7 @@ async function firstDescription(
         )
     : []
   if (!product) {
-    throw new MedusaError(
-      MedusaError.Types.NOT_FOUND,
-      `There is no product with the id "${productId}".`
-    )
+    throw productNotFound(productId)
   }
 
   const original = await container

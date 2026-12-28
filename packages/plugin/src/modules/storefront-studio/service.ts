@@ -377,14 +377,9 @@ export default class StorefrontStudioService extends MedusaService({
         sharedContext
       )
       // Read after the lock, so this finds what another one has just created.
-      const [found] = await read<{ id: string }>(
-        `select id from storefront_studio_entry
-         where type = ? and record_id = ? and deleted_at is null`,
-        [type, record_id],
-        sharedContext
-      )
-      if (found) {
-        return { existing: await this.retrieveEntry_(found.id, sharedContext) }
+      const id = await findRecordEntry(type, record_id, sharedContext)
+      if (id !== undefined) {
+        return { existing: await this.retrieveEntry_(id, sharedContext) }
       }
     }
     // There is no earlier draft that an id could come from.
@@ -510,6 +505,16 @@ export default class StorefrontStudioService extends MedusaService({
       await this.writeTranslationCounts_(entry, content, sharedContext)
     }
     return drafts.length
+  }
+
+  /** The id of the entry that describes a record of Medusa, such as a product. */
+  @InjectManager()
+  async findRecordEntryId(
+    type: string,
+    recordId: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string | undefined> {
+    return await findRecordEntry(type, recordId, sharedContext)
   }
 
   /**
@@ -2959,6 +2964,20 @@ async function findEntry(
     sharedContext
   )
   return entry
+}
+
+async function findRecordEntry(
+  type: string,
+  recordId: string,
+  sharedContext: Context
+): Promise<string | undefined> {
+  const [entry] = await read<{ id: string }>(
+    `select id from storefront_studio_entry
+     where type = ? and record_id = ? and deleted_at is null`,
+    [type, recordId],
+    sharedContext
+  )
+  return entry?.id
 }
 
 /** The images that content names, also those that do not exist. */

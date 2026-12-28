@@ -1,6 +1,7 @@
 export * from "./create-entry"
 export * from "./delete-entry"
 export * from "./delete-image"
+export * from "./delete-product-description"
 export * from "./duplicate-entry"
 export * from "./events"
 export * from "./publish-entry"

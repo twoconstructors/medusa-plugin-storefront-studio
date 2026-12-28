@@ -1,8 +1,10 @@
 import {
   createWorkflow,
+  transform,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import { checkDraftStep } from "./steps/check-draft"
+import { checkProductStep } from "./steps/check-product"
 import { createEntryStep } from "./steps/create-entry"
 import { findWarningsStep } from "./steps/find-warnings"
 import { firstContentStep } from "./steps/first-content"
@@ -42,6 +44,7 @@ export const storefrontStudioCreateEntryWorkflow = createWorkflow(
       content,
       user_id: input.user_id,
     })
+    checkProductStep(transform(entry, ({ product_id }) => product_id))
     const warnings = findWarningsStep(entry)
     return new WorkflowResponse({ entry, warnings })
   }

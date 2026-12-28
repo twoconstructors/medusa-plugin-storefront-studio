@@ -26,7 +26,7 @@ A store needs more than Medusa's plain description on a product page. The spec d
 
 **Events** of the entry have `product_id` as well, and `slug` is `null`. In those of other types, `product_id` is `null`. Amended 2026-12-28 (D12.1).
 
-**When a product is deleted,** a subscriber to Medusa's `product.deleted` deletes its description for good, with its history and translations. Until it has run, or if the event is lost, nobody sees the description, because its product is gone.
+**When a product is deleted,** a subscriber to Medusa's `product.deleted` deletes its description for good, with its history, translations and uses of images, and sends the entry's own event. Until it has run, or if the event is lost, nobody sees the description, because its product is gone. It looks for the product first and does nothing when that is there, for example because it was restored since. Medusa sends an event for each product, so one that fails does not stop the others; the log names it, and `storefrontStudioDeleteProductDescriptionWorkflow` can be run again for it. A create at the same moment could store its entry after the subscriber has looked for one, so it looks for the product again once the entry is stored, and is undone with the same `404` when that is gone. Amended 2026-12-28 (D12.2).
 
 **The list** is `GET /admin/content/products`: Medusa's products, each with its entry's summary or `null`. It asks for the permission to read products, as Medusa's own route does. The filter by status, which has `none` for a product without a description, reads the ids from the plugin's tables and gives them to the Product Module. The plugin never joins Medusa's tables in SQL. It is sorted by the product's title or creation, and not by when a description was edited, which only the plugin knows.
 
@@ -37,7 +37,7 @@ A store needs more than Medusa's plain description on a product page. The spec d
 - Drafts, publishing, history, translations, images and the editor work for products without a second set of code.
 - A cached answer never has an outdated name or address of the product. The storefront has loaded both already.
 - A change of the product's status or channels shows or hides its description at once, but sends no event of the plugin. A storefront that caches has to follow Medusa's product events too.
-- A store that restores a deleted product in Medusa has lost its description.
+- A store that restores a deleted product in Medusa has lost its description, unless the event had not been handled yet. Amended 2026-12-28 (D12.2).
 - Each request for a description asks the Product Module too.
 - Code that took a `null` slug for "not live" is wrong now.
 - When a workflow creates a description and fails later, undoing it deletes the entry, unless it was saved or published since, also by that workflow: someone else can have got the same one from a create of their own, and the next create returns it. Someone who only opened it gets a `404` for the next request, and creating it again works. Amended 2026-12-28 (D12.1).
@@ -55,7 +55,8 @@ A store needs more than Medusa's plain description on a product page. The spec d
 
 ## Rules
 
-- **One description.** Create a product's entry only through the create that takes `product_id`, under the lock on type and product. It returns the one that is there.
+- **One description.** Create a product's entry only through the create that takes `product_id`, under the lock on type and product. It returns the one that is there, and looks for the product again after the entry is stored.
+- **Deleted products.** Delete the description of a deleted product only after looking whether the product is really gone, because nothing brings a description back.
 - **What is the product's.** Never store a product's title, handle or channels in its entry: they are `""` and `null` there. Ask Medusa for them when they are needed. Tell whether an entry is live by `published_at`, not by its `slug`. (with: 0002)
 - **Product visibility.** Ask the Product Module on each store request whether the product is published and in one of the request's channels, and answer `404` otherwise. Only the preview with its token shows one that is not published, and only in the product's channels. (with: 0005, 0009)
 - **Products in lists.** Read products and their channels through Medusa's modules or its query, never by SQL on its tables, and ask for the permission to read products where an admin route lists them or returns Medusa's texts of one.

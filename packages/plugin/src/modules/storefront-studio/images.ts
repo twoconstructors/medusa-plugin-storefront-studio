@@ -65,7 +65,8 @@ export type Image = {
 
 /**
  * An entry that names an image, with the title of its draft. One that describes a
- * product has `""` there, and `product_id` for the product's title.
+ * product has `""` there, and `product_id`, with which the admin routes look up the
+ * product's title.
  */
 export type ImageEntry = {
   id: string

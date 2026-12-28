@@ -487,6 +487,83 @@ medusaIntegrationTestRunner({
       })
     })
 
+    describe("the description of a product", () => {
+      const products = () => getContainer().resolve(Modules.PRODUCT)
+      /** One with the image in a block, in the draft only. */
+      const describeProduct = async (title: string, image: string) => {
+        const [product] = await products().createProducts([
+          { title, description: "Soft." },
+        ])
+        const { entry } = await ok(
+          post(ENTRIES, { type: "product", product_id: product.id })
+        )
+        const { saved_at: _at, saved_by: _by, ...draft } = entry.draft
+        await ok(
+          post(`${ENTRIES}/${entry.id}`, { ...draft, blocks: [hero(image)] })
+        )
+        return { id: entry.id as string, product_id: product.id }
+      }
+
+      it("has the product's title now, in every answer", async () => {
+        const image = await addImage()
+        const shirt = await describeProduct("shirt", image)
+        const cap = await describeProduct("Cap", image)
+        const { entry: page } = await create({
+          title: "Linen",
+          blocks: [hero(image)],
+        })
+        const old = await describeProduct("Belt", image)
+        await publish(old.id)
+        await ok(
+          post(`${ENTRIES}/${old.id}`, {
+            revision: 2,
+            fields: (await ok(get(`${ENTRIES}/${old.id}`))).entry.draft.fields,
+          })
+        )
+        await unpublish(old.id)
+        await products().updateProducts(cap.product_id, { title: "Beanie" })
+
+        const used_in = [
+          { ...cap, type: "product", title: "Beanie" },
+          { id: page.id, type: "page", product_id: null, title: "Linen" },
+          { ...shirt, type: "product", title: "shirt" },
+        ]
+        const found = await readImage(image)
+        expect(found).toMatchObject({ usage_count: 3 })
+        expect(found.used_in).toEqual(used_in)
+        expect(found.earlier_versions).toEqual([
+          { ...old, type: "product", title: "Belt", count: 1 },
+        ])
+        const saved = await ok(post(`${IMAGES}/${image}`, { alt: "Linen" }))
+        expect(saved.image).toEqual({ ...found, alt: "Linen" })
+        const { status, data } = await deleteImage(image)
+        expect({ status, code: data.code }).toEqual({
+          status: 400,
+          code: "image_in_use",
+        })
+        expect(data.used_in).toEqual(used_in)
+      })
+
+      it("has no title when the product is gone", async () => {
+        const image = await addImage()
+        const shirt = await describeProduct("Shirt", image)
+        await create({ blocks: [hero(image)] })
+        // Without the event that would delete the description too.
+        await products().softDeleteProducts([shirt.product_id])
+
+        const { usage_count, used_in } = await readImage(image)
+
+        expect(usage_count).toBe(2)
+        expect(used_in).toMatchObject([
+          { ...shirt, type: "product", title: "" },
+          { type: "page", title: "About" },
+        ])
+        const { status, data } = await deleteImage(image)
+        expect(status).toBe(400)
+        expect(data.used_in).toEqual(used_in)
+      })
+    })
+
     it("lists how many use each image, and finds those that are used", async () => {
       const [draft, live, earlier, never] = [
         await addImage("draft.png"),
