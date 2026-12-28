@@ -41,7 +41,7 @@ export const test = base.extend<Fixtures, { ownStore: void }>({
       await use()
       await store.stop()
     },
-    { scope: "worker", auto: true, timeout: 300_000 },
+    { scope: "worker", auto: true, timeout: 660_000 },
   ],
   baseURL: async ({}, use) => {
     await use(process.env.BROWSER_TEST_URL)

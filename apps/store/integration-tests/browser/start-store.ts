@@ -17,7 +17,11 @@ const STORE = join(__dirname, "../..")
 const STORE_BUILD = join(STORE, ".medusa/server")
 const STOREFRONT = join(STORE, "../storefront")
 const RESULTS = join(STORE, "test-results")
-const START_TIMEOUT = 120_000
+/**
+ * For each of the two servers. One that ends by itself fails at once, so a long
+ * wait only helps on a computer that is busy with something else.
+ */
+const START_TIMEOUT = 300_000
 
 /** Playwright runs this once, before its workers, and what it returns at the end. */
 export default async function prepareDatabase() {
