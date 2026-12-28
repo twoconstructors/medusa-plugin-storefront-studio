@@ -111,6 +111,9 @@ export type PageFields = {
   hide_from_search: boolean
 }
 
+/** The `fields` of an entry of type `product`, the description of a product. */
+export type ProductFields = { description: RichTextDocument | null }
+
 /** The `fields` of a block of type `hero`. */
 export type HeroFields = {
   heading: string

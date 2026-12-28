@@ -427,7 +427,9 @@ medusaIntegrationTestRunner({
         const { id } = await createLive(about({ image }))
         const expected = {
           id: image,
-          entries: [{ id, type: "page", slug: "about", locales: [] }],
+          entries: [
+            { id, type: "page", product_id: null, slug: "about", locales: [] },
+          ],
         }
 
         await describeImage(image, { alt: "Linen" })
@@ -508,10 +510,17 @@ medusaIntegrationTestRunner({
           a.slug.localeCompare(b.slug)
         )
         expect(bySlug).toEqual([
-          { id: second.id, type: "page", slug: "about", locales: [] },
+          {
+            id: second.id,
+            type: "page",
+            product_id: null,
+            slug: "about",
+            locales: [],
+          },
           {
             id: first.id,
             type: "page",
+            product_id: null,
             slug: "first",
             locales: [
               { locale: "de-DE", slug: "erste" },

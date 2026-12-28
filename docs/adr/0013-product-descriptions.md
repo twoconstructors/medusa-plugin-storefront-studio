@@ -1,6 +1,6 @@
 # 0013. Product descriptions
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-28
 - Supersedes: none
 
@@ -12,11 +12,11 @@ A store needs more than Medusa's plain description on a product page. The spec d
 
 **A description is an entry of the type `product`,** with the product's id in `record_id`. Its own field is `description`, a translatable rich text that is required to publish, in the table `storefront_studio_product_description`. Blocks are optional.
 
-**A product has at most one.** A unique index on `type` and `record_id` holds that, and creating takes an advisory lock on both. `POST /admin/content/entries` with `{ type: "product", product_id }` creates it, or returns the one that is there, so repeating it is safe. An unknown product is refused. The entry cannot be duplicated, and its `product_id` never changes.
+**A product has at most one.** A unique index on `type` and `record_id` holds that, and creating takes an advisory lock on both. `POST /admin/content/entries` with `{ type: "product", product_id }` creates it, or returns the one that is there, so repeating it is safe. An unknown product is refused with a `404`, and any other key beside the two with `unknown_field`. Amended 2026-12-28 (D12.1). The entry cannot be duplicated, and its `product_id` never changes.
 
-**The first draft is made by the server** from Medusa's plain description: a paragraph for each of its own. For each language that the store has, Medusa's translation of it becomes the draft's translation. After that the two are not kept in sync, and Medusa's text is never written.
+**The first draft is made by the server** from Medusa's plain description: a paragraph for each part between empty lines, with the line breaks in it. Amended 2026-12-28 (D12.1). For each language that the store has, Medusa's translation of it becomes the draft's translation. After that the two are not kept in sync, and Medusa's text is never written.
 
-**What belongs to the product stays there.** The entry's `title` and `slug` are `""` in the draft, in every language, and its live `slug` is `null`. `sales_channel_ids` is always `null`. A save with anything else is refused. Whether an entry is live is therefore read from `published_at`, for every type. Where an admin screen needs a name, it is the product's title now.
+**What belongs to the product stays there.** The entry's `title` and `slug` are `""` in the draft, in every language, and its live `slug` is `null`. `sales_channel_ids` is always `null`. A save with anything else is refused, with the code `belongs_to_product`. A title that someone gives the entry in Medusa's translation screen is ignored: no draft could settle it. Amended 2026-12-28 (D12.1). Whether an entry is live is therefore read from `published_at`, for every type. Where an admin screen needs a name, it is the product's title now.
 
 **The Store API** has `GET /store/content/products/:product_id`, which returns `{ entry }` in the shape of [0005](0005-the-content-api.md) with a key `product_id`, and `title` and `slug` as `""`. Entries of other types have `product_id: null`. The routes under `/store/content/entries` answer `404` for the type `product`.
 
@@ -24,7 +24,7 @@ A store needs more than Medusa's plain description on a product page. The spec d
 
 **The preview** ([0009](0009-live-preview.md)) also shows the description of a product that is not published, because it is written before the product is. It needs the token, and a key with one of the product's channels. The storefront cannot get such a product from Medusa, so it shows the description and the blocks alone.
 
-**Events** of the entry have `product_id` as well, and `slug` is `null`.
+**Events** of the entry have `product_id` as well, and `slug` is `null`. In those of other types, `product_id` is `null`. Amended 2026-12-28 (D12.1).
 
 **When a product is deleted,** a subscriber to Medusa's `product.deleted` deletes its description for good, with its history and translations. Until it has run, or if the event is lost, nobody sees the description, because its product is gone.
 
@@ -40,6 +40,7 @@ A store needs more than Medusa's plain description on a product page. The spec d
 - A store that restores a deleted product in Medusa has lost its description.
 - Each request for a description asks the Product Module too.
 - Code that took a `null` slug for "not live" is wrong now.
+- When a workflow creates a description and fails later, undoing it deletes the entry, also when someone else asked for it in between and got the same one. Their next request gets a `404`, and creating it again works. Amended 2026-12-28 (D12.1).
 - D14 adds addresses of other types beside `product_path`.
 
 ## Alternatives

@@ -12,6 +12,8 @@ A block or a content type is a Medusa model plus a description of its form. The 
 
 **One definition per block and per content type.** It names the type, a label, an optional description, the model and its fields, each made with a helper: `field.text({ required: true })`. A field without a label gets one from its name. The checks for a draft and for publishing, and the Store API's form of a value, come from the definition; no block has checks of its own. Whether a field is translatable is read from the model and not repeated. A store defines blocks of its own with the public `defineBlock` ([0012](0012-custom-blocks.md)); content types are still internal. Amended 2026-12-26 (D10.2). The admin API describes the definitions, without their models and functions ([0005](0005-the-content-api.md)). Amended 2026-12-24 (D5.1).
 
+**The content types** are `page` and `product`, the description of a product, whose one field `description` is a rich text that is required to publish. The definition of a type whose entries describe a record of Medusa names the kind of record, as `record`. Its checks then need no title and no address, and refuse both, and sales channels, with the code `belongs_to_product` ([0013](0013-product-descriptions.md)). Amended 2026-12-28 (D12.1).
+
 **A block in a draft** is `{ id, type, locales, fields, translations }`; `locales` is `null` for "all languages". [0007](0007-languages-and-translations.md) describes both. Amended 2026-12-23 (D3.1).
 
 **The first blocks:**

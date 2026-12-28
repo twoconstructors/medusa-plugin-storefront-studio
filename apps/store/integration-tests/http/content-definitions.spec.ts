@@ -68,6 +68,21 @@ medusaIntegrationTestRunner({
             ],
             together: [],
           },
+          {
+            type: "product",
+            label: "Product description",
+            description: null,
+            fields: [
+              {
+                name: "description",
+                kind: "rich_text",
+                label: "Description",
+                required: true,
+                translatable: true,
+              },
+            ],
+            together: [],
+          },
         ],
         block_types: [
           {

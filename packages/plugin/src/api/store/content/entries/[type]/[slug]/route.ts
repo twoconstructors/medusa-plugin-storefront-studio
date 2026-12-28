@@ -8,7 +8,7 @@ import {
 } from "../../../../../../modules/storefront-studio"
 import { channelsOf } from "../../../../../utils/store-channels"
 import { languagesOf } from "../../../../../utils/store-languages"
-import { contentTypeOf, notLive, toWholeStoreEntry } from "../../store-entry"
+import { addressedTypeOf, notLive, toWholeStoreEntry } from "../../store-entry"
 import type { StoreGetEntry } from "../../validators"
 
 export async function GET(
@@ -16,7 +16,7 @@ export async function GET(
   res: MedusaResponse
 ): Promise<void> {
   const channelIds = channelsOf(req, req.validatedQuery as StoreGetEntry)
-  const { type } = contentTypeOf(req.params.type)
+  const { type } = addressedTypeOf(req.params.type)
   const languages = await languagesOf(req)
   const service = req.scope.resolve<StorefrontStudioService>(
     STOREFRONT_STUDIO_MODULE

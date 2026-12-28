@@ -2,6 +2,7 @@ import { normalizeLocale } from "@medusajs/framework/utils"
 import {
   checkSlug,
   goneFields,
+  refuseOfRecord,
   refuseUnknownKeys,
   staysAsStored,
   type Check,
@@ -324,9 +325,10 @@ function checkContent(
     "",
     errors
   )
-  const title = checkTitle(input.title, check)
+  const needsOwn = isPublish && type.record === undefined
+  const title = checkTitle(input.title, needsOwn, errors)
   const slug = checkSlug(input.slug, "slug", errors)
-  if (isPublish && (input.slug ?? "") === "") {
+  if (needsOwn && (input.slug ?? "") === "") {
     errors.push({
       path: "slug",
       code: "required",
@@ -334,6 +336,17 @@ function checkContent(
     })
   }
   const sales_channel_ids = checkChannels(input.sales_channel_ids, check)
+  if (type.record !== undefined) {
+    refuseOfRecord(
+      {
+        title: title !== "",
+        slug: slug !== "",
+        sales_channel_ids: sales_channel_ids !== null,
+      },
+      "",
+      errors
+    )
+  }
   const fields = checkFields(
     type,
     input.fields,
@@ -363,7 +376,8 @@ function checkContent(
 
 function checkTitle(
   input: unknown,
-  { isPublish, errors }: Check
+  isRequired: boolean,
+  errors: ContentError[]
 ): string {
   const title = input ?? ""
   if (typeof title !== "string") {
@@ -379,7 +393,7 @@ function checkTitle(
     errors.push({ path: "title", ...parsed.problem })
     return ""
   }
-  if (isPublish && parsed.value === "") {
+  if (isRequired && parsed.value === "") {
     errors.push({
       path: "title",
       code: "required",

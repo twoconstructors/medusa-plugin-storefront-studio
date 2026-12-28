@@ -15,6 +15,7 @@ import { field, storedText } from "../fields"
 import { blockTypes, contentTypes } from "../registry"
 
 const page = contentTypes.get("page") as ContentTypeDefinition
+const product = contentTypes.get("product") as ContentTypeDefinition
 const hero = blockTypes.get("hero") as Definition
 const richText = blockTypes.get("rich_text") as Definition
 
@@ -433,6 +434,82 @@ describe("checkForPublish", () => {
         message: "Heading is required.",
       },
     ])
+  })
+})
+
+describe("a type that describes a product", () => {
+  const description = JSON.stringify(document)
+  const own = { fields: { description } }
+  const listed = (errors: { path: string; code: string }[]) =>
+    errors.map(({ path, code }) => `${path} ${code}`)
+
+  it("can be published without a title, an address and channels", () => {
+    const { content, errors } = checkForPublish(product, {
+      title: "",
+      slug: "",
+      sales_channel_ids: null,
+      ...own,
+      translations: {
+        "fr-FR": {
+          is_enabled: false,
+          slug: "",
+          fields: { description: { value: description } },
+        },
+      },
+    })
+
+    expect(errors).toEqual([])
+    expect(content).toEqual({
+      title: "",
+      slug: "",
+      sales_channel_ids: null,
+      ...own,
+      translations: {
+        "fr-FR": {
+          is_enabled: false,
+          slug: "",
+          fields: { description: { value: description, original: description } },
+        },
+      },
+      blocks: [],
+    })
+  })
+
+  it("needs a description to be published, but not in a draft", () => {
+    expect(checkDraft(product, {}).errors).toEqual([])
+    expect(listed(checkForPublish(product, {}).errors)).toEqual([
+      "fields.description required",
+    ])
+  })
+
+  it("refuses a title, an address and channels in every language", () => {
+    const input = {
+      title: "Shirt",
+      slug: "shirt",
+      sales_channel_ids: ["sc_1"],
+      ...own,
+      translations: {
+        "fr-FR": { slug: "chemise", title: { value: "Chemise" } },
+        // Not stored for any other type either, so there is nothing to refuse.
+        "de-DE": { title: { value: "" } },
+        // Would overwrite a text that nobody can have edited.
+        "it-IT": { title: { value: "", replaces: "Camicia" } },
+      },
+    }
+
+    for (const check of [checkDraft, checkForPublish]) {
+      expect(listed(check(product, input).errors)).toEqual([
+        "title belongs_to_product",
+        "slug belongs_to_product",
+        "sales_channel_ids belongs_to_product",
+        "translations.fr-FR.title belongs_to_product",
+        "translations.fr-FR.slug belongs_to_product",
+        "translations.it-IT.title belongs_to_product",
+      ])
+    }
+    expect(
+      listed(checkDraft(product, { ...own, sales_channel_ids: [] }).errors)
+    ).toEqual(["sales_channel_ids belongs_to_product"])
   })
 })
 

@@ -563,8 +563,8 @@ medusaIntegrationTestRunner({
           code: "image_in_use",
           message: expect.any(String),
           used_in: [
-            { id: entry.id, type: "page", title: "About" },
-            { id: live.id, type: "page", title: "Live" },
+            { id: entry.id, type: "page", product_id: null, title: "About" },
+            { id: live.id, type: "page", product_id: null, title: "Live" },
           ],
         })
         expect(await readImage(image)).toEqual(before)

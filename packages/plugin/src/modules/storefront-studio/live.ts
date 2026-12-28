@@ -21,6 +21,7 @@ export type LiveRows = Record<string, LiveRow[]>
 /** What visitors see of an entry: columns of its own row, and its other rows. */
 export type LiveState = {
   title: string
+  /** `null` also for a live entry that describes a record of Medusa. */
   slug: string | null
   published_at: Date | string | null
   /** If not, `rows` has a row for each channel. */
@@ -37,6 +38,7 @@ export type LiveState = {
 export type LiveEntry<PublishedAt = string> = {
   id: string
   type: string
+  /** `""` for one that describes a record of Medusa, and so is `slug`. */
   title: string
   slug: string
   /** Only a preview can have `null`. */
@@ -286,13 +288,13 @@ export function toLiveEntry(
   locale: string | null
 ): LiveEntry | undefined {
   const { id, type, title, slug, published_at } = entry
-  return slug === null || published_at === null
+  return published_at === null
     ? undefined
     : {
         id,
         type,
         title,
-        slug,
+        slug: slug ?? "",
         published_at: new Date(published_at).toISOString(),
         is_homepage: id === homepageId,
         locale: locale !== null && isLiveIn(rows, locale) ? locale : null,

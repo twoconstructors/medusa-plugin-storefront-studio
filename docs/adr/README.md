@@ -16,4 +16,4 @@ Decisions that would be expensive to reverse, one file each, named `<number>-<sl
 | [0010](0010-storefront-package.md) | Storefront package | accepted |
 | [0011](0011-media-library.md) | Media library | accepted |
 | [0012](0012-custom-blocks.md) | Custom blocks | accepted |
-| [0013](0013-product-descriptions.md) | Product descriptions | proposed |
+| [0013](0013-product-descriptions.md) | Product descriptions | accepted |

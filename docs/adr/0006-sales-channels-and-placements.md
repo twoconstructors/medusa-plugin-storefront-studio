@@ -10,7 +10,7 @@ One Medusa backend can serve several storefronts, each with its own publishable 
 
 ## Decision
 
-**A page's channels are content.** The draft has `sales_channel_ids`: `null` for all channels, also when the key is missing, or a list of ids. It is saved, published, restored and duplicated with the rest. Publishing writes it to `all_channels` and `storefront_studio_entry_channel`. An empty list (`required`) or a channel that does not exist (`unknown_channel`) is a warning on a save and an error on a publish, at the path `sales_channel_ids`.
+**A page's channels are content.** The draft has `sales_channel_ids`: `null` for all channels, also when the key is missing, or a list of ids. It is saved, published, restored and duplicated with the rest. Publishing writes it to `all_channels` and `storefront_studio_entry_channel`. An empty list (`required`) or a channel that does not exist (`unknown_channel`) is a warning on a save and an error on a publish, at the path `sales_channel_ids`. An entry that describes a product has no channels of its own, because the product has them: only `null` is accepted there ([0013](0013-product-descriptions.md)). Amended 2026-12-28 (D12.1).
 
 **Addresses.** Two live entries of one type may have the same address in a language ([0007](0007-languages-and-translations.md)) only when they share no channel. An entry in all channels shares every channel. The lock stays on type and slug ([0003](0003-publishing.md)), so it covers every channel and language. Amended 2026-12-23 (D3.2).
 

@@ -8,6 +8,7 @@ import {
   storeImageIds,
   toStoreFields,
   toStoreText,
+  type ContentTypeDefinition,
   type Definition,
   type ListRows,
   type StoreFieldValue,
@@ -255,7 +256,20 @@ function byRank(a: LiveRow, b: LiveRow): number {
   return Number(a.rank) - Number(b.rank)
 }
 
-export function contentTypeOf(type: string): Definition {
+/**
+ * For the routes that find entries by their type and address. One that describes a
+ * record of Medusa has no address, and whether visitors may see it depends on the
+ * record.
+ */
+export function addressedTypeOf(type: string): Definition {
+  const definition = contentTypeOf(type)
+  if (definition.record !== undefined) {
+    throw notLive()
+  }
+  return definition
+}
+
+export function contentTypeOf(type: string): ContentTypeDefinition {
   const definition = contentTypes.get(type)
   if (!definition) {
     throw notLive()

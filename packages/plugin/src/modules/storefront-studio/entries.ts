@@ -1,8 +1,9 @@
 import type { InferTypeOf } from "@medusajs/framework/types"
-import type {
-  DraftContent,
-  LanguageCounts,
-  StoredContent,
+import {
+  contentTypes,
+  type DraftContent,
+  type LanguageCounts,
+  type StoredContent,
 } from "../../definitions"
 import type {
   StorefrontStudioEntry,
@@ -72,6 +73,8 @@ type DraftDetails = Pick<
 export type EntryWith<DraftForm> = {
   id: string
   type: string
+  /** The product that the entry describes. `null` for every other type. */
+  product_id: string | null
   status: EntryStatus
   created_at: string
   published_at: string | null
@@ -170,6 +173,16 @@ export function toVersion(version: VersionRow): Version {
   return { ...toVersionSummary(version), ...toDetails(version.content) }
 }
 
+/** Of an entry's row, in which it is missing when it was only just created. */
+export function productIdOf({
+  type,
+  record_id,
+}: Pick<EntryRow, "type"> & { record_id?: string | null }): string | null {
+  return contentTypes.get(type)?.record === "product"
+    ? (record_id ?? null)
+    : null
+}
+
 /** `publishedRevision` is the draft revision that the live version came from. */
 export function toEntry<DraftForm extends DraftSummary>(
   entry: EntryRow,
@@ -182,6 +195,7 @@ export function toEntry<DraftForm extends DraftSummary>(
   return {
     id: entry.id,
     type: entry.type,
+    product_id: productIdOf(entry),
     status:
       publishedAt === null
         ? "draft"
@@ -193,7 +207,7 @@ export function toEntry<DraftForm extends DraftSummary>(
     live:
       publishedAt === null
         ? null
-        : // An entry that is live always has an address.
+        : // Both are empty for one that describes a product.
           { title: entry.title, slug: entry.slug ?? "" },
     placements,
     draft,

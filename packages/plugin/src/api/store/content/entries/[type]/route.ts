@@ -9,7 +9,7 @@ import {
 import { channelsOf } from "../../../../utils/store-channels"
 import { languagesOf } from "../../../../utils/store-languages"
 import {
-  contentTypeOf,
+  addressedTypeOf,
   toStoreEntries,
   type StoreEntryList,
 } from "../store-entry"
@@ -22,7 +22,7 @@ export async function GET(
   const query = req.validatedQuery as StoreListEntries
   const { offset, limit } = query
   const channelIds = channelsOf(req, query)
-  const { type } = contentTypeOf(req.params.type)
+  const { type } = addressedTypeOf(req.params.type)
   const languages = await languagesOf(req)
   const service = req.scope.resolve<StorefrontStudioService>(
     STOREFRONT_STUDIO_MODULE
