@@ -14,7 +14,7 @@
     "lint": "medusa lint",
     "typecheck": "tsc --noEmit",
     "test:unit": "cross-env TEST_TYPE=unit NODE_OPTIONS=--experimental-vm-modules jest --passWithNoTests",
-    "test:integration:http": "cross-env TEST_TYPE=integration:http NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=4096\" jest --runInBand --forceExit",
+    "test:integration:http": "cross-env TEST_TYPE=integration:http NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=4096\" jest --forceExit",
     "test:browser": "playwright test"
   },
   "dependencies": {
