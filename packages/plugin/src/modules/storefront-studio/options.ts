@@ -15,6 +15,8 @@ export type Storefront = {
   sales_channel_ids: string[] | null
   /** Where its preview page is, below `url`. Starts with a slash. */
   preview_path: string
+  /** Where a product's page is, below `url`, with `:handle` for its handle. */
+  product_path: string
 }
 
 export type PluginOptions = {
@@ -26,7 +28,13 @@ export type PluginOptions = {
   storefronts: Storefront[]
 }
 
-const STOREFRONT_KEYS = ["name", "url", "sales_channel_ids", "preview_path"]
+const STOREFRONT_KEYS = [
+  "name",
+  "url",
+  "sales_channel_ids",
+  "preview_path",
+  "product_path",
+]
 
 /** One or more parts, each after a slash, and none that is `.` or `..`. */
 const PATH = /^(\/(?!\.{1,2}(\/|$))[^/?#\\\s]+)+\/?$/
@@ -103,6 +111,10 @@ function parseStorefronts(storefronts: unknown): Storefront[] {
         storefront.preview_path ?? "/preview",
         `${path}.preview_path`
       ),
+      product_path: parseProductPath(
+        storefront.product_path ?? "/products/:handle",
+        `${path}.product_path`
+      ),
     }
   })
 }
@@ -161,6 +173,21 @@ function parsePath(value: unknown, path: string): string {
     throw malformed(path, 'a path that starts with one slash, such as "/preview"')
   }
   return value
+}
+
+/** Nothing else could be filled in, so `/:country/products/:handle` would be a wrong link. */
+function parseProductPath(value: unknown, path: string): string {
+  const names =
+    typeof value === "string" && PATH.test(value)
+      ? (value.match(/:\w+/g) ?? [])
+      : []
+  if (names.length === 0 || names.some((name) => name !== ":handle")) {
+    throw malformed(
+      path,
+      'a path that starts with one slash and has ":handle" as its only placeholder, such as "/products/:handle"'
+    )
+  }
+  return value as string
 }
 
 function parseCode(value: unknown, path: string): string {

@@ -1,32 +1,24 @@
 import {
   ArrowUpRightOnBox,
-  EllipsisHorizontal,
   EyeSlash,
   House,
   PencilSquare,
   SquareTwoStack,
   Trash,
 } from "@medusajs/icons"
-import { DropdownMenu, IconButton, toast } from "@medusajs/ui"
+import { DropdownMenu, toast } from "@medusajs/ui"
 import { useMutation } from "@tanstack/react-query"
-import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { duplicateEntry, useRefresh, type ListedEntry } from "../lib/entries"
 import { useErrorText } from "../lib/use-error-text"
 import { usePageTitle } from "../lib/use-page-title"
 import { useLivePage } from "../lib/use-storefronts"
 import { MenuAction } from "./menu-action"
+import { focusRowMenu, RowMenu } from "./row-menu"
 
 /** The actions that ask something first. */
 export type PageDialog = "homepage" | "unpublish" | "delete"
 
-/** To find the row again after a dialog, also when the list was loaded again. */
-export const actionsButtonId = (entryId: string) => `sfs-actions-${entryId}`
-
-/**
- * A row's menu. Medusa's `ActionMenu` shows why an action is disabled only to a
- * mouse, and has no say in where the focus goes; here the reason is a text.
- */
 export const PageActions = ({
   entry,
   onEdit,
@@ -39,10 +31,6 @@ export const PageActions = ({
   const { t } = useTranslation()
   const title = usePageTitle()(entry.draft.title)
   const duplicate = useDuplicate(title)
-  const chosen = useRef<PageDialog | "edit">(undefined)
-  const choose = (action: PageDialog | "edit") => () => {
-    chosen.current = action
-  }
 
   const notLive = !entry.live
   const inUse =
@@ -51,76 +39,55 @@ export const PageActions = ({
       : undefined
 
   return (
-    <DropdownMenu>
-      <DropdownMenu.Trigger asChild>
-        <IconButton
-          id={actionsButtonId(entry.id)}
-          size="small"
-          variant="transparent"
-          aria-label={t("storefrontStudio.pages.actions.label", { title })}
-        >
-          <EllipsisHorizontal />
-        </IconButton>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content
-        className="sfs-dropdown"
-        align="end"
-        // Below the row, and a little to the left, as it was drawn.
-        alignOffset={10}
-        sideOffset={17}
-        // What was chosen opens after the menu is gone, so that it takes no focus.
-        onCloseAutoFocus={(event) => {
-          const action = chosen.current
-          chosen.current = undefined
-          if (action === "edit") {
-            // The editor gives the focus back to what has it now.
-            event.preventDefault()
-            document.getElementById(actionsButtonId(entry.id))?.focus()
-            onEdit()
-          } else if (action) {
-            event.preventDefault()
-            onOpen(action)
-          }
-        }}
-      >
-        <MenuAction
-          icon={<PencilSquare />}
-          label={t("storefrontStudio.pages.actions.edit")}
-          onSelect={choose("edit")}
-        />
-        <OpenLiveAction entry={entry} />
-        <MenuAction
-          icon={<SquareTwoStack />}
-          label={t("storefrontStudio.pages.actions.duplicate")}
-          onSelect={() => duplicate.mutate(entry.id)}
-        />
-        <DropdownMenu.Separator />
-        <MenuAction
-          icon={<House />}
-          label={t("storefrontStudio.pages.actions.homepage")}
-          reason={
-            notLive ? t("storefrontStudio.pages.homepage.notLive") : undefined
-          }
-          onSelect={choose("homepage")}
-        />
-        <MenuAction
-          icon={<EyeSlash />}
-          label={t("storefrontStudio.pages.actions.unpublish")}
-          reason={
-            notLive ? t("storefrontStudio.pages.unpublish.notLive") : inUse
-          }
-          onSelect={choose("unpublish")}
-        />
-        <DropdownMenu.Separator />
-        <MenuAction
-          icon={<Trash />}
-          label={t("storefrontStudio.pages.actions.delete")}
-          isDangerous
-          reason={inUse}
-          onSelect={choose("delete")}
-        />
-      </DropdownMenu.Content>
-    </DropdownMenu>
+    <RowMenu
+      rowId={entry.id}
+      label={t("storefrontStudio.pages.actions.label", { title })}
+    >
+      {(afterwards) => (
+        <>
+          <MenuAction
+            icon={<PencilSquare />}
+            label={t("storefrontStudio.pages.actions.edit")}
+            onSelect={afterwards(() => {
+              // The editor gives the focus back to what has it now.
+              focusRowMenu(entry.id)
+              onEdit()
+            })}
+          />
+          <OpenLiveAction entry={entry} />
+          <MenuAction
+            icon={<SquareTwoStack />}
+            label={t("storefrontStudio.pages.actions.duplicate")}
+            onSelect={() => duplicate.mutate(entry.id)}
+          />
+          <DropdownMenu.Separator />
+          <MenuAction
+            icon={<House />}
+            label={t("storefrontStudio.pages.actions.homepage")}
+            reason={
+              notLive ? t("storefrontStudio.pages.homepage.notLive") : undefined
+            }
+            onSelect={afterwards(() => onOpen("homepage"))}
+          />
+          <MenuAction
+            icon={<EyeSlash />}
+            label={t("storefrontStudio.pages.actions.unpublish")}
+            reason={
+              notLive ? t("storefrontStudio.pages.unpublish.notLive") : inUse
+            }
+            onSelect={afterwards(() => onOpen("unpublish"))}
+          />
+          <DropdownMenu.Separator />
+          <MenuAction
+            icon={<Trash />}
+            label={t("storefrontStudio.pages.actions.delete")}
+            isDangerous
+            reason={inUse}
+            onSelect={afterwards(() => onOpen("delete"))}
+          />
+        </>
+      )}
+    </RowMenu>
   )
 }
 

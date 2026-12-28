@@ -92,7 +92,8 @@ export const TranslationsMark = ({
         >
           <Badge
             size="2xsmall"
-            color="orange"
+            // As drawn: only work that was begun stands out.
+            color={state === "incomplete" ? "orange" : "grey"}
             className="sfs-translations-badge"
           >
             {isInColumn

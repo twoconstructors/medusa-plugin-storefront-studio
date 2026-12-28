@@ -40,18 +40,35 @@ describe("parseOptions", () => {
           url: "https://balticlinen.example/lv",
           sales_channel_ids: ["sc_1", "sc_2", "sc_1"],
           preview_path: "/api/preview",
+          product_path: "/shop/:handle",
         },
       ],
     })
     expect(storefronts).toEqual([
-      { ...shop, sales_channel_ids: null, preview_path: "/preview" },
+      {
+        ...shop,
+        sales_channel_ids: null,
+        preview_path: "/preview",
+        product_path: "/products/:handle",
+      },
       {
         name: "Baltic Linen",
         url: "https://balticlinen.example/lv",
         sales_channel_ids: ["sc_1", "sc_2"],
         preview_path: "/api/preview",
+        product_path: "/shop/:handle",
       },
     ])
+  })
+
+  it.each([
+    "/:handle",
+    "/p/:handle.html",
+    "/p/linen-:handle/",
+    "/:handle/reviews/:handle",
+  ])("takes %s as where products are", (product_path) => {
+    const { storefronts } = parseOptions(withStorefront({ product_path }))
+    expect(storefronts[0].product_path).toBe(product_path)
   })
 
   it.each([
@@ -123,6 +140,28 @@ describe("parseOptions", () => {
     ].map((preview_path): [string, object] => [
       "storefronts[0].preview_path",
       withStorefront({ preview_path }),
+    ]),
+    ...[
+      5,
+      "",
+      "/",
+      ":handle",
+      "products/:handle",
+      "//other.example/:handle",
+      "https://other.example/:handle",
+      "/products?handle=:handle",
+      "/products#:handle",
+      "/../:handle",
+      // Every product would have the same address.
+      "/products",
+      "/products/handle",
+      // Nothing is filled in for these.
+      "/products/:handler",
+      "/products/:id",
+      "/:country/products/:handle",
+    ].map((product_path): [string, object] => [
+      "storefronts[0].product_path",
+      withStorefront({ product_path }),
     ]),
     // Otherwise the storefront would be shown for all channels.
     [

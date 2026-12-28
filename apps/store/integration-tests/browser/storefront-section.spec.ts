@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test"
 import { expect, openAdmin, PHONE, test } from "./test"
 
 const LIST = "**/admin/content/entries?*"
+const SECTIONS = ["Pages", "Media", "Product descriptions"]
 
 const medusaMenu = (page: Page) =>
   page.getByRole("complementary").getByRole("link", { name: "Storefront" })
@@ -27,7 +28,14 @@ test("the menu item leads to the pages", async ({ page }) => {
     page.getByRole("heading", { name: "Pages", exact: true })
   ).toBeVisible()
   await expect(medusaMenu(page)).toHaveAttribute("aria-current", "page")
-  await expect(ourMenu(page).getByRole("link")).toHaveText(["Pages", "Media"])
+  await expect(ourMenu(page).getByRole("link")).toHaveText(SECTIONS)
+  await expect(ourMenu(page).getByRole("paragraph")).toHaveText([
+    "Website",
+    "Pages",
+    "Media",
+    "Store",
+    "Product descriptions",
+  ])
   await expect(
     ourMenu(page).getByRole("link", { name: "Pages" })
   ).toHaveAttribute("aria-current", "page")
@@ -270,6 +278,11 @@ test("on a small laptop, the menu is a selector", async ({ page }) => {
   await page.getByRole("option", { name: "Media" }).click()
   await expect(page).toHaveURL(/\/app\/storefront\/media$/)
   await expect(selector(page)).toHaveText("Media")
+
+  await selector(page).click()
+  await page.getByRole("option", { name: "Product descriptions" }).click()
+  await expect(page).toHaveURL(/\/app\/storefront\/products$/)
+  await expect(selector(page)).toHaveText("Product descriptions")
 })
 
 test("the list has the sizes that were drawn", async ({ page, post }) => {
@@ -350,7 +363,7 @@ test("on a phone, the menu is a sheet and a row is short", async ({
   await expect(sectionButton(page)).toBeFocused()
 
   await sectionButton(page).click()
-  await expect(sheet.getByRole("link")).toHaveText(["Pages", "Media"])
+  await expect(sheet.getByRole("link")).toHaveText(SECTIONS)
   // At the bottom of the screen, once it stopped moving.
   await expect
     .poll(async () => {

@@ -252,6 +252,7 @@ medusaIntegrationTestRunner({
               url: process.env.STOREFRONT_URL || "http://localhost:8000",
               sales_channel_ids: null,
               preview_path: "/preview",
+              product_path: "/products/:handle",
             },
           ],
         })

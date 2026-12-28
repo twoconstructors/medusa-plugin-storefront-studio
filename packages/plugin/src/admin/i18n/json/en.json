@@ -5,7 +5,8 @@
       "selector": "Storefront section",
       "chosen": "Storefront section: {{name}}",
       "sections": "Storefront sections",
-      "website": "Website"
+      "website": "Website",
+      "store": "Store"
     },
     "pages": {
       "title": "Pages",
@@ -45,7 +46,6 @@
         "title": "Delete {{title}}?",
         "text": "The page is deleted with its translations and all earlier versions. It can’t be undone.",
         "textLive": "Visitors will get “page not found”, and the page is deleted with its translations and all earlier versions. It can’t be undone.",
-        "confirm": "Type {{title}} to confirm",
         "done": "{{title}} was deleted"
       },
       "homepage": {
@@ -103,6 +103,55 @@
         "create": "Create page"
       },
       "error": "The pages could not be loaded"
+    },
+    "products": {
+      "title": "Product descriptions",
+      "text": "Products without one show Medusa’s plain description on your storefront.",
+      "loading": "Loading products",
+      "error": "The products could not be loaded",
+      "forbidden": "Your role in Medusa may not see products.",
+      "created": "Created",
+      "none": "None yet",
+      "noPlain": "Empty",
+      "columns": {
+        "product": "Product",
+        "plain": "Plain description in Medusa",
+        "rich": "Rich description",
+        "translations": "Translations",
+        "edited": "Edited",
+        "actions": "Actions"
+      },
+      "actions": {
+        "label": "Actions for {{title}}",
+        "openLive": "Open on storefront",
+        "unpublish": "Unpublish",
+        "delete": "Delete",
+        "none": "No rich description yet"
+      },
+      "openLive": {
+        "notPublished": "This product isn’t published in Medusa.",
+        "noStorefront": "No storefront is set up.",
+        "notShown": "No storefront shows this product’s sales channels.",
+        "channelsHidden": "Your role in Medusa may not see this product’s sales channels.",
+        "unknown": "It isn’t known yet which storefront shows this product."
+      },
+      "thenPlain": "Wherever visitors can see the product, they get Medusa’s plain description instead, at once and in every language.",
+      "thenNothing": "Visitors will see no description at once and in every language, because the plain one in Medusa is empty.",
+      "unpublish": {
+        "notLive": "This description isn’t published.",
+        "title": "Unpublish the description of {{title}}?",
+        "stays": "The description, its translations and its history stay here, so you can publish it again.",
+        "done": "The description of {{title}} was unpublished"
+      },
+      "delete": {
+        "title": "Delete the description of {{title}}?",
+        "text": "The description is deleted with its translations and all earlier versions. It can’t be undone. The product stays.",
+        "done": "The description of {{title}} was deleted"
+      },
+      "empty": {
+        "title": "No products yet",
+        "text": "Products that you add in Medusa show up here, so that you can describe them."
+      }
     },
     "media": {
       "title": "Media",
@@ -752,6 +801,7 @@
       }
     },
     "dialog": {
+      "typeToConfirm": "Type {{name}} to confirm",
       "cancel": "Cancel",
       "close": "Close"
     },

@@ -18,7 +18,10 @@
 }
 
 .sfs-menu {
+  display: flex;
   flex: 0 0 200px;
+  flex-direction: column;
+  gap: 12px;
   padding: 4px 0;
 }
 
@@ -157,6 +160,34 @@ div.sfs-sheet[data-state] {
 
 .sfs-table :is(th, td) {
   padding-right: 16px;
+}
+
+/* Medusa's products: a row has room for its picture, or for two lines of a text. */
+.sfs-product-table th {
+  height: 49px;
+}
+
+.sfs-product-table td {
+  height: 61px;
+}
+
+.sfs-product-column {
+  width: 22.2%;
+}
+
+.sfs-plain-column {
+  width: 25.5%;
+}
+
+.sfs-product-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sfs-product-text {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 /* A store without pages. Medusa's own has a fixed height and less room. */
@@ -1589,6 +1620,11 @@ button.sfs-drop:focus-visible {
   border-radius: 4px;
 }
 
+.sfs-product-name > .sfs-product-picture {
+  width: 32px;
+  height: 32px;
+}
+
 .sfs-product-picture > img {
   width: 100%;
   height: 100%;
@@ -2354,7 +2390,8 @@ label.sfs-summary-language {
     padding-top: 0;
   }
 
-  .sfs-title > a {
+  .sfs-title > a,
+  .sfs-product-title {
     font-size: 14px;
     line-height: 20px;
   }

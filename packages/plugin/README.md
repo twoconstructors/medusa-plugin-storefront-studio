@@ -36,7 +36,7 @@ options: {
 
 ### Storefronts
 
-A storefront can show a draft before it is published, beside the form in [the editor](#the-editor). It gets the draft with [a short-lived token](#preview-a-draft), and needs [a preview page](#the-preview-page) for that. Name each storefront that has one. The option also says where [published pages](#the-storefront-section) can be opened: a homepage at the storefront's `url`, and any other page at `url`, a slash and its address. Without this option there is no preview and no link to a published page, and everything else works:
+A storefront can show a draft before it is published, beside the form in [the editor](#the-editor). It gets the draft with [a short-lived token](#preview-a-draft), and needs [a preview page](#the-preview-page) for that. Name each storefront that has one. The option also says where [published pages](#the-storefront-section) can be opened: a homepage at the storefront's `url`, any other page at `url`, a slash and its address, and a product at `url` and `product_path`. Without this option there is no preview and no link to a published page or a product, and everything else works:
 
 ```ts
 options: {
@@ -46,6 +46,7 @@ options: {
       url: "https://balticlinen.example/lv",
       sales_channel_ids: ["sc_01…"],
       preview_path: "/preview",
+      product_path: "/products/:handle",
     },
   ],
 }
@@ -55,6 +56,7 @@ options: {
 - **`url`** is where the storefront's pages begin. It starts with `https://` or `http://` and can have a path, such as a country code, but no query, hash or login. A slash at its end is dropped.
 - **`sales_channel_ids`** are the channels that the storefront shows, the same as those of its publishable key. Leave it out when it shows all of them.
 - **`preview_path`** is where its preview page is, below `url`. It is `/preview` when you leave it out.
+- **`product_path`** is where its page of a product is, below `url`, with `:handle` in the place of the product's handle. No other placeholder is allowed. It is `/products/:handle` when you leave it out.
 
 A malformed or misspelt key stops the server with a message that names it.
 
@@ -289,7 +291,7 @@ An earlier version of a page still has the block. After restoring one, the edito
 
 ## The Storefront section
 
-Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages** and [**Media**](#media). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
+Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages**, [**Media**](#media) and [**Product descriptions**](#product-descriptions). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
 
 - **Translations** says "All ready", "1 of 2 ready" or "Not started", over the languages that are on for the page. A language is ready when no text is missing or out of date. Point at it, tap it or go to it with the keyboard to read which languages need work: how many of their texts are missing or out of date, or that they are not started. A page that is off in every language has nothing left to translate, so it says "All ready".
 - **On a phone,** a page has its title and its status, and its translations only when they need work. Tap it to open it, tap the translations to read which languages need work, or tap the three dots for its menu. The number of results is shown only when the list has more than one page. The button at the top opens the menu with the sections. In a window that is too narrow for all columns, the list scrolls sideways.
@@ -304,6 +306,17 @@ Medusa's menu gets one item, **Storefront**, which has a menu of its own with **
 A homepage has a house beside its title that names its sales channels. It can be neither unpublished nor deleted until another page has taken its place; the menu says so.
 
 The texts are in English.
+
+### Product descriptions
+
+**Product descriptions**, at `/app/storefront/products`, lists all products of your Medusa store, the last created first. Each has Medusa's plain description beside the status, the translations and the last edit of its rich one, or "None yet".
+
+- **Find products** by Medusa's own search, by filtering on the status of the rich description, and by sorting on the product's title or creation. All of it is in the address, so you can bookmark a list.
+- **Open on storefront,** in a product's menu, opens its page in a new tab, on the first of your [storefronts](#storefronts) that shows one of its sales channels. It works without a rich description too. When the product is not published in Medusa, or no storefront shows it, the menu says so.
+- **Unpublish** takes the rich description offline and keeps its draft and history. Visitors get Medusa's plain description instead.
+- **Delete** removes the rich description for good, after you type the product's name. The product stays.
+
+A user needs Medusa's permission to read products to see this list.
 
 ### The editor
 
@@ -599,7 +612,7 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `POST /admin/content/entries/:id/versions/:number/restore` | Copies a version into the draft |
 | `POST /admin/content/entries/:id/preview-token` | Returns a token [to preview the draft](#preview-a-draft) or one version |
 | `GET /admin/content/products` | [Lists the products](#list-products-with-their-descriptions) of your Medusa store with their descriptions, with filters, sorting, `offset` and `limit` |
-| `GET /admin/content/storefronts` | Returns `{ storefronts }`, [the option](#storefronts) with all four keys: `sales_channel_ids` is `null` for all channels |
+| `GET /admin/content/storefronts` | Returns `{ storefronts }`, [the option](#storefronts) with all five keys: `sales_channel_ids` is `null` for all channels |
 | `GET /admin/content/languages` | Returns `{ languages, original }`: the store's languages that pages can be translated to, each as `{ code, name }`, and in the same form your `defaultLocale`, or `null` without it |
 | `GET /admin/content/placements` | Lists the homepages, the default first, with `offset` and `limit` |
 | `POST /admin/content/placements` | Sets or replaces a homepage, at once |

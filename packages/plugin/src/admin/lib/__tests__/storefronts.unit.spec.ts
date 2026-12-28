@@ -2,6 +2,7 @@
 import {
   isHomepageOf,
   livePageOf,
+  liveProductOf,
   pageAddress,
   previewAddress,
   showsChannels,
@@ -14,6 +15,7 @@ const storefront = (parts: Partial<Storefront> = {}): Storefront => ({
   url: "https://shop.example/lv",
   sales_channel_ids: null,
   preview_path: "/preview",
+  product_path: "/products/:handle",
   ...parts,
 })
 
@@ -126,6 +128,74 @@ describe("livePageOf", () => {
     ],
   ])("is %s when it %s", (reason, _name, entry, options) => {
     expect(livePageOf(entry, options)).toEqual({ reason })
+  })
+})
+
+describe("liveProductOf", () => {
+  const all = storefront()
+  const one = storefront({
+    url: "https://a.example",
+    sales_channel_ids: ["a"],
+    product_path: "/p/:handle/:handle.html",
+  })
+  const towel = {
+    handle: "towel",
+    status: "published",
+    sales_channel_ids: ["a"],
+  }
+
+  it.each([
+    [
+      "the first that shows it, where that has its products",
+      towel,
+      [one, all],
+      "https://a.example/p/towel/towel.html",
+    ],
+    [
+      "the next one, when the first does not show its channels",
+      { ...towel, sales_channel_ids: ["b"] },
+      [one, all],
+      "https://shop.example/lv/products/towel",
+    ],
+    [
+      "an address that takes any handle",
+      { ...towel, handle: "50%/$& ā" },
+      [all],
+      "https://shop.example/lv/products/50%25%2F%24%26%20%C4%81",
+    ],
+  ])("is on %s", (_name, product, storefronts, address) => {
+    expect(liveProductOf(product, storefronts)).toEqual({ address })
+  })
+
+  it.each([
+    [
+      "notPublished",
+      "is a draft, whatever is known",
+      { ...towel, status: "draft", sales_channel_ids: null },
+      undefined,
+    ],
+    ["unknown", "has storefronts that are not loaded", towel, undefined],
+    ["noStorefront", "has no storefront", towel, []],
+    [
+      "channelsHidden",
+      "has channels that the user may not see",
+      { ...towel, sales_channel_ids: null },
+      [all],
+    ],
+    [
+      "notShown",
+      "is in no storefront's channels",
+      { ...towel, sales_channel_ids: ["b"] },
+      [one],
+    ],
+    [
+      "notShown",
+      "is in no channel",
+      { ...towel, sales_channel_ids: [] },
+      [one, all],
+    ],
+  ])("is %s when it %s", (reason, _name, product, storefronts) => {
+    expect(liveProductOf(product, storefronts)).toEqual({ reason })
   })
 })
 

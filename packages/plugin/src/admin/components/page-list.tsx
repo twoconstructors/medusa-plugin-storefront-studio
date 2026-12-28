@@ -1,13 +1,5 @@
 import { DocumentText } from "@medusajs/icons"
-import {
-  Button,
-  clx,
-  Container,
-  Heading,
-  Skeleton,
-  Table,
-  Text,
-} from "@medusajs/ui"
+import { Button, clx, Container, Heading, Table } from "@medusajs/ui"
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
@@ -32,15 +24,18 @@ import { HomepageDialog } from "./homepage-dialog"
 import { HomepageMark } from "./homepage-mark"
 import { ListBar } from "./list-bar"
 import {
+  EmptyList,
   ListFailure,
+  ListLoading,
   ListPagination,
   NoMatches,
   useLastPage,
   type Failable,
 } from "./list-parts"
-import { actionsButtonId, PageActions, type PageDialog } from "./page-actions"
+import { PageActions, type PageDialog } from "./page-actions"
 import { DeleteDialog, UnpublishDialog } from "./page-dialogs"
 import { CREATE_BUTTON_ID } from "./page-editor"
+import { focusRowMenu } from "./row-menu"
 import { statusColors, StatusMark } from "./status-mark"
 import { TranslationsMark } from "./translations-mark"
 
@@ -102,9 +97,10 @@ export const PageList = () => {
           onClose={() => setOpen(undefined)}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            const row = document.getElementById(actionsButtonId(open.entry.id))
             // The row is gone after a delete, and with some filters.
-            ;(row ?? heading.current)?.focus()
+            if (!focusRowMenu(open.entry.id)) {
+              heading.current?.focus()
+            }
           }}
         />
       )}
@@ -127,7 +123,6 @@ const CreateButton = ({ children }: { children: ReactNode }) => {
   )
 }
 
-/** Medusa's `NoRecords` cannot have the sizes and spaces that were drawn. */
 const NoPages = () => {
   const { t } = useTranslation()
   useLayoutEffect(
@@ -143,18 +138,13 @@ const NoPages = () => {
     []
   )
   return (
-    <div className="sfs-no-pages border-t">
-      <DocumentText aria-hidden className="text-ui-fg-muted" />
-      <div className="flex flex-col">
-        <h2 className="txt-compact-small-plus text-ui-fg-base">
-          {t("storefrontStudio.pages.empty.title")}
-        </h2>
-        <Text size="small" leading="compact" className="text-ui-fg-muted">
-          {t("storefrontStudio.pages.empty.text")}
-        </Text>
-      </div>
+    <EmptyList
+      icon={DocumentText}
+      title={t("storefrontStudio.pages.empty.title")}
+      text={t("storefrontStudio.pages.empty.text")}
+    >
       <CreateButton>{t("storefrontStudio.pages.empty.create")}</CreateButton>
-    </div>
+    </EmptyList>
   )
 }
 
@@ -255,7 +245,7 @@ const Pages = ({
   // An empty list from before says nothing about the one that is on its way.
   const isUnknown = data?.count === 0 && isPlaceholderData
   if (!data || isUnknown || isPastEnd || channels.isPending) {
-    return <Loading />
+    return <ListLoading text="storefrontStudio.pages.loading" />
   }
   if (data.count === 0 && isNarrowed) {
     return <NoMatches />
@@ -451,17 +441,5 @@ const ChannelsCell = ({
     >
       {text}
     </Table.Cell>
-  )
-}
-
-const Loading = () => {
-  const { t } = useTranslation()
-  return (
-    <div role="status" className="flex flex-col gap-y-2 px-6 py-4">
-      <span className="sr-only">{t("storefrontStudio.pages.loading")}</span>
-      {Array.from({ length: 6 }, (_, index) => (
-        <Skeleton key={index} style={{ height: 32 }} />
-      ))}
-    </div>
   )
 }
