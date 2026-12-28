@@ -1,16 +1,11 @@
-import { isGranted } from "@medusajs/framework"
 import type { AuthenticatedMedusaRequest } from "@medusajs/framework/http"
-import { MedusaModule } from "@medusajs/framework/modules-sdk"
-import {
-  ContainerRegistrationKeys,
-  Modules,
-  PolicyOperation,
-} from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import type {
   ImageEntry,
   ImageUse,
 } from "../../modules/storefront-studio/images"
 import { messageOf } from "../../workflows/steps/medusa-texts"
+import { mayRead } from "./may-read"
 
 type ScopedRequest = Pick<AuthenticatedMedusaRequest, "scope" | "rbac_context">
 
@@ -27,7 +22,7 @@ async function titlesFor(
   const ids = [
     ...new Set(entries.flatMap(({ product_id }) => product_id ?? [])),
   ]
-  if (ids.length === 0 || !mayReadProducts(req)) {
+  if (ids.length === 0 || !mayRead(req, "product")) {
     return (entries) => entries
   }
   let titles: Map<string, string>
@@ -76,20 +71,4 @@ export async function withEntryTitles<ImageForm extends ImageUse>(
     used_in: named(used_in),
     earlier_versions: named(earlier_versions),
   }
-}
-
-/**
- * Whether the role may see a product's title, as Medusa's own routes ask. The
- * route has checked another permission before, and Medusa keeps all of the role's
- * on the request then. Always in a store without roles.
- */
-function mayReadProducts({ rbac_context }: ScopedRequest): boolean {
-  return (
-    !MedusaModule.isInstalled(Modules.RBAC) ||
-    isGranted(
-      new Set(rbac_context?.permissions),
-      "product",
-      PolicyOperation.read
-    )
-  )
 }

@@ -8,6 +8,7 @@ import {
   createUserAccountWorkflow,
   linkProductsToSalesChannelWorkflow,
 } from "@medusajs/medusa/core-flows"
+import { GET } from "medusa-plugin-storefront-studio/api/admin/content/products/route"
 
 jest.setTimeout(120 * 1000)
 
@@ -489,16 +490,20 @@ medusaIntegrationTestRunner({
       expect((await list()).status).toBe(401)
     })
 
-    // Medusa's roles are a licensed feature, so this stands in for its module.
-    // `product-permissions.unit.spec.ts` checks which permission is asked for.
-    it("refuses a role without the permission to read products", async () => {
-      await addProduct("Shirt")
+    /** Medusa's roles are a licensed feature, so its module is not there. */
+    const pretendRoles = () => {
       const isInstalled = MedusaModule.isInstalled.bind(MedusaModule)
       jest
         .spyOn(MedusaModule, "isInstalled")
         .mockImplementation(
           (...args) => args[0] === Modules.RBAC || isInstalled(...args)
         )
+    }
+
+    // `product-permissions.unit.spec.ts` checks which permission is asked for.
+    it("refuses a role without the permission to read products", async () => {
+      await addProduct("Shirt")
+      pretendRoles()
       getContainer().register(
         Modules.RBAC,
         // For every user, no role.
@@ -512,6 +517,51 @@ medusaIntegrationTestRunner({
         type: "forbidden",
       })
       expect(data).not.toHaveProperty("products")
+    })
+
+    it("has no channels for a role that may not read them", async () => {
+      const { result: channels } = await createSalesChannelsWorkflow(
+        getContainer()
+      ).run({ input: { salesChannelsData: [{ name: "Web" }] } })
+      const shirt = await addProduct("Shirt")
+      await addProduct("Towel")
+      await linkProductsToSalesChannelWorkflow(getContainer()).run({
+        input: { id: channels[0].id, add: [shirt] },
+      })
+      /** What the route answers after Medusa's check of the role's permissions. */
+      const channelsFor = async (permissions?: string[]) => {
+        let answer: Row = {}
+        await GET(
+          {
+            scope: getContainer(),
+            validatedQuery: { order: "title", offset: 0, limit: 20 },
+            rbac_context: permissions && { permissions },
+          } as any,
+          { json: (body: Row) => (answer = body) } as any
+        )
+        return answer.products.map((product: Row) => [
+          product.title,
+          product.sales_channel_ids,
+        ])
+      }
+      const all = [
+        ["Shirt", [channels[0].id]],
+        ["Towel", []],
+      ]
+      // A store without roles.
+      expect(await channelsFor()).toEqual(all)
+
+      pretendRoles()
+      for (const permission of ["sales_channel:read", "sales_channel:*"]) {
+        expect(await channelsFor(["product:read", permission])).toEqual(all)
+      }
+      // Not `[]`, which is a product in no channel.
+      for (const more of [[], ["sales_channel:update"]]) {
+        expect(await channelsFor(["product:read", ...more])).toEqual([
+          ["Shirt", null],
+          ["Towel", null],
+        ])
+      }
     })
 
     it("answers within a second with 20,000 products", async () => {

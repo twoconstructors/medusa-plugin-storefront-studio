@@ -751,7 +751,7 @@ Only an entry in the list, and one in [the list of products](#list-products-with
 }
 ```
 
-- **The product's own keys** are what Medusa has now. `description` is its plain text or `null`, `status` says whether the product is published, and `sales_channel_ids` which channels it is in.
+- **The product's own keys** are what Medusa has now. `description` is its plain text or `null`, `status` says whether the product is published, and `sales_channel_ids` which channels it is in, `[]` for none. It is `null` for a role that may not read sales channels, and never stands for all channels, as it does in a draft.
 - **`entry`** is the rich description, or `null` when there is none. It has all the keys of an entry in [the list of entries](#list-entries), of which the example leaves out some. Only here, its `draft` also has the original of its `fields`, and `block_types`, the type of each block in order.
 
 The parameters have the form of [those for entries](#list-entries):
@@ -762,7 +762,7 @@ The parameters have the form of [those for entries](#list-entries):
 | `id` | These products |
 | `status` | Products whose description is `draft`, `published` or `changed`, or `none` for those without one |
 
-`id` and `status` also take a list. `order` is `title` or `created_at`, with a `-` before it for descending, and the last created comes first when you leave it out. In a store with Medusa's roles and permissions, a role needs `product:read`.
+`id` and `status` also take a list. `order` is `title` or `created_at`, with a `-` before it for descending, and the last created comes first when you leave it out. In a store with Medusa's roles and permissions, a role needs `product:read`, and `sales_channel:read` to get the `sales_channel_ids`.
 
 ### Translations
 

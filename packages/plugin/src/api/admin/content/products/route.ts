@@ -10,6 +10,7 @@ import {
   type StorefrontStudioService,
 } from "../../../../modules/storefront-studio"
 import { entryStatuses } from "../../../../modules/storefront-studio/entries"
+import { mayRead } from "../../../utils/may-read"
 import { channelsOfProducts } from "../../../utils/product-visibility"
 import { withSavers } from "../../../utils/saved-by"
 import { storeLanguages } from "../../../utils/store-languages"
@@ -64,7 +65,10 @@ export async function GET(
   const entryByProduct = new Map(
     entries.map((entry) => [entry.product_id, entry])
   )
-  const channels = await channelsOfProducts(req.scope, ids)
+  // Medusa's own list leaves them out for a role that may not read them.
+  const channels = mayRead(req, "sales_channel")
+    ? await channelsOfProducts(req.scope, ids)
+    : null
   res.json({
     products: products.map((product) => ({
       id: product.id,
@@ -74,7 +78,7 @@ export async function GET(
       thumbnail: product.thumbnail,
       status: product.status,
       created_at: product.created_at,
-      sales_channel_ids: channels.get(product.id) ?? [],
+      sales_channel_ids: channels && (channels.get(product.id) ?? []),
       entry: entryByProduct.get(product.id) ?? null,
     })),
     count,
