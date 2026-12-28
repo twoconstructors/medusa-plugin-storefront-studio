@@ -109,16 +109,16 @@ export const PublishSummary = ({
     )
   )
 
-  const publish = () => {
-    const before = partsOf(content, Object.keys(touched))
-    onPublish(
-      Object.fromEntries(
-        Object.entries(touched).filter(
-          ([path, isOn]) => !isSame(isOn, before[path])
-        )
-      )
+  const before = partsOf(content, Object.keys(touched))
+  /** Without those that are as they were again. */
+  const toChange = Object.fromEntries(
+    Object.entries(touched).filter(
+      ([path, isOn]) => !isSame(isOn, before[path])
     )
-  }
+  )
+  // It was opened to switch a language then.
+  const isUnchanged =
+    entry.status === "published" && Object.keys(toChange).length === 0
 
   return (
     <Drawer open onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -197,9 +197,16 @@ export const PublishSummary = ({
           >
             {t("storefrontStudio.dialog.cancel")}
           </Button>
-          <Button type="button" size="small" onClick={publish}>
+          <ActionButton
+            reason={
+              isUnchanged
+                ? t("storefrontStudio.editor.publish.reasons.unchanged")
+                : undefined
+            }
+            onClick={() => onPublish(toChange)}
+          >
             {t("storefrontStudio.editor.publish.action")}
-          </Button>
+          </ActionButton>
         </Drawer.Footer>
       </Drawer.Content>
     </Drawer>

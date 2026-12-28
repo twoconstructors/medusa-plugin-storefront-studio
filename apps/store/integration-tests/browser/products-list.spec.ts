@@ -360,6 +360,55 @@ test("a name and the menu open the editor, and a draft begins only when asked", 
   await expect(cells(page, "Towel").nth(2)).toHaveText("Draft")
 })
 
+test("a draft that begins late does not take the place of another editor", async ({
+  page,
+  addProduct,
+}) => {
+  await addProduct("Shirt", "published")
+  await addProduct("Towel")
+  await addProduct("Apron")
+  await openAdmin(page, `${PATH}?order=title`)
+  const editor = page.getByRole("dialog")
+  let answer = () => {}
+  let held = Promise.resolve()
+  await page.route(`**${ENTRIES}`, async (route) => {
+    const response = await route.fetch()
+    await held
+    await route.fulfill({ response })
+  })
+  const begin = async (title: string) => {
+    held = new Promise((resolve) => (answer = resolve))
+    const sent = page.waitForRequest(`**${ENTRIES}`)
+    await choose(page, title, "Write description")
+    await sent
+  }
+
+  await begin("Towel")
+  await page.getByRole("link", { name: "Shirt", exact: true }).click()
+  await expect(editor).toHaveAccessibleName("Shirt")
+  const address = page.url()
+  answer()
+  // Below the editor, where it has no role. The answer has arrived then.
+  await expect(
+    page.locator("tbody tr").filter({ hasText: "Towel" })
+  ).toContainText("Draft")
+  await expect(editor).toHaveAccessibleName("Shirt")
+  expect(page.url()).toBe(address)
+  await page.keyboard.press("Escape")
+  await expect(editor).toHaveCount(0)
+  await expect(cells(page, "Towel").nth(2)).toHaveText("Draft")
+
+  // With the list still open, a late answer opens it, over the list as it is now.
+  await begin("Apron")
+  const searched = { order: "title", q: "apron" }
+  await search(page).fill("apron")
+  await expect.poll(() => query(page)).toEqual(searched)
+  await expect(names(page)).toHaveText(["Apron"])
+  answer()
+  await expect(editor).toHaveAccessibleName("Apron")
+  expect(query(page)).toEqual(searched)
+})
+
 test("the menu leads to the product on the storefront", async ({
   page,
   context,

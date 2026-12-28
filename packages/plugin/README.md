@@ -323,7 +323,7 @@ A description opens in [the editor](#the-editor) of the pages, with these differ
 
 - **The product** is named above the form. Its name, price, photos, address and sales channels stay in Medusa, and **Open product** opens it there in a new tab.
 - **The description** is a rich text that is required to publish. Blocks below it are optional, and your storefront shows them below the product.
-- **There is no Settings tab.** Switch languages in the summary that **Publish** opens. A language that is off shows Medusa's plain description.
+- **There is no Settings tab.** Switch languages in the summary that **Publish** opens, also when nothing else has changed since the last publish. A language that is off shows Medusa's plain description.
 - **The preview** shows the product's page on the storefronts that show one of its sales channels. A product that is not published in Medusa is shown without its name, price and photos. Its description can be published already, and visitors see it once the product is published.
 - **When the product is deleted** in Medusa, its description is too. The editor says so if it is open, and the texts can still be copied.
 

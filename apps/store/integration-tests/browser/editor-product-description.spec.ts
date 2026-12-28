@@ -259,6 +259,71 @@ test.describe("with other languages", () => {
       "Only the languages below are different."
     )
   })
+
+  test("a language is switched off and on again without another change", async ({
+    page,
+    describe,
+    publish,
+    get,
+  }) => {
+    const { id } = await describe(describedAs("Woven in Riga"))
+    await publish(id)
+    const draft = async () => (await get(`${ENTRIES}/${id}`)).entry.draft
+    const { revision } = await draft()
+    const german = `${site()}/products/linen-shirt?locale=${DE}`
+    await open(page, id)
+    const sent = watchChanges(page)
+    const publishNow = summary(page).getByRole("button", {
+      name: "Publish",
+      exact: true,
+    })
+
+    await publishButton(page).click()
+    await expect(summary(page)).toContainText(
+      "Nothing is different from the live version."
+    )
+    await expect(publishNow).toBeDisabled()
+    await expect(publishNow).toHaveAccessibleDescription(
+      "Nothing has changed since the last publish."
+    )
+    await languageSwitch(page, "German").click()
+    await expect(publishNow).toBeEnabled()
+    // As it was again.
+    await languageSwitch(page, "German").click()
+    await expect(publishNow).toBeDisabled()
+    await languageSwitch(page, "German").click()
+    await summary(page).getByRole("button", { name: "Cancel" }).click()
+    await expect(publishButton(page)).toBeFocused()
+    expect(sent).toEqual([])
+    expect((await draft()).revision).toBe(revision)
+
+    await publishButton(page).click()
+    await languageSwitch(page, "German").click()
+    await publishNow.click()
+    await expectLive(page, "The description of Linen shirt")
+    expect((await draft()).translations).toMatchObject({
+      [DE]: { is_enabled: false },
+    })
+    const shop = await page.context().newPage()
+    await shop.goto(german)
+    await expect(shop.getByText("Plain linen")).toBeVisible()
+
+    await publishButton(page).click()
+    await expect(languageSwitch(page, "German")).not.toBeChecked()
+    await expect(publishNow).toBeDisabled()
+    await languageSwitch(page, "German").click()
+    await publishNow.click()
+    await expect(summary(page)).toBeHidden()
+    await expect
+      .poll(async () => (await get(`${ENTRIES}/${id}`)).entry)
+      .toMatchObject({
+        status: "published",
+        draft: { translations: { [DE]: { is_enabled: true } } },
+      })
+    await shop.goto(german)
+    await expect(shop.getByText("Woven in Riga")).toBeVisible()
+    await shop.close()
+  })
 })
 
 test("typing, blocks and their removal can be undone", async ({
@@ -413,11 +478,9 @@ test("a product that is not published says so, and its description can be", asyn
   ).toBeDisabled()
   expect((await get(`${ENTRIES}/${id}`)).entry.status).toBe("published")
 
-  // Published in Medusa's own screen, in another tab.
+  // Published in Medusa's own screen, in a window beside this one.
   await post(`/admin/products/${productId}`, { status: "published" })
-  await page.evaluate(() =>
-    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
-  )
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")))
   await expect(box(page)).not.toContainText("isn’t published")
   await expect(
     frame(page).getByRole("heading", { name: "Linen shirt" })

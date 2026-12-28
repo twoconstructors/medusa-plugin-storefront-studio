@@ -445,9 +445,14 @@ const Editor = ({
   const [isPreparing, setPreparing] = useState(false)
   /** Whether the summary is open, from which it is published. */
   const [isReviewing, setReviewing] = useState(false)
-  const review = async () => {
+  /**
+   * Whether the summary is the only place that switches a language, because there
+   * are no Settings. It then opens for what is live as it is too.
+   */
+  const isSwitchedInSummary = !isPage && codes.length > 0
+  const review = async (alsoUnchanged = false) => {
     setPreparing(true)
-    const isReady = await store.prepare()
+    const isReady = await (alsoUnchanged ? store.settle() : store.prepare())
     setPreparing(false)
     if (isReady) {
       setReviewing(true)
@@ -756,7 +761,11 @@ const Editor = ({
           <EditorState
             title={title}
             state={state}
-            reason={reason}
+            reason={
+              reason === "unchanged" && isSwitchedInSummary
+                ? undefined
+                : reason
+            }
             doneText={doneText}
             selectors={
               <>
@@ -785,7 +794,7 @@ const Editor = ({
               </>
             }
             isPreparing={isPreparing}
-            onPublish={() => void review()}
+            onPublish={() => void review(isSwitchedInSummary)}
           />
         </EditorHeader>
         <EditorViews

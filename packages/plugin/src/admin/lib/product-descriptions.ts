@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { DESCRIBED_PRODUCTS, QUERY_KEY, type EntryInList } from "./entries"
 import type { ListedProduct } from "./products"
 import { sdk } from "./sdk"
@@ -81,12 +81,22 @@ export function useEditedProduct(
       return products[0] ?? null
     },
     enabled: id != null,
-    // Medusa's own screens change it, often in the tab beside this one.
+    // Medusa's own screens change it, often in another tab.
     staleTime: 0,
     refetchOnWindowFocus: "always",
     retry: (count, error) => !isRefusal(error) && count < 1,
     networkMode: "always",
   })
+  const hasProduct = id != null
+  useEffect(() => {
+    if (!hasProduct) {
+      return
+    }
+    // TanStack Query only sees a tab that was hidden, not a window beside this one.
+    const readAgain = () => void refetch({ cancelRefetch: false })
+    window.addEventListener("focus", readAgain)
+    return () => window.removeEventListener("focus", readAgain)
+  }, [hasProduct, refetch])
   const lastName = useRef<string>(undefined)
   if (data) {
     lastName.current = pageTitle(data.title)

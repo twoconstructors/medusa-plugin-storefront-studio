@@ -347,7 +347,7 @@ The editor sends the frame a new token before the old one expires, and keeps try
 
 Pages, posts, product descriptions and custom types share one full-screen editor with three tabs: Content, Settings and History. Product descriptions have no Settings tab.
 
-- **For a product,** Content starts with a box that names it, says that its name, price and photos stay in Medusa, and opens it there in a new tab. Below are the description and the optional blocks. Languages are switched in the summary before a publish: one that is off shows Medusa’s plain description. A product that is not published in Medusa says so, and its description can be published already.
+- **For a product,** Content starts with a box that names it, says that its name, price and photos stay in Medusa, and opens it there in a new tab. Below are the description and the optional blocks. Languages are switched in the summary before a publish, which therefore also opens for a live description without changes: one that is off shows Medusa’s plain description. A product that is not published in Medusa says so, and its description can be published already.
 - **Content** of a page starts with the title, which menus and search results also use, and then the blocks. Until a page is published for the first time, its address is here, below the title.
 - **Settings** holds the address in each language, the languages that are on, the sales channels and the SEO fields. The original’s address moves here from Content with the first publish, and stays here when the page is unpublished, so it is never in both.
 - **Adding a block** always opens the same drawer on the right, also on an empty page.

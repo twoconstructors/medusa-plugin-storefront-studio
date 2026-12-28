@@ -6,11 +6,12 @@ import {
 } from "@medusajs/icons"
 import { DropdownMenu, toast } from "@medusajs/ui"
 import { useMutation } from "@tanstack/react-query"
+import { useRef } from "react"
 import { useTranslation } from "react-i18next"
-import { useLocation, useNavigate } from "react-router-dom"
+import { matchPath, useLocation, useNavigate } from "react-router-dom"
 import { createDescription, useRefreshLists } from "../lib/entries"
 import type { DescribedProduct } from "../lib/product-descriptions"
-import { editorPath } from "../lib/sections"
+import { editorPath, PRODUCTS_PATH } from "../lib/sections"
 import { liveProductOf } from "../lib/storefronts"
 import { useErrorText } from "../lib/use-error-text"
 import { usePageTitle } from "../lib/use-page-title"
@@ -29,11 +30,16 @@ const useEdit = ({ id, entry }: DescribedProduct, title: string) => {
   const { t } = useTranslation()
   const errorText = useErrorText()
   const navigate = useNavigate()
-  const { search } = useLocation()
+  const location = useLocation()
+  /** Where the user is when an answer arrives, not where they asked for it. */
+  const current = useRef(location)
+  current.current = location
   const refreshLists = useRefreshLists()
   const create = useMutation({
     mutationFn: createDescription,
     networkMode: "always",
+    // Also when it is not opened.
+    onSuccess: () => void refreshLists(),
     onError: (error) => {
       toast.error(t("storefrontStudio.products.write.error", { title }), {
         description: errorText(error),
@@ -43,14 +49,24 @@ const useEdit = ({ id, entry }: DescribedProduct, title: string) => {
     },
   })
   const open = (entry: { type: string; id: string }) =>
-    navigate({ pathname: editorPath(entry), search })
+    navigate({
+      pathname: editorPath(entry),
+      search: current.current.search,
+    })
 
   return () => {
     if (entry) {
       open(entry)
     } else if (!create.isPending) {
-      // Here, so that it opens nothing after the list was left.
-      create.mutate(id, { onSuccess: ({ entry }) => open(entry) })
+      create.mutate(id, {
+        // Not called after the row is gone. It is still there while the editor of
+        // another product is open over the list, which then stays open.
+        onSuccess: ({ entry }) => {
+          if (matchPath(PRODUCTS_PATH, current.current.pathname)) {
+            open(entry)
+          }
+        },
+      })
     }
   }
 }
