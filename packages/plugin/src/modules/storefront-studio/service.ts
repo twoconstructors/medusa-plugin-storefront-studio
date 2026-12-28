@@ -68,6 +68,7 @@ import {
   type VersionSummary,
 } from "./entries"
 import {
+  EntryChangedError,
   EntryInUseError,
   ImageInUseError,
   InvalidContentError,
@@ -512,8 +513,10 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   /**
-   * Undoes `createEntry`, unless the entry was published and placed since.
-   * `removeTexts` is as for `deleteEntry`.
+   * Undoes `createEntry`, unless the entry was published and placed since. One
+   * that describes a record of Medusa also stays when it was saved or published
+   * since: someone else can have got the same one from a create of their own, and
+   * the next create returns it. `removeTexts` is as for `deleteEntry`.
    */
   @InjectManager()
   @EmitEvents()
@@ -523,13 +526,19 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
     try {
-      await this.deleteEntryRows_(id, removeTexts, sharedContext)
+      await this.deleteEntryRows_(id, removeTexts, true, sharedContext)
     } catch (error) {
-      if (!(error instanceof EntryInUseError)) {
+      const reason =
+        error instanceof EntryInUseError
+          ? `it is in use as ${error.placements.map(describeSlot).join(", ")}`
+          : error instanceof EntryChangedError
+            ? "it was saved or published since"
+            : undefined
+      if (reason === undefined) {
         throw error
       }
       this.logger_.warn(
-        `The entry "${id}" stays, although creating it is undone: it is in use as ${error.placements.map(describeSlot).join(", ")}.`
+        `The entry "${id}" stays, although creating it is undone: ${reason}.`
       )
     }
   }
@@ -553,7 +562,12 @@ export default class StorefrontStudioService extends MedusaService({
     slug: string | null
     locales: LocaleAddress[]
   }> {
-    const deleted = await this.deleteEntryRows_(id, removeTexts, sharedContext)
+    const deleted = await this.deleteEntryRows_(
+      id,
+      removeTexts,
+      false,
+      sharedContext
+    )
     if (!deleted) {
       throw notFound(id)
     }
@@ -569,12 +583,14 @@ export default class StorefrontStudioService extends MedusaService({
   /**
    * Deletes the entry and its rows in every table, under the locks of the entry,
    * its draft and its live addresses. Returns its type, its product and those, if
-   * there was one.
+   * there was one. `isUndo` is for undoing its creation, and refuses one that
+   * describes a record of Medusa and was changed since.
    */
   @InjectTransactionManager()
   protected async deleteEntryRows_(
     id: string,
     removeTexts: ((state: TextState) => Promise<void>) | undefined,
+    isUndo: boolean,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<
     | { type: string; product_id: string | null; addresses: Addresses }
@@ -587,6 +603,11 @@ export default class StorefrontStudioService extends MedusaService({
     await refusePlaced(id, sharedContext)
     const { type } = entry
     const product_id = productIdOf(entry)
+    const keepsChanged = isUndo && contentTypes.get(type)?.record !== undefined
+    // Before Medusa's texts are touched. Nobody can publish it from here on.
+    if (keepsChanged) {
+      await refuseChanged(id, sharedContext)
+    }
     const live = await this.readLive_(entry, sharedContext)
     const addresses = toAddresses(live)
     // Before the locks on the addresses, which other entries can wait for.
@@ -602,6 +623,10 @@ export default class StorefrontStudioService extends MedusaService({
     // new rows behind. Not before `removeTexts`, which needs a connection while
     // saves that wait for the lock hold theirs.
     await this.lockDraft_(id, sharedContext)
+    // Again, for a save that was done in between.
+    if (keepsChanged) {
+      await refuseChanged(id, sharedContext)
+    }
     // Someone who deletes one of its images deletes the same rows of its use.
     await lockImagesOf(id, sharedContext)
     await lockAddresses(type, [addresses], sharedContext)
@@ -1345,7 +1370,9 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<PreviewVersion | undefined> {
     const entry = await findEntry(this, id, sharedContext)
-    if (!entry) {
+    // Which channels may see one that describes a record is the record's to say,
+    // and nothing asks for them yet.
+    if (!entry || contentTypes.get(entry.type)?.record !== undefined) {
       return undefined
     }
     const [version] = await this.listStorefrontStudioEntryVersions(
@@ -2866,6 +2893,23 @@ async function refusePlaced(
   const placements = await placementsOf(entryId, sharedContext)
   if (placements.length > 0) {
     throw new EntryInUseError(placements)
+  }
+}
+
+/** Refuses a locked entry that was saved or published since it was created. */
+async function refuseChanged(
+  entryId: string,
+  sharedContext: Context
+): Promise<void> {
+  const changed = await read(
+    `select 1 from storefront_studio_entry_version
+     where entry_id = ? and deleted_at is null
+       and (status = 'published' or revision > 1) limit 1`,
+    [entryId],
+    sharedContext
+  )
+  if (changed.length > 0) {
+    throw new EntryChangedError()
   }
 }
 

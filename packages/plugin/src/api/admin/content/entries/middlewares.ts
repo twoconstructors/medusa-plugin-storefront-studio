@@ -1,9 +1,11 @@
 import {
+  authorizeIfNecessary,
   validateAndTransformBody,
   validateAndTransformQuery,
   type MiddlewareRoute,
 } from "@medusajs/framework/http"
-import { MAX_BODY_SIZE } from "../../../../definitions"
+import { PolicyOperation } from "@medusajs/framework/utils"
+import { contentTypes, MAX_BODY_SIZE } from "../../../../definitions"
 import { noStore } from "../../../utils/no-store"
 import {
   AdminChangeRevision,
@@ -20,6 +22,17 @@ import {
  */
 const bodyParser = { sizeLimit: MAX_BODY_SIZE }
 
+/**
+ * Asks for a role's permission to read products, like Medusa's own routes: the
+ * first draft of a product's description has Medusa's texts, also those of a
+ * product that is not published. Needs the validated body.
+ */
+const mayReadRecord = authorizeIfNecessary<AdminCreateEntry>(
+  ({ validatedBody }) =>
+    contentTypes.get(validatedBody.type)?.record !== undefined,
+  { resource: "product", operation: PolicyOperation.read }
+)
+
 export const adminEntriesMiddlewares: MiddlewareRoute[] = [
   {
     method: ["GET"],
@@ -30,7 +43,7 @@ export const adminEntriesMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/admin/content/entries",
     bodyParser,
-    middlewares: [validateAndTransformBody(AdminCreateEntry)],
+    middlewares: [validateAndTransformBody(AdminCreateEntry), mayReadRecord],
   },
   {
     method: ["POST"],

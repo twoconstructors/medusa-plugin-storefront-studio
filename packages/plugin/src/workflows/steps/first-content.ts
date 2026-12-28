@@ -2,6 +2,7 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import {
+  isLocaleCode,
   refuseUnknownKeys,
   toRichText,
   type ContentError,
@@ -59,7 +60,8 @@ export const firstContentStep = createStep(
 
 /**
  * Medusa's plain description of a product, and its translations in the languages
- * that the store has now. Medusa keeps those of a language that was removed.
+ * that the store has now. Medusa keeps those of a language that was removed, and
+ * accepts any text as a code, also one that a draft cannot have.
  */
 async function firstDescription(
   container: MedusaContainer,
@@ -85,7 +87,7 @@ async function firstDescription(
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
     .getDefaultLocale()
   const locales = [...(await supportedLocales(container))].filter(
-    (code) => code !== original
+    (code) => code !== original && isLocaleCode(code)
   )
   const translated =
     locales.length > 0

@@ -4,7 +4,7 @@ import { MedusaError, Modules } from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
-  type StepResponse,
+  StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import {
@@ -43,6 +43,23 @@ const failingCreateWorkflow = createWorkflow(
   "failing-create-description",
   function (input: { type: string; product_id: string; user_id: null }) {
     const created = storefrontStudioCreateEntryWorkflow.runAsStep({ input })
+    failStep()
+    return new WorkflowResponse(created)
+  }
+)
+
+/** What someone else does between the creation and the step that fails. */
+let meanwhile: () => Promise<unknown> = async () => undefined
+const meanwhileStep = createStep("test-meanwhile", async () => {
+  await meanwhile()
+  return new StepResponse(null)
+})
+
+const failingLaterWorkflow = createWorkflow(
+  "failing-later-description",
+  function (input: { type: string; product_id: string; user_id: null }) {
+    const created = storefrontStudioCreateEntryWorkflow.runAsStep({ input })
+    meanwhileStep()
     failStep()
     return new WorkflowResponse(created)
   }
@@ -347,6 +364,14 @@ medusaIntegrationTestRunner({
         expect(Object.keys((await create()).draft.translations)).toEqual([DE])
       })
 
+      it("leaves out a language whose code a draft cannot have", async () => {
+        // Medusa takes any text as a code.
+        await setLanguages("en-US", DE, "de_formal")
+        await translate(shirt, "de_formal", "Not used.")
+
+        expect(Object.keys((await create()).draft.translations)).toEqual([DE])
+      })
+
       it("returns the one that is there", async () => {
         const first = await create()
         const saved = await save(first, {
@@ -492,6 +517,54 @@ medusaIntegrationTestRunner({
         const entry = await create()
         await fail()
         expect((await get(`/${entry.id}`)).data).toEqual({ entry })
+      })
+
+      it("is not undone when someone else has changed it since", async () => {
+        /** The product's entry after a create that failed later. */
+        const failAfter = async (
+          product_id: string,
+          change: (entry: Row) => Promise<unknown>
+        ): Promise<Row> => {
+          meanwhile = async () => await change(await create(product_id))
+          await expect(
+            failingLaterWorkflow(getContainer()).run({
+              input: { type: "product", product_id, user_id: null },
+            })
+          ).rejects.toMatchObject({ message: "A later step" })
+          return (await get(`?type=product`)).data.entries.filter(
+            (entry: Row) => entry.product_id === product_id
+          )
+        }
+        const [cap, scarf, belt] = await products().createProducts(
+          ["Cap", "Scarf", "Belt"].map((title) => ({
+            title,
+            description: "Warm.",
+          }))
+        )
+
+        // They only got the same one, and a new one is as good.
+        expect(await failAfter(shirt, async () => undefined)).toEqual([])
+
+        const mine = { fields: { description: rich("Mine") } }
+        expect(
+          await failAfter(cap.id, async (entry) => await save(entry, mine))
+        ).toMatchObject([{ status: "draft" }])
+        expect((await create(cap.id)).draft).toMatchObject({
+          revision: 2,
+          ...mine,
+        })
+
+        expect(
+          await failAfter(scarf.id, async ({ id }) => await publish(id))
+        ).toMatchObject([{ status: "published" }])
+
+        // Offline again, but with a history.
+        expect(
+          await failAfter(belt.id, async ({ id }) => {
+            await publish(id)
+            await change(`/${id}/unpublish`)
+          })
+        ).toMatchObject([{ status: "draft" }])
       })
     })
 
@@ -847,6 +920,29 @@ medusaIntegrationTestRunner({
           ],
         },
       ])
+    })
+
+    // Until the preview asks for the product's channels.
+    it("has no preview yet, whichever channel a key has", async () => {
+      const { id } = await create()
+      await publish(id)
+
+      for (const body of [{}, { version: 1 }]) {
+        const { token } = await change(`/${id}/preview-token`, body)
+        const { status, data } = await api
+          .get(`/store/content/preview/${id}`, {
+            headers: {
+              ...storefront.headers,
+              "x-storefront-studio-preview-token": token,
+            },
+          })
+          .catch(({ response }) => response)
+        expect({ body, status, type: data.type }).toEqual({
+          body,
+          status: 404,
+          type: "not_found",
+        })
+      }
     })
 
     it("is not in the list of pages, nor at an address", async () => {

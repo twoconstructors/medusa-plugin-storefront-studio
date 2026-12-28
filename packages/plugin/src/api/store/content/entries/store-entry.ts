@@ -170,7 +170,11 @@ function toStoreEntry<PublishedAt>(
     id,
     type: type.type,
     locale,
-    title: toStoreText(title, texts.get(id)?.title),
+    // A record's entry has no title, also when someone gives it one in Medusa.
+    title:
+      contentTypeOf(type.type).record === undefined
+        ? toStoreText(title, texts.get(id)?.title)
+        : title,
     slug: locale === null ? entry.slug : slugIn(locale),
     alternates: [
       { locale: original, slug: entry.slug },
