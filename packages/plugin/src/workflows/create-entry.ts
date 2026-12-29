@@ -55,19 +55,20 @@ export const storefrontStudioCreateEntryWorkflow = createWorkflow(
     const place = transform(input, ({ sales_channel_id }) => ({
       sales_channel_id: sales_channel_id ?? null,
     }))
-    checkChannelStep(place)
     const checked = checkDraftStep({ type: input.type, content: first })
+    // After the check of the draft, which refuses a channel for other types.
+    checkChannelStep(place)
     const copy = copyDefaultStep(
-      transform({ input, place }, ({ input, place }) => ({
-        type: input.type,
-        sales_channel_id: place.sales_channel_id,
-        copy_default: input.copy_default ?? false,
+      transform(input, ({ type, copy_default }) => ({
+        type,
+        copy_default: copy_default ?? false,
       }))
     )
-    // A copy is of what is stored, so it was checked before.
+    // A copy is of what is stored, so it was checked before. One that is wanted and
+    // missing stays `null`, so that no empty entry is stored in its place.
     const content = transform(
-      { checked, copy },
-      ({ checked, copy }) => copy ?? checked
+      { input, checked, copy },
+      ({ input, checked, copy }) => (input.copy_default ? copy : checked)
     )
     const entry = createEntryStep({
       type: input.type,

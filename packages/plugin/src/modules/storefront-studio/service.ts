@@ -158,7 +158,11 @@ export type CreateEntryInput = {
   record_id?: string | null
   /** For a type with a role: whose entry it is. `null` for the default. */
   sales_channel_id?: string | null
-  content: DraftContent
+  /**
+   * `null` when it was to be a copy of the default, and there is none: then only an
+   * entry that is there already can be returned.
+   */
+  content: DraftContent | null
   user_id: string | null
 }
 
@@ -351,7 +355,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; is_new: boolean }> {
     const { type, record_id, sales_channel_id = null, content } = input
-    const imageIds = imageIdsIn(type, content)
+    const imageIds = content ? imageIdsIn(type, content) : []
     const slot = slotOf(type, sales_channel_id)
     const created = await inTurn(
       [
@@ -412,6 +416,16 @@ export default class StorefrontStudioService extends MedusaService({
           existing: await this.retrieveEntry_(current.entry_id, sharedContext),
         }
       }
+    }
+    // Only now, because it does not matter when there is an entry already.
+    if (input.content === null) {
+      throw new InvalidContentError([
+        {
+          path: "copy_default",
+          code: "nothing_to_copy",
+          message: "There is no default to copy yet.",
+        },
+      ])
     }
     // There is no earlier draft that an id could come from.
     refuseIds(type, input.content, () => true)

@@ -8,7 +8,10 @@ import { EntryEvents } from "./events"
 import { deleteChannelEntryStep } from "./steps/delete-channel-entry"
 
 export type DeleteChannelEntryWorkflowInput = {
-  /** One whose placements are made with their entries, such as `settings`. */
+  /**
+   * One whose placements are made with their entries, such as `settings`. Any other
+   * is refused.
+   */
   role: string
   sales_channel_id: string
 }

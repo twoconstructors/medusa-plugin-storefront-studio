@@ -218,14 +218,14 @@ medusaIntegrationTestRunner({
       }
       throw new Error("It did not happen")
     }
-    /** Waits until one change waits for a lock in the database. */
-    const untilOneWaits = async () =>
+    /** Waits until so many changes wait for a lock in the database. */
+    const untilWaiting = async (changes: number) =>
       await until(async () => {
         const { rows } = await dbConnection.raw(
           `select count(*)::int as count from pg_stat_activity
            where datname = current_database() and wait_event_type = 'Lock'`
         )
-        return rows[0].count === 1
+        return rows[0].count === changes
       })
     /** Keeps others from changing the settings of a channel until the commit. */
     const holdSlot = async (channel: string) => {
@@ -238,6 +238,29 @@ medusaIntegrationTestRunner({
     }
     const deleteChannels = async (...ids: string[]) =>
       await deleteSalesChannelsWorkflow(getContainer()).run({ input: { ids } })
+    /** What the plugin runs for a deleted channel, done by hand. */
+    const deleteEntryOf = async (sales_channel_id: string, role = "settings") =>
+      (
+        await storefrontStudioDeleteChannelEntryWorkflow(getContainer()).run({
+          input: { role, sales_channel_id },
+        })
+      ).result.deleted
+    /** Publishes a page and makes it the homepage of a channel. */
+    const createHomepage = async (sales_channel_id: string): Promise<Row> => {
+      const { id } = await change("", {
+        type: "page",
+        title: "Home",
+        slug: "home",
+      })
+      await publish(id)
+      const { status } = await request("post", PLACEMENTS, {
+        role: "homepage",
+        sales_channel_id,
+        entry_id: id,
+      })
+      expect(status).toBe(200)
+      return await get(id)
+    }
     const deletedEvent = (id: string) => ({
       name: EntryEvents.DELETED,
       data: { id, type: "settings", product_id: null, slug: null, locales: [] },
@@ -556,19 +579,22 @@ medusaIntegrationTestRunner({
         ).toEqual(["title unknown_field", "fields unknown_field"])
         for (const more of [{}, { product_id: "prod_1" }]) {
           const type = "product_id" in more ? "product" : "page"
-          expect(
-            problems(
-              await post("", {
-                type,
-                sales_channel_id: webshop,
-                copy_default: true,
-                ...more,
-              })
-            )
-          ).toEqual([
-            "sales_channel_id unknown_field",
-            "copy_default unknown_field",
-          ])
+          // It does not matter whether there is such a channel.
+          for (const sales_channel_id of [webshop, "sc_nope"]) {
+            expect(
+              problems(
+                await post("", {
+                  type,
+                  sales_channel_id,
+                  copy_default: true,
+                  ...more,
+                })
+              )
+            ).toEqual([
+              "sales_channel_id unknown_field",
+              "copy_default unknown_field",
+            ])
+          }
         }
         expect(await everything()).toEqual(NOTHING)
       })
@@ -627,6 +653,49 @@ medusaIntegrationTestRunner({
         // The next one is new.
         expect((await create(webshop)).draft.fields.site_name).toBe("")
         expect((await remove(id)).data.type).toBe("not_allowed")
+      })
+
+      it("gives a create that waits for it a copy, not an empty set", async () => {
+        const { id } = await create(null)
+        await saveTexts(id, "Shop")
+        const old = await copy(webshop)
+        const holder = await holdSlot(webshop)
+
+        // The create still finds the old set, and gets the lock after the delete.
+        const removing = remove(old.id)
+        await untilWaiting(1)
+        const creating = tryToCreate(webshop, { copy_default: true })
+        await untilWaiting(2)
+        await holder.commit()
+
+        expect((await removing).status).toBe(200)
+        const { status, data } = await creating
+        expect(status).toBe(200)
+        expect(data.entry.id).not.toBe(old.id)
+        expect(data.entry.draft.fields.site_name).toBe("Shop")
+        expect(await sets()).toEqual(
+          new Map([
+            [null, id],
+            [webshop, data.entry.id],
+          ])
+        )
+      })
+
+      it("leaves a create that waits for it nothing without a default", async () => {
+        const old = await create(webshop)
+        const holder = await holdSlot(webshop)
+
+        const removing = remove(old.id)
+        await untilWaiting(1)
+        const creating = tryToCreate(webshop, { copy_default: true })
+        await untilWaiting(2)
+        await holder.commit()
+
+        expect((await removing).status).toBe(200)
+        expect(problems(await creating)).toEqual([
+          "copy_default nothing_to_copy",
+        ])
+        expect(await everything()).toEqual(NOTHING)
       })
 
       it("is all or nothing when it fails, with the texts in Medusa", async () => {
@@ -707,18 +776,7 @@ medusaIntegrationTestRunner({
       })
 
       it("loses its homepage too, also when its set cannot be deleted", async () => {
-        const page = await change("", {
-          type: "page",
-          title: "Home",
-          slug: "home",
-        })
-        await publish(page.id)
-        const { status } = await request("post", PLACEMENTS, {
-          role: "homepage",
-          sales_channel_id: webshop,
-          entry_id: page.id,
-        })
-        expect(status).toBe(200)
+        const page = await createHomepage(webshop)
         const { id } = await create(webshop)
         await saveTexts(id, "Web")
         const own = await publish(id)
@@ -743,17 +801,47 @@ medusaIntegrationTestRunner({
 
         // It can be done again by hand.
         failing.mockRestore()
-        const run = async (role: string) =>
-          (
-            await storefrontStudioDeleteChannelEntryWorkflow(
-              getContainer()
-            ).run({ input: { role, sales_channel_id: webshop } })
-          ).result.deleted
-        expect(await run("settings")).toMatchObject({ id, type: "settings" })
-        expect(await run("settings")).toBeNull()
+        expect(await deleteEntryOf(webshop)).toMatchObject({
+          id,
+          type: "settings",
+        })
+        expect(await deleteEntryOf(webshop)).toBeNull()
         expect(await rows("storefront_studio_entry")).toMatchObject([
           { id: page.id },
         ])
+      })
+
+      it("loses its set also when its homepage cannot be removed", async () => {
+        const page = await createHomepage(webshop)
+        await create(webshop)
+        const failing = jest
+          .spyOn(service(), "removeChannelPlacements")
+          .mockRejectedValueOnce(new Error("It failed"))
+
+        await deleteChannels(webshop)
+
+        await until(async () => (await sets()).size === 0)
+        expect(failing).toHaveBeenCalledTimes(1)
+        expect(await get(page.id)).toEqual(page)
+        expect(await rows("storefront_studio_entry")).toMatchObject([
+          { id: page.id },
+        ])
+      })
+
+      it("keeps a page that is its homepage, whichever role is named", async () => {
+        const page = await createHomepage(webshop)
+        // Without the event, so that the placement stays.
+        await channels().softDeleteSalesChannels([webshop])
+        const before = await everything()
+
+        for (const role of ["homepage", "nope"]) {
+          await expect(deleteEntryOf(webshop, role)).rejects.toMatchObject({
+            type: "invalid_data",
+          })
+        }
+
+        expect(await everything()).toEqual(before)
+        expect(await get(page.id)).toEqual(page)
       })
 
       it("keeps its set when it is there, or there again", async () => {
@@ -761,14 +849,7 @@ medusaIntegrationTestRunner({
         await saveTexts(id, "Web")
         await publish(id)
         const before = await everything()
-        const run = async () =>
-          (
-            await storefrontStudioDeleteChannelEntryWorkflow(
-              getContainer()
-            ).run({ input: { role: "settings", sales_channel_id: webshop } })
-          ).result.deleted
-
-        expect(await run()).toBeNull()
+        expect(await deleteEntryOf(webshop)).toBeNull()
 
         // Without the event, so that only the run below is about it.
         await channels().softDeleteSalesChannels([webshop])
@@ -778,8 +859,8 @@ medusaIntegrationTestRunner({
           [id]
         )
         // It has seen that the channel is gone, and waits for the entry.
-        const deleting = run()
-        await untilOneWaits()
+        const deleting = deleteEntryOf(webshop)
+        await untilWaiting(1)
         await channels().restoreSalesChannels([webshop])
         await holder.commit()
 
@@ -795,7 +876,7 @@ medusaIntegrationTestRunner({
 
         // It has seen the channel, and waits for the lock.
         const creating = tryToCreate(webshop, { copy_default: true })
-        await untilOneWaits()
+        await untilWaiting(1)
         await deleteChannels(webshop, outlet)
         // Nobody looks for the set of the first one again after this.
         await until(async () => (await sets()).size === 1)
