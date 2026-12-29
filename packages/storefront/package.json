@@ -3,11 +3,11 @@
   "version": "0.0.1",
   "private": true,
   "description": "React components for storefronts that show content from medusa-plugin-storefront-studio.",
-  "author": "machxi-dev",
+  "author": "twoconstructors",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/machxi-dev/medusa-plugin-storefront-studio.git",
+    "url": "git+https://github.com/twoconstructors/medusa-plugin-storefront-studio.git",
     "directory": "packages/storefront"
   },
   "type": "module",

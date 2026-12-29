@@ -2,11 +2,11 @@
   "name": "medusa-plugin-storefront-studio",
   "version": "0.0.1",
   "description": "Content pages, navigation menus, site settings and rich product descriptions for Medusa, managed in the Medusa admin.",
-  "author": "machxi-dev",
+  "author": "twoconstructors",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/machxi-dev/medusa-plugin-storefront-studio.git",
+    "url": "git+https://github.com/twoconstructors/medusa-plugin-storefront-studio.git",
     "directory": "packages/plugin"
   },
   "files": [

@@ -2,7 +2,7 @@
   "name": "store",
   "version": "0.0.1",
   "description": "The Medusa store Storefront Studio is developed and tested against.",
-  "author": "machxi-dev",
+  "author": "twoconstructors",
   "license": "MIT",
   "scripts": {
     "build": "medusa build",

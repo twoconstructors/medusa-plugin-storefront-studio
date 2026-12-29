@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "description": "The Next.js storefront that Storefront Studio's preview is developed and tested against, and an example to copy from.",
-  "author": "machxi-dev",
+  "author": "twoconstructors",
   "license": "MIT",
   "scripts": {
     "build": "next build",
