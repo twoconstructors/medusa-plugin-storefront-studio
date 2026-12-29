@@ -15,107 +15,36 @@ import {
 } from "./editor"
 import { picker, pickerButton, storeImage, tile } from "./images"
 import {
-  expect,
-  openAdmin,
-  PHONE,
-  setLocales,
-  test as base,
-  titles,
-} from "./test"
+  addLink,
+  address,
+  alert,
+  button,
+  expectLive,
+  field,
+  form,
+  group,
+  lines,
+  links,
+  message,
+  network,
+  PATH,
+  problems,
+  progress,
+  social,
+  test,
+  tooWide,
+} from "./settings"
+import { expect, openAdmin, PHONE, titles } from "./test"
 
-const PATH = "/storefront/settings"
 const PLACEMENTS = "**/admin/content/placements*"
-const DE = "de-DE"
 /** Longer than a pause in typing that makes another change. */
 const PAUSE = 1_200
 
-const test = base.extend<{
-  /** Saves settings without the browser, and gives back their id. */
-  make: (fields: object, draft?: object) => Promise<string>
-  /** Publishes settings that `make` has saved. */
-  makeLive: (fields: object, draft?: object) => Promise<string>
-  /** Gives back the settings that are stored, once all is saved. */
-  stored: () => Promise<any>
-  /** How many sets of settings there are. */
-  countSets: () => Promise<number>
-}>({
-  make: async ({ post }, use) => {
-    await use(async (fields, draft) => {
-      const { entry } = await post(ENTRIES, { type: "settings" })
-      await post(`${ENTRIES}/${entry.id}`, { revision: 1, fields, ...draft })
-      return entry.id
-    })
-  },
-  makeLive: async ({ make, post }, use) => {
-    await use(async (fields, draft) => {
-      const id = await make(fields, draft)
-      await post(`${ENTRIES}/${id}/publish`, { revision: 2 })
-      return id
-    })
-  },
-  stored: async ({ page, sql, get }, use) => {
-    await use(async () => {
-      await expect(progress(page)).toHaveText("Saved")
-      const [{ entry_id }] = await sql(
-        `select entry_id from storefront_studio_placement
-         where role = 'settings' and sales_channel_id is null`
-      )
-      return (await get(`${ENTRIES}/${entry_id}`)).entry
-    })
-  },
-  countSets: async ({ sql }, use) => {
-    await use(
-      async () =>
-        (
-          await sql(
-            "select id from storefront_studio_entry where type = 'settings'"
-          )
-        ).length
-    )
-  },
-})
-
-const social = (network: string, link: string) => ({ fields: { network, link } })
-
-const form = (page: Page) => page.locator(".sfs-settings")
-const group = (page: Page, name: string) =>
-  form(page).getByRole("region", { name, exact: true })
-/** By its label, which also says whether it can stay empty. */
-const field = (page: Page, name: string) =>
-  form(page).getByRole("textbox", {
-    name: new RegExp(`^${name}( \\(optional\\))?$`),
-  })
-const button = (page: Page, name: string) =>
-  form(page).getByRole("button", { name, exact: true })
-const progress = (page: Page) => page.locator(".sfs-settings-progress")
-const alert = (page: Page) => form(page).getByRole("alert")
-const links = (page: Page) =>
-  group(page, "Social links").getByRole("listitem")
-const network = (page: Page, index = 0) =>
-  links(page).nth(index).getByRole("combobox", { name: "Network" })
-const address = (page: Page, name: string) => field(page, `${name} address`)
-const addLink = (page: Page) => button(page, "Add link")
-const problems = (page: Page) =>
-  form(page).getByRole("region", { name: /^Fix \d+ things? to publish$/ })
-const lines = (page: Page) =>
-  summary(page)
-    .getByRole("region", { name: /^Changes/ })
-    .getByRole("listitem")
-/** What a screen reader is told of an undo. */
-const message = (page: Page) =>
-  form(page).locator("[aria-live] > p", { hasText: /^(Un|Re)done/ })
 /** The way to another section. */
 const section = (page: Page, name: string) =>
   page
     .getByRole("navigation", { name: "Storefront" })
     .getByRole("link", { name })
-
-async function expectLive(page: Page) {
-  await expect(
-    page.locator("[data-sonner-toast]", { hasText: "The site settings are live" })
-  ).toBeVisible()
-  await expect(form(page).getByText("Published", { exact: true })).toBeVisible()
-}
 
 test("looking at settings that nobody made yet stores nothing", async ({
   page,
@@ -487,21 +416,9 @@ test("a refused publish leads to each field that it is about", async ({
 
 test("a publish shows what changes, and then visitors have it", async ({
   page,
-  request,
-  sql,
   stored,
+  visit,
 }) => {
-  const [{ token }] = await sql(
-    "select token from api_key where type = 'publishable' order by created_at limit 1"
-  )
-  const visit = async () => {
-    const { entry } = await answerOf(
-      request.get("/store/content/settings", {
-        headers: { "x-publishable-api-key": token },
-      })
-    )
-    return entry.fields
-  }
   await openAdmin(page, PATH)
   await field(page, "Site name").fill("Baltic")
   await field(page, "Email").fill("hello@example.com")
@@ -520,7 +437,7 @@ test("a publish shows what changes, and then visitors have it", async ({
   await expectLive(page)
   await expect(button(page, "Publish")).toBeFocused()
   await expect(button(page, "Publish")).toBeDisabled()
-  expect(await visit()).toMatchObject({ site_name: "Baltic" })
+  expect((await visit()).fields).toMatchObject({ site_name: "Baltic" })
 
   await field(page, "Site name").fill("Baltic Linen")
   await field(page, "Title").fill("Linen for every day")
@@ -540,13 +457,13 @@ test("a publish shows what changes, and then visitors have it", async ({
   await expect(summary(page)).toContainText(
     "The version that is live now stays in History."
   )
-  expect(await visit()).toMatchObject({ site_name: "Baltic" })
+  expect((await visit()).fields).toMatchObject({ site_name: "Baltic" })
   await page.keyboard.press("Escape")
   await expect(button(page, "Publish")).toBeFocused()
   await button(page, "Publish").click()
   await publishSummary(page)
   await expect(form(page).getByText("Published", { exact: true })).toBeVisible()
-  expect(await visit()).toMatchObject({
+  expect((await visit()).fields).toMatchObject({
     site_name: "Baltic Linen",
     announcement: "Free shipping",
   })
@@ -755,48 +672,6 @@ test("the settings are no page in the list of pages", async ({
   await expect(titles(page)).toHaveText(["About"])
 })
 
-test.describe("in a store with languages", () => {
-  test.beforeEach(({ get, post }) => setLocales(get, post, DE))
-  test.afterEach(({ get, post }) => setLocales(get, post))
-
-  test("a text that was changed in Medusa is settled before the next publish", async ({
-    page,
-    get,
-    post,
-    sql,
-    makeLive,
-    stored,
-  }) => {
-    const id = await makeLive(
-      { site_name: "Shop" },
-      { translations: { [DE]: { fields: { site_name: { value: "Laden" } } } } }
-    )
-    const [row] = await sql(
-      "select id from storefront_studio_settings where entry_id = $1",
-      [id]
-    )
-    const { translations } = await get(
-      `/admin/translations?reference_id=${row.id}&locale_code=${DE}`
-    )
-    await post("/admin/translations/batch", {
-      update: [{ id: translations[0].id, translations: { site_name: "Markt" } }],
-    })
-    await openAdmin(page, PATH)
-
-    const edits = form(page).getByRole("group", { name: /Site name/ })
-    await expect(edits).toContainText("Laden")
-    await expect(edits).toContainText("Markt")
-    await button(page, "Keep the draft: Site name (German)").click()
-    await expect(edits).toHaveCount(0)
-    expect(
-      (await stored()).draft.translations[DE].fields.site_name
-    ).toMatchObject({ value: "Laden", replaces: "Markt" })
-    await button(page, "Publish").click()
-    await publishSummary(page)
-    await expectLive(page)
-  })
-})
-
 test.describe("on a phone", () => {
   test.use({ hasTouch: true, viewport: PHONE })
 
@@ -813,15 +688,7 @@ test.describe("on a phone", () => {
       page.getByRole("button", { name: "Storefront section: Site settings" })
     ).toBeVisible()
 
-    const tooWide = await form(page).evaluate((element) =>
-      [element, ...element.querySelectorAll("*")]
-        .filter((one) => {
-          const { right, width } = one.getBoundingClientRect()
-          return width > 0 && right > window.innerWidth
-        })
-        .map(({ outerHTML }) => outerHTML.slice(0, 200))
-    )
-    expect(tooWide).toEqual([])
+    expect(await tooWide(page, ".sfs-settings")).toEqual([])
     const label = (await group(page, "Contact").getByText("Email (optional)").boundingBox())!
     const title = (await group(page, "Contact")
       .getByRole("heading")

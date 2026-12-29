@@ -3,6 +3,7 @@ import { Label } from "@medusajs/ui"
 import { useId, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError, FieldKind } from "../../definitions"
+import { localeOf } from "../lib/draft-parts"
 import { DRAFT_FORM } from "../lib/edited-type"
 import { useContentErrorText } from "../lib/use-content-error-text"
 
@@ -61,6 +62,28 @@ export function focusField(path: string): boolean {
   control?.focus()
   fieldAt(path)?.scrollIntoView({ block: "nearest" })
   return control !== null
+}
+
+/** Moves the focus to what is no field, and shows it. */
+export function focusOn(element: HTMLElement | null | undefined): void {
+  element?.focus()
+  element?.scrollIntoView({ block: "nearest" })
+}
+
+/**
+ * Moves the focus to a field that an undo has changed. When the form does not have it,
+ * the focus goes to `instead`, or back to where it was.
+ */
+export function focusUndone(path: string, instead?: HTMLElement | null): void {
+  const { activeElement } = document
+  const focused = activeElement instanceof HTMLElement ? activeElement : null
+  if (localeOf(path) !== undefined) {
+    // A translation goes by how it was when it got the focus.
+    focused?.blur()
+  }
+  if (!focusField(path)) {
+    focusOn(instead ?? focused)
+  }
 }
 
 /** A control with its label, and below it a hint, or why its value is refused. */

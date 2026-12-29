@@ -43,6 +43,12 @@
         "add": "Add link",
         "address": "{{network}} address",
         "remove": "Remove {{network}}"
+      },
+      "history": {
+        "changes": "What restoring it changes in your draft",
+        "nothing": "Nothing. It is the same as your draft.",
+        "loading": "Loading the version",
+        "failed": "The version could not be loaded, so what is different isn’t shown."
       }
     },
     "pages": {
@@ -612,6 +618,7 @@
         "nothingToRedo": "There is nothing to redo.",
         "publishing": "The page is being published.",
         "publishing_product": "The description is being published.",
+        "publishing_settings": "The site settings are being published.",
         "viewing": "You’re looking at an earlier version.",
         "undone": "Undone. {{changes}}",
         "redone": "Redone. {{changes}}"
@@ -641,6 +648,7 @@
           "text": "Your draft has changes you haven’t published. Restoring the version from {{date}} replaces them.",
           "live": "The live page doesn’t change.",
           "live_product": "The live description doesn’t change.",
+          "live_settings": "The live settings don’t change.",
           "action": "Replace draft"
         }
       },
@@ -819,6 +827,7 @@
         "title": "Translations",
         "text": "A language that is off gets “page not found”.",
         "text_product": "A language that is off shows Medusa’s plain description.",
+        "text_settings": "A language that is off shows the original settings.",
         "text_homepage": "A language that is off gets “page not found” at this page’s address. As the homepage, it still shows there, in the original."
       },
       "channels": {
@@ -853,8 +862,11 @@
         "noneMissing": "No text is missing.",
         "fallback": "Missing texts show in {{language}}. Blocks are the same in every language, so add, move or set them up in the original.",
         "fallback_unnamed": "Missing texts show in the original language. Blocks are the same in every language, so add, move or set them up in the original.",
+        "fallbackSettings": "Missing texts show in {{language}}. Social links are the same in every language, so add or remove them, or choose their network, in the original.",
+        "fallbackSettings_unnamed": "Missing texts show in the original language. Social links are the same in every language, so add or remove them, or choose their network, in the original.",
         "isOff": "This page is off in {{language}}, so visitors don’t see it there.",
         "isOff_product": "This description is off in {{language}}, so visitors see Medusa’s plain one there. You can turn it on when you publish.",
+        "isOff_settings": "The settings are off in {{language}}, so visitors see the original ones there. You can turn them on when you publish.",
         "isOff_homepage": "This page is off in {{language}}, so visitors see it there only as the homepage, in the original.",
         "text": "{{language}}: {{text}}",
         "text_unnamed": "Original: {{text}}",

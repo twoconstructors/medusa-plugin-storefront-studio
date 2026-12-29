@@ -51,7 +51,7 @@ export const PublishSummary = ({
   definition,
   blockTypes,
   languages,
-  status = [],
+  status,
   languageName,
   isHomepage = false,
   visibility,
@@ -66,10 +66,10 @@ export const PublishSummary = ({
   content: EditedContent
   definition: DefinitionDescription
   blockTypes: DefinitionDescription[]
-  /** Missing when it is not known which there are, and where none is switched. */
-  languages?: Languages
+  /** Missing when it is not known which there are. */
+  languages: Languages | undefined
   /** Of the languages in the draft. */
-  status?: LanguageStatus[]
+  status: LanguageStatus[]
   /** Of a language by its code, also of one that the store does not have. */
   languageName: (code: string) => string
   /** A homepage is there in every language, if need be in the original. */
@@ -477,7 +477,7 @@ const useStateText = (originalName: string | undefined) => {
           : t("storefrontStudio.editor.publish.summary.missing", {
               count: missing,
               language: originalName,
-              // What is off shows nothing in the original.
+              // What is off shows none of its texts, whichever are missing.
               context: !is_enabled
                 ? "off"
                 : originalName === undefined

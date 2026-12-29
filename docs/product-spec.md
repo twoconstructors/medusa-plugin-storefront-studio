@@ -183,6 +183,8 @@ Site settings hold what every page of a storefront shares. They have drafts, ver
 
 They are edited in a form of its own, a page of the Storefront section without a preview. Its groups are the shop, contact, the announcement, social links, and search engines and sharing. Looking at it stores nothing; the first change creates the default set. Saving, publishing by way of a summary, the list of problems, a conflict and leaving work as in the editor. Undo and Redo have only their keys there.
 
+In another language, the form has what can be translated, each beside its original. That includes the address of a social link, while the links themselves are the same in every language. A language is switched on or off in the summary, and a text that was changed in Medusa has the same choice as in the editor. **History** opens a drawer with the published versions. As there is no preview, the chosen one says what restoring it would change in the draft.
+
 ### Navigation menus
 
 The storefront asks for a menu by its role, such as `header` or `footer`, and gets a finished tree in the visitor’s language.

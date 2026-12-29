@@ -89,6 +89,7 @@ export const TranslationFields = ({
   definition,
   pathOf,
   translating,
+  labels = {},
   hints = {},
   rows = rowsIn(group),
   isCounted,
@@ -99,12 +100,14 @@ export const TranslationFields = ({
   /** Of the original of a field, by the field's name. */
   pathOf: (name: string) => string
   translating: Translating
+  /** By the field's name, where its own label is not enough or says too much. */
+  labels?: Record<string, string>
   /** By the field's name. */
   hints?: Record<string, string>
   /** How high a longer text is when it is empty. */
   rows?: number
   isCounted?: boolean
-  /** The form of a list, which only a block has. */
+  /** The form of a list, which an item never has. */
   listOf?: (field: FieldDescription) => ReactNode
 }) => {
   const { fieldLabelOf } = useDefinitionTexts(group)
@@ -116,7 +119,7 @@ export const TranslationFields = ({
       field.translatable && (
         <TranslationField
           key={field.name}
-          label={fieldLabelOf(definition.type, field)}
+          label={labels[field.name] ?? fieldLabelOf(definition.type, field)}
           kind={field.kind}
           rows={rows}
           originalPath={pathOf(field.name)}

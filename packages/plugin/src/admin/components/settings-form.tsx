@@ -1,6 +1,6 @@
-import { Trash } from "@medusajs/icons"
+import { History as HistoryIcon, Trash } from "@medusajs/icons"
 import { Container, Heading, IconButton, Skeleton } from "@medusajs/ui"
-import { useId } from "react"
+import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type {
   ContentError,
@@ -19,7 +19,12 @@ import {
   itemDefinition,
   useDefinitionTexts,
 } from "../lib/definitions"
-import { itemFieldPath, ownFieldPath, wholeAt } from "../lib/draft-parts"
+import {
+  itemFieldPath,
+  localeOf,
+  ownFieldPath,
+  wholeAt,
+} from "../lib/draft-parts"
 import type { DraftStore, Undone } from "../lib/draft-store"
 import { EditedTypeContext } from "../lib/edited-type"
 import {
@@ -28,6 +33,7 @@ import {
   useOpenedSettings,
   type OpenedEntry,
 } from "../lib/entries"
+import { shownPath, type Place } from "../lib/places"
 import { SETTINGS_GROUPS } from "../lib/settings-groups"
 import { useItemName } from "../lib/use-block-name"
 import { useContentErrorText } from "../lib/use-content-error-text"
@@ -40,14 +46,29 @@ import {
   LastStep,
   useDraftEditor,
 } from "./draft-editor"
+import {
+  LanguageChoice,
+  LanguageNotices,
+  useEditedLanguage,
+} from "./edited-language"
 import { PublishButton, SaveProgress } from "./editor-header"
-import { OtherEdits, UnknownEdits } from "./edits-notice"
-import { CONTROL, ErrorHint, focusField, FormField } from "./form-field"
+import {
+  CONTROL,
+  ErrorHint,
+  focusField,
+  focusOn,
+  focusUndone,
+  FormField,
+} from "./form-field"
 import { AddItemButton, useListItems } from "./list-items"
 import { LiveMessage } from "./live-message"
 import { LoadFailure } from "./load-failure"
+import { BarButton } from "./preview"
 import { PublishSummary } from "./publish-summary"
+import { RestoredMessage, RestoreQuestion, useRestore } from "./restore"
+import { HISTORY_BUTTON_ID, SettingsHistory } from "./settings-history"
 import { StatusMark } from "./status-mark"
+import { TranslationFields, type Translating } from "./translation-fields"
 
 /**
  * What every page of a storefront shares, for all sales channels that have no settings
@@ -95,49 +116,82 @@ export const SettingsForm = () => {
   )
 }
 
-/** The languages are chosen elsewhere, so the form has none that it can show. */
-const NO_LANGUAGES: string[] = []
-
 const Form = ({ opened }: { opened: OpenedEntry }) => {
   const { t } = useTranslation()
   const id = useId()
   const { definition, blockTypes } = opened
-  const {
-    query: languagesQuery,
-    languages,
-    nameOf: languageName,
-    context: languagesContext,
-  } = useEditorLanguages()
+  const known = useEditorLanguages()
+  const { languages, nameOf: languageName, context: languagesContext } = known
+  const { locales: codes } = languagesContext
+  const [isHistoryOpen, setHistoryOpen] = useState(false)
+
+  /** One in a language that cannot be chosen is above the form of the original. */
+  const showLanguage = (locale: string | undefined) =>
+    setLocale(
+      locale !== undefined && codes.includes(locale) ? locale : undefined
+    )
+  const goTo = (place: Place) => {
+    showLanguage(place.locale)
+    setTarget({ focus: () => focusField(shownPath(place)) })
+  }
   const goToUndone = ({ path, before, after }: Undone) => {
     const item = wholeAt(path)?.item
     if (!item) {
-      setTarget({ focus: () => focusField(path) })
+      showLanguage(localeOf(path))
+      // The switch of a language is only in the summary.
+      setTarget({ focus: () => focusUndone(path) })
       return
     }
-    // A link that is gone leaves the focus to the one in its place.
+    // Links are added and removed in the original. One that is gone leaves the focus
+    // to the one in its place.
+    setLocale(undefined)
     const { list, key } = item
     const next = keyNear(key, itemsOf(before, list), itemsOf(after, list))
     setTarget({
-      focus: () => {
-        const element =
+      focus: () =>
+        focusOn(
           next === undefined
             ? document.getElementById(ADD_LINK_ID)
             : linkInput(next)
-        element?.focus()
-        element?.scrollIntoView({ block: "nearest" })
-      },
+        ),
     })
   }
   const editor = useDraftEditor({
     opened,
     create: createDefaultSettings,
     send: sendSettings,
-    codes: NO_LANGUAGES,
+    codes,
+    isSwitchedInSummary: codes.length > 0,
+    onRefused: () => setHistoryOpen(false),
     onUndone: goToUndone,
   })
   const { store, state, errors, isInert, setTarget } = editor
   const { entry, content, progress } = state
+  const edited = useEditedLanguage(editor, known)
+  const { language, setLocale, translating } = edited
+  const restore = useRestore(editor, {
+    onBegin: () => setHistoryOpen(false),
+    onRestored: () =>
+      setTarget({
+        focus: () => document.getElementById(HISTORY_BUTTON_ID)?.focus(),
+      }),
+  })
   const doneText = t("storefrontStudio.settings.live")
+
+  /** What the form has now: in a language, only what is translated. */
+  const isShown = ({ name, kind, translatable }: FieldDescription) =>
+    !translating ||
+    (kind === "list" ? itemsOf(content, name).length > 0 : translatable)
+  const listOf = (field: FieldDescription) => (
+    <SocialLinks
+      type={definition}
+      field={field}
+      values={content.fields}
+      errors={errors}
+      translating={translating}
+      store={store}
+    />
+  )
 
   // The heading beside it says already that it is the announcement.
   const labels = { announcement: t("storefrontStudio.settings.announcement") }
@@ -149,6 +203,7 @@ const Form = ({ opened }: { opened: OpenedEntry }) => {
         className="sfs-settings sfs-draft p-0 outline-hidden"
         // For the focus after a dialog, when what had it is gone.
         tabIndex={-1}
+        onFocusCapture={edited.onFocusCapture}
       >
         <div className="sfs-settings-header">
           <div className="sfs-settings-title">
@@ -156,42 +211,56 @@ const Form = ({ opened }: { opened: OpenedEntry }) => {
             <StatusMark status={entry?.status ?? "draft"} />
           </div>
           <SaveProgress state={state} className="sfs-settings-progress" />
+          <LanguageChoice editor={editor} known={known} edited={edited} />
           <PublishButton
             state={state}
             reason={editor.reason}
             isPreparing={editor.isPreparing}
             doneText={doneText}
-            onPublish={() => void editor.review()}
+            onPublish={editor.openSummary}
           />
+          <BarButton
+            id={HISTORY_BUTTON_ID}
+            label={t("storefrontStudio.editor.tabs.history")}
+            className="sfs-history-button text-ui-fg-muted"
+            onClick={() => setHistoryOpen(true)}
+          >
+            <HistoryIcon />
+          </BarButton>
         </div>
         <div className="sfs-settings-notices">
           <EditorNotices
             editor={editor}
             languageName={languageName}
-            onGoTo={({ path }) =>
-              setTarget({ focus: () => focusField(path) })
-            }
+            onGoTo={goTo}
+            onRestoreAgain={restore.restoreAgain}
           />
-          {entry?.medusa_edits === null && (
-            <UnknownEdits inert={isInert} onRetry={() => store.readEdits()} />
-          )}
-          {!languagesQuery.isPending && (
-            <OtherEdits
-              edits={editor.unsettled}
-              content={content}
-              blockTypes={blockTypes}
-              languageName={languageName}
-              originalName={languages?.original?.name}
-              inert={isInert}
-              onSettle={editor.settle}
-            />
-          )}
+          <LanguageNotices
+            editor={editor}
+            known={known}
+            edited={edited}
+            onGoTo={goTo}
+          />
         </div>
-        <div inert={isInert}>
+        {/* Each language has its own, and what is done there stays there. */}
+        <div key={language?.code} inert={isInert}>
           {SETTINGS_GROUPS.map(({ name, fields }) => {
-            const own = definition.fields.filter((field) =>
-              fields.some((name) => name === field.name)
+            const own = definition.fields.filter(
+              (field) =>
+                fields.some((name) => name === field.name) && isShown(field)
             )
+            if (own.length === 0) {
+              return null
+            }
+            const shown = {
+              group: "content_types",
+              definition: { ...definition, fields: own },
+              pathOf: ownFieldPath,
+              labels,
+              hints,
+              rows: ROWS,
+              listOf,
+            } as const
             const title = t(`storefrontStudio.settings.groups.${name}.title`)
             const text = t(`storefrontStudio.settings.groups.${name}.text`, {
               defaultValue: "",
@@ -209,28 +278,18 @@ const Form = ({ opened }: { opened: OpenedEntry }) => {
                   {text && <p className="text-ui-fg-muted">{text}</p>}
                 </div>
                 <div className="sfs-settings-fields">
-                  <DefinitionFields
-                    group="content_types"
-                    definition={{ ...definition, fields: own }}
-                    values={content.fields}
-                    pathOf={ownFieldPath}
-                    errors={errors}
-                    labels={labels}
-                    hints={hints}
-                    rows={ROWS}
-                    listOf={(field) => (
-                      <SocialLinks
-                        type={definition}
-                        field={field}
-                        values={content.fields}
-                        errors={errors}
-                        store={store}
-                      />
-                    )}
-                    onChange={(name, value, isTyped) =>
-                      store.change({ [ownFieldPath(name)]: value }, isTyped)
-                    }
-                  />
+                  {translating ? (
+                    <TranslationFields {...shown} translating={translating} />
+                  ) : (
+                    <DefinitionFields
+                      {...shown}
+                      values={content.fields}
+                      errors={errors}
+                      onChange={(name, value, isTyped) =>
+                        store.change({ [ownFieldPath(name)]: value }, isTyped)
+                      }
+                    />
+                  )}
                 </div>
               </section>
             )
@@ -238,12 +297,17 @@ const Form = ({ opened }: { opened: OpenedEntry }) => {
         </div>
         <div aria-live="polite" className="sr-only">
           <LastStep editor={editor} languageName={languageName} />
+          <RestoredMessage editor={editor} restore={restore} />
         </div>
         {progress === "live" && <LiveMessage title={doneText} />}
         <EditorDialogs
           editor={editor}
           languageName={languageName}
-          onLoad={({ entry }) => store.replace(entry)}
+          onLoad={({ entry }) => {
+            store.replace(entry)
+            // It is there to be looked at.
+            setHistoryOpen(false)
+          }}
         >
           {entry && editor.isReviewing && (
             <PublishSummary
@@ -252,15 +316,23 @@ const Form = ({ opened }: { opened: OpenedEntry }) => {
               content={content}
               definition={definition}
               blockTypes={blockTypes}
+              languages={languages}
+              status={edited.statuses}
               languageName={languageName}
               visibility={t("storefrontStudio.settings.goesLive")}
-              onPublish={() => {
-                editor.setReviewing(false)
-                void store.publish()
-              }}
+              onPublish={editor.publish}
               onClose={() => editor.setReviewing(false)}
             />
           )}
+          {isHistoryOpen && (
+            <SettingsHistory
+              editor={editor}
+              restore={restore}
+              languageName={languageName}
+              onClose={() => setHistoryOpen(false)}
+            />
+          )}
+          <RestoreQuestion restore={restore} />
         </EditorDialogs>
       </Container>
     </LanguagesContext>
@@ -278,12 +350,16 @@ const linkRow = (key: string) => document.getElementById(linkRowId(key))
 const linkInput = (key: string) =>
   linkRow(key)?.querySelector<HTMLElement>("input") ?? null
 
-/** Each in one row: which network it is, its address, and a bin. */
+/**
+ * Each in one row: which network it is, its address, and a bin. The links and their
+ * networks are the same in every language, so a language has only the addresses.
+ */
 const SocialLinks = ({
   type,
   field,
   values,
   errors,
+  translating,
   store,
 }: {
   /** That of the settings. */
@@ -294,12 +370,15 @@ const SocialLinks = ({
   values: EditedValues
   /** By path. */
   errors: Record<string, ContentError>
+  /** Missing for the original. */
+  translating: Translating | undefined
   store: Pick<DraftStore<never>, "change" | "changeItems" | "willItemsBeForGood">
 }) => {
   const { t } = useTranslation()
   const nameOf = useItemName("content_types")
   const errorText = useContentErrorText([])
   const definition = itemDefinition(type, field)
+  const addressLabels = useAddressLabels(definition)
   const owner = { fields: values }
   const items = itemsOf(owner, field.name)
   const path = ownFieldPath(field.name)
@@ -315,21 +394,41 @@ const SocialLinks = ({
     findRow: linkInput,
   })
   const error = errors[path]
+  // Such as "Instagram", or its place when its network is unknown.
+  const networkOf = (item: EditedItem) => {
+    const { text, numbered } = nameOf(definition, item, owner)
+    return text || numbered
+  }
 
+  if (translating) {
+    return (
+      <ul className="sfs-settings-fields">
+        {items.map((item) => (
+          <li key={item.key} className="sfs-settings-fields">
+            <TranslationFields
+              group="content_types"
+              definition={definition}
+              pathOf={(name) => itemFieldPath(path, item.key, name)}
+              labels={addressLabels(networkOf(item))}
+              translating={translating}
+            />
+          </li>
+        ))}
+      </ul>
+    )
+  }
   return (
     <div className="sfs-settings-fields" data-path={path}>
       {items.length > 0 && (
         <ul className="sfs-social-links">
           {items.map((item) => {
-            const { text, numbered } = nameOf(definition, item, owner)
             const pathOf = (name: string) => itemFieldPath(path, item.key, name)
             return (
               <SocialLink
                 key={item.key}
                 definition={definition}
                 item={item}
-                // Such as "Instagram", or its place when its network is unknown.
-                network={text || numbered}
+                network={networkOf(item)}
                 pathOf={pathOf}
                 errors={errors}
                 onChange={(name, value, isTyped) =>
@@ -354,6 +453,20 @@ const SocialLinks = ({
   )
 }
 
+/** By the field's name: what the address of a link is called, beside others. */
+const useAddressLabels = ({ fields }: DefinitionDescription) => {
+  const { t } = useTranslation()
+  return (network: string): Record<string, string> =>
+    Object.fromEntries(
+      fields
+        .filter(({ kind }) => kind === "link")
+        .map(({ name }) => [
+          name,
+          t("storefrontStudio.settings.social.address", { network }),
+        ])
+    )
+}
+
 const SocialLink = ({
   definition,
   item: { key, fields },
@@ -375,15 +488,13 @@ const SocialLink = ({
 }) => {
   const { t } = useTranslation()
   const { fieldLabelOf, optionLabelOf } = useDefinitionTexts("content_types")
+  const labels = useAddressLabels(definition)(network)
   return (
     <li id={linkRowId(key)} className="sfs-social-link">
       {definition.fields.map((field) => {
         const { name, kind, options } = field
         const ownLabel = fieldLabelOf(definition.type, field)
-        const label =
-          kind === "link"
-            ? t("storefrontStudio.settings.social.address", { network })
-            : ownLabel
+        const label = labels[name] ?? ownLabel
         return (
           <FormField
             key={name}

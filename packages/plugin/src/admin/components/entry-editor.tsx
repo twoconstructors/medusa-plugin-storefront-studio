@@ -3,7 +3,6 @@ import { useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useHref, useLocation, useNavigate } from "react-router-dom"
 import { suggestSlug } from "../../definitions/slug"
-import { countTexts } from "../../definitions/translation-counts"
 import { itemsOf, keyNear } from "../lib/blocks"
 import {
   blockFieldPath,
@@ -25,17 +24,15 @@ import {
   useOpenedEntry,
   useRefreshLists,
   useVersion,
-  type Entry,
   type LoadedEntry,
   type OpenedEntry,
 } from "../lib/entries"
 import { isHomepage } from "../lib/homepages"
 import { ImageSavedContext } from "../lib/image-saved"
-import { nextMissing, placesOf, shownPath, type Place } from "../lib/places"
+import { placesOf, shownPath, type Place } from "../lib/places"
 import { useEditedProduct, type EditedProduct } from "../lib/product-descriptions"
 import { returnFocusTo } from "../lib/return-focus"
 import { editorPath, listPath, openedFromIn } from "../lib/sections"
-import { useVersionDate } from "../lib/use-edited-at"
 import { useEditorLanguages } from "../lib/use-editor-languages"
 import { isMissing } from "../lib/use-error-text"
 import { asShown } from "../lib/use-page-title"
@@ -52,29 +49,28 @@ import {
   LastStep,
   useDraftEditor,
 } from "./draft-editor"
+import {
+  LanguageChoice,
+  LanguageNotices,
+  useEditedLanguage,
+} from "./edited-language"
 import { EditorHeader, EditorState } from "./editor-header"
 import { EditorViews } from "./editor-views"
-import { EditsNotice, OtherEdits, UnknownEdits } from "./edits-notice"
-import { focusField, FormField } from "./form-field"
+import { focusField, focusOn, focusUndone, FormField } from "./form-field"
 import { History, type ChosenVersion } from "./history"
-import { LanguageSelect, LoadLanguages } from "./language-select"
 import { LanguageSwitches } from "./language-switches"
 import { itemButton } from "./list-field"
 import { LiveDescriptionMessage, LivePageMessage } from "./live-message"
 import { LoadFailure } from "./load-failure"
 import { Preview } from "./preview"
 import { PublishSummary } from "./publish-summary"
+import { RestoredMessage, RestoreQuestion, useRestore } from "./restore"
 import { focusRowMenu } from "./row-menu"
 import { SettingsSection } from "./settings-section"
 import { StorefrontSelect } from "./storefront-select"
-import {
-  TranslationField,
-  TranslationFields,
-  type Translating,
-} from "./translation-fields"
-import { TranslationSummary } from "./translation-summary"
+import { TranslationField, TranslationFields } from "./translation-fields"
 import { UndoButtons } from "./undo-buttons"
-import { RestorePrompt, VersionBar } from "./version-bar"
+import { VersionBar } from "./version-bar"
 
 /** The tab that has no form. */
 const HISTORY = "history"
@@ -233,19 +229,9 @@ const Editor = ({
   const { t } = useTranslation()
   const isPage = product === undefined
   const { definition, blockTypes, entry: openedEntry, wasPublished } = opened
-  const {
-    query: languagesQuery,
-    languages,
-    nameOf: languageName,
-    context: languagesContext,
-  } = useEditorLanguages()
+  const known = useEditorLanguages()
+  const { languages, nameOf: languageName, context: languagesContext } = known
   const { locales: codes } = languagesContext
-  const [chosenLocale, setLocale] = useState<string>()
-  /** The one that is translated into. It is the original's turn without one. */
-  const language = languages?.languages.find(
-    // Medusa's settings can remove it at any time.
-    ({ code }) => code === chosenLocale
-  )
   /** What the preview shows in place of the draft, while the history is open. */
   const [chosen, setChosen] = useState<ChosenVersion>()
   /** On a phone, the form and the preview take turns. Elsewhere both are there. */
@@ -257,43 +243,21 @@ const Editor = ({
     codes,
     addressOf: ({ id }) => editorPath({ type, id }),
     isViewing: chosen !== undefined,
+    // A description has no Settings.
+    isSwitchedInSummary: !isPage && codes.length > 0,
     onRefused: () => setView("edit"),
     onUndone: (undone) => {
       followsTitle.current = hasSuggestedSlug(undone.after)
       goToUndone(undone)
     },
   })
-  const {
-    store,
-    state,
-    edits,
-    unsettled,
-    settle,
-    problemByPath,
-    errors,
-    isInert,
-    showRefusal,
-    review,
-    guard,
-    setTarget,
-  } = editor
+  const { store, state, problemByPath, errors, isInert, guard, setTarget } =
+    editor
   const { entry, content, stored, refused, failure, progress, isRestoring } =
     state
   const { title, summaryTitle, doneText } = useTitles(content.title, product)
-  const isPublishing = progress === "publishing"
-
-  const statuses = countTexts(content, codes, {
-    type: definition,
-    blockTypes,
-  }).map((counts) => ({
-    ...counts,
-    is_enabled: content.translations[counts.locale]?.is_enabled ?? true,
-  }))
-  const status = statuses.find(({ locale }) => locale === language?.code)
-
-  const shownEdits = language
-    ? unsettled.filter(({ locale }) => locale === language.code)
-    : unsettled
+  const edited = useEditedLanguage(editor, known)
+  const { language, setLocale, translating } = edited
 
   useEffect(() => {
     if (failure?.reason === "deleted") {
@@ -363,11 +327,6 @@ const Editor = ({
       setChosen(undefined)
     }
   }
-  /**
-   * Whether the summary is the only place that switches a language, because there
-   * are no Settings. It then opens for what is live as it is too.
-   */
-  const isSwitchedInSummary = !isPage && codes.length > 0
   const goTo = (place: Place) => {
     const { path, field, block, item, locale } = place
     if (locale !== undefined && !codes.includes(locale)) {
@@ -397,26 +356,6 @@ const Editor = ({
     }
     setTarget({ focus: () => focusField(shownPath(place)) })
   }
-  /** Where the next missing text is looked for from. */
-  const lastPath = useRef<string>(undefined)
-  const goToMissing = (locale: string) => {
-    const place = nextMissing(
-      content,
-      definition,
-      blockTypes,
-      locale,
-      lastPath.current
-    )
-    if (place) {
-      goTo(place)
-    }
-  }
-  const goToEdit = () => {
-    const last = shownEdits.findIndex(
-      ({ place }) => place.path === lastPath.current
-    )
-    goTo((shownEdits[last + 1] ?? shownEdits[0]).place)
-  }
 
   const followsTitle = useRef(hasSuggestedSlug(content))
   const loadNewer = (newer: LoadedEntry) => {
@@ -427,39 +366,17 @@ const Editor = ({
     setChosen(undefined)
   }
 
-  const versionDate = useVersionDate()
-  const dayOf = ({ published_at }: ChosenVersion) =>
-    versionDate.dayInLine(new Date(published_at))
-  /** The version that was last asked for, also when another one is shown since. */
-  const [restoring, setRestoring] = useState<ChosenVersion>()
-  const [isSaving, setSaving] = useState(false)
-  const [isAskingToRestore, setAskingToRestore] = useState(false)
-  const restore = async (version: ChosenVersion) => {
-    setRestoring(version)
-    setSaving(true)
-    const isReady = await store.settle()
-    setSaving(false)
-    const { entry } = store.getState()
-    if (!isReady || !entry) {
-      showRefusal()
-    } else if (hasUnpublished(entry, version)) {
-      setAskingToRestore(true)
-    } else {
-      void store.restore(version.number)
-    }
-  }
   const contentTab = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (state.restored) {
+  const restore = useRestore(editor, {
+    onRestored: () => {
       openTab("content")
       setView("edit")
       setEverPublished(true)
-      editor.forgetStep()
       followsTitle.current = hasSuggestedSlug(content)
       // The button that was used is gone.
       setTarget({ focus: () => contentTab.current?.focus() })
-    }
-  }, [state.restored])
+    },
+  })
   const changeTitle = (title: string) =>
     store.change(
       {
@@ -473,10 +390,6 @@ const Editor = ({
   const goToUndone = ({ path, before, after }: Undone) => {
     // On a phone with a keyboard, it can be the preview's turn.
     setView("edit")
-    const focus = (element: HTMLElement | null | undefined) => {
-      element?.focus()
-      element?.scrollIntoView({ block: "nearest" })
-    }
     const whole = wholeAt(path)
     const block = keyOfBlockAt(path)
     if (whole || (block !== undefined && path === blockLocalesPath(block))) {
@@ -498,13 +411,13 @@ const Editor = ({
       const next = keyNear(key, itemsIn(before), itemsIn(after))
       setTarget({
         focus: () =>
-          next === undefined ? focusField(listPath) : focus(itemButton(next)),
+          next === undefined ? focusField(listPath) : focusOn(itemButton(next)),
       })
     } else if (whole?.block !== undefined) {
       const next = keyNear(whole.block, before.blocks, after.blocks)
-      setTarget({ focus: () => focus(blockButton(next)) })
+      setTarget({ focus: () => focusOn(blockButton(next)) })
     } else if (block !== undefined && path === blockLocalesPath(block)) {
-      setTarget({ focus: () => focus(blockMenuButton(block)) })
+      setTarget({ focus: () => focusOn(blockMenuButton(block)) })
     } else {
       const original = originalPath(path)
       const place = placesOf(after, definition, blockTypes).find(
@@ -512,55 +425,24 @@ const Editor = ({
       )
       goTo({ ...place, path, locale: localeOf(path) })
       setTarget({
-        focus: () => {
-          const { activeElement } = document
-          if (
-            localeOf(path) !== undefined &&
-            activeElement instanceof HTMLElement
-          ) {
-            // A translation goes by how it was when it got the focus.
-            activeElement.blur()
-          }
-          if (!focusField(path)) {
-            // The switch of a description's language is only in the summary.
-            focus(
-              block !== undefined
-                ? blockButton(block)
-                : activeElement instanceof HTMLElement
-                  ? activeElement
-                  : undefined
-            )
-          }
-        },
+        focus: () =>
+          // The switch of a description's language is only in the summary.
+          focusUndone(
+            path,
+            block === undefined ? undefined : blockButton(block)
+          ),
       })
     }
   }
-  const publishingText = t("storefrontStudio.editor.undo.publishing", {
-    context: isPage ? undefined : "product",
-  })
-  const reasonNotToStep = isPublishing
-    ? publishingText
-    : isRestoring
-      ? t("storefrontStudio.editor.publish.reasons.restoring")
-      : chosen && t("storefrontStudio.editor.undo.viewing")
-  /** What stops a publish stops a restore too, but for what there is to publish. */
-  const { reason } = editor
-  const reasonNotToRestore =
-    reason === undefined || reason === "unchanged"
-      ? isPublishing
-        ? publishingText
-        : undefined
-      : t(`storefrontStudio.editor.publish.reasons.${reason}`)
+  const reasonNotToStep =
+    progress === "publishing"
+      ? t("storefrontStudio.editor.undo.publishing", {
+          context: isPage ? undefined : "product",
+        })
+      : isRestoring
+        ? t("storefrontStudio.editor.publish.reasons.restoring")
+        : chosen && t("storefrontStudio.editor.undo.viewing")
 
-  const translating: Translating | undefined = language && {
-    language,
-    originalName: languages?.original?.name,
-    content,
-    errors,
-    edits: new Map(edits.map((edit) => [edit.place.path, edit])),
-    onSettle: settle,
-    translate: store.translate.bind(store),
-  }
   /** Of the title for search engines, as the form shows it. */
   const searchTitle = translating
     ? translationOf(
@@ -601,8 +483,6 @@ const Editor = ({
         }
       />
     )
-  /** What is about the draft and stops nothing is only above its form. */
-  const isForm = tab !== HISTORY
 
   return (
     <ImageSavedContext value={countImageSave}>
@@ -611,11 +491,7 @@ const Editor = ({
           <EditorState
             title={title}
             state={state}
-            reason={
-              reason === "unchanged" && isSwitchedInSummary
-                ? undefined
-                : reason
-            }
+            reason={editor.reason}
             doneText={doneText}
             selectors={
               <>
@@ -625,26 +501,11 @@ const Editor = ({
                   current={storefronts.current}
                   onChoose={storefronts.choose}
                 />
-                {languages ? (
-                  <LanguageSelect
-                    languages={languages}
-                    status={statuses}
-                    refusedIn={new Set(Object.keys(refused).map(localeOf))}
-                    current={language?.code}
-                    onChoose={setLocale}
-                  />
-                ) : (
-                  languagesQuery.isError && (
-                    <LoadLanguages
-                      isLoading={languagesQuery.isFetching}
-                      onLoad={() => void languagesQuery.refetch()}
-                    />
-                  )
-                )}
+                <LanguageChoice editor={editor} known={known} edited={edited} />
               </>
             }
             isPreparing={editor.isPreparing}
-            onPublish={() => void review(isSwitchedInSummary)}
+            onPublish={editor.openSummary}
           />
         </EditorHeader>
         <EditorViews
@@ -652,14 +513,7 @@ const Editor = ({
           onView={setView}
           preview={
             <>
-              {chosen && (
-                <VersionBar
-                  date={dayOf(chosen)}
-                  reason={progress === "restoring" ? undefined : reasonNotToRestore}
-                  isBusy={isSaving || progress === "restoring"}
-                  onRestore={() => void restore(chosen)}
-                />
-              )}
+              {chosen && <VersionBar version={chosen} restore={restore} />}
               <Preview
                 type={type}
                 title={title}
@@ -699,60 +553,22 @@ const Editor = ({
             </div>
             <div
               className="sfs-editor-body"
-              onFocusCapture={({ target }) => {
-                lastPath.current =
-                  target.closest<HTMLElement>("[data-path]")?.dataset.path ??
-                  lastPath.current
-              }}
+              onFocusCapture={edited.onFocusCapture}
             >
               <EditorNotices
                 editor={editor}
                 languageName={languageName}
                 onGoTo={goTo}
-                onRestoreAgain={() => restoring && void restore(restoring)}
+                onRestoreAgain={restore.restoreAgain}
               />
-              {isForm && entry?.medusa_edits === null && (
-                <UnknownEdits
-                  inert={isInert}
-                  onRetry={() => store.readEdits()}
-                />
-              )}
-              {/* Until the languages are known, it is not known where they are. */}
-              {isForm && !languagesQuery.isPending && shownEdits.length > 0 && (
-                <EditsNotice
-                  edits={shownEdits}
-                  languages={
-                    language
-                      ? []
-                      : [
-                          ...new Set(
-                            shownEdits.map(({ locale }) => languageName(locale))
-                          ),
-                        ]
-                  }
-                  inert={isInert}
-                  onNext={goToEdit}
-                />
-              )}
-              {isForm && !languagesQuery.isPending && !language && (
-                <OtherEdits
-                  edits={unsettled.filter(({ locale }) => !codes.includes(locale))}
-                  content={content}
-                  blockTypes={blockTypes}
-                  languageName={languageName}
-                  originalName={languages?.original?.name}
-                  inert={isInert}
-                  onSettle={settle}
-                />
-              )}
-              {isForm && language && status && (
-                <TranslationSummary
-                  language={language}
-                  originalName={languages?.original?.name}
-                  status={status}
+              {/* What is about the draft and stops nothing is only above its form. */}
+              {tab !== HISTORY && (
+                <LanguageNotices
+                  editor={editor}
+                  known={known}
+                  edited={edited}
                   isHomepage={isHome}
-                  inert={isInert}
-                  onNext={() => goToMissing(language.code)}
+                  onGoTo={goTo}
                 />
               )}
               <Tabs.Content
@@ -853,7 +669,7 @@ const Editor = ({
                   />
                   <LanguageSwitches
                     languages={languages?.languages ?? []}
-                    status={statuses}
+                    status={edited.statuses}
                     isHomepage={isHome}
                     onChange={(code, isOn) =>
                       store.change({
@@ -890,13 +706,7 @@ const Editor = ({
         </EditorViews>
         <div aria-live="polite" className="sr-only">
           <LastStep editor={editor} languageName={languageName} />
-          {!editor.lastStep && state.restored && restoring && (
-            <p>
-              {t("storefrontStudio.editor.history.restored", {
-                date: dayOf(restoring),
-              })}
-            </p>
-          )}
+          <RestoredMessage editor={editor} restore={restore} />
         </div>
         {entry &&
           progress === "live" &&
@@ -927,29 +737,14 @@ const Editor = ({
               definition={definition}
               blockTypes={blockTypes}
               languages={languages}
-              status={statuses}
+              status={edited.statuses}
               languageName={languageName}
               isHomepage={isHome}
-              onPublish={(switched) => {
-                editor.setReviewing(false)
-                if (Object.keys(switched).length > 0) {
-                  store.change(switched)
-                }
-                void store.publish()
-              }}
+              onPublish={editor.publish}
               onClose={() => editor.setReviewing(false)}
             />
           )}
-          {isAskingToRestore && restoring && (
-            <RestorePrompt
-              date={dayOf(restoring)}
-              onCancel={() => setAskingToRestore(false)}
-              onConfirm={() => {
-                setAskingToRestore(false)
-                void store.restore(restoring.number)
-              }}
-            />
-          )}
+          <RestoreQuestion restore={restore} />
         </EditorDialogs>
       </LanguagesContext>
     </ImageSavedContext>
@@ -992,19 +787,6 @@ function useTitles(pageTitle: string, product: EditedProduct | undefined) {
  */
 const hasSuggestedSlug = ({ title, slug }: { title: string; slug: string }) =>
   slug === suggestSlug(title)
-
-/**
- * Whether the stored draft has changes that are not published. One that was restored
- * counts as such until it is published, even if nothing was changed since.
- */
-const hasUnpublished = (
-  { status, draft }: Entry,
-  { newestRevision }: ChosenVersion
-): boolean =>
-  // An entry that is offline has only this to tell it by.
-  status === "draft"
-    ? draft.revision !== newestRevision
-    : status === "changed"
 
 const Loading = ({ text }: { text: string }) => (
   <div className="sfs-editor-main">

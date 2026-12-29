@@ -336,6 +336,9 @@ A description opens in [the editor](#the-editor) of the pages, with these differ
 - **Nothing is stored** until the first change. From then on, the form saves itself like [the editor](#the-editor), and visitors see nothing of it until you publish. <kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>Z</kbd> undoes a change, and with <kbd>Shift</kbd> too, redoes it.
 - **Publish** opens a summary of what is different first. Only the name of the site is required, and an address for each social link.
 - **Add link** adds a social link. Choose its network, or "Other", and type its address. The bin removes it, and asks first when it has an address.
+- **The language** is chosen at the top, in a store that has more than one, and works as in [the editor](#the-editor): each text has its original above it, and one that was changed in Medusa has its two versions to choose from. A social link can have another address in a language. Add and remove links, and choose their network, in the original.
+- **To switch a language on or off,** use the summary that **Publish** opens, also when nothing else has changed since the last publish. A language that is off shows the original settings.
+- **History,** the clock at the top, lists the published versions. Click one to read what restoring it changes in your draft. **Restore as draft** puts it in the place of the draft, and asks first when the draft has changes that are not published. Visitors see nothing until you publish.
 
 They apply to every sales channel that has no settings of its own.
 

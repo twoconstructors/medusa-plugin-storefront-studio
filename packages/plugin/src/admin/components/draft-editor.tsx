@@ -18,6 +18,7 @@ import {
   originalPath,
   ownPath,
   partOf,
+  type DraftParts,
   type EditedContent,
 } from "../lib/draft-parts"
 import {
@@ -69,6 +70,7 @@ export function useDraftEditor({
   codes,
   addressOf,
   isViewing = false,
+  isSwitchedInSummary = false,
   onRefused,
   onUndone,
 }: {
@@ -82,6 +84,11 @@ export function useDraftEditor({
   addressOf?: (entry: Entry) => string
   /** Whether something else than the draft is shown, so that it is not changed. */
   isViewing?: boolean
+  /**
+   * Whether the summary is the only place that switches a language, because the form
+   * has no such switches. It then opens for what is live as it is too.
+   */
+  isSwitchedInSummary?: boolean
   /** Before the reason gets the focus, which has to be shown for that. */
   onRefused?: () => void
   /** After an undo or a redo, to give the focus to where it was. */
@@ -212,6 +219,15 @@ export function useDraftEditor({
       showRefusal()
     }
   }
+  /** From the summary, with the languages that were switched there. */
+  const publish = (switched: DraftParts) => {
+    setReviewing(false)
+    if (Object.keys(switched).length > 0) {
+      store.change(switched)
+    }
+    void store.publish()
+  }
+  const reason = reasonNotToPublish(state)
 
   /** What gives the focus to the place that was asked for. */
   const [target, setTarget] = useState<{ focus: () => void }>()
@@ -275,13 +291,17 @@ export function useDraftEditor({
     errors,
     /** What is typed while the draft may be replaced would be lost. */
     isInert: progress === "publishing" || state.isRestoring,
-    /** The key of why it cannot be published now, if it cannot. */
-    reason: reasonNotToPublish(state),
+    /** The key of why the summary cannot be opened now, if it cannot. */
+    reason: reason === "unchanged" && isSwitchedInSummary ? undefined : reason,
     showRefusal,
     isPreparing,
+    /** Opens the summary, if there is something to publish. */
     review,
+    /** The same from the button of the form, also to switch a language only. */
+    openSummary: () => void review(isSwitchedInSummary),
     isReviewing,
     setReviewing,
+    publish,
     isShowingChanges,
     setShowingChanges,
     guard,
@@ -317,14 +337,13 @@ export const EditorNotices = ({
   editor,
   languageName,
   onGoTo,
-  onRestoreAgain = () => undefined,
+  onRestoreAgain,
 }: {
   editor: DraftEditor
   /** Of a language by its code, also of one that the store does not have. */
   languageName: (code: string) => string
   onGoTo: (place: Place) => void
-  /** Missing where there is no history. */
-  onRestoreAgain?: () => void
+  onRestoreAgain: () => void
 }) => {
   const { store, state, problems, blockTypes } = editor
   const { failure } = state

@@ -71,7 +71,8 @@ export const TranslationSummary = ({
             language: language.name,
             context: isHomepage ? "homepage" : context,
           })} `}
-        {originalText("fallback")}
+        {/* It names what is only in the original, which are no blocks in the settings. */}
+        {originalText(context === "settings" ? "fallbackSettings" : "fallback")}
       </span>
     </section>
   )
