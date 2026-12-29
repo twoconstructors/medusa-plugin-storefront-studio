@@ -79,7 +79,7 @@ The editor settles an edit in the same two ways. "Keep the draft" leaves the tra
 - `slug`, `title`, `fields` and blocks are in that language.
 - `alternates` is `[{ locale, slug }]`: the original first, and then every live language that the store has, by code. The original's `locale` is `defaultLocale`, or `null` without it. It is the same in every language of the answer. Amended 2026-12-23 (D3.4).
 - An address of another language gives the usual `404`, and so does an entry that is off in the language. The list leaves such an entry out.
-- `/store/content/home` never disappears for a language: a homepage that is off there is returned in the original, with `locale: null`. At its own address and in the list, it follows the rule for every page. The same goes for `/store/content/settings`, the only route that has settings. Amended 2026-12-29 (D13.3).
+- `/store/content/home` never disappears for a language: a homepage that is off there is returned in the original, with `locale: null`. At its own address and in the list, it follows the rule for every page. `/store/content/settings` does not disappear for a language either: a set that is off there is returned in the original, with `locale: null`. Amended 2026-12-29 (D13.3).
 
 A translation that does not pass its field's check gives the original, and so does one of a field that is switched off in Medusa's settings. A translation of a text that is empty in the original is returned. The texts are read from Medusa after the live tables, outside their transaction; when that fails, the request fails, so that no storefront keeps the original as the translated page. Amended 2026-12-23 (D3.4).
 

@@ -397,6 +397,8 @@ Click an image to open it. It has an address of its own, such as `/app/storefron
 
 These routes need the publishable API key, in the header `x-publishable-api-key`, as Medusa's other store routes do. They return published content only. A change to a draft is not visible until it is published. The one exception is [the preview](#preview-a-draft), which needs a token as well.
 
+Every answer depends on the publishable key, on `sales_channel_id` and on the language. The key, and a language that comes from a header, are not in the address, so a shared cache, such as a CDN, has to tell answers apart by the headers `x-publishable-api-key` and `x-medusa-locale` too, or one storefront could get the content of another.
+
 ### Sales channels
 
 A page is in all sales channels or in chosen ones, and a storefront gets only the pages of its publishable key's channels. Two pages can have the same address when they share no channel, so each storefront can have its own `/about-us`.
@@ -622,7 +624,7 @@ What every page of the storefront shares, as `{ "entry": … }` in the form abov
 - **Which settings:** those of the sales channel, once they are published, or else the default ones. The two are never mixed: a field that is empty in the channel's own is empty in the answer. A key with several channels gets the default ones, unless it names a channel in `sales_channel_id`. When none are published, the answer is the usual `404`, so have a name to show without them.
 - **`title`, `slug` and `blocks`** are always empty, also `slug` in `alternates`, which only says in which languages the settings are live.
 - **Languages** work as on a page, field by field, but settings that are off in a language are still returned, in the original with `locale: null`.
-- **`site_name`** is the only field that is required to publish. `footer_text` is plain, and can have line breaks.
+- **`site_name`** is required to publish, and so is the `link` of each social link. Every other field can be empty. `footer_text` is plain, and can have line breaks.
 - **`social_links`** are in the order to show them. `network` is `instagram`, `facebook`, `tiktok`, `youtube`, `x`, `linkedin`, `pinterest` or `other`. Later versions can add more, so show one that you do not know as `other`. `link` can be another one in a language, and is `null` when it was broken without the plugin: leave such an item out.
 - **`seo_title`, `seo_description` and `seo_image`** are for pages that have none of their own. The answer for a page never has them: put them in yourself. A page without `seo_title` shows its own title before this one.
 
