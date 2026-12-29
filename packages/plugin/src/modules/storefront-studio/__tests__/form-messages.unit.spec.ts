@@ -75,6 +75,25 @@ describe("parseFormFields", () => {
     ).toEqual(["name too_long", "email too_long", "message too_long"])
   })
 
+  it("counts a line break as a browser does, however it was sent", () => {
+    const message = `${"m\r\n".repeat(2499)}mm`
+    expect(parseFormFields({ ...filled, message }).message).toBe(
+      message.replaceAll("\r\n", "\n")
+    )
+  })
+
+  it("names only some of the fields that it does not have", () => {
+    const others = Object.fromEntries(
+      Array.from({ length: 1000 }, (_, index) => [
+        `${index}`.padStart(200, "x"),
+        1,
+      ])
+    )
+    const found = problems({ ...filled, ...others })
+    expect(found).toHaveLength(10)
+    expect(found[0]).toBe(`${"x".repeat(100)} unknown_field`)
+  })
+
   it("refuses what PostgreSQL cannot store", () => {
     expect(problems({ ...filled, message: "a\0b" })).toEqual([
       "message invalid_text",

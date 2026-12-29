@@ -44,7 +44,7 @@ A type's own fields are always under `fields`, on the entry and on each block, s
 
 `GET /store/content/settings` returns the site settings of the request's channel as one entry, with `title` and every `slug` as `""` and `blocks` as `[]`. Like the homepage, they have a store route of their own because they are found by their placement, and are in the original in a language that is off for them. [0014](0014-site-settings.md) says which set it is. Amended 2026-12-29 (D13.3).
 
-`POST /store/content/forms/:entry_id/:block_id` takes a message from a contact form, and is the only store route that changes anything. Its `404` is the one above ([0016](0016-form-messages.md)). Amended 2026-12-29 (D15.1).
+`POST /store/content/forms/:entry_id/:block_id` takes a message from a contact form and, unlike the routes above, stores something. Its `404` is the one above ([0016](0016-form-messages.md)). Amended 2026-12-29 (D15.1).
 
 **Admin routes** are one set for all types, under `/admin/content/entries`, for any signed-in admin user:
 

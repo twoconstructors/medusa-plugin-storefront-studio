@@ -1,4 +1,5 @@
 /** A message through a contact form, from the visitor to the table. */
+import { inspect } from "node:util"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import {
   ContainerRegistrationKeys,
@@ -188,7 +189,8 @@ medusaIntegrationTestRunner({
       const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
       for (const level of ["debug", "info", "warn", "error"] as const) {
         jest.spyOn(logger, level).mockImplementation((...parts: unknown[]) => {
-          logged.push(parts.map(String).join(" "))
+          // Medusa logs errors as objects.
+          logged.push(parts.map((part) => inspect(part)).join(" "))
         })
       }
     })
@@ -478,6 +480,24 @@ medusaIntegrationTestRunner({
       expect(await send(path)).toEqual(NOT_LIVE)
       expect(await messages()).toEqual(before)
       expect(before).toHaveLength(1)
+    })
+
+    it("does not come into the log when the database refuses it", async () => {
+      const { path } = await createLive()
+      const rename = async (from: string, to: string) =>
+        await dbConnection.raw(`alter table "${from}" rename to "${to}"`)
+      const table = "storefront_studio_form_submission"
+      await rename(table, "form_gone")
+      try {
+        const { status, data } = await send(path)
+        expect(status).toBe(500)
+        expect(JSON.stringify(data)).not.toMatch(/ilze|cushion/i)
+      } finally {
+        await rename("form_gone", table)
+      }
+      // With the database's own code for a table that is missing.
+      expect(logged.join("\n")).toContain("42P01")
+      expect(logged.join("\n")).not.toMatch(/ilze|cushion/i)
     })
 
     it("is not stored when a later step fails", async () => {

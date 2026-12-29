@@ -41,16 +41,21 @@ const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+$/
  */
 export function parseFormFields(input: unknown): FormFields {
   const values = isRecord(input) ? input : {}
+  // Only some of them, so that the answer is never much larger than the request.
   const errors: FormError[] = Object.keys(values)
     .filter((key) => !FIELDS.some((name) => name === key))
-    .map((path) => ({
-      path,
+    .slice(0, 10)
+    .map((key) => ({
+      path: key.slice(0, 100),
       code: "unknown_field",
       message: "The form has no such field.",
     }))
   const parse = (name: FieldName): string => {
     const value = values[name] ?? ""
-    const text = typeof value === "string" ? value.trim() : ""
+    // A form that is sent without a script has "\r\n" for each line break, which
+    // `maxlength` counts as one character.
+    const text =
+      typeof value === "string" ? value.trim().replace(/\r\n?/g, "\n") : ""
     const problem = problemOf(name, value, text)
     if (problem) {
       errors.push({ path: name, ...problem })
