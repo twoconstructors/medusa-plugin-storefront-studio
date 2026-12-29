@@ -52,6 +52,8 @@ medusaIntegrationTestRunner({
           "storefront_studio_image",
           "storefront_studio_image_usage",
           "storefront_studio_image_with_text",
+          "storefront_studio_menu",
+          "storefront_studio_menu_item",
           "storefront_studio_page",
           "storefront_studio_placement",
           "storefront_studio_product_description",
@@ -261,6 +263,8 @@ medusaIntegrationTestRunner({
           "StorefrontStudioImage",
           "StorefrontStudioImageUsage",
           "StorefrontStudioImageWithText",
+          "StorefrontStudioMenu",
+          "StorefrontStudioMenuItem",
           "StorefrontStudioPage",
           "StorefrontStudioPlacement",
           "StorefrontStudioProductDescription",
@@ -302,7 +306,8 @@ medusaIntegrationTestRunner({
           expect(names).toEqual(
             expect.arrayContaining(fields.map(([name]) => `${table}.${name}`))
           )
-          expect(translatable.get(definition.model)).toEqual(
+          // Medusa does not list a model without any, such as that of a menu.
+          expect(translatable.get(definition.model) ?? []).toEqual(
             fields
               .filter(([, { kind }]) => TRANSLATABLE.includes(kind))
               .map(([name]) => name)

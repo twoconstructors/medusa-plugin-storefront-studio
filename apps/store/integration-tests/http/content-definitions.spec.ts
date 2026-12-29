@@ -214,6 +214,7 @@ medusaIntegrationTestRunner({
                     label: "Label",
                     required: true,
                     translatable: true,
+                    name_of: "link",
                   },
                   {
                     name: "link",
