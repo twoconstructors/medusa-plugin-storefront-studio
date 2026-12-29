@@ -191,7 +191,7 @@ const fieldsOf = (
   definition: Definition | undefined,
   row: object,
   items?: ListRows
-) => toStoreFields(definition!, { ...row }, images, {}, items)
+) => toStoreFields(definition!, { ...row }, { images, targets: new Map() }, {}, items)
 
 describe("the types of the answers", () => {
   it("are those of the plugin", () => {

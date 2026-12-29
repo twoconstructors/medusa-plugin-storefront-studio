@@ -54,6 +54,18 @@ export type LiveEntry<PublishedAt = string> = {
   rows: LiveRows
 }
 
+/** A live page that a visitor can be sent to. */
+export type ReachablePage = {
+  id: string
+  /** The original's. */
+  title: string
+  /** In the language. A homepage is at the storefront's own address instead. */
+  slug: string
+  is_homepage: boolean
+  /** The language that it is shown in. `null` for the original. */
+  locale: string | null
+}
+
 /** What a publish or an unpublish replaced, so that it can be undone. */
 export type PreviousLive = {
   entry_id: string

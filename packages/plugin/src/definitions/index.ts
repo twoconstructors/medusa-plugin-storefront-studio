@@ -22,6 +22,9 @@ export type {
   StoreFieldValue,
   StoreImage,
   StoreImages,
+  StoreSources,
+  StoreTarget,
+  StoreTargets,
   StoreItem,
   StoreValue,
 } from "./fields"
@@ -35,6 +38,8 @@ export {
   withoutIds,
   withoutItemIds,
 } from "./items"
+export { linkReferences, type LinkReference } from "./link-references"
+export { parseTarget, type LinkTarget, type TargetKind } from "./links"
 export { isLocaleCode, ORIGINAL } from "./locales"
 export { productReferences, type ProductReference } from "./products"
 export {

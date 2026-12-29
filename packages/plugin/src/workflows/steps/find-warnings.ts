@@ -10,11 +10,12 @@ import { localeWarnings } from "./locale-warnings"
 import { unknownChannels } from "./unknown-channels"
 import { unknownImages } from "./unknown-images"
 import { unknownProducts } from "./unknown-products"
+import { unknownTargets } from "./unknown-targets"
 
 /**
  * Warns about what a draft may have and a publish refuses: an address that is in
- * use, channels that are missing or do not exist, and images, products and
- * collections that do not exist. Also about languages that the store does not have,
+ * use, channels that are missing or do not exist, and images, products,
+ * collections and targets of links that do not exist. Also about languages that the store does not have,
  * which a publish accepts, and about what the draft keeps although its definition
  * is gone or has changed. A publish leaves out a field that is gone, and refuses
  * the rest of that.
@@ -47,6 +48,7 @@ export const findWarningsStep = createStep(
       ...(await unknownChannels(container, sales_channel_ids)),
       ...(await unknownImages(container, type, draft)),
       ...(await unknownProducts(container, type, draft)),
+      ...(await unknownTargets(container, type, draft)),
       ...(await localeWarnings(container, draft)),
       // The draft was saved like this, so all that is wrong with it is kept.
       ...checkDraft(contentTypeOf(type), content, content).warnings,

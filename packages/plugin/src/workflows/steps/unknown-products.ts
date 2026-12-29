@@ -66,7 +66,8 @@ export async function existingProducts(
   return new Set(products.map(({ id }) => id))
 }
 
-async function existingCollections(
+/** The ones of these collections that exist. */
+export async function existingCollections(
   container: MedusaContainer,
   ids: string[]
 ): Promise<Set<string>> {

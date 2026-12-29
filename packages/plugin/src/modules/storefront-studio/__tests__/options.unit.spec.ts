@@ -18,6 +18,12 @@ describe("parseOptions", () => {
         { role: "header", name: "Header" },
         { role: "footer", name: "Footer" },
       ],
+      paths: {
+        page: "/:slug",
+        product: "/products/:handle",
+        collection: "/collections/:handle",
+        category: "/categories/:handle",
+      },
     }
     expect(parseOptions()).toEqual(none)
     expect(
@@ -67,6 +73,34 @@ describe("parseOptions", () => {
     expect(() => parseOptions({ menus })).toThrow(`The option "${path}"`)
   })
 
+  it("has the store's own paths, also for the products of its storefronts", () => {
+    const { paths, storefronts } = parseOptions({
+      ...withStorefront({}),
+      paths: { page: "/pages/:slug", product: "/p/:handle" },
+    })
+    expect(paths).toEqual({
+      page: "/pages/:slug",
+      product: "/p/:handle",
+      collection: "/collections/:handle",
+      category: "/categories/:handle",
+    })
+    expect(storefronts[0]).toMatchObject({
+      page_path: "/pages/:slug",
+      product_path: "/p/:handle",
+    })
+  })
+
+  it.each([
+    ["paths", "/:slug"],
+    ["paths.post", { post: "/blog/:slug" }],
+    ["paths.page", { page: "/:handle" }],
+    ["paths.page", { page: "/pages" }],
+    ["paths.product", { product: "/:country/products/:handle" }],
+    ["paths.category", { category: "categories/:handle" }],
+  ])("refuses %s when it is wrong", (path, paths) => {
+    expect(() => parseOptions({ paths })).toThrow(`The option "${path}"`)
+  })
+
   it("fills in what a storefront leaves out", () => {
     const { storefronts } = parseOptions({
       storefronts: [
@@ -85,6 +119,7 @@ describe("parseOptions", () => {
         ...shop,
         sales_channel_ids: null,
         preview_path: "/preview",
+        page_path: "/:slug",
         product_path: "/products/:handle",
       },
       {
@@ -92,6 +127,7 @@ describe("parseOptions", () => {
         url: "https://balticlinen.example/lv",
         sales_channel_ids: ["sc_1", "sc_2"],
         preview_path: "/api/preview",
+        page_path: "/:slug",
         product_path: "/shop/:handle",
       },
     ])

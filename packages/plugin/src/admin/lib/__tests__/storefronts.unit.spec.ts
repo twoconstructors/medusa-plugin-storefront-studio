@@ -15,6 +15,7 @@ const storefront = (parts: Partial<Storefront> = {}): Storefront => ({
   url: "https://shop.example/lv",
   sales_channel_ids: null,
   preview_path: "/preview",
+  page_path: "/:slug",
   product_path: "/products/:handle",
   ...parts,
 })

@@ -217,7 +217,7 @@ describe("the Store API form of a list", () => {
       ["img_2", image("two")],
     ])
     expect(
-      toStoreFields(gallery, row, images, { heading: "Schuhe" }, items)
+      toStoreFields(gallery, row, { images, targets: new Map() }, { heading: "Schuhe" }, items)
     ).toEqual({
       heading: "Schuhe",
       slides: [
@@ -237,10 +237,10 @@ describe("the Store API form of a list", () => {
       ],
     })
     images.delete("img_2")
-    expect(toStoreFields(gallery, row, images, {}, items)).toMatchObject({
+    expect(toStoreFields(gallery, row, { images, targets: new Map() }, {}, items)).toMatchObject({
       slides: [{ fields: { image: image("one") } }, {}],
     })
-    expect(toStoreFields(gallery, row, images)).toMatchObject({ slides: [] })
+    expect(toStoreFields(gallery, row, { images, targets: new Map() })).toMatchObject({ slides: [] })
   })
 
   it("needs the images of its items", () => {

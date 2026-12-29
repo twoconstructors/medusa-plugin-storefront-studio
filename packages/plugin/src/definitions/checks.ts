@@ -26,11 +26,13 @@ export type ContentError = {
     | "too_large"
     | "too_many_locales"
     | "unknown_block"
+    | "unknown_category"
     | "unknown_channel"
     | "unknown_collection"
     | "unknown_field"
     | "unknown_image"
     | "unknown_locale"
+    | "unknown_page"
     | "unknown_product"
   message: string
   /**

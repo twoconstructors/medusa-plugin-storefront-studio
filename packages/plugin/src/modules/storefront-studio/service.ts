@@ -114,11 +114,13 @@ import {
   type LiveState,
   type LocaleAddress,
   type PreviousLive,
+  type ReachablePage,
 } from "./live"
 import * as models from "./models"
 import {
   parseOptions,
   type MenuPlace,
+  type Paths,
   type PluginOptions,
   type Storefront,
 } from "./options"
@@ -342,6 +344,11 @@ export default class StorefrontStudioService extends MedusaService({
   /** The code of the language that originals are in, if the store named it. */
   async getDefaultLocale(): Promise<string | null> {
     return this.options_.defaultLocale
+  }
+
+  /** Where a storefront has each kind of content. */
+  async getPaths(): Promise<Paths> {
+    return this.options_.paths
   }
 
   /** The places that a menu can be made for, in the order of the option. */
@@ -2553,6 +2560,59 @@ export default class StorefrontStudioService extends MedusaService({
       throw imageNotFound(id)
     }
     return toImageDetails(row, await findImageUse(id, sharedContext))
+  }
+
+  /** The ones of these pages that exist, whether they are live or not. */
+  @InjectManager()
+  async findPageIds(
+    ids: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string[]> {
+    const rows = await read<{ id: string }>(
+      `select id from storefront_studio_entry
+       where id in (select jsonb_array_elements_text(?::jsonb))
+         and type = 'page' and deleted_at is null`,
+      [JSON.stringify(ids)],
+      sharedContext
+    )
+    return rows.map(({ id }) => id)
+  }
+
+  /**
+   * Where visitors of these channels find the ones of these pages that they can
+   * see in the language: at the page's address there, or at the storefront's own
+   * for the homepage, which is there in every language.
+   */
+  @InjectManager()
+  async findReachablePages(
+    ids: string[],
+    channelIds: string[],
+    locale: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<ReachablePage[]> {
+    const pages = await read<ReachablePage & { is_enabled: boolean }>(
+      `select e.id, e.title, coalesce(l.slug, e.slug) as slug,
+              coalesce(l.is_enabled, true) as is_enabled
+       from storefront_studio_entry e
+       left join storefront_studio_entry_locale l
+         on l.entry_id = e.id and l.locale = ? and l.deleted_at is null
+       where e.id in (select jsonb_array_elements_text(?::jsonb))
+         and e.type = 'page' and e.published_at is not null
+         and e.deleted_at is null and ${isInChannels(channelIds)}`,
+      // No language has an empty code, so the original finds no row of one.
+      [locale ?? "", JSON.stringify(ids), ...channelIds],
+      sharedContext
+    )
+    if (pages.length === 0) {
+      return []
+    }
+    const homepageId = await findHomepageId(channelIds, sharedContext)
+    return pages.flatMap(({ is_enabled, ...page }) => {
+      const is_homepage = page.id === homepageId
+      return is_enabled || is_homepage
+        ? [{ ...page, is_homepage, locale: is_enabled ? locale : null }]
+        : []
+    })
   }
 
   /** The ones of these images that exist. */

@@ -79,6 +79,28 @@ export async function localeWarnings(
   )
 }
 
+/**
+ * Without the places in a language that nobody can choose in the editor, because
+ * the store does not have it or it is that of the original. A publish does not
+ * refuse what is wrong there.
+ */
+export async function inUsedLanguages<Place extends { locale: string | null }>(
+  container: MedusaContainer,
+  places: Place[]
+): Promise<Place[]> {
+  if (places.every(({ locale }) => locale === null)) {
+    return places
+  }
+  const supported = await supportedLocales(container)
+  const original = await container
+    .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
+    .getDefaultLocale()
+  return places.filter(
+    ({ locale }) =>
+      locale === null || (locale !== original && supported.has(locale))
+  )
+}
+
 /** The codes of the languages that the store has now in Medusa. */
 export async function supportedLocales(
   container: MedusaContainer

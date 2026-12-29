@@ -9,7 +9,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import { supportedLocales } from "./locale-warnings"
+import { inUsedLanguages } from "./locale-warnings"
 
 const serviceOf = (container: MedusaContainer) =>
   container.resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
@@ -23,28 +23,14 @@ export async function unknownImages(
   return (await findUnknown(container, type, content)).map(toError)
 }
 
-/**
- * The ones that a publish refuses: without those in a language that nobody can
- * choose in the editor, because the store does not have it or it is that of the
- * original.
- */
+/** The ones that a publish refuses. */
 export async function unknownImagesToPublish(
   container: MedusaContainer,
   type: string,
   content: StoredContent
 ): Promise<ContentError[]> {
   const unknown = await findUnknown(container, type, content)
-  if (unknown.every(({ locale }) => locale === null)) {
-    return unknown.map(toError)
-  }
-  const supported = await supportedLocales(container)
-  const original = await serviceOf(container).getDefaultLocale()
-  return unknown
-    .filter(
-      ({ locale }) =>
-        locale === null || (locale !== original && supported.has(locale))
-    )
-    .map(toError)
+  return (await inUsedLanguages(container, unknown)).map(toError)
 }
 
 async function findUnknown(

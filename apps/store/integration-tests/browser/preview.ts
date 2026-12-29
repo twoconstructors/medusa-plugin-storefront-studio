@@ -17,6 +17,7 @@ export type Storefront = {
 /** Another option than the one that the test store has. */
 export const setStorefronts = (page: Page, ...options: Storefront[]) => {
   const storefronts = options.map((storefront) => ({
+    page_path: "/:slug",
     product_path: "/products/:handle",
     ...storefront,
   }))

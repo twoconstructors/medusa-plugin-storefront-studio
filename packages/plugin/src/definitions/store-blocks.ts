@@ -400,6 +400,9 @@ function checkField(
   path: string
 ): void {
   checkFieldName(name, base, path)
+  if (field.nameOf !== undefined) {
+    throw malformed(`${path}.nameOf`, "left out: only a menu's items have it")
+  }
   const found = columnsOf(model).get(name)
   if (!found) {
     throw malformed(

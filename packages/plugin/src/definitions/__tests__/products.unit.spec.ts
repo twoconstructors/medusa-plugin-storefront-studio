@@ -180,7 +180,10 @@ describe("the Store API form", () => {
     limit: 1,
   }
   const answer = (change: object) =>
-    toStoreFields(productGrid, { ...row, ...change }, new Map())
+    toStoreFields(productGrid, { ...row, ...change }, {
+      images: new Map(),
+      targets: new Map(),
+    })
 
   it("has every chosen product, or the collection", () => {
     expect(answer({})).toEqual({

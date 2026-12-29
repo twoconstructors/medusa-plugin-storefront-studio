@@ -528,7 +528,36 @@ describe("toStoreFields", () => {
     definition: Definition,
     row: Record<string, unknown>,
     translations?: Record<string, unknown>
-  ) => toStoreFields(definition, row, images, translations)
+  ) =>
+    toStoreFields(definition, row, { images, targets }, translations)
+
+  const targets = new Map([
+    ["page:sfentry_1", { url: "/kontakt", name: "Kontakt" }],
+  ])
+
+  it("returns where the target of a link is now", () => {
+    const { button_link } = toStoreFields(
+      hero,
+      { button_link: "page:sfentry_1" },
+      { images, targets }
+    )
+    expect(button_link).toEqual({ url: "/kontakt" })
+  })
+
+  it("has no link, or that of the original, to what nobody can reach", () => {
+    const linkOf = (original: string, translation: string) =>
+      toStoreFields(
+        hero,
+        { button_link: original },
+        { images, targets },
+        { button_link: translation }
+      ).button_link
+    expect(linkOf("page:gone", "")).toBeNull()
+    expect(linkOf("page:sfentry_1", "product:gone")).toEqual({
+      url: "/kontakt",
+    })
+    expect(linkOf("page:gone", "/de")).toEqual({ url: "/de" })
+  })
 
   it("returns links and images as objects and leaves out other columns", () => {
     expect(

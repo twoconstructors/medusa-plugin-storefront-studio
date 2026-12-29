@@ -18,7 +18,8 @@ export const menuType: ContentTypeDefinition = {
         itemLabel: "Item",
         model: "StorefrontStudioMenuItem",
         fields: {
-          label: field.text({ required: true }),
+          /** Without one, the item has the name of what its link leads to. */
+          label: { ...field.text({ required: true }), nameOf: "link" },
           /** Without one, the item is a heading. */
           link: field.link(),
           /** An item is below the nearest one before it with a smaller depth. */

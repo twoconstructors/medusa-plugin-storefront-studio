@@ -24,5 +24,7 @@ export async function GET(
   if (!entry) {
     throw notLive()
   }
-  res.json({ entry: await toWholeStoreEntry(req.scope, entry, languages) })
+  res.json({
+    entry: await toWholeStoreEntry(req.scope, entry, languages, channelIds),
+  })
 }

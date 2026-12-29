@@ -41,7 +41,7 @@ describe("the list of a content type in a preview", () => {
     } as unknown as MedusaStoreRequest["scope"]
     const languages = { locale: DE, original: null, others: [DE] }
 
-    const { fields } = await toPreviewEntry(scope, version, languages)
+    const { fields } = await toPreviewEntry(scope, version, languages, [])
 
     expect(fields.social_links).toEqual([
       { id: "sfsocial_1", fields: { network: "x", link: { url: "/a-de" } } },

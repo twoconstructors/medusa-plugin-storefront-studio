@@ -16,7 +16,7 @@ A block or a content type is a Medusa model plus a description of its form. The 
 
 **The content type `settings`** is what every page of a storefront shares, with the fields in [0014](0014-site-settings.md). A definition of a type also says whether its entries have a title, an address and channels of their own (`isAddressed`), whether they have blocks (`hasBlocks`), and, as `role`, which placement is made with each entry. What a type does not have is refused with the code `not_in_type`, or `belongs_to_product` when the type names a `record`. An entry of a type with a `role` also starts with an empty draft, and cannot be unpublished, duplicated or previewed, nor deleted while it is the default; the placement routes refuse the role ([0014](0014-site-settings.md)). Amended 2026-12-29 (D13.1).
 
-**The content type `menu`** is a tree of links ([0015](0015-menus-and-links-to-content.md)). Three more parts of a definition are for it: `isNamed`, for a title that is only a name for editors; `hasPlaces`, for a role with a place in it; and `canLoseDefault`. A list with a `depthField`, which the helper `field.list` does not take, is a tree: the number that it names says how deep an item is, and a save refuses a depth that leads nowhere with `invalid_depth`. Amended 2026-12-29 (D14.1).
+**The content type `menu`** is a tree of links ([0015](0015-menus-and-links-to-content.md)). Three more parts of a definition are for it: `isNamed`, for a title that is only a name for editors; `hasPlaces`, for a role with a place in it; and `canLoseDefault`. A list with a `depthField`, which the helper `field.list` does not take, is a tree. A text with `nameOf` is not required while the link that it names has a target, whose name stands in; no helper takes that either. In a tree, the number that it names says how deep an item is, and a save refuses a depth that leads nowhere with `invalid_depth`. Amended 2026-12-29 (D14.1).
 
 **A block in a draft** is `{ id, type, locales, fields, translations }`; `locales` is `null` for "all languages". [0007](0007-languages-and-translations.md) describes both. Amended 2026-12-23 (D3.1).
 
@@ -57,7 +57,7 @@ A block or a content type is a Medusa model plus a description of its form. The 
 
 **Where this record says that a save refuses a value,** one that the stored draft already has, unchanged and in the same place, is kept with a warning instead, because its definition can have changed since ([0012](0012-custom-blocks.md)). Amended 2026-12-26 (D10.4).
 
-**Links are stored as readable text:** an `https://` or `http://` address, a path that starts with one `/`, `mailto:` or `tel:`. Anything else is refused. The Store API returns an object, `{ "url": "…" }`, or `null`. A link to a chosen entry or product can later get a scheme of its own in the same column and more keys in the same object.
+**Links are stored as readable text:** an `https://` or `http://` address, a path that starts with one `/`, `mailto:` or `tel:`. Anything else is refused. The Store API returns an object, `{ "url": "…" }`, or `null`. In a field, but not in a rich text, a link can also name a page, a product, a collection or a category as `page:<id>` and so on, whose address is looked up on each request ([0015](0015-menus-and-links-to-content.md)). Amended 2026-12-29 (D14.2).
 
 **Rich text is Tiptap's JSON document,** in a text column. The server accepts only the parts it knows: paragraphs, headings of level 2 and 3, bulleted and numbered lists, line breaks, bold, italic and links. Attributes it does not know are removed, unknown nodes and marks are refused, and link addresses follow the rule above. A document without visible text counts as empty. The server checks the JSON itself, without Tiptap. The Store API returns the JSON document as an object, or `null` when it is empty. Amended 2026-12-22 (D1.1).
 
@@ -79,7 +79,7 @@ A block or a content type is a Medusa model plus a description of its form. The 
 
 - Rich text as HTML: declined, because it brings raw markup into the storefront.
 - A neutral rich text format of our own: declined by the owner; it needs a conversion on every load and save.
-- Links to a chosen page now: declined by the owner; they need the address patterns of D14.
+- Links to a chosen page now: declined by the owner; they need the address patterns of D14, which has them.
 - Links stored as JSON objects: declined, because they would be unreadable in Medusa's translation screen.
 - Rich text in the Hero: declined by the owner; it stays plain.
 
@@ -91,7 +91,7 @@ A block or a content type is a Medusa model plus a description of its form. The 
 - **Numbers.** Give a `number` a smallest, a largest and a default, which is its empty value, and refuse anything but a whole number between them with `invalid_number`.
 - **Products.** Store products and collections of Medusa by their ids, return them as `{ id }`, and never load them for a storefront. Look for them in Medusa on a save and on a publish, with one query for each kind, list at most 1000 that are gone in one answer, and never let one break an answer of the Store API.
 - **Only when.** Give `onlyWhen` only to a `products` or `collection` field. Ask `isInUse` before a field is required, looked up or returned, and keep the value of one that does not count.
-- **Links.** Store a link as text: `http(s)://`, a path with one leading `/`, `mailto:` or `tel:`; refuse the rest, also in rich text. Return it as `{ url }` or `null`.
+- **Links.** Store a link as text: `http(s)://`, a path with one leading `/`, `mailto:` or `tel:`, or in a field the target that it leads to; refuse the rest, and a target in rich text. Return it as `{ url }` or `null`.
 - **Rich text.** Store Tiptap JSON as text and accept only the allowed nodes, marks and attributes, checked on the server. Return it as a JSON document, or `null` when empty. Never store or return HTML.
 - **Broken live values.** Check a live value again before the Store API returns it, and return one that does not pass in its empty form; from D3, a broken translation gives the original.
 - **Images.** Store the image's id, and never return a bare id from the Store API: return `{ url, alt, width, height }` or `null`. (with: 0011)
