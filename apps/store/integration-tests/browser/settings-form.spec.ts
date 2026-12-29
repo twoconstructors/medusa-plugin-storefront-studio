@@ -365,6 +365,13 @@ test("social links are added, corrected and removed", async ({
 
   await button(page, "Remove Instagram").click()
   await expect(prompt(page)).toContainText("Remove this social link?")
+  // The settings are no page that it could be removed from.
+  await expect(
+    prompt(page).getByText(
+      "Social link: Instagram is removed, with its translations.",
+      { exact: true }
+    )
+  ).toBeVisible()
   await prompt(page).getByRole("button", { name: "Cancel" }).click()
   await expect(links(page)).toHaveCount(2)
   await expect(button(page, "Remove Instagram")).toBeFocused()
