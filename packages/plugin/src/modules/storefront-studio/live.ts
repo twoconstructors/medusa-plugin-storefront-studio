@@ -4,6 +4,7 @@ import {
   contentTypes,
   listsIn,
   listsOf,
+  type BlockValues,
   type Definition,
   type DraftContent,
 } from "../../definitions"
@@ -22,7 +23,7 @@ export type LiveRows = Record<string, LiveRow[]>
 /** What visitors see of an entry: columns of its own row, and its other rows. */
 export type LiveState = {
   title: string
-  /** `null` also for a live entry that describes a record of Medusa. */
+  /** `null` also for a live entry of a type without an address. */
   slug: string | null
   published_at: Date | string | null
   /** If not, `rows` has a row for each channel. */
@@ -41,7 +42,7 @@ export type LiveEntry<PublishedAt = string> = {
   type: string
   /** The product that it describes. `null` for every other type. */
   product_id: string | null
-  /** `""` for one that describes a record of Medusa, and so is `slug`. */
+  /** `""` for one of a type without a title and an address, and so is `slug`. */
   title: string
   slug: string
   /** Only a preview can have `null`. */
@@ -93,17 +94,18 @@ export const localeModel = StorefrontStudioEntryLocale.name
 
 /**
  * The names of the models with the rows of a live entry: its channels, its
- * languages, and the fields of its type, its blocks and the items in them.
+ * languages, and the fields of its type, its blocks and the items in both.
  */
 export function liveModels(): string[] {
   return [
     channelModel,
     localeModel,
-    ...[...contentTypes.values()].map(({ model }) => model),
-    ...[...blockTypes.values()].flatMap((definition) => [
-      definition.model,
-      ...listsOf(definition).map(([, { model }]) => model),
-    ]),
+    ...[...contentTypes.values(), ...blockTypes.values()].flatMap(
+      (definition) => [
+        definition.model,
+        ...listsOf(definition).map(([, { model }]) => model),
+      ]
+    ),
   ]
 }
 
@@ -117,7 +119,7 @@ export function toLiveRows(
   content: DraftContent,
   current: LiveRows
 ): LiveRows {
-  const typeModel = modelOf(contentTypes, entry.type)
+  const type = definitionOf(contentTypes, entry.type)
   const channelRowIds = new Map(
     current[channelModel]?.map((row) => [row.sales_channel_id, row.id])
   )
@@ -141,45 +143,50 @@ export function toLiveRows(
         is_enabled,
       })
     ),
-    [typeModel]: [
-      {
-        ...content.fields,
-        id: current[typeModel]?.[0]?.id,
-        entry_id: entry.id,
-      },
-    ],
   }
-  const add = (model: string, row: LiveRow) => {
-    rows[model] ??= []
-    rows[model].push(row)
-  }
-  content.blocks.forEach(({ id, type, locales, fields }, rank) => {
-    const definition = definitionOf(blockTypes, type)
+  /** The row of a type or a block, and those of the items in its lists. */
+  const add = (
+    definition: Definition,
+    fields: BlockValues,
+    columns: LiveRow,
+    ofItems: LiveRow
+  ) => {
     const lists = listsOf(definition)
-    add(definition.model, {
+    const addRow = (model: string, row: LiveRow) => {
+      rows[model] ??= []
+      rows[model].push(row)
+    }
+    addRow(definition.model, {
       ...Object.fromEntries(
         Object.entries(fields).filter(
           ([name]) => !lists.some(([list]) => list === name)
         )
       ),
-      id,
+      ...columns,
       entry_id: entry.id,
-      rank,
-      locales,
     })
     const items = Object.fromEntries(listsIn({ fields }))
     for (const [name, { model }] of lists) {
-      items[name]?.forEach((item, itemRank) =>
-        add(model, {
+      items[name]?.forEach((item, rank) =>
+        addRow(model, {
           ...item.fields,
+          ...ofItems,
           id: item.id,
           entry_id: entry.id,
-          block_id: id,
-          rank: itemRank,
+          rank,
         })
       )
     }
-  })
+  }
+  add(type, content.fields, { id: current[type.model]?.[0]?.id }, {})
+  content.blocks.forEach(({ id, type: blockType, locales, fields }, rank) =>
+    add(
+      definitionOf(blockTypes, blockType),
+      fields,
+      { id, rank, locales },
+      { block_id: id }
+    )
+  )
   return rows
 }
 
@@ -202,7 +209,7 @@ export function translatedRowIds(
 
 /** The id of the row with the type's own fields, of an entry that is live. */
 export function typeRowId(type: string, { rows }: LiveState): string {
-  return String(rows[modelOf(contentTypes, type)]?.[0]?.id)
+  return String(rows[definitionOf(contentTypes, type).model]?.[0]?.id)
 }
 
 /** The live channels in the form that content has them. */
@@ -305,13 +312,6 @@ export function toLiveEntry(
         locale: locale !== null && isLiveIn(rows, locale) ? locale : null,
         rows,
       }
-}
-
-function modelOf(
-  definitions: ReadonlyMap<string, Definition>,
-  type: string
-): string {
-  return definitionOf(definitions, type).model
 }
 
 function definitionOf(

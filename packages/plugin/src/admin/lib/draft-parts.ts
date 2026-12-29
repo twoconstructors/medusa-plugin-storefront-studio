@@ -20,9 +20,10 @@ import { isSame } from "./is-same"
 
 /**
  * A draft on the screen, where a block and an item of a list have a key also
- * before they have an id.
+ * before they have an id. No type that has lists of its own has an editor yet.
  */
-export type EditedContent = Omit<DraftContent, "blocks"> & {
+export type EditedContent = Omit<DraftContent, "fields" | "blocks"> & {
+  fields: Record<string, FieldValue>
   blocks: EditedBlock[]
 }
 

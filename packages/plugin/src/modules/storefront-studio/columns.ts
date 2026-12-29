@@ -18,6 +18,13 @@ export const blockColumns = (idPrefix: string) => ({
   locales: model.array().nullable(),
 })
 
+/** The columns every table for the items of a content type's list has. */
+export const typeItemColumns = (idPrefix: string) => ({
+  ...entryColumns(idPrefix),
+  /** The item's place in its list. */
+  rank: model.number(),
+})
+
 /** The columns every table for the items of a block's list has. */
 export const itemColumns = (idPrefix: string) => ({
   ...entryColumns(idPrefix),

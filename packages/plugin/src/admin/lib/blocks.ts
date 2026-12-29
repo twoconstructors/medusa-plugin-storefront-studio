@@ -159,6 +159,7 @@ export function copyOf(
   )
   return withKey(
     withoutReplaces({
+      fields: {},
       blocks: [
         withoutIds(
           mapItems<Omit<EditedBlock, "key">, EditedItem>(allowed, (item, list) =>

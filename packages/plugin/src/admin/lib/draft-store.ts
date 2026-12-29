@@ -1289,7 +1289,7 @@ function contentOf(
     title,
     slug,
     sales_channel_ids,
-    fields,
+    fields: fields as EditedContent["fields"],
     translations,
     blocks: blocks.map((block, index) => withKey(block, known[index])),
   }

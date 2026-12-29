@@ -174,11 +174,10 @@ function toStoreEntry<PublishedAt>(
     type: type.type,
     product_id,
     locale,
-    // A record's entry has no title, also when someone gives it one in Medusa.
-    title:
-      contentTypeOf(type.type).record === undefined
-        ? toStoreText(title, texts.get(id)?.title)
-        : title,
+    // Without one of its own, also not what someone gives it in Medusa.
+    title: contentTypeOf(type.type).isAddressed
+      ? toStoreText(title, texts.get(id)?.title)
+      : title,
     slug: locale === null ? entry.slug : slugIn(locale),
     alternates: [
       { locale: original, slug: entry.slug },
@@ -265,12 +264,12 @@ function byRank(a: LiveRow, b: LiveRow): number {
 }
 
 /**
- * For the routes that find entries by their type and address. One that describes a
- * record of Medusa has no address, and a route of its own.
+ * For the routes that find entries by their type and address. A type without
+ * addresses has a route of its own.
  */
 export function addressedTypeOf(type: string): Definition {
   const definition = contentTypeOf(type)
-  if (definition.record !== undefined) {
+  if (!definition.isAddressed) {
     throw notLive()
   }
   return definition

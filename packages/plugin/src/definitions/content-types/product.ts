@@ -6,6 +6,8 @@ export const productType: ContentTypeDefinition = {
   type: "product",
   label: "Product description",
   model: "StorefrontStudioProductDescription",
+  isAddressed: false,
+  hasBlocks: true,
   record: "product",
   fields: {
     description: field.richText({ required: true }),

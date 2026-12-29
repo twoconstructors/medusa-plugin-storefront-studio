@@ -2,10 +2,13 @@
 import type { DraftItem } from "./content"
 import type { FieldValue } from "./fields"
 
-/** In one list of a block. */
+/** In one list. */
 export const MAX_ITEMS = 100
 
-/** In the editor, an item has more than in a draft. */
+/**
+ * What can have lists: an entry with its type's own fields, or a block. In the
+ * editor, an item has more than in a draft.
+ */
 type WithLists<Item extends DraftItem = DraftItem> = {
   fields: Record<string, FieldValue | Item[]>
 }
@@ -20,8 +23,8 @@ export const isItems = <Item extends DraftItem>(
   Array.isArray(value) && value.every((item) => typeof item !== "string")
 
 /**
- * The lists of a block that have items, by the name of their field. They are known
- * by their form, so this also finds those of a block whose type there is no longer.
+ * The lists that have items, by the name of their field. They are known by their
+ * form, so this also finds those of a block whose type there is no longer.
  */
 export function listsIn<Item extends DraftItem>({
   fields,
@@ -33,34 +36,36 @@ export function listsIn<Item extends DraftItem>({
 }
 
 /**
- * All items of a block, with the path that leads to each. As for a block, the
- * position stands in for an id that is missing.
+ * All items of a block, or those of an entry's own fields, whose path is `""`,
+ * with the path that leads to each. As for a block, the position stands in for an
+ * id that is missing.
  */
 export function itemsIn(
-  block: WithLists,
-  blockPath: string
+  owner: WithLists,
+  ownerPath: string
 ): { list: string; item: DraftItem; path: string }[] {
-  return listsIn(block).flatMap(([list, items]) =>
+  const fieldsPath = ownerPath === "" ? "fields" : `${ownerPath}.fields`
+  return listsIn(owner).flatMap(([list, items]) =>
     items.map((item, index) => ({
       list,
       item,
-      path: `${blockPath}.fields.${list}.${item.id ?? index}`,
+      path: `${fieldsPath}.${list}.${item.id ?? index}`,
     }))
   )
 }
 
-/** The same block with its items changed. */
+/** The same entry or block with its items changed. */
 export function mapItems<
-  Block extends WithLists<Item>,
+  Owner extends WithLists<Item>,
   Item extends DraftItem = DraftItem,
->(block: Block, map: (item: Item, list: string) => DraftItem): Block {
-  const lists = listsIn<Item>(block)
+>(owner: Owner, map: (item: Item, list: string) => DraftItem): Owner {
+  const lists = listsIn<Item>(owner)
   return lists.length === 0
-    ? block
+    ? owner
     : {
-        ...block,
+        ...owner,
         fields: {
-          ...block.fields,
+          ...owner.fields,
           ...Object.fromEntries(
             lists.map(([list, items]) => [
               list,
@@ -71,31 +76,32 @@ export function mapItems<
       }
 }
 
-/** The same block without the lists that are not among these. */
-export function withListsOf<Block extends WithLists>(
-  block: Block,
+/** The same entry or block without the lists that are not among these. */
+export function withListsOf<Owner extends WithLists>(
+  owner: Owner,
   known: string[]
-): Block {
-  const gone = listsIn(block).flatMap(([name]) =>
+): Owner {
+  const gone = listsIn(owner).flatMap(([name]) =>
     known.includes(name) ? [] : [name]
   )
   return gone.length === 0
-    ? block
+    ? owner
     : {
-        ...block,
+        ...owner,
         fields: Object.fromEntries(
-          Object.entries(block.fields).filter(([name]) => !gone.includes(name))
+          Object.entries(owner.fields).filter(([name]) => !gone.includes(name))
         ),
       }
 }
+
+/** Of a copy, whose items get ids of their own when it is saved. */
+export const withoutItemIds = <Owner extends WithLists>(owner: Owner): Owner =>
+  mapItems(owner, ({ id: _id, ...item }) => item)
 
 /** A block for a copy, which gets ids of its own when it is saved. */
 export function withoutIds<Block extends WithLists & { id?: string }>(
   block: Block
 ): Omit<Block, "id"> {
-  const { id: _id, ...rest } = mapItems(
-    block,
-    ({ id: _itemId, ...item }) => item
-  )
+  const { id: _id, ...rest } = withoutItemIds(block)
   return rest
 }

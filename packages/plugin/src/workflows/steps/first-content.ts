@@ -26,7 +26,8 @@ type FirstContentInput = {
 
 /**
  * What a new entry starts from, which still has to be checked: what was sent, or
- * Medusa's own texts for a type that describes its records.
+ * Medusa's own texts for a type that describes its records. One of a type with a
+ * role starts empty, because a create can return one that is there already.
  */
 export const firstContentStep = createStep(
   "first-content",
@@ -34,28 +35,39 @@ export const firstContentStep = createStep(
     { type, product_id = null, content = {} }: FirstContentInput,
     { container }
   ) => {
-    const { record } = contentTypeOf(type)
-    if (record === undefined) {
+    const { record, role } = contentTypeOf(type)
+    // Only a type that describes records knows this key.
+    const sent =
+      record === undefined && product_id !== null && isRecord(content)
+        ? { ...content, product_id }
+        : content
+    if (record === undefined && role === undefined) {
       // The check refuses a key that the type does not have, with all other errors.
-      return new StepResponse(
-        product_id !== null && isRecord(content)
-          ? { ...content, product_id }
-          : content
-      )
+      return new StepResponse(sent)
     }
     const errors: ContentError[] = []
-    if (product_id === null) {
+    if (record !== undefined && product_id === null) {
       errors.push({
         path: "product_id",
         code: "required",
         message: "A product is required.",
       })
     }
-    refuseUnknownKeys(isRecord(content) ? content : {}, [], "", errors)
-    if (product_id === null || errors.length > 0) {
+    const values = isRecord(sent) ? sent : {}
+    // `null` is for all channels without an entry of their own.
+    const isForDefault = role !== undefined && values.sales_channel_id === null
+    refuseUnknownKeys(
+      values,
+      isForDefault ? ["sales_channel_id"] : [],
+      "",
+      errors
+    )
+    if (errors.length > 0) {
       throw new InvalidContentError(errors)
     }
-    return new StepResponse(await firstDescription(container, product_id))
+    return new StepResponse(
+      product_id === null ? {} : await firstDescription(container, product_id)
+    )
   }
 )
 

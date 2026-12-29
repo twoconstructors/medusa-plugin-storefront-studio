@@ -18,7 +18,7 @@ export type CreateEntryWorkflowInput = {
    * `{ title, slug, sales_channel_ids, fields, translations, blocks }`. What is
    * left out is stored empty, and without `sales_channel_ids` it is for all
    * channels. Not for the type `product`, whose first draft is made from Medusa's
-   * texts.
+   * texts, nor for the type `settings`, whose first draft is empty.
    */
   content?: unknown
   user_id: string | null
@@ -26,8 +26,8 @@ export type CreateEntryWorkflowInput = {
 
 /**
  * Creates an entry with a draft. It is not live until it is published. A product
- * has at most one: when there is one already, it is returned as it is, and stays
- * when a later step fails.
+ * has at most one, and there is one default set of `settings`: when there is one
+ * already, it is returned as it is, and stays when a later step fails.
  */
 export const storefrontStudioCreateEntryWorkflow = createWorkflow(
   "storefront-studio-create-entry",

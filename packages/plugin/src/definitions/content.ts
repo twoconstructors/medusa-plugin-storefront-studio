@@ -2,7 +2,7 @@ import { normalizeLocale } from "@medusajs/framework/utils"
 import {
   checkSlug,
   goneFields,
-  refuseOfRecord,
+  refuseNotInType,
   refuseUnknownKeys,
   staysAsStored,
   type Check,
@@ -52,10 +52,10 @@ const MAX_CONTENT_SIZE = 4.5 * 1024 * 1024
 /** `"id":"…",` with an id from the server, which a new block gets later. */
 const BLOCK_ID_SIZE = 50
 
-/** Of an entry, or of an item of a list. */
+/** Of an item of a list. */
 export type FieldValues = Record<string, FieldValue>
 
-/** An item of a list, which is shown wherever its block is. */
+/** An item of a list, which is shown wherever its entry or its block is. */
 export type DraftItem = {
   /** Missing until the item is first saved. */
   id?: string
@@ -63,7 +63,7 @@ export type DraftItem = {
   translations: Translations<TranslatedFields>
 }
 
-/** Of a block, which can have lists too. */
+/** Of an entry or of a block, which can have lists too. */
 export type BlockValues = Record<string, FieldValue | DraftItem[]>
 
 export type DraftBlock = {
@@ -81,7 +81,7 @@ export type DraftContent = {
   slug: string
   /** `null` for all sales channels. */
   sales_channel_ids: string[] | null
-  fields: FieldValues
+  fields: BlockValues
   translations: Translations<EntryTranslation>
   blocks: DraftBlock[]
 }
@@ -213,7 +213,7 @@ export type TranslatedRow = {
   translations?: Record<string, unknown>
 }
 
-/** The rows of a block's items in their order, by the name of the list. */
+/** The rows of the items in their order, by the name of the list. */
 export type ListRows = Record<string, TranslatedRow[]>
 
 /**
@@ -278,8 +278,8 @@ function usableValue(
  * built: with a large original in many languages, it could be hundreds of MB.
  */
 function isTooLarge(content: DraftContent): boolean {
-  const items = content.blocks
-    .flatMap(listsIn)
+  const items = [content, ...content.blocks]
+    .flatMap((owner) => listsIn(owner))
     .reduce((count, [, list]) => count + list.length, 0)
   let left = MAX_CONTENT_SIZE - (content.blocks.length + items) * BLOCK_ID_SIZE
   const add = (value: unknown): void => {
@@ -325,7 +325,7 @@ function checkContent(
     "",
     errors
   )
-  const needsOwn = isPublish && type.record === undefined
+  const needsOwn = isPublish && type.isAddressed
   const title = checkTitle(input.title, needsOwn, errors)
   const slug = checkSlug(input.slug, "slug", errors)
   if (needsOwn && (input.slug ?? "") === "") {
@@ -336,8 +336,9 @@ function checkContent(
     })
   }
   const sales_channel_ids = checkChannels(input.sales_channel_ids, check)
-  if (type.record !== undefined) {
-    refuseOfRecord(
+  if (!type.isAddressed) {
+    refuseNotInType(
+      type,
       {
         title: title !== "",
         slug: slug !== "",
@@ -347,27 +348,35 @@ function checkContent(
       errors
     )
   }
+  /** Of all items and blocks, because an id cannot be there twice. */
+  const ids = new Set<string>()
   const fields = checkFields(
     type,
     input.fields,
     stored?.fields,
     "fields",
     check,
-    checkValue
+    checkValueOrItems(ids)
   )
+  checkKeptIds(fields, stored?.fields, "fields", ids, errors)
+  const translations = checkEntryTranslations(
+    type,
+    input.translations,
+    { title, fields },
+    stored?.translations,
+    check
+  )
+  const blocks = checkBlocks(input.blocks, stored?.blocks, ids, check)
+  if (!type.hasBlocks) {
+    refuseNotInType(type, { blocks: blocks.length > 0 }, "", errors)
+  }
   const content: DraftContent = {
     title,
     slug,
     sales_channel_ids,
     fields,
-    translations: checkEntryTranslations(
-      type,
-      input.translations,
-      { title, fields },
-      stored?.translations,
-      check
-    ),
-    blocks: checkBlocks(input.blocks, stored?.blocks, check),
+    translations,
+    blocks,
   }
   return errors.length > 0
     ? { content: null, errors, warnings }
@@ -535,6 +544,20 @@ function checkValue<Stored>(
     : undefined
 }
 
+/** For `checkFields` of what can have lists. `ids` is as for `checkItems`. */
+const checkValueOrItems =
+  (ids: Set<string>) =>
+  (
+    field: FieldDefinition | ListDefinition,
+    value: unknown,
+    stored: BlockValues[string] | undefined,
+    path: string,
+    check: Check
+  ): BlockValues[string] | undefined =>
+    field.kind === "list"
+      ? checkItems(field, value, stored, path, ids, check)
+      : checkValue(field, value, stored, path, check)
+
 /**
  * `stored` is what the stored draft has in the field, which can have been one of
  * another kind. `ids` has those of the blocks and items before it, and gets those
@@ -652,6 +675,7 @@ function checkId(
 function checkBlocks(
   input: unknown,
   stored: StoredBlock[] = [],
+  ids: Set<string>,
   check: Check
 ): DraftBlock[] {
   const blocks = input ?? []
@@ -664,7 +688,6 @@ function checkBlocks(
     return []
   }
   const before = new Map(stored.map((block) => [block.id, block]))
-  const ids = new Set<string>()
   return blocks.flatMap((block: unknown, index) => {
     const checked = checkBlock(block, index, before, ids, check)
     return checked ? [checked] : []
@@ -728,12 +751,9 @@ function checkBlock(
     stored?.fields,
     `${path}.fields`,
     check,
-    (field: Definition["fields"][string], value, storedValue, fieldPath) =>
-      field.kind === "list"
-        ? checkItems(field, value, storedValue, fieldPath, ids, check)
-        : checkValue(field, value, storedValue, fieldPath, check)
+    checkValueOrItems(ids)
   )
-  checkKeptIds(fields, stored, path, ids, errors)
+  checkKeptIds(fields, stored?.fields, `${path}.fields`, ids, errors)
   return {
     ...(id !== undefined && { id }),
     type: definition.type,
@@ -784,7 +804,7 @@ function keepBlock(
   if (!stays || !kept) {
     return null
   }
-  checkKeptIds(kept.fields, stored, path, ids, check.errors)
+  checkKeptIds(kept.fields, kept.fields, `${path}.fields`, ids, check.errors)
   return kept
 }
 
@@ -794,15 +814,15 @@ function keepBlock(
  */
 function checkKeptIds(
   fields: BlockValues,
-  stored: StoredBlock | undefined,
+  stored: BlockValues | undefined,
   path: string,
   ids: Set<string>,
   errors: ContentError[]
 ): void {
   for (const [name, items] of listsIn({ fields })) {
-    if (items === stored?.fields[name]) {
+    if (items === stored?.[name]) {
       items.forEach((item, index) =>
-        checkId(item.id, index, `${path}.fields.${name}`, ids, errors)
+        checkId(item.id, index, `${path}.${name}`, ids, errors)
       )
     }
   }

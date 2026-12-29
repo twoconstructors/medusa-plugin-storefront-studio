@@ -1,6 +1,6 @@
 # 0014. Site settings
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-29
 - Supersedes: none
 

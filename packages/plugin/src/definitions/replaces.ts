@@ -1,5 +1,5 @@
 // Without Medusa's framework, because the admin uses this too.
-import type { BlockValues } from "./content"
+import type { BlockValues, DraftItem } from "./content"
 import { mapItems } from "./items"
 import type {
   EntryTranslation,
@@ -13,6 +13,7 @@ import type {
  */
 export function withoutReplaces<
   Content extends {
+    fields: BlockValues
     translations?: Translations<EntryTranslation>
     blocks: {
       fields: BlockValues
@@ -21,7 +22,7 @@ export function withoutReplaces<
   },
 >(content: Content): Content {
   return {
-    ...content,
+    ...mapItems(content, withoutReplacesOf),
     // Content from before there were translations stays as it is.
     ...(content.translations && {
       translations: mapValues(content.translations, ({ title, ...rest }) => ({
@@ -31,16 +32,18 @@ export function withoutReplaces<
       })),
     }),
     blocks: content.blocks.map((block) => ({
-      ...mapItems(block, (item) => ({
-        ...item,
-        translations: mapValues(item.translations, withoutReplacesIn),
-      })),
+      ...mapItems(block, withoutReplacesOf),
       ...(block.translations && {
         translations: mapValues(block.translations, withoutReplacesIn),
       }),
     })),
   }
 }
+
+const withoutReplacesOf = (item: DraftItem): DraftItem => ({
+  ...item,
+  translations: mapValues(item.translations, withoutReplacesIn),
+})
 
 function withoutReplacesIn(fields: TranslatedFields): TranslatedFields {
   return Object.fromEntries(

@@ -12,13 +12,21 @@ export type Definition<Field = FieldDefinition | ListDefinition> = {
   together?: string[][]
 }
 
-/** Only a block can have a list: an item's row names the block that it is in. */
-export type ContentTypeDefinition = Definition<FieldDefinition> & {
+/** The rows of the items in its lists name no block. */
+export type ContentTypeDefinition = Definition & {
   /**
-   * The kind of Medusa's record that each entry of the type describes. Such an
-   * entry has no title, address or channels: those are the record's.
+   * Whether its entries have a title, an address and sales channels of their own.
+   * Without them, these are empty in every draft.
    */
+  isAddressed: boolean
+  hasBlocks: boolean
+  /** The kind of Medusa's record that each entry of the type describes. */
   record?: "product"
+  /**
+   * The role of the placement that is made with each entry and stays as long as
+   * it. There is one such entry for each sales channel, and one for all others.
+   */
+  role?: string
 }
 
 type DefinitionOf<Fields extends Definition["fields"]> = Definition<
@@ -38,7 +46,7 @@ export function define<Fields extends Definition["fields"]>(
   return definition
 }
 
-/** The lists of a block, by the name of their field. */
+/** The lists of a content type or a block, by the name of their field. */
 export function listsOf({
   fields,
 }: Pick<Definition, "fields">): [name: string, list: ListDefinition][] {
@@ -46,6 +54,15 @@ export function listsOf({
     ([name, field]): [string, ListDefinition][] =>
       field.kind === "list" ? [[name, field]] : []
   )
+}
+
+/** `undefined` when there is no such list any more, or no such definition. */
+export function listNamed(
+  definition: Pick<Definition, "fields"> | undefined,
+  name: string
+): ListDefinition | undefined {
+  const field = definition?.fields[name]
+  return field?.kind === "list" ? field : undefined
 }
 
 /**

@@ -57,6 +57,8 @@ medusaIntegrationTestRunner({
           "storefront_studio_product_description",
           "storefront_studio_product_grid",
           "storefront_studio_rich_text",
+          "storefront_studio_settings",
+          "storefront_studio_social_link",
         ])
       })
 
@@ -264,6 +266,8 @@ medusaIntegrationTestRunner({
           "StorefrontStudioProductDescription",
           "StorefrontStudioProductGrid",
           "StorefrontStudioRichText",
+          "StorefrontStudioSettings",
+          "StorefrontStudioSocialLink",
         ])
         for (const { prefix, model } of own) {
           expect(prefixes.filter((other) => other.prefix === prefix)).toEqual([

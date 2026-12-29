@@ -25,17 +25,19 @@ import {
   idPrefixOf,
   imageReferences,
   itemsIn,
+  listNamed,
   listsIn,
   listsOf,
   mapItems,
   withListsOf,
   withoutIds,
+  withoutItemIds,
   withoutReplaces,
   type ContentError,
+  type Definition,
   type DraftBlock,
   type DraftContent,
   type LanguageCounts,
-  type StoredBlock,
   type StoredContent,
   type StoreImage,
 } from "../../definitions"
@@ -116,10 +118,13 @@ import * as models from "./models"
 import { parseOptions, type PluginOptions, type Storefront } from "./options"
 import {
   checkPlacements,
+  defaultSlotOf,
   describeSlot,
   HOMEPAGE,
   isCovered,
+  isDefaultSlot,
   placementRoles,
+  refuseRoleOfType,
   toPlacement,
   type Placement,
   type PlacementSlot,
@@ -133,6 +138,9 @@ import {
 } from "./store-tables"
 import type { TextState } from "./texts"
 import { inTurn } from "./turns"
+
+/** The parts of content that have blocks and items of lists. */
+type ContentWithIds = Pick<StoredContent, "fields" | "blocks">
 
 /** What a save replaced, so that the save can be undone. */
 export type PreviousDraft = {
@@ -157,10 +165,10 @@ export type SaveDraftInput = {
   revision: number
   content: DraftContent
   /**
-   * In a restore, the blocks of the version. They count as stored in place of the
-   * draft's, so their ids stay.
+   * In a restore, the content of the version. Its blocks and items count as stored
+   * in place of the draft's, so their ids stay.
    */
-  restored?: StoredBlock[]
+  restored?: ContentWithIds
   user_id: string | null
 }
 
@@ -328,7 +336,8 @@ export default class StorefrontStudioService extends MedusaService({
 
   /**
    * Creates an entry that is not live. Its content must have been checked. A
-   * record of Medusa has at most one entry of a type: when there is one already, it
+   * record of Medusa has at most one entry of a type, and so has the default of a
+   * type with a role, whose placement is made here: when there is one already, it
    * is returned as it is, and `is_new` is `false`.
    */
   @InjectManager()
@@ -339,8 +348,13 @@ export default class StorefrontStudioService extends MedusaService({
   ): Promise<{ entry: EntryWith<Draft>; is_new: boolean }> {
     const { type, record_id, content } = input
     const imageIds = imageIdsIn(type, content)
+    const slot = defaultSlotOf(type)
     const created = await inTurn(
-      [...imageIds, ...(record_id ? [record_id] : [])],
+      [
+        ...imageIds,
+        ...(record_id ? [record_id] : []),
+        ...(slot ? [slotKey(slot)] : []),
+      ],
       () => this.createEntry_(input, imageIds, sharedContext)
     )
     return "existing" in created
@@ -350,7 +364,7 @@ export default class StorefrontStudioService extends MedusaService({
             created.entry,
             toDraft(created.version),
             undefined,
-            []
+            created.placements
           ),
           is_new: true,
         }
@@ -362,7 +376,8 @@ export default class StorefrontStudioService extends MedusaService({
     imageIds: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<
-    { entry: EntryRow; version: VersionRow } | { existing: EntryWith<Draft> }
+    | { entry: EntryRow; version: VersionRow; placements: PlacementSummary[] }
+    | { existing: EntryWith<Draft> }
   > {
     const { type, record_id = null } = input
     if ((contentTypes.get(type)?.record !== undefined) !== (record_id !== null)) {
@@ -383,10 +398,28 @@ export default class StorefrontStudioService extends MedusaService({
         return { existing: await this.retrieveEntry_(id, sharedContext) }
       }
     }
+    const slot = defaultSlotOf(type)
+    if (slot) {
+      await lockSlots([slot], sharedContext)
+      // Read after the lock, as above.
+      const current = await this.findPlacement_(slot, sharedContext)
+      if (current) {
+        return {
+          existing: await this.retrieveEntry_(current.entry_id, sharedContext),
+        }
+      }
+    }
     // There is no earlier draft that an id could come from.
-    refuseBlockIds(input.content.blocks, () => true)
-    const content = withBlockIds(input.content)
+    refuseIds(type, input.content, () => true)
+    const content = withIds(type, input.content)
     const entry = await this.entries_.create({ type, record_id }, sharedContext)
+    const placement =
+      slot &&
+      (await this.writePlacement_(
+        { ...slot, entry_id: entry.id },
+        undefined,
+        sharedContext
+      ))
     const version = await this.versions_.upsert(
       {
         entry_id: entry.id,
@@ -402,7 +435,11 @@ export default class StorefrontStudioService extends MedusaService({
     )
     await this.writeTranslationCounts_(entry, content, sharedContext)
     await this.writeImageUse_(entry.id, version.id, images, sharedContext)
-    return { entry, version }
+    return {
+      entry,
+      version,
+      placements: placement && slot ? [{ id: placement.id, ...slot }] : [],
+    }
   }
 
   /**
@@ -520,9 +557,9 @@ export default class StorefrontStudioService extends MedusaService({
 
   /**
    * Undoes `createEntry`, unless the entry was published and placed since. One
-   * that describes a record of Medusa also stays when it was saved or published
-   * since: someone else can have got the same one from a create of their own, and
-   * the next create returns it. `removeTexts` is as for `deleteEntry`.
+   * that a second create would return also stays when it was saved or published
+   * since: someone else can have got the same one from a create of their own.
+   * `removeTexts` is as for `deleteEntry`.
    */
   @InjectManager()
   @EmitEvents()
@@ -552,9 +589,9 @@ export default class StorefrontStudioService extends MedusaService({
   /**
    * Deletes an entry for good, with its history. Returns what an event has of it:
    * `slug` and `locales` are the addresses it had when it was live. One that is
-   * placed is refused. `removeTexts` runs before anything is deleted, under the
-   * entry's lock, and removes its translations from Medusa: nobody can publish new
-   * ones after it.
+   * placed is refused; of a type with a role, only the default. `removeTexts`
+   * runs before anything is deleted, under the entry's lock, and removes its
+   * translations from Medusa: nobody can publish new ones after it.
    */
   @InjectManager()
   @EmitEvents()
@@ -589,8 +626,8 @@ export default class StorefrontStudioService extends MedusaService({
   /**
    * Deletes the entry and its rows in every table, under the locks of the entry,
    * its draft and its live addresses. Returns its type, its product and those, if
-   * there was one. `isUndo` is for undoing its creation, and refuses one that
-   * describes a record of Medusa and was changed since.
+   * there was one. `isUndo` is for undoing its creation, and refuses one that was
+   * changed since when a second create would return it.
    */
   @InjectTransactionManager()
   protected async deleteEntryRows_(
@@ -606,10 +643,21 @@ export default class StorefrontStudioService extends MedusaService({
     if (!entry) {
       return undefined
     }
-    await refusePlaced(id, sharedContext)
     const { type } = entry
+    const { record, role } = contentTypes.get(type) ?? {}
+    // One of a type with a role is always placed, and its placement goes with it.
+    const placements =
+      role === undefined ? [] : await placementsOf(id, sharedContext)
+    if (role === undefined) {
+      await refusePlaced(id, sharedContext)
+    } else if (!isUndo && placements.some(isDefaultSlot)) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "This is used wherever there is nothing else, so it cannot be deleted."
+      )
+    }
     const product_id = productIdOf(entry)
-    const keepsChanged = isUndo && contentTypes.get(type)?.record !== undefined
+    const keepsChanged = isUndo && (record !== undefined || role !== undefined)
     // Before Medusa's texts are touched. Nobody can publish it from here on.
     if (keepsChanged) {
       await refuseChanged(id, sharedContext)
@@ -636,6 +684,8 @@ export default class StorefrontStudioService extends MedusaService({
     // Someone who deletes one of its images deletes the same rows of its use.
     await lockImagesOf(id, sharedContext)
     await lockAddresses(type, [addresses], sharedContext)
+    // A create for one of them waits, and then makes a new entry.
+    await lockSlots(placements, sharedContext)
     for (const table of this.owned_) {
       await table.delete({ entry_id: id }, sharedContext)
     }
@@ -748,7 +798,7 @@ export default class StorefrontStudioService extends MedusaService({
       live.rows,
       {
         title: content.title,
-        // Only an entry that describes a record has none.
+        // Only an entry of a type without addresses has none.
         slug: content.slug === "" ? null : content.slug,
         published_at: publishedAt,
         all_channels: sales_channel_ids === null,
@@ -764,7 +814,7 @@ export default class StorefrontStudioService extends MedusaService({
   /**
    * Takes an entry offline and frees its addresses. The draft and the history
    * stay. `previous` is `null` when the entry was not live. A live one that is
-   * placed is refused.
+   * placed is refused, and any of a type with a role.
    */
   @InjectManager()
   @EmitEvents()
@@ -801,6 +851,12 @@ export default class StorefrontStudioService extends MedusaService({
     const draft = entry && (await this.lockDraft_(id, sharedContext))
     if (!entry || !draft) {
       throw notFound(id)
+    }
+    if (contentTypes.get(entry.type)?.role !== undefined) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "Content of this type cannot be taken offline."
+      )
     }
     if (entry.published_at === null) {
       // It can have some: see `undoLiveChange`.
@@ -856,8 +912,12 @@ export default class StorefrontStudioService extends MedusaService({
     const current = await this.readLive_(entry, sharedContext)
     // A placement does not, so that a workflow that publishes an entry, places
     // it and then fails can undo both. One that the old state does not cover was
-    // set since, by someone else or by a change that could not be undone.
-    const placements = await placementsOf(id, sharedContext)
+    // set since, by someone else or by a change that could not be undone. Of a
+    // type with a role, it is there from the start and counts only while live.
+    const placements =
+      contentTypes.get(type)?.role === undefined
+        ? await placementsOf(id, sharedContext)
+        : []
     const uncovered =
       live.published_at === null
         ? placements
@@ -1159,16 +1219,16 @@ export default class StorefrontStudioService extends MedusaService({
       throw new RevisionConflictError(toDraftSummary(draft))
     }
 
-    await this.checkBlockIds_(
-      input.id,
-      input.content.blocks,
-      draft.content.blocks,
+    await this.checkIds_(
+      entry,
+      input.content,
+      draft.content,
       input.restored,
       sharedContext
     )
     const published = await publishedRevisions([input.id], sharedContext)
     const isWritten = await hasWrittenTexts(entry, draft, sharedContext)
-    const content = withBlockIds(input.content)
+    const content = withIds(entry.type, input.content)
     const revision = draft.revision + 1
     const version = await this.versions_.upsert(
       {
@@ -1887,10 +1947,17 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ type: string; content: DraftContent }> {
     const { type, draft: current } = await this.retrieveEntry(id, sharedContext)
-    if (contentTypes.get(type)?.record !== undefined) {
+    const definition = contentTypes.get(type)
+    if (definition?.record !== undefined) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
         "This belongs to one product, which has no second one, so it cannot be duplicated."
+      )
+    }
+    if (definition?.role !== undefined) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "There can be only one of these in each place, so it cannot be duplicated."
       )
     }
     const draft = withoutReplaces(current)
@@ -1928,7 +1995,7 @@ export default class StorefrontStudioService extends MedusaService({
         title,
         slug: copySlug(draft.slug, taken),
         sales_channel_ids: draft.sales_channel_ids,
-        fields: draft.fields,
+        fields: withoutItemIds(withDefinedLists(draft, definition)).fields,
         translations: Object.fromEntries(
           Object.entries(draft.translations).map(([locale, translation]) => [
             locale,
@@ -1943,9 +2010,10 @@ export default class StorefrontStudioService extends MedusaService({
           ])
         ),
         blocks: draft.blocks.flatMap((block) => {
-          const definition = blockTypes.get(block.type)
-          const lists = definition && listsOf(definition).map(([name]) => name)
-          return lists ? [withoutIds(withListsOf(block, lists))] : []
+          const blockType = blockTypes.get(block.type)
+          return blockType
+            ? [withoutIds(withDefinedLists(block, blockType))]
+            : []
         }),
       },
     }
@@ -2038,6 +2106,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ row: PlacementRow; replaced: Placement | null }> {
     const { role, sales_channel_id, entry_id } = input
+    refuseRoleOfType(role)
     if (!placementRoles.has(role)) {
       throw new MedusaError(
         MedusaError.Types.INVALID_DATA,
@@ -2088,7 +2157,8 @@ export default class StorefrontStudioService extends MedusaService({
   ): Promise<Placement> {
     const find = () => findPlacements("id = ?", [id], sharedContext)
     const found = await find()
-    if (found.some(({ sales_channel_id }) => sales_channel_id === null)) {
+    found.forEach(({ role }) => refuseRoleOfType(role))
+    if (found.some(isDefaultSlot)) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
         "The default can be replaced but not removed."
@@ -2499,29 +2569,30 @@ export default class StorefrontStudioService extends MedusaService({
 
   /**
    * Refuses an id that cannot be the id of the live row of the block, or of the
-   * item in it: one without the prefix of its table, or one that another entry
+   * item of a list: one without the prefix of its table, or one that another entry
    * has. An id that is not in the stored draft may be one that an undo brings
    * back. One that is stored in the same place stays: the definition can be gone,
-   * or have got another table or prefix since. In a restore, `restored` has the
-   * blocks that count as stored.
+   * or have got another table or prefix since. In a restore, `restored` has what
+   * counts as stored.
    */
   @InjectTransactionManager()
-  protected async checkBlockIds_(
-    entryId: string,
-    blocks: DraftBlock[],
-    draft: StoredBlock[],
-    restored: StoredBlock[] | undefined,
+  protected async checkIds_(
+    { id: entryId, type }: Pick<EntryRow, "id" | "type">,
+    content: DraftContent,
+    draft: ContentWithIds,
+    restored: ContentWithIds | undefined,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
     const isStored = placesIn(restored ?? draft)
-    refuseBlockIds(
-      blocks,
-      (id, prefix, block, list) =>
-        !(prefix && id.startsWith(`${prefix}_`)) && !isStored(id, block, list)
+    refuseIds(
+      type,
+      content,
+      (id, prefix, place) =>
+        !(prefix && id.startsWith(`${prefix}_`)) && !isStored(id, place)
     )
 
     const known = pathsById(draft)
-    const paths = pathsById(blocks)
+    const paths = pathsById(content)
     const added = [...paths.keys()].filter((id) => !known.has(id))
     if (added.length === 0) {
       return
@@ -2531,8 +2602,8 @@ export default class StorefrontStudioService extends MedusaService({
       added.map((id) => `storefront_studio_block:${id}`),
       sharedContext
     )
-    // Of the blocks, and of the items in their lists. A field that is not a list
-    // has nothing with an id in it.
+    // Of the blocks, and of the items in their lists and in the entry's own. A
+    // field that is not a list has nothing with an id in it.
     const taken = await read<{ id: string }>(
       `select distinct ids.id #>> '{}' as id
        from storefront_studio_entry_version v,
@@ -2540,6 +2611,8 @@ export default class StorefrontStudioService extends MedusaService({
            select jsonb_path_query(v.content, '$.blocks[*].id') as id
            union all
            select jsonb_path_query(v.content, '$.blocks[*].fields.*[*].id')
+           union all
+           select jsonb_path_query(v.content, '$.fields.*[*].id')
          ) ids
        where v.entry_id <> ? and v.deleted_at is null
          and ids.id #>> '{}' = any(${textArray(added)})`,
@@ -2558,42 +2631,70 @@ export default class StorefrontStudioService extends MedusaService({
   }
 }
 
+/** The same entry or block without the lists that its definition does not have. */
+const withDefinedLists = <Owner extends Pick<StoredContent, "fields">>(
+  owner: Owner,
+  definition: Definition | undefined
+): Owner =>
+  withListsOf(owner, definition ? listsOf(definition).map(([name]) => name) : [])
+
 /** The path to each block and each item of a list that has an id. */
-function pathsById(blocks: StoredBlock[]): Map<string, string> {
+function pathsById(content: ContentWithIds): Map<string, string> {
   const paths = new Map<string, string>()
-  blocks.forEach((block, index) => {
-    const blockPath = `blocks.${block.id ?? index}`
-    if (block.id !== undefined) {
-      paths.set(block.id, blockPath)
-    }
-    for (const { item, path } of itemsIn(block, blockPath)) {
+  const addItems = (
+    owner: Pick<StoredContent, "fields">,
+    ownerPath: string
+  ) => {
+    for (const { item, path } of itemsIn(owner, ownerPath)) {
       if (item.id !== undefined) {
         paths.set(item.id, path)
       }
     }
+  }
+  addItems(content, "")
+  content.blocks.forEach((block, index) => {
+    const blockPath = `blocks.${block.id ?? index}`
+    if (block.id !== undefined) {
+      paths.set(block.id, blockPath)
+    }
+    addItems(block, blockPath)
   })
   return paths
 }
 
+/** Where an id is: that of a block, or of an item in a list. */
+type IdPlace = {
+  /** The block, or the one with the list. Missing for a list of the entry's own. */
+  block?: DraftBlock
+  /** The name of the field that an item is in. */
+  list?: string
+}
+
 /**
- * Tells whether these blocks have an id in the same place: that of a block of the
- * same type, or in the same list of the same block.
+ * Tells whether this content has an id in the same place: that of a block of the
+ * same type, or in the same list of the entry or of the same block.
  */
 function placesIn(
-  stored: StoredBlock[]
-): (id: string, block: DraftBlock, list?: string) => boolean {
-  const blocksById = new Map(stored.map((block) => [block.id, block]))
-  return (id, { id: blockId, type }, list) => {
-    const block = blockId === undefined ? undefined : blocksById.get(blockId)
-    if (block?.type !== type) {
+  stored: ContentWithIds
+): (id: string, place: IdPlace) => boolean {
+  const blocksById = new Map(stored.blocks.map((block) => [block.id, block]))
+  const isIn = (
+    owner: Pick<StoredContent, "fields">,
+    list: string,
+    id: string
+  ) =>
+    listsIn(owner).some(
+      ([name, items]) => name === list && items.some((item) => item.id === id)
+    )
+  return (id, { block, list }) => {
+    if (!block) {
+      return list !== undefined && isIn(stored, list, id)
+    }
+    const before = block.id === undefined ? undefined : blocksById.get(block.id)
+    if (before?.type !== block.type) {
       return false
     }
-    return (
-      list === undefined ||
-      listsIn(block).some(
-        ([name, items]) => name === list && items.some((item) => item.id === id)
-      )
-    )
+    return list === undefined || isIn(before, list, id)
   }
 }
 
@@ -2602,27 +2703,28 @@ function placesIn(
  * prefix that it should have, if there is a table for it. As in the content check,
  * a refused id is not in the path: its position is.
  */
-function refuseBlockIds(
-  blocks: DraftBlock[],
+function refuseIds(
+  type: string,
+  content: DraftContent,
   isRefused: (
     id: string,
     prefix: string | undefined,
-    block: DraftBlock,
-    /** The name of the field that an item is in. */
-    list?: string
+    place: IdPlace
   ) => boolean
 ): void {
   const errors: ContentError[] = []
   /** Returns the path of what has the id. */
   const check = (
     id: string | undefined,
-    block: DraftBlock,
-    list: string | undefined,
+    place: IdPlace,
     parentPath: string,
     index: number
   ): string => {
-    const prefix = rowPrefixOf(block.type, list)
-    if (id === undefined || !isRefused(id, prefix, block, list)) {
+    const prefix = rowPrefixOf(
+      place.block ? blockTypes.get(place.block.type) : contentTypes.get(type),
+      place.list
+    )
+    if (id === undefined || !isRefused(id, prefix, place)) {
       return `${parentPath}.${id ?? index}`
     }
     const path = `${parentPath}.${index}`
@@ -2633,13 +2735,21 @@ function refuseBlockIds(
     })
     return path
   }
-  blocks.forEach((block, index) => {
-    const path = check(block.id, block, undefined, "blocks", index)
-    for (const [list, items] of listsIn(block)) {
-      items.forEach((item, itemIndex) =>
-        check(item.id, block, list, `${path}.fields.${list}`, itemIndex)
+  const checkItems = (
+    owner: Pick<StoredContent, "fields">,
+    block: DraftBlock | undefined,
+    fieldsPath: string
+  ) => {
+    for (const [list, items] of listsIn(owner)) {
+      items.forEach((item, index) =>
+        check(item.id, { block, list }, `${fieldsPath}.${list}`, index)
       )
     }
+  }
+  checkItems(content, undefined, "fields")
+  content.blocks.forEach((block, index) => {
+    const path = check(block.id, { block }, "blocks", index)
+    checkItems(block, block, `${path}.fields`)
   })
   if (errors.length > 0) {
     throw new InvalidContentError(errors)
@@ -2650,38 +2760,49 @@ function refuseBlockIds(
  * Gives each new block, and each new item of a list, an id with its table's
  * prefix, for its live row.
  */
-function withBlockIds(content: DraftContent): DraftContent {
+function withIds(type: string, content: DraftContent): DraftContent {
+  const withItemIds = <Owner extends Pick<StoredContent, "fields">>(
+    owner: Owner,
+    definition: Definition | undefined
+  ): Owner =>
+    mapItems(owner, (item, list) => ({
+      ...item,
+      id: item.id ?? newId(definition, list),
+    }))
   return {
-    ...content,
-    blocks: content.blocks.map((block) => ({
-      ...mapItems(block, (item, list) => ({
-        ...item,
-        id: item.id ?? newId(block.type, list),
-      })),
-      id: block.id ?? newId(block.type),
-    })),
+    ...withItemIds(content, contentTypes.get(type)),
+    blocks: content.blocks.map((block) => {
+      const definition = blockTypes.get(block.type)
+      return {
+        ...withItemIds(block, definition),
+        id: block.id ?? newId(definition),
+      }
+    }),
   }
 }
 
-function newId(type: string, list?: string): string {
-  const prefix = rowPrefixOf(type, list)
+function newId(definition: Definition | undefined, list?: string): string {
+  const prefix = rowPrefixOf(definition, list)
   if (!prefix) {
     throw new MedusaError(
       MedusaError.Types.UNEXPECTED_STATE,
-      `The block type "${type}"${list ? `, in "${list}",` : ""} has no table with an id prefix.`
+      `The type "${definition?.type}"${list ? `, in "${list}",` : ""} has no table with an id prefix.`
     )
   }
   return generateEntityId(undefined, prefix)
 }
 
 /**
- * Of a block's table, or of the table of one of its lists. `undefined` when there
- * is no such block or list any more.
+ * Of the table of a content type or a block, or of one of its lists. `undefined`
+ * when there is no such type or list any more.
  */
-function rowPrefixOf(type: string, list?: string): string | undefined {
-  const definition = blockTypes.get(type)
-  const field = list === undefined ? definition : definition?.fields[list]
-  return field && "model" in field ? idPrefixOf(field.model) : undefined
+function rowPrefixOf(
+  definition: Definition | undefined,
+  list?: string
+): string | undefined {
+  const model =
+    list === undefined ? definition?.model : listNamed(definition, list)?.model
+  return model === undefined ? undefined : idPrefixOf(model)
 }
 
 /**
@@ -3402,14 +3523,11 @@ async function lockSlots(
   slots: PlacementSlot[],
   sharedContext: Context
 ): Promise<void> {
-  await lockKeys(
-    slots.map(
-      ({ role, sales_channel_id }) =>
-        `storefront_studio_placement:${role}:${sales_channel_id ?? ""}`
-    ),
-    sharedContext
-  )
+  await lockKeys(slots.map(slotKey), sharedContext)
 }
+
+const slotKey = ({ role, sales_channel_id }: PlacementSlot): string =>
+  `storefront_studio_placement:${role}:${sales_channel_id ?? ""}`
 
 /**
  * Locks the keys until the transaction ends, on all servers. They are taken in

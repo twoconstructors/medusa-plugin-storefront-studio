@@ -141,15 +141,11 @@ export const listOfItems = (
     )
 
 /** The content of a new entry of the type, with every field. */
-export const emptyContent = ({
-  fields,
-}: DefinitionDescription): DraftContent => ({
+export const emptyContent = (type: DefinitionDescription): DraftContent => ({
   title: "",
   slug: "",
   sales_channel_ids: null,
-  fields: Object.fromEntries(
-    fields.map((field) => [field.name, emptyValue(field)])
-  ),
+  fields: emptyFields(type),
   translations: {},
   blocks: [],
 })

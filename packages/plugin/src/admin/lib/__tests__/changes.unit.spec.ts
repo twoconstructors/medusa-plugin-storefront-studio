@@ -39,14 +39,14 @@ const hero = (fields: DraftBlock["fields"], id?: string): DraftBlock => ({
   translations: {},
 })
 
-const CONTENT: DraftContent = {
+const CONTENT = {
   title: "About",
   slug: "about",
   sales_channel_ids: null,
   fields: { seo_title: "", hidden: false },
   translations: {},
   blocks: [],
-}
+} satisfies DraftContent
 
 const doc = (...content: object[]) => JSON.stringify({ type: "doc", content })
 const text = (text: string, href?: string) => ({

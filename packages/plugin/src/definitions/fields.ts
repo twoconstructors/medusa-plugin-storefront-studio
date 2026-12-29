@@ -114,9 +114,9 @@ export type FieldDefinition = {
 }
 
 /**
- * A field of a block with several items. Each is a small block: it has an id,
- * fields and translations of its own, and a row in the table of the list. A store
- * gives the model itself, and the registry has its name.
+ * A field of a block or a content type with several items. Each is a small block:
+ * it has an id, fields and translations of its own, and a row in the table of the
+ * list. A store gives the model itself, and the registry has its name.
  */
 export type ListDefinition<Model = string> = {
   kind: "list"
@@ -367,7 +367,7 @@ export const field = {
     onlyWhen,
   }),
 
-  /** Only for a block, and with a model that no other list or block has. */
+  /** With a model that nothing else has. An item cannot have a list itself. */
   list: <Model>({
     label,
     itemLabel,

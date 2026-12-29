@@ -39,7 +39,7 @@ export const storefrontStudioRestoreVersionWorkflow = createWorkflow(
       id: input.id,
       revision: input.revision,
       content,
-      restored: version.blocks,
+      restored: version,
       user_id: input.user_id,
     })
     const warnings = findWarningsStep(entry)
