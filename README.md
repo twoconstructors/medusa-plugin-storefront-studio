@@ -69,11 +69,11 @@ pnpm exec medusa plugin:db:generate
 This repository uses two plugins for Claude Code. Their settings are committed, but each clone installs the plugins once:
 
 ```sh
-claude plugin marketplace add machxi-dev/slipway --scope project
+claude plugin marketplace add twoconstructors/slipway --scope project
 claude plugin marketplace add medusajs/medusa-agent-skills --scope project
 claude plugin install slipway@slipway --scope project
 claude plugin install medusa-dev@medusa --scope project
 ```
 
-- [Slipway](https://github.com/machxi-dev/slipway) runs the scope → build → ship workflow.
+- [Slipway](https://github.com/twoconstructors/slipway) runs the scope → build → ship workflow.
 - [medusa-dev](https://github.com/medusajs/medusa-agent-skills) is Medusa's own plugin: skills for building modules, workflows, API routes and admin screens, plus the MedusaDocs MCP server, which searches Medusa's documentation. It needs no account.
