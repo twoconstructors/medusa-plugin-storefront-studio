@@ -1411,7 +1411,8 @@ export default class StorefrontStudioService extends MedusaService({
 
   /**
    * The draft, or the published version with this number, for someone who may see
-   * it before it is live. `undefined` when it is gone, or in none of the channels.
+   * it before it is live. `undefined` when it is gone, in none of the channels, or
+   * of a type with a role, which has no preview.
    * Those of a version with a `product_id` are the product's: the caller asks
    * Medusa for them before it shows the version.
    */
@@ -1442,12 +1443,14 @@ export default class StorefrontStudioService extends MedusaService({
       return undefined
     }
     const productId = productIdOf(entry)
-    if (
-      productId === null &&
-      contentTypes.get(entry.type)?.record !== undefined
-    ) {
+    const { record, role } = contentTypes.get(entry.type) ?? {}
+    if (productId === null && record !== undefined) {
       // Its channels are those of a record that the caller could not ask for, and
       // its own `null` would mean all.
+      return undefined
+    }
+    if (role !== undefined) {
+      // It has no preview, and its placement says its channel, not its `null`.
       return undefined
     }
     const [version] = await this.listStorefrontStudioEntryVersions(

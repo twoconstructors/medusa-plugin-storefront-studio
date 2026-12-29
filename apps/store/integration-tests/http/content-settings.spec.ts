@@ -873,6 +873,10 @@ medusaIntegrationTestRunner({
       expect(
         (await post(`/${id}/preview-token`, { version: 2 })).status
       ).toBe(404)
+      // No route makes a token for it. One would not show it either.
+      for (const version of [null, 1]) {
+        expect(await service().findPreview(id, version, [])).toBeUndefined()
+      }
       expect(await get(id)).toEqual(published)
       expect(await rows("entry")).toHaveLength(1)
     })
