@@ -224,6 +224,24 @@ medusaIntegrationTestRunner({
       expect([await urls(), await urls(DE)]).toEqual([["/"], ["/"]])
     })
 
+    it("lead to the language that was asked for, also on an original", async () => {
+      const page = await addPage("about", {
+        translations: {
+          [DE]: { slug: "ueber-uns", is_enabled: true, fields: {} },
+        },
+      })
+      const home = await addPage("home", {
+        blocks: [button(`page:${page}`)],
+        translations: { [DE]: { slug: "", is_enabled: false, fields: {} } },
+      })
+      await setHomepage(home)
+      const { locale, blocks } = await read("home", DE)
+      expect([locale, blocks[0].fields.button_link]).toEqual([
+        null,
+        { url: "/ueber-uns" },
+      ])
+    })
+
     it("lead nowhere while a visitor cannot see the target", async () => {
       const top = await addCategory("top")
       const internal = await addCategory("internal", { is_internal: true })

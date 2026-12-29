@@ -12,7 +12,7 @@ A storefront needs a header and a footer menu, each as a finished tree in the vi
 
 **A link can name its target.** A field of kind `link` also accepts `page:<id>`, `product:<id>`, `collection:<id>` and `category:<id>`, in the same text column. A page is named by its entry's id, the others by Medusa's. Rich text accepts only the typed forms, as before. A target that does not exist is a warning on a save and an error on a publish, with the codes `unknown_page`, `unknown_product`, `unknown_collection` and `unknown_category`, as for the products of a grid. A target that exists but is hidden stops nothing.
 
-**The Store API returns where a target is now,** as `{ url }`, for each request: a path that starts at the storefront's own root. The storefront adds what it puts before every address, such as a language. The homepage of the request's channel is at `/`. The language is the one that was asked for, also where the content around the link is shown in the original, because the visitor stays in it. The answer is `null`, or the original's link for a translated one, when nobody can be sent there:
+**The Store API returns where a target is now,** as `{ url }`, for each request: a path that starts at the storefront's own root. The storefront adds what it puts before every address, such as a language. The homepage of the request's channel is at `/`. The language is the one that was asked for, also where the content around the link is shown in the original, because the visitor stays in it. Amended 2026-12-29 (D14.2). The answer is `null`, or the original's link for a translated one, when nobody can be sent there:
 
 | Target | Can be reached when |
 | --- | --- |
