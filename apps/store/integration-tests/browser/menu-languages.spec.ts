@@ -149,13 +149,70 @@ test("labels and links are translated, beside their originals", async ({
   await expect(names(page).nth(2)).toHaveText("Über uns")
   await expect(button(page, "Edit Über uns")).toBeFocused()
 
+  // Another original makes a translation out of date.
+  await choose(page, "Original")
+  const original = drawer(page, "Edit item")
+  await button(page, "Edit Shop").click()
+  await original.getByLabel("Label").fill("Store")
+  await original.getByRole("button", { name: "Save", exact: true }).click()
+  // A heading is one in every language.
+  await button(page, "Edit Jobs").click()
+  await original.getByRole("combobox", { name: "Links to" }).click()
+  await page.getByRole("option", { name: "Heading with no link" }).click()
+  await original.getByRole("button", { name: "Save", exact: true }).click()
+  await choose(page, /^German/)
+  await expect(row(page, "Stellen")).toContainText("A heading with no link")
+  await expect(row(page, "Laden")).toContainText("1 out of date")
+  await button(page, "Edit Laden").click()
+  await expect(drawer(page)).toContainText("English: Store (was “Shop”)")
+  await drawer(page).getByRole("button", { name: "Still correct: Label" }).click()
+  await expect(label(page)).toBeFocused()
+  await done(page).click()
+  await expect(row(page, "Laden")).toContainText("Translated")
+
   await button(page, "Publish").click()
   await expect(summary(page)).toContainText("All 2 texts translated")
   await expect(summary(page)).toContainText(
     "A language that is off shows the original menu."
   )
+  await summary(page).getByRole("switch", { name: "German" }).click()
   await publishSummary(page)
   await expect(liveMessage(page, "Main menu").first()).toBeVisible()
+  await expect(translation(page)).toContainText(
+    "The menu is off in German, so visitors see the original one there."
+  )
+})
+
+test("a link of a language that cannot be reached leaves the original's", async ({
+  page,
+  post,
+  makeMenu,
+  setLanguages,
+}) => {
+  await setLanguages(DE)
+  const make = async (title: string, slug: string) =>
+    (await post(ENTRIES, { type: "page", title, slug })).entry.id
+  const live = await make("About", "about")
+  await post(`${ENTRIES}/${live}/publish`, { revision: 1 })
+  const later = await make("Later", "later")
+  const to = (link: string) => ({
+    translations: { [DE]: { link: { value: link } } },
+  })
+  const id = await makeMenu("Main menu", {
+    items: [
+      { ...item("", `page:${live}`), ...to(`page:${later}`) },
+      item("Below", "/below", 1),
+      // The typed address gives it no name.
+      { ...item("", `page:${later}`), ...to("/spaeter") },
+    ],
+  })
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(row(page, "Later")).toContainText("Hidden: page isn’t published")
+  await choose(page, /^German/)
+  await expect(row(page, "About")).toContainText("/about")
+  await expect(row(page, "About")).not.toContainText("Hidden")
+  await expect(row(page, "Below")).not.toContainText("Hidden")
+  await expect(row(page, "Later")).toContainText("Hidden: page isn’t published")
 })
 
 test("a text that was changed in Medusa has its choice in its item", async ({

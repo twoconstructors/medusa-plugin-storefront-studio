@@ -59,6 +59,7 @@ import {
 } from "../lib/menu-tree"
 import {
   LABEL,
+  hiddenBy,
   LINK,
   linkIn,
   linksOf,
@@ -112,6 +113,14 @@ import { LeftToDo, type Translating } from "./translation-fields"
 const ADD_ITEM_ID = "sfs-add-menu-item"
 /** Of the menu with what is done with all of it. */
 const ACTIONS_ID = "menu"
+
+const withoutLinks = (translations: EditedItem["translations"]) =>
+  Object.fromEntries(
+    Object.entries(translations).map(([locale, { [LINK]: _link, ...texts }]) => [
+      locale,
+      texts,
+    ])
+  )
 
 const sendMenu = sendDraft(MENU)
 
@@ -272,9 +281,10 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
   /** In the language of the form. */
   const itemNameOf = (item: EditedItem): string => {
     const named = namedItem(item)
-    const link = linkIn(named, language?.code)
+    const visitors = { locale: language?.code }
+    const link = linkIn(named, names, visitors)
     return (
-      nameIn(named, names, language?.code) ||
+      nameIn(named, names, visitors) ||
       (link && names.textOf(link)) ||
       text("items.unnamed")
     )
@@ -300,7 +310,14 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
         (items) =>
           items.map((item) =>
             item.key === key
-              ? { ...item, fields: { ...item.fields, [LABEL]: label, [LINK]: link } }
+              ? {
+                  ...item,
+                  fields: { ...item.fields, [LABEL]: label, [LINK]: link },
+                  // A heading is one in every language.
+                  ...(link === "" && {
+                    translations: withoutLinks(item.translations),
+                  }),
+                }
               : item
           ),
         key
@@ -650,8 +667,6 @@ const Items = ({
   const text = (key: string) => t(`storefrontStudio.menus.editor.items.${key}`)
   const language = translating?.language
   const whyHidden = useHiddenReason(menu, known, names, language)
-  const linkOfItem = (item: EditedItem) =>
-    linkIn(namedItem(item), language?.code)
   const errorText = useContentErrorText([])
   const itemOf = (key: string) => rows.find(({ item }) => item.key === key)?.item
   const nameAt = (key: string) => {
@@ -694,12 +709,12 @@ const Items = ({
         onRemove={onRemove}
       >
         {({ item }) => {
-          const link = linkOfItem(item)
+          const link = linkIn(namedItem(item), names, { locale: language?.code })
           const reasons = [
-            whyHidden(link),
+            whyHidden(item),
             ...aboveOf(rows, item.key).map((key) => {
               const above = itemOf(key)
-              return above && whyHidden(linkOfItem(above), nameAt(key))
+              return above && whyHidden(above, nameAt(key))
             }),
           ]
           // One that is hidden from all visitors is not said to be so for some.
@@ -778,7 +793,7 @@ const Items = ({
 const NAMED = 2
 
 /**
- * Why visitors do not get an item, by its link: for all of them, or in some channels.
+ * Why visitors do not get an item: for all of them, or in some channels.
  * In a language, also whether it is switched off there.
  */
 function useHiddenReason(
@@ -796,34 +811,29 @@ function useHiddenReason(
   const users = channels.filter(({ id }) =>
     channelId === null ? !menuAt(menus, place, id)?.isLive : id === channelId
   )
-  /** With the name of the item above that has the link, where it is not its own. */
+  /** With the name of the item, where another one below it is hidden with it. */
   return (
-    link: string,
+    item: EditedItem,
     name?: string
   ): { text: string; isForAll: boolean } | undefined => {
-    const described = names.find(link)
-    if (!described || described.status === "not_allowed") {
-      return undefined
-    }
-    const { status, sales_channel_ids } = described
-    if (status !== "available") {
-      return {
-        text: name === undefined ? text(status) : text("above", { name }),
-        isForAll: true,
-      }
-    }
-    if (language && described.locales[language.code]?.is_enabled === false) {
+    const named = namedItem(item)
+    const locale = language?.code
+    const link = hiddenBy(named, names, { locale })
+    const described = link === undefined ? undefined : names.find(link)
+    if (described) {
       return {
         text:
-          name === undefined
-            ? text("off", { language: language.name })
-            : text("above", { name }),
+          name !== undefined
+            ? text("above", { name })
+            : described.status === "available"
+              ? text("off", { language: language?.name })
+              : text(described.status),
         isForAll: true,
       }
     }
-    const missing = sales_channel_ids
-      ? users.filter(({ id }) => !sales_channel_ids.includes(id))
-      : []
+    const missing = users.filter(
+      ({ id }) => hiddenBy(named, names, { locale, channel: id }) !== undefined
+    )
     if (missing.length === 0) {
       return undefined
     }

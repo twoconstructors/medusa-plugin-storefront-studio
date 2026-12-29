@@ -241,6 +241,14 @@ export const MenuItemTranslation = ({
   const names = useLinkTargets(linksOf(named))
   const labelPath = itemFieldPath(listPath, item.key, LABEL)
   const linkPath = itemFieldPath(listPath, item.key, LINK)
+  const ownLinkPath = translationPath(linkPath, translating.language.code)
+  // A heading has no link in any language. One that is there all the same, such as by
+  // an edit in Medusa, has to be shown, to be settled or taken out.
+  const hasLink =
+    named.link !== "" ||
+    Boolean(item.translations[translating.language.code]?.[LINK]) ||
+    translating.edits.has(ownLinkPath) ||
+    translating.errors[ownLinkPath] !== undefined
 
   return (
     <Drawer open onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -270,8 +278,7 @@ export const MenuItemTranslation = ({
             translating={translating}
             hint={parseTarget(named.link) ? text("translateHint") : undefined}
           />
-          {/* A heading has no link in any language. */}
-          {named.link !== "" && (
+          {hasLink && (
             <TranslationField
               label={text("link")}
               kind="link"
@@ -321,7 +328,7 @@ const Visitors = ({
     ...languages.map(({ code, name }) => ({
       code,
       language: name,
-      name: nameIn(item, names, code),
+      name: nameIn(item, names, { locale: code }),
     })),
   ]
   return (
