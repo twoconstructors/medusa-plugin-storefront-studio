@@ -18,3 +18,4 @@ Decisions that would be expensive to reverse, one file each, named `<number>-<sl
 | [0012](0012-custom-blocks.md) | Custom blocks | accepted |
 | [0013](0013-product-descriptions.md) | Product descriptions | accepted |
 | [0014](0014-site-settings.md) | Site settings | accepted |
+| [0016](0016-form-messages.md) | Form messages | proposed |
