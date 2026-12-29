@@ -283,9 +283,9 @@ test("an upload shows how far it is, and a cancelled one leaves no image", async
     )
   )
 
-  // Three are sent at a time.
+  // Three are sent at a time. The browser tells of its requests a moment later.
   await expect(row(page, "d.png")).toContainText("Waiting")
-  expect(uploads()).toBe(3)
+  await expect.poll(uploads).toBe(3)
   const progress = row(page, "a.png").getByRole("progressbar")
   const percent = async () =>
     Number(await progress.getAttribute("aria-valuenow"))
@@ -691,11 +691,12 @@ test("a large library has pages, and can be loaded again after an error", async 
 test("the keyboard alone is enough", async ({ page, request }) => {
   await store(request, "first.png")
   await openAdmin(page, PATH)
+  // Early, because a key does not wait until the browser listens for the dialog.
+  const chooser = page.waitForEvent("filechooser")
   await uploadButton(page).focus()
   await page.keyboard.press("Enter")
   await expect(drop(page)).toBeFocused()
 
-  const chooser = page.waitForEvent("filechooser")
   await page.keyboard.press("Enter")
   await (
     await chooser
