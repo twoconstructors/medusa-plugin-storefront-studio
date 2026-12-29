@@ -12,7 +12,7 @@ jest.setTimeout(120 * 1000)
 
 const TO = "shop@example.com"
 /** Something that only the visitor's texts have. */
-const PRIVATE = /ilze|cushion/i
+const PRIVATE = /ilze|cush/i
 
 medusaIntegrationTestRunner({
   testSuite: ({ dbConnection, getContainer }) => {
@@ -175,22 +175,19 @@ medusaIntegrationTestRunner({
       const id = await submit()
       await until(() => logged.some((line) => line.includes(id)))
       expect(logged.join("\n")).toContain(
-        "Could not find a notification provider for channel: email"
+        'Medusa has no enabled notification provider for the channel "email"'
       )
       expect(logged.join("\n")).not.toMatch(PRIVATE)
       expect(await messageIds()).toEqual([id])
     })
 
-    it.each([
-      ["The sender is not verified", "The sender is not verified"],
-      ["Refused: ilze@example.com", "an error that is not shown"],
-    ])("that fails with '%s' is logged", async (reason, expected) => {
+    it("that fails is logged, without the provider's words", async () => {
       addProvider(async () => {
-        throw new Error(reason)
+        throw new Error('Rejected as spam: "Is the cush…"')
       })
       const id = await submit()
       await until(() => logged.some((line) => line.includes(id)))
-      expect(logged.join("\n")).toContain(expected)
+      expect(logged.join("\n")).toContain("the email provider failed")
       expect(logged.join("\n")).not.toMatch(PRIVATE)
       expect(await messageIds()).toEqual([id])
       expect(JSON.stringify(await notifications())).not.toMatch(PRIVATE)

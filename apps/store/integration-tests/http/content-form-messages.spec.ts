@@ -108,7 +108,7 @@ medusaIntegrationTestRunner({
       await receive(20, { name: "100% Linen_Fan" })
       await receive(21, { name: "Jo", email: "jo'x@example.com" })
       await receive(22, { name: "Mia", message: "C:\\temp; drop table?" })
-      await receive(23, { name: "Tom" }, { entry_title: "Über uns" })
+      await receive(23, { name: "Tom" }, { entry_title: "U\u0308ber uns" })
 
       expect(await names({ q: "100% l" })).toEqual([1, ["100% Linen_Fan"]])
       expect(await names({ q: "n_f" })).toEqual([1, ["100% Linen_Fan"]])
@@ -116,6 +116,7 @@ medusaIntegrationTestRunner({
       expect(await names({ q: "c:\\TEMP; drop" })).toEqual([1, ["Mia"]])
       // Typed on a Mac, which can write the two dots on their own.
       expect(await names({ q: "u\u0308ber" })).toEqual([1, ["Tom"]])
+      expect(await names({ q: "\u00fcber" })).toEqual([1, ["Tom"]])
       expect(await names({ q: "%" })).toEqual([1, ["100% Linen_Fan"]])
       expect(await names({ q: "nothing" })).toEqual([0, []])
       expect((await names({ q: "" }))[0]).toBe(4)

@@ -80,10 +80,12 @@ options: {
 }
 ```
 
-Medusa needs [a notification provider](https://docs.medusajs.com/resources/infrastructure-modules/notification) for the channel `email`, such as SendGrid. Without one, or when it fails, the message is still stored, and the server's log says that no email was sent.
+Medusa needs [a notification provider](https://docs.medusajs.com/resources/infrastructure-modules/notification) for the channel `email`, such as SendGrid. Without one, or when it fails, the message is still stored, and the server's log says that no email was sent. It does not repeat the provider's own error, which can quote the message.
 
 - **The email has the whole message,** in English around the visitor's words. The provider gets a finished subject, text and HTML as the notification's `content`. Medusa itself keeps only ids and the page's title of it, so nothing of a message stays in Medusa when you delete it. The email in your mailbox does.
 - **`template`** is for a provider that cannot do without the name of a template. It is `storefront-studio-form-message` when you leave it out. The template gets `form_message_id`, `entry_id`, `entry_title`, `locale` and `sales_channel_id`, and not the message.
+
+Each message sends an email, so a script that sends many fills the mailbox too. [A rate limit](#post-storecontentformsentry_idblock_id) in front of the route holds for both.
 
 For anything else, such as an address for each sales channel, leave the option out and write a subscriber for [the event](#when-a-message-arrives).
 

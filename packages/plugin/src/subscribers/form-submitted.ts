@@ -5,7 +5,6 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../modules/storefront-studio"
-import type { FormMessage } from "../modules/storefront-studio/form-messages"
 import { FormEvents } from "../workflows/events"
 
 /**
@@ -53,20 +52,24 @@ export default async function notifyOfFormMessage({
     container
       .resolve(ContainerRegistrationKeys.LOGGER)
       .error(
-        `The form message "${message.id}" is stored, but no email could be sent about it: ${reasonOf(error, message)}`
+        `The form message "${message.id}" is stored, but no email could be sent about it: ${reasonOf(error)}`
       )
   }
 }
 
-/** An email provider can repeat what it was given, and that must not be logged. */
-function reasonOf(error: unknown, message: FormMessage): string {
-  const reason = error instanceof Error ? error.message : ""
-  const isPrivate = [message.name, message.email, message.message].some((text) =>
-    reason.includes(text)
-  )
-  return reason === "" || isPrivate
-    ? "the email provider refused it, with an error that is not shown because it can have the message in it."
-    : reason
+const NO_PROVIDER =
+  /^(Could not find a notification provider|Notification provider \S+ is not enabled)/
+
+/**
+ * Never what the email provider says, because that can quote the message. Only
+ * Medusa's own words about a provider that is missing or off.
+ */
+function reasonOf(error: unknown): string {
+  const text = error instanceof Error ? error.message : ""
+  if (NO_PROVIDER.test(text)) {
+    return 'Medusa has no enabled notification provider for the channel "email".'
+  }
+  return "the email provider failed. Its error is not repeated here, because it can have the message in it."
 }
 
 export const config: SubscriberConfig = {

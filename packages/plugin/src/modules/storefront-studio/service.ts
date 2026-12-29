@@ -2501,7 +2501,11 @@ export default class StorefrontStudioService extends MedusaService({
     input: NewFormMessage,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string> {
-    const { id } = await this.formMessages_.create(input, sharedContext)
+    const { id } = await this.formMessages_.create(
+      // In the form that a search looks for, as the visitor's texts are.
+      { ...input, entry_title: input.entry_title.normalize("NFC") },
+      sharedContext
+    )
     return id
   }
 
