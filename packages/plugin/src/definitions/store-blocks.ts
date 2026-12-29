@@ -364,6 +364,9 @@ function parseList(
   }
   checkConditions(fields, `${path}.fields`)
   checkOtherColumns(model, fields, "itemColumns", `${path}.model`)
+  if (list.depthField !== undefined) {
+    throw malformed(`${path}.depthField`, "left out: only a menu is a tree")
+  }
   return { ...list, model: model.name, fields }
 }
 

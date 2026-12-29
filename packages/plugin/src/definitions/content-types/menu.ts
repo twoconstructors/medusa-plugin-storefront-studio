@@ -13,17 +13,19 @@ export const menuType: ContentTypeDefinition = {
   hasPlaces: true,
   canLoseDefault: true,
   fields: {
-    items: field.list({
-      itemLabel: "Item",
-      model: "StorefrontStudioMenuItem",
+    items: {
+      ...field.list({
+        itemLabel: "Item",
+        model: "StorefrontStudioMenuItem",
+        fields: {
+          label: field.text({ required: true }),
+          /** Without one, the item is a heading. */
+          link: field.link(),
+          /** An item is below the nearest one before it with a smaller depth. */
+          depth: field.number({ min: 0, max: 2, default: 0 }),
+        },
+      }),
       depthField: "depth",
-      fields: {
-        label: field.text({ required: true }),
-        /** Without one, the item is a heading. */
-        link: field.link(),
-        /** An item is below the nearest one before it with a smaller depth. */
-        depth: field.number({ min: 0, max: 2, default: 0 }),
-      },
-    }),
+    },
   },
 }

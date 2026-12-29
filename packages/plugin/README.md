@@ -820,7 +820,7 @@ Then save, publish and restore it with the routes above, like a page. What diffe
 
 ### Menus through the API
 
-[Menus](#menus) are entries of the type `menu`: one for each place that has no channel's own, and at most one for each place and sales channel. Create one first, which takes nothing but these keys:
+[Menus](#menus) are entries of the type `menu`: for each place at most one default, and at most one for each sales channel. Create one first, which takes nothing but these keys:
 
 ```json
 { "type": "menu", "title": "Main menu", "role": "header", "sales_channel_id": null, "copy_from": "sfentry_01…" }
