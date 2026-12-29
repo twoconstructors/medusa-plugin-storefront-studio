@@ -48,6 +48,7 @@ async function Preview({ entry }: { entry: PreviewedPage | PreviewProduct }) {
     return <PageContent page={entry} />
   }
   // The language of the answer, which can be another than the one asked for.
-  const product = await getPreviewProduct(entry.product_id, entry.locale ?? "")
-  return <ProductContent product={product} entry={entry} />
+  const locale = entry.locale ?? ""
+  const product = await getPreviewProduct(entry.product_id, locale)
+  return <ProductContent product={product} entry={entry} locale={locale} />
 }

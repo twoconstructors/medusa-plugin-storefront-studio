@@ -65,6 +65,10 @@ const Footer = ({ settings }: { settings: SettingsEntry | null }) => (
 
 A `404` means that no settings are published yet, so render the page without them. `seo_title`, `seo_description` and `seo_image` are for a page that has none of its own. The plugin does not put them into the answer for the page: do it where you write the page's metadata, and use the page's own `title` before the settings' `seo_title`.
 
+`email` and `phone` are whatever the editor wrote. When you make a `mailto:` or a `tel:` link of one, encode it, and do so only when it is nothing but an address or a number, so that the text cannot add a copy to the message or a code for the phone.
+
+`apps/storefront` does all of that: [`site-frame.tsx`](../../apps/storefront/components/site-frame.tsx) puts the header and the footer around a page in its language, [`contact.ts`](../../apps/storefront/lib/contact.ts) makes the two links, and [`metadata.ts`](../../apps/storefront/lib/metadata.ts) has the texts for search engines.
+
 ### Your store's own blocks
 
 A block that your store [defines itself](../plugin/README.md#your-own-blocks) needs a component like any other. Write the type of its `fields` yourself, next to the component:
