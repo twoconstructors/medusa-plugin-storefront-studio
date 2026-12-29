@@ -1,6 +1,8 @@
 import type { InferTypeOf } from "@medusajs/framework/types"
+import { MedusaError } from "@medusajs/framework/utils"
 import { isRecord } from "../../definitions/is-record"
 import { isStorableText } from "../../definitions/storable-text"
+import type { DateFilter } from "./entries"
 import { InvalidFormError, type FormError } from "./errors"
 import type { StorefrontStudioFormSubmission } from "./models"
 
@@ -29,6 +31,50 @@ export type FormPlace = Pick<
 
 export type NewFormMessage = FormPlace & FormFields
 
+/** A message as an admin reads it. */
+export type FormMessage = { id: string; created_at: string } & NewFormMessage
+
+/** What a list is sorted by, in Medusa's form: `-` is for descending. */
+export const formMessageOrders = [
+  "name",
+  "-name",
+  "created_at",
+  "-created_at",
+] as const
+export type FormMessageOrder = (typeof formMessageOrders)[number]
+
+/** A message has to pass every filter that is there. */
+export type FormMessageFilters = {
+  /** Looked for in what the visitor wrote and in the title of the page. */
+  q?: string
+  entry_id?: string[]
+  /** Does not find a message whose channel is not known. */
+  sales_channel_id?: string[]
+  created_at?: DateFilter
+}
+
+/** Without the row's other columns, which say nothing. */
+export const toFormMessage = (row: FormMessageRow): FormMessage => ({
+  id: row.id,
+  name: row.name,
+  email: row.email,
+  message: row.message,
+  entry_id: row.entry_id,
+  entry_type: row.entry_type,
+  entry_title: row.entry_title,
+  block_id: row.block_id,
+  locale: row.locale,
+  sales_channel_id: row.sales_channel_id,
+  created_at: new Date(row.created_at).toISOString(),
+})
+
+export function formMessageNotFound(id: string): MedusaError {
+  return new MedusaError(
+    MedusaError.Types.NOT_FOUND,
+    `There is no form message with the id "${id}".`
+  )
+}
+
 /**
  * One address and nothing around it. Whether it exists is only known once
  * something is sent there, so this stays wide and takes letters of any language.
@@ -55,7 +101,10 @@ export function parseFormFields(input: unknown): FormFields {
     // A form that is sent without a script has "\r\n" for each line break, which
     // `maxlength` counts as one character.
     const text =
-      typeof value === "string" ? value.trim().replace(/\r\n?/g, "\n") : ""
+      typeof value === "string"
+        ? // In the form that a search looks for.
+          value.trim().replace(/\r\n?/g, "\n").normalize("NFC")
+        : ""
     const problem = problemOf(name, value, text)
     if (problem) {
       errors.push({ path: name, ...problem })
@@ -106,7 +155,7 @@ function problemOf(
   return undefined
 }
 
-function isEmail(text: string): boolean {
+export function isEmail(text: string): boolean {
   const domain = text.split("@").at(-1) ?? ""
   return (
     EMAIL.test(text) &&

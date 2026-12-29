@@ -93,6 +93,12 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **Sidebar sub-items** need an explicit `rank`.
 - **List toolbar:** the bar on Medusa's Products and Orders lists comes from `_DataTable`, which is internal and deprecated, so a plugin cannot import it. The public `DataTable` puts filter, sort and search together on the right. We build a small bar of our own from `@medusajs/ui` parts.
 
+## Notifications
+
+- **What Medusa keeps** of a notification is `to`, `template`, `data`, `provider_data` and the ids, for good, and its admin routes return it. It does not keep `content` with the subject, text and HTML, so personal data belongs only there.
+- **`createNotifications`** throws when no provider has the channel and when the provider fails, and has stored a row by then. With an `idempotency_key`, one that was sent is not sent again, and one that failed is.
+- **A database error's message has the whole query with its values,** and Medusa logs it. Where a value is personal, throw another error in its place.
+
 ## Files
 
 - **`listFiles`** in the File Module throws unless it is filtered by id. The media library therefore needs its own table.

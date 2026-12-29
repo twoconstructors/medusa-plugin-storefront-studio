@@ -1,5 +1,6 @@
 import { defineMiddlewares } from "@medusajs/framework/http"
 import { adminEntriesMiddlewares } from "./admin/content/entries/middlewares"
+import { adminFormMessagesMiddlewares } from "./admin/content/form-messages/middlewares"
 import { adminImagesMiddlewares } from "./admin/content/images/middlewares"
 import { adminPlacementsMiddlewares } from "./admin/content/placements/middlewares"
 import { adminProductsMiddlewares } from "./admin/content/products/middlewares"
@@ -13,6 +14,7 @@ import { storeSettingsMiddlewares } from "./store/content/settings/middlewares"
 export default defineMiddlewares({
   routes: [
     ...adminEntriesMiddlewares,
+    ...adminFormMessagesMiddlewares,
     ...adminImagesMiddlewares,
     ...adminPlacementsMiddlewares,
     ...adminProductsMiddlewares,

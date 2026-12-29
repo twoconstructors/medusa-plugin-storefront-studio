@@ -70,6 +70,23 @@ The editor opens the page at `url` and `preview_path` in a frame, with `type`, `
 - **send three headers:** `Content-Security-Policy: frame-ancestors https://admin.example.com`, with the address of your Medusa admin, so that the admin can show the page in a frame and nobody else can; `Referrer-Policy: no-referrer`, because the page's address has the token; and `X-Robots-Tag: noindex`. It must not be cached either;
 - **talk to the editor** with `postMessage`. Every message is `{ source: "storefront-studio", type }`. The page sends `ready` to `window.parent`, at the admin's exact address, each time it is loaded. The editor sends `refresh` after a save of the draft or of an image's alt text, and `token`, with a new `token`, before the old one expires. The page then fetches the draft again, without a reload. A page that reloads instead says `ready` again each time, and the editor stops answering that after three times in a minute. The page has to check that a message comes from the admin's address and from `window.parent`.
 
+### Emails about form messages
+
+Every message from a [Contact form](#post-storecontentformsentry_idblock_id) is stored. To get an email about each one too, name an address:
+
+```ts
+options: {
+  formNotifications: { to: "hello@balticlinen.example" },
+}
+```
+
+Medusa needs [a notification provider](https://docs.medusajs.com/resources/infrastructure-modules/notification) for the channel `email`, such as SendGrid. Without one, or when it fails, the message is still stored, and the server's log says that no email was sent.
+
+- **The email has the whole message,** in English around the visitor's words. The provider gets a finished subject, text and HTML as the notification's `content`. Medusa itself keeps only ids and the page's title of it, so nothing of a message stays in Medusa when you delete it. The email in your mailbox does.
+- **`template`** is for a provider that cannot do without the name of a template. It is `storefront-studio-form-message` when you leave it out. The template gets `form_message_id`, `entry_id`, `entry_title`, `locale` and `sales_channel_id`, and not the message.
+
+For anything else, such as an address for each sales channel, leave the option out and write a subscriber for [the event](#when-a-message-arrives).
+
 ### Your own blocks
 
 A block of your own has a model in a module of your store and a definition in the plugin's options. The definition gives it a form in [the editor](#the-editor) and the checks on the server, so it needs no admin code. It is translated, previewed, published and returned by the Store API like the plugin's own blocks. This guide makes a Testimonial, a quote with a name and a photo.
@@ -1039,6 +1056,41 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 
 `GET /admin/content/images` returns `{ images, count, offset, limit }`, without `translations`, `used_in` and `earlier_versions`. Its parameters have the form of [those for entries](#list-entries): `q` for a text in the name, `type` with one or several, such as `image/png`, `is_used` with `true` or `false`, `created_at`, and `order` with `name` or `created_at`. The last uploaded comes first when you leave `order` out.
 
+### Form messages
+
+What visitors sent through a contact form. A role of Medusa needs the permission to read customers for the first two routes, and the one to delete them for the third.
+
+| Route | What it does |
+| --- | --- |
+| `GET /admin/content/form-messages` | Lists the messages, the last one first |
+| `GET /admin/content/form-messages/:id` | Returns one as `{ form_message }` |
+| `DELETE /admin/content/form-messages/:id` | Deletes one for good, and returns `{ id, object: "form_message", deleted: true }` |
+
+```json
+{
+  "form_messages": [
+    {
+      "id": "sfmessage_01…",
+      "name": "Ilze Kalniņa",
+      "email": "ilze@example.com",
+      "message": "Do you still make the striped cushion?",
+      "entry_id": "sfentry_01…",
+      "entry_type": "page",
+      "entry_title": "Contact us",
+      "block_id": "sfcontact_01…",
+      "locale": null,
+      "sales_channel_id": "sc_01…",
+      "created_at": "2026-12-22T10:04:00.000Z"
+    }
+  ],
+  "count": 1,
+  "offset": 0,
+  "limit": 20
+}
+```
+
+`entry_title` is the page's title when the message was sent, or the product's for a description. The page itself can be gone. `locale` is `null` for the original, and `sales_channel_id` when it is not known. The list takes `q`, which looks in the three texts and the page's title, `entry_id` and `sales_channel_id` with one value or several, `created_at` with `$gte`, `$gt`, `$lte` and `$lt`, `limit`, `offset`, and `order`: `created_at` or `name`, with a leading `-` for descending.
+
 ### Content types and blocks
 
 `GET /admin/content/definitions` returns `{ content_types, block_types }`, which is all that a form for an entry or a block needs. This is the Hero, with two of its five fields:
@@ -1163,7 +1215,11 @@ An upload, a new name and a delete send no event. They change nothing that visit
 
 ### When a message arrives
 
-`storefront_studio.form.submitted`, which is `FormEvents.SUBMITTED`, has `{ id, entry_id, entry_type, block_id, locale, sales_channel_id }`. `id` is that of the message, `locale` is `null` for the original, and `sales_channel_id` is `null` when it is not known. What the visitor wrote is not in it, because an event bus can keep its events long after the message was deleted.
+`storefront_studio.form.submitted`, which is `FormEvents.SUBMITTED`, has `{ id, entry_id, entry_type, block_id, locale, sales_channel_id }`. `id` is that of the message, `locale` is `null` for the original, and `sales_channel_id` is `null` when it is not known. What the visitor wrote is not in it, because an event bus can keep its events long after the message was deleted. Read it with the service, which returns `undefined` for a message that is gone:
+
+```ts
+const message = await container.resolve("storefrontStudio").findFormMessage(data.id)
+```
 
 ## Check a page before it is published
 
@@ -1184,7 +1240,7 @@ storefrontStudioPublishEntryWorkflow.hooks.validate(async ({ type, content }) =>
 })
 ```
 
-The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow`, `storefrontStudioDeleteImageWorkflow` and `storefrontStudioSubmitFormWorkflow`, which does not check whether the form is live. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
+The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow`, `storefrontStudioDeleteImageWorkflow`, `storefrontStudioDeleteFormMessageWorkflow` and `storefrontStudioSubmitFormWorkflow`, which does not check whether the form is live. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
 
 `storefrontStudioDeleteChannelEntryWorkflow` deletes the [site settings](#site-settings) of a sales channel that is gone. The plugin runs it by itself for each channel that is deleted in Medusa. Run it only for settings that were left over after an error. The server's log then names the channel:
 

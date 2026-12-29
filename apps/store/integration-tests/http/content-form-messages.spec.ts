@@ -1,0 +1,215 @@
+/** What an admin sees of the messages from contact forms, and deletes. */
+import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { Modules } from "@medusajs/framework/utils"
+import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
+import { storefrontStudioSubmitFormWorkflow } from "medusa-plugin-storefront-studio/workflows"
+
+jest.setTimeout(120 * 1000)
+
+const URL = "/admin/content/form-messages"
+
+medusaIntegrationTestRunner({
+  testSuite: ({ api, dbConnection, getContainer }) => {
+    let admin: { headers: Record<string, string> }
+
+    /** The answer to a request, also when it is an error. */
+    const get = async (path = "", params: object = {}) =>
+      await api
+        .get(`${URL}${path}`, { ...admin, params })
+        .catch(({ response }) => response)
+    const remove = async (id: string) =>
+      await api.delete(`${URL}/${id}`, admin).catch(({ response }) => response)
+
+    /** A message, received at noon on this day of December. Returns its id. */
+    const receive = async (
+      day: number,
+      fields: { name: string; email?: string; message?: string },
+      place: object = {}
+    ): Promise<string> => {
+      const { result } = await storefrontStudioSubmitFormWorkflow(
+        getContainer()
+      ).run({
+        input: {
+          place: {
+            entry_id: "sfentry_contact",
+            entry_type: "page",
+            entry_title: "Contact us",
+            block_id: "sfcontact_1",
+            locale: null,
+            sales_channel_id: "sc_web",
+            ...place,
+          },
+          fields: { email: "a@example.com", message: "Hello", ...fields },
+        },
+      })
+      await dbConnection.raw(
+        "update storefront_studio_form_submission set created_at = ? where id = ?",
+        [`2026-12-${day}T12:00:00Z`, result.id]
+      )
+      return result.id
+    }
+
+    /** The names in the answer, with the number of messages on all pages. */
+    const names = async (params: object) => {
+      const { status, data } = await get("", params)
+      expect({ status, message: data.message }).toEqual({ status: 200 })
+      return [data.count, data.form_messages.map(({ name }) => name)]
+    }
+
+    beforeEach(async () => {
+      const email = "anna@example.com"
+      const password = "supersecret"
+      const { authIdentity } = await getContainer()
+        .resolve(Modules.AUTH)
+        .register("emailpass", { body: { email, password } })
+      await createUserAccountWorkflow(getContainer()).run({
+        input: {
+          authIdentityId: authIdentity!.id,
+          userData: { email, first_name: "Anna" },
+        },
+      })
+      const { data } = await api.post("/auth/user/emailpass", {
+        email,
+        password,
+      })
+      admin = { headers: { authorization: `Bearer ${data.token}` } }
+    })
+
+    it("is read with where it came from", async () => {
+      const id = await receive(
+        20,
+        { name: "Ilze", email: "ilze@example.com", message: "One\nTwo" },
+        { locale: "de-DE", sales_channel_id: null }
+      )
+      const expected = {
+        id,
+        name: "Ilze",
+        email: "ilze@example.com",
+        message: "One\nTwo",
+        entry_id: "sfentry_contact",
+        entry_type: "page",
+        entry_title: "Contact us",
+        block_id: "sfcontact_1",
+        locale: "de-DE",
+        sales_channel_id: null,
+        created_at: "2026-12-20T12:00:00.000Z",
+      }
+
+      expect((await get()).data).toEqual({
+        form_messages: [expected],
+        count: 1,
+        offset: 0,
+        limit: 20,
+      })
+      expect((await get(`/${id}`)).data).toEqual({ form_message: expected })
+    })
+
+    it("is found by each of its texts, whatever they have in them", async () => {
+      await receive(20, { name: "100% Linen_Fan" })
+      await receive(21, { name: "Jo", email: "jo'x@example.com" })
+      await receive(22, { name: "Mia", message: "C:\\temp; drop table?" })
+      await receive(23, { name: "Tom" }, { entry_title: "Über uns" })
+
+      expect(await names({ q: "100% l" })).toEqual([1, ["100% Linen_Fan"]])
+      expect(await names({ q: "n_f" })).toEqual([1, ["100% Linen_Fan"]])
+      expect(await names({ q: "JO'X@" })).toEqual([1, ["Jo"]])
+      expect(await names({ q: "c:\\TEMP; drop" })).toEqual([1, ["Mia"]])
+      // Typed on a Mac, which can write the two dots on their own.
+      expect(await names({ q: "u\u0308ber" })).toEqual([1, ["Tom"]])
+      expect(await names({ q: "%" })).toEqual([1, ["100% Linen_Fan"]])
+      expect(await names({ q: "nothing" })).toEqual([0, []])
+      expect((await names({ q: "" }))[0]).toBe(4)
+    })
+
+    it("passes every filter that is given", async () => {
+      await receive(20, { name: "A" }, { sales_channel_id: "sc_outlet" })
+      await receive(21, { name: "B" }, { sales_channel_id: null })
+      await receive(22, { name: "C" }, { entry_id: "sfentry_other" })
+      await receive(23, { name: "D" })
+
+      expect(await names({ sales_channel_id: "sc_web" })).toEqual([
+        2,
+        ["D", "C"],
+      ])
+      expect(
+        await names({ sales_channel_id: ["sc_web", "sc_outlet"] })
+      ).toEqual([3, ["D", "C", "A"]])
+      expect(await names({ entry_id: "sfentry_other" })).toEqual([1, ["C"]])
+      expect(
+        await names({ created_at: { $gte: "2026-12-21", $lt: "2026-12-23" } })
+      ).toEqual([2, ["C", "B"]])
+      expect(
+        await names({
+          sales_channel_id: "sc_web",
+          created_at: { $gte: "2026-12-23" },
+          q: "d",
+        })
+      ).toEqual([1, ["D"]])
+    })
+
+    it("is sorted and comes in pages", async () => {
+      await receive(20, { name: "bea" })
+      await receive(22, { name: "Anna" })
+      await receive(21, { name: "Carl" })
+
+      expect(await names({})).toEqual([3, ["Anna", "Carl", "bea"]])
+      expect(await names({ order: "created_at" })).toEqual([
+        3,
+        ["bea", "Carl", "Anna"],
+      ])
+      expect(await names({ order: "name" })).toEqual([
+        3,
+        ["Anna", "bea", "Carl"],
+      ])
+      expect(await names({ order: "-name", limit: 1, offset: 1 })).toEqual([
+        3,
+        ["bea"],
+      ])
+    })
+
+    it.each([
+      { order: "email" },
+      { limit: 101 },
+      { unknown: "1" },
+      { q: "a\0" },
+      { created_at: { $gte: "yesterday" } },
+    ])("answers %j with an error", async (params) => {
+      expect((await get("", params)).status).toBe(400)
+    })
+
+    it("is deleted for good, once", async () => {
+      const id = await receive(20, { name: "Ilze" })
+      const other = await receive(21, { name: "Other" })
+
+      const answers = await Promise.all([remove(id), remove(id)])
+      expect(answers.map(({ status }) => status).sort()).toEqual([200, 404])
+      expect(answers.find(({ status }) => status === 200).data).toEqual({
+        id,
+        object: "form_message",
+        deleted: true,
+      })
+
+      const { rows } = await dbConnection.raw(
+        "select id from storefront_studio_form_submission"
+      )
+      expect(rows).toEqual([{ id: other }])
+      for (const gone of [id, "sfmessage_none", "%00"]) {
+        expect((await get(`/${gone}`)).status).toBe(404)
+        expect((await remove(gone)).status).toBe(404)
+      }
+    })
+
+    it("is not for anyone without an admin login", async () => {
+      const id = await receive(20, { name: "Ilze" })
+      admin = { headers: {} }
+      for (const answer of [
+        await get(),
+        await get(`/${id}`),
+        await remove(id),
+      ]) {
+        expect(answer.status).toBe(401)
+        expect(answer.data).toEqual({ message: "Unauthorized" })
+      }
+    })
+  },
+})

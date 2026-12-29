@@ -79,7 +79,14 @@ import {
   SALES_CHANNEL_REQUIRED,
 } from "./errors"
 import { addExtraLocales } from "./extra-locales"
-import type { FormMessageRow, NewFormMessage } from "./form-messages"
+import {
+  toFormMessage,
+  type FormMessage,
+  type FormMessageFilters,
+  type FormMessageOrder,
+  type FormMessageRow,
+  type NewFormMessage,
+} from "./form-messages"
 import {
   imageNotFound,
   toImage,
@@ -116,7 +123,12 @@ import {
   type PreviousLive,
 } from "./live"
 import * as models from "./models"
-import { parseOptions, type PluginOptions, type Storefront } from "./options"
+import {
+  parseOptions,
+  type FormNotifications,
+  type PluginOptions,
+  type Storefront,
+} from "./options"
 import {
   checkPlacements,
   describeSlot,
@@ -346,6 +358,11 @@ export default class StorefrontStudioService extends MedusaService({
   /** The code of the language that originals are in, if the store named it. */
   async getDefaultLocale(): Promise<string | null> {
     return this.options_.defaultLocale
+  }
+
+  /** Whom to tell about a form's message. `null` when nobody is to be told. */
+  async getFormNotifications(): Promise<FormNotifications | null> {
+    return this.options_.formNotifications
   }
 
   /** The storefronts that can show a preview, in the order of the option. */
@@ -2488,6 +2505,66 @@ export default class StorefrontStudioService extends MedusaService({
     return id
   }
 
+  /**
+   * A page of the messages that pass the filters, and the number of messages on
+   * all pages.
+   */
+  @InjectManager()
+  async listFormMessages(
+    filters: FormMessageFilters,
+    page: { order: FormMessageOrder; offset: number; limit: number },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ form_messages: FormMessage[]; count: number }> {
+    return await this.listFormMessages_(
+      filters,
+      page,
+      inOneSnapshot(sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async listFormMessages_(
+    filters: FormMessageFilters,
+    page: { order: FormMessageOrder; offset: number; limit: number },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ form_messages: FormMessage[]; count: number }> {
+    const { conditions, values } = formMessageConditions(filters)
+    const from = `from storefront_studio_form_submission m
+      where m.deleted_at is null
+        ${conditions.map((condition) => `and ${condition}`).join(" ")}`
+    const [{ count }] = await read<{ count: string }>(
+      `select count(*) as count ${from}`,
+      values,
+      sharedContext
+    )
+    const rows = await read<FormMessageRow>(
+      `select m.* ${from}
+       order by ${formMessagesSortedBy[page.order]}, m.id desc limit ? offset ?`,
+      [...values, page.limit, page.offset],
+      sharedContext
+    )
+    return { form_messages: rows.map(toFormMessage), count: Number(count) }
+  }
+
+  /** `undefined` when there is none, or none any more. */
+  @InjectManager()
+  async findFormMessage(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<FormMessage | undefined> {
+    // PostgreSQL would fail on it, and no message can have it.
+    if (!isStorableText(id)) {
+      return undefined
+    }
+    const [row] = await read<FormMessageRow>(
+      `select * from storefront_studio_form_submission
+       where id = ? and deleted_at is null`,
+      [id],
+      sharedContext
+    )
+    return row && toFormMessage(row)
+  }
+
   /** Deletes a message for good. Returns whether there was one. */
   @InjectManager()
   @EmitEvents()
@@ -3233,6 +3310,51 @@ function imageConditions({ q, type, created_at, is_used }: ImageFilters): {
     )
   }
   addDates("i.created_at", created_at, add)
+  return { conditions, values }
+}
+
+const formMessagesSortedBy: Record<FormMessageOrder, string> = {
+  name: "lower(m.name)",
+  "-name": "lower(m.name) desc",
+  created_at: "m.created_at",
+  "-created_at": "m.created_at desc",
+}
+
+/** The filters in SQL, for the message `m`. */
+function formMessageConditions({
+  q,
+  entry_id,
+  sales_channel_id,
+  created_at,
+}: FormMessageFilters): {
+  conditions: string[]
+  values: string[]
+} {
+  const conditions: string[] = []
+  const values: string[] = []
+  const add = (condition: string, ...itsValues: string[]) => {
+    conditions.push(condition)
+    values.push(...itsValues)
+  }
+  if (q) {
+    // As the texts are stored.
+    const pattern = containing(q.normalize("NFC"))
+    const columns = ["name", "email", "message", "entry_title"]
+    add(
+      `(${columns.map((column) => `m.${column} ilike ?`).join(" or ")})`,
+      ...columns.map(() => pattern)
+    )
+  }
+  if (entry_id) {
+    add(`m.entry_id = any(${textArray(entry_id)})`, ...entry_id)
+  }
+  if (sales_channel_id) {
+    add(
+      `m.sales_channel_id = any(${textArray(sales_channel_id)})`,
+      ...sales_channel_id
+    )
+  }
+  addDates("m.created_at", created_at, add)
   return { conditions, values }
 }
 
