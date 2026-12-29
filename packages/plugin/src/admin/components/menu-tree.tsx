@@ -390,6 +390,7 @@ const TreeRow = ({
       data-dragged={isDragging || undefined}
       data-carried={isCarried || undefined}
       data-line={line}
+      data-off={isOff || undefined}
       onKeyDownCapture={(event) => {
         const { altKey, ctrlKey, metaKey, shiftKey, target } = event
         const move = MOVES[event.key]

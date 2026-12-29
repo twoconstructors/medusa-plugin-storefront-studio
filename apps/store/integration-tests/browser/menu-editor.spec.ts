@@ -529,5 +529,6 @@ test.describe("on a phone", () => {
     await button(page, "Edit Shirts").click()
     // It slides in.
     await expect.poll(() => tooWide(page, "[role=dialog]")).toEqual([])
+    expect(await tapHeight(save(page))).toBeGreaterThanOrEqual(44)
   })
 })

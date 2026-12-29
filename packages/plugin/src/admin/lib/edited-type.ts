@@ -6,6 +6,12 @@ export type EditedType = "page" | "product" | "settings" | "menu"
 /** Around every form of a draft, in the page editor and on the page of the settings. */
 export const DRAFT_FORM = ".sfs-draft"
 
+/**
+ * Of a drawer over such a form that has fields of the draft itself. The keys for an
+ * undo stay the browser's there.
+ */
+export const DRAFT_DRAWER = ".sfs-draft-drawer"
+
 /** What search engines and shared links get, in every type that has it. */
 const FOR_SEARCH = /^seo_|^hide_from_search$/
 

@@ -367,6 +367,15 @@ A description opens in [the editor](#the-editor) of the pages, with these differ
 - **Used by** says who gets the menu: all sales channels that have none of their own in the place, or one channel. A place has one menu for each, so what is taken cannot be chosen, and says which menu has it. A channel's own menu takes over from the default one with its first publish.
 - **Delete,** in a menu's menu, first says what visitors have in its place then: the default menu, or none. It is for good, with the translations and all earlier versions.
 
+Click a menu's name to open it. The page shows its place, who uses it and its items. It saves itself, and visitors see nothing of it until you publish. <kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>Z</kbd> undoes a change, and with <kbd>Shift</kbd> too, redoes it.
+
+- **Add item** asks what the item leads to: a page, a product, a collection, a product category, a web address, or nothing for a heading. Leave the label empty to use the name of what it leads to, in each language. **Save** in the drawer puts the item at the end of the menu. The pencil of a row opens it again.
+- **To move an item,** drag it up or down, and to the right to put it under the item above, up to three levels. What is under it goes along. With the keyboard, press <kbd>Space</kbd> on its handle, move it with the arrow keys and press <kbd>Space</kbd> again, or press <kbd>Alt</kbd> with an arrow key. The three dots at the end of a row have the same steps, and **Remove**, which takes out everything under the item too.
+- **"Hidden"** in a row says why visitors do not get the item: what it leads to is not published, switched off in the language, not in a sales channel, or deleted, or the item above is hidden. It comes back by itself when that changes. Only an item whose target is deleted stops a publish.
+- **The language** is chosen at the top, in a store that has more than one. Open an item to translate its label, or to give it another link there. It is saved as you type, and shows what visitors see in every language. A text that was changed in Medusa has its two versions to choose from. Add, move and remove items in the original.
+- **Publish** opens a summary of what is different first, with a switch for each language. A language that is off shows the original menu.
+- **Rename**, **History** and **Delete** are in the menu at the top. History works as for [site settings](#site-settings).
+
 ### Site settings
 
 **Site settings**, at `/app/storefront/settings`, has what every page of your storefront shares: the name, the logo and the text of the footer, the contact details, an announcement, the social links, and the texts and the image for search engines and shared links that a page without its own gets. Your storefront reads them from [one route](#get-storecontentsettings).
@@ -735,7 +744,7 @@ The published entries of a type, for sitemaps and static builds. They have the f
 { "entries": [], "count": 0, "offset": 0, "limit": 20 }
 ```
 
-`limit` is 20 unless you give another, and at most 100. Use `offset` to get the next page. `count` is the number of entries on all pages. A publish, an unpublish or a delete between two requests moves the entries, so one can appear twice or be missed. An unknown type gives the same `404`, and so do `product` and `settings`, which only [their](#get-storecontentproductsproduct_id) [own routes](#get-storecontentsettings) have.
+`limit` is 20 unless you give another, and at most 100. Use `offset` to get the next page. `count` is the number of entries on all pages. A publish, an unpublish or a delete between two requests moves the entries, so one can appear twice or be missed. An unknown type gives the same `404`, and so do `product`, `settings` and `menu`, which have [routes](#get-storecontentproductsproduct_id) [of their](#get-storecontentsettings) [own](#get-storecontentmenusrole).
 
 The list includes pages that are hidden from search engines. Leave those with `fields.hide_from_search` out of a sitemap. Without a `locale`, it has every page, with its address in each language in `alternates`, so a sitemap needs no requests for the other languages. With a `locale`, it has the pages that are on in that language.
 
@@ -1206,7 +1215,7 @@ The events of an entry have `{ id, type, slug, locales }`. A publish that change
 
 `locales` has the addresses in other languages, as `{ locale, slug }`, with `previous_slug` when a publish changed one. It lists the languages in which the page has an address of its own, or had one before the publish. In every other language the page is, and was, at the original's address, so refresh `slug` and `previous_slug` there. Languages that are off are listed too.
 
-The `slug` of [site settings](#get-storecontentsettings) is always `null`, because they have no address: after an event with the `type` `settings`, refresh every page that shows them. Deleting a channel's own settings sends one too, and the default ones take over.
+The `slug` of [site settings](#get-storecontentsettings) is always `null`, because they have no address: after an event with the `type` `settings`, refresh every page that shows them. Deleting a channel's own settings sends one too, and the default ones take over. The same goes for [menus](#get-storecontentmenusrole), with the `type` `menu`.
 
 `EntryEvents` has the names:
 

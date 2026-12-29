@@ -4,28 +4,28 @@ import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
 import { parseTarget } from "../../definitions/links"
 import type { EditedItem } from "../lib/blocks"
-import { itemFieldPath } from "../lib/draft-parts"
+import { itemFieldPath, translationPath } from "../lib/draft-parts"
 import type { Languages } from "../lib/languages"
 import { useLinkTargets, type LinkTargets } from "../lib/link-targets"
+import {
+  LABEL,
+  LINK,
+  linksOf,
+  namedItem,
+  nameIn,
+  type NamedItem,
+} from "../lib/menu-names"
 import { asShown } from "../lib/use-page-title"
 import { ActionButton } from "./action-button"
-import { CONTROL, FormField } from "./form-field"
+import { CONTROL, focusField, FormField } from "./form-field"
 import { LinkChoiceFields, linkOf, toChoice, type LinkChoice } from "./link-drawer"
 import { Tip } from "./publish-summary"
-
-/** The names of the fields that an item of a menu has. */
-export const LABEL = "label"
-export const LINK = "link"
+import { TranslationField, type Translating } from "./translation-fields"
 
 export type ItemValues = { label: string; link: string }
 
 /** What was typed and is not saved, which outlives the drawer. */
 export type UnsavedItem = { label?: string; choice?: LinkChoice }
-
-const textIn = (item: EditedItem | undefined, name: string): string => {
-  const value = item?.fields[name]
-  return typeof value === "string" ? value : ""
-}
 
 /** What an item leads to, and what it is called. It is saved with its own button. */
 export const MenuItemDrawer = ({
@@ -57,7 +57,8 @@ export const MenuItemDrawer = ({
 }) => {
   const { t } = useTranslation()
   const text = (key: string) => t(`storefrontStudio.menus.editor.item.${key}`)
-  const stored = { label: textIn(item, LABEL), link: textIn(item, LINK) }
+  const stored = item ? namedItem(item) : { label: "", link: "" }
+  const translations = item?.translations ?? {}
   const [choice, setChoice] = useState(() =>
     unsaved.current.choice ??
     (item && stored.link === ""
@@ -71,9 +72,7 @@ export const MenuItemDrawer = ({
   const target = link === null ? undefined : parseTarget(link)
   const names = useLinkTargets([
     link ?? "",
-    ...Object.values(item?.translations ?? {}).map(
-      (texts) => texts[LINK]?.value ?? ""
-    ),
+    ...linksOf({ ...stored, translations }),
   ])
   const targetName = (target && link && names.find(link)?.name) || ""
   const isEmpty =
@@ -131,6 +130,8 @@ export const MenuItemDrawer = ({
             submit()
           }}
         >
+          {/* The button is none for a form, so this lets Enter save. */}
+          <button type="submit" hidden />
           <Drawer.Body className="sfs-drawer-body">
             <LinkChoiceFields
               choice={choice}
@@ -173,9 +174,7 @@ export const MenuItemDrawer = ({
             </FormField>
             {languages && languages.languages.length > 0 && !isEmpty && (
               <Visitors
-                item={item}
-                label={label}
-                link={link ?? ""}
+                item={{ label, link: link ?? "", translations }}
                 names={names}
                 languages={languages}
               />
@@ -206,9 +205,93 @@ export const MenuItemDrawer = ({
               {text("save")}
             </ActionButton>
           </Drawer.Footer>
-          {/* The button is none for a form, so this lets Enter save. */}
-          <SubmitOnEnter />
         </form>
+      </Drawer.Content>
+    </Drawer>
+  )
+}
+
+/**
+ * What an item is called and leads to in a language. It is saved as it is typed, like
+ * every other translation, because each one is a text of its own beside its original.
+ */
+export const MenuItemTranslation = ({
+  item,
+  listPath,
+  translating,
+  languages,
+  focusPath,
+  onClose,
+  onCloseAutoFocus,
+}: {
+  item: EditedItem
+  /** Of the list that it is in. */
+  listPath: string
+  translating: Translating
+  languages: Languages
+  /** Of the text to begin with, if it is about one. */
+  focusPath?: string
+  onClose: () => void
+  onCloseAutoFocus: (event: Event) => void
+}) => {
+  const { t } = useTranslation()
+  const text = (key: string, values: Record<string, string> = {}) =>
+    t(`storefrontStudio.menus.editor.item.${key}`, values)
+  const named = namedItem(item)
+  const names = useLinkTargets(linksOf(named))
+  const labelPath = itemFieldPath(listPath, item.key, LABEL)
+  const linkPath = itemFieldPath(listPath, item.key, LINK)
+
+  return (
+    <Drawer open onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <Drawer.Content
+        className="sfs-side-drawer sfs-link-drawer sfs-draft-drawer"
+        aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          focusField(
+            focusPath ?? translationPath(labelPath, translating.language.code)
+          )
+        }}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
+        <Drawer.Header>
+          <Drawer.Title asChild>
+            <Heading level="h2">
+              {text("translate", { language: translating.language.name })}
+            </Heading>
+          </Drawer.Title>
+        </Drawer.Header>
+        <Drawer.Body className="sfs-drawer-body">
+          <TranslationField
+            label={text("label")}
+            kind="text"
+            originalPath={labelPath}
+            translating={translating}
+            hint={parseTarget(named.link) ? text("translateHint") : undefined}
+          />
+          {/* A heading has no link in any language. */}
+          {named.link !== "" && (
+            <TranslationField
+              label={text("link")}
+              kind="link"
+              originalPath={linkPath}
+              translating={translating}
+              hasTargets
+            />
+          )}
+          <Visitors item={named} names={names} languages={languages} />
+        </Drawer.Body>
+        <Drawer.Footer>
+          <Button
+            type="button"
+            size="small"
+            variant="secondary"
+            onClick={onClose}
+          >
+            {text("done")}
+          </Button>
+        </Drawer.Footer>
       </Drawer.Content>
     </Drawer>
   )
@@ -216,47 +299,29 @@ export const MenuItemDrawer = ({
 
 const isTarget = (kind: string) => kind !== "heading" && kind !== "address"
 
-const SubmitOnEnter = () => <button type="submit" hidden />
-
 /** What the item is called in each language, as the storefront works it out. */
 const Visitors = ({
   item,
-  label,
-  link,
   names,
   languages: { languages, original },
 }: {
-  item: EditedItem | undefined
-  label: string
-  link: string
+  item: NamedItem
   names: LinkTargets
   languages: Languages
 }) => {
   const { t } = useTranslation()
-  const ofTarget = names.find(link)
-  const originalName = asShown(label) || ofTarget?.name || ""
-  const nameIn = (code: string): string => {
-    const own = item?.translations[code]
-    const ownLink = own?.[LINK]?.value || link
-    return (
-      asShown(own?.[LABEL]?.value ?? "") ||
-      asShown(label) ||
-      (names.find(ownLink) ?? ofTarget)?.locales[code]?.name ||
-      originalName
-    )
-  }
   const rows = [
     {
       code: "",
       language:
         original?.name ??
         t("storefrontStudio.editor.translate.original", { context: "unnamed" }),
-      name: originalName,
+      name: nameIn(item, names),
     },
     ...languages.map(({ code, name }) => ({
       code,
       language: name,
-      name: nameIn(code),
+      name: nameIn(item, names, code),
     })),
   ]
   return (

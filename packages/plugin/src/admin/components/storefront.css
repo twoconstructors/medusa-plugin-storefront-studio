@@ -241,6 +241,11 @@ div.sfs-sheet[data-state] {
   padding: 8px 16px 8px calc(12px + var(--sfs-depth) * var(--sfs-step));
 }
 
+/* In a language there is no handle, so the name is below the heading. */
+.sfs-menu-row[data-off] {
+  padding-left: calc(24px + var(--sfs-depth) * var(--sfs-step));
+}
+
 .sfs-menu-row[data-current] {
   background: var(--bg-highlight);
 }
@@ -2638,6 +2643,7 @@ label.sfs-summary-language {
   .sfs-link-card > button,
   .sfs-link-button,
   .sfs-link-drawer > form > :last-child button,
+  .sfs-link-drawer > :last-child button,
   .sfs-collections button,
   .sfs-product-picker > :last-child button,
   .sfs-publish-summary section > div > button,
@@ -2830,6 +2836,10 @@ label.sfs-summary-language {
     gap: 4px;
     padding-right: 4px;
     padding-left: calc(8px + var(--sfs-depth) * var(--sfs-step));
+  }
+
+  .sfs-menu-row[data-off] {
+    padding-left: calc(16px + var(--sfs-depth) * var(--sfs-step));
   }
 
   .sfs-menu-item {
