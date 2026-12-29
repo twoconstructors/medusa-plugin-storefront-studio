@@ -1,9 +1,10 @@
+import type { ComponentType } from "react"
 import {
   ContentBlocks,
   type Block,
   type BlockComponents,
-  type ProductGridFields,
 } from "medusa-storefront-studio-react"
+import { linksIn, type LinkTo } from "../lib/languages"
 import { CallToAction } from "./call-to-action"
 import { Faq } from "./faq"
 import { Hero } from "./hero"
@@ -13,29 +14,43 @@ import { RichTextBlock } from "./rich-text-block"
 import { Team } from "./team"
 import { Testimonial } from "./testimonial"
 
-const components: BlockComponents = {
-  hero: Hero,
-  image_with_text: ImageWithText,
-  rich_text: RichTextBlock,
-  faq: Faq,
-  call_to_action: CallToAction,
-  // The store's own blocks, from its Medusa config.
-  testimonial: Testimonial,
-  team: Team,
+/** What a block gets besides its own fields. */
+export type InLanguage = {
+  /** That of the content, or `""` for the original. */
+  locale: string
+  /** For each link, so that a visitor stays in the language. */
+  linkTo: LinkTo
 }
 
-type Content = { blocks: Block[]; locale: string | null }
+type Props = {
+  entry: { blocks: Block[]; locale: string | null }
+  /** The language that the visitor is in, or `""` for the original. */
+  locale: string
+}
 
 /** The blocks of a page or of a product's description, in its language. */
-export function Blocks({ entry: { blocks, locale } }: { entry: Content }) {
-  // The texts of the others are in the entry. A grid asks Medusa for its own.
-  const Grid = (block: Block<ProductGridFields>) => (
-    <ProductGrid {...block} locale={locale ?? ""} />
-  )
-  return (
-    <ContentBlocks
-      blocks={blocks}
-      components={{ ...components, product_grid: Grid }}
-    />
-  )
+export async function Blocks({ entry: { blocks, locale }, ...visitor }: Props) {
+  const language: InLanguage = {
+    locale: locale ?? "",
+    linkTo: await linksIn(visitor.locale),
+  }
+  /** The component with the language, as `ContentBlocks` takes it. */
+  const within = <Fields,>(
+    Component: ComponentType<Block<Fields> & InLanguage>
+  ) =>
+    function InItsLanguage(block: Block<Fields>) {
+      return <Component {...block} {...language} />
+    }
+  const components: BlockComponents = {
+    hero: within(Hero),
+    product_grid: within(ProductGrid),
+    image_with_text: within(ImageWithText),
+    rich_text: within(RichTextBlock),
+    faq: Faq,
+    call_to_action: within(CallToAction),
+    // The store's own blocks, from its Medusa config.
+    testimonial: Testimonial,
+    team: Team,
+  }
+  return <ContentBlocks blocks={blocks} components={components} />
 }

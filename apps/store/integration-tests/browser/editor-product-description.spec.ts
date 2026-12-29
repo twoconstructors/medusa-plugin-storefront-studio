@@ -141,12 +141,12 @@ test.describe("with other languages", () => {
       .click()
     const shop = await opened
     await expect(shop).toHaveURL(`${site()}/products/linen-shirt`)
-    for (const [query, text] of [
+    for (const [language, text] of [
       ["", "Woven in Riga"],
-      [`?locale=${DE}`, "Gewebt in Riga"],
-      [`?locale=${LV}`, "Plain linen"],
+      ["/de", "Gewebt in Riga"],
+      ["/lv", "Plain linen"],
     ]) {
-      await shop.goto(`${site()}/products/linen-shirt${query}`)
+      await shop.goto(`${site()}${language}/products/linen-shirt`)
       await expect(shop.getByText(text)).toBeVisible()
       await expect(shop.getByRole("heading", { name: "Made to last" })).toHaveCount(
         text === "Plain linen" ? 0 : 1
@@ -215,7 +215,7 @@ test.describe("with other languages", () => {
     await publish(id)
     const draft = async () => (await get(`${ENTRIES}/${id}`)).entry.draft
     const { revision } = await draft()
-    const german = `${site()}/products/linen-shirt?locale=${DE}`
+    const german = `${site()}/de/products/linen-shirt`
     await open(page, id)
     const sent = watchChanges(page)
     const publishNow = summary(page).getByRole("button", {

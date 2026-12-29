@@ -14,7 +14,7 @@ type Draft = { fields?: object; blocks?: object[]; translations?: object }
 
 const test = base.extend<{
   /** The address of a product's page. */
-  addressOf: (handle: string) => string
+  addressOf: (handle: string, language?: string) => string
   /** A product of the test's own that visitors can see, unless it is a draft. */
   makeTowel: (status?: string) => Promise<string>
   /** Creates a product's description, saves it, and gives back its entry's id. */
@@ -27,8 +27,8 @@ const test = base.extend<{
 }>({
   addressOf: async ({}, use) => {
     await use(
-      (handle) =>
-        `${process.env.BROWSER_TEST_STOREFRONT_URL}/products/${handle}`
+      (handle, language) =>
+        `${process.env.BROWSER_TEST_STOREFRONT_URL}${language ? `/${language}` : ""}/products/${handle}`
     )
   },
   makeTowel: async ({ get, makeProducts }, use) => {
@@ -182,21 +182,23 @@ test("a product page is all in one language", async ({
     description: "Ein einfaches Handtuch",
   })
   await translate(id, EN, { title: "Bath towel", description: "From the US" })
-  const expectIn = async (locale: string, title: string, text: string) => {
-    await page.goto(addressOf(`towel?locale=${locale}`))
+  const expectIn = async (language: string, title: string, text: string) => {
+    await page.goto(addressOf("towel", language))
     await expect(page).toHaveTitle(title)
-    await expect(page.getByRole("main"), locale).toHaveText(text)
+    await expect(page.getByRole("main"), language).toHaveText(text)
   }
+  const expectNone = async (language: string) =>
+    expect((await page.goto(addressOf("towel", language)))?.status()).toBe(404)
 
   // Only with Medusa's own texts.
   const plain = "Towel€25.00A plain towel"
   await expectIn("", "Towel", plain)
-  await expectIn(DE, "Handtuch", "Handtuch€25.00Ein einfaches Handtuch")
-  await expectIn("de-de", "Handtuch", "Handtuch€25.00Ein einfaches Handtuch")
-  await expectIn("fr-FR", "Towel", plain)
+  await expectIn("de", "Handtuch", "Handtuch€25.00Ein einfaches Handtuch")
+  await expectNone("fr")
+  await expectNone(DE)
   // Medusa itself goes on serving a language that was removed.
   await setLanguages(EN)
-  await expectIn(DE, "Towel", plain)
+  await expectNone("de")
 
   await setLanguages(DE, EN)
   const entry = await describe(id, inBoth([gridOf(id)]))
@@ -204,18 +206,18 @@ test("a product page is all in one language", async ({
   const original = "Towel€25.00Soft linenTowel€25.00"
   await expectIn("", "Towel", original)
   await expectIn(
-    DE,
+    "de",
     "Handtuch",
     "Handtuch€25.00Weiches LeinenHandtuch€25.00"
   )
   await expect(page.getByRole("link", { name: "Handtuch" })).toHaveAttribute(
     "href",
-    `/products/towel?locale=${DE}`
+    "/de/products/towel"
   )
   // The plugin has only the original in the language of the originals.
-  await expectIn(EN, "Towel", original)
+  await expectIn("en", "Towel", original)
   await setLanguages(EN)
-  await expectIn(DE, "Towel", original)
+  await expectNone("de")
 })
 
 test("a product that visitors cannot see is not found", async ({

@@ -6,7 +6,7 @@ export default async function NotFound() {
   // Asks Medusa for each request, and not once when the storefront is built.
   await connection()
   return (
-    <SiteFrame locale={null}>
+    <SiteFrame locale="">
       <main>
         <h1>404</h1>
         <p>This page could not be found.</p>

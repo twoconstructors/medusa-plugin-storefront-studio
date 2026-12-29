@@ -374,8 +374,7 @@ test("the settings are in the page's language", async ({
   ]
 
   await expectIn("/products/towel", original)
-  await expectIn(`/products/towel?locale=${DE}`, translated)
-  await expectIn("/products/towel?locale=fr-FR", original)
+  await expectIn("/de/products/towel", translated)
 
   // The preview is in the language of the draft.
   const { entry } = await post(ENTRIES, { type: "product", product_id: towel })
@@ -392,7 +391,7 @@ test("the settings are in the page's language", async ({
     translations: { [DE]: { is_enabled: false, fields: german } },
   })
   await post(`${ENTRIES}/${id}/publish`, { revision: 3 })
-  await expectIn(`/products/towel?locale=${DE}`, original)
+  await expectIn("/de/products/towel", original)
 })
 
 test("without settings there is only the page", async ({

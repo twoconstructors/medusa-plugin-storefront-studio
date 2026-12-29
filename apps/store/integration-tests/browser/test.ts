@@ -77,7 +77,14 @@ export const test = base.extend<Fixtures, { ownStore: void }>({
          from pg_tables
          where schemaname = 'public' and tablename like 'storefront\\_studio\\_%'`
       )
-      await sql(`truncate ${tables}`)
+      // A product that the last test deleted can still be taking its description
+      // with it, which PostgreSQL ends one of the two for.
+      await sql(`truncate ${tables}`).catch((error) => {
+        if (error.code !== "40P01") {
+          throw error
+        }
+        return sql(`truncate ${tables}`)
+      })
       await sql(
         "delete from sales_channel where name <> 'Default Sales Channel'"
       )

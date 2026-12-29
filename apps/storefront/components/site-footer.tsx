@@ -1,8 +1,11 @@
 import type {
+  Menu,
   SettingsFields,
   SocialLinkFields,
 } from "medusa-storefront-studio-react"
 import { mailLink, phoneLink } from "../lib/contact"
+import type { LinkTo } from "../lib/languages"
+import { hasItems, SiteMenu } from "./site-menu"
 
 /** Without `other`, and without those that later versions of the plugin add. */
 const NETWORKS: Partial<Record<string, string>> = {
@@ -15,14 +18,32 @@ const NETWORKS: Partial<Record<string, string>> = {
   pinterest: "Pinterest",
 }
 
-export function SiteFooter({ fields }: { fields: SettingsFields }) {
-  const { footer_text, email, phone } = fields
-  const socialLinks = fields.social_links.filter(({ fields }) => fields.link)
-  if (!footer_text && !email && !phone && socialLinks.length === 0) {
+type Props = {
+  fields: SettingsFields | null
+  menu: Menu | null
+  linkTo: LinkTo
+}
+
+export function SiteFooter({ fields, menu, linkTo }: Props) {
+  const { footer_text = "", email = "", phone = "", social_links = [] } =
+    fields ?? {}
+  const socialLinks = social_links.flatMap(({ id, fields }) =>
+    fields.link ? [{ id, fields, url: linkTo(fields.link.url) }] : []
+  )
+  if (
+    !hasItems(menu) &&
+    !footer_text &&
+    !email &&
+    !phone &&
+    socialLinks.length === 0
+  ) {
     return null
   }
   return (
     <footer className="site-footer">
+      {hasItems(menu) && (
+        <SiteMenu menu={menu} label="More" linkTo={linkTo} />
+      )}
       {footer_text && <p>{footer_text}</p>}
       {(email || phone) && (
         <address>
@@ -31,10 +52,10 @@ export function SiteFooter({ fields }: { fields: SettingsFields }) {
         </address>
       )}
       {socialLinks.length > 0 && (
-        <ul>
-          {socialLinks.map(({ id, fields }) => (
+        <ul className="social-links">
+          {socialLinks.map(({ id, fields, url }) => (
             <li key={id}>
-              <a href={fields.link?.url}>{nameOf(fields)}</a>
+              <a href={url}>{nameOf(fields)}</a>
             </li>
           ))}
         </ul>

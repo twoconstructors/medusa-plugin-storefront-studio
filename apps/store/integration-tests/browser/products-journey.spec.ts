@@ -31,8 +31,10 @@ test("a product is described, translated and published, and then deleted", async
 }) => {
   const productId = await makeShirt()
   const shop = await context.newPage()
-  const address = `${process.env.BROWSER_TEST_STOREFRONT_URL}/products/linen-shirt`
-  const visit = (query = "") => shop.goto(address + query)
+  const visit = (language = "") =>
+    shop.goto(
+      `${process.env.BROWSER_TEST_STOREFRONT_URL}${language}/products/linen-shirt`
+    )
   const text = (value: string) => shop.getByText(value, { exact: true })
   await visit()
   await expect(text("Plain linen")).toBeVisible()
@@ -69,11 +71,11 @@ test("a product is described, translated and published, and then deleted", async
   await expect(text("Plain linen")).toBeVisible()
   await publishPage(page)
   await expectLive(page, "The description of Linen shirt")
-  for (const [query, ...texts] of [
+  for (const [language, ...texts] of [
     ["", "Woven in Riga", "Made to last"],
-    [`?locale=${DE}`, "Gewebt in Riga", "Lange haltbar"],
+    ["/de", "Gewebt in Riga", "Lange haltbar"],
   ]) {
-    await visit(query)
+    await visit(language)
     for (const value of texts) {
       await expect(text(value)).toBeVisible()
     }

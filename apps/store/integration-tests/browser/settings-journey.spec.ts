@@ -42,10 +42,10 @@ test("settings are translated and published, and a sales channel gets its own fo
   const shop = await context.newPage()
   const expectShop = async (
     texts: { name: string; news?: string; email?: string },
-    query = ""
+    language = ""
   ) => {
     await shop.goto(
-      `${process.env.BROWSER_TEST_STOREFRONT_URL}/products/linen-shirt${query}`
+      `${process.env.BROWSER_TEST_STOREFRONT_URL}${language}/products/linen-shirt`
     )
     await expect(shop.getByRole("banner")).toHaveText(texts.name)
     const news = shop.locator(".announcement")
@@ -83,7 +83,7 @@ test("settings are translated and published, and a sales channel gets its own fo
   await expectShop(original)
   await expectShop(
     { ...original, name: "Baltisches Leinen", news: "Kostenloser Versand" },
-    `?locale=${DE}`
+    "/de"
   )
 
   // The storefront's sales channel gets its own, which begins as a copy.

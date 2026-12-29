@@ -37,7 +37,7 @@ The rich description of a product is a `ProductEntry`, the `entry` in the answer
 
 A `404` means that there is none to show, so show Medusa's plain one. The preview has the description of a product that is not published too, which Medusa does not return: show the description and the blocks alone.
 
-Keep the page in one language. The plugin answers in the original when the store does not have the language that you ask for, and for its `defaultLocale`, but Medusa goes on serving the translations of a language that was removed. So check the language with `GET /store/locales` first, ask for the product and the description in it, and when the description's `locale` is another, `null` for the original, load the product in that one. Do the same in the preview, and load the products of a grid in the entry's `locale`. In `apps/storefront`, the language of a product page is `locale` in its address, as in `/products/towel?locale=de-DE`, and the original without it.
+Keep the page in one language. The plugin answers in the original when the store does not have the language that you ask for, and for its `defaultLocale`, but Medusa goes on serving the translations of a language that was removed. So check the language with `GET /store/locales` first, ask for the product and the description in it, and when the description's `locale` is another, `null` for the original, load the product in that one. Do the same in the preview, and load the products of a grid in the entry's `locale`.
 
 `apps/storefront` does all of that: [`product-page.ts`](../../apps/storefront/lib/product-page.ts) loads what the page shows, and [`product-content.tsx`](../../apps/storefront/components/product-content.tsx) shows it.
 
@@ -68,6 +68,37 @@ A `404` means that no settings are published yet, so render the page without the
 `email` and `phone` are whatever the editor wrote. When you make a `mailto:` or a `tel:` link of one, encode it, and do so only when it is nothing but an address or a number, so that the text cannot add a copy to the message or a code for the phone.
 
 `apps/storefront` does all of that: [`site-frame.tsx`](../../apps/storefront/components/site-frame.tsx) puts the header and the footer around a page in its language, [`contact.ts`](../../apps/storefront/lib/contact.ts) makes the two links, and [`metadata.ts`](../../apps/storefront/lib/metadata.ts) has the texts for search engines.
+
+### Menus
+
+A `Menu` is the `menu` in the answer of [`GET /store/content/menus/:role`](../plugin/README.md#get-storecontentmenusrole): a finished tree, with a name for every item and without what a visitor cannot see now.
+
+```tsx
+import type { MenuItem } from "medusa-storefront-studio-react"
+
+const Items = ({ items }: { items: MenuItem[] }) => (
+  <ul>
+    {items.map(({ id, label, link, children }) => (
+      <li key={id}>
+        {link ? <a href={link.url}>{label}</a> : <span>{label}</span>}
+        {children.length > 0 && <Items items={children} />}
+      </li>
+    ))}
+  </ul>
+)
+```
+
+A `404` means that nobody has published a menu for the place yet. [`site-menu.tsx`](../../apps/storefront/components/site-menu.tsx) of `apps/storefront` shows the header's and the footer's.
+
+### Languages in addresses
+
+The plugin gives an address in the visitor's language, such as `/par-mums`, but does not know how your storefront says which language that is. Put it before each `url` that starts with `/`: in a menu, in a button, and in a rich text with `linkTo`:
+
+```tsx
+<RichText content={content} linkTo={(url) => (url.startsWith("/") ? `/lv${url}` : url)} />
+```
+
+`apps/storefront` has the language as the first part of an address, as in `/lv/par-mums`, and nothing for the original. [`languages.ts`](../../apps/storefront/lib/languages.ts) finds the language of an address and gives the links of a page theirs, and [`blocks.tsx`](../../apps/storefront/components/blocks.tsx) hands that to each block.
 
 ### Your store's own blocks
 
