@@ -9,14 +9,22 @@ type Props = {
    * is off in it is in the original, but what is around it is not.
    */
   locale: string
+  isPreview?: boolean
 }
 
-/** The same for a live page and a preview, so that they never differ. */
-export function PageContent({ page, locale }: Props) {
+/**
+ * The same for a live page and a preview, so that they never differ. Only a form
+ * cannot be sent in a preview.
+ */
+export function PageContent({
+  page,
+  locale,
+  isPreview = false,
+}: Props) {
   return (
     <SiteFrame locale={locale}>
       <main>
-        <Blocks entry={page} locale={locale} />
+        <Blocks entry={page} locale={locale} isPreview={isPreview} />
       </main>
     </SiteFrame>
   )

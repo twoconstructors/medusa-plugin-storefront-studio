@@ -775,6 +775,7 @@ medusaIntegrationTestRunner({
             ["image_with_text", ["image", "heading", "text"]],
             ["faq", []],
             ["faq_item", ["block_id", "question", "answer"]],
+            ["contact_form", ["heading", "success_message"]],
             ["call_to_action", ["heading", "button_label", "button_link"]],
           ] as const) {
             const names = columns.map((name) => `, ${name}`).join("")
@@ -801,9 +802,11 @@ medusaIntegrationTestRunner({
         const { rows: tables } = await dbConnection.raw(
           `select table_name as name from information_schema.columns
            where table_schema = 'public' and column_name = 'entry_id'
-             and starts_with(table_name, 'storefront_studio_')`
+             and starts_with(table_name, 'storefront_studio_')
+             -- What visitors sent stays: see content-forms.spec.ts.
+             and table_name <> 'storefront_studio_form_submission'`
         )
-        expect(tables).toHaveLength(19)
+        expect(tables).toHaveLength(20)
         for (const { name } of tables) {
           const { rows } = await dbConnection.raw(
             "select entry_id from ??",

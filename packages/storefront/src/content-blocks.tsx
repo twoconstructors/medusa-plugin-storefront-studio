@@ -2,6 +2,7 @@ import type { ComponentType } from "react"
 import type {
   Block,
   CallToActionFields,
+  ContactFormFields,
   FaqFields,
   HeroFields,
   ImageWithTextFields,
@@ -16,6 +17,7 @@ export type BlockComponents = {
   image_with_text?: ComponentType<Block<ImageWithTextFields>>
   rich_text?: ComponentType<Block<RichTextFields>>
   faq?: ComponentType<Block<FaqFields>>
+  contact_form?: ComponentType<Block<ContactFormFields>>
   call_to_action?: ComponentType<Block<CallToActionFields>>
   // Only the storefront knows the fields of a block that its store has added.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -630,6 +630,7 @@ const Block = ({
                 errors={problems}
                 onChange={(parts) => store.change(parts)}
               />
+              <BlockNote type={definition.type} />
             </>
           ) : (
             <UnknownBlock block={block} name={name} />
@@ -638,6 +639,17 @@ const Block = ({
       )}
     </li>
   )
+}
+
+/** What a block does beside what its form has, where there is such a text. */
+const BlockNote = ({ type }: { type: string }) => {
+  const { t, i18n } = useTranslation()
+  const key = `storefrontStudio.editor.blockNotes.${type}`
+  return i18n.exists(key) ? (
+    <Text size="small" leading="compact" className="text-ui-fg-muted">
+      {t(key)}
+    </Text>
+  ) : null
 }
 
 /** Of a list without items, and of products of which none is chosen. */

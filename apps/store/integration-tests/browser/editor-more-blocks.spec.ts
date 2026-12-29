@@ -31,7 +31,7 @@ async function addBlock(page: Page, label: string) {
 /** The choice of the side that the image is on. */
 const side = (page: Page) =>
   editor(page).getByRole("combobox", { name: "Image side" })
-const option = (page: Page, name: string) =>
+const option = (page: Page, name: string | RegExp) =>
   page.getByRole("option", { name, exact: true })
 const addImage = (page: Page) => button(page, "Add image: Image")
 const preview = (page: Page) => editor(page).frameLocator("iframe")
@@ -223,6 +223,36 @@ test("a Call to action is made, and shown in the preview", async ({
   ])
   await publishPage(page)
   await expectLive(page, "About")
+})
+
+test("a Contact form says where its messages arrive, and needs its texts", async ({
+  page,
+  get,
+  post,
+}) => {
+  await setLocales(get, post, "en-US", DE)
+  const { entry } = await post(ENTRIES, about())
+  await openAdmin(page, `${PATH}/${entry.id}`)
+  await addBlock(page, "Contact form")
+  await expect(field(page, "Heading")).toBeFocused()
+  const note = editor(page).getByText(
+    "You’ll find them under Form messages."
+  )
+  await expect(note).toBeVisible()
+  await field(page, "Heading").fill("Write to us")
+  await expect(
+    preview(page).getByRole("heading", { name: "Write to us" })
+  ).toBeVisible()
+  await publishPage(page)
+  await expect(problems(page).getByRole("listitem")).toHaveText([
+    /^Contact form: add /,
+  ])
+
+  // It is about the form, and nothing to translate.
+  await editor(page).getByRole("combobox", { name: "Language" }).click()
+  await option(page, /^German/).click()
+  await expect(field(page, "Heading")).toBeVisible()
+  await expect(note).toHaveCount(0)
 })
 
 test("a refused publish leads to each field that is missing", async ({

@@ -238,6 +238,43 @@ export type FaqFields = {
 /** The `fields` of a question. The answer is plain and can have line breaks. */
 export type QuestionFields = { question: string; answer: string }
 
+/**
+ * The `fields` of a block of type `contact_form`. The form itself, with a name, an
+ * email address and a message, is the storefront's.
+ */
+export type ContactFormFields = {
+  heading: string
+  /** Plain, and can have line breaks. So is the next one. */
+  intro: string
+  /** What to show once the message is sent. */
+  success_message: string
+}
+
+/**
+ * What to send to `POST /store/content/forms/:entry_id/:block_id`. `website` is a
+ * trap: a field that people do not see. A message with something in it is dropped.
+ */
+export type FormMessage = {
+  name: string
+  email: string
+  message: string
+  website?: string
+}
+
+/** What is wrong with one field, in the `errors` of an answer with `invalid_form`. */
+export type FormError = {
+  /** The name of the field. */
+  path: string
+  code:
+    | "invalid_email"
+    | "invalid_text"
+    | "invalid_type"
+    | "required"
+    | "too_long"
+    | "unknown_field"
+  message: string
+}
+
 /** The `fields` of a block of type `call_to_action`. */
 export type CallToActionFields = {
   heading: string

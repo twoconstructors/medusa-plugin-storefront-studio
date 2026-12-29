@@ -8,6 +8,20 @@ export function getFromStore(path: string, headers?: Record<string, string>) {
   })
 }
 
+/** Sends JSON to Medusa's Store API, and gives up after `timeout` milliseconds. */
+export function postToStore(path: string, body: object, timeout: number) {
+  return fetch(new URL(`/store/${path}`, medusaUrl()), {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-publishable-api-key": publishableKey(),
+    },
+    body: JSON.stringify(body),
+    cache: "no-store",
+    signal: AbortSignal.timeout(timeout),
+  })
+}
+
 export async function getJson(path: string) {
   const answer = await getFromStore(path)
   if (!answer.ok) {

@@ -3,6 +3,7 @@ import { PLUGIN_NAME } from "../../constants"
 import { isLocaleCode, type TargetKind } from "../../definitions"
 import { isRecord } from "../../definitions/is-record"
 import { isStorableText } from "../../definitions/storable-text"
+import { isEmail } from "./form-messages"
 
 export type ExtraLocale = { code: string; name: string }
 
@@ -35,6 +36,13 @@ export type MenuPlace = {
   name: string
 }
 
+/** Who gets an email about each message of a contact form. */
+export type FormNotifications = {
+  to: string
+  /** For an email provider that needs the name of a template. */
+  template: string
+}
+
 export type PluginOptions = {
   /** The language that the originals are in. */
   defaultLocale: string | null
@@ -44,6 +52,8 @@ export type PluginOptions = {
   storefronts: Storefront[]
   paths: Paths
   menus: MenuPlace[]
+  /** `null` when nobody gets an email. */
+  formNotifications: FormNotifications | null
 }
 
 const DEFAULT_PATHS: Paths = {
@@ -110,6 +120,34 @@ export function parseOptions(
     storefronts: parseStorefronts(options.storefronts ?? [], paths),
     paths,
     menus: parseMenus(options.menus ?? DEFAULT_MENUS),
+    formNotifications: parseFormNotifications(options.formNotifications ?? null),
+  }
+}
+
+function parseFormNotifications(value: unknown): FormNotifications | null {
+  const path = "formNotifications"
+  if (value === null) {
+    return null
+  }
+  if (!isRecord(value)) {
+    throw malformed(path, "an object with an address as its to")
+  }
+  const unknown = Object.keys(value).find(
+    (key) => key !== "to" && key !== "template"
+  )
+  if (unknown !== undefined) {
+    throw malformed(`${path}.${unknown}`, "left out: there are only to, template")
+  }
+  if (typeof value.to !== "string" || !isEmail(value.to.trim())) {
+    throw malformed(`${path}.to`, "one email address")
+  }
+  return {
+    to: value.to.trim(),
+    template: parseName(
+      value.template ?? "storefront-studio-form-message",
+      `${path}.template`,
+      "the name of a template of the email provider"
+    ),
   }
 }
 

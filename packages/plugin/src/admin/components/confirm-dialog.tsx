@@ -26,6 +26,7 @@ export const ConfirmDialog = ({
   isReady = true,
   isStored = true,
   change,
+  reason,
   onDone,
   onClose,
   onCloseAutoFocus,
@@ -40,6 +41,8 @@ export const ConfirmDialog = ({
   /** Not for one that an editor stores later, so that there is nothing new to load. */
   isStored?: boolean
   change: () => Promise<unknown>
+  /** In place of the words of an error, where it gives any. */
+  reason?: (error: unknown) => string | undefined
   onDone: () => void
   children?: ReactNode
 }) => {
@@ -81,7 +84,7 @@ export const ConfirmDialog = ({
           {(children || error) && (
             <div className="flex flex-col gap-y-4 px-6 pt-4">
               {children}
-              {error && <Failure>{errorText(error)}</Failure>}
+              {error && <Failure>{reason?.(error) ?? errorText(error)}</Failure>}
             </div>
           )}
           <Prompt.Footer>

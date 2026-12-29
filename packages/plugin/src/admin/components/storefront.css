@@ -456,6 +456,57 @@ div.sfs-sheet[data-state] {
   min-width: 0;
 }
 
+/* What visitors sent. */
+.sfs-message-table {
+  min-width: 860px;
+}
+
+.sfs-message-name {
+  width: 16%;
+}
+
+.sfs-message-email {
+  width: 18%;
+}
+
+.sfs-message-page {
+  width: 11%;
+}
+
+.sfs-message-channel {
+  width: 13%;
+}
+
+.sfs-message-received {
+  width: 14%;
+}
+
+.sfs-message-text {
+  font-size: 14px;
+  line-height: 22px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sfs-message-facts {
+  padding-top: 16px;
+}
+
+.sfs-message-note {
+  display: flex;
+  gap: 12px;
+  border: 1px solid var(--border-base);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.sfs-message-note > span {
+  flex: none;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--fg-muted);
+}
+
 /* A store without pages. Medusa's own has a fixed height and less room. */
 .sfs-no-pages {
   display: flex;
@@ -2735,6 +2786,7 @@ label.sfs-summary-language {
   .sfs-upload-again,
   .sfs-uploads-notice > button,
   .sfs-image-form button,
+  .sfs-message-actions :is(a, button),
   .sfs-picker-upload,
   .sfs-picker-upload ~ button,
   .sfs-image-uses a {
@@ -2872,7 +2924,8 @@ label.sfs-summary-language {
     content: "";
   }
 
-  .sfs-table {
+  .sfs-table,
+  .sfs-message-table {
     min-width: 0;
   }
 
@@ -2923,6 +2976,11 @@ label.sfs-summary-language {
     position: relative;
     height: auto;
     padding: 12px 4px 12px 16px;
+  }
+
+  /* It has no actions beside it. */
+  .sfs-message-table td {
+    padding-right: 16px;
   }
 
   /* Its middle is where an arrow was drawn. */

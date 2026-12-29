@@ -21,6 +21,7 @@ import {
 import { toStoreFields } from "medusa-plugin-storefront-studio/definitions/content"
 import type {
   CallToActionFields,
+  ContactFormFields,
   Entry,
   EntryList,
   EntrySummary,
@@ -133,6 +134,12 @@ const callToAction: CallToActionFields = {
   button_link: { url: "/d" },
 }
 
+const contactForm: ContactFormFields = {
+  heading: "a",
+  intro: "b",
+  success_message: "c",
+}
+
 const emptyPage: PageFields = {
   seo_title: "",
   seo_description: "",
@@ -196,6 +203,11 @@ const emptyCallToAction: CallToActionFields = {
   button_label: "",
   button_link: null,
 }
+const emptyContactForm: ContactFormFields = {
+  heading: "",
+  intro: "",
+  success_message: "",
+}
 
 const fieldsOf = (
   definition: Definition | undefined,
@@ -256,6 +268,7 @@ describe("the types of the answers", () => {
       "image_with_text",
       "rich_text",
       "faq",
+      "contact_form",
       "call_to_action",
     ])
     const inRow = { image: "image_1", button_link: "/d" }
@@ -290,6 +303,9 @@ describe("the types of the answers", () => {
     ).toEqual(faq)
     expect(fieldsOf(faqType, {}, questions({}))).toEqual(emptyFaq)
     expect(fieldsOf(faqType, {})).toEqual({ ...emptyFaq, questions: [] })
+    const contactFormType = blockTypes.get("contact_form")
+    expect(fieldsOf(contactFormType, { ...contactForm })).toEqual(contactForm)
+    expect(fieldsOf(contactFormType, {})).toEqual(emptyContactForm)
     const callToActionType = blockTypes.get("call_to_action")
     expect(
       fieldsOf(callToActionType, { ...callToAction, button_link: "/d" })

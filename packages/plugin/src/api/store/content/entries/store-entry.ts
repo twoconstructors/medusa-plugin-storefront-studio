@@ -4,7 +4,6 @@ import {
   blockTypes,
   contentTypes,
   listsOf,
-  ORIGINAL,
   storeImageIds,
   storeLinks,
   toStoreFields,
@@ -23,6 +22,7 @@ import {
 import {
   addressIn,
   isLiveIn,
+  isShownIn,
   toAddresses,
   type LiveEntry,
   type LiveRow,
@@ -285,11 +285,7 @@ function shownBlocks({
         ([name, { model }]) => [name, itemsByBlock(rows[model])] as const
       )
       return (rows[definition.model] ?? [])
-        .filter(
-          ({ locales }) =>
-            locales === null ||
-            (Array.isArray(locales) && locales.includes(locale ?? ORIGINAL))
-        )
+        .filter((row) => isShownIn(row, locale))
         .map((row) => ({
           definition,
           row,

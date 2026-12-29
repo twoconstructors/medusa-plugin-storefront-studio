@@ -24,6 +24,7 @@ describe("parseOptions", () => {
         collection: "/collections/:handle",
         category: "/categories/:handle",
       },
+      formNotifications: null,
     }
     expect(parseOptions()).toEqual(none)
     expect(
@@ -32,6 +33,7 @@ describe("parseOptions", () => {
         extraLocales: null,
         storefronts: null,
         menus: null,
+        formNotifications: null,
       })
     ).toEqual(none)
   })
@@ -101,6 +103,17 @@ describe("parseOptions", () => {
     expect(() => parseOptions({ paths })).toThrow(`The option "${path}"`)
   })
 
+  it("names a template when the option for emails does not", () => {
+    const to = "shop@example.com"
+    expect(
+      parseOptions({ formNotifications: { to: ` ${to} ` } }).formNotifications
+    ).toEqual({ to, template: "storefront-studio-form-message" })
+    expect(
+      parseOptions({ formNotifications: { to, template: "d-1" } })
+        .formNotifications
+    ).toEqual({ to, template: "d-1" })
+  })
+
   it("fills in what a storefront leaves out", () => {
     const { storefronts } = parseOptions({
       storefronts: [
@@ -166,6 +179,21 @@ describe("parseOptions", () => {
     [
       "extraLocales[1].code",
       { extraLocales: [latvian, { code: "lv-lv", name: "Again" }] },
+    ],
+    ["formNotifications", { formNotifications: "shop@example.com" }],
+    ["formNotifications.to", { formNotifications: {} }],
+    ["formNotifications.to", { formNotifications: { to: "shop" } }],
+    [
+      "formNotifications.to",
+      { formNotifications: { to: ["shop@example.com"] } },
+    ],
+    [
+      "formNotifications.template",
+      { formNotifications: { to: "shop@example.com", template: " " } },
+    ],
+    [
+      "formNotifications.cc",
+      { formNotifications: { to: "shop@example.com", cc: "a@example.com" } },
     ],
     ["storefronts", { storefronts: shop }],
     ["storefronts", { storefronts: "https://shop.example" }],

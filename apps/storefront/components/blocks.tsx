@@ -3,9 +3,11 @@ import {
   ContentBlocks,
   type Block,
   type BlockComponents,
+  type ContactFormFields,
 } from "medusa-storefront-studio-react"
 import { linksIn, type LinkTo } from "../lib/languages"
 import { CallToAction } from "./call-to-action"
+import { ContactForm } from "./contact-form"
 import { Faq } from "./faq"
 import { Hero } from "./hero"
 import { ImageWithText } from "./image-with-text"
@@ -23,13 +25,18 @@ export type InLanguage = {
 }
 
 type Props = {
-  entry: { blocks: Block[]; locale: string | null }
+  entry: { id: string; blocks: Block[]; locale: string | null }
   /** The language that the visitor is in, or `""` for the original. */
   locale: string
+  isPreview: boolean
 }
 
 /** The blocks of a page or of a product's description, in its language. */
-export async function Blocks({ entry: { blocks, locale }, ...visitor }: Props) {
+export async function Blocks({
+  entry: { id, blocks, locale },
+  isPreview,
+  ...visitor
+}: Props) {
   const language: InLanguage = {
     locale: locale ?? "",
     linkTo: await linksIn(visitor.locale),
@@ -41,6 +48,13 @@ export async function Blocks({ entry: { blocks, locale }, ...visitor }: Props) {
     function InItsLanguage(block: Block<Fields>) {
       return <Component {...block} {...language} />
     }
+  const Form = ({ id: blockId, fields }: Block<ContactFormFields>) => (
+    <ContactForm
+      fields={fields}
+      place={{ entryId: id, blockId, locale }}
+      isPreview={isPreview}
+    />
+  )
   const components: BlockComponents = {
     hero: within(Hero),
     product_grid: within(ProductGrid),
@@ -48,6 +62,7 @@ export async function Blocks({ entry: { blocks, locale }, ...visitor }: Props) {
     rich_text: within(RichTextBlock),
     faq: Faq,
     call_to_action: within(CallToAction),
+    contact_form: Form,
     // The store's own blocks, from its Medusa config.
     testimonial: Testimonial,
     team: Team,

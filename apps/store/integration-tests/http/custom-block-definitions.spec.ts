@@ -112,6 +112,7 @@ medusaIntegrationTestRunner({
           "image_with_text",
           "rich_text",
           "faq",
+          "contact_form",
           "call_to_action",
           "testimonial",
           "team",
@@ -283,7 +284,7 @@ describe("the option blocks", () => {
 
   it("fills the registry anew each time", () => {
     const own = [...blockTypes.keys()]
-    expect(own).toHaveLength(6)
+    expect(own).toHaveLength(7)
 
     register([note()])()
     expect([...blockTypes.keys()]).toEqual([...own, "note"])

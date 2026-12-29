@@ -4,6 +4,7 @@ import {
   contentTypes,
   listsIn,
   listsOf,
+  ORIGINAL,
   type BlockValues,
   type Definition,
   type DraftContent,
@@ -255,6 +256,17 @@ export function toChannelIds({
     : (rows[channelModel] ?? []).map((row) => String(row.sales_channel_id))
 }
 
+/**
+ * The channels that a live entry is limited to. `null` for all: one that is not in
+ * all channels always has some.
+ */
+export function liveChannelIds({ rows }: LiveEntry): string[] | null {
+  const ids = (rows[channelModel] ?? []).map((row) =>
+    String(row.sales_channel_id)
+  )
+  return ids.length === 0 ? null : ids
+}
+
 /** The live addresses in the form that content has them. */
 export function toAddresses({
   slug,
@@ -314,6 +326,14 @@ export function addressIn(
 export function isLiveIn(rows: LiveRows, locale: string): boolean {
   return !rows[localeModel]?.some(
     (row) => row.locale === locale && row.is_enabled === false
+  )
+}
+
+/** Whether a live block is shown in a language, or with `null` in the original. */
+export function isShownIn({ locales }: LiveRow, locale: string | null): boolean {
+  return (
+    locales === null ||
+    (Array.isArray(locales) && locales.includes(locale ?? ORIGINAL))
   )
 }
 
