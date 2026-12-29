@@ -98,7 +98,7 @@ The plugin gives an address in the visitor's language, such as `/par-mums`, but 
 <RichText content={content} linkTo={(url) => (url.startsWith("/") ? `/lv${url}` : url)} />
 ```
 
-`apps/storefront` has the language as the first part of an address, as in `/lv/par-mums`, and nothing for the original. [`languages.ts`](../../apps/storefront/lib/languages.ts) finds the language of an address and gives the links of a page theirs, and [`blocks.tsx`](../../apps/storefront/components/blocks.tsx) hands that to each block.
+`apps/storefront` has the language as the first part of an address, as in `/lv/par-mums`, and nothing for the original. A page whose own address is the same as a language, such as `it`, cannot be opened there. [`languages.ts`](../../apps/storefront/lib/languages.ts) finds the language of an address and gives the links of a page theirs, and [`blocks.tsx`](../../apps/storefront/components/blocks.tsx) hands that to each block.
 
 ### Your store's own blocks
 

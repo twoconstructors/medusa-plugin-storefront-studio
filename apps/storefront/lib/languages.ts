@@ -47,13 +47,28 @@ export async function languageAt(part: string): Promise<string | null> {
 /** Gives a link of the content its place in a language. */
 export type LinkTo = (url: string) => string
 
-/** Only an address of the storefront itself, such as `/about`, gets the prefix. */
+/**
+ * Only an address of the storefront itself, such as `/about`, gets the prefix, and
+ * not one that an editor typed with a language, such as `/de/ueber-uns`. Never
+ * throws, so that a preview stays connected to the editor.
+ */
 export async function linksIn(locale: string): Promise<LinkTo> {
-  const prefix = await prefixOf(locale)
-  return (url) =>
-    prefix === "" || !url.startsWith("/")
-      ? url
-      : url === "/"
-        ? prefix
-        : prefix + url
+  if (locale === "") {
+    return (url) => url
+  }
+  let codes = [locale]
+  try {
+    codes = await getCodes()
+  } catch (error) {
+    console.error("The languages of the store could not be loaded", error)
+  }
+  const prefix = `/${partOf(locale, codes)}`
+  const parts = codes.map((code) => partOf(code, codes))
+  return (url) => {
+    const [, first] = /^\/([^/?#]*)/.exec(url) ?? []
+    if (first === undefined || parts.includes(first)) {
+      return url
+    }
+    return url === "/" ? prefix : prefix + url
+  }
 }

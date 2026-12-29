@@ -215,6 +215,7 @@ test("a link in the content stays in the language", async ({
   )
   const linkMark = (href: string) => ({ type: "link", attrs: { href } })
   const blocks = [
+    hero("In German", { button_label: "Deutsch", button_link: "/de?a=1" }),
     hero("Look", { button_label: "About", button_link: `page:${about}` }),
     hero("Write", { button_label: "Write", button_link: "mailto:a@b.example" }),
     textBlock(paragraph("In a text", linkMark("/ueber-uns"))),
@@ -231,6 +232,8 @@ test("a link in the content stays in the language", async ({
   await visit("/de/links")
   await expect(link("Baltic")).toHaveAttribute("href", "/de")
   await expect(link("Write")).toHaveAttribute("href", "mailto:a@b.example")
+  // Typed with its language already.
+  await expect(link("Deutsch")).toHaveAttribute("href", "/de?a=1")
   await expect(link("In a text")).toHaveAttribute("href", "/de/ueber-uns")
   await expect(link("/ueber-uns")).toHaveAttribute(
     "href",
