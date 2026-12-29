@@ -401,7 +401,9 @@ export const OriginalText = ({
       ? plainTextOf(value)
       : kind === "image" && value !== ""
         ? textOf(value)
-        : links.textOf(value)
+        : kind === "link"
+          ? links.textOf(value)
+          : value
   const text = plain(original)
   if (text.trim() === "") {
     return originalText(kind === "image" ? "noImage" : "empty")

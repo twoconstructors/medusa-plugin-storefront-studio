@@ -56,7 +56,10 @@ export const LinkField = ({
     setPicking(isPicking)
     onPicking?.(isPicking)
   }
-  const target = parseTarget(value)
+  /** What was typed last, while the field has the focus. */
+  const [typed, setTyped] = useState<string>()
+  // Not while it is typed, and never where only an address makes sense.
+  const target = hasTargets && typed !== value ? parseTarget(value) : undefined
   const names = useLinkTargets([value], error)
   const problem = names.problemOf(value)
   const isGone = names.find(value)?.status === "unknown"
@@ -127,7 +130,11 @@ export const LinkField = ({
             inputMode="url"
             placeholder={t("storefrontStudio.editor.link")}
             value={value}
-            onChange={(event) => onChange(event.target.value, true)}
+            onChange={(event) => {
+              setTyped(event.target.value)
+              onChange(event.target.value, true)
+            }}
+            onBlur={() => setTyped(undefined)}
           />
           {hasTargets && (
             <IconButton

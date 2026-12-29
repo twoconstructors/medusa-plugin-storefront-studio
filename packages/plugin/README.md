@@ -1092,9 +1092,9 @@ What it names has to exist when you publish; a save only warns. It does not have
 }
 ```
 
-- **`status`** is `available` when visitors can get there. Otherwise it says why not: `not_live` for a page that is not published, `not_published` or `no_channel` for a product, `inactive` for a category that is not active or is internal, `inactive_above` for one below such a category, `unknown` when there is no such target, and `not_allowed` when the user's role may not read products. The last two have `null` for the `name` and the `url`.
+- **`status`** is `available` when visitors can get there. Otherwise it says why not: `not_live` for a page that is not published, `not_published` or `no_channel` for a product, `inactive` for a category that is not active or is internal, `inactive_above` for one below such a category, `unknown` when there is no such target, and `not_allowed` when the user's role may not read products. The last two have `null` for the `name` and the `url`. For a role that may not read sales channels, a product in none is `available`.
 - **`sales_channel_ids`** are the only channels in which visitors can get there. `null` means that there is no such limit, or that the user's role may not read sales channels.
-- **A page that is not live** is described as its draft is. The homepage of all channels has the `url` `/`.
+- **A page that is not live** is described as its draft is, with `null` for the `url` while it has no address. The homepage of all channels has the `url` `/`.
 
 ### Images
 

@@ -129,6 +129,12 @@ medusaIntegrationTestRunner({
         { title: "Team", slug: "team", translations },
         false
       )
+      const empty = await addPage({ title: "New" }, false)
+      expect((await describe(`page:${empty}`))[0]).toMatchObject({
+        name: "New",
+        url: null,
+        locales: { [DE]: { url: null } },
+      })
       const plain = await addPage({ title: "Plain", slug: "plain" })
       const home = await addPage({ title: "Home", slug: "home" })
       await api.post(
@@ -238,10 +244,12 @@ medusaIntegrationTestRunner({
       await linkProductsToSalesChannelWorkflow(getContainer()).run({
         input: { id: webshop, add: [shirt] },
       })
+      const alone = await addProduct("Alone")
       const page = await addPage({ title: "About", slug: "about" })
       const link = [
         `page:${page}`,
         `product:${shirt}`,
+        `product:${alone}`,
         "product:prod_gone",
         "collection:pcol_1",
         "category:pcat_1",
@@ -280,9 +288,14 @@ medusaIntegrationTestRunner({
         }))
       )
 
-      const ofProducts = (await answerFor("product:read"))[1]
-      expect(ofProducts).toMatchObject({
+      const [, ofShirt, ofAlone] = await answerFor("product:read")
+      expect(ofShirt).toMatchObject({
         name: "Shirt",
+        status: "available",
+        sales_channel_ids: null,
+      })
+      // That it is in no channel is about channels too.
+      expect(ofAlone).toMatchObject({
         status: "available",
         sales_channel_ids: null,
       })

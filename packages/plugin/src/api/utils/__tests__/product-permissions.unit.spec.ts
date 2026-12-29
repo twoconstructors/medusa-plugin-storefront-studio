@@ -1,9 +1,17 @@
+import { getActorPermissions } from "@medusajs/framework/http"
 import { MedusaModule } from "@medusajs/framework/modules-sdk"
 import { adminEntriesMiddlewares } from "../../admin/content/entries/middlewares"
+import { adminLinksMiddlewares } from "../../admin/content/links/middlewares"
 import { adminProductsMiddlewares } from "../../admin/content/products/middlewares"
+import { mayRead } from "../may-read"
 
 // Medusa's roles and permissions are a licensed feature, so the API tests run
 // without them. This runs what a route asks Medusa to check.
+
+jest.mock("@medusajs/framework/http", () => ({
+  ...jest.requireActual("@medusajs/framework/http"),
+  getActorPermissions: jest.fn(),
+}))
 
 /** What a check of a route says to a role with these permissions. */
 async function answerOf(
@@ -94,5 +102,30 @@ describe("the permission of creating an entry", () => {
     hasRoles(false)
 
     expect(await ask("product", [])).toBe("allowed")
+  })
+})
+
+describe("the permissions of the route for links", () => {
+  /** What `mayRead` says after the route's middleware. */
+  const ask = async (): Promise<boolean> => {
+    const [load] = adminLinksMiddlewares[0].middlewares ?? []
+    const req: any = { auth_context: { actor_id: "user_1" }, scope: {} }
+    let isAsked = false
+    await (load as Function)(req, {}, () => (isAsked = true))
+    expect(isAsked).toBe(true)
+    return mayRead(req, "product")
+  }
+
+  it("are those of the user, and refuse nobody", async () => {
+    hasRoles(true)
+    jest.mocked(getActorPermissions).mockResolvedValueOnce(new Set(["product:read"]))
+    expect(await ask()).toBe(true)
+    jest.mocked(getActorPermissions).mockResolvedValueOnce(new Set(["file:read"]))
+    expect(await ask()).toBe(false)
+  })
+
+  it("are not asked for in a store without roles", async () => {
+    hasRoles(false)
+    expect(await ask()).toBe(true)
   })
 })

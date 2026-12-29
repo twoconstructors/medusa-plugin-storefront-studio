@@ -51,7 +51,9 @@ export const EditChoice = ({
       ? plainTextOf(text)
       : isImage && text !== ""
         ? images.textOf(text)
-        : links.textOf(text)
+        : kind === "link"
+          ? links.textOf(text)
+          : text
   const removed = t("storefrontStudio.editor.edits.removed")
   let noTranslation = t("storefrontStudio.editor.edits.none")
   if (kind === "link" || isImage) {

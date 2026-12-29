@@ -39,12 +39,13 @@ export type LinkStatus =
   /** The role may not read products, and so neither collections nor categories. */
   | "not_allowed"
 
-type InLanguage = { name: string; url: string; is_enabled: boolean }
+type InLanguage = { name: string; url: string | null; is_enabled: boolean }
 
 type Described = {
   status: LinkStatus
   /** In the original. Both are `null` for a target that cannot be told. */
   name: string | null
+  /** Also `null` for a draft of a page that has no address yet. */
   url: string | null
   /** Those outside which it cannot be reached. `null` without such a limit. */
   sales_channel_ids: string[] | null
@@ -58,7 +59,7 @@ export type DescribedLink = { link: string; kind: TargetKind } & Described
 type Found = Omit<Described, "locales" | "name" | "url"> & {
   id: string
   name: string
-  url: string
+  url: string | null
   /** What Medusa's translations call the name. */
   nameField: "title" | "name"
   /** What is another one in a language. */
@@ -147,7 +148,7 @@ async function findPages(
     .findLinkedPages(ids)
   return pages.map((page) => {
     const urlOf = (slug: string) =>
-      page.is_homepage ? "/" : withSlug(paths.page, slug)
+      page.is_homepage ? "/" : slug === "" ? null : withSlug(paths.page, slug)
     return {
       id: page.id,
       status: page.is_live ? "available" : "not_live",
@@ -181,7 +182,7 @@ async function findProducts(
     id,
     status: !isPublished
       ? "not_published"
-      : channelIds.length === 0
+      : mayReadChannels && channelIds.length === 0
         ? "no_channel"
         : "available",
     name: title,

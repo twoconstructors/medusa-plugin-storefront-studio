@@ -33,7 +33,7 @@ export type DescribedLink = {
   /** Those outside which it cannot be reached. `null` without such a limit. */
   sales_channel_ids: string[] | null
   /** By the code of each language that the store has. */
-  locales: Record<string, { name: string; url: string; is_enabled: boolean }>
+  locales: Record<string, { name: string; url: string | null; is_enabled: boolean }>
 }
 
 export const toLink = (kind: TargetKind, id: string) => `${kind}:${id}`
