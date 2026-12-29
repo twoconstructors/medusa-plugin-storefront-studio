@@ -30,7 +30,7 @@ One Medusa backend can serve several storefronts, each with its own publishable 
 
 - the list has the entries of all of them, each once;
 - a slug that matches more than one entry in the language of the answer gets a `400` with the code `sales_channel_required`; amended 2026-12-23 (D3.4);
-- the homepage is the default one.
+- the homepage is the default one, and so are the settings (amended 2026-12-29 (D13.3)).
 
 `GET /store/content/home` returns `{ entry }` with its blocks, or the usual `404`. A homepage that is off in the language is returned in the original ([0007](0007-languages-and-translations.md)). Amended 2026-12-23 (D3.4). Every store entry has `is_homepage`, which is true for the homepage of the channel that the answer is for. No store answer has a channel's id.
 
@@ -40,7 +40,7 @@ One Medusa backend can serve several storefronts, each with its own publishable 
 
 ## Consequences
 
-- Settings and menus add roles, not tables or routes.
+- Settings and menus add roles, but no tables for placements and no routes to set them. Amended 2026-12-29 (D13.3).
 - A storefront can send visitors from the homepage's own address to `/`.
 - A store that has a default homepage keeps one: its last page cannot be taken offline.
 - A key without a channel worked before and is refused now.

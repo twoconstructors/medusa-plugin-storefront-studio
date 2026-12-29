@@ -1860,6 +1860,59 @@ export default class StorefrontStudioService extends MedusaService({
     )
   }
 
+  /**
+   * The live entry of a type with a role, with all its live rows: the channel's
+   * own when that is live, or else the default one. Unlike a homepage's, its
+   * placement is there before the first publish. Several channels have only the
+   * default one. One that is off in the language is there in the original.
+   */
+  @InjectManager()
+  async findLiveRoleEntry(
+    type: string,
+    channelIds: string[],
+    locale: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LiveEntry | undefined> {
+    return await this.findLiveRoleEntry_(
+      type,
+      channelIds,
+      locale,
+      inOneSnapshot(sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async findLiveRoleEntry_(
+    type: string,
+    channelIds: string[],
+    locale: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LiveEntry | undefined> {
+    const role = contentTypes.get(type)?.role
+    if (role === undefined) {
+      return undefined
+    }
+    const single = singleChannel(channelIds)
+    const [found] = await read<{ id: string }>(
+      `select e.id from storefront_studio_placement p
+       join storefront_studio_entry e
+         on e.id = p.entry_id and e.deleted_at is null
+       where p.role = ? and p.deleted_at is null and e.published_at is not null
+         and (p.sales_channel_id is null
+           or p.sales_channel_id = any(${textArray(single)}))
+       order by p.sales_channel_id nulls last limit 1`,
+      [role, ...single],
+      sharedContext
+    )
+    // Only a page is ever a homepage.
+    return await this.readLiveEntry_(
+      found?.id,
+      undefined,
+      locale,
+      sharedContext
+    )
+  }
+
   /** `undefined` when there is no such entry, or when it is not live. */
   @InjectTransactionManager()
   protected async readLiveEntry_(
@@ -3206,6 +3259,10 @@ async function placementsOf(
   return placements.get(entryId) ?? []
 }
 
+/** The channel whose own placements count. None for several, which get the default. */
+const singleChannel = (channelIds: string[]): string[] =>
+  channelIds.length === 1 ? channelIds : []
+
 /**
  * The id of the homepage that an answer for these channels has: the own one of a
  * single channel, or else the default. It can be offline: see `undoLiveChange`.
@@ -3214,7 +3271,7 @@ async function findHomepageId(
   channelIds: string[],
   sharedContext: Context
 ): Promise<string | undefined> {
-  const single = channelIds.length === 1 ? channelIds : []
+  const single = singleChannel(channelIds)
   const placements = await findPlacements(
     `role = ? and (sales_channel_id is null
        or sales_channel_id = any(${textArray(single)}))`,

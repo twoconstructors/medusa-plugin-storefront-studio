@@ -7,6 +7,7 @@ import { storeEntriesMiddlewares } from "./store/content/entries/middlewares"
 import { storeHomeMiddlewares } from "./store/content/home/middlewares"
 import { storePreviewMiddlewares } from "./store/content/preview/middlewares"
 import { storeProductsMiddlewares } from "./store/content/products/middlewares"
+import { storeSettingsMiddlewares } from "./store/content/settings/middlewares"
 
 export default defineMiddlewares({
   routes: [
@@ -18,5 +19,6 @@ export default defineMiddlewares({
     ...storeHomeMiddlewares,
     ...storePreviewMiddlewares,
     ...storeProductsMiddlewares,
+    ...storeSettingsMiddlewares,
   ],
 })

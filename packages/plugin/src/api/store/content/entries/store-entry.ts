@@ -166,7 +166,7 @@ function toStoreEntry<PublishedAt>(
 ): StoreEntry<PublishedAt> {
   const { id, product_id, title, published_at, is_homepage, locale, rows } =
     entry
-  const { definition: type, row } = ownFields(entry)
+  const { definition: type, row, lists } = ownFields(entry)
   const addresses = toAddresses(entry)
   const slugIn = (code: string) => addressIn(addresses, code) ?? entry.slug
   return {
@@ -187,7 +187,13 @@ function toStoreEntry<PublishedAt>(
     ],
     published_at,
     is_homepage,
-    fields: toStoreFields(type, row, images, texts.get(String(row.id))),
+    fields: toStoreFields(
+      type,
+      row,
+      images,
+      texts.get(String(row.id)),
+      translatedLists(lists, texts)
+    ),
   }
 }
 
@@ -195,12 +201,12 @@ function toStoreEntry<PublishedAt>(
 type DefinedRow = {
   definition: Definition
   row: LiveRow
-  /** The rows of a block's items in their order, by the name of the list. */
-  lists?: Record<string, LiveRow[]>
+  /** The rows of the items in their order, by the name of the list. */
+  lists: Record<string, LiveRow[]>
 }
 
 function translatedLists(
-  lists: DefinedRow["lists"] = {},
+  lists: DefinedRow["lists"],
   texts: LiveTexts
 ): ListRows {
   return Object.fromEntries(
@@ -211,13 +217,22 @@ function translatedLists(
   )
 }
 
-/** The type's own fields of an entry. */
+/** The type's own fields of an entry, and the items of its own lists. */
 function ownFields({
   type,
   rows,
 }: Pick<LiveEntry, "type" | "rows">): DefinedRow {
   const definition = contentTypeOf(type)
-  return { definition, row: rows[definition.model]?.[0] ?? {} }
+  return {
+    definition,
+    row: rows[definition.model]?.[0] ?? {},
+    lists: Object.fromEntries(
+      listsOf(definition).map(([name, { model }]) => [
+        name,
+        [...(rows[model] ?? [])].sort(byRank),
+      ])
+    ),
+  }
 }
 
 /**

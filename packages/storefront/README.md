@@ -16,7 +16,7 @@ const Text = ({ fields }) => <RichText content={fields.content} />
 
 - **`ContentBlocks`** renders each block with your component for its type, which gets the block's `id`, `type` and `fields`. A block of a type that has no component is left out.
 - **`RichText`** renders the document in a rich text field, as plain HTML elements without classes. It never renders HTML from the content, and shows a link that is not safe as its text.
-- **Types** for the answers of the Store API, such as `Entry<PageFields>`, `ProductEntry`, `PreviewEntry`, `Block<HeroFields>` and `Image`. Each block of the plugin has a type for its `fields`: `HeroFields`, `ProductGridFields`, `ImageWithTextFields`, `RichTextFields`, `FaqFields` and `CallToActionFields`. A list in a block, such as the `questions` of an FAQ, is an array of `Item`, each with an `id` for React's `key` and its own `fields`. An image has its `width` and `height`, or `null` for both: give them to your `<img>`, so that the page does not jump while it loads.
+- **Types** for the answers of the Store API, such as `Entry<PageFields>`, `ProductEntry`, `SettingsEntry`, `PreviewEntry`, `Block<HeroFields>` and `Image`. Each block of the plugin has a type for its `fields`: `HeroFields`, `ProductGridFields`, `ImageWithTextFields`, `RichTextFields`, `FaqFields` and `CallToActionFields`. A list in a block, such as the `questions` of an FAQ, is an array of `Item`, each with an `id` for React's `key` and its own `fields`. An image has its `width` and `height`, or `null` for both: give them to your `<img>`, so that the page does not jump while it loads.
 
 A `ProductGridFields` has only the ids of products and of a collection, because prices and stock belong to Medusa's own Store API. Load the products there, keep the chosen order, leave out what it does not return, and only then cut at `limit`. The grid of [`apps/storefront`](../../apps/storefront/components/product-grid.tsx) does all of that.
 
@@ -40,6 +40,30 @@ A `404` means that there is none to show, so show Medusa's plain one. The previe
 Keep the page in one language. The plugin answers in the original when the store does not have the language that you ask for, and for its `defaultLocale`, but Medusa goes on serving the translations of a language that was removed. So check the language with `GET /store/locales` first, ask for the product and the description in it, and when the description's `locale` is another, `null` for the original, load the product in that one. Do the same in the preview, and load the products of a grid in the entry's `locale`. In `apps/storefront`, the language of a product page is `locale` in its address, as in `/products/towel?locale=de-DE`, and the original without it.
 
 `apps/storefront` does all of that: [`product-page.ts`](../../apps/storefront/lib/product-page.ts) loads what the page shows, and [`product-content.tsx`](../../apps/storefront/components/product-content.tsx) shows it.
+
+### Site settings
+
+The name, the logo, the footer and whatever else every page shares are a `SettingsEntry`, the `entry` in the answer of [`GET /store/content/settings`](../plugin/README.md#get-storecontentsettings):
+
+```tsx
+import type { SettingsEntry } from "medusa-storefront-studio-react"
+
+const Footer = ({ settings }: { settings: SettingsEntry | null }) => (
+  <footer>
+    <p>{settings?.fields.footer_text}</p>
+    {settings?.fields.social_links.map(
+      ({ id, fields: { network, link } }) =>
+        link && (
+          <a key={id} href={link.url}>
+            {network}
+          </a>
+        )
+    )}
+  </footer>
+)
+```
+
+A `404` means that no settings are published yet, so render the page without them. `seo_title`, `seo_description` and `seo_image` are for a page that has none of its own. The plugin does not put them into the answer for the page: do it where you write the page's metadata, and use the page's own `title` before the settings' `seo_title`.
 
 ### Your store's own blocks
 

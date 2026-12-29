@@ -405,7 +405,7 @@ A key with one channel needs nothing more. With several, add `?sales_channel_id=
 
 - the list has the pages of all the key's channels, each once;
 - an address that leads to more than one page gets a `400` with `code: "sales_channel_required"`;
-- the homepage is the default one.
+- the homepage is the default one, and so are the site settings.
 
 A key without a sales channel gets a `400`, and so does a channel that is not one of the key's. No answer has a channel's id.
 
@@ -415,14 +415,14 @@ Name the language as for Medusa's products: with `?locale=de-DE`, or with the he
 
 - **What is not translated is in the original,** text by text. So a page is there in every language of your store, also in one that you add later, unless an editor switched the language off for it.
 - **A page has one address in each language:** its own there, or else the original's. Only that one works. When the German address is `ueber-uns`, then `about-us` gives a `404` with `?locale=de-DE`, and `ueber-uns` gives a `404` without it. Use `alternates` to link from one language to another.
-- **A page that is off in the language** gives a `404`, and is neither in the list nor in its `count`. Only `GET /store/content/home` never disappears: it returns the homepage in the original then, with `locale: null`.
+- **A page that is off in the language** gives a `404`, and is neither in the list nor in its `count`. Only `GET /store/content/home` and `GET /store/content/settings` never disappear for a language: they answer in the original then, with `locale: null`.
 - **A language that the store does not have** gives the original, with `locale: null`, and so does the one in `defaultLocale`. The store's languages are read for each request, so a language that you remove in Medusa is gone at once. Its translations stay, and are back when you add it again.
 
 Adding or removing a language of the store sends no event of this plugin, so refresh your storefront's pages yourself after it.
 
 ### `GET /store/content/entries/:type/:slug`
 
-One entry with its blocks, in the order of the page. The only type with addresses so far is `page`; the description of a product has [a route of its own](#get-storecontentproductsproduct_id). With `/page/ueber-uns?locale=de-DE`:
+One entry with its blocks, in the order of the page. The only type with addresses so far is `page`; [the description of a product](#get-storecontentproductsproduct_id) and [the site settings](#get-storecontentsettings) have routes of their own. With `/page/ueber-uns?locale=de-DE`:
 
 ```json
 {
@@ -482,7 +482,7 @@ One entry with its blocks, in the order of the page. The only type with addresse
 }
 ```
 
-- **`product_id`** is the product that a description is for, and `null` for a page.
+- **`product_id`** is the product that a description is for, and `null` for everything else.
 - **`locale`** is the language of the answer, or `null` for the original. It is the language that you asked for also when some texts, or all of them, are not translated.
 - **`alternates`** has the page's address in every language that it is live in, for a language switcher and `hreflang` tags. The original comes first. Its `locale` is your `defaultLocale`, or `null` when you did not set that option.
 - **`slug` is the page's whole address** in the language of the answer, without the leading slash. Today it is one part, such as `about-us`, but a later version may allow `about/team`. Do not build a storefront route that takes only one part: in Next.js, use `[...slug]` and join the parts with `/`. Pass the slug through `encodeURIComponent` when you put it in the request's address.
@@ -570,6 +570,64 @@ The rich description of a product, with its blocks, as `{ "entry": … }` in the
 
 When you cache the answer, refresh it after Medusa's own product events too. A product that is unpublished or leaves a sales channel sends no event of this plugin.
 
+### `GET /store/content/settings`
+
+What every page of the storefront shares, as `{ "entry": … }` in the form above:
+
+```json
+{
+  "entry": {
+    "id": "sfentry_01…",
+    "type": "settings",
+    "product_id": null,
+    "locale": null,
+    "title": "",
+    "slug": "",
+    "alternates": [
+      { "locale": "en-US", "slug": "" },
+      { "locale": "de-DE", "slug": "" }
+    ],
+    "published_at": "2026-12-29T10:00:00.000Z",
+    "is_homepage": false,
+    "fields": {
+      "site_name": "Linen & Co",
+      "logo": {
+        "url": "https://files.example.com/….svg",
+        "alt": "Linen & Co",
+        "width": 160,
+        "height": 40
+      },
+      "footer_text": "Linen since 1990.",
+      "email": "hello@example.com",
+      "phone": "",
+      "announcement": "Free shipping this week",
+      "social_links": [
+        {
+          "id": "sfsocial_01…",
+          "fields": {
+            "network": "instagram",
+            "link": { "url": "https://instagram.com/example" }
+          }
+        }
+      ],
+      "seo_title": "",
+      "seo_description": "",
+      "seo_image": null
+    },
+    "blocks": []
+  }
+}
+```
+
+- **Which settings:** those of the sales channel, once they are published, or else the default ones. The two are never mixed: a field that is empty in the channel's own is empty in the answer. A key with several channels gets the default ones, unless it names a channel in `sales_channel_id`. When none are published, the answer is the usual `404`, so have a name to show without them.
+- **`title`, `slug` and `blocks`** are always empty, also `slug` in `alternates`, which only says in which languages the settings are live.
+- **Languages** work as on a page, field by field, but settings that are off in a language are still returned, in the original with `locale: null`.
+- **`site_name`** is the only field that is required to publish. `footer_text` is plain, and can have line breaks.
+- **`social_links`** are in the order to show them. `network` is `instagram`, `facebook`, `tiktok`, `youtube`, `x`, `linkedin`, `pinterest` or `other`. Later versions can add more, so show one that you do not know as `other`. `link` can be another one in a language, and is `null` when it was broken without the plugin: leave such an item out.
+- **`seo_title`, `seo_description` and `seo_image`** are for pages that have none of their own. The answer for a page never has them: put them in yourself. A page without `seo_title` shows its own title before this one.
+
+When you cache the answer, refresh everything that shows settings after each [event of an entry](#react-to-changes) with the `type` `settings`, and after one [of an image](#when-an-image-changes) that has such an entry in `entries`. Neither says for which channel they are.
+
 ### `GET /store/content/entries/:type`
 
 The published entries of a type, for sitemaps and static builds. They have the form above, without `blocks`. The last published comes first.
@@ -578,7 +636,7 @@ The published entries of a type, for sitemaps and static builds. They have the f
 { "entries": [], "count": 0, "offset": 0, "limit": 20 }
 ```
 
-`limit` is 20 unless you give another, and at most 100. Use `offset` to get the next page. `count` is the number of entries on all pages. A publish, an unpublish or a delete between two requests moves the entries, so one can appear twice or be missed. An unknown type gives the same `404`, and so does `product`: only [its own route](#get-storecontentproductsproduct_id) has descriptions.
+`limit` is 20 unless you give another, and at most 100. Use `offset` to get the next page. `count` is the number of entries on all pages. A publish, an unpublish or a delete between two requests moves the entries, so one can appear twice or be missed. An unknown type gives the same `404`, and so do `product` and `settings`, which only [their](#get-storecontentproductsproduct_id) [own routes](#get-storecontentsettings) have.
 
 The list includes pages that are hidden from search engines. Leave those with `fields.hide_from_search` out of a sitemap. Without a `locale`, it has every page, with its address in each language in `alternates`, so a sitemap needs no requests for the other languages. With a `locale`, it has the pages that are on in that language.
 
@@ -948,7 +1006,7 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 - **`fields`** are in the order of the form. `name` is the key under `fields` in a draft.
 - **`kind`** is `text`, `textarea`, `rich_text`, `link`, `image`, `boolean`, `select`, `number`, `products`, `collection` or `list`. Later versions add more.
 - **`item_label`** is only there for a `list`: what to call one of its items, such as `"Question"`.
-- **`fields` of a `list`** are those of its items, in the same form. Only a block has a list, and an item has none. A `required` list needs an item to publish, and it is never `translatable` itself.
+- **`fields` of a `list`** are those of its items, in the same form. A block and a content type can have lists, and an item has none. A `required` list needs an item to publish, and it is never `translatable` itself.
 - **`options`** is only there for a `select`: `[{ "value": "left", "label": "Left" }, …]`. An option can have a `description` too, a sentence that says what it does. A draft has the `value` of one of them, and the first one when you leave the field out. Any other value is refused.
 - **`min`, `max` and `default`** are only there for a `number`, which is a whole one. A draft has the `default` when you leave the field out. A `number` can also have a `description`, which says what it counts.
 - **`only_when`** is only there for a field that counts just while another one of the same block or item has a certain value: `{ "field": "source", "value": "products" }`. Otherwise it is not `required` and not shown to visitors, but a draft keeps its value.
@@ -970,6 +1028,8 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 The events of an entry have `{ id, type, slug, locales }`. A publish that changed the address adds `previous_slug`, so that a storefront can refresh both. The `slug` of a deleted entry is `null` when it was not live.
 
 `locales` has the addresses in other languages, as `{ locale, slug }`, with `previous_slug` when a publish changed one. It lists the languages in which the page has an address of its own, or had one before the publish. In every other language the page is, and was, at the original's address, so refresh `slug` and `previous_slug` there. Languages that are off are listed too.
+
+The `slug` of [site settings](#get-storecontentsettings) is always `null`, because they have no address: after an event with the `type` `settings`, refresh every page that shows them. Deleting a channel's own settings sends one too, and the default ones take over.
 
 `EntryEvents` has the names:
 

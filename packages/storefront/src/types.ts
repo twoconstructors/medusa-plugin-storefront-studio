@@ -47,7 +47,7 @@ export type SingleValue =
   | Reference[]
   | null
 
-/** An item of a list in a block. Its `id` stays the same when it is moved. */
+/** An item of a list in a block or an entry. Its `id` stays the same when it is moved. */
 export type Item<Fields = Record<string, SingleValue>> = {
   id: string
   fields: Fields
@@ -75,11 +75,14 @@ export type EntrySummary<Fields = FieldValues> = {
   product_id: string | null
   /** The language of the answer. `null` for the original. */
   locale: string | null
-  /** `""` for the description of a product, whose title Medusa has. */
+  /**
+   * `""` for the description of a product, whose title Medusa has, and for site
+   * settings.
+   */
   title: string
   /**
    * The whole address. Do not take it for one part of a path. `""` for the
-   * description of a product, which is where the product is.
+   * description of a product, which is where the product is, and for site settings.
    */
   slug: string
   /** Where the entry is live: the original first, then the other languages. */
@@ -109,6 +112,15 @@ export type ProductEntry = Entry<ProductFields> & {
   product_id: string
 }
 
+/**
+ * What every page shares, the `entry` in the answer of
+ * `GET /store/content/settings`. Its `blocks` are always `[]`.
+ */
+export type SettingsEntry = Entry<SettingsFields> & {
+  type: "settings"
+  product_id: null
+}
+
 /** The answer of `GET /store/content/entries/:type`. */
 export type EntryList<Fields = FieldValues> = {
   entries: EntrySummary<Fields>[]
@@ -128,6 +140,38 @@ export type PageFields = {
 
 /** The `fields` of an entry of type `product`, the description of a product. */
 export type ProductFields = { description: RichTextDocument | null }
+
+/** The `fields` of an entry of type `settings`, the site settings. */
+export type SettingsFields = {
+  site_name: string
+  logo: Image | null
+  /** Plain, and can have line breaks. */
+  footer_text: string
+  email: string
+  phone: string
+  announcement: string
+  social_links: Item<SocialLinkFields>[]
+  /** For a page without a title for search engines or one of its own. */
+  seo_title: string
+  /** For a page without a description for search engines. */
+  seo_description: string
+  /** For a link to a page without an image of its own. */
+  seo_image: Image | null
+}
+
+/** The `fields` of a social link. Later versions can add networks. */
+export type SocialLinkFields = {
+  network:
+    | "instagram"
+    | "facebook"
+    | "tiktok"
+    | "youtube"
+    | "x"
+    | "linkedin"
+    | "pinterest"
+    | "other"
+  link: Link | null
+}
 
 /** The `fields` of a block of type `hero`. */
 export type HeroFields = {

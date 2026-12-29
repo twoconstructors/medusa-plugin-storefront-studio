@@ -35,7 +35,7 @@ export type LiveState = {
 
 /**
  * An entry that is live, with its original texts and address. In a list, `rows`
- * has only its type's own fields and its languages.
+ * has only its type's own fields, without lists, and its languages.
  */
 export type LiveEntry<PublishedAt = string> = {
   id: string
