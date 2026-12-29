@@ -11,7 +11,9 @@ import type { ListQuery } from "../lib/use-list-query"
 const EMPTY_HEIGHT = 240
 
 /** What can be loaded again when it failed. */
-export type Failable = Pick<UseQueryResult, "error" | "isFetching" | "refetch">
+export type Failable = Pick<UseQueryResult, "error" | "isFetching"> & {
+  refetch: () => unknown
+}
 
 /** The first time, before there is anything to show. `text` is a key. */
 export const ListLoading = ({ text }: { text: string }) => {

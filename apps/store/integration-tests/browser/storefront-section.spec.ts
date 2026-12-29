@@ -2,7 +2,13 @@ import type { Page } from "@playwright/test"
 import { expect, openAdmin, PHONE, test } from "./test"
 
 const LIST = "**/admin/content/entries?*"
-const SECTIONS = ["Pages", "Media", "Product descriptions", "Site settings"]
+const SECTIONS = [
+  "Pages",
+  "Menus",
+  "Media",
+  "Product descriptions",
+  "Site settings",
+]
 
 const medusaMenu = (page: Page) =>
   page.getByRole("complementary").getByRole("link", { name: "Storefront" })
@@ -32,6 +38,7 @@ test("the menu item leads to the pages", async ({ page }) => {
   await expect(ourMenu(page).getByRole("paragraph")).toHaveText([
     "Website",
     "Pages",
+    "Menus",
     "Media",
     "Store",
     "Product descriptions",

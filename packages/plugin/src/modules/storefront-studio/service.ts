@@ -1586,9 +1586,14 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     const rows = await read<
-      { id: string } & Pick<ListedDraft, "sales_channel_ids">
+      { id: string } & Pick<ListedDraft, "sales_channel_ids" | "item_count">
     >(
-      `select e.id, v.content->'sales_channel_ids' as sales_channel_ids ${from}
+      `select e.id, v.content->'sales_channel_ids' as sales_channel_ids,
+         (
+           select sum(jsonb_array_length(value))::int
+           from jsonb_each(v.content->'fields')
+           where jsonb_typeof(value) = 'array'
+         ) as item_count ${from}
        order by ${sortedBy[page.order]}, v.id desc limit ? offset ?`,
       [...values, page.limit, page.offset],
       sharedContext
@@ -1622,7 +1627,7 @@ export default class StorefrontStudioService extends MedusaService({
     const draftById = new Map(drafts.map((draft) => [draft.entry_id, draft]))
     return {
       count: Number(count),
-      entries: rows.flatMap(({ id, sales_channel_ids }) => {
+      entries: rows.flatMap(({ id, sales_channel_ids, item_count }) => {
         const entry = entryById.get(id)
         const draft = draftById.get(id)
         return entry && draft
@@ -1630,7 +1635,7 @@ export default class StorefrontStudioService extends MedusaService({
               {
                 ...toEntry(
                   entry,
-                  { ...toDraftSummary(draft), sales_channel_ids },
+                  { ...toDraftSummary(draft), sales_channel_ids, item_count },
                   published.get(id),
                   placements.get(id) ?? []
                 ),
@@ -3226,8 +3231,16 @@ function entryConditions(
     conditions.push(condition)
     values.push(...itsValues)
   }
-  const { type, record_id, q, id, status, sales_channel_id, translations } =
-    filters
+  const {
+    type,
+    record_id,
+    q,
+    id,
+    role,
+    status,
+    sales_channel_id,
+    translations,
+  } = filters
   if (type) {
     add("e.type = ?", type)
   }
@@ -3240,6 +3253,16 @@ function entryConditions(
   }
   if (id) {
     add(`e.id = any(${textArray(id)})`, ...id)
+  }
+  if (role) {
+    add(
+      `exists (
+        select 1 from storefront_studio_placement p
+        where p.entry_id = e.id and p.deleted_at is null
+          and p.role = any(${textArray(role)})
+      )`,
+      ...role
+    )
   }
   if (status) {
     add(`(${status.map((one) => hasStatus[one]).join(" or ") || "false"})`)

@@ -177,6 +177,41 @@ medusaIntegrationTestRunner({
         expect([again.id, again.draft.title]).toEqual([byDefault, "Main"])
       })
 
+      it("is found by its place, with the number of its items", async () => {
+        const main = await create()
+        await save(main.id, [item("Shop"), item("Shirts", 1), item("About")])
+        await create({ title: "Webshop", sales_channel_id: webshop })
+        await create({ title: "Footer", role: "footer" })
+        await post("", { type: "page", title: "Page" })
+        const found = async (query: string) => {
+          const { status, data } = await request(
+            "get",
+            `${ENTRIES}?order=title${query}`
+          )
+          expect(status).toBe(200)
+          expect(data.count).toBe(data.entries.length)
+          return data.entries.map(({ draft }: Row) => [
+            draft.title,
+            draft.item_count,
+          ])
+        }
+        const header = [
+          ["Main", 3],
+          ["Webshop", 0],
+        ]
+
+        expect(await found("&type=menu")).toEqual([["Footer", 0], ...header])
+        // A page has no list of its own.
+        expect(await found("&type=page")).toEqual([["Page", null]])
+        expect(await found("&role=menu:header")).toEqual(header)
+        expect(await found("&role[]=menu:header&role[]=menu:footer")).toEqual([
+          ["Footer", 0],
+          ...header,
+        ])
+        expect(await found("&role=menu:header&q=web")).toEqual([["Webshop", 0]])
+        expect(await found("&role=header")).toEqual([])
+      })
+
       it("refuses a place that there is not, and what a menu cannot have", async () => {
         expect(problems(await tryToCreate({ role: undefined }))).toEqual([
           "role required",

@@ -49,7 +49,11 @@ export type ListedEntry = {
 }
 
 /** Only a list has the status of the translations, for each language of the store. */
-export type EntryInList = ListedEntry & { translation_status: LanguageStatus[] }
+export type EntryInList = Omit<ListedEntry, "draft"> & {
+  /** And the number of items in the lists that the entry itself has. */
+  draft: ListedEntry["draft"] & { item_count: number | null }
+  translation_status: LanguageStatus[]
+}
 
 export type EntryList = { entries: EntryInList[]; count: number }
 
@@ -82,12 +86,21 @@ export const useEntries = (
 type Definitions = {
   content_types: DefinitionDescription[]
   block_types: BlockDescription[]
+  /** Where a storefront shows menus, by the plugin's options. */
+  menu_places: MenuPlace[]
+}
+
+export type MenuPlace = {
+  /** What a storefront asks for. */
+  role: string
+  /** What to call it. */
+  name: string
 }
 
 const loadDefinitions = () =>
   sdk.client.fetch<Definitions>("/admin/content/definitions")
 
-/** For the names of the content types. */
+/** For the names of the content types, and the places of menus. */
 export const useDefinitions = () =>
   useQuery({
     queryKey: [QUERY_KEY, "definitions"],

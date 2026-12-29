@@ -190,6 +190,7 @@ medusaIntegrationTestRunner({
                   revision: 2,
                   title: "",
                   slug: "",
+                  item_count: null,
                   sales_channel_ids: null,
                   saved_at: draft.saved_at,
                   saved_by: { id: userId, name: "Anna" },

@@ -321,7 +321,7 @@ An earlier version of a page still has the block. After restoring one, the edito
 
 ## The Storefront section
 
-Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages**, [**Media**](#media), [**Product descriptions**](#product-descriptions) and [**Site settings**](#site-settings). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
+Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages**, [**Menus**](#menus-in-the-admin), [**Media**](#media), [**Product descriptions**](#product-descriptions) and [**Site settings**](#site-settings). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
 
 - **Translations** says "All ready", "1 of 2 ready" or "Not started", over the languages that are on for the page. A language is ready when no text is missing or out of date. Point at it, tap it or go to it with the keyboard to read which languages need work: how many of their texts are missing or out of date, or that they are not started. A page that is off in every language has nothing left to translate, so it says "All ready".
 - **On a phone,** a page has its title and its status, and its translations only when they need work. Tap it to open it, tap the translations to read which languages need work, or tap the three dots for its menu. The number of results is shown only when the list has more than one page. The button at the top opens the menu with the sections. In a window that is too narrow for all columns, the list scrolls sideways.
@@ -358,6 +358,14 @@ A description opens in [the editor](#the-editor) of the pages, with these differ
 - **There is no Settings tab.** Switch languages in the summary that **Publish** opens, also when nothing else has changed since the last publish. A language that is off shows Medusa's plain description.
 - **The preview** shows the product's page on the storefronts that show one of its sales channels. A product that is not published in Medusa is shown without its name, price and photos. Its description can be published already, and visitors see it once the product is published.
 - **When the product is deleted** in Medusa, its description is too. The editor says so if it is open, and the texts can still be copied.
+
+### Menus in the admin
+
+**Menus**, at `/app/storefront/menus`, lists the menus of your storefront with their place, the sales channels that use them, how many items they have, their status and their translations. The channels are left out in a store that has only one.
+
+- **Create** makes a menu for one of the [places](#menus) of your storefront. Its name is only shown in the admin. It starts empty, or as a copy of another menu with its translations. Visitors see it once you publish it.
+- **Used by** says who gets the menu: all sales channels that have none of their own in the place, or one channel. A place has one menu for each, so what is taken cannot be chosen, and says which menu has it. A channel's own menu takes over from the default one with its first publish.
+- **Delete,** in a menu's menu, first says what visitors have in its place then: the default menu, or none. It is for good, with the translations and all earlier versions.
 
 ### Site settings
 
@@ -901,18 +909,19 @@ A menu is saved, published, restored and translated as a page is. It cannot be u
 | `q` | Entries with this text in the draft's title or address |
 | `type` | Entries of one content type, such as `page` |
 | `id` | These entries |
+| `role` | Entries that are used in this role, such as `homepage` or `menu:header`, in any sales channel |
 | `status` | `draft` for not live, `published`, or `changed` for live with changes that are not published |
 | `sales_channel_id` | Entries whose draft is in this channel, also those in all channels |
 | `translations` | `ready` for entries with every text translated and up to date in every language, `not_started` for those without any translation, or `incomplete` for all between |
 | `created_at`, `updated_at` | Entries created, or last saved, in a period: `updated_at[$gte]=2026-12-01&updated_at[$lt]=2027-01-01` |
 
-- **Several values:** `id`, `status`, `sales_channel_id` and `translations` also take a list, as `status[]=draft&status[]=changed`, which finds the entries with any of them. More than 100 different values get a `400`.
+- **Several values:** `id`, `role`, `status`, `sales_channel_id` and `translations` also take a list, as `status[]=draft&status[]=changed`, which finds the entries with any of them. More than 100 different values get a `400`.
 - **Dates** take `$gte`, `$gt`, `$lte` and `$lt`, and are written as `2026-12-24`, which is its start in UTC, or with a time and a time zone, as `2026-12-24T10:00:00Z`. Encode the `+` of a time zone as `%2B`.
 - **`order`** is `title`, `created_at` or `updated_at`, with a `-` before it for descending. The last saved comes first when you leave it out.
 - **Pages:** `limit` is 20 unless you give another, and at most 100. `count` is the number of entries on all pages.
 - **Anything unknown,** such as another status, column or operator, gets a `400`.
 
-An entry in the list has the keys of an entry elsewhere but `medusa_edits`, and its `draft` has no `fields`, `translations` and `blocks`. `live` is what visitors see, as `{ title, slug }` in the original, or `null` when the entry is not live. When a new address is not published yet, `live.slug` is the one that works and `draft.slug` the one to come.
+An entry in the list has the keys of an entry elsewhere but `medusa_edits`, and its `draft` has no `fields`, `translations` and `blocks`. It has `item_count` instead, the number of items in the lists that the entry itself has, such as those of a menu, or `null` for a type without a list. `live` is what visitors see, as `{ title, slug }` in the original, or `null` when the entry is not live. When a new address is not published yet, `live.slug` is the one that works and `draft.slug` the one to come.
 
 Only an entry in the list, and one in [the list of products](#list-products-with-their-descriptions), has `translation_status`, which tells how far the draft's translations are in each language that the store has now:
 
@@ -1141,7 +1150,7 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 
 ### Content types and blocks
 
-`GET /admin/content/definitions` returns `{ content_types, block_types }`, which is all that a form for an entry or a block needs. This is the Hero, with two of its five fields:
+`GET /admin/content/definitions` returns `{ content_types, block_types, menu_places }`, which is all that a form for an entry or a block needs. `menu_places` is [the option `menus`](#menus). This is the Hero, with two of its five fields:
 
 ```json
 {

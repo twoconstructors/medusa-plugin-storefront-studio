@@ -15,6 +15,8 @@ export const AdminListEntries = z.object({
   /** Looked for in the draft's title and slug. */
   q: searchText.optional(),
   id: ids.optional(),
+  /** What the entry is used for, such as `homepage` or `menu:header`. */
+  role: ids.optional(),
   status: oneOrSeveral(
     z.enum(entryStatuses),
     `A status is one of: ${entryStatuses.join(", ")}.`

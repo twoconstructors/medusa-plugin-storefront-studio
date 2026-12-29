@@ -343,6 +343,21 @@ div.sfs-sheet[data-state] {
   width: 11.1%;
 }
 
+/* The name has what the others leave. */
+.sfs-users-column {
+  width: 19.8%;
+}
+
+.sfs-items-column {
+  width: 8.5%;
+}
+
+.sfs-table .sfs-users {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  white-space: normal;
+}
+
 .sfs-table-room {
   overflow-x: auto;
 }

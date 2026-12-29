@@ -574,6 +574,10 @@ medusaIntegrationTestRunner({
             together: [],
           },
         ],
+        menu_places: [
+          { role: "header", name: "Header" },
+          { role: "footer", name: "Footer" },
+        ],
       })
     })
 
