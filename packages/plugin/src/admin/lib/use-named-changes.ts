@@ -25,10 +25,13 @@ export function useNamesIn(
   blockTypes: DefinitionDescription[]
 ) {
   const kept = new Set(content.blocks.map(({ key }) => key))
-  return useFieldName(blockTypes, [
-    ...content.blocks,
-    ...stored.blocks.filter(({ key }) => !kept.has(key)),
-  ])
+  return useFieldName(blockTypes, {
+    fields: content.fields,
+    blocks: [
+      ...content.blocks,
+      ...stored.blocks.filter(({ key }) => !kept.has(key)),
+    ],
+  })
 }
 
 /** What the changes between two contents are called, and what can be copied of them. */

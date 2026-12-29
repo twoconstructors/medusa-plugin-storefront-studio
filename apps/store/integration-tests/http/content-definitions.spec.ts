@@ -67,6 +67,7 @@ medusaIntegrationTestRunner({
               },
             ],
             together: [],
+            is_addressed: true,
           },
           {
             type: "product",
@@ -82,6 +83,7 @@ medusaIntegrationTestRunner({
               },
             ],
             together: [],
+            is_addressed: false,
           },
           {
             type: "settings",
@@ -187,6 +189,7 @@ medusaIntegrationTestRunner({
               },
             ],
             together: [],
+            is_addressed: false,
           },
         ],
         block_types: [

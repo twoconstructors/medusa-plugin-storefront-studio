@@ -5,11 +5,11 @@ import {
   QUERY_KEY,
   type EntryList,
 } from "./entries"
+import { listPlacements, PLACEMENTS } from "./placements"
 import { sdk } from "./sdk"
 
 const HOMEPAGE = "homepage"
-const PLACEMENTS = "/admin/content/placements"
-/** The most that one request gives, of placements and of entries. */
+/** The most entries that one request gives. */
 const LIMIT = 100
 
 /** The page that a sales channel shows, or the default with a `null` channel. */
@@ -21,13 +21,6 @@ export type Homepage = {
   title: string
   /** `null` when the page is offline. */
   slug: string | null
-}
-
-type Placement = {
-  id: string
-  role: string
-  sales_channel_id: string | null
-  entry_id: string
 }
 
 /** Which of an entry's placements are homepages. */
@@ -52,19 +45,7 @@ export const useHomepages = (entryId: string) =>
   })
 
 /** Which page is the homepage of each sales channel that has its own, and which the default. */
-export async function listHomepagePlacements(): Promise<Placement[]> {
-  const found: Placement[] = []
-  for (let offset = 0; ; offset += LIMIT) {
-    const { placements, count } = await sdk.client.fetch<{
-      placements: Placement[]
-      count: number
-    }>(PLACEMENTS, { query: { offset, limit: LIMIT } })
-    found.push(...placements.filter(isHomepage))
-    if (offset + LIMIT >= count) {
-      return found
-    }
-  }
-}
+export const listHomepagePlacements = () => listPlacements(HOMEPAGE)
 
 async function listHomepages(): Promise<Homepage[]> {
   const placements = await listHomepagePlacements()

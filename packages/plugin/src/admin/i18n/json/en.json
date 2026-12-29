@@ -6,7 +6,44 @@
       "chosen": "Storefront section: {{name}}",
       "sections": "Storefront sections",
       "website": "Website",
-      "store": "Store"
+      "store": "Store",
+      "configuration": "Configuration"
+    },
+    "settings": {
+      "title": "Site settings",
+      "loading": "Loading the site settings",
+      "error": "The site settings could not be loaded",
+      "live": "The site settings are live",
+      "publish": "Publish the site settings",
+      "goesLive": "Goes live at once in every sales channel that doesn’t have settings of its own.",
+      "groups": {
+        "shop": {
+          "title": "Shop",
+          "text": "Shown in the header, footer and browser tab."
+        },
+        "contact": {
+          "title": "Contact",
+          "text": "Visitors see these. Order emails use Medusa’s own settings."
+        },
+        "announcement": {
+          "title": "Announcement",
+          "text": "A line above the header. Leave it empty to hide it."
+        },
+        "social": {
+          "title": "Social links"
+        },
+        "search": {
+          "title": "Search engines and sharing",
+          "text": "Used by pages that don’t set their own."
+        }
+      },
+      "announcement": "Text",
+      "sharingImage": "Shown when someone shares a link",
+      "social": {
+        "add": "Add link",
+        "address": "{{network}} address",
+        "remove": "Remove {{network}}"
+      }
     },
     "pages": {
       "title": "Pages",
@@ -459,8 +496,10 @@
           "onlyLanguages": "Only the languages below are different.",
           "goesLive": "This page goes live",
           "goesLive_product": "This description goes live",
+          "goesLive_settings": "These settings go live",
           "goesLiveAt": "Visitors find it at {{address}}",
           "goesLiveAt_product": "In place of Medusa’s plain one",
+          "goesLiveAt_settings": "Your storefront shows them on every page",
           "fields": {
             "changed": "{{fields}} changed",
             "confirmed": "{{fields}} marked as still correct",
@@ -495,8 +534,10 @@
         "save": "Your changes are not saved.",
         "publish": "The page was not published.",
         "publish_product": "The description was not published.",
+        "publish_settings": "The site settings were not published.",
         "maybe_publish": "The page may be published already, but the answer was lost.",
         "maybe_publish_product": "The description may be published already, but the answer was lost.",
+        "maybe_publish_settings": "The site settings may be published already, but the answer was lost.",
         "restore": "The version was not restored.",
         "maybe_restore": "The version may be your draft already, but the answer was lost."
       },
@@ -505,12 +546,15 @@
         "no_answer_publish": "The connection was lost, or the server has a problem. Your changes are saved. Try again.",
         "no_answer_maybe_publish": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the page is live.",
         "no_answer_maybe_publish_product": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the description is live.",
+        "no_answer_maybe_publish_settings": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the site settings are live.",
         "no_answer_restore": "The connection was lost, or the server has a problem. Your draft is as it was. Try again.",
         "no_answer_maybe_restore": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether it is. Until then, you can’t change anything.",
         "conflict": "Someone else saved this page first.",
         "conflict_product": "Someone else saved this description first.",
+        "conflict_settings": "Someone else saved the site settings first.",
         "deleted": "This page was deleted in the meantime. Copy the texts that you want to keep.",
         "deleted_product": "This description was deleted in the meantime, on its own or with its product. Copy the texts that you want to keep.",
+        "deleted_settings": "The site settings were deleted in the meantime. Copy the texts that you want to keep, and reload the page to begin again.",
         "signed_out": "Your login has ended. Sign in again in another tab, then come back and try again.",
         "maybe_created": "The connection was lost while this page was being created, so it may exist already. Look for it in the list of pages. If it is there and you create it again, you have it twice."
       },
@@ -520,8 +564,10 @@
       "conflict": {
         "title": "{{name}} saved this page while you were editing",
         "title_product": "{{name}} saved this description while you were editing",
+        "title_settings": "{{name}} saved the site settings while you were editing",
         "titleNoName": "This page was saved while you were editing",
         "titleNoName_product": "This description was saved while you were editing",
+        "titleNoName_settings": "The site settings were saved while you were editing",
         "notSaved_one": "Your last change isn’t saved.",
         "notSaved_other": "Your last {{count}} changes aren’t saved.",
         "copy": "Copy what you need, then load {{name}}’s version and carry on from there.",

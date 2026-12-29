@@ -8,6 +8,7 @@ export {
 } from "./define"
 export {
   describeBlock,
+  describeContentType,
   describeDefinition,
   type BlockDescription,
   type DefinitionDescription,

@@ -1,0 +1,603 @@
+import { Button } from "@medusajs/ui"
+import {
+  use,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react"
+import { flushSync } from "react-dom"
+import { useTranslation } from "react-i18next"
+import { useHref } from "react-router-dom"
+import type { ContentError } from "../../definitions"
+import { withEveryField } from "../lib/definitions"
+import {
+  addressAt,
+  originalPath,
+  ownPath,
+  partOf,
+  type EditedContent,
+} from "../lib/draft-parts"
+import {
+  DraftStore,
+  type CreateEntry,
+  type DraftState,
+  type SendDraft,
+  type Undone,
+} from "../lib/draft-store"
+import { EditedTypeContext, useTextContext } from "../lib/edited-type"
+import {
+  publishDraft,
+  readEntry,
+  readVersion,
+  restoreVersion,
+  type Entry,
+  type LoadedEntry,
+  type OpenedEntry,
+} from "../lib/entries"
+import { isSame } from "../lib/is-same"
+import { misfitErrors, misfitsIn } from "../lib/leftovers"
+import { editsOf } from "../lib/medusa-edits"
+import { losesOutdated, outdatedPaths } from "../lib/outdated"
+import type { Place } from "../lib/places"
+import { errorsByPath, problemsOf } from "../lib/problems"
+import { listPath } from "../lib/sections"
+import { useFailureText } from "../lib/use-failure-text"
+import { useLeaveGuard } from "../lib/use-leave-guard"
+import { useUndoKeys } from "../lib/use-undo-keys"
+import { AskPrompt } from "./ask-prompt"
+import { ChangesDialog } from "./changes-dialog"
+import type { SettleEdit } from "./edit-choice"
+import { PUBLISH_BUTTON_ID } from "./editor-header"
+import { focusField } from "./form-field"
+import { Notice } from "./notice"
+import { ProblemList } from "./problem-list"
+import { UndoneMessage, type UndoKind } from "./undo-buttons"
+
+/**
+ * What every form of a draft needs, whatever it looks like: the draft that saves
+ * itself, what is wrong with it and where, the way to a publish by its summary, undo
+ * and redo with the keyboard, and the question before unsaved changes are lost.
+ * `EditorNotices` and `EditorDialogs` show their part of it.
+ */
+export function useDraftEditor({
+  opened: { definition, blockTypes, empty, entry: openedEntry },
+  create,
+  send,
+  codes,
+  addressOf,
+  isViewing = false,
+  onRefused,
+  onUndone,
+}: {
+  opened: OpenedEntry
+  /** For an entry that is created before its content is sent. */
+  create?: CreateEntry<Entry>
+  send: SendDraft<Entry>
+  /** Of the languages that the form can show. */
+  codes: string[]
+  /** Where the entry is edited, if a new one gets an address of its own. */
+  addressOf?: (entry: Entry) => string
+  /** Whether something else than the draft is shown, so that it is not changed. */
+  isViewing?: boolean
+  /** Before the reason gets the focus, which has to be shown for that. */
+  onRefused?: () => void
+  /** After an undo or a redo, to give the focus to where it was. */
+  onUndone: (undone: Undone) => void
+}) {
+  const [store] = useState(
+    () =>
+      new DraftStore<Entry>({
+        entry: openedEntry,
+        empty,
+        create,
+        send,
+        publish: publishDraft,
+        restore: restoreVersion,
+        read: readEntry,
+        readVersion,
+        withEveryField: (content) =>
+          withEveryField(content, definition, blockTypes),
+        isForGood: (() => {
+          // The stored draft is the same during many changes.
+          let known: { stored: EditedContent; paths: string[] } | undefined
+          return (before, after, stored) => {
+            if (known?.stored !== stored) {
+              const paths = outdatedPaths(stored, definition, blockTypes)
+              known = { stored, paths }
+            }
+            return losesOutdated(known.paths, before, after, stored)
+          }
+        })(),
+      })
+  )
+  useEffect(() => {
+    const close = store.open()
+    const retry = () => store.retry()
+    window.addEventListener("online", retry)
+    return () => {
+      window.removeEventListener("online", retry)
+      close()
+    }
+  }, [store])
+  const state = useSyncExternalStore(store.subscribe, store.getState)
+  const { entry, content, stored, refused, failure, progress } = state
+
+  const edits = editsOf(
+    // `null` when Medusa's texts could not be read.
+    entry?.medusa_edits ?? [],
+    content,
+    definition,
+    blockTypes,
+    codes
+  )
+  const problems = problemsOf(
+    state,
+    definition,
+    blockTypes,
+    codes,
+    entry?.medusa_edits ? edits : undefined
+  )
+  const allCodes = codes.join()
+  const misfits = useMemo(
+    () => misfitsIn(stored, definition, blockTypes, codes),
+    [stored, definition, blockTypes, allCodes]
+  )
+  /** Also before a publish, which would refuse what no longer fits or exists. */
+  const problemByPath = {
+    ...misfitErrors(misfits, content, stored),
+    ...missingImages(state),
+    ...errorsByPath(problems),
+  }
+  /**
+   * Of the addresses, told while editing. What is stored is older than what is
+   * typed now.
+   */
+  const warnings = state.warnings.filter(
+    ({ path }) =>
+      originalPath(path) === "slug" &&
+      addressAt(content, path) === addressAt(stored, path)
+  )
+  /** By path. A refused value is not even saved, so that comes first. */
+  const errors: Record<string, ContentError> = {
+    ...Object.fromEntries(warnings.map((warning) => [warning.path, warning])),
+    ...problemByPath,
+    ...refused,
+  }
+
+  const [isShowingChanges, setShowingChanges] = useState(false)
+  useEffect(() => {
+    if (failure?.reason === "conflict") {
+      setShowingChanges(true)
+    }
+  }, [failure])
+
+  const guard = useLeaveGuard(store, entry && addressOf?.(entry))
+  useEffect(() => {
+    // The connection came back while it was asking.
+    if (guard.isAsking && !store.isUnsaved()) {
+      guard.leave()
+    }
+  }, [guard.isAsking, state])
+
+  const problemList = useRef<HTMLDivElement>(null)
+  /** Changes when a publish or a restore was refused or failed. */
+  const [refusal, setRefusal] = useState<object>()
+  /** The form says why, and only what is shown can get the focus. */
+  const showRefusal = () => {
+    onRefused?.()
+    setRefusal({})
+  }
+  const isBusy = progress === "publishing" || progress === "restoring"
+  useEffect(() => {
+    if (!isBusy && (failure || problems.length > 0)) {
+      showRefusal()
+    }
+  }, [isBusy])
+  useEffect(() => problemList.current?.focus(), [refusal])
+
+  const [isPreparing, setPreparing] = useState(false)
+  /** Whether the summary is open, from which it is published. */
+  const [isReviewing, setReviewing] = useState(false)
+  const review = async (alsoUnchanged = false) => {
+    setPreparing(true)
+    const isReady = await (alsoUnchanged ? store.settle() : store.prepare())
+    setPreparing(false)
+    if (isReady) {
+      setReviewing(true)
+    } else if (store.isUnsaved() || store.getState().failure) {
+      // Otherwise it is live already, as it is.
+      showRefusal()
+    }
+  }
+
+  /** What gives the focus to the place that was asked for. */
+  const [target, setTarget] = useState<{ focus: () => void }>()
+  useEffect(() => {
+    if (target) {
+      // A tab has its fields only a moment after it was opened.
+      const frame = requestAnimationFrame(() => target.focus())
+      return () => cancelAnimationFrame(frame)
+    }
+  }, [target])
+
+  const settle: SettleEdit = ({ place: { path }, medusa, usable }, choice) => {
+    // The field has to be there to get the focus.
+    flushSync(() => {
+      if (choice === "draft") {
+        store.keepOver(path, medusa)
+      } else if (usable !== undefined) {
+        store.takeOver(path, usable)
+      }
+    })
+    if (!focusField(path)) {
+      // It has none: on to what is left to settle, or to what comes after that.
+      const next =
+        document.querySelector<HTMLElement>(".sfs-edit button") ??
+        document.getElementById(PUBLISH_BUTTON_ID)
+      next?.focus()
+    }
+  }
+
+  const [lastStep, setLastStep] = useState<{
+    kind: UndoKind
+    undone: Undone
+    count: number
+  }>()
+  const step = (kind: UndoKind) => {
+    const undone =
+      store.isBusy() || state.isRestoring || isViewing
+        ? undefined
+        : kind === "undo"
+          ? store.undo()
+          : store.redo()
+    if (undone) {
+      setLastStep((last) => ({ kind, undone, count: (last?.count ?? 0) + 1 }))
+      onUndone(undone)
+    }
+  }
+  useUndoKeys(step)
+
+  return {
+    definition,
+    blockTypes,
+    store,
+    state,
+    edits,
+    /** The texts that were edited in Medusa, and that stop a publish. */
+    unsettled: edits.filter(({ isSettled }) => !isSettled),
+    settle,
+    problems,
+    problemByPath,
+    problemList,
+    errors,
+    /** What is typed while the draft may be replaced would be lost. */
+    isInert: progress === "publishing" || state.isRestoring,
+    /** The key of why it cannot be published now, if it cannot. */
+    reason: reasonNotToPublish(state),
+    showRefusal,
+    isPreparing,
+    review,
+    isReviewing,
+    setReviewing,
+    isShowingChanges,
+    setShowingChanges,
+    guard,
+    setTarget,
+    step,
+    lastStep,
+    /** Its change is not the last one any more. */
+    forgetStep: () => setLastStep(undefined),
+  }
+}
+
+export type DraftEditor = ReturnType<typeof useDraftEditor>
+
+/**
+ * By path, the images that a save or a restore has warned about, where the draft
+ * still has them.
+ */
+function missingImages({
+  warnings,
+  content,
+  stored,
+}: DraftState<Entry>): Record<string, ContentError> {
+  return Object.fromEntries(
+    warnings
+      .filter(({ code }) => code === "unknown_image")
+      .map((warning) => [ownPath(warning.path, stored), warning] as const)
+      .filter(([path]) => isSame(partOf(content, path), partOf(stored, path)))
+  )
+}
+
+/** Above the form: why the draft is not saved or not live, with links to the fields. */
+export const EditorNotices = ({
+  editor,
+  languageName,
+  onGoTo,
+  onRestoreAgain = () => undefined,
+}: {
+  editor: DraftEditor
+  /** Of a language by its code, also of one that the store does not have. */
+  languageName: (code: string) => string
+  onGoTo: (place: Place) => void
+  /** Missing where there is no history. */
+  onRestoreAgain?: () => void
+}) => {
+  const { store, state, problems, blockTypes } = editor
+  const { failure } = state
+  return (
+    <>
+      {/* The dialog says the same, and offers the same. */}
+      {failure &&
+        !(editor.isShowingChanges && failure.reason === "conflict") && (
+          <FailureNotice
+            state={state}
+            failure={failure}
+            onRetry={() => void store.save()}
+            onPublishAgain={() => {
+              // The button that was used is gone in a moment.
+              document.getElementById(PUBLISH_BUTTON_ID)?.focus()
+              // The draft can be another by now than the one that was seen.
+              void editor.review()
+            }}
+            onRestoreAgain={onRestoreAgain}
+            onCreateAgain={() => void store.createAgain()}
+            onShowChanges={() => editor.setShowingChanges(true)}
+          />
+        )}
+      {problems.length > 0 && (
+        <ProblemList
+          ref={editor.problemList}
+          problems={problems}
+          blockTypes={blockTypes}
+          content={state.content}
+          languageName={languageName}
+          inert={editor.isInert}
+          onGoTo={onGoTo}
+        />
+      )}
+    </>
+  )
+}
+
+/** What opens over the form, one question at a time. */
+export const EditorDialogs = ({
+  editor,
+  languageName,
+  onLoad,
+  children,
+}: {
+  editor: DraftEditor
+  languageName: (code: string) => string
+  /** With the draft that someone else has saved. */
+  onLoad: (newer: LoadedEntry) => void
+  /** The others, such as the summary. */
+  children: ReactNode
+}) => {
+  const { definition, blockTypes, state, guard, isShowingChanges } = editor
+  return (
+    <>
+      {/* Whoever leaves is asked about that first. */}
+      {isShowingChanges && !guard.isLeaving && (
+        <ChangesDialog
+          state={state}
+          definition={definition}
+          blockTypes={blockTypes}
+          languageName={languageName}
+          onLoad={(newer) => {
+            onLoad(newer)
+            editor.setShowingChanges(false)
+          }}
+          onClose={() => editor.setShowingChanges(false)}
+        />
+      )}
+      {!isShowingChanges && !guard.isLeaving && children}
+      {guard.isAsking && (
+        <LeavePrompt state={state} onStay={guard.stay} onLeave={guard.leave} />
+      )}
+    </>
+  )
+}
+
+/** For a screen reader, in a live region: what the last undo or redo has changed. */
+export const LastStep = ({
+  editor: { lastStep, definition, blockTypes },
+  languageName,
+}: {
+  editor: DraftEditor
+  languageName: (code: string) => string
+}) =>
+  lastStep && (
+    // Another one each time, or the same words would not be read again.
+    <p key={lastStep.count}>
+      <UndoneMessage
+        {...lastStep}
+        definition={definition}
+        blockTypes={blockTypes}
+        languageName={languageName}
+      />
+    </p>
+  )
+
+/**
+ * Why the changes are not saved, or the draft is not published, or the version not
+ * restored, with what can be done about it.
+ */
+const FailureNotice = ({
+  state,
+  failure,
+  onRetry,
+  onPublishAgain,
+  onRestoreAgain,
+  onCreateAgain,
+  onShowChanges,
+}: {
+  state: DraftState<Entry>
+  failure: NonNullable<DraftState<Entry>["failure"]>
+  /** Saves, or finds out what came of a restore. */
+  onRetry: () => void
+  onPublishAgain: () => void
+  onRestoreAgain: () => void
+  onCreateAgain: () => void
+  onShowChanges: () => void
+}) => {
+  const { t } = useTranslation()
+  const failureText = useFailureText()
+  const loginAddress = useHref("/login")
+  const listAddress = useHref(listPath(use(EditedTypeContext)))
+  const context = useTextContext()
+  const { reason } = failure
+  const { failed } = state
+  const isUnsaved = failed === "save" || state.isBlocked
+
+  return (
+    <Notice role="alert">
+      <div className="flex flex-col items-start gap-y-2">
+        <p>
+          {t(`storefrontStudio.editor.failed.${failed}`, { context })}{" "}
+          {isUnsaved &&
+            failed !== "save" &&
+            `${t("storefrontStudio.editor.failed.save")} `}
+          {failureText(failure, state)}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {reason === "signed_out" && (
+            <NewTabButton address={loginAddress}>
+              {t("storefrontStudio.editor.signIn")}
+            </NewTabButton>
+          )}
+          {(reason === "no_answer" || reason === "signed_out") && (
+            <FailureButton
+              // What was typed after a publish is saved, but not published unasked.
+              onClick={
+                isUnsaved || failed === "maybe_restore"
+                  ? onRetry
+                  : failed === "restore"
+                    ? onRestoreAgain
+                    : onPublishAgain
+              }
+            >
+              {t("storefrontStudio.list.tryAgain")}
+            </FailureButton>
+          )}
+          {reason === "maybe_created" && (
+            <>
+              <NewTabButton address={listAddress}>
+                {t("storefrontStudio.editor.openList")}
+              </NewTabButton>
+              <FailureButton onClick={onCreateAgain}>
+                {t("storefrontStudio.editor.createAgain")}
+              </FailureButton>
+            </>
+          )}
+          {isUnsaved ? (
+            <FailureButton onClick={onShowChanges}>
+              {t("storefrontStudio.editor.changes.show")}
+            </FailureButton>
+          ) : (
+            reason === "conflict" && (
+              <FailureButton onClick={onShowChanges}>
+                {failure.savedBy
+                  ? t("storefrontStudio.editor.conflict.load", {
+                      name: failure.savedBy,
+                    })
+                  : t("storefrontStudio.editor.conflict.loadNoName")}
+              </FailureButton>
+            )
+          )}
+        </div>
+      </div>
+    </Notice>
+  )
+}
+
+const FailureButton = ({
+  onClick,
+  children,
+}: {
+  onClick: () => void
+  children: ReactNode
+}) => (
+  <Button type="button" size="small" variant="secondary" onClick={onClick}>
+    {children}
+  </Button>
+)
+
+/** Opens beside the editor, which keeps what is not saved. */
+const NewTabButton = ({
+  address,
+  children,
+}: {
+  address: string
+  children: ReactNode
+}) => (
+  <Button asChild size="small" variant="secondary">
+    <a href={address} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  </Button>
+)
+
+/** Before changes are lost that could not be saved. */
+const LeavePrompt = ({
+  state,
+  onStay,
+  onLeave,
+}: {
+  state: DraftState<Entry>
+  onStay: () => void
+  onLeave: () => void
+}) => {
+  const { t } = useTranslation()
+  const failureText = useFailureText()
+  const { failure } = state
+
+  return (
+    <AskPrompt
+      title={t("storefrontStudio.editor.leave.title")}
+      text={
+        failure
+          ? `${t("storefrontStudio.editor.leave.failed")} ${failureText(failure, state)}`
+          : t("storefrontStudio.editor.leave.incomplete")
+      }
+      cancel={t("storefrontStudio.editor.leave.stay")}
+      action={t("storefrontStudio.editor.leave.leave")}
+      onCancel={onStay}
+      onConfirm={onLeave}
+    />
+  )
+}
+
+/** The key of why the draft cannot be published now, if it cannot. */
+function reasonNotToPublish({
+  entry,
+  refused,
+  progress,
+  isRestoring,
+  failure,
+  failed,
+  isBlocked,
+}: DraftState<Entry>): string | undefined {
+  if (isRestoring) {
+    return progress === "restoring" ? "restoring" : "maybeRestored"
+  }
+  if (progress === "publishing" || progress === "saving") {
+    return undefined
+  }
+  if (failure && (failed === "save" || isBlocked)) {
+    return "notSaved"
+  }
+  if (failure?.reason === "conflict") {
+    return "notNewest"
+  }
+  if (Object.keys(refused).length > 0) {
+    return "refused"
+  }
+  if (!entry) {
+    return "empty"
+  }
+  return entry.status === "published" ? "unchanged" : undefined
+}

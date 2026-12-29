@@ -72,30 +72,31 @@ export function withEveryField(
   blockTypes: DefinitionDescription[]
 ): DraftContent {
   return {
-    ...content,
-    fields: filledIn(type, content.fields),
+    ...withFieldsOf(content, type),
     blocks: content.blocks.map((block) => {
       const definition = blockTypes.find(({ type }) => type === block.type)
-      return definition
-        ? mapItems(
-            { ...block, fields: filledIn(definition, block.fields) },
-            (item, list) => {
-              const field = definition.fields.find(({ name }) => name === list)
-              return field?.kind === "list"
-                ? {
-                    ...item,
-                    fields: filledIn(
-                      itemDefinition(definition, field),
-                      item.fields
-                    ),
-                  }
-                : item
-            }
-          )
-        : block
+      return definition ? withFieldsOf(block, definition) : block
     }),
   }
 }
+
+/** A block or the entry itself with every field, also in the items of its lists. */
+const withFieldsOf = <Owner extends { fields: BlockValues }>(
+  owner: Owner,
+  definition: DefinitionDescription
+): Owner =>
+  mapItems(
+    { ...owner, fields: filledIn(definition, owner.fields) },
+    (item, list) => {
+      const field = definition.fields.find(({ name }) => name === list)
+      return field?.kind === "list"
+        ? {
+            ...item,
+            fields: filledIn(itemDefinition(definition, field), item.fields),
+          }
+        : item
+    }
+  )
 
 const filledIn = <Values extends BlockValues>(
   definition: DefinitionDescription,
@@ -112,7 +113,7 @@ const filledIn = <Values extends BlockValues>(
 
 /**
  * The definition of the items of a list, for all that is made for a block's. Its
- * type is the path of their texts, below that of the block.
+ * type is the path of their texts, below that of the block or the content type.
  */
 export const itemDefinition = (
   { type }: DefinitionDescription,
@@ -125,12 +126,15 @@ export const itemDefinition = (
   together: [],
 })
 
-/** The list that has the items of a definition of `itemDefinition`, and its block. */
+/**
+ * The list that has the items of a definition of `itemDefinition`, and the block or
+ * the content type that it is in.
+ */
 export const listOfItems = (
-  blockTypes: DefinitionDescription[],
+  definitions: DefinitionDescription[],
   { type }: Pick<DefinitionDescription, "type">
 ): { definition: DefinitionDescription; field: FieldDescription } | undefined =>
-  blockTypes
+  definitions
     .flatMap((definition) =>
       definition.fields.map((field) => ({ definition, field }))
     )

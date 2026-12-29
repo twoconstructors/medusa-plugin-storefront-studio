@@ -1,6 +1,6 @@
 import { History as HistoryIcon } from "@medusajs/icons"
 import { useTranslation } from "react-i18next"
-import { useTextContext } from "../lib/edited-type"
+import { DRAFT_FORM, useTextContext } from "../lib/edited-type"
 import { ActionButton } from "./action-button"
 import { AskPrompt } from "./ask-prompt"
 
@@ -66,7 +66,7 @@ export const RestorePrompt = ({
       // While a failed restore is tried again, there can be no such button.
       focusAfter={() =>
         document.getElementById(RESTORE_BUTTON_ID) ??
-        document.querySelector<HTMLElement>(".sfs-editor")
+        document.querySelector<HTMLElement>(DRAFT_FORM)
       }
       onCancel={onCancel}
       onConfirm={onConfirm}

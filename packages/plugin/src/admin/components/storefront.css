@@ -93,6 +93,92 @@ div.sfs-sheet[data-state] {
   padding: 16px 24px;
 }
 
+/* The site settings: a form in groups, each with what it is for at its side. */
+.sfs-settings-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px;
+}
+
+.sfs-settings-title {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.sfs-settings-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sfs-settings-notices {
+  padding: 0 24px;
+}
+
+.sfs-settings-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 16px 40px;
+  padding: 24px;
+}
+
+.sfs-settings-group-title {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.sfs-settings-group-title + p {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.sfs-settings-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.sfs-settings-failure {
+  display: flex;
+  min-height: 320px;
+}
+
+/* During a publish. */
+.sfs-settings > [inert] {
+  opacity: 0.6;
+}
+
+.sfs-social-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sfs-social-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.sfs-social-link > .sfs-field {
+  flex: 1 1 0;
+}
+
+.sfs-social-link > .sfs-field:first-child {
+  flex: 0 0 130px;
+}
+
+.sfs-social-link > button {
+  margin-top: 2px;
+}
+
 .sfs-list-bar {
   display: flex;
   align-items: flex-start;
@@ -2298,6 +2384,12 @@ label.sfs-summary-language {
     gap: 14px;
   }
 
+  .sfs-social-link > button {
+    width: 44px;
+    height: 44px;
+    margin-top: 0;
+  }
+
   .sfs-item-bar > button,
   .sfs-item-title > button,
   .sfs-add-item,
@@ -2455,8 +2547,17 @@ label.sfs-summary-language {
     font-weight: 500;
   }
 
-  .sfs-list-header {
+  .sfs-list-header,
+  .sfs-settings-header {
     padding: 12px 12px 12px 16px;
+  }
+
+  .sfs-settings-notices {
+    padding: 0 12px;
+  }
+
+  .sfs-settings-group {
+    padding: 16px;
   }
 
   /* Drawn smaller than a finger needs, so it also takes the room around it. */

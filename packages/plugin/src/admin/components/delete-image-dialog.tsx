@@ -1,19 +1,22 @@
 import { toast } from "@medusajs/ui"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
-import { describesProduct } from "../lib/edited-type"
+import type { DefinitionDescription } from "../../definitions"
 import { deleteUnusedImage, type OpenedImage } from "../lib/images"
-import { asShown, usePageTitle } from "../lib/use-page-title"
+import { asShown, useEntryTitle } from "../lib/use-page-title"
 import { ConfirmDialog } from "./confirm-dialog"
 
 /** Asks before an image is deleted, and names the entries that could miss it. */
 export const DeleteImageDialog = ({
   image: { id, name: storedName, earlier_versions },
+  types,
   onDeleted,
   onClose,
   onCloseAutoFocus,
 }: {
   image: OpenedImage
+  /** The content types. Missing when they could not be loaded. */
+  types: DefinitionDescription[] | undefined
   onDeleted: () => void
   /** `isRefused` when someone has started to use the image. */
   onClose: (isRefused: boolean) => void
@@ -30,7 +33,7 @@ export const DeleteImageDialog = ({
         <>
           <p>{t("storefrontStudio.media.image.confirmDelete.text")}</p>
           {earlier_versions.length > 0 && (
-            <EarlierVersions entries={earlier_versions} />
+            <EarlierVersions entries={earlier_versions} types={types} />
           )}
         </>
       }
@@ -60,12 +63,13 @@ export const DeleteImageDialog = ({
 
 const EarlierVersions = ({
   entries,
+  types,
 }: {
   entries: OpenedImage["earlier_versions"]
+  types: DefinitionDescription[] | undefined
 }) => {
   const { t } = useTranslation()
-  const pageTitle = usePageTitle()
-  const titles = entries.map(({ title }) => pageTitle(title))
+  const titles = entries.map(useEntryTitle(types))
   return (
     <p>
       {entries.length === 1
@@ -76,7 +80,9 @@ const EarlierVersions = ({
         : t("storefrontStudio.media.image.confirmDelete.earlierOfSeveral", {
             titles: titles.join(", "),
             // Then they are not all pages.
-            context: entries.some(describesProduct) ? "product" : undefined,
+            context: entries.every(({ type }) => type === "page")
+              ? undefined
+              : "product",
           })}
     </p>
   )

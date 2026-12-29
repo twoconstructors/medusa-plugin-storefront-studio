@@ -3,6 +3,7 @@ import { Label } from "@medusajs/ui"
 import { useId, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError, FieldKind } from "../../definitions"
+import { DRAFT_FORM } from "../lib/edited-type"
 import { useContentErrorText } from "../lib/use-content-error-text"
 
 /** What ties a control to its label and to what is below it. */
@@ -30,7 +31,7 @@ const WITH_BUTTON: readonly FieldKind[] = [
 const fieldAt = (path: string) =>
   document.querySelector(
     // The path of a product has its id, which can have any characters.
-    `.sfs-editor [data-path="${CSS.escape(path)}"]`
+    `${DRAFT_FORM} [data-path="${CSS.escape(path)}"]`
   )
 
 /**
@@ -65,6 +66,7 @@ export function focusField(path: string): boolean {
 /** A control with its label, and below it a hint, or why its value is refused. */
 export const FormField = ({
   label,
+  name = label,
   kind,
   path,
   error,
@@ -79,6 +81,8 @@ export const FormField = ({
   children,
 }: {
   label: string
+  /** In the text of an error, where the label says more, such as whose field it is. */
+  name?: string
   /** For the text of an error. */
   kind?: FieldKind
   /** As `DraftStore` has it, for a link that leads here. */
@@ -172,7 +176,9 @@ export const FormField = ({
         </>
       )}
       {error ? (
-        <ErrorHint id={hintId}>{errorText(error, { label, kind })}</ErrorHint>
+        <ErrorHint id={hintId}>
+          {errorText(error, { label: name, kind })}
+        </ErrorHint>
       ) : (
         hint && (
           <span id={hintId} className="sfs-hint text-ui-fg-muted">

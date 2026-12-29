@@ -181,6 +181,8 @@ The shared tables are designed for all six from the start, so the second release
 
 Site settings hold what every page of a storefront shares. They have drafts, versions and translations like a page, so a half-finished change never goes live. A storefront with its own settings uses that whole set, not a mix with the default. A new set starts as a copy of the default or empty, and takes over when it is first published. Settings are always served, even if the visitor’s language is switched off for them.
 
+They are edited in a form of its own, a page of the Storefront section without a preview. Its groups are the shop, contact, the announcement, social links, and search engines and sharing. Looking at it stores nothing; the first change creates the default set. Saving, publishing by way of a summary, the list of problems, a conflict and leaving work as in the editor. Undo and Redo have only their keys there.
+
 ### Navigation menus
 
 The storefront asks for a menu by its role, such as `header` or `footer`, and gets a finished tree in the visitor’s language.

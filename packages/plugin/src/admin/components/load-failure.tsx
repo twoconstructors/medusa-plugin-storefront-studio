@@ -18,11 +18,12 @@ export const LoadFailure = ({
   error: unknown
   isFetching: boolean
   onRetry: () => void
-  onClose: () => void
+  /** Missing for a screen that is there whatever is stored, and only tries again. */
+  onClose?: () => void
 }) => {
   const { t } = useTranslation()
   const errorText = useErrorText()
-  const isGone = isMissing(error)
+  const isGone = onClose !== undefined && isMissing(error)
 
   return (
     <div

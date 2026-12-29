@@ -13,6 +13,7 @@ import type {
 } from "../../definitions"
 import { emptyContent } from "./definitions"
 import type {
+  CreateEntry,
   PublishDraft,
   ReadEntry,
   ReadVersion,
@@ -22,6 +23,7 @@ import type {
   StoredDraft,
 } from "./draft-store"
 import type { MedusaEdit } from "./medusa-edits"
+import { listPlacements } from "./placements"
 import { DetailedError, postWithDetails, sdk } from "./sdk"
 import type { LanguageStatus } from "./translation-status"
 import { isRefusal } from "./use-error-text"
@@ -114,41 +116,72 @@ export type OpenedEntry = {
   wasPublished: boolean
 }
 
+/** What the editor of a type starts from, with the entry that is loaded, if any. */
+async function openEntry(
+  type: string,
+  loaded: Promise<LoadedEntry | undefined>
+): Promise<OpenedEntry> {
+  const [{ content_types, block_types }, opened] = await Promise.all([
+    loadDefinitions(),
+    loaded,
+  ])
+  const definition = content_types.find((definition) => definition.type === type)
+  if (!definition) {
+    throw new Error(`There is no content type "${type}".`)
+  }
+  if (opened && opened.entry.type !== type) {
+    // An address that was changed by hand. Its form would fit nothing in it.
+    throw new FetchError("Not found", "Not Found", 404)
+  }
+  return {
+    definition,
+    blockTypes: block_types,
+    empty: emptyContent(definition),
+    entry: opened?.entry,
+    wasPublished: opened?.wasPublished ?? false,
+  }
+}
+
+const OPENED_ONCE = {
+  // The editor goes on from the answers to its saves, so what is loaded once
+  // is never loaded again under it, nor kept for the next time.
+  staleTime: Infinity,
+  gcTime: 0,
+  refetchOnReconnect: false,
+  // Without a connection, an error now and not a wait until there is one.
+  networkMode: "always",
+} as const
+
 /** An entry to edit, or without an id a new one of the type. */
 export const useOpenedEntry = (type: string, id: string | undefined) =>
   useQuery({
     queryKey: [QUERY_KEY, "opened-entry", type, id],
-    queryFn: async (): Promise<OpenedEntry> => {
-      const [{ content_types, block_types }, opened] = await Promise.all([
-        loadDefinitions(),
-        id === undefined ? undefined : loadEntry(id),
-      ])
-      const definition = content_types.find(
-        (definition) => definition.type === type
-      )
-      if (!definition) {
-        throw new Error(`There is no content type "${type}".`)
-      }
-      if (opened && opened.entry.type !== type) {
-        // An address that was changed by hand. Its form would fit nothing in it.
-        throw new FetchError("Not found", "Not Found", 404)
-      }
-      return {
-        definition,
-        blockTypes: block_types,
-        empty: emptyContent(definition),
-        entry: opened?.entry,
-        wasPublished: opened?.wasPublished ?? false,
-      }
-    },
-    // The editor goes on from the answers to its saves, so what is loaded once
-    // is never loaded again under it, nor kept for the next time.
-    staleTime: Infinity,
-    gcTime: 0,
-    refetchOnReconnect: false,
-    // Without a connection, an error now and not a wait until there is one.
-    networkMode: "always",
+    queryFn: () =>
+      openEntry(type, id === undefined ? Promise.resolve(undefined) : loadEntry(id)),
+    ...OPENED_ONCE,
   })
+
+/** The content type of the site settings, and the role that says whose a set is. */
+const SETTINGS = "settings"
+
+/**
+ * The settings of all sales channels that have none of their own. Until the first
+ * change there are none, and looking at them stores nothing.
+ */
+export const useOpenedSettings = () =>
+  useQuery({
+    queryKey: [QUERY_KEY, "opened-settings"],
+    queryFn: () => openEntry(SETTINGS, loadDefaultSettings()),
+    ...OPENED_ONCE,
+  })
+
+async function loadDefaultSettings(): Promise<LoadedEntry | undefined> {
+  const placements = await listPlacements(SETTINGS)
+  const own = placements.find(
+    ({ sales_channel_id }) => sales_channel_id === null
+  )
+  return own && loadEntry(own.entry_id)
+}
 
 const pathOf = (id: string) => `${ENTRIES}/${encodeURIComponent(id)}`
 
@@ -303,6 +336,25 @@ export const sendDraft =
           true
         )
       : sendChange(ENTRIES, { type, ...content }, false)
+
+/**
+ * Creates the default settings, empty. It gives back those that are there when there
+ * are some, so it can be repeated.
+ */
+export const createDefaultSettings: CreateEntry<Entry> = async () => {
+  const result = await sendChange<{ entry: Entry }>(
+    ENTRIES,
+    { type: SETTINGS, sales_channel_id: null },
+    false
+  )
+  // Nothing was typed into it, so no value can be refused.
+  return "errors" in result
+    ? { failure: { reason: "no_answer", mayBeStored: false } }
+    : result
+}
+
+/** Saves the draft of the settings, which are created before. */
+export const sendSettings = sendDraft(SETTINGS)
 
 export const publishDraft: PublishDraft<Entry> = ({ id, draft }) =>
   sendChange(`${pathOf(id)}/publish`, { revision: draft.revision }, true)

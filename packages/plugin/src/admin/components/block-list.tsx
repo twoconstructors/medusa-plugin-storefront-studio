@@ -54,6 +54,16 @@ import {
   type Translating,
 } from "./translation-fields"
 
+/** What the blocks and the lists in them are changed with. */
+type BlocksStore = Pick<
+  DraftStore<never>,
+  | "change"
+  | "changeBlocks"
+  | "changeItems"
+  | "willBeForGood"
+  | "willItemsBeForGood"
+>
+
 const ADD_BUTTON_ID = "sfs-add-block"
 const toggleId = (key: string) => `sfs-block-${key}`
 const handleId = (key: string) => `sfs-block-handle-${key}`
@@ -105,7 +115,7 @@ export const BlockList = ({
   /** Of the blocks, and of the items in them. */
   openKeys: ReadonlySet<string>
   onOpenChange: (key: string, isOpen: boolean) => void
-  store: Pick<DraftStore<never>, "change" | "changeBlocks" | "willBeForGood">
+  store: BlocksStore
 }) => {
   const { t } = useTranslation()
   const context = useTextContext()
@@ -354,7 +364,7 @@ const Block = ({
   isFirst: boolean
   isLast: boolean
   onOpenChange: (key: string, isOpen: boolean) => void
-  store: Pick<DraftStore<never>, "change" | "changeBlocks" | "willBeForGood">
+  store: BlocksStore
   onAction: (action: PlaceAction) => void
   onMove: (by: number, focusId: string) => void
 }) => {

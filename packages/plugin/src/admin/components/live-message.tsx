@@ -74,8 +74,11 @@ export const LiveDescriptionMessage = ({
   )
 }
 
-/** It is a message of Medusa, so it stays when the editor is closed. */
-const LiveMessage = ({
+/**
+ * It is a message of Medusa, so it stays when the editor is closed. What every page
+ * shows has no link of its own.
+ */
+export const LiveMessage = ({
   title,
   text,
   open,
@@ -83,26 +86,27 @@ const LiveMessage = ({
 }: {
   title: string
   /** Why nobody can be sent there. */
-  text: string | undefined
-  /** What the link is called. */
-  open: string
-  address: string | undefined
+  text?: string
+  /** What the link is called. Missing when there is none. */
+  open?: string
+  address?: string
 }) => {
   useEffect(() => {
     shown = toast.custom(
       () => (
         <Message title={title} text={text}>
-          {address === undefined ? (
-            <Button type="button" size="small" variant="secondary" disabled>
-              {open}
-            </Button>
-          ) : (
-            <Button asChild size="small" variant="secondary">
-              <a href={address} target="_blank" rel="noreferrer">
+          {open !== undefined &&
+            (address === undefined ? (
+              <Button type="button" size="small" variant="secondary" disabled>
                 {open}
-              </a>
-            </Button>
-          )}
+              </Button>
+            ) : (
+              <Button asChild size="small" variant="secondary">
+                <a href={address} target="_blank" rel="noreferrer">
+                  {open}
+                </a>
+              </Button>
+            ))}
         </Message>
       ),
       // Where it does not cover the header.

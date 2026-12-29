@@ -291,7 +291,7 @@ An earlier version of a page still has the block. After restoring one, the edito
 
 ## The Storefront section
 
-Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages**, [**Media**](#media) and [**Product descriptions**](#product-descriptions). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
+Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages**, [**Media**](#media), [**Product descriptions**](#product-descriptions) and [**Site settings**](#site-settings). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
 
 - **Translations** says "All ready", "1 of 2 ready" or "Not started", over the languages that are on for the page. A language is ready when no text is missing or out of date. Point at it, tap it or go to it with the keyboard to read which languages need work: how many of their texts are missing or out of date, or that they are not started. A page that is off in every language has nothing left to translate, so it says "All ready".
 - **On a phone,** a page has its title and its status, and its translations only when they need work. Tap it to open it, tap the translations to read which languages need work, or tap the three dots for its menu. The number of results is shown only when the list has more than one page. The button at the top opens the menu with the sections. In a window that is too narrow for all columns, the list scrolls sideways.
@@ -328,6 +328,16 @@ A description opens in [the editor](#the-editor) of the pages, with these differ
 - **There is no Settings tab.** Switch languages in the summary that **Publish** opens, also when nothing else has changed since the last publish. A language that is off shows Medusa's plain description.
 - **The preview** shows the product's page on the storefronts that show one of its sales channels. A product that is not published in Medusa is shown without its name, price and photos. Its description can be published already, and visitors see it once the product is published.
 - **When the product is deleted** in Medusa, its description is too. The editor says so if it is open, and the texts can still be copied.
+
+### Site settings
+
+**Site settings**, at `/app/storefront/settings`, has what every page of your storefront shares: the name, the logo and the text of the footer, the contact details, an announcement, the social links, and the texts and the image for search engines and shared links that a page without its own gets. Your storefront reads them from [one route](#get-storecontentsettings).
+
+- **Nothing is stored** until the first change. From then on, the form saves itself like [the editor](#the-editor), and visitors see nothing of it until you publish. <kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>Z</kbd> undoes a change, and with <kbd>Shift</kbd> too, redoes it.
+- **Publish** opens a summary of what is different first. Only the name of the site is required, and an address for each social link.
+- **Add link** adds a social link. Choose its network, or "Other", and type its address. The bin removes it, and asks first when it has an address.
+
+They apply to every sales channel that has no settings of its own.
 
 ### The editor
 
@@ -1015,6 +1025,7 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 - **`required`** fields must be filled in to publish. A draft can leave them empty.
 - **`together`** has groups of fields that must be all filled in or all empty to publish. A `required` field in a group is needed in any case, and is reported once, as `required`.
 - **`description`** is a sentence that says what a block is for, or `null` when there is none.
+- **`is_addressed`** is only there for a content type. It is `false` when its entries have no title, address and sales channels of their own, such as a product's description and the site settings.
 - **`is_enabled`** is only there for a block. It is `false` for one that is [switched off](#switch-off-change-or-remove-a-block): a new one is refused, and one that a draft has can still be edited.
 
 ## React to changes

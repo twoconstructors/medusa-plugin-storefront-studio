@@ -57,7 +57,7 @@ export function problemsOf(
   const left = new Map(
     withoutRepeats(unpublished.errors.map(ofWholeList)).map((error) => [
       error,
-      ownPath(error.path, unpublished.content.blocks),
+      ownPath(error.path, unpublished.content),
     ])
   )
   const problems: Problem[] = []
@@ -117,8 +117,8 @@ export function problemsOf(
       blockTypes,
     })
     const { block, item } = hidden
-    const now = block && blockOf(content, block.key)
-    if (!block || (now && (!item || itemIn(now, item.key)))) {
+    const now = block ? blockOf(content, block.key) : content
+    if (now && (!item || itemIn(now, item.key))) {
       problems.push({ error, hidden })
     }
   }
@@ -149,7 +149,10 @@ export function errorsByPath(
  */
 const ofWholeList = (error: ContentError): ContentError => ({
   ...error,
-  path: error.path.replace(/^(blocks\.[^.]+\.fields\.[^.]+)\.\d+$/, "$1"),
+  path: error.path.replace(
+    /^((?:blocks\.[^.]+\.)?fields\.[^.]+)\.\d+$/,
+    "$1"
+  ),
 })
 
 /**
@@ -199,8 +202,8 @@ function counts(
   code: string,
   content: EditedContent
 ): boolean {
-  const now = block && blockOf(content, block.key)
-  const owner = item ? itemIn(now, item.key) : block ? now : content
+  const now = block ? blockOf(content, block.key) : content
+  const owner = item ? itemIn(now, item.key) : now
   return (
     owner !== undefined &&
     (!field ||
@@ -221,7 +224,9 @@ const withBlockOf = <Any extends Partial<Place>>(
   return {
     ...place,
     ...(place.block && { block }),
-    ...(place.item && { item: itemIn(block, place.item.key) }),
+    ...(place.item && {
+      item: itemIn(place.block ? block : content, place.item.key),
+    }),
   }
 }
 
@@ -265,7 +270,7 @@ function isChanged(
  */
 function hiddenOf(
   path: string,
-  { blocks }: EditedContent,
+  content: EditedContent,
   {
     definition,
     blockTypes,
@@ -273,18 +278,18 @@ function hiddenOf(
 ): Hidden {
   const inBlock = /^blocks\.([^.]+)\.(.+)$/.exec(path)
   const block = inBlock
-    ? blocks.find(({ id }) => id === inBlock[1])
+    ? content.blocks.find(({ id }) => id === inBlock[1])
     : undefined
   const owner = inBlock
     ? blockTypes.find(({ type }) => type === block?.type)
     : definition
   const inOwner = inBlock?.[2] ?? path
-  const inList = inBlock && /^fields\.([^.]+)(.*)$/.exec(inOwner)
+  const inList = /^fields\.([^.]+)(.*)$/.exec(inOwner)
   if (inList) {
     const [, name, inItem] = inList
     const field = owner?.fields.find((field) => field.name === name)
     const locale = /\.translations\.([^.]+)\./.exec(inItem)?.[1]
-    const item = itemsOf(block, name).find(({ id }) =>
+    const item = itemsOf(inBlock ? block : content, name).find(({ id }) =>
       inItem.startsWith(`.${id}.`)
     )
     if (owner && field && item) {

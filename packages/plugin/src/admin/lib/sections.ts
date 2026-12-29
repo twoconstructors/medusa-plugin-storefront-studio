@@ -10,13 +10,22 @@ export const MEDIA_PATH = "/storefront/media"
 
 export const PRODUCTS_PATH = "/storefront/products"
 
-/** The list that has the entries of a type, which their editor opens over. */
-export const listPath = (type: string): string =>
-  type === "product" ? PRODUCTS_PATH : PAGES_PATH
+export const SETTINGS_PATH = "/storefront/settings"
 
-/** Where an entry is edited. */
+/**
+ * The screen that has the entries of a type: the list that their editor opens over, or
+ * of the settings the form itself.
+ */
+export const listPath = (type: string): string =>
+  type === "product"
+    ? PRODUCTS_PATH
+    : type === "settings"
+      ? SETTINGS_PATH
+      : PAGES_PATH
+
+/** Where an entry is edited. The settings have no list, so no id is needed. */
 export const editorPath = ({ type, id }: { type: string; id: string }) =>
-  `${listPath(type)}/${id}`
+  type === "settings" ? SETTINGS_PATH : `${listPath(type)}/${id}`
 
 /** Medusa's own page of a product. */
 export const medusaProductPath = (id: string) => `/products/${id}`
@@ -55,6 +64,12 @@ export const sectionGroups = [
     label: "storefrontStudio.menu.store",
     sections: [
       { label: "storefrontStudio.products.title", path: PRODUCTS_PATH },
+    ],
+  },
+  {
+    label: "storefrontStudio.menu.configuration",
+    sections: [
+      { label: "storefrontStudio.settings.title", path: SETTINGS_PATH },
     ],
   },
 ]

@@ -16,6 +16,7 @@ export const isSameDraft = (
   isAlike(
     {
       ...stored,
+      fields: withoutNewItemIds(stored.fields, sent.fields),
       blocks: withoutNewIds(stored.blocks, sent.blocks).map((block, index) => ({
         ...block,
         fields: withoutNewItemIds(

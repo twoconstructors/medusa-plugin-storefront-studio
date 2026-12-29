@@ -1,47 +1,26 @@
-import { Button, FocusModal, Input, Skeleton, Tabs } from "@medusajs/ui"
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react"
-import { flushSync } from "react-dom"
+import { FocusModal, Input, Skeleton, Tabs } from "@medusajs/ui"
+import { useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useHref, useLocation, useNavigate } from "react-router-dom"
-import type { ContentError } from "../../definitions"
 import { suggestSlug } from "../../definitions/slug"
 import { countTexts } from "../../definitions/translation-counts"
-import { itemsOf } from "../lib/blocks"
-import { withEveryField } from "../lib/definitions"
+import { itemsOf, keyNear } from "../lib/blocks"
 import {
-  addressAt,
   blockFieldPath,
   blockLocalesPath,
   keyOfBlockAt,
   localeOf,
   originalPath,
-  ownPath,
-  partOf,
+  ownFieldPath,
   translationOf,
   translationPath,
   wholeAt,
   type EditedContent,
 } from "../lib/draft-parts"
-import { DraftStore, type DraftState, type Undone } from "../lib/draft-store"
+import type { Undone } from "../lib/draft-store"
 import { isDragging } from "../lib/dragging"
+import { EditedTypeContext, type EditedType } from "../lib/edited-type"
 import {
-  EditedTypeContext,
-  useTextContext,
-  type EditedType,
-} from "../lib/edited-type"
-import {
-  publishDraft,
-  readEntry,
-  readVersion,
-  restoreVersion,
   sendDraft,
   useOpenedEntry,
   useRefreshLists,
@@ -52,34 +31,28 @@ import {
 } from "../lib/entries"
 import { isHomepage } from "../lib/homepages"
 import { ImageSavedContext } from "../lib/image-saved"
-import { isSame } from "../lib/is-same"
-import { useLanguages } from "../lib/languages"
-import { misfitErrors, misfitsIn } from "../lib/leftovers"
-import { editsOf } from "../lib/medusa-edits"
-import { losesOutdated, outdatedPaths } from "../lib/outdated"
 import { nextMissing, placesOf, shownPath, type Place } from "../lib/places"
-import { errorsByPath, problemsOf } from "../lib/problems"
 import { useEditedProduct, type EditedProduct } from "../lib/product-descriptions"
 import { returnFocusTo } from "../lib/return-focus"
 import { editorPath, listPath, openedFromIn } from "../lib/sections"
-import { withShortNames } from "../lib/short-names"
 import { useVersionDate } from "../lib/use-edited-at"
+import { useEditorLanguages } from "../lib/use-editor-languages"
 import { isMissing } from "../lib/use-error-text"
-import { useFailureText } from "../lib/use-failure-text"
-import { useLeaveGuard } from "../lib/use-leave-guard"
 import { asShown } from "../lib/use-page-title"
 import { LanguagesContext } from "../lib/use-readable"
 import { useShownStorefronts } from "../lib/use-storefronts"
-import { useUndoKeys } from "../lib/use-undo-keys"
 import { AddressField, AddressSettings } from "./address-field"
-import { AskPrompt } from "./ask-prompt"
 import { BlockList, blockButton, blockMenuButton } from "./block-list"
-import { ChangesDialog } from "./changes-dialog"
 import { ChannelsField } from "./channels-field"
 import { DefinitionFields } from "./definition-fields"
 import { DescribedProductNotice } from "./described-product"
-import type { SettleEdit } from "./edit-choice"
-import { EditorHeader, EditorState, PUBLISH_BUTTON_ID } from "./editor-header"
+import {
+  EditorDialogs,
+  EditorNotices,
+  LastStep,
+  useDraftEditor,
+} from "./draft-editor"
+import { EditorHeader, EditorState } from "./editor-header"
 import { EditorViews } from "./editor-views"
 import { EditsNotice, OtherEdits, UnknownEdits } from "./edits-notice"
 import { focusField, FormField } from "./form-field"
@@ -89,9 +62,7 @@ import { LanguageSwitches } from "./language-switches"
 import { itemButton } from "./list-field"
 import { LiveDescriptionMessage, LivePageMessage } from "./live-message"
 import { LoadFailure } from "./load-failure"
-import { Notice } from "./notice"
 import { Preview } from "./preview"
-import { ProblemList } from "./problem-list"
 import { PublishSummary } from "./publish-summary"
 import { focusRowMenu } from "./row-menu"
 import { SettingsSection } from "./settings-section"
@@ -102,7 +73,7 @@ import {
   type Translating,
 } from "./translation-fields"
 import { TranslationSummary } from "./translation-summary"
-import { UndoButtons, UndoneMessage, type UndoKind } from "./undo-buttons"
+import { UndoButtons } from "./undo-buttons"
 import { RestorePrompt, VersionBar } from "./version-bar"
 
 /** The tab that has no form. */
@@ -178,7 +149,7 @@ export const EntryEditor = ({
   return (
     <FocusModal open onOpenChange={(isOpen) => !isOpen && close()}>
       <FocusModal.Content
-        className="sfs-editor"
+        className="sfs-editor sfs-draft"
         aria-describedby={undefined}
         onCloseAutoFocus={(event) => {
           // Without a trigger of its own, the modal would drop the focus.
@@ -249,7 +220,7 @@ export const EntryEditor = ({
 
 const Editor = ({
   type,
-  opened: { definition, blockTypes, empty, entry: openedEntry, wasPublished },
+  opened,
   product,
   onCreated,
 }: {
@@ -261,62 +232,56 @@ const Editor = ({
 }) => {
   const { t } = useTranslation()
   const isPage = product === undefined
-  const [store] = useState(
-    () =>
-      new DraftStore<Entry>({
-        entry: openedEntry,
-        empty,
-        send: sendDraft(type),
-        publish: publishDraft,
-        restore: restoreVersion,
-        read: readEntry,
-        readVersion,
-        withEveryField: (content) =>
-          withEveryField(content, definition, blockTypes),
-        isForGood: (() => {
-          // The stored draft is the same during many changes.
-          let known: { stored: EditedContent; paths: string[] } | undefined
-          return (before, after, stored) => {
-            if (known?.stored !== stored) {
-              const paths = outdatedPaths(stored, definition, blockTypes)
-              known = { stored, paths }
-            }
-            return losesOutdated(known.paths, before, after, stored)
-          }
-        })(),
-      })
-  )
-  useEffect(() => {
-    const close = store.open()
-    const retry = () => store.retry()
-    window.addEventListener("online", retry)
-    return () => {
-      window.removeEventListener("online", retry)
-      close()
-    }
-  }, [store])
-  const state = useSyncExternalStore(store.subscribe, store.getState)
-  const { entry, content, stored, refused, failure } = state
-  const { title, summaryTitle, doneText } = useTitles(content.title, product)
-  const { progress, isRestoring } = state
-  const isPublishing = progress === "publishing"
-  /** What is typed while the draft may be replaced would be lost. */
-  const isInert = isPublishing || isRestoring
-
-  const languagesQuery = useLanguages()
-  const languages = languagesQuery.data && withShortNames(languagesQuery.data)
-  const codes = languages?.languages.map(({ code }) => code) ?? []
+  const { definition, blockTypes, entry: openedEntry, wasPublished } = opened
+  const {
+    query: languagesQuery,
+    languages,
+    nameOf: languageName,
+    context: languagesContext,
+  } = useEditorLanguages()
+  const { locales: codes } = languagesContext
   const [chosenLocale, setLocale] = useState<string>()
   /** The one that is translated into. It is the original's turn without one. */
   const language = languages?.languages.find(
     // Medusa's settings can remove it at any time.
     ({ code }) => code === chosenLocale
   )
-  /** Also of the original's, in which Medusa can have texts too. */
-  const languageName = (code: string) =>
-    [...(languages?.languages ?? []), languages?.original].find(
-      (language) => language?.code === code
-    )?.name ?? code
+  /** What the preview shows in place of the draft, while the history is open. */
+  const [chosen, setChosen] = useState<ChosenVersion>()
+  /** On a phone, the form and the preview take turns. Elsewhere both are there. */
+  const [view, setView] = useState("edit")
+
+  const editor = useDraftEditor({
+    opened,
+    send: sendDraft(type),
+    codes,
+    addressOf: ({ id }) => editorPath({ type, id }),
+    isViewing: chosen !== undefined,
+    onRefused: () => setView("edit"),
+    onUndone: (undone) => {
+      followsTitle.current = hasSuggestedSlug(undone.after)
+      goToUndone(undone)
+    },
+  })
+  const {
+    store,
+    state,
+    edits,
+    unsettled,
+    settle,
+    problemByPath,
+    errors,
+    isInert,
+    showRefusal,
+    review,
+    guard,
+    setTarget,
+  } = editor
+  const { entry, content, stored, refused, failure, progress, isRestoring } =
+    state
+  const { title, summaryTitle, doneText } = useTitles(content.title, product)
+  const isPublishing = progress === "publishing"
+
   const statuses = countTexts(content, codes, {
     type: definition,
     blockTypes,
@@ -326,75 +291,16 @@ const Editor = ({
   }))
   const status = statuses.find(({ locale }) => locale === language?.code)
 
-  /** `null` when Medusa's texts could not be read. */
-  const medusaEdits = entry?.medusa_edits
-  const edits = editsOf(
-    medusaEdits ?? [],
-    content,
-    definition,
-    blockTypes,
-    codes
-  )
-  const unsettled = edits.filter(({ isSettled }) => !isSettled)
   const shownEdits = language
     ? unsettled.filter(({ locale }) => locale === language.code)
     : unsettled
 
-  const problems = problemsOf(
-    state,
-    definition,
-    blockTypes,
-    codes,
-    medusaEdits ? edits : undefined
-  )
-  const allCodes = codes.join()
-  const misfits = useMemo(
-    () => misfitsIn(stored, definition, blockTypes, codes),
-    [stored, definition, blockTypes, allCodes]
-  )
-  /** Also before a publish, which would refuse what no longer fits or exists. */
-  const problemByPath = {
-    ...misfitErrors(misfits, content, stored),
-    ...missingImages(state),
-    ...errorsByPath(problems),
-  }
-  /**
-   * Of the addresses, told while editing. What is stored is older than what is
-   * typed now.
-   */
-  const warnings = state.warnings.filter(
-    ({ path }) =>
-      originalPath(path) === "slug" &&
-      addressAt(content, path) === addressAt(stored, path)
-  )
-  /** By path. A refused value is not even saved, so that comes first. */
-  const errors: Record<string, ContentError> = {
-    ...Object.fromEntries(warnings.map((warning) => [warning.path, warning])),
-    ...problemByPath,
-    ...refused,
-  }
-
-  const [isShowingChanges, setShowingChanges] = useState(false)
   useEffect(() => {
-    if (failure?.reason === "conflict") {
-      setShowingChanges(true)
-    }
     if (failure?.reason === "deleted") {
       // Its product can be gone too.
       product?.refetch()
     }
   }, [failure])
-
-  const guard = useLeaveGuard(
-    store,
-    entry && editorPath({ type, id: entry.id })
-  )
-  useEffect(() => {
-    // The connection came back while it was asking.
-    if (guard.isAsking && !store.isUnsaved()) {
-      guard.leave()
-    }
-  }, [guard.isAsking, state])
   const createdId = openedEntry ? undefined : entry?.id
   useEffect(() => {
     // Not on the way out, which this would call off.
@@ -436,8 +342,6 @@ const Editor = ({
     }
   }, [isLive])
 
-  /** What the preview shows in place of the draft, while the history is open. */
-  const [chosen, setChosen] = useState<ChosenVersion>()
   const version = useVersion(entry?.id, chosen?.number)
   const storefronts = useShownStorefronts(
     product
@@ -452,8 +356,6 @@ const Editor = ({
   const [countImageSave] = useState(
     () => () => setImageSaves((count) => count + 1)
   )
-  /** On a phone, the form and the preview take turns. Elsewhere both are there. */
-  const [view, setView] = useState("edit")
   const [tab, setTab] = useState("content")
   const openTab = (tab: string) => {
     setTab(tab)
@@ -461,47 +363,11 @@ const Editor = ({
       setChosen(undefined)
     }
   }
-  const problemList = useRef<HTMLDivElement>(null)
-  /** Changes when a publish or a restore was refused or failed. */
-  const [refusal, setRefusal] = useState<object>()
-  const isBusy = isPublishing || progress === "restoring"
-  useEffect(() => {
-    if (!isBusy && (failure || problems.length > 0)) {
-      // The form says why, and only what is shown can get the focus.
-      setView("edit")
-      setRefusal({})
-    }
-  }, [isBusy])
-  useEffect(() => problemList.current?.focus(), [refusal])
-  const [isPreparing, setPreparing] = useState(false)
-  /** Whether the summary is open, from which it is published. */
-  const [isReviewing, setReviewing] = useState(false)
   /**
    * Whether the summary is the only place that switches a language, because there
    * are no Settings. It then opens for what is live as it is too.
    */
   const isSwitchedInSummary = !isPage && codes.length > 0
-  const review = async (alsoUnchanged = false) => {
-    setPreparing(true)
-    const isReady = await (alsoUnchanged ? store.settle() : store.prepare())
-    setPreparing(false)
-    if (isReady) {
-      setReviewing(true)
-    } else if (store.isUnsaved() || store.getState().failure) {
-      // The form says why. Otherwise it is live already, as it is.
-      setView("edit")
-      setRefusal({})
-    }
-  }
-  /** What gives the focus to the place that was asked for. */
-  const [target, setTarget] = useState<{ focus: () => void }>()
-  useEffect(() => {
-    if (target) {
-      // A tab has its fields only a moment after it was opened.
-      const frame = requestAnimationFrame(() => target.focus())
-      return () => cancelAnimationFrame(frame)
-    }
-  }, [target])
   const goTo = (place: Place) => {
     const { path, field, block, item, locale } = place
     if (locale !== undefined && !codes.includes(locale)) {
@@ -551,30 +417,12 @@ const Editor = ({
     )
     goTo((shownEdits[last + 1] ?? shownEdits[0]).place)
   }
-  const settle: SettleEdit = ({ place: { path }, medusa, usable }, choice) => {
-    // The field has to be there to get the focus.
-    flushSync(() => {
-      if (choice === "draft") {
-        store.keepOver(path, medusa)
-      } else if (usable !== undefined) {
-        store.takeOver(path, usable)
-      }
-    })
-    if (!focusField(path)) {
-      // It has none: on to what is left to settle, or to what comes after that.
-      const next =
-        document.querySelector<HTMLElement>(".sfs-edit button") ??
-        document.getElementById(PUBLISH_BUTTON_ID)
-      next?.focus()
-    }
-  }
 
   const followsTitle = useRef(hasSuggestedSlug(content))
   const loadNewer = (newer: LoadedEntry) => {
     store.replace(newer.entry)
     setEverPublished(newer.wasPublished)
     followsTitle.current = hasSuggestedSlug(newer.entry.draft)
-    setShowingChanges(false)
     // It is there to be looked at.
     setChosen(undefined)
   }
@@ -593,9 +441,7 @@ const Editor = ({
     setSaving(false)
     const { entry } = store.getState()
     if (!isReady || !entry) {
-      // The form says why.
-      setView("edit")
-      setRefusal({})
+      showRefusal()
     } else if (hasUnpublished(entry, version)) {
       setAskingToRestore(true)
     } else {
@@ -608,7 +454,7 @@ const Editor = ({
       openTab("content")
       setView("edit")
       setEverPublished(true)
-      setLastStep(undefined)
+      editor.forgetStep()
       followsTitle.current = hasSuggestedSlug(content)
       // The button that was used is gone.
       setTarget({ focus: () => contentTab.current?.focus() })
@@ -624,11 +470,6 @@ const Editor = ({
       true
     )
 
-  const [lastStep, setLastStep] = useState<{
-    kind: UndoKind
-    undone: Undone
-    count: number
-  }>()
   const goToUndone = ({ path, before, after }: Undone) => {
     // On a phone with a keyboard, it can be the preview's turn.
     setView("edit")
@@ -643,21 +484,23 @@ const Editor = ({
       setLocale(undefined)
       openTab("content")
     }
-    if (whole?.item) {
+    // Only blocks have lists here.
+    if (whole?.block !== undefined && whole.item) {
+      const { block } = whole
       const { list, key } = whole.item
-      const listPath = blockFieldPath(whole.block, list)
+      const listPath = blockFieldPath(block, list)
       const itemsIn = (content: EditedContent) =>
         itemsOf(
-          content.blocks.find(({ key }) => key === whole.block),
+          content.blocks.find(({ key }) => key === block),
           list
         )
-      openBlock(whole.block, true)
+      openBlock(block, true)
       const next = keyNear(key, itemsIn(before), itemsIn(after))
       setTarget({
         focus: () =>
           next === undefined ? focusField(listPath) : focus(itemButton(next)),
       })
-    } else if (whole) {
+    } else if (whole?.block !== undefined) {
       const next = keyNear(whole.block, before.blocks, after.blocks)
       setTarget({ focus: () => focus(blockButton(next)) })
     } else if (block !== undefined && path === blockLocalesPath(block)) {
@@ -692,19 +535,6 @@ const Editor = ({
       })
     }
   }
-  const step = (kind: UndoKind) => {
-    const undone = store.isBusy() || isRestoring || chosen
-      ? undefined
-      : kind === "undo"
-        ? store.undo()
-        : store.redo()
-    if (undone) {
-      followsTitle.current = hasSuggestedSlug(undone.after)
-      setLastStep((last) => ({ kind, undone, count: (last?.count ?? 0) + 1 }))
-      goToUndone(undone)
-    }
-  }
-  useUndoKeys(step)
   const publishingText = t("storefrontStudio.editor.undo.publishing", {
     context: isPage ? undefined : "product",
   })
@@ -714,7 +544,7 @@ const Editor = ({
       ? t("storefrontStudio.editor.publish.reasons.restoring")
       : chosen && t("storefrontStudio.editor.undo.viewing")
   /** What stops a publish stops a restore too, but for what there is to publish. */
-  const reason = reasonNotToPublish(state)
+  const { reason } = editor
   const reasonNotToRestore =
     reason === undefined || reason === "unchanged"
       ? isPublishing
@@ -735,7 +565,7 @@ const Editor = ({
   const searchTitle = translating
     ? translationOf(
         content,
-        translationPath(fieldPath("seo_title"), translating.language.code)
+        translationPath(ownFieldPath("seo_title"), translating.language.code)
       )?.value
     : content.fields.seo_title
   const searchHints = {
@@ -754,7 +584,7 @@ const Editor = ({
         key={`own-${translating.language.code}`}
         group="content_types"
         definition={definition}
-        pathOf={fieldPath}
+        pathOf={ownFieldPath}
         translating={translating}
         hints={hints}
       />
@@ -763,11 +593,11 @@ const Editor = ({
         group="content_types"
         definition={definition}
         values={content.fields}
-        pathOf={fieldPath}
+        pathOf={ownFieldPath}
         errors={errors}
         hints={hints}
         onChange={(name, value, isTyped) =>
-          store.change({ [fieldPath(name)]: value }, isTyped)
+          store.change({ [ownFieldPath(name)]: value }, isTyped)
         }
       />
     )
@@ -776,18 +606,7 @@ const Editor = ({
 
   return (
     <ImageSavedContext value={countImageSave}>
-      <LanguagesContext
-        value={{
-          locales: codes,
-          state: languages
-            ? "known"
-            : languagesQuery.isError
-              ? "failed"
-              : "loading",
-          original: languages?.original ?? null,
-          nameOf: languageName,
-        }}
-      >
+      <LanguagesContext value={languagesContext}>
         <EditorHeader>
           <EditorState
             title={title}
@@ -824,7 +643,7 @@ const Editor = ({
                 )}
               </>
             }
-            isPreparing={isPreparing}
+            isPreparing={editor.isPreparing}
             onPublish={() => void review(isSwitchedInSummary)}
           />
         </EditorHeader>
@@ -855,7 +674,7 @@ const Editor = ({
                     canUndo={state.canUndo}
                     canRedo={state.canRedo}
                     reason={reasonNotToStep}
-                    onStep={step}
+                    onStep={editor.step}
                   />
                 }
               />
@@ -886,36 +705,13 @@ const Editor = ({
                   lastPath.current
               }}
             >
-              {/* The dialog says the same, and offers the same. */}
-              {failure && !(isShowingChanges && failure.reason === "conflict") && (
-                <FailureNotice
-                  type={type}
-                  state={state}
-                  failure={failure}
-                  onRetry={() => void store.save()}
-                  onPublishAgain={() => {
-                    // The button that was used is gone in a moment.
-                    document.getElementById(PUBLISH_BUTTON_ID)?.focus()
-                    // The draft can be another by now than the one that was seen.
-                    void review()
-                  }}
-                  onRestoreAgain={() => restoring && void restore(restoring)}
-                  onCreateAgain={() => void store.createAgain()}
-                  onShowChanges={() => setShowingChanges(true)}
-                />
-              )}
-              {problems.length > 0 && (
-                <ProblemList
-                  ref={problemList}
-                  problems={problems}
-                  blockTypes={blockTypes}
-                  content={content}
-                  languageName={languageName}
-                  inert={isInert}
-                  onGoTo={goTo}
-                />
-              )}
-              {isForm && medusaEdits === null && (
+              <EditorNotices
+                editor={editor}
+                languageName={languageName}
+                onGoTo={goTo}
+                onRestoreAgain={() => restoring && void restore(restoring)}
+              />
+              {isForm && entry?.medusa_edits === null && (
                 <UnknownEdits
                   inert={isInert}
                   onRetry={() => store.readEdits()}
@@ -1093,18 +889,8 @@ const Editor = ({
           </Tabs>
         </EditorViews>
         <div aria-live="polite" className="sr-only">
-          {lastStep && (
-            // Another one each time, or the same words would not be read again.
-            <p key={lastStep.count}>
-              <UndoneMessage
-                {...lastStep}
-                definition={definition}
-                blockTypes={blockTypes}
-                languageName={languageName}
-              />
-            </p>
-          )}
-          {!lastStep && state.restored && restoring && (
+          <LastStep editor={editor} languageName={languageName} />
+          {!editor.lastStep && state.restored && restoring && (
             <p>
               {t("storefrontStudio.editor.history.restored", {
                 date: dayOf(restoring),
@@ -1127,43 +913,34 @@ const Editor = ({
               storefront={storefronts.current}
             />
           ))}
-        {/* One question at a time: whoever leaves is asked about that first. */}
-        {isShowingChanges && !guard.isLeaving && (
-          <ChangesDialog
-            state={state}
-            definition={definition}
-            blockTypes={blockTypes}
-            languageName={languageName}
-            onLoad={loadNewer}
-            onClose={() => setShowingChanges(false)}
-          />
-        )}
-        {entry && isReviewing && !isShowingChanges && !guard.isLeaving && (
-          <PublishSummary
-            title={summaryTitle}
-            product={product}
-            entry={entry}
-            content={content}
-            definition={definition}
-            blockTypes={blockTypes}
-            languages={languages}
-            status={statuses}
-            languageName={languageName}
-            isHomepage={isHome}
-            onPublish={(switched) => {
-              setReviewing(false)
-              if (Object.keys(switched).length > 0) {
-                store.change(switched)
-              }
-              void store.publish()
-            }}
-            onClose={() => setReviewing(false)}
-          />
-        )}
-        {isAskingToRestore &&
-          restoring &&
-          !isShowingChanges &&
-          !guard.isLeaving && (
+        <EditorDialogs
+          editor={editor}
+          languageName={languageName}
+          onLoad={loadNewer}
+        >
+          {entry && editor.isReviewing && (
+            <PublishSummary
+              title={summaryTitle}
+              product={product}
+              entry={entry}
+              content={content}
+              definition={definition}
+              blockTypes={blockTypes}
+              languages={languages}
+              status={statuses}
+              languageName={languageName}
+              isHomepage={isHome}
+              onPublish={(switched) => {
+                editor.setReviewing(false)
+                if (Object.keys(switched).length > 0) {
+                  store.change(switched)
+                }
+                void store.publish()
+              }}
+              onClose={() => editor.setReviewing(false)}
+            />
+          )}
+          {isAskingToRestore && restoring && (
             <RestorePrompt
               date={dayOf(restoring)}
               onCancel={() => setAskingToRestore(false)}
@@ -1173,13 +950,7 @@ const Editor = ({
               }}
             />
           )}
-        {guard.isAsking && (
-          <LeavePrompt
-            state={state}
-            onStay={guard.stay}
-            onLeave={guard.leave}
-          />
-        )}
+        </EditorDialogs>
       </LanguagesContext>
     </ImageSavedContext>
   )
@@ -1223,42 +994,6 @@ const hasSuggestedSlug = ({ title, slug }: { title: string; slug: string }) =>
   slug === suggestSlug(title)
 
 /**
- * The block or the item with the key. When that is gone, the one that has taken its
- * place, or the last one. `undefined` when there is none.
- */
-function keyNear(
-  key: string,
-  before: { key: string }[],
-  after: { key: string }[]
-): string | undefined {
-  const index = before.findIndex((thing) => thing.key === key)
-  return (
-    after.find((thing) => thing.key === key) ??
-    after[index] ??
-    after.at(-1)
-  )?.key
-}
-
-const fieldPath = (name: string) => `fields.${name}`
-
-/**
- * By path, the images that a save or a restore has warned about, where the draft
- * still has them.
- */
-function missingImages({
-  warnings,
-  content,
-  stored,
-}: DraftState<Entry>): Record<string, ContentError> {
-  return Object.fromEntries(
-    warnings
-      .filter(({ code }) => code === "unknown_image")
-      .map((warning) => [ownPath(warning.path, stored.blocks), warning] as const)
-      .filter(([path]) => isSame(partOf(content, path), partOf(stored, path)))
-  )
-}
-
-/**
  * Whether the stored draft has changes that are not published. One that was restored
  * counts as such until it is published, even if nothing was changed since.
  */
@@ -1270,188 +1005,6 @@ const hasUnpublished = (
   status === "draft"
     ? draft.revision !== newestRevision
     : status === "changed"
-
-/** The key of why the page cannot be published now, if it cannot. */
-function reasonNotToPublish({
-  entry,
-  refused,
-  progress,
-  isRestoring,
-  failure,
-  failed,
-  isBlocked,
-}: DraftState<Entry>): string | undefined {
-  if (isRestoring) {
-    return progress === "restoring" ? "restoring" : "maybeRestored"
-  }
-  if (progress === "publishing" || progress === "saving") {
-    return undefined
-  }
-  if (failure && (failed === "save" || isBlocked)) {
-    return "notSaved"
-  }
-  if (failure?.reason === "conflict") {
-    return "notNewest"
-  }
-  if (Object.keys(refused).length > 0) {
-    return "refused"
-  }
-  if (!entry) {
-    return "empty"
-  }
-  return entry.status === "published" ? "unchanged" : undefined
-}
-
-/**
- * Why the changes are not saved, or the page is not published, or the version not
- * restored, with what can be done about it.
- */
-const FailureNotice = ({
-  type,
-  state,
-  failure,
-  onRetry,
-  onPublishAgain,
-  onRestoreAgain,
-  onCreateAgain,
-  onShowChanges,
-}: {
-  type: EditedType
-  state: DraftState<Entry>
-  failure: NonNullable<DraftState<Entry>["failure"]>
-  /** Saves, or finds out what came of a restore. */
-  onRetry: () => void
-  onPublishAgain: () => void
-  onRestoreAgain: () => void
-  onCreateAgain: () => void
-  onShowChanges: () => void
-}) => {
-  const { t } = useTranslation()
-  const failureText = useFailureText()
-  const loginAddress = useHref("/login")
-  const listAddress = useHref(listPath(type))
-  const context = useTextContext()
-  const { reason } = failure
-  const { failed } = state
-  const isUnsaved = failed === "save" || state.isBlocked
-
-  return (
-    <Notice role="alert">
-      <div className="flex flex-col items-start gap-y-2">
-        <p>
-          {t(`storefrontStudio.editor.failed.${failed}`, { context })}{" "}
-          {isUnsaved &&
-            failed !== "save" &&
-            `${t("storefrontStudio.editor.failed.save")} `}
-          {failureText(failure, state)}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {reason === "signed_out" && (
-            <NewTabButton address={loginAddress}>
-              {t("storefrontStudio.editor.signIn")}
-            </NewTabButton>
-          )}
-          {(reason === "no_answer" || reason === "signed_out") && (
-            <FailureButton
-              // What was typed after a publish is saved, but not published unasked.
-              onClick={
-                isUnsaved || failed === "maybe_restore"
-                  ? onRetry
-                  : failed === "restore"
-                    ? onRestoreAgain
-                    : onPublishAgain
-              }
-            >
-              {t("storefrontStudio.list.tryAgain")}
-            </FailureButton>
-          )}
-          {reason === "maybe_created" && (
-            <>
-              <NewTabButton address={listAddress}>
-                {t("storefrontStudio.editor.openList")}
-              </NewTabButton>
-              <FailureButton onClick={onCreateAgain}>
-                {t("storefrontStudio.editor.createAgain")}
-              </FailureButton>
-            </>
-          )}
-          {isUnsaved ? (
-            <FailureButton onClick={onShowChanges}>
-              {t("storefrontStudio.editor.changes.show")}
-            </FailureButton>
-          ) : (
-            reason === "conflict" && (
-              <FailureButton onClick={onShowChanges}>
-                {failure.savedBy
-                  ? t("storefrontStudio.editor.conflict.load", {
-                      name: failure.savedBy,
-                    })
-                  : t("storefrontStudio.editor.conflict.loadNoName")}
-              </FailureButton>
-            )
-          )}
-        </div>
-      </div>
-    </Notice>
-  )
-}
-
-const FailureButton = ({
-  onClick,
-  children,
-}: {
-  onClick: () => void
-  children: ReactNode
-}) => (
-  <Button type="button" size="small" variant="secondary" onClick={onClick}>
-    {children}
-  </Button>
-)
-
-/** Opens beside the editor, which keeps what is not saved. */
-const NewTabButton = ({
-  address,
-  children,
-}: {
-  address: string
-  children: ReactNode
-}) => (
-  <Button asChild size="small" variant="secondary">
-    <a href={address} target="_blank" rel="noreferrer">
-      {children}
-    </a>
-  </Button>
-)
-
-/** Before changes are lost that could not be saved. */
-const LeavePrompt = ({
-  state,
-  onStay,
-  onLeave,
-}: {
-  state: DraftState<Entry>
-  onStay: () => void
-  onLeave: () => void
-}) => {
-  const { t } = useTranslation()
-  const failureText = useFailureText()
-  const { failure } = state
-
-  return (
-    <AskPrompt
-      title={t("storefrontStudio.editor.leave.title")}
-      text={
-        failure
-          ? `${t("storefrontStudio.editor.leave.failed")} ${failureText(failure, state)}`
-          : t("storefrontStudio.editor.leave.incomplete")
-      }
-      cancel={t("storefrontStudio.editor.leave.stay")}
-      action={t("storefrontStudio.editor.leave.leave")}
-      onCancel={onStay}
-      onConfirm={onLeave}
-    />
-  )
-}
 
 const Loading = ({ text }: { text: string }) => (
   <div className="sfs-editor-main">

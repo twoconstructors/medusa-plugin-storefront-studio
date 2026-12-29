@@ -117,7 +117,7 @@ export const OtherEdits = ({
 }) => {
   const { t } = useTranslation()
   const originalText = useOriginalText(originalName)
-  const nameOf = useFieldName(blockTypes, content.blocks)
+  const nameOf = useFieldName(blockTypes, content)
   if (edits.length === 0) {
     return null
   }
