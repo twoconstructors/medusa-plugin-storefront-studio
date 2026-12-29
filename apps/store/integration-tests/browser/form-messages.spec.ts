@@ -315,6 +315,16 @@ test("a message is deleted for good, after a question", async ({
   await addMessage("Anna", { created_at: "2026-12-01T10:00+02" })
   await addMessage("Ilze")
   await openAdmin(page, PATH)
+  // The drawer does not come back to say that its message is gone.
+  await page.evaluate(() => {
+    const seen = window as unknown as { wasSeen?: boolean }
+    const look = () => {
+      const failure = document.querySelector('[role="dialog"] [role="alert"]')
+      seen.wasSeen ||= !!failure?.checkVisibility({ visibilityProperty: true })
+      requestAnimationFrame(look)
+    }
+    look()
+  })
   await link(page, "Ilze").click()
   const remove = drawer(page, "Ilze").getByRole("button", { name: "Delete" })
 
@@ -333,6 +343,9 @@ test("a message is deleted for good, after a question", async ({
   await expect(page).toHaveURL(`/app${PATH}`)
   await expect(names(page)).toHaveText(["Anna"])
   await expect(page.locator(":focus")).toHaveText("Form messages")
+  expect(
+    await page.evaluate(() => (window as { wasSeen?: boolean }).wasSeen)
+  ).toBe(false)
   expect(
     await sql("select name from storefront_studio_form_submission")
   ).toEqual([{ name: "Anna" }])
@@ -395,6 +408,46 @@ test("a role that may not see messages is told why", async ({
   await expect(page.getByRole("alert")).not.toContainText("customer:read")
   await page.goto(`/app${PATH}/${id}`)
   await expect(page.getByRole("dialog")).toContainText(why)
+})
+
+test("a role that may read messages but not delete them is told why", async ({
+  page,
+  addMessage,
+}) => {
+  const id = await addMessage("Ilze")
+  await page.route(`${MESSAGES}/${id}`, (route) =>
+    route.request().method() === "DELETE"
+      ? route.fulfill({
+          status: 403,
+          json: { type: "forbidden", message: "customer:delete" },
+        })
+      : route.fallback()
+  )
+  await openAdmin(page, `${PATH}/${id}`)
+  await drawer(page, "Ilze").getByRole("button", { name: "Delete" }).click()
+  await prompt(page).getByRole("button", { name: "Delete" }).click()
+
+  await expect(prompt(page).getByRole("alert")).toHaveText(
+    /Your role in Medusa may not delete customers/
+  )
+  await prompt(page).getByRole("button", { name: "Cancel" }).click()
+  await expect(drawer(page, "Ilze")).toBeVisible()
+})
+
+test("a message that someone else deleted leaves the list too", async ({
+  page,
+  sql,
+  addMessage,
+}) => {
+  await addMessage("Anna")
+  const id = await addMessage("Ilze")
+  await openAdmin(page, PATH)
+  await expect(names(page)).toHaveCount(2)
+  await sql("delete from storefront_studio_form_submission where id = $1", [id])
+
+  await link(page, "Ilze").click()
+  await page.getByRole("button", { name: "Show all messages" }).click()
+  await expect(names(page)).toHaveText(["Anna"])
 })
 
 test.describe("on a phone", () => {

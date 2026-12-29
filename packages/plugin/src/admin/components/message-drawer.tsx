@@ -3,6 +3,7 @@ import { Button, clx, Drawer, Heading, Skeleton, Text, toast } from "@medusajs/u
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useLocation, useNavigate } from "react-router-dom"
+import { useRefresh } from "../lib/entries"
 import { useLanguages } from "../lib/languages"
 import {
   deleteMessage,
@@ -28,6 +29,10 @@ export const MessageDrawer = ({ messageId }: { messageId: string }) => {
   const { search } = useLocation()
   const opened = useMessage(messageId)
   const forbidden = useForbidden()
+  const deleteForbidden = useForbidden(
+    "storefrontStudio.messages.message.confirmDelete.forbidden"
+  )
+  const refresh = useRefresh()
   const languages = useLanguages()
   const channels = useSalesChannels()
   const isLoading = [languages, channels].some(({ isFetched }) => !isFetched)
@@ -104,7 +109,11 @@ export const MessageDrawer = ({ messageId }: { messageId: string }) => {
             reason={forbidden(opened.error)}
             isFetching={opened.isFetching}
             onRetry={() => void opened.refetch()}
-            onClose={close}
+            onClose={() => {
+              // The list below can still have it.
+              void refresh()
+              close()
+            }}
           />
         ) : (
           <Drawer.Body role="status" className="sfs-drawer-body">
@@ -129,6 +138,7 @@ export const MessageDrawer = ({ messageId }: { messageId: string }) => {
           action={t("storefrontStudio.messages.message.delete")}
           isDangerous
           change={() => deleteMessage(messageId)}
+          reason={deleteForbidden}
           onDone={() => {
             isDeleted.current = true
             toast.success(
@@ -136,9 +146,11 @@ export const MessageDrawer = ({ messageId }: { messageId: string }) => {
             )
           }}
           onClose={() => {
-            setDeleting(undefined)
+            // After a delete, the drawer goes too, and is not seen again.
             if (isDeleted.current) {
               close()
+            } else {
+              setDeleting(undefined)
             }
           }}
           onCloseAutoFocus={(event) => {

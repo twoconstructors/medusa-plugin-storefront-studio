@@ -90,11 +90,11 @@ export const replyLink = (email: string): string =>
   `mailto:${email.split("@").map(encodeURIComponent).join("@")}`
 
 /** In our own words: the server's are for a developer. `undefined` for the rest. */
-export const useForbidden = () => {
+export const useForbidden = (key = "storefrontStudio.messages.forbidden") => {
   const { t } = useTranslation()
   return (error: unknown): string | undefined =>
     isRefusal(error) && error.status === 403
-      ? t("storefrontStudio.messages.forbidden")
+      ? t(key)
       : undefined
 }
 

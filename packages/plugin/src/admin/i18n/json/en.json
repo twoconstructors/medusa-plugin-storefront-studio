@@ -501,6 +501,7 @@
         "confirmDelete": {
           "title": "Delete this message?",
           "text": "The message from {{name}} and their email address are deleted for good.",
+            "forbidden": "Your role in Medusa may not delete customers, and so no messages from visitors.",
           "done": "The message was deleted"
         }
       }
