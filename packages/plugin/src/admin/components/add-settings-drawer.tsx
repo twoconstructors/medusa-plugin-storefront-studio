@@ -80,13 +80,15 @@ export const AddSettingsDrawer = ({
     networkMode: "always",
   })
   const { isPending, variables, submittedAt } = create
-  const channel = isPending
-    ? // It has its own a moment before they are open.
-      options.find(({ id }) => id === variables)
-    : // With only one left, there is nothing to choose.
-      free.length === 1
-      ? free[0]
-      : free.find(({ id }) => id === chosenId)
+  const channel =
+    chosenId !== undefined && !known.isGone(chosenId)
+      ? // Also when it has its own by now, such as after a lost answer: "Create" opens
+        // them then. Another one in its place would get settings that nobody asked for.
+        options.find(({ id }) => id === chosenId)
+      : // With only one left, there is nothing to choose.
+        free.length === 1
+        ? free[0]
+        : undefined
   const isUnsaved = create.isSuccess && create.data === undefined
   const isGone = create.isError && variables !== undefined && known.isGone(variables)
 
@@ -95,6 +97,8 @@ export const AddSettingsDrawer = ({
       return
     }
     const { id, name } = channel
+    // It stays chosen, also when it was the only one left.
+    setChosenId(id)
     create.mutate(id, {
       onSuccess: (made) => {
         if (made) {

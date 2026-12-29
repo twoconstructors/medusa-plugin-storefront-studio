@@ -85,14 +85,20 @@ import { TranslationFields, type Translating } from "./translation-fields"
  * What every page of a storefront shares: the settings of one sales channel by their id,
  * or without one those of all channels that have none of their own. It is a page of its
  * own, with the drafts and the publish of the page editor. Opening it stores nothing.
+ * Another `id` needs another `key`.
  */
 export const SettingsForm = ({ id }: { id?: string }) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const opened = useOpenedSettings(id)
   const known = useSettingsSets()
-  // Or the form would jump down when it is known that there is a choice.
-  if (opened.data && known.isReady) {
+  const [isShown, setShown] = useState(false)
+  // Or the form would jump down when it is known that there is a choice. Once it is
+  // there it stays, whatever loads again: without it, what is not saved would be gone.
+  if (opened.data && (isShown || known.isReady)) {
+    if (!isShown) {
+      setShown(true)
+    }
     return (
       <EditedTypeContext value="settings">
         <Form opened={opened.data} known={known} />

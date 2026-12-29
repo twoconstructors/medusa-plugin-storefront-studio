@@ -9,7 +9,7 @@ import { focusSettingsMenu } from "./settings-bar"
 
 /** Asks before a sales channel's own settings are deleted, and says what it has then. */
 export const DeleteSettingsDialog = ({
-  known: { sets, isGone, textOf },
+  known: { isDefaultLive, isGone, textOf },
   entry,
   channelId,
   store,
@@ -30,14 +30,11 @@ export const DeleteSettingsDialog = ({
     t(`storefrontStudio.settings.sets.delete.${key}`, { name })
   const isDeleted = useRef(false)
 
-  const hasDefault = sets.some(
-    (set) => set.channelId === null && set.isLive
-  )
   const outcome = isGone(channelId)
     ? "nobody"
     : entry.status === "draft"
       ? "neverLive"
-      : hasDefault
+      : isDefaultLive
         ? "atOnce"
         : "noDefault"
 

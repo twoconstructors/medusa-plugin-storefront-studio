@@ -214,7 +214,7 @@ function useOptions(
 
 /** Which visitors see the settings that the form shows. */
 const Usage = ({
-  known: { channels, problem, isGone, textOf },
+  known: { channels, problem, isDefaultLive, isGone, textOf },
   sets,
   channelId,
   isLive,
@@ -237,10 +237,6 @@ const Usage = ({
     if (isLive) {
       return text("ofChannel.live", { name })
     }
-    const isDefaultLive =
-      // Nothing is known of the default then, and it is there as a rule.
-      problem === "failed" ||
-      sets.some((set) => set.channelId === null && set.isLive)
     return text(isDefaultLive ? "ofChannel.draft" : "ofChannel.draftOnly", {
       name,
     })

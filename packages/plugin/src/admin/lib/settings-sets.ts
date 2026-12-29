@@ -10,6 +10,7 @@ import {
   type EntryList,
 } from "./entries"
 import {
+  isChannelGone,
   SALES_CHANNELS,
   useSalesChannels,
   type SalesChannel,
@@ -85,15 +86,16 @@ export function useSettingsSets() {
   const nameOf = (channelId: string): string | undefined =>
     channels.data?.find(({ id }) => id === channelId)?.name
   const isGone = (channelId: string): boolean =>
-    channels.data !== undefined &&
-    // One that was made a moment ago can be missing in what was loaded before.
-    !channels.isFetching &&
-    nameOf(channelId) === undefined
+    isChannelGone(channels, channelId)
 
   return {
     sets: sets.data ?? [],
     channels: channels.data ?? [],
     problem,
+    isDefaultLive:
+      // Nothing is known of the default then, and it is there as a rule.
+      !sets.data ||
+      sets.data.some(({ channelId, isLive }) => channelId === null && isLive),
     /** Whether all of it was asked for, with or without an answer. */
     isReady: sets.isFetched && (channels.isFetched || channels.isPaused),
     isFetching: sets.isFetching || channels.isFetching,

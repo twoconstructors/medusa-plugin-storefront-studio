@@ -1,5 +1,5 @@
 /** The settings of single sales channels, beside the default ones. */
-import type { Page } from "@playwright/test"
+import type { Page, Request, Route } from "@playwright/test"
 import {
   answerOf,
   ENTRIES,
@@ -338,6 +338,117 @@ test("a lost answer makes no second set", async ({
   await chooseSet(page, "Pop-up shop")
   await expect(field(page, "Site name")).toHaveValue("Baltic")
   expect(await countSets()).toBe(2)
+})
+
+for (const isOnlyOne of [false, true]) {
+  const which = isOnlyOne ? "the only one left" : "one that was chosen"
+  test(`after a lost answer, "Create" opens the settings of ${which}`, async ({
+    page,
+    sql,
+    countSets,
+    makeChannel,
+    makeLive,
+    makeOwn,
+  }) => {
+    await makeChannel("Pop-up shop")
+    await makeLive({ site_name: "Baltic" })
+    if (isOnlyOne) {
+      const [{ id: first }] = await sql(
+        "select id from sales_channel where name = $1",
+        [FIRST_CHANNEL]
+      )
+      await makeOwn(first, { site_name: "Our own" })
+    }
+    const count = await countSets()
+    await openAdmin(page, PATH)
+    await addButton(page).click()
+    if (!isOnlyOne) {
+      await chooseChannel(page, "Pop-up shop")
+    }
+    await expect(channelField(page)).toHaveText("Pop-up shop")
+    await loseNextAnswer(page)
+    await createButton(page).click()
+
+    await expect(failure(page)).toContainText("Check your connection")
+    // Not the other one, which nobody asked for.
+    await expect(channelField(page)).toHaveText("Pop-up shop (has its own)")
+    await createButton(page).click()
+    await expect(
+      toast(page, "Pop-up shop has its own settings already. They are open now.")
+    ).toBeVisible()
+    await expect(page).toHaveURL(OWN_SET)
+    await expect(field(page, "Site name")).toHaveValue("Baltic")
+    expect(await countSets()).toBe(count + 1)
+  })
+}
+
+test("a form that is there stays while the sales channels load again", async ({
+  page,
+  context,
+  makeChannel,
+  makeLive,
+}) => {
+  await makeChannel("Pop-up shop")
+  await makeLive({ site_name: "Baltic" })
+  const held: Route[] = []
+  await page.route(CHANNELS, (route) => {
+    held.push(route)
+  })
+  const running = new Set<Request>()
+  let lastChange = Date.now()
+  const note = (change: (request: Request) => unknown) => (request: Request) => {
+    change(request)
+    lastChange = Date.now()
+  }
+  page.on("request", note((request) => running.add(request)))
+  page.on("requestfinished", note((request) => running.delete(request)))
+  page.on("requestfailed", note((request) => running.delete(request)))
+  await openAdmin(page, PATH)
+  // All but the sales channels is loaded when the connection is lost.
+  await expect
+    .poll(
+      () =>
+        held.length === 1 && running.size === 1 && Date.now() - lastChange > 1000,
+      { timeout: 20_000 }
+    )
+    .toBe(true)
+  await expect(field(page, "Site name")).toHaveCount(0)
+  await context.setOffline(true)
+  await held[0]!.abort()
+
+  await field(page, "Site name").fill("Typed")
+  await context.setOffline(false)
+  await expect.poll(() => held.length).toBe(2)
+  await expect(progress(page)).toHaveText("Saved")
+  await expect(field(page, "Site name")).toHaveValue("Typed")
+  await held[1]!.continue()
+  await expect(usage(page)).toHaveText(
+    `Used by ${FIRST_CHANNEL} and Pop-up shop.`
+  )
+  await expect(field(page, "Site name")).toHaveValue("Typed")
+})
+
+test("a delete does not call the default settings unpublished when nobody knows", async ({
+  page,
+  makeChannel,
+  makeLive,
+  makeOwnLive,
+}) => {
+  await makeLive({ site_name: "Baltic" })
+  const id = await makeOwnLive(await makeChannel("Pop-up shop"), {
+    site_name: "Pop-up",
+  })
+  await page.route(/\/admin\/content\/entries\?(.*&)?type=settings/, (route) =>
+    route.fulfill({ status: 500, json: {} })
+  )
+  await openAdmin(page, setPath(id))
+  await expect(usage(page)).toContainText(
+    "Which sales channels have their own could not be loaded."
+  )
+  await (await openMenu(page)).click()
+  await expect(prompt(page)).toContainText(
+    "The default settings take over at once in Pop-up shop."
+  )
 })
 
 test("other settings open after the changes are saved", async ({

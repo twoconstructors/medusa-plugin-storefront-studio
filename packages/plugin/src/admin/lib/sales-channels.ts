@@ -31,3 +31,16 @@ export const useSalesChannels = ({ enabled = true } = {}) =>
     // dashboard would keep an answer for 90 seconds.
     staleTime: 0,
   })
+
+/**
+ * Whether a channel was deleted in Medusa. One that was made a moment ago can be
+ * missing in what was loaded before, so nothing is said until that is loaded again.
+ */
+export const isChannelGone = (
+  { data, isFetching }: Pick<
+    ReturnType<typeof useSalesChannels>,
+    "data" | "isFetching"
+  >,
+  channelId: string
+): boolean =>
+  data !== undefined && !isFetching && !data.some(({ id }) => id === channelId)

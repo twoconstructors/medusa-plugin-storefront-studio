@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from "@playwright/test"
+import type { APIRequestContext, Page, Route } from "@playwright/test"
 import { expect, openAdmin, PHONE, setLocales, signIn, test } from "./test"
 
 const PATH = "/storefront/media"
@@ -437,6 +437,44 @@ test("site settings that use an image say whose they are, and open there", async
   await expect(
     drawer(page).getByRole("link", { name: "Site settings for one sales channel" })
   ).toHaveCount(2)
+})
+
+test("a sales channel that was just made is not called deleted", async ({
+  page,
+  request,
+  post,
+}) => {
+  const makeSettings = async (name: string, logo: string) => {
+    const { sales_channel } = await post("/admin/sales-channels", { name })
+    const { entry } = await post(ENTRIES, {
+      type: "settings",
+      sales_channel_id: sales_channel.id,
+    })
+    await post(`${ENTRIES}/${entry.id}`, {
+      revision: 1,
+      fields: { site_name: "Baltic", logo },
+    })
+  }
+  const towel = await store(request, "towel.png")
+  await makeSettings("Pop-up shop", await store(request, "shirt.png"))
+  await openAdmin(page, PATH)
+  await tile(page).click()
+  const link = (image: string) => drawer(page, image).getByRole("link")
+  await expect(link("shirt.png")).toHaveText("Site settings for Pop-up shop")
+  await page.keyboard.press("Escape")
+  await expect(drawer(page)).toBeHidden()
+
+  await makeSettings("Wholesale", towel)
+  const held: Route[] = []
+  await page.route("**/admin/sales-channels?**", (route) => {
+    held.push(route)
+  })
+  await tile(page, "towel.png").click()
+  // The names from before do not have it.
+  await expect(link("towel.png")).toHaveText("Site settings for …")
+  await expect.poll(() => held.length).toBe(1)
+  await held[0]!.continue()
+  await expect(link("towel.png")).toHaveText("Site settings for Wholesale")
 })
 
 test("an unused image is deleted, and the keyboard goes on", async ({

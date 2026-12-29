@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
 import { useDefinitionTexts } from "./definitions"
 import type { ImageEntry } from "./images"
-import { useSalesChannels } from "./sales-channels"
+import { isChannelGone, useSalesChannels } from "./sales-channels"
 import { settingsChannelOf } from "./sections"
 
 /** A text as the browser shows it, which is also how someone can type it. */
@@ -51,11 +51,13 @@ const useChannelName = (entries: ImageEntry[]) => {
     if (name !== undefined) {
       return t("storefrontStudio.settings.nameFor", { type, name })
     }
-    const context = channels.data ? "deleted" : "unknown"
-    return channels.isPending && !channels.isPaused
-      ? // It is there in a moment.
+    return channels.isFetching
+      ? // It is there in a moment, also one that was just made.
         t("storefrontStudio.settings.nameFor", { type, name: "…" })
-      : t("storefrontStudio.settings.nameFor", { type, context })
+      : t("storefrontStudio.settings.nameFor", {
+          type,
+          context: isChannelGone(channels, channelId) ? "deleted" : "unknown",
+        })
   }
 }
 
