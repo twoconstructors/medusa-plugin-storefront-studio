@@ -1892,7 +1892,8 @@ export default class StorefrontStudioService extends MedusaService({
 
   /**
    * The live entry of a type with a role, with all its live rows: the channel's
-   * own when that is live, or else the default one. Unlike a homepage's, its
+   * own when that is live, or else the default one, for a type
+   * with places the one for that place. Unlike a homepage's, its
    * placement is there before the first publish. Several channels have only the
    * default one. One that is off in the language is there in the original.
    */
@@ -1901,12 +1902,14 @@ export default class StorefrontStudioService extends MedusaService({
     type: string,
     channelIds: string[],
     locale: string | null,
+    place: string | null = null,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveEntry | undefined> {
     return await this.findLiveRoleEntry_(
       type,
       channelIds,
       locale,
+      place,
       inOneSnapshot(sharedContext)
     )
   }
@@ -1916,9 +1919,13 @@ export default class StorefrontStudioService extends MedusaService({
     type: string,
     channelIds: string[],
     locale: string | null,
+    place: string | null = null,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveEntry | undefined> {
-    const role = contentTypes.get(type)?.role
+    // PostgreSQL would fail on it, and no placement can have it.
+    const role = isStorableText(place ?? "")
+      ? slotOf(type, null, place)?.role
+      : undefined
     if (role === undefined) {
       return undefined
     }

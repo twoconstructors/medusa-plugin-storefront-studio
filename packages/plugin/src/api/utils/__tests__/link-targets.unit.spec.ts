@@ -2,6 +2,7 @@ import { Modules } from "@medusajs/framework/utils"
 import { STOREFRONT_STUDIO_MODULE } from "../../../modules/storefront-studio"
 import { targetsOf } from "../link-targets"
 
+const DE = "de-DE"
 const product = {
   id: "prod_1",
   title: "Shirt",
@@ -49,7 +50,7 @@ it("puts each target where the store's option has its kind", async () => {
     "collection:pcol_1",
     "category:pcat_1",
   ]
-  const targets = await targetsOf(scope, [...links, "/typed"], ["sc_1"], null)
+  const targets = await targetsOf(scope, [...links, "/typed"], ["sc_1"], null, null)
   expect(links.map((link) => targets.get(link))).toEqual([
     { url: "/pages/about", name: "About" },
     { url: "/", name: "Home" },
@@ -61,7 +62,7 @@ it("puts each target where the store's option has its kind", async () => {
 })
 
 it("asks for nothing without a target", async () => {
-  expect(await targetsOf({} as any, ["/typed"], ["sc_1"], "de-DE")).toEqual(
+  expect(await targetsOf({} as any, ["/typed"], ["sc_1"], DE, DE)).toEqual(
     new Map()
   )
 })

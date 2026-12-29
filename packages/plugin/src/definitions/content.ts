@@ -196,7 +196,11 @@ export const storeImageIds = (...content: StoreContent): string[] =>
 
 /** The links with a target that `toStoreFields` needs, also to one that is gone. */
 export const storeLinks = (...content: StoreContent): string[] =>
-  storeTexts("link", ...content).filter((link) => parseTarget(link))
+  usableLinks(...content).filter((link) => parseTarget(link))
+
+/** Every link that they can show: a translation comes before its original. */
+export const usableLinks = (...content: StoreContent): string[] =>
+  storeTexts("link", ...content)
 
 type StoreContent = [
   definition: Pick<Definition, "model" | "fields">,

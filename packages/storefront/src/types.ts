@@ -121,6 +121,27 @@ export type SettingsEntry = Entry<SettingsFields> & {
   product_id: null
 }
 
+/** An item of a menu, with those below it: at most two levels more. */
+export type MenuItem = {
+  id: string
+  /** Its own, or else the name of what it leads to. Never `""`. */
+  label: string
+  /** `null` for a heading. */
+  link: Link | null
+  children: MenuItem[]
+}
+
+/** The `menu` in the answer of `GET /store/content/menus/:role`. */
+export type Menu = {
+  id: string
+  /** The place that it is for, such as `header`. */
+  role: string
+  /** The language of the answer. `null` for the original. */
+  locale: string | null
+  published_at: string
+  items: MenuItem[]
+}
+
 /** The answer of `GET /store/content/entries/:type`. */
 export type EntryList<Fields = FieldValues> = {
   entries: EntrySummary<Fields>[]

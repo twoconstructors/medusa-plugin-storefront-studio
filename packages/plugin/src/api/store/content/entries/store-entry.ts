@@ -160,7 +160,8 @@ async function sourcesOf(
       scope,
       shown.flatMap((content) => storeLinks(...content)),
       channelIds,
-      locale
+      locale,
+      localeOf(entries)
     ),
   }
 }
@@ -253,7 +254,7 @@ function translatedLists(
 }
 
 /** The type's own fields of an entry, and the items of its own lists. */
-function ownFields({
+export function ownFields({
   type,
   rows,
 }: Pick<LiveEntry, "type" | "rows">): DefinedRow {

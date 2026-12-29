@@ -8,6 +8,10 @@ import type {
   StoreEntryList,
   WholeStoreEntry,
 } from "medusa-plugin-storefront-studio/api/store/content/entries/store-entry"
+import type {
+  StoreMenu,
+  StoreMenuItem,
+} from "medusa-plugin-storefront-studio/api/store/content/menus/store-menu"
 import {
   blockTypes,
   contentTypes,
@@ -24,6 +28,8 @@ import type {
   HeroFields,
   Image,
   ImageWithTextFields,
+  Menu,
+  MenuItem,
   PageFields,
   PreviewEntry,
   ProductFields,
@@ -48,7 +54,11 @@ const sameTypes: [
   IsSame<EntryList, StoreEntryList>,
   IsSame<Entry, WholeStoreEntry>,
   IsSame<PreviewEntry, WholeStoreEntry<string | null>>,
-] = [true, true, true, true]
+  // The items hold items, which cannot be written out without an end.
+  IsSame<Omit<Menu, "items">, Omit<StoreMenu, "items">>,
+  IsSame<Omit<MenuItem, "children">, Omit<StoreMenuItem, "children">>,
+  IsSame<keyof Menu | keyof MenuItem, keyof StoreMenu | keyof StoreMenuItem>,
+] = [true, true, true, true, true, true, true]
 
 const document: RichTextDocument = {
   type: "doc",

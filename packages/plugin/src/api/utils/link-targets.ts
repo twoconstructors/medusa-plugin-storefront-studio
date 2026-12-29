@@ -30,15 +30,17 @@ type Found = {
 
 /**
  * Where the targets of these links are now, for visitors of these channels, and
- * what they are called in the language. The language is the one that the visitor
- * asked for, also when the content around a link is shown in the original. A
- * target that a visitor cannot reach is left out.
+ * what they are called. The addresses are for the language that the visitor asked
+ * for, also when the content around a link is shown in the original. The names are
+ * in the language of that content. A target that a visitor cannot reach is left
+ * out.
  */
 export async function targetsOf(
   scope: Scope,
   links: string[],
   channelIds: string[],
-  locale: string | null
+  locale: string | null,
+  nameLocale: string | null
 ): Promise<StoreTargets> {
   const ids: Record<TargetKind, Set<string>> = {
     page: new Set(),
@@ -76,7 +78,7 @@ export async function targetsOf(
   const all = Object.values(found).flat()
   const texts = await textsIn(
     scope,
-    locale,
+    nameLocale,
     all.flatMap((target) => (target.locale === null ? [] : [target.id]))
   )
   return new Map(

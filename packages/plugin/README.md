@@ -468,7 +468,7 @@ Name the language as for Medusa's products: with `?locale=de-DE`, or with the he
 
 - **What is not translated is in the original,** text by text. So a page is there in every language of your store, also in one that you add later, unless an editor switched the language off for it.
 - **A page has one address in each language:** its own there, or else the original's. Only that one works. When the German address is `ueber-uns`, then `about-us` gives a `404` with `?locale=de-DE`, and `ueber-uns` gives a `404` without it. Use `alternates` to link from one language to another.
-- **A page that is off in the language** gives a `404`, and is neither in the list nor in its `count`. Only `GET /store/content/home` and `GET /store/content/settings` never disappear for a language: they answer in the original then, with `locale: null`.
+- **A page that is off in the language** gives a `404`, and is neither in the list nor in its `count`. Only `GET /store/content/home`, `GET /store/content/settings` and `GET /store/content/menus/:role` never disappear for a language: they answer in the original then, with `locale: null`.
 - **A language that the store does not have** gives the original, with `locale: null`, and so does the one in `defaultLocale`. The store's languages are read for each request, so a language that you remove in Medusa is gone at once. Its translations stay, and are back when you add it again.
 
 Adding or removing a language of the store sends no event of this plugin, so refresh your storefront's pages yourself after it.
@@ -680,6 +680,43 @@ What every page of the storefront shares, as `{ "entry": … }` in the form abov
 - **`seo_title`, `seo_description` and `seo_image`** are for pages that have none of their own. The answer for a page never has them: put them in yourself. A page without `seo_title` shows its own title before this one.
 
 When you cache the answer, refresh everything that shows settings after each [event of an entry](#react-to-changes) with the `type` `settings`, and after one [of an image](#when-an-image-changes) that has such an entry in `entries`. Neither says for which channel they are.
+
+### `GET /store/content/menus/:role`
+
+The menu of one [place](#menus), such as `/store/content/menus/header`, ready to show:
+
+```json
+{
+  "menu": {
+    "id": "sfentry_01…",
+    "role": "header",
+    "locale": null,
+    "published_at": "2026-12-29T10:00:00.000Z",
+    "items": [
+      {
+        "id": "sfmenuitem_01…",
+        "label": "Shop",
+        "link": null,
+        "children": [
+          {
+            "id": "sfmenuitem_01…",
+            "label": "Shirts",
+            "link": { "url": "/collections/shirts" },
+            "children": []
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- **Items** have up to three levels, and are in the order to show them. `label` is never empty: an item without one of its own has the name of what it leads to, in the language of the menu.
+- **`link`** is [a link as everywhere](#get-storecontententriestypeslug), or `null` for a heading, which can have an empty `children`. An item that leads to something that your visitors cannot see now is left out, with everything below it.
+- **Which menu:** the one of the sales channel, once it is published, or else the default one, as for [settings](#get-storecontentsettings). When there is none, also for a place that you do not have, the answer is the usual `404`.
+- **Languages** work as for settings: a menu that is off in a language is returned in the original, with `locale: null`. Its links lead to the language that you asked for all the same.
+
+When you cache the answer, refresh it after every [event of an entry](#react-to-changes), because a page in it can have moved or be gone, and after Medusa's own events of products, collections and categories.
 
 ### `GET /store/content/entries/:type`
 
