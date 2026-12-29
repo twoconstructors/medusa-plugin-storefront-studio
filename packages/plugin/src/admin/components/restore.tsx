@@ -32,6 +32,8 @@ export function useRestore(
   const { store, state, reason } = editor
   /** The version that was last asked for, also when another one is shown since. */
   const [version, setVersion] = useState<ChosenVersion>()
+  /** The version that last became the draft, also when another one is asked for since. */
+  const [restored, setRestored] = useState<ChosenVersion>()
   const [isSaving, setSaving] = useState(false)
   const [isAsking, setAsking] = useState(false)
 
@@ -55,6 +57,9 @@ export function useRestore(
   }
   useEffect(() => {
     if (state.restored) {
+      setRestored(
+        state.restored.number === version?.number ? version : undefined
+      )
       editor.forgetStep()
       onRestored()
     }
@@ -71,6 +76,7 @@ export function useRestore(
 
   return {
     version,
+    restored,
     restore,
     /** After one that has failed. */
     restoreAgain: () => version && void restore(version),
@@ -171,8 +177,8 @@ export const RestoreQuestion = ({
 
 /** For a screen reader, in a live region. An undo since then has the last word. */
 export const RestoredMessage = ({
-  editor: { state, lastStep },
-  restore: { version },
+  editor: { lastStep },
+  restore: { restored },
 }: {
   editor: DraftEditor
   restore: Restore
@@ -181,10 +187,9 @@ export const RestoredMessage = ({
   const dayOf = useDayOf()
   return (
     !lastStep &&
-    state.restored &&
-    version && (
+    restored && (
       <p>
-        {t("storefrontStudio.editor.history.restored", { date: dayOf(version) })}
+        {t("storefrontStudio.editor.history.restored", { date: dayOf(restored) })}
       </p>
     )
   )

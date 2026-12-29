@@ -276,6 +276,38 @@ test("asks first when the draft has changes, also those typed a moment ago", asy
   await expectRestored(page, "Baltic")
 })
 
+test("a version that was only asked for is not called the draft", async ({
+  page,
+  publishEach,
+  sql,
+}) => {
+  const id = await publishEach(named("Shop"), named("Baltic"))
+  await sql(
+    `update storefront_studio_entry_version set created_at = $2
+     where entry_id = $1 and number = 1`,
+    [id, new Date(2024, 11, 2, 16, 31)]
+  )
+  const first = form(page).getByText(
+    "The version from 2 December 2024 is your draft now."
+  )
+  await openHistory(page)
+  await row(page, 1).click()
+  await restoreButton(page).click()
+  await expect(history(page)).toHaveCount(0)
+  await expect(field(page, "Site name")).toHaveValue("Shop")
+  await expect(first).toBeAttached()
+
+  await button(page, "History").click()
+  await row(page, 0).click()
+  await restoreButton(page).click()
+  await expect(prompt(page)).toBeVisible()
+  await expect(restoredMessage(page)).toHaveCount(0)
+  await prompt(page).getByRole("button", { name: "Cancel" }).click()
+  await expect(prompt(page)).toHaveCount(0)
+  await expect(restoredMessage(page)).toHaveCount(0)
+  await expect(first).toBeAttached()
+})
+
 test("a value that is not saved is told in the form, and nothing is restored", async ({
   page,
   publishEach,
