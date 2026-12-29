@@ -397,6 +397,7 @@
         "neverLive": "It was never published, so nothing changes on the storefront.",
         "default": "Sales channels without a menu of their own have none in the place “{{place}}” from then on.",
         "takesOver": "{{other}} takes over at once in {{channel}}.",
+        "unknown": "The default menu of the place “{{place}}” takes over at once in {{channel}}, if one is published.",
         "noDefault": "{{channel}} has no menu in the place “{{place}}” from then on.",
         "nobody": "Its sales channel was deleted, so nothing changes on the storefront.",
         "forGood": "The menu is deleted with its translations and all earlier versions. It can’t be undone.",

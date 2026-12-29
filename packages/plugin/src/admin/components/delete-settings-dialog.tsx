@@ -2,8 +2,8 @@ import { toast } from "@medusajs/ui"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 import type { DraftStore } from "../lib/draft-store"
-import type { Entry } from "../lib/entries"
-import { deleteSettings, type SettingsSets } from "../lib/settings-sets"
+import { deleteForGood, type Entry } from "../lib/entries"
+import type { SettingsSets } from "../lib/settings-sets"
 import { ConfirmDialog } from "./confirm-dialog"
 import { focusSettingsMenu } from "./settings-bar"
 
@@ -53,7 +53,7 @@ export const DeleteSettingsDialog = ({
         // Nothing is saved into what is being deleted.
         store.giveUp()
         try {
-          await deleteSettings(entry)
+          await deleteForGood(entry)
         } catch (error) {
           store.open()
           void store.save()

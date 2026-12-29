@@ -26,7 +26,7 @@ import type { MedusaEdit } from "./medusa-edits"
 import { listPlacements } from "./placements"
 import { DetailedError, postWithDetails, sdk } from "./sdk"
 import type { LanguageStatus } from "./translation-status"
-import { isRefusal } from "./use-error-text"
+import { isMissing, isRefusal } from "./use-error-text"
 
 /** The parts of a listed entry that the screens use. */
 export type ListedEntry = {
@@ -508,3 +508,24 @@ export const unpublishEntry = (id: string) =>
 
 export const deleteEntry = (id: string) =>
   sdk.client.fetch(`${ENTRIES}/${id}`, { method: "DELETE" })
+
+/**
+ * Deletes an entry for good. One that is gone already, or whose answer was lost, counts
+ * as deleted too.
+ */
+export async function deleteForGood(entry: Pick<Entry, "id">): Promise<void> {
+  try {
+    await deleteEntry(entry.id)
+  } catch (error) {
+    if (isMissing(error)) {
+      return
+    }
+    if (!isRefusal(error)) {
+      const found = await readEntry(entry as Entry)
+      if ("failure" in found && found.failure.reason === "deleted") {
+        return
+      }
+    }
+    throw error
+  }
+}

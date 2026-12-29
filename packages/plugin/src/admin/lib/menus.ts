@@ -158,5 +158,10 @@ export async function createMenu(menu: {
     },
     AbortSignal.timeout(REQUEST_TIMEOUT)
   )
-  return { id: entry.id, title: entry.draft.title, wasThere: false }
+  return {
+    id: entry.id,
+    title: entry.draft.title,
+    // Someone else can have made it since, and then the answer is theirs.
+    wasThere: entry.draft.title !== title,
+  }
 }

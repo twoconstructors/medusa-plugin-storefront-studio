@@ -300,6 +300,31 @@ test("a delete says what storefronts have then", async ({
   await expect(toast(page, "Main menu was deleted")).toBeVisible()
   await expect(names(page)).toHaveText(["Pop-up menu", "Trade", "Trade links"])
   expect(await storedMenus()).toHaveLength(3)
+
+  // It is gone, though nobody was told.
+  await loseNextAnswer(page)
+  await askToDelete(page, "Pop-up menu")
+  await remove(page, "Pop-up menu")
+  await expect(toast(page, "Pop-up menu was deleted")).toBeVisible()
+  await expect(names(page)).toHaveText(["Trade", "Trade links"])
+})
+
+test("a delete does not guess at menus that could not be loaded", async ({
+  page,
+  makeChannel,
+  makeMenu,
+}) => {
+  const popUp = await makeChannel("Pop-up shop")
+  await makeMenu("Main menu", { isLive: true })
+  await makeMenu("Pop-up menu", { sales_channel_id: popUp, isLive: true })
+  await page.route("**/admin/content/entries?*limit=100*", (route) =>
+    route.fulfill({ status: 500, json: {} })
+  )
+  await openAdmin(page, PATH)
+  await askToDelete(page, "Pop-up menu")
+  await expect(prompt(page)).toContainText(
+    "The default menu of the place “Header” takes over at once in Pop-up shop, if one is published."
+  )
 })
 
 test("a failure says what is wrong", async ({ page, makeMenu, makeChannel }) => {

@@ -213,7 +213,12 @@ const Rows = ({
   } else if (waitsFor.includes(TRANSLATIONS) && languages.isError) {
     failed = languages
   } else if (!data && entries.isError) {
-    failed = entries
+    failed = {
+      error: entries.error,
+      isFetching: entries.isFetching,
+      // What the rows and their dialogs tell comes from both.
+      refetch: () => Promise.all([entries.refetch(), known.refetch()]),
+    }
   }
   if (failed) {
     return <ListFailure text="storefrontStudio.menus.error" failed={failed} />
@@ -349,11 +354,16 @@ const MenuTable = ({
               <Table.Cell className="sfs-wide">{badge}</Table.Cell>
               {hasLanguages && (
                 <Table.Cell className="sfs-wide">
-                  <TranslationsMark
-                    status={translation_status}
-                    languages={languages}
-                    isInColumn
-                  />
+                  {translation_status.length > 0 ? (
+                    <TranslationsMark
+                      status={translation_status}
+                      languages={languages}
+                      isInColumn
+                    />
+                  ) : (
+                    // Nobody knows it for a draft that the plugin did not write.
+                    "-"
+                  )}
                 </Table.Cell>
               )}
               <Table.Cell className="sfs-actions-column">

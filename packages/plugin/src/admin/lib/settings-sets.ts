@@ -1,10 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import {
-  deleteEntry,
   ENTRIES,
   QUERY_KEY,
-  readEntry,
   SETTINGS,
   type Entry,
   type EntryList,
@@ -17,7 +15,7 @@ import {
 } from "./sales-channels"
 import { postWithDetails, sdk } from "./sdk"
 import { settingsChannelOf } from "./sections"
-import { isMissing, isRefusal } from "./use-error-text"
+import { isRefusal } from "./use-error-text"
 
 /** The site settings of one sales channel, or the default. */
 export type SettingsSet = {
@@ -158,25 +156,4 @@ export const createSettings = async (
     AbortSignal.timeout(REQUEST_TIMEOUT)
   )
   return entry.id
-}
-
-/**
- * Deletes a channel's own settings for good. Those that are gone already, or whose
- * answer was lost, count as deleted too.
- */
-export async function deleteSettings(entry: Entry): Promise<void> {
-  try {
-    await deleteEntry(entry.id)
-  } catch (error) {
-    if (isMissing(error)) {
-      return
-    }
-    if (!isRefusal(error)) {
-      const found = await readEntry(entry)
-      if ("failure" in found && found.failure.reason === "deleted") {
-        return
-      }
-    }
-    throw error
-  }
 }

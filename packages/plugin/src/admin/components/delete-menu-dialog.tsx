@@ -1,6 +1,6 @@
 import { toast } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
-import { deleteEntry } from "../lib/entries"
+import { deleteForGood } from "../lib/entries"
 import { menuAt, useMenuTitle, type KnownMenu, type Menus } from "../lib/menus"
 import { isChannelGone } from "../lib/sales-channels"
 import { ConfirmByNameDialog, type DialogProps } from "./confirm-dialog"
@@ -23,9 +23,11 @@ export const DeleteMenuDialog = ({
       ? "default"
       : isChannelGone(known.channels, channelId)
         ? "nobody"
-        : ofAll?.isLive
-          ? "takesOver"
-          : "noDefault"
+        : !known.menus
+          ? "unknown"
+          : ofAll?.isLive
+            ? "takesOver"
+            : "noDefault"
   const text = (key: string) =>
     t(`storefrontStudio.menus.delete.${key}`, {
       title,
@@ -46,7 +48,7 @@ export const DeleteMenuDialog = ({
         </>
       }
       action={text("confirm")}
-      change={() => deleteEntry(menu.id)}
+      change={() => deleteForGood(menu)}
       onDone={() => toast.success(text("done"))}
     />
   )
