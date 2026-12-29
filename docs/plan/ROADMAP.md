@@ -23,14 +23,6 @@ The menu tree editor, a menu per role and channel, address patterns, hidden targ
 - Needs: D7, D12
 - Records: menus and address patterns
 
-### D15 — Contact form
-
-The Contact form block, validated and stored submissions, the Form messages page with deletion, an event and an optional notification, and a spam trap.
-
-- Track: Beyond pages
-- Needs: D9
-- Records: form submissions
-
 ### D16 — Storefront package
 
 The React package completed: a renderer and a Next.js example for every built-in block, types, and an example subscriber that refreshes cached pages.

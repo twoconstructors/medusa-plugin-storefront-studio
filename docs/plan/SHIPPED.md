@@ -17,3 +17,4 @@ Rows move here from the ledger when `/slipway:ship` closes their lane.
 | [D11](D11.md) | Editor comfort | 2026-12-27 | https://github.com/machxi-dev/medusa-plugin-storefront-studio/pull/13 |
 | [D12](D12.md) | Product descriptions | 2026-12-29 | https://github.com/machxi-dev/medusa-plugin-storefront-studio/pull/15 |
 | [D13](D13.md) | Site settings | 2026-12-29 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/16 |
+| [D15](D15.md) | Contact form | 2026-12-29 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/17 |
