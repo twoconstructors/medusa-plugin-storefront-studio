@@ -10,7 +10,8 @@
     "directory": "packages/plugin"
   },
   "files": [
-    ".medusa/server"
+    ".medusa/server/**/*.*",
+    "!.medusa/server/**/*.spec.*"
   ],
   "exports": {
     "./package.json": "./package.json",
