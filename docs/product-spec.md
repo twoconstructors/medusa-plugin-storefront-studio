@@ -424,7 +424,7 @@ The storefront reads content through the public routes below. Admin routes cover
 | `GET /store/content/preview/:id` | A draft or an earlier version, only with a valid preview token and never cached |
 | `POST /store/content/forms/:entry_id/:block_id` | Accepts a contact form submission |
 
-**Contact form.** Visitors fill in a name, an email address and a message. A submission is validated, stored and announced as a Medusa event, and appears in the admin. If an email provider is set up in Medusa, the plugin can also notify an address set in its options. A hidden trap field catches simple bots. Submissions contain personal data, so admins can delete them.
+**Contact form.** Visitors fill in a name, an email address and a message. A submission is validated, stored and announced as a Medusa event, and appears in the admin. If an email provider is set up in Medusa, the plugin can also notify an address set in its options. A hidden trap field catches simple bots. Submissions contain personal data, so admins can delete them. They are listed under Form messages, where an admin reads one, starts a reply in their own mail program, or deletes it for good.
 
 **Storefront package.** A small React package maps each block type to a component you own:
 

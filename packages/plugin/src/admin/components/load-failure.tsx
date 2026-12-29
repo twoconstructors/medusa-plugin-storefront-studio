@@ -10,12 +10,15 @@ import { isMissing, useErrorText } from "../lib/use-error-text"
 export const LoadFailure = ({
   texts,
   error,
+  reason,
   isFetching,
   onRetry,
   onClose,
 }: {
   texts: string
   error: unknown
+  /** In place of the words of the error. */
+  reason?: string
   isFetching: boolean
   onRetry: () => void
   /** Missing for a screen that is there whatever is stored, and only tries again. */
@@ -37,7 +40,7 @@ export const LoadFailure = ({
           {t(isGone ? `${texts}.missing.title` : `${texts}.error`)}
         </Text>
         <Text size="small" className="text-ui-fg-muted">
-          {isGone ? t(`${texts}.missing.text`) : errorText(error)}
+          {isGone ? t(`${texts}.missing.text`) : (reason ?? errorText(error))}
         </Text>
       </div>
       {isGone ? (

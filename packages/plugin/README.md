@@ -2,7 +2,7 @@
 
 Content pages, rich product descriptions and site settings for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with seven kinds of blocks: Hero, Product grid, Image with text, Rich text, FAQ, Contact form and Call to action, and with [blocks of your own](#your-own-blocks). The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language. Each product can have [a rich description](#product-descriptions), with blocks, translations, history and preview as a page has. [Site settings](#site-settings) have what every page of a storefront shares, and each sales channel can have its own.
+> **Before the first release.** The plugin is not on npm yet. It has pages with seven kinds of blocks: Hero, Product grid, Image with text, Rich text, FAQ, Contact form and Call to action, and with [blocks of your own](#your-own-blocks). The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language. [Form messages](#messages-from-visitors) have what visitors sent through a contact form. Each product can have [a rich description](#product-descriptions), with blocks, translations, history and preview as a page has. [Site settings](#site-settings) have what every page of a storefront shares, and each sales channel can have its own.
 
 ## Set up
 
@@ -310,7 +310,7 @@ An earlier version of a page still has the block. After restoring one, the edito
 
 ## The Storefront section
 
-Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages**, [**Media**](#media), [**Product descriptions**](#product-descriptions) and [**Site settings**](#site-settings). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
+Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages**, [**Media**](#media), [**Form messages**](#messages-from-visitors), [**Product descriptions**](#product-descriptions) and [**Site settings**](#site-settings). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
 
 - **Translations** says "All ready", "1 of 2 ready" or "Not started", over the languages that are on for the page. A language is ready when no text is missing or out of date. Point at it, tap it or go to it with the keyboard to read which languages need work: how many of their texts are missing or out of date, or that they are not started. A page that is off in every language has nothing left to translate, so it says "All ready".
 - **On a phone,** a page has its title and its status, and its translations only when they need work. Tap it to open it, tap the translations to read which languages need work, or tap the three dots for its menu. The number of results is shown only when the list has more than one page. The button at the top opens the menu with the sections. In a window that is too narrow for all columns, the list scrolls sideways.
@@ -432,6 +432,18 @@ Click an image to open it. It has an address of its own, such as `/app/storefron
 - **When the answer to a save is lost,** the drawer looks whether it was made. When it cannot find out, it says that your changes may be saved already. Click **Save** again: it looks first, and sends only what is missing.
 - **Delete** removes the image and its file for good. It cannot be used while a page uses the image. When only earlier versions of pages do, you are told which ones, because the image would be missing if you restored one.
 - **When someone was faster:** if a page has started to use the image, it is not deleted, and the drawer shows the page. If someone has deleted the image while it was open, the drawer says so, and you can still copy your texts. When two people change the same text, the last one wins.
+
+### Messages from visitors
+
+**Form messages**, at `/app/storefront/messages`, has what visitors sent through the [Contact form](#post-storecontentformsentry_idblock_id) of a page or a product's description, the last one first. Each has the title that the page had then, and in a store with several sales channels the one it was sent from, or "Unknown" when that was not clear.
+
+- **Find messages** by searching names, email addresses and texts, by filtering on sales channel and date, and by sorting. All of it is in the address.
+- **Click a name** to read the message. It has an address of its own, such as `/app/storefront/messages/sfmessage_01…`.
+- **Reply by email** opens your own mail program with the visitor's address. The plugin does not send or keep your answer.
+- **Delete** removes a message for good, also from the database. Nothing else does: a message stays when its page is changed or deleted. It is personal data, so delete it when you no longer need it.
+- **In a store with Medusa's roles,** a user needs the permission to read customers to see the messages, and the one to delete customers to delete them.
+
+You can also get [an email about each message](#emails-about-form-messages).
 
 ## Read content in a storefront
 

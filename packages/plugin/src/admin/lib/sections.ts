@@ -8,6 +8,8 @@ export const NEW_PAGE = "create"
 
 export const MEDIA_PATH = "/storefront/media"
 
+export const MESSAGES_PATH = "/storefront/messages"
+
 export const PRODUCTS_PATH = "/storefront/products"
 
 export const SETTINGS_PATH = "/storefront/settings"
@@ -75,6 +77,7 @@ export const sectionGroups = [
     sections: [
       { label: "storefrontStudio.pages.title", path: PAGES_PATH },
       { label: "storefrontStudio.media.title", path: MEDIA_PATH },
+      { label: "storefrontStudio.messages.title", path: MESSAGES_PATH },
     ],
   },
   {
