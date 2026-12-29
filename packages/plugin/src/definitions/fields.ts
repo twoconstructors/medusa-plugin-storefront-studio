@@ -129,6 +129,12 @@ export type ListDefinition<Model = string> = {
   model: Model
   /** Of an item, which cannot have a list itself. */
   fields: Record<string, FieldDefinition>
+  /**
+   * Makes the list a tree, in the order in which it is read: the `number` of an item
+   * that says how deep it is. The first is at 0, and none is more than one deeper
+   * than the one before it.
+   */
+  depthField?: string
 }
 
 type TextOptions = { label?: string; required?: boolean }
@@ -374,10 +380,11 @@ export const field = {
     required = false,
     model,
     fields,
+    depthField,
   }: TextOptions &
     Pick<
       ListDefinition<Model>,
-      "itemLabel" | "model" | "fields"
+      "itemLabel" | "model" | "fields" | "depthField"
     >): ListDefinition<Model> => ({
     kind: "list",
     label,
@@ -385,6 +392,7 @@ export const field = {
     required,
     model,
     fields,
+    ...(depthField !== undefined && { depthField }),
   }),
 }
 

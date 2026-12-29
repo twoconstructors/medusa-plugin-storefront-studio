@@ -6,6 +6,7 @@ import { heroBlock } from "./blocks/hero"
 import { imageWithTextBlock } from "./blocks/image-with-text"
 import { productGridBlock } from "./blocks/product-grid"
 import { richTextBlock } from "./blocks/rich-text"
+import { menuType } from "./content-types/menu"
 import { pageType } from "./content-types/page"
 import { productType } from "./content-types/product"
 import { settingsType } from "./content-types/settings"
@@ -38,7 +39,7 @@ const disabled = new Set<string>()
 let ofStore: readonly StoreBlock[] = []
 
 export const contentTypes: ReadonlyMap<string, ContentTypeDefinition> = new Map(
-  [pageType, productType, settingsType].map((definition) => [
+  [pageType, productType, settingsType, menuType].map((definition) => [
     definition.type,
     definition,
   ])

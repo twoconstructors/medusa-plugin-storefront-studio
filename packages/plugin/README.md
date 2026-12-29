@@ -70,6 +70,19 @@ The editor opens the page at `url` and `preview_path` in a frame, with `type`, `
 - **send three headers:** `Content-Security-Policy: frame-ancestors https://admin.example.com`, with the address of your Medusa admin, so that the admin can show the page in a frame and nobody else can; `Referrer-Policy: no-referrer`, because the page's address has the token; and `X-Robots-Tag: noindex`. It must not be cached either;
 - **talk to the editor** with `postMessage`. Every message is `{ source: "storefront-studio", type }`. The page sends `ready` to `window.parent`, at the admin's exact address, each time it is loaded. The editor sends `refresh` after a save of the draft or of an image's alt text, and `token`, with a new `token`, before the old one expires. The page then fetches the draft again, without a reload. A page that reloads instead says `ready` again each time, and the editor stops answering that after three times in a minute. The page has to check that a message comes from the admin's address and from `window.parent`.
 
+### Menus
+
+A storefront has a menu in each of its places. Without the option `menus` these are `header` and `footer`; with it, they are what you list:
+
+```ts
+menus: [
+  { role: "header", name: "Header" },
+  { role: "help", name: "Help pages" },
+],
+```
+
+`role` is what the storefront asks for: up to 50 lower-case letters, digits, `-` and `_`, starting with a letter. `name` is what an editor sees. When you take a place out, its menus stay and are still served until someone deletes them, but no new one can be made.
+
 ### Your own blocks
 
 A block of your own has a model in a module of your store and a definition in the plugin's options. The definition gives it a form in [the editor](#the-editor) and the checks on the server, so it needs no admin code. It is translated, previewed, published and returned by the Store API like the plugin's own blocks. This guide makes a Testimonial, a quote with a name and a photo.
@@ -804,6 +817,24 @@ Then save, publish and restore it with the routes above, like a page. What diffe
 - **To give a channel the default set again,** delete its own. The default takes over at once, and nothing brings the deleted set back.
 - **The default set cannot be deleted,** because a channel without its own would lose what every page shares. No set can be unpublished, duplicated or previewed. The answer is a `400` with `type: "not_allowed"`. `/admin/content/placements` cannot set or remove them either.
 - **When a sales channel is deleted in Medusa,** its set is deleted for good.
+
+### Menus through the API
+
+[Menus](#menus) are entries of the type `menu`: one for each place that has no channel's own, and at most one for each place and sales channel. Create one first, which takes nothing but these keys:
+
+```json
+{ "type": "menu", "title": "Main menu", "role": "header", "sales_channel_id": null, "copy_from": "sfentry_01…" }
+```
+
+- **`title`** is a name for editors, the same in every language. No storefront gets it. A publish needs it.
+- **`role`** is one of the places in the option `menus`.
+- **`sales_channel_id`** says whose menu it is. Leave it out, or send `null`, for the default one of the place.
+- **`copy_from`** is the id of any other menu, whose draft is copied with its translations. Without it, the menu has no items. An id that is no menu's is refused with the code `nothing_to_copy`.
+- **The menu that is there** is returned as it is, as for site settings. `placements` of the entry has one item with the `role` `menu:header`.
+
+`fields.items` of its draft is a list in the order in which the menu is read. Each item has `label`, `link` and `depth`, which is 0, 1 or 2: it is below the nearest item before it with a smaller depth. The first item has the depth 0, and none is more than one deeper than the one before it; anything else is refused with `invalid_depth`. An item without a link is a heading.
+
+A menu is saved, published, restored and translated as a page is. It cannot be unpublished, duplicated or previewed. Deleting it, also the default one of a place, is for good. The menus of a sales channel are deleted with the channel.
 
 ### List entries
 

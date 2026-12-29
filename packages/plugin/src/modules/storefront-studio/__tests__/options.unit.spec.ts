@@ -10,13 +10,22 @@ const withStorefront = (keys: object) => ({
 
 describe("parseOptions", () => {
   it("needs none", () => {
-    const none = { defaultLocale: null, extraLocales: [], storefronts: [] }
+    const none = {
+      defaultLocale: null,
+      extraLocales: [],
+      storefronts: [],
+      menus: [
+        { role: "header", name: "Header" },
+        { role: "footer", name: "Footer" },
+      ],
+    }
     expect(parseOptions()).toEqual(none)
     expect(
       parseOptions({
         defaultLocale: null,
         extraLocales: null,
         storefronts: null,
+        menus: null,
       })
     ).toEqual(none)
   })
@@ -29,6 +38,33 @@ describe("parseOptions", () => {
         database: {},
       })
     ).toMatchObject({ defaultLocale: "en-US", extraLocales: [latvian] })
+  })
+
+  it("takes the places of menus, also none", () => {
+    const menus = [{ role: "main-2", name: " Main " }]
+    expect(parseOptions({ menus }).menus).toEqual([
+      { role: "main-2", name: "Main" },
+    ])
+    expect(parseOptions({ menus: [] }).menus).toEqual([])
+  })
+
+  it.each([
+    ["menus", {}],
+    ["menus[0]", ["header"]],
+    ["menus[0].role", [{ name: "Header" }]],
+    ["menus[0].role", [{ role: "Header", name: "Header" }]],
+    ["menus[0].role", [{ role: "menu:header", name: "Header" }]],
+    ["menus[0].name", [{ role: "header" }]],
+    ["menus[0].label", [{ role: "header", name: "Header", label: "x" }]],
+    [
+      "menus[1].role",
+      [
+        { role: "header", name: "Header" },
+        { role: "header", name: "Again" },
+      ],
+    ],
+  ])("refuses %s of %j", (path, menus) => {
+    expect(() => parseOptions({ menus })).toThrow(`The option "${path}"`)
   })
 
   it("fills in what a storefront leaves out", () => {

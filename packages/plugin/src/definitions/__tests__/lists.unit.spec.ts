@@ -519,3 +519,25 @@ describe("the definition of a list", () => {
     expect(new Set(models).size).toBe(models.length)
   })
 })
+
+describe("a list that is a tree", () => {
+  const menu = contentTypes.get("menu") as ContentTypeDefinition
+  const depthProblems = (...depths: unknown[]) =>
+    checkDraft(menu, {
+      fields: {
+        items: depths.map((depth) => ({ fields: { label: "A", depth } })),
+      },
+    }).errors.map(({ path, code }) => `${path.split(".")[2]} ${code}`)
+
+  it("goes down one level at a time, and up any number", () => {
+    expect(depthProblems()).toEqual([])
+    expect(depthProblems(undefined, 1, 2, 2, 0, 1, 0)).toEqual([])
+    expect(depthProblems(1)).toEqual(["0 invalid_depth"])
+    expect(depthProblems(0, 1, 0, 2, 2, 1)).toEqual(["3 invalid_depth"])
+  })
+
+  it("reports a refused depth once, and not those below it", () => {
+    expect(depthProblems(0, "1", 2)).toEqual(["1 invalid_number"])
+    expect(depthProblems(0, 3, 2)).toEqual(["1 invalid_number"])
+  })
+})

@@ -21,6 +21,7 @@ import {
   contentTypes,
   copySlug,
   countByLanguage,
+  describeContentType,
   describeDefinition,
   idPrefixOf,
   imageReferences,
@@ -115,16 +116,21 @@ import {
   type PreviousLive,
 } from "./live"
 import * as models from "./models"
-import { parseOptions, type PluginOptions, type Storefront } from "./options"
+import {
+  parseOptions,
+  type MenuPlace,
+  type PluginOptions,
+  type Storefront,
+} from "./options"
 import {
   checkPlacements,
   describeSlot,
   HOMEPAGE,
   isCovered,
   isDefaultSlot,
+  isRoleOfType,
   placementRoles,
   refuseRoleOfType,
-  rolesOfTypes,
   slotOf,
   toPlacement,
   type Placement,
@@ -158,8 +164,10 @@ export type CreateEntryInput = {
   record_id?: string | null
   /** For a type with a role: whose entry it is. `null` for the default. */
   sales_channel_id?: string | null
+  /** For a type with places: the one that it is for, such as `header`. */
+  place?: string | null
   /**
-   * `null` when it was to be a copy of the default, and there is none: then only an
+   * `null` when it was to be a copy, and there is nothing to copy: then only an
    * entry that is there already can be returned.
    */
   content: DraftContent | null
@@ -336,6 +344,11 @@ export default class StorefrontStudioService extends MedusaService({
     return this.options_.defaultLocale
   }
 
+  /** The places that a menu can be made for, in the order of the option. */
+  async getMenuPlaces(): Promise<MenuPlace[]> {
+    return this.options_.menus
+  }
+
   /** The storefronts that can show a preview, in the order of the option. */
   async getStorefronts(): Promise<Storefront[]> {
     return this.options_.storefronts
@@ -354,9 +367,9 @@ export default class StorefrontStudioService extends MedusaService({
     input: CreateEntryInput,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; is_new: boolean }> {
-    const { type, record_id, sales_channel_id = null, content } = input
+    const { type, record_id, sales_channel_id = null, place, content } = input
     const imageIds = content ? imageIdsIn(type, content) : []
-    const slot = slotOf(type, sales_channel_id)
+    const slot = slotOf(type, sales_channel_id, place)
     const created = await inTurn(
       [
         ...imageIds,
@@ -387,7 +400,7 @@ export default class StorefrontStudioService extends MedusaService({
     | { entry: EntryRow; version: VersionRow; placements: PlacementSummary[] }
     | { existing: EntryWith<Draft> }
   > {
-    const { type, record_id = null, sales_channel_id = null } = input
+    const { type, record_id = null, sales_channel_id = null, place } = input
     if ((contentTypes.get(type)?.record !== undefined) !== (record_id !== null)) {
       throw new MedusaError(
         MedusaError.Types.UNEXPECTED_STATE,
@@ -406,7 +419,7 @@ export default class StorefrontStudioService extends MedusaService({
         return { existing: await this.retrieveEntry_(id, sharedContext) }
       }
     }
-    const slot = slotOf(type, sales_channel_id)
+    const slot = slotOf(type, sales_channel_id, place)
     if (slot) {
       await lockSlots([slot], sharedContext)
       // Read after the lock, as above.
@@ -420,11 +433,17 @@ export default class StorefrontStudioService extends MedusaService({
     // Only now, because it does not matter when there is an entry already.
     if (input.content === null) {
       throw new InvalidContentError([
-        {
-          path: "copy_default",
-          code: "nothing_to_copy",
-          message: "There is no default to copy yet.",
-        },
+        contentTypes.get(type)?.hasPlaces
+          ? {
+              path: "copy_from",
+              code: "nothing_to_copy",
+              message: "There is nothing of this type with this id to copy.",
+            }
+          : {
+              path: "copy_default",
+              code: "nothing_to_copy",
+              message: "There is no default to copy yet.",
+            },
       ])
     }
     // There is no earlier draft that an id could come from.
@@ -512,7 +531,7 @@ export default class StorefrontStudioService extends MedusaService({
     const ids = new Map(current.map(({ locale, id }) => [locale, id]))
     const definition = contentTypes.get(type)
     const rows = countByLanguage(content, {
-      type: definition && describeDefinition(definition),
+      type: definition && describeContentType(definition),
       blockTypes: [...blockTypes.values()].map(describeDefinition),
     }).map((counts) => ({ ...counts, id: ids.get(counts.locale), entry_id }))
     const kept = new Set(rows.map(({ id }) => id))
@@ -677,13 +696,17 @@ export default class StorefrontStudioService extends MedusaService({
       return undefined
     }
     const { type } = entry
-    const { record, role } = contentTypes.get(type) ?? {}
+    const { record, role, canLoseDefault } = contentTypes.get(type) ?? {}
     // One of a type with a role is always placed, and its placement goes with it.
     const placements =
       role === undefined ? [] : await placementsOf(id, sharedContext)
     if (role === undefined) {
       await refusePlaced(id, sharedContext)
-    } else if (!isUndo && placements.some(isDefaultSlot)) {
+    } else if (
+      !isUndo &&
+      !canLoseDefault &&
+      placements.some(isDefaultSlot)
+    ) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
         "This is used wherever there is nothing else, so it cannot be deleted."
@@ -2044,6 +2067,31 @@ export default class StorefrontStudioService extends MedusaService({
     return copyOf(type, draft)
   }
 
+  /**
+   * The content of a new entry that copies the draft of another one of the type.
+   * `undefined` when there is no such entry.
+   */
+  @InjectManager()
+  async copyOther(
+    type: string,
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<DraftContent | undefined> {
+    const [found] = isStorableText(id)
+      ? await read<{ id: string }>(
+          `select id from storefront_studio_entry
+           where id = ? and type = ? and deleted_at is null`,
+          [id, type],
+          sharedContext
+        )
+      : []
+    if (!found) {
+      return undefined
+    }
+    const { draft } = await this.retrieveEntry(id, sharedContext)
+    return copyOf(type, draft)
+  }
+
   /** The content of a new entry that duplicates this one's draft. */
   @InjectManager()
   async copyContent(
@@ -2291,13 +2339,10 @@ export default class StorefrontStudioService extends MedusaService({
     channelId: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<Placement[]> {
-    const ofTypes = rolesOfTypes()
-    const find = () =>
-      findPlacements(
-        `sales_channel_id = ? and role <> all(${textArray(ofTypes)})`,
-        [channelId, ...ofTypes],
-        sharedContext
-      )
+    const find = async () =>
+      (
+        await findPlacements("sales_channel_id = ?", [channelId], sharedContext)
+      ).filter(({ role }) => !isRoleOfType(role))
     const found = await find()
     await lockSlots(found, sharedContext)
     // Again, because one that was replaced before the lock has a new id. Only
@@ -2307,6 +2352,23 @@ export default class StorefrontStudioService extends MedusaService({
       (await find()).filter(({ role }) => roles.has(role)),
       sharedContext
     )
+  }
+
+  /**
+   * The roles in which a channel has an entry of its own that is made for it, such
+   * as its settings, also of a place that is not in the options any more.
+   */
+  @InjectManager()
+  async listOwnRoles(
+    channelId: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string[]> {
+    const placements = await findPlacements(
+      "sales_channel_id = ?",
+      [channelId],
+      sharedContext
+    )
+    return placements.flatMap(({ role }) => (isRoleOfType(role) ? [role] : []))
   }
 
   /** Deletes placements that were read under the lock on their slots. */

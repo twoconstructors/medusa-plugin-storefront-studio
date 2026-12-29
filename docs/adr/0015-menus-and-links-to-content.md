@@ -1,6 +1,6 @@
 # 0015. Menus and links to content
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-29
 - Supersedes: none
 

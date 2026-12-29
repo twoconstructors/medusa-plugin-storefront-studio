@@ -19,6 +19,14 @@ export type Storefront = {
   product_path: string
 }
 
+/** A place of a storefront that has a menu, such as its header. */
+export type MenuPlace = {
+  /** What a storefront asks for. */
+  role: string
+  /** What an editor sees. */
+  name: string
+}
+
 export type PluginOptions = {
   /** The language that the originals are in. */
   defaultLocale: string | null
@@ -26,7 +34,16 @@ export type PluginOptions = {
   extraLocales: ExtraLocale[]
   /** Without one, there is no preview. */
   storefronts: Storefront[]
+  menus: MenuPlace[]
 }
+
+const DEFAULT_MENUS: MenuPlace[] = [
+  { role: "header", name: "Header" },
+  { role: "footer", name: "Footer" },
+]
+
+/** It is a part of an address, and of the role of a placement. */
+const MENU_ROLE = /^[a-z][a-z0-9_-]{0,49}$/
 
 const STOREFRONT_KEYS = [
   "name",
@@ -74,7 +91,40 @@ export function parseOptions(
       }
     }),
     storefronts: parseStorefronts(options.storefronts ?? []),
+    menus: parseMenus(options.menus ?? DEFAULT_MENUS),
   }
+}
+
+function parseMenus(menus: unknown): MenuPlace[] {
+  if (!Array.isArray(menus)) {
+    throw malformed("menus", "a list of { role, name }")
+  }
+  const roles = new Set<string>()
+  return menus.map((menu: unknown, index) => {
+    const path = `menus[${index}]`
+    if (!isRecord(menu)) {
+      throw malformed(path, "an object with a role and a name")
+    }
+    const { role, name, ...others } = menu
+    const [unknown] = Object.keys(others)
+    if (unknown !== undefined) {
+      throw malformed(
+        `${path}.${unknown}`,
+        "left out: a menu has only role, name"
+      )
+    }
+    if (typeof role !== "string" || !MENU_ROLE.test(role)) {
+      throw malformed(
+        `${path}.role`,
+        'a short name of lower-case letters, digits, "-" and "_" that starts with a letter, such as "header"'
+      )
+    }
+    if (roles.has(role)) {
+      throw malformed(`${path}.role`, `there once, but "${role}" is repeated`)
+    }
+    roles.add(role)
+    return { role, name: parseName(name, `${path}.name`, "the name of the place") }
+  })
 }
 
 function parseStorefronts(storefronts: unknown): Storefront[] {

@@ -30,6 +30,8 @@ export type FieldDescription = {
   only_when?: FieldCondition
   /** Only of a `list`: what to call one of its items. */
   item_label?: string
+  /** Only of a `list` that is a tree: the item's field with its depth. */
+  depth_field?: string
   /** Only of a `list`: the fields of each of its items. */
   fields?: FieldDescription[]
 }
@@ -48,6 +50,11 @@ export type DefinitionDescription = {
    * channels of their own.
    */
   is_addressed?: boolean
+  /**
+   * Only of a content type: whether its entries have a title that is a name for
+   * editors, although they are not addressed.
+   */
+  is_named?: boolean
 }
 
 export type BlockDescription = DefinitionDescription & {
@@ -67,6 +74,7 @@ export const describeContentType = (
 ): DefinitionDescription => ({
   ...describeDefinition(definition),
   is_addressed: definition.isAddressed,
+  is_named: definition.isNamed ?? false,
 })
 
 /** What both have. */
@@ -92,7 +100,11 @@ function describeFields(
     required: field.required,
     translatable: isTranslatable(definition.model, name),
     ...(field.kind === "list"
-      ? { item_label: field.itemLabel, fields: describeFields(field) }
+      ? {
+          item_label: field.itemLabel,
+          ...(field.depthField && { depth_field: field.depthField }),
+          fields: describeFields(field),
+        }
       : describeValue(field)),
   }))
 }

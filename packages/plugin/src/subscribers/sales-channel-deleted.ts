@@ -3,38 +3,49 @@ import {
   ContainerRegistrationKeys,
   SalesChannelWorkflowEvents,
 } from "@medusajs/framework/utils"
-import { rolesOfTypes } from "../modules/storefront-studio/placements"
+import {
+  STOREFRONT_STUDIO_MODULE,
+  type StorefrontStudioService,
+} from "../modules/storefront-studio"
 import { storefrontStudioDeleteChannelEntryWorkflow } from "../workflows/delete-channel-entry"
 import { storefrontStudioRemoveChannelPlacementsWorkflow } from "../workflows/remove-channel-placements"
 
 /**
- * A channel that is deleted in Medusa loses its homepage and its own settings. Its
- * pages stay. When one of the two fails, the other is still done.
+ * A channel that is deleted in Medusa loses its homepage, its own settings and its
+ * own menus. Its pages stay. When one of these fails, the others are still done.
  */
 export default async function removeChannelContent({
   event: { data },
   container,
 }: SubscriberArgs<{ id: string }>): Promise<void> {
   const sales_channel_id = data.id
-  const changes = [
-    async () =>
-      await storefrontStudioRemoveChannelPlacementsWorkflow(container).run({
-        input: { sales_channel_id },
-      }),
-    ...rolesOfTypes().map(
-      (role) => async () =>
-        await storefrontStudioDeleteChannelEntryWorkflow(container).run({
-          input: { role, sales_channel_id },
-        })
-    ),
-  ]
   const failures: unknown[] = []
-  for (const change of changes) {
+  const attempt = async <Result>(
+    change: () => Promise<Result>
+  ): Promise<Result | undefined> => {
     try {
-      await change()
+      return await change()
     } catch (error) {
       failures.push(error)
+      return undefined
     }
+  }
+  await attempt(() =>
+    storefrontStudioRemoveChannelPlacementsWorkflow(container).run({
+      input: { sales_channel_id },
+    })
+  )
+  const roles = await attempt(() =>
+    container
+      .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
+      .listOwnRoles(sales_channel_id)
+  )
+  for (const role of roles ?? []) {
+    await attempt(() =>
+      storefrontStudioDeleteChannelEntryWorkflow(container).run({
+        input: { role, sales_channel_id },
+      })
+    )
   }
   if (failures.length > 0) {
     // Medusa logs the error without the channel.

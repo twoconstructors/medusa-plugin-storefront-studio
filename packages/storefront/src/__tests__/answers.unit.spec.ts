@@ -199,7 +199,13 @@ describe("the types of the answers", () => {
   })
 
   it("have the fields of every content type", () => {
-    expect([...contentTypes.keys()]).toEqual(["page", "product", "settings"])
+    // A menu has an answer of its own.
+    expect([...contentTypes.keys()]).toEqual([
+      "page",
+      "product",
+      "settings",
+      "menu",
+    ])
     const type = contentTypes.get("page")
     expect(fieldsOf(type, { ...page, seo_image: "image_1" })).toEqual(page)
     expect(fieldsOf(type, {})).toEqual(emptyPage)

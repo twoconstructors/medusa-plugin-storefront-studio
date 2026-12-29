@@ -27,7 +27,7 @@ export type TextDefinitions = {
   blockTypes: readonly Described[]
 }
 
-type Described = Pick<DefinitionDescription, "type" | "fields">
+type Described = Pick<DefinitionDescription, "type" | "fields" | "is_addressed">
 
 /** Links and images can be translated too, but they do not count. */
 const TEXT_KINDS: readonly FieldKind[] = ["text", "textarea", "rich_text"]
@@ -111,7 +111,8 @@ export function countTexts<Locale extends string | null>(
 
   const byLocale = Object.entries(translations)
   add(
-    ["title"],
+    // Without an address, it is only a name for editors, or empty.
+    type?.is_addressed === false ? [] : ["title"],
     { title },
     byLocale.flatMap(([locale, own]) =>
       own.title ? [[locale, { title: own.title }]] : []

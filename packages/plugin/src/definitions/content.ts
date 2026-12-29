@@ -326,7 +326,11 @@ function checkContent(
     errors
   )
   const needsOwn = isPublish && type.isAddressed
-  const title = checkTitle(input.title, needsOwn, errors)
+  const title = checkTitle(
+    input.title,
+    isPublish && (type.isAddressed || type.isNamed === true),
+    errors
+  )
   const slug = checkSlug(input.slug, "slug", errors)
   if (needsOwn && (input.slug ?? "") === "") {
     errors.push({
@@ -340,7 +344,7 @@ function checkContent(
     refuseNotInType(
       type,
       {
-        title: title !== "",
+        title: title !== "" && !type.isNamed,
         slug: slug !== "",
         sales_channel_ids: sales_channel_ids !== null,
       },
@@ -634,9 +638,38 @@ function checkItems(
     ]
   })
   if (checked.length === items.length) {
+    checkDepths(list, checked, path, errors)
     return checked
   }
   return staysWhole ? stored : undefined
+}
+
+/** Refuses an item of a tree that is not below the one before it, or beside it. */
+function checkDepths(
+  { depthField }: ListDefinition,
+  items: DraftItem[],
+  path: string,
+  errors: ContentError[]
+): void {
+  if (depthField === undefined) {
+    return
+  }
+  let deepest = 0
+  items.forEach(({ id, fields }, index) => {
+    // Without one, it was refused, and nothing is known of those below it.
+    const depth = Number(fields[depthField] ?? MAX_ITEMS)
+    if (fields[depthField] !== undefined && depth > deepest) {
+      errors.push({
+        path: `${path}.${id ?? index}.fields.${depthField}`,
+        code: "invalid_depth",
+        message:
+          index === 0
+            ? "The first item cannot be below another one."
+            : "An item can be only one level below the one before it.",
+      })
+    }
+    deepest = depth + 1
+  })
 }
 
 /**
