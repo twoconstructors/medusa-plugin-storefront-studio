@@ -46,6 +46,7 @@ describe("fieldRows", () => {
       ],
       rich_text: [["content"]],
       faq: [["heading"], ["questions"]],
+      contact_form: [["heading"], ["intro"], ["success_message"]],
       call_to_action: [["heading"], ["text"], ["button_label", "button_link"]],
     })
   })

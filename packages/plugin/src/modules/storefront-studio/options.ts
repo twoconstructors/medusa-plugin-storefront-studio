@@ -3,6 +3,7 @@ import { PLUGIN_NAME } from "../../constants"
 import { isLocaleCode } from "../../definitions"
 import { isRecord } from "../../definitions/is-record"
 import { isStorableText } from "../../definitions/storable-text"
+import { isEmail } from "./form-messages"
 
 export type ExtraLocale = { code: string; name: string }
 
@@ -19,6 +20,13 @@ export type Storefront = {
   product_path: string
 }
 
+/** Who gets an email about each message of a contact form. */
+export type FormNotifications = {
+  to: string
+  /** For an email provider that needs the name of a template. */
+  template: string
+}
+
 export type PluginOptions = {
   /** The language that the originals are in. */
   defaultLocale: string | null
@@ -26,6 +34,8 @@ export type PluginOptions = {
   extraLocales: ExtraLocale[]
   /** Without one, there is no preview. */
   storefronts: Storefront[]
+  /** `null` when nobody gets an email. */
+  formNotifications: FormNotifications | null
 }
 
 const STOREFRONT_KEYS = [
@@ -74,6 +84,34 @@ export function parseOptions(
       }
     }),
     storefronts: parseStorefronts(options.storefronts ?? []),
+    formNotifications: parseFormNotifications(options.formNotifications ?? null),
+  }
+}
+
+function parseFormNotifications(value: unknown): FormNotifications | null {
+  const path = "formNotifications"
+  if (value === null) {
+    return null
+  }
+  if (!isRecord(value)) {
+    throw malformed(path, "an object with an address as its to")
+  }
+  const unknown = Object.keys(value).find(
+    (key) => key !== "to" && key !== "template"
+  )
+  if (unknown !== undefined) {
+    throw malformed(`${path}.${unknown}`, "left out: there are only to, template")
+  }
+  if (typeof value.to !== "string" || !isEmail(value.to.trim())) {
+    throw malformed(`${path}.to`, "one email address")
+  }
+  return {
+    to: value.to.trim(),
+    template: parseName(
+      value.template ?? "storefront-studio-form-message",
+      `${path}.template`,
+      "the name of a template of the email provider"
+    ),
   }
 }
 

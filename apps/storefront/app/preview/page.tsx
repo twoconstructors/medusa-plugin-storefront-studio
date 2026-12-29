@@ -45,10 +45,12 @@ export default async function PreviewPage({
 
 async function Preview({ entry }: { entry: PreviewedPage | PreviewProduct }) {
   if (entry.type === "page") {
-    return <PageContent page={entry} />
+    return <PageContent page={entry} isPreview />
   }
   // The language of the answer, which can be another than the one asked for.
   const locale = entry.locale ?? ""
   const product = await getPreviewProduct(entry.product_id, locale)
-  return <ProductContent product={product} entry={entry} locale={locale} />
+  return (
+    <ProductContent product={product} entry={entry} locale={locale} isPreview />
+  )
 }

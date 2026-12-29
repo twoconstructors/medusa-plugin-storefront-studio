@@ -464,6 +464,48 @@
         "not_cancelled": "It was stored before you cancelled it, and could not be deleted. Look for it in the library."
       }
     },
+    "messages": {
+      "title": "Form messages",
+      "text": "Sent through the contact form on your pages.",
+      "loading": "Loading the messages",
+      "error": "The messages could not be loaded",
+      "forbidden": "Your role in Medusa may not see customers, and so no messages from visitors.",
+      "columns": {
+        "name": "Name",
+        "email": "Email",
+        "message": "Message",
+        "page": "Page",
+        "channel": "Sales channel",
+        "received": "Received"
+      },
+      "empty": {
+        "title": "No messages yet",
+        "text": "When a visitor sends a contact form on one of your pages, the message shows up here."
+      },
+      "unknownChannel": "Unknown",
+      "channelNotLoaded": "Could not be loaded",
+      "message": {
+        "title": "Contact form message",
+        "loading": "Loading the message",
+        "error": "The message could not be loaded",
+        "missing": {
+          "title": "This message doesn’t exist",
+          "text": "It may have been deleted.",
+          "back": "Show all messages"
+        },
+        "sentFrom": "Sent from",
+        "inLanguage": "{{title}}, in {{language}}",
+        "personal": "This message holds personal data. Delete it when you no longer need it.",
+        "reply": "Reply by email",
+        "delete": "Delete",
+        "confirmDelete": {
+          "title": "Delete this message?",
+          "text": "The message from {{name}} and their email address are deleted for good.",
+            "forbidden": "Your role in Medusa may not delete customers, and so no messages from visitors.",
+          "done": "The message was deleted"
+        }
+      }
+    },
     "editor": {
       "title": "Page editor",
       "close": "Close editor",
@@ -1009,6 +1051,9 @@
         "incomplete": "A value with an error is not saved and will be lost. Everything else is saved.",
         "stay": "Keep editing",
         "leave": "Leave without saving"
+      },
+      "blockNotes": {
+        "contact_form": "Visitors fill in their name, email and message. You’ll find them under Form messages."
       }
     },
     "livePage": {
@@ -1096,6 +1141,7 @@
     },
     "date": {
       "today": "Today, {{time}}",
+      "yesterday": "Yesterday, {{time}}",
       "todayInLine": "today {{time}}",
       "dayAndTime": "{{day}}, {{time}}",
       "changesSince": "Changes since {{day}}",

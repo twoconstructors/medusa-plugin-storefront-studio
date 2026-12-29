@@ -41,7 +41,7 @@ The items of a list in a block ([0004](0004-block-and-field-definitions.md)) hav
 
 **Empty texts.** Optional translatable columns are `""`, not `null`, because Medusa never translates a `null` original. Every field that a visitor reads as text, and every image and link, is marked `translatable()` from the first migration, because Medusa saves that list once.
 
-**Deleting is permanent.** It removes the entry and every row that carries its `entry_id`; nothing is soft-deleted. `entry_id` has no foreign key, so the code clears every table itself. Amended 2026-12-22 (D1.2). It does not reach the table of a block or a list whose definition is gone, and leaves the entry's rows there ([0012](0012-custom-blocks.md)). Amended 2026-12-26 (D10.4).
+**Deleting is permanent.** It removes the entry and every row that carries its `entry_id`; nothing is soft-deleted. `entry_id` has no foreign key, so the code clears every table itself. Amended 2026-12-22 (D1.2). It does not reach the table of a block or a list whose definition is gone, and leaves the entry's rows there ([0012](0012-custom-blocks.md)). Amended 2026-12-26 (D10.4). The messages that visitors sent from the entry carry its `entry_id` too, and stay ([0016](0016-form-messages.md)). Amended 2026-12-29 (D15.1).
 
 ## Consequences
 
@@ -66,4 +66,4 @@ The items of a list in a block ([0004](0004-block-and-field-definitions.md)) hav
 - **One draft.** An entry has exactly one `draft` version, saved whole. A save keeps the version row's `title` and `slug` equal to its `content` and raises `revision` by one.
 - **Slug.** Treat `slug` as the page's whole address, not one part of it; only the server's check limits its form.
 - **Translatable columns.** Mark an entry's visitor-facing text, image and link columns `translatable()` in the migration that creates them, and store an empty optional one as `""`.
-- **Deleting.** Delete an entry's rows for good, from every table that carries its `entry_id`, except that of a block or a list whose definition is gone, which the plugin cannot reach. (with: 0012)
+- **Deleting.** Delete an entry's rows for good, from every table that carries its `entry_id`, except that of a block or a list whose definition is gone, which the plugin cannot reach, and except form messages, which stay. (with: 0012, 0016)

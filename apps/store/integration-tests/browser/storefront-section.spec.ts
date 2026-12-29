@@ -2,7 +2,13 @@ import type { Page } from "@playwright/test"
 import { expect, openAdmin, PHONE, test } from "./test"
 
 const LIST = "**/admin/content/entries?*"
-const SECTIONS = ["Pages", "Media", "Product descriptions", "Site settings"]
+const SECTIONS = [
+  "Pages",
+  "Media",
+  "Form messages",
+  "Product descriptions",
+  "Site settings",
+]
 
 const medusaMenu = (page: Page) =>
   page.getByRole("complementary").getByRole("link", { name: "Storefront" })
@@ -33,6 +39,7 @@ test("the menu item leads to the pages", async ({ page }) => {
     "Website",
     "Pages",
     "Media",
+    "Form messages",
     "Store",
     "Product descriptions",
     "Configuration",

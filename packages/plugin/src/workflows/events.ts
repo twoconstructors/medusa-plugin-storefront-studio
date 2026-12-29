@@ -25,6 +25,17 @@ export const ImageEvents = {
 } as const
 
 /**
+ * Sent when a visitor sent a message through a contact form. Has
+ * `{ id, entry_id, entry_type, block_id, locale, sales_channel_id }`. `locale` is
+ * `null` for the original, and the channel when it could be one of several. What
+ * the visitor wrote is not in it: an event bus can keep its events, also after the
+ * message is deleted.
+ */
+export const FormEvents = {
+  SUBMITTED: "storefront_studio.form.submitted",
+} as const
+
+/**
  * Has `{ role, sales_channel_id, entry_id, previous_entry_id }`. A `null`
  * channel is the default. `entry_id` is `null` when a channel's own placement
  * was removed, and `previous_entry_id` when there was none before.

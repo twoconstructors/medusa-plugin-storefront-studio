@@ -30,6 +30,24 @@ export async function signIn(request: APIRequestContext, user = ADMIN) {
   return { authorization: `Bearer ${token}` }
 }
 
+/**
+ * Empties the tables. The store can still be deleting what the test before had, such
+ * as the description of its product, and then the database stops one of the two.
+ */
+async function truncate(sql: Fixtures["sql"], tables: string) {
+  const DEADLOCK = "40P01"
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await sql(`truncate ${tables}`)
+      return
+    } catch (error) {
+      if ((error as { code?: string }).code !== DEADLOCK || attempt === 5) {
+        throw error
+      }
+    }
+  }
+}
+
 export const test = base.extend<Fixtures, { ownStore: void }>({
   /** Each worker has a store of its own. After a failed test, a new worker starts. */
   ownStore: [
@@ -77,7 +95,7 @@ export const test = base.extend<Fixtures, { ownStore: void }>({
          from pg_tables
          where schemaname = 'public' and tablename like 'storefront\\_studio\\_%'`
       )
-      await sql(`truncate ${tables}`)
+      await truncate(sql, tables)
       await sql(
         "delete from sales_channel where name <> 'Default Sales Channel'"
       )

@@ -6,6 +6,12 @@ const DAY = { day: "numeric", month: "short", ...TIME } as const
 const isToday = (date: Date) =>
   date.toDateString() === new Date().toDateString()
 
+const isYesterday = (date: Date) => {
+  const yesterday = new Date()
+  yesterday.setDate(yesterday.getDate() - 1)
+  return date.toDateString() === yesterday.toDateString()
+}
+
 const isThisYear = (date: Date) =>
   date.getFullYear() === new Date().getFullYear()
 
@@ -20,6 +26,28 @@ export const useEditedAt = () => {
     }
     return format(date, isThisYear(date) ? DAY : { ...DAY, year: "numeric" })
   }
+}
+
+/** The same for what arrives, with "Yesterday, 17:36" for the day before. */
+export const useReceivedAt = () => {
+  const { t } = useTranslation()
+  const format = useDateFormat()
+  const editedAt = useEditedAt()
+  return (date: Date): string =>
+    isYesterday(date)
+      ? t("storefrontStudio.date.yesterday", { time: format(date, TIME) })
+      : editedAt(date)
+}
+
+/** "22 December 2026, 12:04", for the one place that has all of it. */
+export const useWholeDate = () => {
+  const { t } = useTranslation()
+  const format = useDateFormat()
+  return (date: Date): string =>
+    t("storefrontStudio.date.dayAndTime", {
+      day: format(date, { dateStyle: "long" }),
+      time: format(date, TIME),
+    })
 }
 
 /**

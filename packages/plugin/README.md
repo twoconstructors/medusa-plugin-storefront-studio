@@ -2,7 +2,7 @@
 
 Content pages, rich product descriptions and site settings for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with six kinds of blocks: Hero, Product grid, Image with text, Rich text, FAQ and Call to action, and with [blocks of your own](#your-own-blocks). The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language. Each product can have [a rich description](#product-descriptions), with blocks, translations, history and preview as a page has. [Site settings](#site-settings) have what every page of a storefront shares, and each sales channel can have its own.
+> **Before the first release.** The plugin is not on npm yet. It has pages with seven kinds of blocks: Hero, Product grid, Image with text, Rich text, FAQ, Contact form and Call to action, and with [blocks of your own](#your-own-blocks). The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language. [Form messages](#messages-from-visitors) have what visitors sent through a contact form. Each product can have [a rich description](#product-descriptions), with blocks, translations, history and preview as a page has. [Site settings](#site-settings) have what every page of a storefront shares, and each sales channel can have its own.
 
 ## Set up
 
@@ -69,6 +69,25 @@ The editor opens the page at `url` and `preview_path` in a frame, with `type`, `
 - **fetch [the draft](#preview-a-draft) on its server,** with the `id` and the `token`, and render it like a published page. When the token is refused, it still has to connect to the editor, which can then send a new one;
 - **send three headers:** `Content-Security-Policy: frame-ancestors https://admin.example.com`, with the address of your Medusa admin, so that the admin can show the page in a frame and nobody else can; `Referrer-Policy: no-referrer`, because the page's address has the token; and `X-Robots-Tag: noindex`. It must not be cached either;
 - **talk to the editor** with `postMessage`. Every message is `{ source: "storefront-studio", type }`. The page sends `ready` to `window.parent`, at the admin's exact address, each time it is loaded. The editor sends `refresh` after a save of the draft or of an image's alt text, and `token`, with a new `token`, before the old one expires. The page then fetches the draft again, without a reload. A page that reloads instead says `ready` again each time, and the editor stops answering that after three times in a minute. The page has to check that a message comes from the admin's address and from `window.parent`.
+
+### Emails about form messages
+
+Every message from a [Contact form](#post-storecontentformsentry_idblock_id) is stored. To get an email about each one too, name an address:
+
+```ts
+options: {
+  formNotifications: { to: "hello@balticlinen.example" },
+}
+```
+
+Medusa needs [a notification provider](https://docs.medusajs.com/resources/infrastructure-modules/notification) for the channel `email`, such as SendGrid. Without one, or when it fails, the message is still stored, and the server's log says that no email was sent. It does not repeat the provider's own error, which can quote the message.
+
+- **The email has the whole message,** in English around the visitor's words. The provider gets a finished subject, text and HTML as the notification's `content`. Medusa itself keeps only ids and the page's title of it, so nothing of a message stays in Medusa when you delete it. The email in your mailbox does.
+- **`template`** is for a provider that cannot do without the name of a template. It is `storefront-studio-form-message` when you leave it out. The template gets `form_message_id`, `entry_id`, `entry_title`, `locale` and `sales_channel_id`, and not the message.
+
+Each message sends an email, so a script that sends many fills the mailbox too. [A rate limit](#post-storecontentformsentry_idblock_id) in front of the route holds for both.
+
+For anything else, such as an address for each sales channel, leave the option out and write a subscriber for [the event](#when-a-message-arrives).
 
 ### Your own blocks
 
@@ -291,7 +310,7 @@ An earlier version of a page still has the block. After restoring one, the edito
 
 ## The Storefront section
 
-Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages**, [**Media**](#media), [**Product descriptions**](#product-descriptions) and [**Site settings**](#site-settings). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
+Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages**, [**Media**](#media), [**Form messages**](#messages-from-visitors), [**Product descriptions**](#product-descriptions) and [**Site settings**](#site-settings). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
 
 - **Translations** says "All ready", "1 of 2 ready" or "Not started", over the languages that are on for the page. A language is ready when no text is missing or out of date. Point at it, tap it or go to it with the keyboard to read which languages need work: how many of their texts are missing or out of date, or that they are not started. A page that is off in every language has nothing left to translate, so it says "All ready".
 - **On a phone,** a page has its title and its status, and its translations only when they need work. Tap it to open it, tap the translations to read which languages need work, or tap the three dots for its menu. The number of results is shown only when the list has more than one page. The button at the top opens the menu with the sections. In a window that is too narrow for all columns, the list scrolls sideways.
@@ -413,6 +432,18 @@ Click an image to open it. It has an address of its own, such as `/app/storefron
 - **When the answer to a save is lost,** the drawer looks whether it was made. When it cannot find out, it says that your changes may be saved already. Click **Save** again: it looks first, and sends only what is missing.
 - **Delete** removes the image and its file for good. It cannot be used while a page uses the image. When only earlier versions of pages do, you are told which ones, because the image would be missing if you restored one.
 - **When someone was faster:** if a page has started to use the image, it is not deleted, and the drawer shows the page. If someone has deleted the image while it was open, the drawer says so, and you can still copy your texts. When two people change the same text, the last one wins.
+
+### Messages from visitors
+
+**Form messages**, at `/app/storefront/messages`, has what visitors sent through the [Contact form](#post-storecontentformsentry_idblock_id) of a page or a product's description, the last one first. Each has the title that the page had then, and in a store with several sales channels the one it was sent from, or "Unknown" when that was not clear.
+
+- **Find messages** by searching names, email addresses and texts, by filtering on sales channel and date, and by sorting. All of it is in the address.
+- **Click a name** to read the message. It has an address of its own, such as `/app/storefront/messages/sfmessage_01…`.
+- **Reply by email** opens your own mail program with the visitor's address. The plugin does not send or keep your answer.
+- **Delete** removes a message for good, also from the database. Nothing else does: a message stays when its page is changed or deleted. It is personal data, so delete it when you no longer need it.
+- **In a store with Medusa's roles,** a user needs the permission to read customers to see the messages, and the one to delete customers to delete them.
+
+You can also get [an email about each message](#emails-about-form-messages).
 
 ## Read content in a storefront
 
@@ -539,6 +570,7 @@ Those in bold are required to publish. Be ready for an empty one all the same, s
 | `image_with_text` | **`image`**, **`heading`**, **`text`**, **`image_side`** (`"left"` or `"right"` of the text), `button_label` and `button_link` |
 | `rich_text` | **`content`**, a rich text |
 | `faq` | `heading` and **`questions`**, a list whose items have **`question`** and **`answer`** |
+| `contact_form` | **`heading`**, `intro` and **`success_message`**, the text to show after a message was sent |
 | `call_to_action` | **`heading`**, `text`, **`button_label`** and **`button_link`** |
 
 `text` and `answer` are plain, and can have line breaks. In the original, a button has both its label and its link, or neither. Check both all the same: a translation can have one of them alone.
@@ -684,6 +716,30 @@ What differs from a published entry:
 - **The description of a product** is shown before the product is published, because it is written first. The key needs one of the sales channels that the product has now. Medusa's own Store API does not return such a product, so show the description and the blocks alone.
 - **A token that is missing, changed, expired or for another entry** gives a `401` with `code: "invalid_preview_token"`. Get a new one and try again.
 - **Nothing may be kept:** every answer of this route has `Cache-Control: no-store`, also an error. An error that Medusa gives before the route, such as the `400` for a missing publishable key, does not.
+
+### `POST /store/content/forms/:entry_id/:block_id`
+
+Sends what a visitor wrote in a Contact form. `:entry_id` is the `id` of the page, or of a product's description, and `:block_id` that of the block:
+
+```json
+{
+  "name": "Ilze Kalniņa",
+  "email": "ilze@example.com",
+  "message": "Do you still make the striped cushion?",
+  "website": ""
+}
+```
+
+All three texts are required. A `name` can have 200 characters, an `email` 254 and a `message` 5000. The answer is `{ "success": true }`: show the block's `success_message` then.
+
+- **`website` is a trap for bots.** Add a field with this name that people do not see and cannot reach with the keyboard, and send what is in it. When it is filled in, the answer is the same, but the message is dropped, and the server's log says so without its texts. It stops simple bots only. To limit how much anyone can send, set a rate limit on this route in front of your server.
+- **When a field is wrong,** the answer is a `400` with `code: "invalid_form"` and all that is wrong as `errors`, each with the field as its `path`, a `code` and a `message` in English. The codes are `required`, `too_long`, `invalid_email`, `invalid_type`, `invalid_text` for characters that cannot be saved, and `unknown_field`. Translate them by their code.
+- **The form has to be one that the visitor can see:** the page is published and in one of the request's channels, and the block is shown in the language. Anything else gives the usual `404`, so a form in [a preview](#preview-a-draft) cannot be sent.
+- **Send `locale` in the same way** as for the page, so that the message says in which language it was written, and `sales_channel_id` if you use it there. A key with several channels and no `sales_channel_id` leaves the channel of the message unknown, unless the page is in only one of them.
+
+A message is personal data. It is stored with the page's title of that moment, and stays when the page is changed, taken offline or deleted.
+
+[`apps/storefront`](../../apps/storefront/components/contact-form.tsx) has a form as an example. It sends the message by way of its server, says at each field what is wrong, and cannot be sent in a preview.
 
 ## Manage content
 
@@ -1016,6 +1072,41 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 
 `GET /admin/content/images` returns `{ images, count, offset, limit }`, without `translations`, `used_in` and `earlier_versions`. Its parameters have the form of [those for entries](#list-entries): `q` for a text in the name, `type` with one or several, such as `image/png`, `is_used` with `true` or `false`, `created_at`, and `order` with `name` or `created_at`. The last uploaded comes first when you leave `order` out.
 
+### Form messages
+
+What visitors sent through a contact form. A role of Medusa needs the permission to read customers for the first two routes, and the one to delete them for the third.
+
+| Route | What it does |
+| --- | --- |
+| `GET /admin/content/form-messages` | Lists the messages, the last one first |
+| `GET /admin/content/form-messages/:id` | Returns one as `{ form_message }` |
+| `DELETE /admin/content/form-messages/:id` | Deletes one for good, and returns `{ id, object: "form_message", deleted: true }` |
+
+```json
+{
+  "form_messages": [
+    {
+      "id": "sfmessage_01…",
+      "name": "Ilze Kalniņa",
+      "email": "ilze@example.com",
+      "message": "Do you still make the striped cushion?",
+      "entry_id": "sfentry_01…",
+      "entry_type": "page",
+      "entry_title": "Contact us",
+      "block_id": "sfcontact_01…",
+      "locale": null,
+      "sales_channel_id": "sc_01…",
+      "created_at": "2026-12-22T10:04:00.000Z"
+    }
+  ],
+  "count": 1,
+  "offset": 0,
+  "limit": 20
+}
+```
+
+`entry_title` is the page's title when the message was sent, or the product's for a description. The page itself can be gone. `locale` is `null` for the original, and `sales_channel_id` when it is not known. The list takes `q`, which looks in the three texts and the page's title, `entry_id` and `sales_channel_id` with one value or several, `created_at` with `$gte`, `$gt`, `$lte` and `$lt`, `limit`, `offset`, and `order`: `created_at` or `name`, with a leading `-` for descending.
+
 ### Content types and blocks
 
 `GET /admin/content/definitions` returns `{ content_types, block_types }`, which is all that a form for an entry or a block needs. This is the Hero, with two of its five fields:
@@ -1068,6 +1159,7 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 | `storefront_studio.entry.deleted` | An entry was deleted |
 | `storefront_studio.placement.changed` | A homepage was set, replaced or removed |
 | `storefront_studio.image.updated` | An alt text of an image was changed, in any language |
+| `storefront_studio.form.submitted` | A visitor sent a message through a contact form |
 
 The events of an entry have `{ id, type, slug, locales }`. A publish that changed the address adds `previous_slug`, so that a storefront can refresh both. The `slug` of a deleted entry is `null` when it was not live.
 
@@ -1137,6 +1229,14 @@ An alt text is live as soon as it is saved, on every page that uses the image. `
 
 An upload, a new name and a delete send no event. They change nothing that visitors see, except that a deleted image goes from a page that got it through Medusa's own translations. A text that someone changes in Medusa under Settings → Translations sends none either.
 
+### When a message arrives
+
+`storefront_studio.form.submitted`, which is `FormEvents.SUBMITTED`, has `{ id, entry_id, entry_type, block_id, locale, sales_channel_id }`. `id` is that of the message, `locale` is `null` for the original, and `sales_channel_id` is `null` when it is not known. What the visitor wrote is not in it, because an event bus can keep its events long after the message was deleted. Read it with the service, which returns `undefined` for a message that is gone:
+
+```ts
+const message = await container.resolve("storefrontStudio").findFormMessage(data.id)
+```
+
 ## Check a page before it is published
 
 The publish workflow has a hook, `validate`. It gets the entry's `id` and `type` and the `content` that is about to go live: `title`, `slug`, `sales_channel_ids`, `fields`, `translations` and `blocks`, as a save sends them. Throw a `MedusaError` to stop the publish; nothing is changed then. Medusa allows one handler for each hook.
@@ -1156,7 +1256,7 @@ storefrontStudioPublishEntryWorkflow.hooks.validate(async ({ type, content }) =>
 })
 ```
 
-The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow` and `storefrontStudioDeleteImageWorkflow`. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
+The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow`, `storefrontStudioDeleteImageWorkflow`, `storefrontStudioDeleteFormMessageWorkflow` and `storefrontStudioSubmitFormWorkflow`, which does not check whether the form is live. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
 
 `storefrontStudioDeleteChannelEntryWorkflow` deletes the [site settings](#site-settings) of a sales channel that is gone. The plugin runs it by itself for each channel that is deleted in Medusa. Run it only for settings that were left over after an error. The server's log then names the channel:
 
