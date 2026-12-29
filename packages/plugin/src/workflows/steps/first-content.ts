@@ -21,26 +21,42 @@ import { supportedLocales } from "./locale-warnings"
 type FirstContentInput = {
   type: string
   product_id?: string | null
+  sales_channel_id?: string | null
+  copy_default?: boolean
   content?: unknown
 }
 
 /**
  * What a new entry starts from, which still has to be checked: what was sent, or
  * Medusa's own texts for a type that describes its records. One of a type with a
- * role starts empty, because a create can return one that is there already.
+ * role takes no content, because a create can return one that is there already: it
+ * is empty here, and `copyDefaultStep` has the copy of the default.
  */
 export const firstContentStep = createStep(
   "first-content",
   async (
-    { type, product_id = null, content = {} }: FirstContentInput,
+    {
+      type,
+      product_id = null,
+      sales_channel_id,
+      copy_default,
+      content = {},
+    }: FirstContentInput,
     { container }
   ) => {
     const { record, role } = contentTypeOf(type)
-    // Only a type that describes records knows this key.
-    const sent =
-      record === undefined && product_id !== null && isRecord(content)
-        ? { ...content, product_id }
-        : content
+    // Each of these keys is known only to a type that describes records, or to one
+    // with a role.
+    const sent = isRecord(content)
+      ? {
+          ...content,
+          ...(record === undefined && product_id !== null && { product_id }),
+          ...(role === undefined &&
+            sales_channel_id !== undefined && { sales_channel_id }),
+          ...(role === undefined &&
+            copy_default !== undefined && { copy_default }),
+        }
+      : content
     if (record === undefined && role === undefined) {
       // The check refuses a key that the type does not have, with all other errors.
       return new StepResponse(sent)
@@ -53,15 +69,15 @@ export const firstContentStep = createStep(
         message: "A product is required.",
       })
     }
-    const values = isRecord(sent) ? sent : {}
-    // `null` is for all channels without an entry of their own.
-    const isForDefault = role !== undefined && values.sales_channel_id === null
-    refuseUnknownKeys(
-      values,
-      isForDefault ? ["sales_channel_id"] : [],
-      "",
-      errors
-    )
+    const isForDefault = (sales_channel_id ?? null) === null
+    if (role !== undefined && copy_default && isForDefault) {
+      errors.push({
+        path: "copy_default",
+        code: "nothing_to_copy",
+        message: "Only one for a sales channel can be a copy of the default.",
+      })
+    }
+    refuseUnknownKeys(isRecord(sent) ? sent : {}, [], "", errors)
     if (errors.length > 0) {
       throw new InvalidContentError(errors)
     }

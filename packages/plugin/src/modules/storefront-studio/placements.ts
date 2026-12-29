@@ -39,15 +39,25 @@ export const placementRoles: ReadonlyMap<string, string> = new Map([
 export const isDefaultSlot = ({ sales_channel_id }: PlacementSlot): boolean =>
   sales_channel_id === null
 
-/** What the default entry of a type with a role is for. */
-export function defaultSlotOf(type: string): PlacementSlot | undefined {
+/**
+ * What an entry of a type with a role is for: a channel, or by default. `undefined`
+ * for any other type.
+ */
+export function slotOf(
+  type: string,
+  sales_channel_id: string | null
+): PlacementSlot | undefined {
   const role = contentTypes.get(type)?.role
-  return role === undefined ? undefined : { role, sales_channel_id: null }
+  return role === undefined ? undefined : { role, sales_channel_id }
 }
+
+/** The roles whose placements are made and deleted with their entries. */
+export const rolesOfTypes = (): string[] =>
+  [...contentTypes.values()].flatMap(({ role }) => role ?? [])
 
 /** Refuses to set or remove a placement that is made with its entry. */
 export function refuseRoleOfType(role: string): void {
-  if ([...contentTypes.values()].some((type) => type.role === role)) {
+  if (rolesOfTypes().includes(role)) {
     throw new MedusaError(
       MedusaError.Types.NOT_ALLOWED,
       `The placement for "${role}" is made and deleted with its entry.`

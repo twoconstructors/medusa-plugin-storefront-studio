@@ -18,6 +18,7 @@ export type ContentError = {
     | "invalid_slug"
     | "not_in_type"
     | "not_translatable"
+    | "nothing_to_copy"
     | "original_locale"
     | "required"
     | "slug_in_use"

@@ -4,6 +4,7 @@ import type { ImageType } from "../../images/formats"
 import type { DateFilter } from "./entries"
 import type { LocaleAddress } from "./live"
 import type { StorefrontStudioImage } from "./models"
+import type { PlacementSummary } from "./placements"
 
 /** What a list is sorted by, in Medusa's form: `-` is for descending. */
 export const imageOrders = [
@@ -66,13 +67,15 @@ export type Image = {
 /**
  * An entry that names an image, with the title of its draft. One that describes a
  * product has `""` there, and `product_id`, with which the admin routes look up the
- * product's title.
+ * product's title. A set of site settings has no title either, and its placement
+ * says which sales channel it is for.
  */
 export type ImageEntry = {
   id: string
   type: string
   product_id: string | null
   title: string
+  placements: PlacementSummary[]
 }
 
 /** An entry that is live with an image, with its addresses as an event has them. */

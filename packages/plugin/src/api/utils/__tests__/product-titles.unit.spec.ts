@@ -9,12 +9,14 @@ describe("the title of an entry that describes a product", () => {
     type: "product",
     product_id: "prod_1",
     title: "",
+    placements: [],
   }
   const page = {
     id: "sfentry_2",
     type: "page",
     product_id: null,
     title: "About",
+    placements: [],
   }
   const listProducts = jest.fn(async () => [{ id: "prod_1", title: "Shirt" }])
   const logError = jest.fn()

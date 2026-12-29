@@ -36,7 +36,7 @@ One Medusa backend can serve several storefronts, each with its own publishable 
 
 **Event.** `storefront_studio.placement.changed` has `{ role, sales_channel_id, entry_id, previous_entry_id }`, sent after the commit. `entry_id` is `null` when a channel's own was removed, and `previous_entry_id` when there was none before. Setting the entry that is already there sends nothing. Its name is exported as `PlacementEvents.CHANGED`, beside the workflows. Amended 2026-12-23 (D2.3).
 
-**A channel deleted in Medusa** loses its placements, through a subscriber. Its pages stay as they are: no key leads to the channel any more, and the next publish names it.
+**A channel deleted in Medusa** loses its placements, through a subscriber. Its pages stay as they are: no key leads to the channel any more, and the next publish names it. Its own settings do not stay: they are deleted with their placement, by a workflow of their own, so that one of the two is still done when the other fails ([0014](0014-site-settings.md)). Amended 2026-12-29 (D13.2).
 
 ## Consequences
 

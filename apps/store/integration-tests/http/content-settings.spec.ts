@@ -539,7 +539,7 @@ medusaIntegrationTestRunner({
           `fields.social_links.${a.id}.id duplicate_id`,
         ])
 
-        // One that another entry has. There is no second set yet.
+        // One that another entry has.
         await dbConnection.raw(
           "insert into storefront_studio_entry (id, type) values ('sfentry_other', 'settings')"
         )

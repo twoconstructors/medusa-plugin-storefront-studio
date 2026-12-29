@@ -901,7 +901,13 @@ medusaIntegrationTestRunner({
       )
 
       expect(saved.data.image.used_in).toEqual([
-        { id, type: "product", product_id: shirt, title: "Shirt" },
+        {
+          id,
+          type: "product",
+          product_id: shirt,
+          title: "Shirt",
+          placements: [],
+        },
       ])
       const sent = (await eventsSoFar()).filter(
         ({ name }) => name === ImageEvents.UPDATED

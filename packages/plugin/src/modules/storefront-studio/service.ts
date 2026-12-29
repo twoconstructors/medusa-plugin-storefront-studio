@@ -118,13 +118,14 @@ import * as models from "./models"
 import { parseOptions, type PluginOptions, type Storefront } from "./options"
 import {
   checkPlacements,
-  defaultSlotOf,
   describeSlot,
   HOMEPAGE,
   isCovered,
   isDefaultSlot,
   placementRoles,
   refuseRoleOfType,
+  rolesOfTypes,
+  slotOf,
   toPlacement,
   type Placement,
   type PlacementSlot,
@@ -155,6 +156,8 @@ export type CreateEntryInput = {
   type: string
   /** What the entry describes, for a type that describes records of Medusa. */
   record_id?: string | null
+  /** For a type with a role: whose entry it is. `null` for the default. */
+  sales_channel_id?: string | null
   content: DraftContent
   user_id: string | null
 }
@@ -336,9 +339,10 @@ export default class StorefrontStudioService extends MedusaService({
 
   /**
    * Creates an entry that is not live. Its content must have been checked. A
-   * record of Medusa has at most one entry of a type, and so has the default of a
-   * type with a role, whose placement is made here: when there is one already, it
-   * is returned as it is, and `is_new` is `false`.
+   * record of Medusa has at most one entry of a type. Of a type with a role, whose
+   * placement is made here, each sales channel has at most one, and so has the
+   * default. When there is one already, it is returned as it is, and `is_new` is
+   * `false`. Whether the channel exists must have been checked.
    */
   @InjectManager()
   @EmitEvents()
@@ -346,9 +350,9 @@ export default class StorefrontStudioService extends MedusaService({
     input: CreateEntryInput,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; is_new: boolean }> {
-    const { type, record_id, content } = input
+    const { type, record_id, sales_channel_id = null, content } = input
     const imageIds = imageIdsIn(type, content)
-    const slot = defaultSlotOf(type)
+    const slot = slotOf(type, sales_channel_id)
     const created = await inTurn(
       [
         ...imageIds,
@@ -379,7 +383,7 @@ export default class StorefrontStudioService extends MedusaService({
     | { entry: EntryRow; version: VersionRow; placements: PlacementSummary[] }
     | { existing: EntryWith<Draft> }
   > {
-    const { type, record_id = null } = input
+    const { type, record_id = null, sales_channel_id = null } = input
     if ((contentTypes.get(type)?.record !== undefined) !== (record_id !== null)) {
       throw new MedusaError(
         MedusaError.Types.UNEXPECTED_STATE,
@@ -398,7 +402,7 @@ export default class StorefrontStudioService extends MedusaService({
         return { existing: await this.retrieveEntry_(id, sharedContext) }
       }
     }
-    const slot = defaultSlotOf(type)
+    const slot = slotOf(type, sales_channel_id)
     if (slot) {
       await lockSlots([slot], sharedContext)
       // Read after the lock, as above.
@@ -553,6 +557,21 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string | undefined> {
     return await findRecordEntry(type, recordId, sharedContext)
+  }
+
+  /** The id of the entry that is used there, live or not. */
+  @InjectManager()
+  async findPlacedEntryId(
+    { role, sales_channel_id }: PlacementSlot,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string | undefined> {
+    const channel = sales_channel_id === null ? [] : [sales_channel_id]
+    const [placement] = await findPlacements(
+      `role = ? and sales_channel_id ${channel.length > 0 ? "= ?" : "is null"}`,
+      [role, ...channel],
+      sharedContext
+    )
+    return placement?.entry_id
   }
 
   /**
@@ -1941,9 +1960,24 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   /**
-   * The content of a new entry that copies this one's draft. Blocks and lists
-   * without a definition are left out: they could not get ids that fit a table.
+   * The content of a sales channel's own entry that copies the draft of the default
+   * one. `undefined` when there is no default.
    */
+  @InjectManager()
+  async copyDefault(
+    type: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<DraftContent | undefined> {
+    const slot = slotOf(type, null)
+    const id = slot && (await this.findPlacedEntryId(slot, sharedContext))
+    if (id === undefined) {
+      return undefined
+    }
+    const { draft } = await this.retrieveEntry(id, sharedContext)
+    return copyOf(type, draft)
+  }
+
+  /** The content of a new entry that duplicates this one's draft. */
   @InjectManager()
   async copyContent(
     id: string,
@@ -1963,7 +1997,7 @@ export default class StorefrontStudioService extends MedusaService({
         "There can be only one of these in each place, so it cannot be duplicated."
       )
     }
-    const draft = withoutReplaces(current)
+    const draft = copyOf(type, current)
     // The addresses in every language together: an entry without one of its own
     // in a language has the original's there.
     const found = await read<{ slug: string }>(
@@ -1995,10 +2029,9 @@ export default class StorefrontStudioService extends MedusaService({
     return {
       type,
       content: {
+        ...draft,
         title,
         slug: copySlug(draft.slug, taken),
-        sales_channel_ids: draft.sales_channel_ids,
-        fields: withoutItemIds(withDefinedLists(draft, definition)).fields,
         translations: Object.fromEntries(
           Object.entries(draft.translations).map(([locale, translation]) => [
             locale,
@@ -2012,12 +2045,6 @@ export default class StorefrontStudioService extends MedusaService({
             },
           ])
         ),
-        blocks: draft.blocks.flatMap((block) => {
-          const blockType = blockTypes.get(block.type)
-          return blockType
-            ? [withoutIds(withDefinedLists(block, blockType))]
-            : []
-        }),
       },
     }
   }
@@ -2179,7 +2206,10 @@ export default class StorefrontStudioService extends MedusaService({
     return removed
   }
 
-  /** Removes everything that is placed in a channel. */
+  /**
+   * Removes everything that is placed in a channel, but no placement that is made
+   * and deleted with its entry.
+   */
   @InjectManager()
   @EmitEvents()
   async removeChannelPlacements(
@@ -2194,8 +2224,13 @@ export default class StorefrontStudioService extends MedusaService({
     channelId: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<Placement[]> {
+    const ofTypes = rolesOfTypes()
     const find = () =>
-      findPlacements("sales_channel_id = ?", [channelId], sharedContext)
+      findPlacements(
+        `sales_channel_id = ? and role <> all(${textArray(ofTypes)})`,
+        [channelId, ...ofTypes],
+        sharedContext
+      )
     const found = await find()
     await lockSlots(found, sharedContext)
     // Again, because one that was replaced before the lock has a new id. Only
@@ -2640,6 +2675,28 @@ const withDefinedLists = <Owner extends Pick<StoredContent, "fields">>(
   definition: Definition | undefined
 ): Owner =>
   withListsOf(owner, definition ? listsOf(definition).map(([name]) => name) : [])
+
+/**
+ * The content of a draft for another entry, in which blocks and items get ids of
+ * their own. Blocks and lists without a definition are left out: they could not get
+ * ids that fit a table.
+ */
+function copyOf(type: string, draft: Draft): DraftContent {
+  const { title, slug, sales_channel_ids, translations, ...own } =
+    withoutReplaces(draft)
+  return {
+    title,
+    slug,
+    sales_channel_ids,
+    translations,
+    fields: withoutItemIds(withDefinedLists(own, contentTypes.get(type)))
+      .fields,
+    blocks: own.blocks.flatMap((block) => {
+      const blockType = blockTypes.get(block.type)
+      return blockType ? [withoutIds(withDefinedLists(block, blockType))] : []
+    }),
+  }
+}
 
 /** The path to each block and each item of a list that has an id. */
 function pathsById(content: ContentWithIds): Map<string, string> {
@@ -3328,7 +3385,15 @@ async function findImageUse(
     Omit<ImageEntry, "product_id"> &
       Pick<EntryRow, "record_id"> & { is_used: boolean; count: number }
   >(
-    `select e.id, e.type, e.record_id, draft.title,
+    `select e.id, e.type, e.record_id, draft.title, coalesce((
+         select json_agg(
+           json_build_object(
+             'id', p.id, 'role', p.role, 'sales_channel_id', p.sales_channel_id
+           ) order by p.role, p.sales_channel_id nulls first
+         )
+         from storefront_studio_placement p
+         where p.entry_id = e.id and p.deleted_at is null
+       ), '[]') as placements,
        bool_or(${needsItsImages}) as is_used, count(*)::int as count
      from ${imageUse}
      join storefront_studio_entry_version draft
