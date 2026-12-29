@@ -727,6 +727,8 @@ All three texts are required. A `name` can have 200 characters, an `email` 254 a
 
 A message is personal data. It is stored with the page's title of that moment, and stays when the page is changed, taken offline or deleted.
 
+[`apps/storefront`](../../apps/storefront/components/contact-form.tsx) has a form as an example. It sends the message by way of its server, says at each field what is wrong, and cannot be sent in a preview.
+
 ## Manage content
 
 These routes are for a signed-in admin user, and are the same for every content type.

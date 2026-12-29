@@ -11,10 +11,19 @@ type Props = {
   entry: ProductEntry | PreviewProduct | null
   /** The language of both, or `""` for the original. */
   locale: string
+  isPreview?: boolean
 }
 
-/** The same for a live product and a preview, so that they never differ. */
-export function ProductContent({ product, entry, locale }: Props) {
+/**
+ * The same for a live product and a preview, so that they never differ. Only a form
+ * cannot be sent in a preview.
+ */
+export function ProductContent({
+  product,
+  entry,
+  locale,
+  isPreview = false,
+}: Props) {
   const description = entry?.fields.description
   return (
     <SiteFrame locale={locale}>
@@ -35,7 +44,7 @@ export function ProductContent({ product, entry, locale }: Props) {
             <p className="plain-description">{product.description}</p>
           )
         )}
-        {entry && <Blocks entry={entry} />}
+        {entry && <Blocks entry={entry} isPreview={isPreview} />}
       </main>
     </SiteFrame>
   )
