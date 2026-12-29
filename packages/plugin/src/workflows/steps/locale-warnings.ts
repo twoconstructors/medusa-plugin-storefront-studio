@@ -18,7 +18,11 @@ import {
  */
 export async function localeWarnings(
   container: MedusaContainer,
-  { translations, blocks }: Pick<DraftContent, "translations" | "blocks">
+  {
+    fields,
+    translations,
+    blocks,
+  }: Pick<DraftContent, "fields" | "translations" | "blocks">
 ): Promise<ContentError[]> {
   const translated = new Map<string, string>()
   const addTranslated = (path: string, byLocale: object) => {
@@ -28,14 +32,18 @@ export async function localeWarnings(
       }
     }
   }
+  const addItems = (owner: Pick<DraftContent, "fields">, ownerPath: string) => {
+    for (const { item, path } of itemsIn(owner, ownerPath)) {
+      addTranslated(`${path}.translations`, item.translations)
+    }
+  }
   const limited: [locale: string, path: string][] = []
   addTranslated("translations", translations)
+  addItems({ fields }, "")
   blocks.forEach((block, index) => {
     const path = `blocks.${block.id ?? index}`
     addTranslated(`${path}.translations`, block.translations)
-    for (const { item, path: itemPath } of itemsIn(block, path)) {
-      addTranslated(`${itemPath}.translations`, item.translations)
-    }
+    addItems(block, path)
     for (const locale of block.locales ?? []) {
       if (locale !== ORIGINAL) {
         limited.push([locale, `${path}.locales`])

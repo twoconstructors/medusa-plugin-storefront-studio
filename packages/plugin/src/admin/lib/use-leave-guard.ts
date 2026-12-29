@@ -17,10 +17,12 @@ export function useLeaveGuard(
 ) {
   const [isAsking, setAsking] = useState(false)
   const wasBusy = useRef(false)
+  const isOver = useRef(false)
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {
     // Now, because it can be answered before the next render.
     wasBusy.current = store.isBusy()
     return (
+      !isOver.current &&
       nextLocation.pathname !== currentLocation.pathname &&
       nextLocation.pathname !== ownPath &&
       store.isUnsaved()
@@ -81,6 +83,11 @@ export function useLeaveGuard(
       store.giveUp()
       setAsking(false)
       blocker.proceed?.()
+    },
+    /** What was edited is deleted, so there is nothing left to save or to ask. */
+    drop: () => {
+      isOver.current = true
+      store.giveUp()
     },
   }
 }

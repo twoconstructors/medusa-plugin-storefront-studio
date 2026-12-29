@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
 import { changesOf } from "../lib/changes"
 import type { DraftState } from "../lib/draft-store"
-import { useTextContext } from "../lib/edited-type"
+import { DRAFT_FORM, useTextContext } from "../lib/edited-type"
 import {
   loadEntry,
   toFailure,
@@ -99,7 +99,7 @@ export const ChangesDialog = ({
           const back =
             focused instanceof HTMLElement && focused.isConnected
               ? focused
-              : document.querySelector<HTMLElement>(".sfs-editor")
+              : document.querySelector<HTMLElement>(DRAFT_FORM)
           back?.focus()
         }}
       >

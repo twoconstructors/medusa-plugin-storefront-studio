@@ -1,4 +1,8 @@
-import { labelOf, type Definition } from "./define"
+import {
+  labelOf,
+  type ContentTypeDefinition,
+  type Definition,
+} from "./define"
 import type {
   FieldCondition,
   FieldDefinition,
@@ -39,6 +43,11 @@ export type DefinitionDescription = {
   fields: FieldDescription[]
   /** Groups of fields that are all filled in or all empty when published. */
   together: string[][]
+  /**
+   * Only of a content type: whether its entries have a title, an address and sales
+   * channels of their own.
+   */
+  is_addressed?: boolean
 }
 
 export type BlockDescription = DefinitionDescription & {
@@ -53,6 +62,14 @@ export const describeBlock = (definition: Definition): BlockDescription => ({
 })
 
 /** The form of a content type's definition that the admin API returns. */
+export const describeContentType = (
+  definition: ContentTypeDefinition
+): DefinitionDescription => ({
+  ...describeDefinition(definition),
+  is_addressed: definition.isAddressed,
+})
+
+/** What both have. */
 export function describeDefinition(
   definition: Definition
 ): DefinitionDescription {

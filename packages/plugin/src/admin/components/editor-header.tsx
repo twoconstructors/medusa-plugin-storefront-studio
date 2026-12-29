@@ -65,7 +65,7 @@ export const EditorState = ({
 }) => {
   const { t } = useTranslation()
   const { entry, progress } = state
-  const { icon, text, isError } = useProgress(state)
+  const { text, isError } = useProgress(state)
   const isSaved = entry && (progress === "saved" || progress === "live")
   const visibility = entry?.status === "published" ? "published" : "notPublished"
 
@@ -86,14 +86,53 @@ export const EditorState = ({
             : text}
         </span>
       </div>
-      <span
-        role="status"
-        className={`sfs-editor-progress txt-compact-small ${isError ? "sfs-error" : "text-ui-fg-muted"}`}
-      >
-        {icon}
-        {text}
-      </span>
+      <SaveProgress state={state} className="sfs-editor-progress" />
       {selectors}
+      <PublishButton
+        state={state}
+        reason={reason}
+        isPreparing={isPreparing}
+        doneText={doneText}
+        onPublish={onPublish}
+      />
+    </>
+  )
+}
+
+/** Says whether the draft is saved. */
+export const SaveProgress = ({
+  state,
+  className,
+}: {
+  state: DraftState<Entry>
+  className: string
+}) => {
+  const { icon, text, isError } = useProgress(state)
+  return (
+    <span
+      role="status"
+      className={`${className} txt-compact-small ${isError ? "sfs-error" : "text-ui-fg-muted"}`}
+    >
+      {icon}
+      {text}
+    </span>
+  )
+}
+
+/** Opens the summary, from which the draft is published. */
+export const PublishButton = ({
+  state: { progress },
+  reason,
+  isPreparing,
+  doneText,
+  onPublish,
+}: Pick<
+  Parameters<typeof EditorState>[0],
+  "state" | "reason" | "isPreparing" | "doneText" | "onPublish"
+>) => {
+  const { t } = useTranslation()
+  return (
+    <>
       {/* The message on the screen is outside the editor, where nothing is read. */}
       <span aria-live="polite" className="sr-only">
         {progress === "live" && doneText}

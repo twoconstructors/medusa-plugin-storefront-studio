@@ -1,4 +1,5 @@
 import { z } from "@medusajs/framework/zod"
+import { isStorableText } from "../../../../definitions/storable-text"
 import {
   entryOrders,
   entryStatuses,
@@ -55,12 +56,23 @@ export const AdminCreateEntry = z
     type: z.string(),
     /** For the type `product`: a create returns the entry that it has already. */
     product_id: z.string().nullish(),
+    /** For the type `settings`: whose set it is, `null` for the default. */
+    sales_channel_id: z
+      .string()
+      .refine(isStorableText, "This is not the id of a sales channel.")
+      .nullish(),
+    /** For a channel's own `settings`: starts from the draft of the default. */
+    copy_default: z.boolean().optional(),
   })
-  .transform(({ type, product_id, ...content }) => ({
-    type,
-    product_id,
-    content,
-  }))
+  .transform(
+    ({ type, product_id, sales_channel_id, copy_default, ...content }) => ({
+      type,
+      product_id,
+      sales_channel_id,
+      copy_default,
+      content,
+    })
+  )
 export type AdminCreateEntry = z.infer<typeof AdminCreateEntry>
 
 export const AdminSaveDraft = z

@@ -1,4 +1,4 @@
-import { EllipsisVertical, Plus, Trash } from "@medusajs/icons"
+import { EllipsisVertical, Trash } from "@medusajs/icons"
 import { Badge, IconButton } from "@medusajs/ui"
 import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -7,13 +7,9 @@ import type {
   DefinitionDescription,
   FieldDescription,
 } from "../../definitions"
-import { MAX_ITEMS } from "../../definitions/items"
 import {
-  hasContent,
   itemsOf,
   moved,
-  newItem,
-  withItems,
   type EditedBlock,
   type EditedItem,
 } from "../lib/blocks"
@@ -21,7 +17,6 @@ import { itemDefinition, useDefinitionTexts } from "../lib/definitions"
 import {
   blockFieldPath,
   itemFieldPath,
-  itemPath,
   localeOf,
   withTranslatedTexts,
 } from "../lib/draft-parts"
@@ -30,12 +25,10 @@ import { isUnshowable } from "../lib/misfits"
 import { countItem, isShownIn } from "../lib/places"
 import { useItemName } from "../lib/use-block-name"
 import { inSentence, useContentErrorText } from "../lib/use-content-error-text"
-import { useNextFocus } from "../lib/use-next-focus"
-import { ActionButton } from "./action-button"
-import { AskPrompt } from "./ask-prompt"
 import { DefinitionFields } from "./definition-fields"
 import { CONTROL, ErrorHint } from "./form-field"
 import { Leftovers, MisfitValue } from "./kept-value"
+import { AddItemButton, useListItems } from "./list-items"
 import { moveWithKeys, MOVE_KEYS, PlaceMenu } from "./place-menu"
 import { DragHandle, Sortable, useSortableRow } from "./sortable"
 import {
@@ -84,25 +77,19 @@ export const ListField = ({
   translating: Translating | undefined
   openKeys: ReadonlySet<string>
   onOpenChange: (key: string, isOpen: boolean) => void
-  store: Pick<DraftStore<never>, "change" | "changeBlocks" | "willBeForGood">
+  store: Pick<DraftStore<never>, "change" | "changeItems" | "willItemsBeForGood">
 }) => {
   const { t } = useTranslation()
   const { labelOf, fieldLabelOf } = useDefinitionTexts("block_types")
-  const nameOf = useItemName()
+  const nameOf = useItemName("block_types")
   const errorText = useContentErrorText([])
   const id = useId()
   const addId = `${id}-add`
-  const setNextFocus = useNextFocus()
-  const focusNext = (id: string) =>
-    setNextFocus(() => document.getElementById(id))
-  const [removingKey, setRemovingKey] = useState<string>()
   /** For a screen reader, which does not see an item move. */
   const [announcement, setAnnouncement] = useState("")
 
   const definition = itemDefinition(blockType, field)
   const itemLabel = labelOf(definition)
-  /** For a text around it, and the label for a language that keeps it as it is. */
-  const named = { item: inSentence(itemLabel), label: itemLabel }
   const items = itemsOf(block, field.name)
   const path = blockFieldPath(block.key, field.name)
   const locale = translating?.language.code
@@ -113,37 +100,20 @@ export const ListField = ({
     locale === undefined ? block : withTranslatedTexts(block, locale)
   const shownItems = itemsOf(shownBlock, field.name)
 
-  type ChangeItems = (items: EditedItem[]) => EditedItem[]
-  const withChanged = (change: ChangeItems) => (blocks: EditedBlock[]) =>
-    blocks.map((other) =>
-      other.key === block.key
-        ? withItems(other, field.name, change(itemsOf(other, field.name)))
-        : other
-    )
-  /** The change is about the item with the key, or without one about the list. */
-  const changeItems = (change: ChangeItems, key?: string) =>
-    store.changeBlocks(
-      withChanged(change),
-      key === undefined ? path : itemPath(path, key)
-    )
-  const without = (key: string) => (items: EditedItem[]) =>
-    items.filter((item) => item.key !== key)
-  /** Whether removing the item cannot be undone. */
-  const isForGood = ({ key }: EditedItem) =>
-    store.willBeForGood(withChanged(without(key)))
-
-  const add = () => {
-    const item = newItem(definition)
-    changeItems((items) => [...items, item], item.key)
-    onOpenChange(item.key, true)
-    setNextFocus(
-      () =>
-        document
-          .getElementById(fieldsId(item.key))
-          ?.querySelector<HTMLElement>(CONTROL) ??
-        document.getElementById(toggleId(item.key))
-    )
-  }
+  const { change, add, remove, question, setNextFocus } = useListItems({
+    group: "block_types",
+    definition,
+    items,
+    path,
+    nameOf: (item) => nameOf(definition, item, block).name,
+    store,
+    addId,
+    findNew: (key) =>
+      document
+        .getElementById(fieldsId(key))
+        ?.querySelector<HTMLElement>(CONTROL) ?? itemButton(key),
+    findRow: itemButton,
+  })
 
   const withKey = (key: string) => items.find((item) => item.key === key)
   const move = (item: EditedItem, by: number, focusId: string) => {
@@ -151,7 +121,7 @@ export const ListField = ({
     if (result === items) {
       return
     }
-    changeItems((items) => moved(items, item.key, by), item.key)
+    change((items) => moved(items, item.key, by), item.key)
     setAnnouncement(
       t("storefrontStudio.editor.items.moved", {
         name: nameOf(definition, item, block).name,
@@ -159,17 +129,8 @@ export const ListField = ({
         count: result.length,
       })
     )
-    focusNext(focusId)
+    setNextFocus(() => document.getElementById(focusId))
   }
-
-  const remove = ({ key }: EditedItem) => {
-    const index = items.findIndex((item) => item.key === key)
-    const neighbour = items[index + 1] ?? items[index - 1]
-    changeItems(without(key), key)
-    setRemovingKey(undefined)
-    focusNext(neighbour ? toggleId(neighbour.key) : addId)
-  }
-  const removing = items.find(({ key }) => key === removingKey)
   /** From when the field was of another kind. */
   const isBroken = isUnshowable(field, block.fields[field.name])
   const isTranslated = definition.fields.some(({ translatable }) => translatable)
@@ -200,7 +161,7 @@ export const ListField = ({
           label={fieldLabelOf(blockType.type, field)}
           value={block.fields[field.name]}
           path={path}
-          onTakeOut={() => changeItems(() => [])}
+          onTakeOut={() => change(() => [])}
         />
       )}
       {items.length > 0 && (
@@ -258,11 +219,7 @@ export const ListField = ({
                   }
                   onTakeOut={(parts) => store.change(parts)}
                   onMove={(by, focusId) => move(item, by, focusId)}
-                  onRemove={() =>
-                    hasContent(item, definition) || isForGood(item)
-                      ? setRemovingKey(item.key)
-                      : remove(item)
-                  }
+                  onRemove={() => remove(item)}
                 />
               )
             })}
@@ -275,39 +232,22 @@ export const ListField = ({
         </ErrorHint>
       )}
       {!translating && (
-        <div className="flex">
-          <ActionButton
-            id={addId}
-            variant="secondary"
-            className="sfs-add-item"
-            reason={
-              items.length >= MAX_ITEMS
-                ? t("storefrontStudio.editor.items.full", { count: MAX_ITEMS })
-                : undefined
-            }
-            onClick={add}
-          >
-            <Plus />
-            {t("storefrontStudio.editor.items.add", named)}
-          </ActionButton>
-        </div>
+        <AddItemButton
+          id={addId}
+          count={items.length}
+          onClick={() => onOpenChange(add(), true)}
+        >
+          {t("storefrontStudio.editor.items.add", {
+            item: inSentence(itemLabel),
+            // For a language that keeps it as it is.
+            label: itemLabel,
+          })}
+        </AddItemButton>
       )}
       <div aria-live="polite" className="sr-only">
         {announcement}
       </div>
-      {removing && (
-        <AskPrompt
-          title={t("storefrontStudio.editor.items.remove.title", named)}
-          text={t("storefrontStudio.editor.items.remove.text", {
-            name: nameOf(definition, removing, block).name,
-            context: isForGood(removing) ? "forGood" : undefined,
-          })}
-          cancel={t("storefrontStudio.dialog.cancel")}
-          action={t("storefrontStudio.editor.blocks.actions.remove")}
-          onCancel={() => setRemovingKey(undefined)}
-          onConfirm={() => remove(removing)}
-        />
-      )}
+      {question}
     </div>
   )
 }

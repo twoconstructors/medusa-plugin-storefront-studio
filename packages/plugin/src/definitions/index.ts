@@ -1,12 +1,14 @@
 export { refuseUnknownKeys, type ContentError } from "./checks"
 export * from "./content"
 export {
+  listNamed,
   listsOf,
   type ContentTypeDefinition,
   type Definition,
 } from "./define"
 export {
   describeBlock,
+  describeContentType,
   describeDefinition,
   type BlockDescription,
   type DefinitionDescription,
@@ -31,6 +33,7 @@ export {
   mapItems,
   withListsOf,
   withoutIds,
+  withoutItemIds,
 } from "./items"
 export { isLocaleCode, ORIGINAL } from "./locales"
 export { productReferences, type ProductReference } from "./products"

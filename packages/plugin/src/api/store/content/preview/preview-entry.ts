@@ -2,7 +2,10 @@ import type { MedusaStoreRequest } from "@medusajs/framework/http"
 import { Modules, toSnakeCase } from "@medusajs/framework/utils"
 import {
   blockTypes,
-  listsIn,
+  itemsIn,
+  listNamed,
+  type Definition,
+  type DraftContent,
   type TranslatedFields,
 } from "../../../../definitions"
 import type { PreviewVersion } from "../../../../modules/storefront-studio/entries"
@@ -34,7 +37,8 @@ export async function toPreviewEntry(
   const { title, slug, translations } = content
   // An old version can have a block of a type that is gone.
   const blocks = content.blocks.filter((block) => blockTypes.has(block.type))
-  const typeModel = contentTypeOf(type).model
+  const definition = contentTypeOf(type)
+  const typeModel = definition.model
   const rows = toLiveRows(
     { id, type },
     { ...content, blocks },
@@ -47,6 +51,18 @@ export async function toPreviewEntry(
       .getTranslatableFields()
     const add = (rowId: string, model: string, fields?: TranslatedFields) =>
       texts.set(rowId, valuesOf(fields, switchedOn[toSnakeCase(model)]))
+    /** The items in the lists of the entry or of a block. */
+    const addItems = (
+      owner: Pick<DraftContent, "fields">,
+      ownerType: Definition
+    ) => {
+      for (const { list, item } of itemsIn(owner, "")) {
+        const field = listNamed(ownerType, list)
+        if (field) {
+          add(String(item.id), field.model, item.translations[locale])
+        }
+      }
+    }
 
     const { title: translatedTitle, fields } = translations[locale] ?? {}
     add(
@@ -55,17 +71,11 @@ export async function toPreviewEntry(
       translatedTitle && { title: translatedTitle }
     )
     add(TYPE_ROW_ID, typeModel, fields)
+    addItems(content, definition)
     for (const block of blocks) {
-      const { model, fields } = blockTypes.get(block.type)!
-      add(String(block.id), model, block.translations[locale])
-      for (const [list, items] of listsIn(block)) {
-        const field = fields[list]
-        if (field?.kind === "list") {
-          for (const item of items) {
-            add(String(item.id), field.model, item.translations[locale])
-          }
-        }
-      }
+      const blockType = blockTypes.get(block.type)!
+      add(String(block.id), blockType.model, block.translations[locale])
+      addItems(block, blockType)
     }
   }
   return await withBlocks(

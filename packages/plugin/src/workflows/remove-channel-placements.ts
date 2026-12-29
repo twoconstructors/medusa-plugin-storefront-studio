@@ -13,7 +13,8 @@ export type RemoveChannelPlacementsWorkflowInput = {
 }
 
 /**
- * Removes every placement of a sales channel's own, with an event for each. The
+ * Removes every placement of a sales channel's own, with an event for each, except
+ * one that is made and deleted with its entry, such as that of its settings. The
  * plugin runs it when a channel is deleted in Medusa.
  */
 export const storefrontStudioRemoveChannelPlacementsWorkflow = createWorkflow(

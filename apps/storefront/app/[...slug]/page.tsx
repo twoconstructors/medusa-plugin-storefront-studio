@@ -1,12 +1,13 @@
 import { notFound, redirect } from "next/navigation"
 import { PageContent } from "../../components/page-content"
-import { getPage } from "../../lib/content"
-import { metadataOf } from "../../lib/metadata"
+import { getPage, getSettings } from "../../lib/content"
+import { pageMetadata } from "../../lib/metadata"
 
 type Props = PageProps<"/[...slug]">
 
 export async function generateMetadata({ params }: Props) {
-  return metadataOf(await getPage(await slugOf(params)))
+  const slug = await slugOf(params)
+  return pageMetadata(...(await Promise.all([getPage(slug), getSettings("")])))
 }
 
 export default async function ContentPage({ params }: Props) {

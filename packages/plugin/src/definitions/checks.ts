@@ -1,3 +1,4 @@
+import type { ContentTypeDefinition } from "./define"
 import type { FieldProblem } from "./fields"
 import { isSame, ownValue } from "./is-same"
 import { isValidSlug, MAX_SLUG_LENGTH } from "./slug"
@@ -15,7 +16,9 @@ export type ContentError = {
     | "incomplete_group"
     | "invalid_locale"
     | "invalid_slug"
+    | "not_in_type"
     | "not_translatable"
+    | "nothing_to_copy"
     | "original_locale"
     | "required"
     | "slug_in_use"
@@ -121,10 +124,11 @@ export function checkSlug(
 }
 
 /**
- * Refuses what an entry that describes a record of Medusa cannot have, because the
- * record has it. `filled` tells for each key whether there is something in it.
+ * Refuses what the entries of a type cannot have, such as an address. `filled`
+ * tells for each key whether there is something in it.
  */
-export function refuseOfRecord(
+export function refuseNotInType(
+  { record }: ContentTypeDefinition,
   filled: Record<string, boolean>,
   path: string,
   errors: ContentError[]
@@ -133,8 +137,15 @@ export function refuseOfRecord(
     if (isFilled) {
       errors.push({
         path: path === "" ? key : `${path}.${key}`,
-        code: "belongs_to_product",
-        message: "This belongs to the product. Change it there.",
+        ...(record === undefined
+          ? {
+              code: "not_in_type",
+              message: "Content of this type cannot have this.",
+            }
+          : {
+              code: "belongs_to_product",
+              message: "This belongs to the product. Change it there.",
+            }),
       })
     }
   }

@@ -53,14 +53,15 @@ export const PublishSummary = ({
   languages,
   status,
   languageName,
-  isHomepage,
+  isHomepage = false,
+  visibility,
   onPublish,
   onClose,
 }: {
   /** Of the summary, with the name of what it is about. */
   title: string
-  /** Whose description it is. Missing for a page. */
-  product: EditedProduct | undefined
+  /** Whose description it is. Missing for anything else. */
+  product?: EditedProduct
   entry: Entry
   content: EditedContent
   definition: DefinitionDescription
@@ -72,7 +73,9 @@ export const PublishSummary = ({
   /** Of a language by its code, also of one that the store does not have. */
   languageName: (code: string) => string
   /** A homepage is there in every language, if need be in the original. */
-  isHomepage: boolean
+  isHomepage?: boolean
+  /** Who will see it, for an entry without sales channels of its own. */
+  visibility?: string
   /** With the languages that were switched, as parts of the draft. */
   onPublish: (switched: DraftParts) => void
   onClose: () => void
@@ -149,6 +152,7 @@ export const PublishSummary = ({
                 <ChangeList
                   changes={changes.filter((change) => !isBesideSwitch(change))}
                   contents={{ content: published, stored }}
+                  definition={definition}
                   blockTypes={blockTypes}
                   languageName={languageName}
                   hasSwitched={switched.size > 0}
@@ -156,7 +160,12 @@ export const PublishSummary = ({
               )}
             </Changes>
           ) : (
-            <GoesLive slug={content.slug} />
+            <GoesLive
+              // Without an address, the publish says that it is missing.
+              slug={
+                definition.is_addressed === false ? undefined : content.slug
+              }
+            />
           )}
           {languages && languages.languages.length > 0 && (
             <LanguageList
@@ -179,7 +188,9 @@ export const PublishSummary = ({
             />
           )}
           <Tip>
-            {product ? (
+            {visibility !== undefined ? (
+              visibility
+            ) : product ? (
               <ProductVisibility product={product.product} />
             ) : (
               <Channels ids={content.sales_channel_ids} />
@@ -231,13 +242,18 @@ const Section = ({
   )
 }
 
-/** In place of the list for a page that nobody sees yet, or not any more. */
-const GoesLive = ({ slug }: { slug: string }) => {
+/** In place of the list for an entry that nobody sees yet, or not any more. */
+const GoesLive = ({
+  slug,
+}: {
+  /** Missing for a type without an address of its own. */
+  slug: string | undefined
+}) => {
   const { t } = useTranslation()
   const context = useTextContext()
   const text = (key: string) =>
     t(`storefrontStudio.editor.publish.summary.${key}`, {
-      address: `/${slug}`,
+      address: slug === undefined ? undefined : `/${slug}`,
       context,
     })
   return (
@@ -246,10 +262,7 @@ const GoesLive = ({ slug }: { slug: string }) => {
         <Line
           kind="added"
           name={text("goesLive")}
-          // Without an address, the publish says that it is missing.
-          text={
-            slug === "" && context !== "product" ? "" : text("goesLiveAt")
-          }
+          text={slug === "" ? "" : text("goesLiveAt")}
         />
       </ul>
     </Section>
@@ -304,19 +317,27 @@ const publishedAt = ({ published_at }: PublishedVersion) =>
 const ChangeList = ({
   changes,
   contents,
+  definition,
   blockTypes,
   languageName,
   hasSwitched,
 }: {
   changes: Change[]
   contents: { content: EditedContent; stored: EditedContent }
+  definition: DefinitionDescription
   blockTypes: DefinitionDescription[]
   languageName: (code: string) => string
   /** Whether a language is on or off in place of what it is now. */
   hasSwitched: boolean
 }) => {
   const { t } = useTranslation()
-  const lines = useSummaryLines(changes, contents, blockTypes, languageName)
+  const lines = useSummaryLines(
+    changes,
+    contents,
+    definition,
+    blockTypes,
+    languageName
+  )
   return lines.length > 0 ? (
     <ul className="sfs-summary-list shadow-elevation-card-rest rounded-lg">
       {lines.map((line, index) => (
@@ -456,7 +477,7 @@ const useStateText = (originalName: string | undefined) => {
           : t("storefrontStudio.editor.publish.summary.missing", {
               count: missing,
               language: originalName,
-              // What is off shows nothing in the original.
+              // What is off shows none of its texts, whichever are missing.
               context: !is_enabled
                 ? "off"
                 : originalName === undefined

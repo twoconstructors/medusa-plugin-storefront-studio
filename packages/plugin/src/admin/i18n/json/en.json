@@ -6,7 +6,124 @@
       "chosen": "Storefront section: {{name}}",
       "sections": "Storefront sections",
       "website": "Website",
-      "store": "Store"
+      "store": "Store",
+      "configuration": "Configuration"
+    },
+    "settings": {
+      "title": "Site settings",
+      "loading": "Loading the site settings",
+      "error": "The site settings could not be loaded",
+      "live": "The site settings are live",
+      "live_channel": "The settings for {{name}} are live",
+      "publish": "Publish the site settings",
+      "publish_channel": "Publish the settings for {{name}}",
+      "goesLive": "Goes live at once in every sales channel that doesn’t have settings of its own.",
+      "goesLive_channel": "Goes live at once in {{name}}, in place of the default settings.",
+      "nameFor": "{{type}} for {{name}}",
+      "nameFor_deleted": "{{type}} for a deleted sales channel",
+      "nameFor_unknown": "{{type}} for one sales channel",
+      "missing": {
+        "title": "These settings don’t exist",
+        "text": "They may have been deleted, on their own or with their sales channel.",
+        "back": "Open the default settings"
+      },
+      "sets": {
+        "label": "Settings for",
+        "default": "Default settings",
+        "unknown": "Unknown sales channel",
+        "thisChannel": "this sales channel",
+        "forbidden": "Your role in Medusa may not see sales channels, so their names aren’t shown.",
+        "failed": "Which sales channels have their own could not be loaded.",
+        "others": "{{count}} more",
+        "menu": "More for these settings",
+        "ofDefault": {
+          "live": "Used by {{names}}.",
+          "draft": "{{names}} will use these once they are published.",
+          "liveUnknown": "Used by every sales channel that doesn’t have its own.",
+          "draftUnknown": "Every sales channel that doesn’t have its own will use these once they are published.",
+          "nobody": "No sales channel uses these, because every one has its own.",
+          "own_one": "{{names}} has its own.",
+          "own_other": "{{names}} have their own.",
+          "waiting_one": "{{names}} has its own, which aren’t published yet.",
+          "waiting_other": "{{names}} have their own, which aren’t published yet."
+        },
+        "ofChannel": {
+          "live": "Used only by {{name}}, in place of the default settings.",
+          "draft": "Not published yet. Until then, {{name}} uses the default settings.",
+          "draftOnly": "Not published yet. Until then, {{name}} has no settings.",
+          "gone": "This sales channel was deleted, so nothing uses these settings."
+        },
+        "add": {
+          "action": "Add for a channel",
+          "title": "Add settings for a channel",
+          "channel": "Sales channel",
+          "choose": "Choose a sales channel",
+          "hasOwn": "{{name}} (has its own)",
+          "start": "Start from",
+          "copy": "A copy of the default settings",
+          "copyText": "Texts and translations are copied once",
+          "copyNothing": "There are no default settings yet",
+          "empty": "Empty settings",
+          "emptyText": "You fill in everything",
+          "onlyOwn": "The channel uses only its own settings from now on.",
+          "onlyOwnText": "Later changes to the default don’t reach it, and a field you leave empty stays empty.",
+          "notYet": "Nothing changes on the storefront until you publish the new settings.",
+          "create": "Create",
+          "done": "The settings for {{name}} were created",
+          "wasThere": "{{name}} has its own settings already. They are open now.",
+          "unsaved": "Nothing was created, because your changes to the settings that are open could not be saved. Close this to see why.",
+          "gone": "This sales channel was deleted in the meantime. Choose another one.",
+          "forbidden": "Your role in Medusa may not see sales channels, so you can’t choose one.",
+          "failed": "The sales channels could not be loaded.",
+          "none": "Every sales channel has its own settings already."
+        },
+        "delete": {
+          "action": "Delete these settings",
+          "default": "The default settings can’t be deleted",
+          "title": "Delete the settings for {{name}}?",
+          "atOnce": "The default settings take over at once in {{name}}.",
+          "noDefault": "The default settings aren’t published, so {{name}} has no settings from then on.",
+          "neverLive": "They were never published, so nothing changes on the storefront.",
+          "nobody": "Their sales channel was deleted, so nothing changes on the storefront.",
+          "forGood": "They are deleted for good, with their translations and earlier versions.",
+          "confirm": "Delete",
+          "done": "The settings for {{name}} were deleted"
+        }
+      },
+      "groups": {
+        "shop": {
+          "title": "Shop",
+          "text": "Shown in the header, footer and browser tab."
+        },
+        "contact": {
+          "title": "Contact",
+          "text": "Visitors see these. Order emails use Medusa’s own settings."
+        },
+        "announcement": {
+          "title": "Announcement",
+          "text": "A line above the header. Leave it empty to hide it."
+        },
+        "social": {
+          "title": "Social links"
+        },
+        "search": {
+          "title": "Search engines and sharing",
+          "text": "Used by pages that don’t set their own."
+        }
+      },
+      "announcement": "Text",
+      "sharingImage": "Shown when someone shares a link",
+      "social": {
+        "add": "Add link",
+        "address": "{{network}} address",
+        "remove": "Remove {{network}}"
+      },
+      "history": {
+        "changes": "What restoring it changes in your draft",
+        "nothing": "Nothing. It is the same as your draft.",
+        "loading": "Loading the version",
+        "failed": "The version could not be loaded, so what is different isn’t shown."
+      }
     },
     "pages": {
       "title": "Pages",
@@ -459,8 +576,10 @@
           "onlyLanguages": "Only the languages below are different.",
           "goesLive": "This page goes live",
           "goesLive_product": "This description goes live",
+          "goesLive_settings": "These settings go live",
           "goesLiveAt": "Visitors find it at {{address}}",
           "goesLiveAt_product": "In place of Medusa’s plain one",
+          "goesLiveAt_settings": "Your storefront shows them on every page",
           "fields": {
             "changed": "{{fields}} changed",
             "confirmed": "{{fields}} marked as still correct",
@@ -495,8 +614,10 @@
         "save": "Your changes are not saved.",
         "publish": "The page was not published.",
         "publish_product": "The description was not published.",
+        "publish_settings": "The site settings were not published.",
         "maybe_publish": "The page may be published already, but the answer was lost.",
         "maybe_publish_product": "The description may be published already, but the answer was lost.",
+        "maybe_publish_settings": "The site settings may be published already, but the answer was lost.",
         "restore": "The version was not restored.",
         "maybe_restore": "The version may be your draft already, but the answer was lost."
       },
@@ -505,12 +626,15 @@
         "no_answer_publish": "The connection was lost, or the server has a problem. Your changes are saved. Try again.",
         "no_answer_maybe_publish": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the page is live.",
         "no_answer_maybe_publish_product": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the description is live.",
+        "no_answer_maybe_publish_settings": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the site settings are live.",
         "no_answer_restore": "The connection was lost, or the server has a problem. Your draft is as it was. Try again.",
         "no_answer_maybe_restore": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether it is. Until then, you can’t change anything.",
         "conflict": "Someone else saved this page first.",
         "conflict_product": "Someone else saved this description first.",
+        "conflict_settings": "Someone else saved the site settings first.",
         "deleted": "This page was deleted in the meantime. Copy the texts that you want to keep.",
         "deleted_product": "This description was deleted in the meantime, on its own or with its product. Copy the texts that you want to keep.",
+        "deleted_settings": "These settings were deleted in the meantime, on their own or with their sales channel. Copy the texts that you want to keep.",
         "signed_out": "Your login has ended. Sign in again in another tab, then come back and try again.",
         "maybe_created": "The connection was lost while this page was being created, so it may exist already. Look for it in the list of pages. If it is there and you create it again, you have it twice."
       },
@@ -520,8 +644,10 @@
       "conflict": {
         "title": "{{name}} saved this page while you were editing",
         "title_product": "{{name}} saved this description while you were editing",
+        "title_settings": "{{name}} saved the site settings while you were editing",
         "titleNoName": "This page was saved while you were editing",
         "titleNoName_product": "This description was saved while you were editing",
+        "titleNoName_settings": "The site settings were saved while you were editing",
         "notSaved_one": "Your last change isn’t saved.",
         "notSaved_other": "Your last {{count}} changes aren’t saved.",
         "copy": "Copy what you need, then load {{name}}’s version and carry on from there.",
@@ -566,6 +692,7 @@
         "nothingToRedo": "There is nothing to redo.",
         "publishing": "The page is being published.",
         "publishing_product": "The description is being published.",
+        "publishing_settings": "The site settings are being published.",
         "viewing": "You’re looking at an earlier version.",
         "undone": "Undone. {{changes}}",
         "redone": "Redone. {{changes}}"
@@ -595,6 +722,7 @@
           "text": "Your draft has changes you haven’t published. Restoring the version from {{date}} replaces them.",
           "live": "The live page doesn’t change.",
           "live_product": "The live description doesn’t change.",
+          "live_settings": "The live settings don’t change.",
           "action": "Replace draft"
         }
       },
@@ -773,6 +901,7 @@
         "title": "Translations",
         "text": "A language that is off gets “page not found”.",
         "text_product": "A language that is off shows Medusa’s plain description.",
+        "text_settings": "A language that is off shows the original settings.",
         "text_homepage": "A language that is off gets “page not found” at this page’s address. As the homepage, it still shows there, in the original."
       },
       "channels": {
@@ -807,8 +936,11 @@
         "noneMissing": "No text is missing.",
         "fallback": "Missing texts show in {{language}}. Blocks are the same in every language, so add, move or set them up in the original.",
         "fallback_unnamed": "Missing texts show in the original language. Blocks are the same in every language, so add, move or set them up in the original.",
+        "fallbackSettings": "Missing texts show in {{language}}. Social links are the same in every language, so add or remove them, or choose their network, in the original.",
+        "fallbackSettings_unnamed": "Missing texts show in the original language. Social links are the same in every language, so add or remove them, or choose their network, in the original.",
         "isOff": "This page is off in {{language}}, so visitors don’t see it there.",
         "isOff_product": "This description is off in {{language}}, so visitors see Medusa’s plain one there. You can turn it on when you publish.",
+        "isOff_settings": "The settings are off in {{language}}, so visitors see the original ones there. You can turn them on when you publish.",
         "isOff_homepage": "This page is off in {{language}}, so visitors see it there only as the homepage, in the original.",
         "text": "{{language}}: {{text}}",
         "text_unnamed": "Original: {{text}}",

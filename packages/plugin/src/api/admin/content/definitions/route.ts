@@ -6,7 +6,7 @@ import {
   blockTypes,
   contentTypes,
   describeBlock,
-  describeDefinition,
+  describeContentType,
 } from "../../../../definitions"
 
 export async function GET(
@@ -14,7 +14,7 @@ export async function GET(
   res: MedusaResponse
 ): Promise<void> {
   res.json({
-    content_types: [...contentTypes.values()].map(describeDefinition),
+    content_types: [...contentTypes.values()].map(describeContentType),
     block_types: [...blockTypes.values()].map(describeBlock),
   })
 }

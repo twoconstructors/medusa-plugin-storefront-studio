@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
-import { groupChanges, type Change } from "./changes"
+import { groupChanges, ownListOf, type Change } from "./changes"
 import { listOfItems } from "./definitions"
 import type { DraftState } from "./draft-store"
-import { describesProduct } from "./edited-type"
+import { isForSearch } from "./edited-type"
 import { inSentence } from "./use-content-error-text"
 import { useWordList } from "./use-edited-at"
 import { useNamedChanges, useNamesIn } from "./use-named-changes"
@@ -23,24 +23,25 @@ const NOTES = ["confirmed", "unconfirmed", "kept", "unkept"]
 const blockOf = (change: Change | undefined) =>
   change && "block" in change ? change.block : undefined
 
-/** Whether it is in a field that the entry itself has. */
-const isOwnField = (change: Change): boolean =>
-  !blockOf(change) && "field" in change && change.field !== undefined
-
-/** Whether that is what visitors read, and nothing for search engines. */
-const isContent = (change: Change): boolean =>
-  "definition" in change &&
-  change.definition !== undefined &&
-  describesProduct(change.definition)
+/** Whether it is in a field of the entry itself that is for search engines. */
+const isSearch = (change: Change): boolean =>
+  !blockOf(change) &&
+  !("item" in change && change.item) &&
+  "field" in change &&
+  change.field !== undefined &&
+  isForSearch(change.field.name)
 
 /**
  * One line for each block and each setting that is different, and for their texts in
- * a language, by the names that the list of unsaved changes has.
+ * a language, by the names that the list of unsaved changes has. A list of the entry
+ * itself has one line for all of its items, as it has in a block.
  */
 export function useSummaryLines(
   /** Without what is in the parts that are added. */
   changes: Change[],
   contents: Pick<DraftState<never>, "content" | "stored">,
+  /** Of the entry. */
+  definition: DefinitionDescription,
   blockTypes: DefinitionDescription[],
   languageName: (code: string) => string
 ): SummaryLine[] {
@@ -52,23 +53,29 @@ export function useSummaryLines(
     t(`storefrontStudio.editor.${key}`, values)
 
   const groups = groupChanges(changes)
-  // Those that are in no block have a line each, in this order.
+  // Those that are in no block and no list have a line each, in this order.
   const settings = useNamedChanges(
-    changes.filter((change) => !blockOf(change)),
+    changes.filter(
+      (change) => !blockOf(change) && ownListOf(change) === undefined
+    ),
     contents,
     blockTypes,
     languageName
   )
+  const inLanguage = (name: string, locale: string | undefined) =>
+    locale === undefined ? name : `${name} (${languageName(locale)})`
 
   /** Of the field in the block, which for all that is in an item is its list. */
   const fieldLabel = (change: Change): string => {
     const place = { definition: undefined, ...change }
     const list =
       "item" in change && change.item && place.definition
-        ? listOfItems(blockTypes, place.definition)
+        ? listOfItems([definition, ...blockTypes], place.definition)
         : undefined
     return nameOf({ ...place, ...list, item: undefined }).label ?? ""
   }
+
+  const noteOf = ({ kind }: Change) => (NOTES.includes(kind) ? kind : "changed")
 
   const textOfBlock = (group: Change[]): string => {
     const [first] = group
@@ -84,7 +91,7 @@ export function useSummaryLines(
     const labels = new Map<string, Set<string>>()
     for (const change of group) {
       if (change.kind !== "blockLanguages") {
-        const note = NOTES.includes(change.kind) ? change.kind : "changed"
+        const note = noteOf(change)
         const others = labels.get(note) ?? []
         labels.set(note, new Set([...others, fieldLabel(change)]))
       }
@@ -113,24 +120,33 @@ export function useSummaryLines(
   const lines = groups.map((group): SummaryLine => {
     const [first] = group
     const block = blockOf(first)
+    const locale = "locale" in first ? first.locale : undefined
+    if (!block && ownListOf(first) !== undefined) {
+      const notes = new Set(group.map(noteOf))
+      const [note] = notes
+      return {
+        kind: "changed",
+        name: inLanguage(fieldLabel(first), locale),
+        text: text(`changes.${notes.size === 1 ? note : "changed"}`),
+      }
+    }
     if (!block) {
       const setting = settings.shift()
       return {
-        kind: isOwnField(first) && !isContent(first) ? "search" : "changed",
+        kind: isSearch(first) ? "search" : "changed",
         name: setting?.label ?? "",
         // The text itself can be long, and is in the form.
         text: setting?.text ? text("changes.changed") : (setting?.note ?? ""),
       }
     }
     const isWhole = !("item" in first)
-    const locale = "locale" in first ? first.locale : undefined
-    const { block: name = "" } = nameOf({ block })
+    const { owner: name = "" } = nameOf({ block })
     return {
       kind:
         isWhole && (first.kind === "added" || first.kind === "removed")
           ? first.kind
           : "changed",
-      name: locale === undefined ? name : `${name} (${languageName(locale)})`,
+      name: inLanguage(name, locale),
       text: textOfBlock(group),
     }
   })

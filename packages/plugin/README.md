@@ -1,8 +1,8 @@
 # medusa-plugin-storefront-studio
 
-Content pages and rich product descriptions for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
+Content pages, rich product descriptions and site settings for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with six kinds of blocks: Hero, Product grid, Image with text, Rich text, FAQ and Call to action, and with [blocks of your own](#your-own-blocks). The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language. Each product can have [a rich description](#product-descriptions), with blocks, translations, history and preview as a page has.
+> **Before the first release.** The plugin is not on npm yet. It has pages with six kinds of blocks: Hero, Product grid, Image with text, Rich text, FAQ and Call to action, and with [blocks of your own](#your-own-blocks). The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language. Each product can have [a rich description](#product-descriptions), with blocks, translations, history and preview as a page has. [Site settings](#site-settings) have what every page of a storefront shares, and each sales channel can have its own.
 
 ## Set up
 
@@ -291,7 +291,7 @@ An earlier version of a page still has the block. After restoring one, the edito
 
 ## The Storefront section
 
-Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages**, [**Media**](#media) and [**Product descriptions**](#product-descriptions). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
+Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages**, [**Media**](#media), [**Product descriptions**](#product-descriptions) and [**Site settings**](#site-settings). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
 
 - **Translations** says "All ready", "1 of 2 ready" or "Not started", over the languages that are on for the page. A language is ready when no text is missing or out of date. Point at it, tap it or go to it with the keyboard to read which languages need work: how many of their texts are missing or out of date, or that they are not started. A page that is off in every language has nothing left to translate, so it says "All ready".
 - **On a phone,** a page has its title and its status, and its translations only when they need work. Tap it to open it, tap the translations to read which languages need work, or tap the three dots for its menu. The number of results is shown only when the list has more than one page. The button at the top opens the menu with the sections. In a window that is too narrow for all columns, the list scrolls sideways.
@@ -328,6 +328,27 @@ A description opens in [the editor](#the-editor) of the pages, with these differ
 - **There is no Settings tab.** Switch languages in the summary that **Publish** opens, also when nothing else has changed since the last publish. A language that is off shows Medusa's plain description.
 - **The preview** shows the product's page on the storefronts that show one of its sales channels. A product that is not published in Medusa is shown without its name, price and photos. Its description can be published already, and visitors see it once the product is published.
 - **When the product is deleted** in Medusa, its description is too. The editor says so if it is open, and the texts can still be copied.
+
+### Site settings
+
+**Site settings**, at `/app/storefront/settings`, has what every page of your storefront shares: the name, the logo and the text of the footer, the contact details, an announcement, the social links, and the texts and the image for search engines and shared links that a page without its own gets. Your storefront reads them from [one route](#get-storecontentsettings).
+
+- **Nothing is stored** until the first change. From then on, the form saves itself like [the editor](#the-editor), and visitors see nothing of it until you publish. <kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>Z</kbd> undoes a change, and with <kbd>Shift</kbd> too, redoes it.
+- **Publish** opens a summary of what is different first. Only the name of the site is required, and an address for each social link.
+- **Add link** adds a social link. Choose its network, or "Other", and type its address. The bin removes it, and asks first when it has an address.
+- **The language** is chosen at the top, in a store that has more than one, and works as in [the editor](#the-editor): each text has its original above it, and one that was changed in Medusa has its two versions to choose from. A social link can have another address in a language. Add and remove links, and choose their network, in the original.
+- **To switch a language on or off,** use the summary that **Publish** opens, also when nothing else has changed since the last publish. A language that is off shows the original settings.
+- **History,** the clock at the top, lists the published versions. Click one to read what restoring it changes in your draft. **Restore as draft** puts it in the place of the draft, and asks first when the draft has changes that are not published. Visitors see nothing until you publish.
+
+These are the default settings. They apply to every sales channel that has no settings of its own.
+
+**In a store with several sales channels,** a bar above the form says who uses the settings that are open, and **Settings for** chooses others. What you changed is saved first. A channel's own settings have an address of their own, such as `/app/storefront/settings/sfentry_01…`.
+
+- **Add for a channel** gives a sales channel its own settings. They start as a copy of the default ones, with the translations, or empty. Visitors get them when you publish them, and the default ones until then.
+- **The two are never mixed.** From its first publish on, the channel uses only its own settings: later changes to the default ones do not reach it, and a field that you leave empty stays empty.
+- **To go back to the default settings,** use **Delete these settings** in the menu at the end of the bar. They take over at once. The channel's own are deleted for good, with their translations and their history. The default settings cannot be deleted.
+- **When a sales channel is deleted** in Medusa, its settings are too.
+- **When your role may not see sales channels,** they are shown without their names, and you cannot add settings for one.
 
 ### The editor
 
@@ -387,7 +408,7 @@ Click an image to open it. It has an address of its own, such as `/app/storefron
 - **The file name** is what the library calls the image. Visitors do not see it.
 - **The alt text** is read out to people who cannot see the image. It is the same everywhere the image is used. There is no draft: visitors get it as soon as you click **Save**.
 - **In a store with several languages,** choose one above the image to translate the alt text. The original is above the field. An empty translation shows the original. The rest of the drawer is only in the original.
-- **Used in** lists the pages and product descriptions that use the image, in a draft or live, in any language. Click one to open it.
+- **Used in** lists the pages, product descriptions and [site settings](#site-settings) that use the image, in a draft or live, in any language. Settings of one sales channel name it. Click one to open it.
 - **What you did not save** is lost when you close the drawer, choose another language or go to another page, so you are asked first.
 - **When the answer to a save is lost,** the drawer looks whether it was made. When it cannot find out, it says that your changes may be saved already. Click **Save** again: it looks first, and sends only what is missing.
 - **Delete** removes the image and its file for good. It cannot be used while a page uses the image. When only earlier versions of pages do, you are told which ones, because the image would be missing if you restored one.
@@ -397,6 +418,8 @@ Click an image to open it. It has an address of its own, such as `/app/storefron
 
 These routes need the publishable API key, in the header `x-publishable-api-key`, as Medusa's other store routes do. They return published content only. A change to a draft is not visible until it is published. The one exception is [the preview](#preview-a-draft), which needs a token as well.
 
+Every answer depends on the publishable key, on `sales_channel_id` and on the language. The key, and a language that comes from a header, are not in the address, so a shared cache, such as a CDN, has to tell answers apart by the headers `x-publishable-api-key` and `x-medusa-locale` too, or one storefront could get the content of another.
+
 ### Sales channels
 
 A page is in all sales channels or in chosen ones, and a storefront gets only the pages of its publishable key's channels. Two pages can have the same address when they share no channel, so each storefront can have its own `/about-us`.
@@ -405,7 +428,7 @@ A key with one channel needs nothing more. With several, add `?sales_channel_id=
 
 - the list has the pages of all the key's channels, each once;
 - an address that leads to more than one page gets a `400` with `code: "sales_channel_required"`;
-- the homepage is the default one.
+- the homepage is the default one, and so are the site settings.
 
 A key without a sales channel gets a `400`, and so does a channel that is not one of the key's. No answer has a channel's id.
 
@@ -415,14 +438,14 @@ Name the language as for Medusa's products: with `?locale=de-DE`, or with the he
 
 - **What is not translated is in the original,** text by text. So a page is there in every language of your store, also in one that you add later, unless an editor switched the language off for it.
 - **A page has one address in each language:** its own there, or else the original's. Only that one works. When the German address is `ueber-uns`, then `about-us` gives a `404` with `?locale=de-DE`, and `ueber-uns` gives a `404` without it. Use `alternates` to link from one language to another.
-- **A page that is off in the language** gives a `404`, and is neither in the list nor in its `count`. Only `GET /store/content/home` never disappears: it returns the homepage in the original then, with `locale: null`.
+- **A page that is off in the language** gives a `404`, and is neither in the list nor in its `count`. Only `GET /store/content/home` and `GET /store/content/settings` never disappear for a language: they answer in the original then, with `locale: null`.
 - **A language that the store does not have** gives the original, with `locale: null`, and so does the one in `defaultLocale`. The store's languages are read for each request, so a language that you remove in Medusa is gone at once. Its translations stay, and are back when you add it again.
 
 Adding or removing a language of the store sends no event of this plugin, so refresh your storefront's pages yourself after it.
 
 ### `GET /store/content/entries/:type/:slug`
 
-One entry with its blocks, in the order of the page. The only type with addresses so far is `page`; the description of a product has [a route of its own](#get-storecontentproductsproduct_id). With `/page/ueber-uns?locale=de-DE`:
+One entry with its blocks, in the order of the page. The only type with addresses so far is `page`; [the description of a product](#get-storecontentproductsproduct_id) and [the site settings](#get-storecontentsettings) have routes of their own. With `/page/ueber-uns?locale=de-DE`:
 
 ```json
 {
@@ -482,7 +505,7 @@ One entry with its blocks, in the order of the page. The only type with addresse
 }
 ```
 
-- **`product_id`** is the product that a description is for, and `null` for a page.
+- **`product_id`** is the product that a description is for, and `null` for everything else.
 - **`locale`** is the language of the answer, or `null` for the original. It is the language that you asked for also when some texts, or all of them, are not translated.
 - **`alternates`** has the page's address in every language that it is live in, for a language switcher and `hreflang` tags. The original comes first. Its `locale` is your `defaultLocale`, or `null` when you did not set that option.
 - **`slug` is the page's whole address** in the language of the answer, without the leading slash. Today it is one part, such as `about-us`, but a later version may allow `about/team`. Do not build a storefront route that takes only one part: in Next.js, use `[...slug]` and join the parts with `/`. Pass the slug through `encodeURIComponent` when you put it in the request's address.
@@ -570,6 +593,64 @@ The rich description of a product, with its blocks, as `{ "entry": … }` in the
 
 When you cache the answer, refresh it after Medusa's own product events too. A product that is unpublished or leaves a sales channel sends no event of this plugin.
 
+### `GET /store/content/settings`
+
+What every page of the storefront shares, as `{ "entry": … }` in the form above:
+
+```json
+{
+  "entry": {
+    "id": "sfentry_01…",
+    "type": "settings",
+    "product_id": null,
+    "locale": null,
+    "title": "",
+    "slug": "",
+    "alternates": [
+      { "locale": "en-US", "slug": "" },
+      { "locale": "de-DE", "slug": "" }
+    ],
+    "published_at": "2026-12-29T10:00:00.000Z",
+    "is_homepage": false,
+    "fields": {
+      "site_name": "Linen & Co",
+      "logo": {
+        "url": "https://files.example.com/….svg",
+        "alt": "Linen & Co",
+        "width": 160,
+        "height": 40
+      },
+      "footer_text": "Linen since 1990.",
+      "email": "hello@example.com",
+      "phone": "",
+      "announcement": "Free shipping this week",
+      "social_links": [
+        {
+          "id": "sfsocial_01…",
+          "fields": {
+            "network": "instagram",
+            "link": { "url": "https://instagram.com/example" }
+          }
+        }
+      ],
+      "seo_title": "",
+      "seo_description": "",
+      "seo_image": null
+    },
+    "blocks": []
+  }
+}
+```
+
+- **Which settings:** those of the sales channel, once they are published, or else the default ones. The two are never mixed: a field that is empty in the channel's own is empty in the answer. A key with several channels gets the default ones, unless it names a channel in `sales_channel_id`. When none are published, the answer is the usual `404`, so have a name to show without them.
+- **`title`, `slug` and `blocks`** are always empty, also `slug` in `alternates`, which only says in which languages the settings are live.
+- **Languages** work as on a page, field by field, but settings that are off in a language are still returned, in the original with `locale: null`.
+- **`site_name`** is required to publish, and so is the `link` of each social link. Every other field can be empty. `footer_text` is plain, and can have line breaks.
+- **`social_links`** are in the order to show them. `network` is `instagram`, `facebook`, `tiktok`, `youtube`, `x`, `linkedin`, `pinterest` or `other`. Later versions can add more, so show one that you do not know as `other`. `link` can be another one in a language, and is `null` when it was broken without the plugin: leave such an item out.
+- **`seo_title`, `seo_description` and `seo_image`** are for pages that have none of their own. The answer for a page never has them: put them in yourself. A page without `seo_title` shows its own title before this one.
+
+When you cache the answer, refresh everything that shows settings after each [event of an entry](#react-to-changes) with the `type` `settings`, and after one [of an image](#when-an-image-changes) that has such an entry in `entries`. Neither says for which channel they are.
+
 ### `GET /store/content/entries/:type`
 
 The published entries of a type, for sitemaps and static builds. They have the form above, without `blocks`. The last published comes first.
@@ -578,7 +659,7 @@ The published entries of a type, for sitemaps and static builds. They have the f
 { "entries": [], "count": 0, "offset": 0, "limit": 20 }
 ```
 
-`limit` is 20 unless you give another, and at most 100. Use `offset` to get the next page. `count` is the number of entries on all pages. A publish, an unpublish or a delete between two requests moves the entries, so one can appear twice or be missed. An unknown type gives the same `404`, and so does `product`: only [its own route](#get-storecontentproductsproduct_id) has descriptions.
+`limit` is 20 unless you give another, and at most 100. Use `offset` to get the next page. `count` is the number of entries on all pages. A publish, an unpublish or a delete between two requests moves the entries, so one can appear twice or be missed. An unknown type gives the same `404`, and so do `product` and `settings`, which only [their](#get-storecontentproductsproduct_id) [own routes](#get-storecontentsettings) have.
 
 The list includes pages that are hidden from search engines. Leave those with `fields.hide_from_search` out of a sitemap. Without a `locale`, it has every page, with its address in each language in `alternates`, so a sitemap needs no requests for the other languages. With a `locale`, it has the pages that are on in that language.
 
@@ -611,7 +692,7 @@ These routes are for a signed-in admin user, and are the same for every content 
 | Route | Does |
 | --- | --- |
 | `GET /admin/content/entries` | [Lists entries](#list-entries), with filters, sorting, `offset` and `limit` |
-| `POST /admin/content/entries` | Creates one, from its `type` and any of the draft's content |
+| `POST /admin/content/entries` | Creates one, from its `type` and any of the draft's content. [Site settings](#site-settings-through-the-api) are created without content |
 | `GET /admin/content/entries/:id` | Returns the entry with its draft |
 | `POST /admin/content/entries/:id` | Saves the whole draft |
 | `DELETE /admin/content/entries/:id` | Deletes the entry and its history for good |
@@ -625,7 +706,7 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/products` | [Lists the products](#list-products-with-their-descriptions) of your Medusa store with their descriptions, with filters, sorting, `offset` and `limit` |
 | `GET /admin/content/storefronts` | Returns `{ storefronts }`, [the option](#storefronts) with all five keys: `sales_channel_ids` is `null` for all channels |
 | `GET /admin/content/languages` | Returns `{ languages, original }`: the store's languages that pages can be translated to, each as `{ code, name }`, and in the same form your `defaultLocale`, or `null` without it |
-| `GET /admin/content/placements` | Lists the homepages, the default first, with `offset` and `limit` |
+| `GET /admin/content/placements` | Lists the homepages and whose site settings there are, as `{ id, role, sales_channel_id, entry_id }` with the `role` `homepage` or `settings`, with `offset` and `limit` |
 | `POST /admin/content/placements` | Sets or replaces a homepage, at once |
 | `DELETE /admin/content/placements/:id` | Removes a channel's own homepage, so that the default takes over |
 | `GET /admin/content/definitions` | [Describes the content types and blocks](#content-types-and-blocks), with their fields |
@@ -703,6 +784,26 @@ Saving, publishing and restoring need the draft's current `revision`, which is i
 - **`409`, `code: "revision_conflict"`:** someone saved the draft in the meantime. `revision`, `saved_at` and `saved_by` say which revision is current, and who saved it and when. Nothing was changed.
 - **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. A path into a list goes on with the item, as in `blocks.<block id>.fields.questions.<question id>.fields.answer`. A block or an item without an `id` has its position there, from 0. `duplicate_id` is at an `id` that is there twice or that another page has, `invalid_id` at one that the server cannot have given, and `too_many_items` at a list with more than 100 items. `slug_in_use` also has `used_by`, with the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage. `unknown_image` is at a field with [an image that does not exist](#images), and `invalid_option` at a choice whose value is not one of [its options](#content-types-and-blocks). `invalid_number` is at a number that is not a whole one in its range. A field with products has `too_many_items` for more than 100, `duplicate_id` for a product that is there twice, and one `unknown_product` for each that does not exist, with its id in the message. A collection that does not exist gives `unknown_collection`. One answer lists at most 1000 products and collections that do not exist, and a publish is refused until there are none. `invalid_id` is at such a field too, for an id with more than 100 characters. `unknown_block` is at the `type` of a block that has no definition, `unknown_field` at a field that its definition does not have, and `disabled_block` at the `type` of a new block that is [switched off](#switch-off-change-or-remove-a-block). What the stored draft has already, unchanged and in the same block, is not refused for its definition: a save keeps it, and `warnings` has the same path and code.
 - **`400`, `code: "entry_in_use"`:** the page is a homepage, so it cannot be unpublished or deleted. `placements` says where.
+
+### Site settings through the API
+
+[Site settings](#site-settings) are entries of the type `settings`: one default set, and at most one for each sales channel. Create a set first, which takes nothing but these keys:
+
+```json
+{ "type": "settings", "sales_channel_id": "sc_01…", "copy_default": true }
+```
+
+- **`sales_channel_id`** says whose set it is. Leave it out, or send `null`, for the default set. A channel that does not exist gives a `400`.
+- **`copy_default`** fills the first draft with a copy of the default set's draft and its translations. Without it, the draft is empty. It is refused with `code: "invalid_content"` and an error with the path `copy_default` and the code `nothing_to_copy` when there is no default set yet, and for the default set itself. The copy is made once: later changes to one set never reach the other.
+- **The set that is there** is returned as it is when the channel, or the default, has one already. So it is safe to send the request again, and one that is not published yet counts too.
+- **The answer** is `{ entry, warnings }`. `placements` of the entry has one item with the `role` `settings` and the `sales_channel_id`. That is also how you find whose a set is in `GET /admin/content/entries?type=settings`.
+
+Then save, publish and restore it with the routes above, like a page. What differs:
+
+- **There is no title, no address, no `sales_channel_ids` and no blocks.** Leave them out of a save, which refuses anything in them with the code `not_in_type`. Whose set it is cannot be changed.
+- **To give a channel the default set again,** delete its own. The default takes over at once, and nothing brings the deleted set back.
+- **The default set cannot be deleted,** because a channel without its own would lose what every page shares. No set can be unpublished, duplicated or previewed. The answer is a `400` with `type: "not_allowed"`. `/admin/content/placements` cannot set or remove them either.
+- **When a sales channel is deleted in Medusa,** its set is deleted for good.
 
 ### List entries
 
@@ -869,7 +970,7 @@ Post this to `/admin/content/placements`. `sales_channel_id` is the channel, or 
 - **The default can be replaced but not removed.** A channel's own can be both.
 - **Another page gets a new `id`.** Deleting with the `id` of a homepage that was replaced answers `404` and removes nothing. Posting the page that is already there keeps the `id`.
 - **A homepage stays available.** Before you unpublish it, delete it or take it out of the channel, choose another page or remove the channel's own.
-- **Each entry** in the admin API has `placements`, a list of `{ id, role, sales_channel_id }` that is empty for a page that is no homepage.
+- **Each entry** in the admin API has `placements`, a list of `{ id, role, sales_channel_id }` that is empty for a page that is no homepage. That of [site settings](#site-settings-through-the-api) says whose they are.
 - **A sales channel that is deleted in Medusa** loses its homepage. Its pages stay.
 
 ### Images
@@ -905,8 +1006,8 @@ To upload an image, send it as `file` in a multipart body, one in each request. 
 - **An image has no draft.** To change it, send any of `name`, `alt` and `translations`, as `{ "alt": "Linen", "translations": { "de-DE": "Leinen" } }`. What you leave out stays, and an empty text removes the translation. When two people change one text, the last one wins. Visitors get a new alt text at once, and [an event](#when-an-image-changes) names the live pages that use the image, as `used_in` counts them.
 - **`translations`** has the alt text in each language of the store. It is also in Medusa, under Settings → Translations. A language that the store does not have is refused with the code `unknown_locale`, and your `defaultLocale` with `original_locale`, because its text is `alt`.
 - **To use an image,** save its `id` in an image field of a draft, such as `seo_image`, or in a translation of one.
-- **`used_in`** lists the entries that use it, as `{ id, type, title }` with the title of the draft: those whose draft names it, and those that are live with it. `usage_count` is their number. An image that was put into a live page through Medusa's own translations is not counted.
-- **`earlier_versions`** lists the entries of which only earlier versions name it, with their number as `count`. Restoring such a version after the image was deleted leaves a gap, which you have to fill before you publish.
+- **`used_in`** lists the entries that use it, as `{ id, type, product_id, title, placements }` with the title of the draft, or for a description that of its product. [Site settings](#site-settings-through-the-api) have no title, and their `placements` say whose they are. Listed are the entries whose draft names it, and those that are live with it. `usage_count` is their number. An image that was put into a live page through Medusa's own translations is not counted.
+- **`earlier_versions`** lists the entries of which only earlier versions name it, with the same keys and the number of those versions as `count`. Restoring such a version after the image was deleted leaves a gap, which you have to fill before you publish.
 - **An image in use cannot be deleted.** The answer is a `400` with `code: "image_in_use"`, a `message` and `used_in`.
 - **An image that does not exist** can stay in a draft, for example after you restored a version. A save warns with the code `unknown_image` at the field, and a publish is refused with it, until you choose another image. In a language that the store does not have, and in your `defaultLocale`, it is only a warning.
 - **Deleting** also removes the translations. When the file storage fails, the image is gone all the same, and the server's log names the file that is left over.
@@ -948,13 +1049,14 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 - **`fields`** are in the order of the form. `name` is the key under `fields` in a draft.
 - **`kind`** is `text`, `textarea`, `rich_text`, `link`, `image`, `boolean`, `select`, `number`, `products`, `collection` or `list`. Later versions add more.
 - **`item_label`** is only there for a `list`: what to call one of its items, such as `"Question"`.
-- **`fields` of a `list`** are those of its items, in the same form. Only a block has a list, and an item has none. A `required` list needs an item to publish, and it is never `translatable` itself.
+- **`fields` of a `list`** are those of its items, in the same form. A block and a content type can have lists, and an item has none. A `required` list needs an item to publish, and it is never `translatable` itself.
 - **`options`** is only there for a `select`: `[{ "value": "left", "label": "Left" }, …]`. An option can have a `description` too, a sentence that says what it does. A draft has the `value` of one of them, and the first one when you leave the field out. Any other value is refused.
 - **`min`, `max` and `default`** are only there for a `number`, which is a whole one. A draft has the `default` when you leave the field out. A `number` can also have a `description`, which says what it counts.
 - **`only_when`** is only there for a field that counts just while another one of the same block or item has a certain value: `{ "field": "source", "value": "products" }`. Otherwise it is not `required` and not shown to visitors, but a draft keeps its value.
 - **`required`** fields must be filled in to publish. A draft can leave them empty.
 - **`together`** has groups of fields that must be all filled in or all empty to publish. A `required` field in a group is needed in any case, and is reported once, as `required`.
 - **`description`** is a sentence that says what a block is for, or `null` when there is none.
+- **`is_addressed`** is only there for a content type. It is `false` when its entries have no title, address and sales channels of their own, such as a product's description and the site settings.
 - **`is_enabled`** is only there for a block. It is `false` for one that is [switched off](#switch-off-change-or-remove-a-block): a new one is refused, and one that a draft has can still be edited.
 
 ## React to changes
@@ -970,6 +1072,8 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 The events of an entry have `{ id, type, slug, locales }`. A publish that changed the address adds `previous_slug`, so that a storefront can refresh both. The `slug` of a deleted entry is `null` when it was not live.
 
 `locales` has the addresses in other languages, as `{ locale, slug }`, with `previous_slug` when a publish changed one. It lists the languages in which the page has an address of its own, or had one before the publish. In every other language the page is, and was, at the original's address, so refresh `slug` and `previous_slug` there. Languages that are off are listed too.
+
+The `slug` of [site settings](#get-storecontentsettings) is always `null`, because they have no address: after an event with the `type` `settings`, refresh every page that shows them. Deleting a channel's own settings sends one too, and the default ones take over.
 
 `EntryEvents` has the names:
 
@@ -1007,7 +1111,7 @@ export const config: SubscriberConfig = {
 
 - `/`;
 - the addresses of both pages, because their `is_homepage` can change;
-- the default homepage's own address, when `sales_channel_id` is not `null` and either id is. The channel then stops or starts using the default, so the `is_homepage` of that page changes there too. The event does not name the page: it is the first in `GET /admin/content/placements`, with a `sales_channel_id` of `null`, if there is a default.
+- the default homepage's own address, when `sales_channel_id` is not `null` and either id is. The channel then stops or starts using the default, so the `is_homepage` of that page changes there too. The event does not name the page: it is in `GET /admin/content/placements`, with the `role` `homepage` and a `sales_channel_id` of `null`, if there is a default.
 
 After a publish, fetch `/` again too when the page is a homepage.
 
@@ -1053,3 +1157,13 @@ storefrontStudioPublishEntryWorkflow.hooks.validate(async ({ type, content }) =>
 ```
 
 The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow` and `storefrontStudioDeleteImageWorkflow`. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
+
+`storefrontStudioDeleteChannelEntryWorkflow` deletes the [site settings](#site-settings) of a sales channel that is gone. The plugin runs it by itself for each channel that is deleted in Medusa. Run it only for settings that were left over after an error. The server's log then names the channel:
+
+```ts
+const { result } = await storefrontStudioDeleteChannelEntryWorkflow(container).run({
+  input: { role: "settings", sales_channel_id: "sc_01…" },
+})
+```
+
+`result.deleted` is what was deleted, or `null`. It does nothing while the channel exists, and refuses a `role` such as `homepage`, whose page is not the channel's own.

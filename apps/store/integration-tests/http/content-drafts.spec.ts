@@ -740,6 +740,10 @@ medusaIntegrationTestRunner({
             entry_id,
             description: "",
           })
+          await service().createStorefrontStudioSettings({
+            entry_id,
+            site_name: "",
+          })
           await service().createStorefrontStudioRichTexts({
             entry_id,
             rank: 0,
@@ -758,8 +762,10 @@ medusaIntegrationTestRunner({
             image_id: "image_1",
             version_id: `version_of_${entry_id}`,
           })
-          // The tables of the other blocks, with the columns that they need.
+          // The tables of the other blocks and of items, with the columns that
+          // they need.
           for (const [table, columns] of [
+            ["social_link", ["link"]],
             ["hero", ["heading"]],
             ["product_grid", ["products"]],
             ["image_with_text", ["image", "heading", "text"]],
@@ -793,7 +799,7 @@ medusaIntegrationTestRunner({
            where table_schema = 'public' and column_name = 'entry_id'
              and starts_with(table_name, 'storefront_studio_')`
         )
-        expect(tables).toHaveLength(15)
+        expect(tables).toHaveLength(17)
         for (const { name } of tables) {
           const { rows } = await dbConnection.raw(
             "select entry_id from ??",

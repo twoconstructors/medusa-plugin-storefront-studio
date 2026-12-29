@@ -53,8 +53,8 @@ export function textState(
 /**
  * The texts of a draft in each of these languages: its title, and the texts of
  * its type and of the blocks that are shown there, with those of the items in
- * them. `null` stands for a language that the draft does not name. Goes through
- * the draft once, however many languages there are.
+ * their lists. `null` stands for a language that the draft does not name. Goes
+ * through the draft once, however many languages there are.
  */
 export function countTexts<Locale extends string | null>(
   { title, fields, translations = {}, blocks }: StoredContent,
@@ -117,22 +117,33 @@ export function countTexts<Locale extends string | null>(
       own.title ? [[locale, { title: own.title }]] : []
     )
   )
+  /** Of what an entry or a block has in its lists. */
+  const addItems = (
+    owner: Pick<StoredContent, "fields">,
+    namesByList: Map<string, string[]> | undefined,
+    shownIn: string[] | null
+  ) => {
+    for (const [list, items] of listsIn(owner)) {
+      for (const item of items) {
+        add(
+          namesByList?.get(list) ?? [],
+          item.fields,
+          Object.entries(item.translations),
+          shownIn
+        )
+      }
+    }
+  }
   add(
     textNames(type?.fields),
     fields,
     byLocale.map(([locale, own]) => [locale, own.fields])
   )
+  addItems({ fields }, textNamesByList(type?.fields), null)
   const blockTexts = new Map(
     blockTypes.map(({ type, fields }) => [
       type,
-      {
-        own: textNames(fields),
-        inLists: new Map(
-          fields.flatMap((field) =>
-            field.kind === "list" ? [[field.name, textNames(field.fields)]] : []
-          )
-        ),
-      },
+      { own: textNames(fields), inLists: textNamesByList(fields) },
     ])
   )
   for (const block of blocks) {
@@ -143,16 +154,7 @@ export function countTexts<Locale extends string | null>(
       Object.entries(block.translations ?? {}),
       block.locales
     )
-    for (const [list, items] of listsIn(block)) {
-      for (const item of items) {
-        add(
-          texts?.inLists.get(list) ?? [],
-          item.fields,
-          Object.entries(item.translations),
-          block.locales
-        )
-      }
-    }
+    addItems(block, texts?.inLists, block.locales)
   }
   return [...counts.values()].map((its) => ({
     ...its,
@@ -167,6 +169,16 @@ function textNames(fields: FieldDescription[] = []): string[] {
     translatable && TEXT_KINDS.includes(kind) ? [name] : []
   )
 }
+
+/** The texts of an item, by the name of its list. */
+const textNamesByList = (
+  fields: FieldDescription[] = []
+): Map<string, string[]> =>
+  new Map(
+    fields.flatMap((field): [string, string[]][] =>
+      field.kind === "list" ? [[field.name, textNames(field.fields)]] : []
+    )
+  )
 
 /**
  * The counts for each language that the draft names, in its translations or as
@@ -188,23 +200,28 @@ export function countByLanguage(
   }))
 }
 
-function namedLocales({ translations = {}, blocks }: StoredContent) {
+function namedLocales({ fields, translations = {}, blocks }: StoredContent) {
   const named = new Set(Object.keys(translations))
-  for (const block of blocks) {
-    for (const locales of [
-      Object.keys(block.translations ?? {}),
-      block.locales ?? [],
-      ...listsIn(block).flatMap(([, items]) =>
-        items.map((item) => Object.keys(item.translations))
-      ),
-    ]) {
-      for (const locale of locales) {
-        if (named.size >= MAX_LOCALES) {
-          return named
-        }
-        if (locale !== ORIGINAL) {
-          named.add(locale)
-        }
+  const inItems = (owner: Pick<StoredContent, "fields">) =>
+    listsIn(owner).flatMap(([, items]) =>
+      items.map((item) => Object.keys(item.translations))
+    )
+  /** Goes on only as far as there is room for more. */
+  function* others() {
+    yield* inItems({ fields })
+    for (const block of blocks) {
+      yield Object.keys(block.translations ?? {})
+      yield block.locales ?? []
+      yield* inItems(block)
+    }
+  }
+  for (const locales of others()) {
+    for (const locale of locales) {
+      if (named.size >= MAX_LOCALES) {
+        return named
+      }
+      if (locale !== ORIGINAL) {
+        named.add(locale)
       }
     }
   }

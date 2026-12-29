@@ -1,4 +1,5 @@
 import type {
+  BlockValues,
   DefinitionDescription,
   DraftBlock,
   DraftItem,
@@ -35,6 +36,15 @@ let lastKey = 0
 const newKey = () => `b${++lastKey}`
 
 /**
+ * What can have lists: a block, or the entry itself with the fields of its type. Its
+ * items are known by a key in both.
+ */
+export type ListOwner = { fields: EditedValues }
+
+/** An entry's own fields and its blocks, which is where all of its items are. */
+type WithThings = ListOwner & { blocks: EditedBlock[] }
+
+/**
  * With new keys, or with those of `known`, which is the same block with the same
  * items in the same order.
  */
@@ -44,47 +54,72 @@ export const withKey = (
 ): EditedBlock => ({
   ...block,
   key: known?.key ?? newKey(),
-  fields: mapValues(fields, (value, list) =>
+  fields: withItemKeys(fields, known),
+})
+
+/** The same for the items of a block, or for those of the entry itself. */
+export const withItemKeys = (
+  fields: BlockValues,
+  known?: ListOwner
+): EditedValues =>
+  mapValues(fields, (value, list) =>
     isItems(value)
       ? value.map((item, index) => ({
           ...item,
           key: itemsOf(known, list)[index]?.key ?? newKey(),
         }))
       : value
-  ),
-})
+  )
 
 /** As the server has it. */
 export const withoutKeys = ({
   key: _key,
   ...block
-}: EditedBlock): DraftBlock =>
-  mapItems<Omit<EditedBlock, "key">, EditedItem>(
-    block,
-    ({ key: _itemKey, ...item }) => item
-  )
+}: EditedBlock): DraftBlock => withoutItemKeys(block)
+
+export const withoutItemKeys = <Owner extends ListOwner>(owner: Owner): Owner =>
+  mapItems<Owner, EditedItem>(owner, ({ key: _key, ...item }) => item)
+
+const itemsInLists = (owner: ListOwner): EditedItem[] =>
+  listsIn(owner).flatMap(([, items]) => items)
 
 /** The ids of all blocks and items that have one, by their keys. */
-export const idsByKey = (blocks: EditedBlock[]): [key: string, id: string][] =>
-  blocks
-    .flatMap((block) => [
-      block,
-      ...listsIn(block).flatMap(([, items]) => items as EditedItem[]),
-    ])
-    .flatMap(({ key, id }) => (id === undefined ? [] : [[key, id]]))
+export const idsByKey = (content: WithThings): [key: string, id: string][] =>
+  [
+    ...itemsInLists(content),
+    ...content.blocks.flatMap((block) => [block, ...itemsInLists(block)]),
+  ].flatMap(({ key, id }) => (id === undefined ? [] : [[key, id]]))
 
-/** The block with it and all items in it changed. */
-export const mapWithItems = (
-  block: EditedBlock,
+/** The codes of all languages that it has a text in, or anything else. */
+export const localesIn = (
+  content: WithThings & { translations: Record<string, unknown> }
+): string[] => [
+  ...new Set(
+    [
+      content,
+      ...itemsInLists(content),
+      ...content.blocks.flatMap((block) => [block, ...itemsInLists(block)]),
+    ].flatMap(({ translations }) => Object.keys(translations))
+  ),
+]
+
+/** The content with all blocks and all items in it changed. */
+export const mapThings = <Content extends WithThings>(
+  content: Content,
   map: <Thing extends EditedBlock | EditedItem>(thing: Thing) => Thing
-): EditedBlock => mapItems<EditedBlock, EditedItem>(map(block), map)
+): Content => ({
+  ...mapItems<Content, EditedItem>(content, map),
+  blocks: content.blocks.map((block) =>
+    mapItems<EditedBlock, EditedItem>(map(block), map)
+  ),
+})
 
-/** With the ids that are known for its key and those of its items. */
-export const withIds = (
-  block: EditedBlock,
+/** With the ids that are known for the keys of its blocks and items. */
+export const withIds = <Content extends WithThings>(
+  content: Content,
   ids: ReadonlyMap<string, string>
-): EditedBlock =>
-  mapWithItems(block, (thing) => {
+): Content =>
+  mapThings(content, (thing) => {
     const id = ids.get(thing.key) ?? thing.id
     return id === thing.id ? thing : { ...thing, id }
   })
@@ -104,28 +139,26 @@ export const withNewKey = (item: DraftItem): EditedItem => ({
 
 /** The items of a list. None when the field is newer than the draft. */
 export function itemsOf(
-  block: Pick<EditedBlock, "fields"> | undefined,
+  owner: ListOwner | undefined,
   list: string
 ): EditedItem[] {
-  const items = block?.fields[list]
+  const items = owner?.fields[list]
   return isItems(items) ? items : []
 }
 
-/** The item with the key, in whichever list of the block it is. */
+/** The item with the key, in whichever list of the block or the entry it is. */
 export const itemIn = (
-  block: EditedBlock | undefined,
+  owner: ListOwner | undefined,
   key: string
 ): EditedItem | undefined =>
-  Object.keys(block?.fields ?? {})
-    .flatMap((list) => itemsOf(block, list))
-    .find((item) => item.key === key)
+  owner && itemsInLists(owner).find((item) => item.key === key)
 
-/** The block with the items of one of its lists changed. */
-export const withItems = (
-  block: EditedBlock,
+/** The block or the entry with the items of one of its lists changed. */
+export const withItems = <Owner extends ListOwner>(
+  owner: Owner,
   list: string,
   items: EditedItem[]
-): EditedBlock => ({ ...block, fields: { ...block.fields, [list]: items } })
+): Owner => ({ ...owner, fields: { ...owner.fields, [list]: items } })
 
 /** Of the definition of an item, as `itemDefinition` gives it. */
 export const newItem = (definition: DefinitionDescription): EditedItem => ({
@@ -159,6 +192,7 @@ export function copyOf(
   )
   return withKey(
     withoutReplaces({
+      fields: {},
       blocks: [
         withoutIds(
           mapItems<Omit<EditedBlock, "key">, EditedItem>(allowed, (item, list) =>
@@ -243,6 +277,23 @@ export function moved<Thing extends { key: string }>(
 }
 
 /**
+ * The block or the item with the key. When that is gone, the one that has taken its
+ * place, or the last one. `undefined` when there is none.
+ */
+export function keyNear(
+  key: string,
+  before: { key: string }[],
+  after: { key: string }[]
+): string | undefined {
+  const index = before.findIndex((thing) => thing.key === key)
+  return (
+    after.find((thing) => thing.key === key) ??
+    after[index] ??
+    after.at(-1)
+  )?.key
+}
+
+/**
  * Whether anything would be lost with a block or an item, also what the editor
  * does not show. A choice or a number that is as in a new one is nothing.
  */
@@ -304,6 +355,10 @@ export function summaryOf(
 }
 
 const TEXT_KINDS = ["text", "textarea", "rich_text"]
+
+/** Whether an item has a field for a text, to know it by. */
+export const hasTitle = ({ fields }: DefinitionDescription): boolean =>
+  fields.some(({ kind }) => TEXT_KINDS.includes(kind))
 
 /**
  * What the first field for a text has, to know an item by, or `""`. Not that of a

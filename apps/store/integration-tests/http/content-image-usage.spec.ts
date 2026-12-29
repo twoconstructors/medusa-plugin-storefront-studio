@@ -524,15 +524,21 @@ medusaIntegrationTestRunner({
         await products().updateProducts(cap.product_id, { title: "Beanie" })
 
         const used_in = [
-          { ...cap, type: "product", title: "Beanie" },
-          { id: page.id, type: "page", product_id: null, title: "Linen" },
-          { ...shirt, type: "product", title: "shirt" },
+          { ...cap, type: "product", title: "Beanie", placements: [] },
+          {
+            id: page.id,
+            type: "page",
+            product_id: null,
+            title: "Linen",
+            placements: [],
+          },
+          { ...shirt, type: "product", title: "shirt", placements: [] },
         ]
         const found = await readImage(image)
         expect(found).toMatchObject({ usage_count: 3 })
         expect(found.used_in).toEqual(used_in)
         expect(found.earlier_versions).toEqual([
-          { ...old, type: "product", title: "Belt", count: 1 },
+          { ...old, type: "product", title: "Belt", placements: [], count: 1 },
         ])
         const saved = await ok(post(`${IMAGES}/${image}`, { alt: "Linen" }))
         expect(saved.image).toEqual({ ...found, alt: "Linen" })
@@ -547,7 +553,9 @@ medusaIntegrationTestRunner({
       it("has no title when Medusa's products cannot be read", async () => {
         const image = await addImage()
         const shirt = await describeProduct("Shirt", image)
-        const used_in = [{ ...shirt, type: "product", title: "" }]
+        const used_in = [
+          { ...shirt, type: "product", title: "", placements: [] },
+        ]
         jest
           .spyOn(products(), "listProducts")
           .mockRejectedValue(new Error("Medusa is down"))
@@ -649,6 +657,13 @@ medusaIntegrationTestRunner({
         })
         await publish(live.id)
         await save(live.id)
+        const { placement } = await ok(
+          post("/admin/content/placements", {
+            role: "homepage",
+            sales_channel_id: null,
+            entry_id: live.id,
+          })
+        )
         const before = await readImage(image)
 
         const { status, data } = await deleteImage(image)
@@ -659,8 +674,22 @@ medusaIntegrationTestRunner({
           code: "image_in_use",
           message: expect.any(String),
           used_in: [
-            { id: entry.id, type: "page", product_id: null, title: "About" },
-            { id: live.id, type: "page", product_id: null, title: "Live" },
+            {
+              id: entry.id,
+              type: "page",
+              product_id: null,
+              title: "About",
+              placements: [],
+            },
+            {
+              id: live.id,
+              type: "page",
+              product_id: null,
+              title: "Live",
+              placements: [
+                { id: placement.id, role: "homepage", sales_channel_id: null },
+              ],
+            },
           ],
         })
         expect(await readImage(image)).toEqual(before)

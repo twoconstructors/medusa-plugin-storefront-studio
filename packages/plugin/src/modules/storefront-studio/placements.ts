@@ -1,4 +1,9 @@
-import type { ContentError, DraftContent } from "../../definitions"
+import { MedusaError } from "@medusajs/framework/utils"
+import {
+  contentTypes,
+  type ContentError,
+  type DraftContent,
+} from "../../definitions"
 import { ENTRY_IN_USE } from "./errors"
 
 /** What a placement is for: one role, in one channel or as the default. */
@@ -23,10 +28,42 @@ export type PreviousPlacement = PlacementSlot & {
 
 export const HOMEPAGE = "homepage"
 
-/** The type that an entry must have for a role. */
+/**
+ * The type that an entry must have for a role that editors give. The roles of the
+ * types themselves are not here: their placements are made with the entries.
+ */
 export const placementRoles: ReadonlyMap<string, string> = new Map([
   [HOMEPAGE, "page"],
 ])
+
+export const isDefaultSlot = ({ sales_channel_id }: PlacementSlot): boolean =>
+  sales_channel_id === null
+
+/**
+ * What an entry of a type with a role is for: a channel, or by default. `undefined`
+ * for any other type.
+ */
+export function slotOf(
+  type: string,
+  sales_channel_id: string | null
+): PlacementSlot | undefined {
+  const role = contentTypes.get(type)?.role
+  return role === undefined ? undefined : { role, sales_channel_id }
+}
+
+/** The roles whose placements are made and deleted with their entries. */
+export const rolesOfTypes = (): string[] =>
+  [...contentTypes.values()].flatMap(({ role }) => role ?? [])
+
+/** Refuses to set or remove a placement that is made with its entry. */
+export function refuseRoleOfType(role: string): void {
+  if (rolesOfTypes().includes(role)) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      `The placement for "${role}" is made and deleted with its entry.`
+    )
+  }
+}
 
 export function toPlacement(row: Placement): Placement {
   const { id, role, sales_channel_id, entry_id } = row

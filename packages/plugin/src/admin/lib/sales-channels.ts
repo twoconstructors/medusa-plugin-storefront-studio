@@ -4,10 +4,13 @@ import { sdk } from "./sdk"
 
 export type SalesChannel = { id: string; name: string }
 
+/** Follows in the key of the query. */
+export const SALES_CHANNELS = "sales-channels"
+
 /** All of the store's sales channels, by name. Without `enabled`, none is loaded. */
 export const useSalesChannels = ({ enabled = true } = {}) =>
   useQuery({
-    queryKey: [QUERY_KEY, "sales-channels"],
+    queryKey: [QUERY_KEY, SALES_CHANNELS],
     queryFn: async () => {
       const channels: SalesChannel[] = []
       for (;;) {
@@ -28,3 +31,16 @@ export const useSalesChannels = ({ enabled = true } = {}) =>
     // dashboard would keep an answer for 90 seconds.
     staleTime: 0,
   })
+
+/**
+ * Whether a channel was deleted in Medusa. One that was made a moment ago can be
+ * missing in what was loaded before, so nothing is said until that is loaded again.
+ */
+export const isChannelGone = (
+  { data, isFetching }: Pick<
+    ReturnType<typeof useSalesChannels>,
+    "data" | "isFetching"
+  >,
+  channelId: string
+): boolean =>
+  data !== undefined && !isFetching && !data.some(({ id }) => id === channelId)

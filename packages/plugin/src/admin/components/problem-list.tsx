@@ -88,7 +88,7 @@ function useProblemText(
 ) {
   const { t } = useTranslation()
   const errorText = useContentErrorText(problems.map(({ error }) => error))
-  const nameOf = useFieldName(blockTypes, content.blocks)
+  const nameOf = useFieldName(blockTypes, content)
   /** The image at the place of a problem: the language's own, or the original's. */
   const imageAt = ({ place }: Problem): string =>
     place?.field?.kind === "image"
@@ -142,7 +142,7 @@ function useProblemText(
       return errorText(error, {
         label: name.toAdd,
         kind: place.field?.kind,
-        block: name.block,
+        block: name.owner,
       })
     }
     const locale =

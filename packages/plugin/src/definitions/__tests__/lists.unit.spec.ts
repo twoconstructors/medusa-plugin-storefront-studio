@@ -374,6 +374,107 @@ describe("what goes through content", () => {
   })
 })
 
+describe("a list in a content type", () => {
+  const settings = contentTypes.get("settings") as ContentTypeDefinition
+  const link = (id: string, more: object = {}) => ({
+    id,
+    fields: { network: "x", link: "https://x.example.com" },
+    ...more,
+  })
+  const german = (texts: object) => ({ translations: { "de-DE": texts } })
+
+  it("has its items at the entry's own path", () => {
+    const fields = {
+      site_name: "Shop",
+      social_links: [
+        link("a", german({ link: { value: "nope" }, network: { value: "x" } })),
+        link("a"),
+        {},
+      ],
+    }
+    const problemsIn = (check: typeof checkDraft) =>
+      check(settings, { fields }).errors.map(
+        ({ path, code }) => `${path} ${code}`
+      )
+    const expected = [
+      "fields.social_links.a.translations.de-DE.network not_translatable",
+      "fields.social_links.a.translations.de-DE.link invalid_link",
+      "fields.social_links.a.id duplicate_id",
+    ]
+    expect(problemsIn(checkDraft).sort()).toEqual([...expected].sort())
+    expect(problemsIn(checkForPublish).sort()).toEqual(
+      [...expected, "fields.social_links.2.fields.link required"].sort()
+    )
+  })
+
+  it("shares its ids with the blocks", () => {
+    const type: ContentTypeDefinition = {
+      ...page,
+      fields: { links: settings.fields.social_links },
+    }
+    const { errors } = checkDraft(type, {
+      fields: { links: [link("a"), link("b")] },
+      blocks: [faq([question("b")], { id: "a" })],
+    })
+    expect(errors.map(({ path, code }) => `${path} ${code}`).sort()).toEqual([
+      "blocks.a.fields.questions.b.id duplicate_id",
+      "blocks.a.id duplicate_id",
+    ])
+  })
+
+  it("keeps what the stored draft has and no option allows any more", () => {
+    const { content } = checkDraft(settings, {
+      fields: { social_links: [link("a")] },
+    })
+    const old = {
+      ...content!,
+      fields: {
+        ...content!.fields,
+        social_links: [
+          { id: "a", fields: { network: "gone", link: "" }, translations: {} },
+        ],
+      },
+    }
+    const again = checkDraft(settings, { fields: old.fields }, old)
+    expect(again.errors).toEqual([])
+    expect(again.warnings).toMatchObject([
+      { path: "fields.social_links.a.fields.network", code: "invalid_option" },
+    ])
+    expect(again.content!.fields.social_links).toEqual(old.fields.social_links)
+  })
+
+  it("is counted, and loses what was decided about Medusa's texts", () => {
+    const type: ContentTypeDefinition = {
+      ...page,
+      fields: { questions: blockTypes.get("faq")!.fields.questions },
+    }
+    const { content } = checkDraft(type, {
+      title: "Help",
+      fields: {
+        questions: [
+          question(
+            "a",
+            german({ question: { value: "Warum?", replaces: "Wieso?" } })
+          ),
+        ],
+      },
+    })
+    const counts = countByLanguage(content!, {
+      type: describeDefinition(type),
+      blockTypes: [],
+    })
+    // The title, the question and its answer. Only the question names German.
+    expect(counts).toMatchObject([
+      { locale: "de-DE", total: 3, missing: 2, outdated: 0 },
+      { locale: null, total: 3, missing: 3, outdated: 0 },
+    ])
+    expect(withoutReplaces(content!).fields.questions).toMatchObject([
+      german({ question: { value: "Warum?", original: "Why?" } }),
+    ])
+    expect(JSON.stringify(withoutReplaces(content!))).not.toContain("replaces")
+  })
+})
+
 describe("the definition of a list", () => {
   it("is described with the fields of its items", () => {
     expect(describeDefinition(gallery).fields[0]).toEqual({

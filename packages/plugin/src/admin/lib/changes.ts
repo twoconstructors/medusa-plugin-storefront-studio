@@ -1,10 +1,11 @@
 import type { DefinitionDescription, FieldDescription } from "../../definitions"
-import { listsIn } from "../../definitions/items"
 import {
   itemsOf,
+  localesIn,
   type EditedBlock,
   type EditedItem,
   type EditedValues,
+  type ListOwner,
 } from "./blocks"
 import { emptyValue, itemDefinition } from "./definitions"
 import {
@@ -73,7 +74,8 @@ export type Change =
    */
   | {
       kind: "leftover"
-      block: EditedBlock
+      /** Missing for what is in a list of the entry itself. */
+      block?: EditedBlock
       item?: EditedItem
       /** Missing for a block of a type that there is no longer. */
       definition?: DefinitionDescription
@@ -89,11 +91,14 @@ export type Change =
   /** The languages that a block is shown in. */
   | { kind: "blockLanguages"; block: EditedBlock }
   | { kind: "added" | "removed"; block: EditedBlock }
-  /** An item of a list, with the definition of the item. */
+  /**
+   * An item of a list, with the definition of the item. Without a block, the list is
+   * one of the entry itself.
+   */
   | {
       kind: "added" | "removed"
       definition: DefinitionDescription
-      block: EditedBlock
+      block?: EditedBlock
       item: EditedItem
     }
   /** The order of a list. */
@@ -101,7 +106,7 @@ export type Change =
       kind: "itemOrder"
       definition: DefinitionDescription
       field: FieldDescription
-      block: EditedBlock
+      block?: EditedBlock
     }
   | { kind: "channels" | "order" }
 
@@ -123,7 +128,10 @@ export function changesOf(
   if (!hasSameChannels(content, stored)) {
     changes.push({ kind: "channels" })
   }
-  changes.push(...fieldChanges(definition, content.fields, stored.fields))
+  changes.push(
+    ...fieldChanges(definition, content.fields, stored.fields),
+    ...listsChanges(definition, content, stored)
+  )
 
   const before = new Map(stored.blocks.map((block) => [block.key, block]))
   for (const block of content.blocks) {
@@ -138,9 +146,7 @@ export function changesOf(
     if (blockType) {
       changes.push(
         ...fieldChanges(blockType, block.fields, known?.fields ?? {}, block),
-        ...blockType.fields
-          .filter(({ kind }) => kind === "list")
-          .flatMap((field) => listChanges(blockType, field, block, known))
+        ...listsChanges(blockType, block, known, block)
       )
     }
     changes.push(...leftoverChanges(blockType, block, known, block))
@@ -163,6 +169,7 @@ export function withoutAddedParts(changes: Change[]): Change[] {
         : []
     )
   )
+
   return changes.filter(
     (change) =>
       change.kind === "added" ||
@@ -174,18 +181,38 @@ export function withoutAddedParts(changes: Change[]): Change[] {
 }
 
 /**
- * The changes in groups, for one line each: all that is different in one block, in
- * the original or in one language. What is in no block is a group of its own.
+ * The changes in groups, for one line each: all that is different in one block, or in
+ * one list of the entry itself, in the original or in one language. What is in
+ * neither is a group of its own.
  */
 export function groupChanges(changes: Change[]): Change[][] {
   const groups = new Map<string, Change[]>()
   changes.forEach((change, index) => {
-    const block = "block" in change ? change.block : undefined
+    const owner =
+      ("block" in change ? change.block?.key : undefined) ?? ownListOf(change)
     const locale = "locale" in change ? change.locale : undefined
-    const name = block ? `${block.key} ${locale ?? ""}` : String(index)
+    const name = owner ? `${owner} ${locale ?? ""}` : String(index)
     groups.set(name, [...(groups.get(name) ?? []), change])
   })
   return [...groups.values()]
+}
+
+/**
+ * The list of the entry itself that the change is in, by the type of its items.
+ * `undefined` for what is in none, and for what is in a block.
+ */
+export function ownListOf(change: Change): string | undefined {
+  if (("block" in change && change.block) || !("definition" in change)) {
+    return undefined
+  }
+  if ("item" in change && change.item) {
+    return change.definition?.type
+  }
+  return "field" in change &&
+    change.definition &&
+    change.field?.kind === "list"
+    ? itemDefinition(change.definition, change.field).type
+    : undefined
 }
 
 /** Whether those that are in both have another order, and which are gone. */
@@ -203,21 +230,34 @@ function compareOrder<Thing extends { key: string }>(
   }
 }
 
+/** Of all lists of a block, or of those of the entry itself. */
+const listsChanges = (
+  definition: DefinitionDescription,
+  owner: ListOwner,
+  known: ListOwner | undefined,
+  block?: EditedBlock
+): Change[] =>
+  definition.fields
+    .filter(({ kind }) => kind === "list")
+    .flatMap((field) => listChanges(definition, field, owner, known, block))
+
 /** Of the items of a list, in the same order as those of the blocks. */
 function listChanges(
-  blockType: DefinitionDescription,
+  ownerType: DefinitionDescription,
   field: FieldDescription,
-  block: EditedBlock,
+  owner: ListOwner,
   /** Missing for a new block, which says already that all of it is added. */
-  known: EditedBlock | undefined
+  known: ListOwner | undefined,
+  /** The owner, if that is a block. */
+  block: EditedBlock | undefined
 ): Change[] {
-  const definition = itemDefinition(blockType, field)
+  const definition = itemDefinition(ownerType, field)
   const { name } = field
-  const items = itemsOf(block, name)
+  const items = itemsOf(owner, name)
   const stored = itemsOf(known, name)
   const before = new Map(stored.map((item) => [item.key, item]))
   const { gone, isMoved } = compareOrder(items, stored)
-  const value = block.fields[name]
+  const value = owner.fields[name]
   const was = known?.fields[name]
   const isBroken = isUnshowable(field, value)
   return [
@@ -227,7 +267,7 @@ function listChanges(
       ? [
           {
             kind: "leftover" as const,
-            definition: blockType,
+            definition: ownerType,
             field,
             name,
             block,
@@ -249,7 +289,7 @@ function listChanges(
       (item): Change => ({ kind: "removed", definition, block, item })
     ),
     ...(isMoved
-      ? [{ kind: "itemOrder" as const, definition: blockType, field, block }]
+      ? [{ kind: "itemOrder" as const, definition: ownerType, field, block }]
       : []),
   ]
 }
@@ -264,7 +304,7 @@ function leftoverChanges(
   { fields, translations }: EditedBlock | EditedItem,
   /** Missing for one that is not stored. */
   known: EditedBlock | EditedItem | undefined,
-  block: EditedBlock,
+  block: EditedBlock | undefined,
   item?: EditedItem
 ): Change[] {
   const fieldOf = (name: string) =>
@@ -316,14 +356,7 @@ function translationChanges(
   blockTypes: DefinitionDescription[]
 ): Change[] {
   const locales = new Set(
-    [content, stored].flatMap(({ translations, blocks }) => [
-      ...Object.keys(translations),
-      ...blocks.flatMap((block) =>
-        [block, ...listsIn(block).flatMap(([, items]) => items)].flatMap(
-          (owner) => Object.keys(owner.translations)
-        )
-      ),
-    ])
+    [content, stored].flatMap(localesIn)
   )
   const places = placesOf(content, definition, blockTypes)
   return [...locales].sort().flatMap((locale) => [
@@ -403,7 +436,7 @@ function fieldChanges(
     if (isSame(value, was)) {
       return []
     }
-    if (block && isUnshowable(field, value)) {
+    if ((block || item) && isUnshowable(field, value)) {
       return [{ kind: "leftover", definition, field, name, block, item, value }]
     }
     if (kind === "boolean") {

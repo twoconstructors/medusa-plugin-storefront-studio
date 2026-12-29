@@ -15,6 +15,7 @@ import {
   type EditedBlock,
   type EditedItem,
   type EditedValues,
+  type ListOwner,
 } from "./blocks"
 import { isSame } from "./is-same"
 
@@ -22,7 +23,8 @@ import { isSame } from "./is-same"
  * A draft on the screen, where a block and an item of a list have a key also
  * before they have an id.
  */
-export type EditedContent = Omit<DraftContent, "blocks"> & {
+export type EditedContent = Omit<DraftContent, "fields" | "blocks"> & {
+  fields: EditedValues
   blocks: EditedBlock[]
 }
 
@@ -31,11 +33,12 @@ export type EditedContent = Omit<DraftContent, "blocks"> & {
  * `slug`, `sales_channel_ids`, `fields.<name>`, and what `translationPath` gives:
  * the translations of a title and of a field, and a language's own `slug` and
  * `is_enabled`. What is in a block has the block's key in its path, and not its
- * id, and so has what is in an item of a list. A list as a whole has a path too,
- * but that is only read here: `changeBlocks` of the store adds and moves items. A
- * translation is `null` when it is missing, and so is a field that the draft does
- * not have. The server fills that in when its definition has it. The languages of a
- * block have the path that `blockLocalesPath` gives, and are `null` for all.
+ * id, and so has what is in an item of a list, which a block has or the entry
+ * itself. A list as a whole has a path too: `changeItems` of the store adds and moves
+ * its items. A translation is `null` when it is missing, and so is a field that the
+ * draft does not have. The server fills that in when its definition has it. The
+ * languages of a block have the path that `blockLocalesPath` gives, and are `null`
+ * for all.
  */
 export type DraftParts = Record<
   string,
@@ -44,6 +47,9 @@ export type DraftParts = Record<
 
 const FIELD = "fields."
 const BLOCK = "blocks."
+
+/** Of a field that the entry itself has. */
+export const ownFieldPath = (name: string) => FIELD + name
 
 export const blockFieldPath = (key: string, name: string) =>
   `${BLOCK}${key}.${FIELD}${name}`
@@ -61,15 +67,22 @@ export const itemFieldPath = (list: string, key: string, name: string) =>
 export const blockPath = (key: string) => BLOCK + key
 export const itemPath = (list: string, key: string) => `${list}.${key}`
 
-/** What such a path names. `undefined` for the path of a part. */
+/**
+ * What such a path names. Without a `block`, the item is in a list of the entry
+ * itself. `undefined` for the path of a part.
+ */
 export function wholeAt(
   path: string
-): { block: string; item?: { list: string; key: string } } | undefined {
+): { block?: string; item?: { list: string; key: string } } | undefined {
   const [, block, list, key] =
-    /^blocks\.([^.]+)(?:\.fields\.([^.]+)\.([^.]+))?$/.exec(path) ?? []
-  return block === undefined
+    /^(?:blocks\.([^.]+))?(?:(?:^|\.)fields\.([^.]+)\.([^.]+))?$/.exec(path) ??
+    []
+  return block === undefined && list === undefined
     ? undefined
-    : { block, ...(list !== undefined && { item: { list, key } }) }
+    : {
+        ...(block !== undefined && { block }),
+        ...(list !== undefined && { item: { list, key } }),
+      }
 }
 
 /** Of a block of a type that there is no longer, as the server's error has it. */
@@ -128,8 +141,7 @@ type Part = {
 
 function read(path: string): Part {
   const [, key, inBlock = path] = /^blocks\.([^.]+)\.(.+)$/.exec(path) ?? []
-  const [, list, itemKey, inOwner = inBlock] =
-    (key !== undefined && IN_ITEM.exec(inBlock)) || []
+  const [, list, itemKey, inOwner = inBlock] = IN_ITEM.exec(inBlock) ?? []
   const [, locale, own = inOwner] =
     /^translations\.([^.]+)\.(.+)$/.exec(inOwner) ?? []
   const place = {
@@ -139,38 +151,46 @@ function read(path: string): Part {
   }
   return own.startsWith(FIELD)
     ? { ...place, locale, name: own.slice(FIELD.length), isField: true }
-    : // All that is translated in a block is a field, so its path does not say so.
+    : // All that is translated in a block or an item is a field, so its path does
+      // not say so.
       {
         ...place,
         locale,
         name: own,
-        isField: key !== undefined && locale !== undefined,
+        isField: isInThing(place) && locale !== undefined,
       }
 }
 
-/** In a block: the name of a list, the item, and what is in that. */
+/** Whether it is in a block or in an item, and not the entry's own. */
+const isInThing = ({ owner }: Pick<Part, "owner">): boolean => owner !== ""
+
+/** In a block or the entry: the name of a list, the item, and what is in that. */
 const IN_ITEM = /^fields\.([^.]+)\.([^.]+)\.(.+)$/
 
 /**
  * The server names a block and an item by its id, or by its position when it has
- * none or one that is refused. A path that is not in a block stays as it is.
+ * none or one that is refused. A path that is in neither stays as it is.
  */
-export function ownPath(path: string, sent: EditedBlock[]): string {
-  const found = findNamed(path, BLOCK, sent)
-  if (!found) {
-    return path
-  }
-  const [block, inBlock] = found
-  const start = `${BLOCK}${block.key}.`
-  for (const list of Object.keys(block.fields)) {
+export function ownPath(
+  path: string,
+  sent: Pick<EditedContent, "fields" | "blocks">
+): string {
+  const [block, inBlock] = findNamed(path, BLOCK, sent.blocks) ?? []
+  return block && inBlock !== undefined
+    ? `${BLOCK}${block.key}.${pathInLists(inBlock, block)}`
+    : pathInLists(path, sent)
+}
+
+/** The same for what is in a block or the entry, which can be in one of its lists. */
+function pathInLists(path: string, owner: ListOwner): string {
+  for (const list of Object.keys(owner.fields)) {
     const inList = `${FIELD}${list}.`
-    const [item, inItem] =
-      findNamed(inBlock, inList, itemsOf(block, list)) ?? []
+    const [item, inItem] = findNamed(path, inList, itemsOf(owner, list)) ?? []
     if (item) {
-      return `${start}${inList}${item.key}.${inItem}`
+      return `${inList}${item.key}.${inItem}`
     }
   }
-  return start + inBlock
+  return path
 }
 
 /** The one that follows `start` in the path, and what is after it. */
@@ -191,14 +211,16 @@ function findNamed<Thing extends { id?: string }>(
 const blockOf = ({ blocks }: EditedContent, key: string) =>
   blocks.find((block) => block.key === key)
 
-/** The block or the item that the part is in. */
+/** The block or the item that the part is in, if it is in one. */
 function ownerOf(
   content: EditedContent,
-  { key = "", item }: Part
+  { key, item }: Part
 ): EditedBlock | EditedItem | undefined {
-  const block = blockOf(content, key)
+  const block = key === undefined ? undefined : blockOf(content, key)
   return item
-    ? itemsOf(block, item.list).find(({ key }) => key === item.key)
+    ? itemsOf(key === undefined ? content : block, item.list).find(
+        ({ key }) => key === item.key
+      )
     : block
 }
 
@@ -238,7 +260,7 @@ export function partOf(
     return content[name as "title" | "slug" | "sales_channel_ids"]
   }
   // A field is missing when it is newer than the draft, or its block is.
-  const owner = key === undefined ? content : ownerOf(content, part)
+  const owner = isInThing(part) ? ownerOf(content, part) : content
   return owner?.fields[name] ?? null
 }
 
@@ -248,9 +270,9 @@ export function translationOf(
   path: string
 ): TranslatedText | undefined {
   const part = read(path)
-  const { key, locale = "", name, isField } = part
+  const { locale = "", name, isField } = part
   let text: TranslatedText | undefined
-  if (key !== undefined) {
+  if (isInThing(part)) {
     text = ownerOf(content, part)?.translations[locale]?.[name]
   } else if (isField) {
     text = content.translations[locale]?.fields[name]
@@ -329,9 +351,9 @@ function withPart(
           : { ...owner.fields, [name]: value as FieldValue },
     }
   }
-  return key === undefined
-    ? withField(content)
-    : withOwner(content, part, withField)
+  return isInThing(part)
+    ? withOwner(content, part, withField)
+    : withField(content)
 }
 
 /** With the block or the item changed that the part is in. */
@@ -345,16 +367,17 @@ function withOwner(
     key: string | undefined,
     change: (thing: Thing) => Thing
   ) => things.map((thing) => (thing.key === key ? change(thing) : thing))
+  const changeItem = <Owner extends ListOwner>(
+    owner: Owner,
+    { list, key }: NonNullable<Part["item"]>
+  ) => withItems(owner, list, changeOne(itemsOf(owner, list), key, change))
+  if (key === undefined) {
+    return item ? changeItem(content, item) : content
+  }
   return {
     ...content,
     blocks: changeOne(content.blocks, key, (block) =>
-      item
-        ? withItems(
-            block,
-            item.list,
-            changeOne(itemsOf(block, item.list), item.key, change)
-          )
-        : change(block)
+      item ? changeItem(block, item) : change(block)
     ),
   }
 }
@@ -365,12 +388,12 @@ function withTranslation(
   text: TranslatedText | null
 ): EditedContent {
   const part = read(path)
-  const { key, locale = "", name, isField } = part
+  const { locale = "", name, isField } = part
   if (!text && !translationOf(content, path)) {
     // Or a language would be added for nothing.
     return content
   }
-  if (key !== undefined) {
+  if (isInThing(part)) {
     return withOwner(content, part, (owner) => ({
       ...owner,
       translations: withLanguage(
@@ -440,9 +463,7 @@ export function differingValues(
     "title",
     "slug",
     "sales_channel_ids",
-    ...Object.keys({ ...content.fields, ...other.fields }).map(
-      (name) => FIELD + name
-    ),
+    ...pathsInFields(content.fields, other.fields, FIELD),
     ...translatedPaths(content.translations, other.translations, (own) => [
       "slug",
       "is_enabled",
@@ -469,6 +490,26 @@ export function hasSameChannels(
   return isSame(ids && [...ids].sort(), others && [...others].sort())
 }
 
+/** Of the fields that either one has, and of what is in the items of their lists. */
+const pathsInFields = (
+  fields: EditedValues,
+  before: EditedValues,
+  start: string
+): string[] =>
+  Object.keys({ ...fields, ...before }).flatMap((name) => {
+    const value = fields[name]
+    const path = start + name
+    // Chosen products that were all taken out look like a list too.
+    const isList = isItems(value)
+    return [
+      // A list that had another kind of value before is another one itself.
+      ...(isList && isItems(before[name] ?? []) ? [] : [path]),
+      ...(isList
+        ? pathsInAll(value, itemsOf({ fields: before }, name), `${path}.`)
+        : []),
+    ]
+  })
+
 /** Of what is in these blocks or items, except in those that are the very same. */
 function pathsInAll(
   things: (EditedBlock | EditedItem)[],
@@ -483,23 +524,10 @@ function pathsInAll(
       return []
     }
     const own = `${start}${key}.`
-    const names = Object.keys({ ...fields, ...before?.fields })
     return [
       // An item has none of its own.
       ...(LOCALES in thing ? [own + LOCALES] : []),
-      ...names.flatMap((name) => {
-        const value = fields[name]
-        const path = own + FIELD + name
-        // Chosen products that were all taken out look like a list too.
-        const isList = isItems(value)
-        return [
-          // A list that had another kind of value before is another one itself.
-          ...(isList && isItems(before?.fields[name] ?? []) ? [] : [path]),
-          ...(isList
-            ? pathsInAll(value, itemsOf(before, name), `${path}.`)
-            : []),
-        ]
-      }),
+      ...pathsInFields(fields, before?.fields ?? {}, own + FIELD),
       ...translatedPaths(
         translations,
         before?.translations ?? {},
@@ -528,25 +556,31 @@ function translatedPaths<Translation>(
 
 const keysOf = (things: { key: string }[]) => things.map(({ key }) => key)
 
-/** The lists of the blocks that both have, where the items or their order differ. */
-const differingLists = (
-  { blocks }: EditedContent,
+/**
+ * The lists of the entry, and of the blocks that both have, where the items or their
+ * order differ.
+ */
+function differingLists(
+  content: EditedContent,
   other: EditedContent
-): string[] =>
-  blocks.flatMap((block) => {
-    const before = blockOf(other, block.key)
-    return before === undefined || before === block
-      ? []
-      : Object.keys(block.fields)
-          .filter(
-            (list) =>
-              !isSame(
-                keysOf(itemsOf(block, list)),
-                keysOf(itemsOf(before, list))
-              )
+): string[] {
+  const differing = (owner: ListOwner, before: ListOwner) =>
+    Object.keys(owner.fields).filter(
+      (list) =>
+        !isSame(keysOf(itemsOf(owner, list)), keysOf(itemsOf(before, list)))
+    )
+  return [
+    ...differing(content, other).map(ownFieldPath),
+    ...content.blocks.flatMap((block) => {
+      const before = blockOf(other, block.key)
+      return before === undefined || before === block
+        ? []
+        : differing(block, before).map((list) =>
+            blockFieldPath(block.key, list)
           )
-          .map((list) => blockFieldPath(block.key, list))
-  })
+    }),
+  ]
+}
 
 /** Also whether a block or an item was added, moved or removed. */
 export const differingPaths = (

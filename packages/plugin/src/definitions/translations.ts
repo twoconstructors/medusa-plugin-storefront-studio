@@ -2,7 +2,7 @@ import { normalizeLocale } from "@medusajs/framework/utils"
 import {
   checkSlug,
   goneFields,
-  refuseOfRecord,
+  refuseNotInType,
   refuseUnknownKeys,
   staysAsStored,
   type Check,
@@ -13,7 +13,6 @@ import {
   field,
   type FieldDefinition,
   type FieldProblem,
-  type FieldValue,
 } from "./fields"
 import { isRecord } from "./is-record"
 import { ownValue } from "./is-same"
@@ -55,7 +54,7 @@ export const titleField = field.text()
 export function checkEntryTranslations(
   type: ContentTypeDefinition,
   input: unknown,
-  original: { title: string; fields: Record<string, FieldValue> },
+  original: { title: string; fields: Record<string, unknown> },
   stored: Translations<EntryTranslation> | undefined,
   check: Check
 ): Translations<EntryTranslation> {
@@ -85,8 +84,9 @@ export function checkEntryTranslations(
       check
     )
     const slug = checkSlug(translation.slug, `${path}.slug`, errors)
-    if (type.record !== undefined) {
-      refuseOfRecord(
+    if (!type.isAddressed) {
+      refuseNotInType(
+        type,
         { title: title !== undefined, slug: slug !== "" },
         path,
         errors

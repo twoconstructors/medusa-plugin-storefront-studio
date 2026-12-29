@@ -5,6 +5,7 @@ import {
   isLocaleCode,
   isTranslatable,
   itemsIn,
+  listNamed,
   plainText,
   type ContentError,
   type Definition,
@@ -194,7 +195,7 @@ function rowsById(
   if (!content) {
     return new Map()
   }
-  const { translations = {}, blocks } = content
+  const { fields, translations = {}, blocks } = content
   const typeDefinition = contentTypes.get(type)
   const rows: TextRow[] = [
     {
@@ -202,7 +203,7 @@ function rowsById(
       id,
       // Without one of its own, a text that someone gives it in Medusa's screen
       // is not an edit: no draft could settle it.
-      fields: typeDefinition?.record === undefined ? ["title"] : [],
+      fields: typeDefinition?.isAddressed === false ? [] : ["title"],
       translations: mapLocales(
         translations,
         ({ title }): TranslatedFields => (title ? { title } : {})
@@ -214,14 +215,6 @@ function rowsById(
       },
     },
   ]
-  if (typeDefinition) {
-    rows.push({
-      ...describe(typeDefinition),
-      id: type_row_id,
-      translations: mapLocales(translations, ({ fields }) => fields),
-      pathOf: (locale, field) => `translations.${locale}.fields.${field}`,
-    })
-  }
   /** For a block or an item. Every stored one has an id. */
   const add = (
     definition: Pick<Definition, "model" | "fields">,
@@ -237,6 +230,27 @@ function rowsById(
       })
     }
   }
+  const addItems = (
+    definition: Definition,
+    owner: Pick<StoredContent, "fields">,
+    ownerPath: string
+  ) => {
+    for (const { list, item, path } of itemsIn(owner, ownerPath)) {
+      const field = listNamed(definition, list)
+      if (field) {
+        add(field, path, item)
+      }
+    }
+  }
+  if (typeDefinition) {
+    rows.push({
+      ...describe(typeDefinition),
+      id: type_row_id,
+      translations: mapLocales(translations, (own) => own.fields),
+      pathOf: (locale, field) => `translations.${locale}.fields.${field}`,
+    })
+    addItems(typeDefinition, { fields }, "")
+  }
   for (const block of blocks) {
     const definition = blockTypes.get(block.type)
     // One of a type that is gone has no row.
@@ -245,12 +259,7 @@ function rowsById(
     }
     const blockPath = `blocks.${block.id}`
     add(definition, blockPath, block)
-    for (const { list, item, path } of itemsIn(block, blockPath)) {
-      const field = definition.fields[list]
-      if (field?.kind === "list") {
-        add(field, path, item)
-      }
-    }
+    addItems(definition, block, blockPath)
   }
   return new Map(rows.map((row) => [row.id, row]))
 }

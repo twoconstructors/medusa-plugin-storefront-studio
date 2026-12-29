@@ -1,5 +1,5 @@
 import type { BlockDescription, DefinitionDescription } from "../../definitions"
-import { listsIn } from "../../definitions/items"
+import { localesIn } from "./blocks"
 import {
   blockPath,
   blockTypePath,
@@ -71,20 +71,6 @@ function outdatedIn(
     ),
   ]
 }
-
-const localesIn = ({ translations, blocks }: EditedContent): string[] => [
-  ...new Set(
-    [
-      translations,
-      ...blocks.flatMap((block) => [
-        block.translations,
-        ...listsIn(block).flatMap(([, items]) =>
-          items.map((item) => item.translations)
-        ),
-      ]),
-    ].flatMap((texts) => Object.keys(texts))
-  ),
-]
 
 /**
  * Whether a change takes out something at these paths, so that the server would not

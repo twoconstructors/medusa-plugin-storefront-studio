@@ -6,13 +6,17 @@ import {
   labelFromName,
   useDefinitionTexts,
 } from "./definitions"
-import { describesProduct } from "./edited-type"
+import type { EditedContent } from "./draft-parts"
+import { isForSearch } from "./edited-type"
 import { useItemName, useShortBlockName } from "./use-block-name"
 
 type Named = {
   /** Missing for what is the entry's own. */
   block?: EditedBlock
-  /** In a list of the block. The definition is then that of the item. */
+  /**
+   * In a list of the block, or of the entry itself. The definition is then that of the
+   * item.
+   */
   item?: EditedItem
   definition?: DefinitionDescription
   field?: FieldDescription
@@ -26,19 +30,19 @@ type Named = {
 /**
  * What to call a field away from its form, such as "Hero, Heading" or "FAQ,
  * Question (Why?), Answer". Without a field, it is the block or the item. The page
- * and its search result both have a title, so those of the type name their part of
- * the settings. A product's description has only its own.
+ * and its search result both have a title, so what is for search engines says so.
  */
 export const useFieldName = (
   blockTypes: DefinitionDescription[],
-  /** All blocks that are named beside each other. */
-  blocks: EditedBlock[]
+  /** With all blocks that are named beside each other. */
+  content: Pick<EditedContent, "fields" | "blocks">
 ) => {
   const { t } = useTranslation()
   const ofEntry = useDefinitionTexts("content_types")
   const ofBlock = useDefinitionTexts("block_types")
-  const blockName = useShortBlockName(blockTypes, blocks)
-  const itemName = useItemName()
+  const blockName = useShortBlockName(blockTypes, content.blocks)
+  const nameInBlock = useItemName("block_types")
+  const nameInEntry = useItemName("content_types")
   const ownLabels: Record<string, string> = {
     title: t("storefrontStudio.editor.titleField"),
     slug: t("storefrontStudio.editor.address.title"),
@@ -46,29 +50,40 @@ export const useFieldName = (
   }
 
   return ({ block, item, definition, field, name = "" }: Named) => {
+    const texts = block ? ofBlock : ofEntry
     const label =
       definition && field
-        ? (block ? ofBlock : ofEntry).fieldLabelOf(definition.type, field)
+        ? texts.fieldLabelOf(definition.type, field)
         : (ownLabels[name] ??
           // In a block, one that its definition does not have any more.
           (block && name !== "" ? labelFromName(name) : undefined))
     const ownItem =
-      block && item && definition && itemName(definition, item, block).short
-    const inBlock =
-      block && [blockName(block), ownItem].filter(Boolean).join(", ")
-    const isSearch = field && !(definition && describesProduct(definition))
+      item &&
+      definition &&
+      (block
+        ? nameInBlock(definition, item, block)
+        : nameInEntry(definition, item, content)
+      ).short
     const owner =
-      inBlock ??
-      (isSearch ? t("storefrontStudio.editor.search.title") : undefined)
+      [block && blockName(block), ownItem].filter(Boolean).join(", ") ||
+      undefined
+    const isSearch = !item && !block && field && isForSearch(field.name)
     return {
       label,
       /** What to add where it is empty: to a list, an item. */
       toAdd:
         definition && field?.kind === "list"
-          ? ofBlock.labelOf(itemDefinition(definition, field))
+          ? texts.labelOf(itemDefinition(definition, field))
           : label,
-      block: inBlock,
-      full: [owner, label].filter(Boolean).join(", "),
+      /** The block or the item that it is in, or both. */
+      owner,
+      full: [
+        owner ??
+          (isSearch ? t("storefrontStudio.editor.search.title") : undefined),
+        label,
+      ]
+        .filter(Boolean)
+        .join(", "),
     }
   }
 }

@@ -1,13 +1,14 @@
 import { useEffect, useRef } from "react"
 import { isDragging } from "./dragging"
+import { DRAFT_FORM } from "./edited-type"
 import { undoKeyOf } from "./undo"
 
 type Kind = "undo" | "redo"
 
-const EDITOR = ".sfs-editor"
-
+/** Also when nothing has the focus: a form that is no dialog can lose it. */
 const isInEditor = (target: EventTarget | null): boolean =>
-  target instanceof Element && target.closest(EDITOR) !== null
+  target === document.body ||
+  (target instanceof Element && target.closest(DRAFT_FORM) !== null)
 
 /**
  * The keys to undo and to redo in the editor, in every field of it: the browser's

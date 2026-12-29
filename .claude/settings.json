@@ -3,7 +3,7 @@
     "slipway": {
       "source": {
         "source": "github",
-        "repo": "machxi-dev/slipway"
+        "repo": "twoconstructors/slipway"
       }
     },
     "medusa": {

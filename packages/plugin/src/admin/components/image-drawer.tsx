@@ -12,7 +12,6 @@ import { useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import type { ContentError } from "../../definitions"
-import { useDefinitionTexts } from "../lib/definitions"
 import { useDefinitions } from "../lib/entries"
 import { changesOf, fileSize, type TypedTexts } from "../lib/image-form"
 import {
@@ -29,7 +28,7 @@ import { toLocale } from "../lib/use-edited-at"
 import { isMissing, isRefusal } from "../lib/use-error-text"
 import { useImageFailureText } from "../lib/use-image-failure-text"
 import { useOriginalText } from "../lib/use-original-text"
-import { asShown, usePageTitle } from "../lib/use-page-title"
+import { asShown, useEntryNames } from "../lib/use-page-title"
 import { AskPrompt } from "./ask-prompt"
 import { DeleteImageDialog } from "./delete-image-dialog"
 import { FormField } from "./form-field"
@@ -403,6 +402,7 @@ const OpenedImageForm = ({
       {isDeleting && (
         <DeleteImageDialog
           image={image}
+          types={types}
           onDeleted={() => guard.finish(onClose)}
           onClose={(isRefused) => {
             setWasInUse(isRefused)
@@ -442,7 +442,10 @@ const OpenedImageForm = ({
   )
 }
 
-/** The pages and the descriptions of products, each with a way to its editor. */
+/**
+ * The pages, the descriptions of products and the site settings, each with a way to
+ * its editor.
+ */
 const UsedIn = ({
   entries,
   types,
@@ -451,8 +454,7 @@ const UsedIn = ({
   types: ContentTypes | undefined
 }) => {
   const { t } = useTranslation()
-  const pageTitle = usePageTitle()
-  const { labelOf } = useDefinitionTexts("content_types")
+  const names = useEntryNames(entries, types)
   const titleId = useId()
 
   return (
@@ -466,20 +468,18 @@ const UsedIn = ({
         </p>
       ) : (
         <ul className="sfs-image-uses shadow-elevation-card-rest rounded-lg">
-          {entries.map(({ id, type, title }) => {
-            const definition = types?.find((known) => known.type === type)
+          {entries.map((entry, index) => {
+            const { name, kind } = names[index]
             return (
-              <li key={id}>
+              <li key={entry.id}>
                 <Link
-                  to={editorPath({ type, id })}
+                  to={editorPath(entry)}
                   className="txt-compact-small outline-hidden"
                 >
                   <span className="sfs-cut font-medium text-ui-fg-base">
-                    {pageTitle(title)}
+                    {name}
                   </span>{" "}
-                  <span className="shrink-0 text-ui-fg-muted">
-                    {definition && labelOf(definition)}
-                  </span>
+                  <span className="shrink-0 text-ui-fg-muted">{kind}</span>
                   <ChevronRight
                     aria-hidden
                     className="shrink-0 text-ui-fg-muted"

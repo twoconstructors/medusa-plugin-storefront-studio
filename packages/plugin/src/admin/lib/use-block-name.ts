@@ -1,12 +1,18 @@
 import type { DefinitionDescription } from "../../definitions"
 import {
+  hasTitle,
   itemsOf,
   summaryOf,
   titleOf,
   type EditedBlock,
   type EditedItem,
+  type ListOwner,
 } from "./blocks"
-import { labelFromName, useDefinitionTexts } from "./definitions"
+import {
+  labelFromName,
+  useDefinitionTexts,
+  type DefinitionGroup,
+} from "./definitions"
 
 /** What to call a block: by its type, and by its first text if it has any. */
 export const useBlockName = (blockTypes: DefinitionDescription[]) => {
@@ -22,23 +28,40 @@ export const useBlockName = (blockTypes: DefinitionDescription[]) => {
 }
 
 /**
- * What to call an item of a list: by its first text, or without one by its place
- * in the list, which one that was removed does not have any more.
+ * What to call an item of a list: by its first text, or by its first choice when it
+ * has no field for a text. Without either, it is its place in the list, which one that
+ * was removed does not have any more.
  */
-export const useItemName = () => {
-  const { labelOf } = useDefinitionTexts("block_types")
+export const useItemName = (
+  /** Of what the item is in: a block, or the entry itself. */
+  group: DefinitionGroup
+) => {
+  const { labelOf, optionLabelOf } = useDefinitionTexts(group)
+  /** Such as "Instagram", for a link that has no text of its own. */
+  const choiceOf = (
+    { type, fields }: DefinitionDescription,
+    item: EditedItem
+  ): string => {
+    const field = fields.find(({ kind }) => kind === "select")
+    const option = field?.options?.find(
+      ({ value }) => value === item.fields[field.name]
+    )
+    return field && option ? optionLabelOf(type, field, option) : ""
+  }
   return (
     /** Of the item, as `itemDefinition` gives it. */
     definition: DefinitionDescription,
     item: EditedItem,
     /** The one that it is in. */
-    block: EditedBlock
+    owner: ListOwner
   ) => {
     const label = labelOf(definition)
-    const text = titleOf(definition, item)
+    const text = hasTitle(definition)
+      ? titleOf(definition, item)
+      : choiceOf(definition, item)
     const position =
-      Object.keys(block.fields)
-        .map((list) => itemsOf(block, list).indexOf(item))
+      Object.keys(owner.fields)
+        .map((list) => itemsOf(owner, list).indexOf(item))
         .find((index) => index >= 0) ?? -1
     const numbered = position < 0 ? label : `${label} ${position + 1}`
     return {

@@ -311,6 +311,8 @@ test("a store without products says so", async ({ page, addProduct }) => {
   await addProduct("Shirt")
   await page.getByRole("link", { name: "Orders" }).click()
   await expect(page).toHaveURL(/\/app\/orders$/)
+  // The address changes first. Until its page is there, the list was never left.
+  await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible()
   await page.goBack()
   await expect(names(page)).toHaveText(["Shirt"])
 })

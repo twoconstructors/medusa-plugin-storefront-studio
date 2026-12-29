@@ -45,7 +45,7 @@ export function editsOf(
     return []
   }
   const byPath = new Map(
-    edits.map((edit) => [ownPath(edit.path, content.blocks), edit])
+    edits.map((edit) => [ownPath(edit.path, content), edit])
   )
   const others = new Set(
     edits.map(({ locale }) => locale).filter((code) => !locales.includes(code))

@@ -19,12 +19,15 @@ export const History = ({
   entry,
   chosen,
   onChoose,
+  details,
 }: {
   /** As it is stored. Missing for a new one, which has neither. */
   entry: Entry | undefined
-  /** Missing while the preview shows the draft. */
+  /** Missing while it is the draft. */
   chosen: ChosenVersion | undefined
   onChoose: (version: ChosenVersion | undefined) => void
+  /** Of the version that is chosen, below it. Missing where a preview shows it. */
+  details?: ReactNode
 }) => {
   const { t } = useTranslation()
   return (
@@ -33,7 +36,12 @@ export const History = ({
         {t("storefrontStudio.editor.history.text")}
       </p>
       {entry ? (
-        <Versions entry={entry} chosen={chosen} onChoose={onChoose} />
+        <Versions
+          entry={entry}
+          chosen={chosen}
+          onChoose={onChoose}
+          details={details}
+        />
       ) : (
         <NoVersions />
       )}
@@ -54,10 +62,12 @@ const Versions = ({
   entry,
   chosen,
   onChoose,
+  details,
 }: {
   entry: Entry
   chosen: ChosenVersion | undefined
   onChoose: (version: ChosenVersion | undefined) => void
+  details: ReactNode
 }) => {
   const { t } = useTranslation()
   const date = useVersionDate()
@@ -97,6 +107,7 @@ const Versions = ({
   }
   const failure = query.isError && (
     <LoadFailed
+      text={t("storefrontStudio.editor.history.failed")}
       error={query.error}
       isLoading={isFetching}
       onRetry={query.isFetchNextPageError ? loadOlder : () => void refetch()}
@@ -156,6 +167,7 @@ const Versions = ({
                   onChoose({ ...version, newestRevision: versions[0].revision })
                 }
               />
+              {number === chosen?.number && details}
             </li>
           )
         })}
@@ -200,7 +212,7 @@ const Row = ({
   /** Missing when it is not known who it was. */
   text: string | undefined
   mark: ReactNode
-  /** Whether the preview shows it. */
+  /** Whether the preview shows it, or what is below it. */
   isChosen: boolean
   onClick: () => void
 }) => (
@@ -221,11 +233,14 @@ const Row = ({
   </button>
 )
 
-const LoadFailed = ({
+export const LoadFailed = ({
+  text,
   error,
   isLoading,
   onRetry,
 }: {
+  /** What could not be loaded. */
+  text: string
   error: unknown
   isLoading: boolean
   onRetry: () => void
@@ -236,7 +251,7 @@ const LoadFailed = ({
     <Notice role="alert" className="sfs-versions-notice">
       <div className="flex flex-col items-start gap-y-2">
         <p>
-          {t("storefrontStudio.editor.history.failed")} {errorText(error)}
+          {text} {errorText(error)}
         </p>
         <Button
           type="button"

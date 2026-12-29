@@ -1,20 +1,21 @@
-import type {
-  ContentError,
-  DraftBlock,
-  DraftContent,
-} from "../../definitions"
+import type { ContentError, DraftContent } from "../../definitions"
 import { isItems, listsIn } from "../../definitions/items"
 import { withoutReplaces } from "../../definitions/replaces"
 import {
   idsByKey,
   itemsOf,
-  mapWithItems,
+  mapThings,
   withIds,
+  withItemKeys,
   withItems,
   withKey,
   withNewKey,
+  withoutItemKeys,
   withoutKeys,
   type EditedBlock,
+  type EditedItem,
+  type EditedValues,
+  type ListOwner,
 } from "./blocks"
 import {
   differingPaths,
@@ -84,6 +85,14 @@ export type SendDraft<Entry> = (
   | { entry: Entry; warnings?: ContentError[] }
   | { errors: ContentError[] }
   | { failure: SaveFailure }
+>
+
+/**
+ * Creates the entry with an empty draft, or gives the one that is there already, so
+ * that it can be repeated. It never throws.
+ */
+export type CreateEntry<Entry> = () => Promise<
+  { entry: Entry } | { failure: SaveFailure }
 >
 
 /** Makes the entry's draft live, with answers like those to a save. */
@@ -161,6 +170,7 @@ export type DraftState<Entry> = {
 }
 
 type UpdateBlocks = (blocks: EditedBlock[]) => EditedBlock[]
+export type UpdateItems = (items: EditedItem[]) => EditedItem[]
 
 /**
  * Whether the server would refuse to go back from `after` to `before`, because that
@@ -174,7 +184,7 @@ type IsForGood = (
 
 /** What an undo or a redo did. */
 export type Undone = {
-  /** Where, as `change` and `changeBlocks` were told it. */
+  /** Where, as `change`, `changeBlocks` and `changeItems` were told it. */
   path: string
   before: EditedContent
   after: EditedContent
@@ -197,6 +207,7 @@ export class DraftStore<Entry extends StoredEntry> {
   private stored: EditedContent
   private content: EditedContent
   private readonly empty: DraftContent
+  private readonly create: CreateEntry<Entry> | undefined
   private readonly send: SendDraft<Entry>
   private readonly publishDraft: PublishDraft<Entry>
   private readonly restoreVersion: RestoreVersion<Entry>
@@ -256,6 +267,11 @@ export class DraftStore<Entry extends StoredEntry> {
     entry: Entry | undefined
     /** What a new entry starts from. */
     empty: DraftContent
+    /**
+     * For a new entry that is created before its content is sent. By default, `send`
+     * creates it with that.
+     */
+    create?: CreateEntry<Entry>
     send: SendDraft<Entry>
     publish: PublishDraft<Entry>
     restore: RestoreVersion<Entry>
@@ -273,6 +289,7 @@ export class DraftStore<Entry extends StoredEntry> {
     this.empty = options.empty
     this.stored = contentOf(options.entry?.draft ?? options.empty)
     this.content = this.stored
+    this.create = options.create
     this.send = options.send
     this.publishDraft = options.publish
     this.restoreVersion = options.restore
@@ -395,11 +412,19 @@ export class DraftStore<Entry extends StoredEntry> {
   }
 
   /**
-   * Adds, moves or removes blocks or items, and saves that after a pause. `path` is
-   * the `blockPath` or the `itemPath` of the one that it is about.
+   * Adds, moves or removes blocks, and saves that after a pause. `path` is the
+   * `blockPath` of the one that it is about.
    */
   changeBlocks(update: UpdateBlocks, path = "blocks"): void {
     this.edit(this.withBlocks(update), path)
+  }
+
+  /**
+   * The same for the items of a list, which a block has or the entry itself. `list` is
+   * the path of the list, and `path` the `itemPath` of the item that it is about.
+   */
+  changeItems(list: string, update: UpdateItems, path = list): void {
+    this.edit(this.withList(list, update), path)
   }
 
   /**
@@ -410,8 +435,23 @@ export class DraftStore<Entry extends StoredEntry> {
     return this.isForGood(this.content, this.withBlocks(update), this.stored)
   }
 
+  willItemsBeForGood(list: string, update: UpdateItems): boolean {
+    return this.isForGood(
+      this.content,
+      this.withList(list, update),
+      this.stored
+    )
+  }
+
   private withBlocks(update: UpdateBlocks): EditedContent {
     return { ...this.content, blocks: update(this.content.blocks) }
+  }
+
+  private withList(list: string, update: UpdateItems): EditedContent {
+    const items = partOf(this.content, list) as EditedValues[string]
+    return withParts(this.content, {
+      [list]: update(isItems(items) ? items : []),
+    })
   }
 
   private edit(content: EditedContent, path: string, isTyped = false): void {
@@ -441,15 +481,12 @@ export class DraftStore<Entry extends StoredEntry> {
     }
     const { path, content } = change
     const before = this.content
-    this.show({
-      ...content,
-      blocks: content.blocks.map((block) => withIds(block, this.ids)),
-    })
+    this.show(withIds(content, this.ids))
     return { path, before, after: this.content }
   }
 
   private learnIds(): void {
-    for (const [key, id] of idsByKey(this.stored.blocks)) {
+    for (const [key, id] of idsByKey(this.stored)) {
       this.ids.set(key, id)
     }
   }
@@ -927,6 +964,9 @@ export class DraftStore<Entry extends StoredEntry> {
       // What was found out is known before the save is answered.
       this.update()
     }
+    if (!this.entry && this.create && !(await this.createEmpty(this.create))) {
+      return
+    }
     // One refused value stops all of them, so what is stored goes in its place.
     const refused = this.changedPaths().filter((path) => this.isRefused(path))
     const sent = withParts(this.content, partsOf(this.stored, refused))
@@ -941,6 +981,31 @@ export class DraftStore<Entry extends StoredEntry> {
     } else {
       this.fail(result.failure, sent)
     }
+  }
+
+  /**
+   * Tells whether there is an entry then with nothing in it, which can be saved to. One
+   * that has something is someone else's, who began at the same time.
+   */
+  private async createEmpty(create: CreateEntry<Entry>): Promise<boolean> {
+    const result = await create()
+    this.failed = "save"
+    if ("failure" in result) {
+      // Nothing of the content was sent, so it can be tried again.
+      this.failure = result.failure
+      return false
+    }
+    this.failure = undefined
+    this.entry = result.entry
+    const { draft } = result.entry
+    if (!this.isStoredAs(draft, this.stored)) {
+      this.failure = {
+        reason: "conflict",
+        savedBy: draft.saved_by?.name ?? null,
+      }
+      return false
+    }
+    return true
   }
 
   private fail(failure: SaveFailure, sent: EditedContent): void {
@@ -1050,8 +1115,8 @@ export class DraftStore<Entry extends StoredEntry> {
 
   /** Takes over what is stored now, but not where the screen shows another. */
   private accept(entry: Entry, sent: EditedContent): void {
-    const { blocks } = this.content
-    const kept = partsOf(this.content, differingValues(this.content, sent))
+    const shown = this.content
+    const kept = partsOf(shown, differingValues(shown, sent))
     this.unanswered = []
     this.warnings = []
     this.isJustPublished = false
@@ -1059,15 +1124,15 @@ export class DraftStore<Entry extends StoredEntry> {
       this.unpublished = undefined
     }
     this.entry = entry
-    this.stored = contentOf(entry.draft, sent.blocks)
+    this.stored = contentOf(entry.draft, sent)
     this.learnIds()
     const stored = new Map(this.stored.blocks.map((block) => [block.key, block]))
     this.content = withParts(
       {
-        ...this.stored,
         // Those that are on the screen now, in its order. This is where a new
         // one gets its id. One that was added meanwhile is not stored yet.
-        blocks: blocks.map((block) => {
+        ...withItemsOnScreen(this.stored, shown),
+        blocks: shown.blocks.map((block) => {
           const now = stored.get(block.key)
           return now ? withItemsOnScreen(now, block) : block
         }),
@@ -1082,7 +1147,7 @@ export class DraftStore<Entry extends StoredEntry> {
     }
     const changed = differingValues(sent, this.stored)
     for (const error of errors) {
-      const path = ownPath(error.path, sent.blocks)
+      const path = ownPath(error.path, sent)
       const translation = /^(.+)\.original$/.exec(path)?.[1]
       if (
         translation !== undefined &&
@@ -1107,24 +1172,19 @@ export class DraftStore<Entry extends StoredEntry> {
    * new one. `false` when no such id was refused, so that this comes to an end.
    */
   private dropRefusedIds(errors: ContentError[], sent: EditedContent): boolean {
-    const stored = new Set(idsByKey(this.stored.blocks).map(([key]) => key))
-    const old = idsByKey(sent.blocks)
+    const stored = new Set(idsByKey(this.stored).map(([key]) => key))
+    const old = idsByKey(sent)
       .map(([key]) => key)
       .filter((key) => !stored.has(key))
     // Chosen products have the same codes, but not such a path.
-    const paths = errors.map(({ path }) => ownPath(path, sent.blocks))
+    const paths = errors.map(({ path }) => ownPath(path, sent))
     const refused = old.filter((key) =>
       paths.some((path) => path.endsWith(`.${key}.id`))
     )
     refused.forEach((key) => this.ids.delete(key))
-    this.content = {
-      ...this.content,
-      blocks: this.content.blocks.map((block) =>
-        mapWithItems(block, (thing) =>
-          refused.includes(thing.key) ? { ...thing, id: undefined } : thing
-        )
-      ),
-    }
+    this.content = mapThings(this.content, (thing) =>
+      refused.includes(thing.key) ? { ...thing, id: undefined } : thing
+    )
     return refused.length > 0
   }
 
@@ -1219,19 +1279,22 @@ export class DraftStore<Entry extends StoredEntry> {
   }
 }
 
-/** A stored block with the items that are on the screen now, in its order. */
-function withItemsOnScreen(
-  stored: EditedBlock,
-  shown: EditedBlock
-): EditedBlock {
+/**
+ * A stored block, or the entry itself, with the items that are on the screen now, in
+ * its order.
+ */
+function withItemsOnScreen<Owner extends ListOwner>(
+  stored: Owner,
+  shown: Owner
+): Owner {
   return Object.entries(stored.fields)
     .filter(([list, value]) => isItems(value) && isItems(shown.fields[list]))
-    .reduce((block, [list]) => {
+    .reduce((owner, [list]) => {
       const known = new Map(
         itemsOf(stored, list).map((item) => [item.key, item])
       )
       return withItems(
-        block,
+        owner,
         list,
         itemsOf(shown, list).map((item) => known.get(item.key) ?? item)
       )
@@ -1244,36 +1307,34 @@ function withItemsOnScreen(
  */
 export const contentBeside = (
   version: DraftContent,
-  { blocks }: Pick<EditedContent, "blocks">
+  content: Pick<EditedContent, "fields" | "blocks">
 ): EditedContent =>
-  contentOf(
-    version,
-    version.blocks.map((block) => knownAs(block, blocks))
-  )
+  contentOf(version, {
+    fields: knownAs(version, content).fields,
+    blocks: version.blocks.map((block) => {
+      const known = content.blocks.find(({ id }) => id === block.id)
+      return known && knownAs(block, known)
+    }),
+  })
 
-/** The block that has the same id, with its items as those of `block` are. */
-function knownAs(
-  block: DraftBlock,
-  blocks: EditedBlock[]
-): EditedBlock | undefined {
-  const known = blocks.find(({ id }) => id === block.id)
-  return (
-    known &&
-    listsIn(block).reduce(
-      (result, [list, items]) =>
-        withItems(
-          result,
-          list,
-          items.map(
-            (item) =>
-              itemsOf(known, list).find(({ id }) => id === item.id) ??
-              withNewKey(item)
-          )
-        ),
-      known
-    )
+/** What is known, with its items as those of the draft or its block are. */
+const knownAs = <Owner extends ListOwner>(
+  owner: Pick<DraftContent, "fields">,
+  known: Owner
+): Owner =>
+  listsIn(owner).reduce(
+    (result, [list, items]) =>
+      withItems(
+        result,
+        list,
+        items.map(
+          (item) =>
+            itemsOf(known, list).find(({ id }) => id === item.id) ??
+            withNewKey(item)
+        )
+      ),
+    known
   )
-}
 
 /**
  * Without what the server adds to a draft, which a save does not send. The server
@@ -1282,20 +1343,23 @@ function knownAs(
  */
 function contentOf(
   draft: DraftContent,
-  known: (EditedBlock | undefined)[] = []
+  known: ListOwner & { blocks: (EditedBlock | undefined)[] } = {
+    fields: {},
+    blocks: [],
+  }
 ): EditedContent {
   const { title, slug, sales_channel_ids, fields, translations, blocks } = draft
   return {
     title,
     slug,
     sales_channel_ids,
-    fields,
+    fields: withItemKeys(fields, known),
     translations,
-    blocks: blocks.map((block, index) => withKey(block, known[index])),
+    blocks: blocks.map((block, index) => withKey(block, known.blocks[index])),
   }
 }
 
 const toDraft = (content: EditedContent): DraftContent => ({
-  ...content,
+  ...withoutItemKeys(content),
   blocks: content.blocks.map(withoutKeys),
 })

@@ -4,6 +4,7 @@ import type {
   PreviewEntry,
   ProductEntry,
   ProductFields,
+  SettingsEntry,
 } from "medusa-storefront-studio-react"
 import { cache } from "react"
 import { getFromStore } from "./medusa"
@@ -44,6 +45,22 @@ export async function getDescription(
     return null
   }
 }
+
+/**
+ * What every page shares, or `null` to show a page without it. In the original
+ * when the settings are not in the language. Never throws: a page is worth
+ * showing without them. Asked once for each request and language.
+ */
+export const getSettings = cache(
+  async (locale: string): Promise<SettingsEntry | null> => {
+    try {
+      return await getLive(`settings${localeQuery(locale)}`)
+    } catch (error) {
+      console.error("The site settings could not be loaded", error)
+      return null
+    }
+  }
+)
 
 async function getLive<Found>(path: string): Promise<Found | null> {
   const answer = await get(path)

@@ -12,6 +12,7 @@ const define = (type: string, name: string): DefinitionDescription => ({
     { name, kind: "text", label: name, required: false, translatable: true },
   ],
   together: [],
+  is_addressed: type === "page",
 })
 const HERO = define("hero", "heading")
 const hero = withKey({

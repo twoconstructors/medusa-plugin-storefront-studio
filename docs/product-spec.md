@@ -181,6 +181,12 @@ The shared tables are designed for all six from the start, so the second release
 
 Site settings hold what every page of a storefront shares. They have drafts, versions and translations like a page, so a half-finished change never goes live. A storefront with its own settings uses that whole set, not a mix with the default. A new set starts as a copy of the default or empty, and takes over when it is first published. Settings are always served, even if the visitor’s language is switched off for them.
 
+They are edited in a form of its own, a page of the Storefront section without a preview. Its groups are the shop, contact, the announcement, social links, and search engines and sharing. Looking at it stores nothing; the first change creates the default set. Saving, publishing by way of a summary, the list of problems, a conflict and leaving work as in the editor. Undo and Redo have only their keys there.
+
+In another language, the form has what can be translated, each beside its original. That includes the address of a social link, while the links themselves are the same in every language. A language is switched on or off in the summary, and a text that was changed in Medusa has the same choice as in the editor. **History** opens a drawer with the published versions. As there is no preview, the chosen one says what restoring it would change in the draft.
+
+In a store with several sales channels, a bar above the form chooses whose settings are open and says which channels use them. “Add for a channel” makes a set for a channel that has none, and what was typed in the open form is saved first. A channel whose set is not published yet still uses the default. “Delete these settings” takes a channel’s set away for good, and the default takes over at once; the default itself cannot be deleted. A set also goes when its channel is deleted in Medusa. A store with one channel sees none of this, unless a set of a channel is left from before, or it is not known how many channels there are, because they could not be loaded or the editor’s role may not see them. Without the permission to see sales channels, the sets are shown without names, and none can be added.
+
 ### Navigation menus
 
 The storefront asks for a menu by its role, such as `header` or `footer`, and gets a finished tree in the visitor’s language.
@@ -315,7 +321,7 @@ The first release has a library for every image used in content. The files stay 
 - **Adding images:** from the Media page or from the image picker, several at once. JPG, PNG, WebP, GIF and SVG are accepted, up to 20 MB each. The server reads the type from the file itself and refuses an SVG that contains scripts.
 - **Alt text** belongs to the image and is written once for every place that uses it. It is translated in the library, falls back to the original, and is never required to publish.
 - **No draft:** a change to alt text goes live as soon as it is saved, wherever the image is used.
-- **Used in:** each image lists the pages, products and settings that use it, in live content or a draft, in any language and also in custom blocks.
+- **Used in:** each image lists the pages, products and settings that use it, in live content or a draft, in any language and also in custom blocks. Settings of one sales channel say which one.
 - **Deleting** removes the file for good. The server refuses it while live content or a draft uses the image. If only earlier versions do, the editor is warned that restoring one will leave a gap.
 - **Left out:** folders, videos and other files. Product photos stay with their products in Medusa.
 

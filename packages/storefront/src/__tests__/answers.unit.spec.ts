@@ -30,6 +30,8 @@ import type {
   ProductGridFields,
   RichTextDocument,
   RichTextFields,
+  SettingsFields,
+  SocialLinkFields,
 } from "../types.js"
 
 /** The same type written out, whatever it was put together from. */
@@ -69,6 +71,18 @@ const page: PageFields = {
   hide_from_search: true,
 }
 const product: ProductFields = { description: document }
+const settings: SettingsFields = {
+  site_name: "a",
+  logo: image,
+  footer_text: "b",
+  email: "c",
+  phone: "d",
+  announcement: "e",
+  social_links: [{ id: "item_1", fields: { network: "x", link: { url: "/f" } } }],
+  seo_title: "g",
+  seo_description: "h",
+  seo_image: image,
+}
 const hero: HeroFields = {
   heading: "a",
   text: "b",
@@ -116,6 +130,29 @@ const emptyPage: PageFields = {
   hide_from_search: false,
 }
 const emptyProduct: ProductFields = { description: null }
+const emptySettings: SettingsFields = {
+  site_name: "",
+  logo: null,
+  footer_text: "",
+  email: "",
+  phone: "",
+  announcement: "",
+  social_links: [{ id: "item_1", fields: { network: "instagram", link: null } }],
+  seo_title: "",
+  seo_description: "",
+  seo_image: null,
+}
+/** Every network, which `tsc` compares with the type. */
+const networks: Record<SocialLinkFields["network"], true> = {
+  instagram: true,
+  facebook: true,
+  tiktok: true,
+  youtube: true,
+  x: true,
+  linkedin: true,
+  pinterest: true,
+  other: true,
+}
 const emptyHero: HeroFields = {
   heading: "",
   text: "",
@@ -162,13 +199,38 @@ describe("the types of the answers", () => {
   })
 
   it("have the fields of every content type", () => {
-    expect([...contentTypes.keys()]).toEqual(["page", "product"])
+    expect([...contentTypes.keys()]).toEqual(["page", "product", "settings"])
     const type = contentTypes.get("page")
     expect(fieldsOf(type, { ...page, seo_image: "image_1" })).toEqual(page)
     expect(fieldsOf(type, {})).toEqual(emptyPage)
     const productType = contentTypes.get("product")
     expect(fieldsOf(productType, { description: stored })).toEqual(product)
     expect(fieldsOf(productType, {})).toEqual(emptyProduct)
+    const settingsType = contentTypes.get("settings")
+    const inRow = { logo: "image_1", seo_image: "image_1" }
+    const links = (row: object) => ({
+      social_links: [{ row: { id: "item_1", ...row } }],
+    })
+    expect(
+      fieldsOf(
+        settingsType,
+        { ...settings, ...inRow },
+        links({ network: "x", link: "/f" })
+      )
+    ).toEqual(settings)
+    expect(fieldsOf(settingsType, {}, links({}))).toEqual(emptySettings)
+    expect(fieldsOf(settingsType, {})).toEqual({
+      ...emptySettings,
+      social_links: [],
+    })
+  })
+
+  it("have every network of a social link", () => {
+    const { social_links } = contentTypes.get("settings")!.fields
+    const { network } = social_links.kind === "list" ? social_links.fields : {}
+    expect(network?.options?.map(({ value }) => value)).toEqual(
+      Object.keys(networks)
+    )
   })
 
   it("have the fields of every block", () => {

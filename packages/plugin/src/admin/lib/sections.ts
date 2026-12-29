@@ -10,13 +10,39 @@ export const MEDIA_PATH = "/storefront/media"
 
 export const PRODUCTS_PATH = "/storefront/products"
 
-/** The list that has the entries of a type, which their editor opens over. */
-export const listPath = (type: string): string =>
-  type === "product" ? PRODUCTS_PATH : PAGES_PATH
+export const SETTINGS_PATH = "/storefront/settings"
 
-/** Where an entry is edited. */
-export const editorPath = ({ type, id }: { type: string; id: string }) =>
-  `${listPath(type)}/${id}`
+/**
+ * The screen that has the entries of a type: the list that their editor opens over, or
+ * of the settings the form of the default ones.
+ */
+export const listPath = (type: string): string =>
+  type === "product"
+    ? PRODUCTS_PATH
+    : type === "settings"
+      ? SETTINGS_PATH
+      : PAGES_PATH
+
+/** Whose site settings an entry is: those of one sales channel, or `null` for the default. */
+export const settingsChannelOf = ({
+  placements = [],
+}: {
+  placements?: { sales_channel_id: string | null }[]
+}): string | null => placements[0]?.sales_channel_id ?? null
+
+/**
+ * Where an entry is edited. The default settings are the section itself, and only those
+ * of one sales channel have an address with their id.
+ */
+export const editorPath = (entry: {
+  type: string
+  id: string
+  /** Needed for site settings. */
+  placements?: { sales_channel_id: string | null }[]
+}) =>
+  entry.type === "settings" && settingsChannelOf(entry) === null
+    ? SETTINGS_PATH
+    : `${listPath(entry.type)}/${entry.id}`
 
 /** Medusa's own page of a product. */
 export const medusaProductPath = (id: string) => `/products/${id}`
@@ -55,6 +81,12 @@ export const sectionGroups = [
     label: "storefrontStudio.menu.store",
     sections: [
       { label: "storefrontStudio.products.title", path: PRODUCTS_PATH },
+    ],
+  },
+  {
+    label: "storefrontStudio.menu.configuration",
+    sections: [
+      { label: "storefrontStudio.settings.title", path: SETTINGS_PATH },
     ],
   },
 ]

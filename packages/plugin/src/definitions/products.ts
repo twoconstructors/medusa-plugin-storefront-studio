@@ -1,5 +1,5 @@
 import type { StoredContent } from "./content"
-import { isInUse, type Definition } from "./define"
+import { isInUse, listNamed, type Definition } from "./define"
 import { itemsIn } from "./items"
 import { blockTypes, contentTypes } from "./registry"
 
@@ -22,32 +22,38 @@ export function productReferences(
 ): ProductReference[] {
   const inType = contentTypes.get(type)
   return [
-    ...(inType ? referencesIn(inType, fields, "fields") : []),
+    ...referencesIn(inType, fields, "fields"),
+    ...referencesInItems(inType, { fields }, ""),
     ...blocks.flatMap((block, index) => {
-      const definition = blockTypes.get(block.type)
       // A version can have a block of a type that there is no longer.
-      if (!definition) {
-        return []
-      }
+      const definition = blockTypes.get(block.type)
       const blockPath = `blocks.${block.id ?? index}`
       return [
         ...referencesIn(definition, block.fields, `${blockPath}.fields`),
-        ...itemsIn(block, blockPath).flatMap(({ list, item, path }) => {
-          const field = definition.fields[list]
-          return field?.kind === "list"
-            ? referencesIn(field, item.fields, `${path}.fields`)
-            : []
-        }),
+        ...referencesInItems(definition, block, blockPath),
       ]
     }),
   ]
 }
 
+const referencesInItems = (
+  definition: Pick<Definition, "fields"> | undefined,
+  owner: Pick<StoredContent, "fields">,
+  ownerPath: string
+): ProductReference[] =>
+  itemsIn(owner, ownerPath).flatMap(({ list, item, path }) =>
+    referencesIn(listNamed(definition, list), item.fields, `${path}.fields`)
+  )
+
+/** None without a definition. */
 function referencesIn(
-  definition: Pick<Definition, "fields">,
+  definition: Pick<Definition, "fields"> | undefined,
   values: Record<string, unknown>,
   path: string
 ): ProductReference[] {
+  if (!definition) {
+    return []
+  }
   return Object.entries(definition.fields).flatMap(
     ([name, field]): ProductReference[] => {
       const { kind } = field

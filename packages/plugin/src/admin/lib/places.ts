@@ -6,19 +6,24 @@ import type {
   FieldValue,
 } from "../../definitions"
 import { countTexts, textState } from "../../definitions/translation-counts"
-import { itemsOf, type EditedBlock, type EditedItem } from "./blocks"
+import {
+  itemsOf,
+  type EditedBlock,
+  type EditedItem,
+  type ListOwner,
+} from "./blocks"
 import { itemDefinition } from "./definitions"
 import {
   blockFieldPath,
   blockTypePath,
   itemFieldPath,
   originalPath,
+  ownFieldPath,
   partOf,
   translationOf,
   translationPath,
   type EditedContent,
 } from "./draft-parts"
-import { describesProduct } from "./edited-type"
 
 /** A place in the form, for a link that leads there. */
 export type Place = {
@@ -48,52 +53,28 @@ export const shownPath = ({ path, shownAt = path }: Place): string => shownAt
 
 /**
  * From top to bottom, as in the form of a page that was never published, or in that
- * of a product's description, whose own fields are above its blocks. A list has a
- * place of its own, before those of its items. A block of a type that there is no
- * longer has only one, which is its row.
+ * of an entry without a title and an address of its own, whose fields are above its
+ * blocks. A list has a place of its own, before those of its items. A block of a type
+ * that there is no longer has only one, which is its row.
  */
 export function placesOf(
-  { blocks }: Pick<EditedContent, "blocks">,
+  content: Pick<EditedContent, "fields" | "blocks">,
   definition: DefinitionDescription,
   blockTypes: DefinitionDescription[]
 ): Place[] {
-  const inBlock = (
-    block: EditedBlock,
-    definition: DefinitionDescription | undefined
-  ): Place[] => {
-    if (!definition) {
-      return [{ path: blockTypePath(block.key), block }]
-    }
-    return definition.fields.flatMap((field) => {
-      const path = blockFieldPath(block.key, field.name)
-      const ofItem =
-        field.kind === "list" ? itemDefinition(definition, field) : undefined
-      return [
-        { path, field, definition, block },
-        ...(ofItem ? itemsOf(block, field.name) : []).flatMap((item) =>
-          (ofItem?.fields ?? []).map((field) => ({
-            path: itemFieldPath(path, item.key, field.name),
-            field,
-            definition: ofItem,
-            block,
-            item,
-          }))
-        ),
-      ]
-    })
-  }
-  const inBlocks = blocks.flatMap((block) =>
-    inBlock(
-      block,
-      blockTypes.find(({ type }) => type === block.type)
-    )
-  )
-  const own = definition.fields.map((field) => ({
-    path: `fields.${field.name}`,
-    field,
-    definition,
-  }))
-  return describesProduct(definition)
+  const inBlocks = content.blocks.flatMap((block): Place[] => {
+    const blockType = blockTypes.find(({ type }) => type === block.type)
+    return blockType
+      ? placesIn(
+          block,
+          blockType,
+          (name) => blockFieldPath(block.key, name),
+          block
+        )
+      : [{ path: blockTypePath(block.key), block }]
+  })
+  const own = placesIn(content, definition, ownFieldPath)
+  return definition.is_addressed === false
     ? [...own, ...inBlocks]
     : [
         { path: "title" },
@@ -103,6 +84,33 @@ export function placesOf(
         ...own,
       ]
 }
+
+/** Of the fields of a block or of the entry itself, and of the items in their lists. */
+const placesIn = (
+  owner: ListOwner,
+  definition: DefinitionDescription,
+  pathOf: (name: string) => string,
+  /** The owner, if that is a block. */
+  block?: EditedBlock
+): Place[] =>
+  definition.fields.flatMap((field): Place[] => {
+    const path = pathOf(field.name)
+    const ofItem =
+      field.kind === "list" ? itemDefinition(definition, field) : undefined
+    const inBlock = block && { block }
+    return [
+      { path, field, definition, ...inBlock },
+      ...(ofItem ? itemsOf(owner, field.name) : []).flatMap((item) =>
+        (ofItem?.fields ?? []).map((field) => ({
+          path: itemFieldPath(path, item.key, field.name),
+          field,
+          definition: ofItem,
+          ...inBlock,
+          item,
+        }))
+      ),
+    ]
+  })
 
 /** What the form has in a language, of the places that it has in the original. */
 export const translatedPlaces = (places: Place[], locale: string): Place[] =>

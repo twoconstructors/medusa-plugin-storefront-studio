@@ -39,6 +39,7 @@ export const DefinitionFields = ({
   values,
   pathOf,
   errors,
+  labels = {},
   hints = {},
   rows = rowsIn(group),
   listOf,
@@ -51,11 +52,13 @@ export const DefinitionFields = ({
   pathOf: (name: string) => string
   /** By path. */
   errors: Record<string, ContentError>
+  /** By the field's name, where a heading beside it already says its own label. */
+  labels?: Record<string, string>
   /** By the field's name. */
   hints?: Record<string, string>
   /** How high a longer text is when it is empty. */
   rows?: number
-  /** The form of a list, which only a block has. */
+  /** The form of a list, which an item never has. */
   listOf?: (field: FieldDescription) => ReactNode
   onChange: (name: string, value: FieldValue, isTyped: boolean) => void
 }) =>
@@ -84,6 +87,7 @@ export const DefinitionFields = ({
         value={(values[field.name] as FieldValue) ?? emptyValue(field)}
         path={pathOf(field.name)}
         error={errorAt(errors, pathOf(field.name), field)}
+        ownLabel={labels[field.name]}
         hint={hints[field.name]}
         onChange={(value, isTyped) => onChange(field.name, value, isTyped)}
       />
@@ -121,6 +125,7 @@ const DefinitionField = ({
   value,
   path,
   error,
+  ownLabel,
   hint,
   onChange,
 }: {
@@ -135,6 +140,8 @@ const DefinitionField = ({
   value: FieldValue
   path: string
   error: ContentError | undefined
+  /** In place of the one that its definition gives. */
+  ownLabel: string | undefined
   hint: string | undefined
   onChange: (value: FieldValue, isTyped: boolean) => void
 }) => {
@@ -145,7 +152,7 @@ const DefinitionField = ({
     optionLabelOf,
     optionDescriptionOf,
   } = useDefinitionTexts(group)
-  const label = fieldLabelOf(type, field)
+  const label = ownLabel ?? fieldLabelOf(type, field)
   const isBroken = isUnshowable(field, value)
   const isFilledImage = kind === "image" && value !== "" && !isBroken
   return (

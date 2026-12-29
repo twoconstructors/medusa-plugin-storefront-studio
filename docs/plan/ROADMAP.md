@@ -15,14 +15,6 @@ Rows are built in number order. What each delivers is described in the [product 
 
 <!-- One entry per planned row: "### D<n> — <title>", its one-line scope, what it needs, the records it will likely write or touch. -->
 
-### D13 — Site settings
-
-The settings form with drafts, translations and versions, a default set and a set per channel, and the Store API route.
-
-- Track: Beyond pages
-- Needs: D7, D8
-- Records: none expected
-
 ### D14 — Navigation menus
 
 The menu tree editor, a menu per role and channel, address patterns, hidden targets with their reasons, and the Store API route that returns a finished tree. Carried from D8: once the example storefront has live addresses in a second language, the media journey (`media-journey.spec.ts`) sees the page there in both languages. Links in blocks get a picker for a page, product or collection, as drawn; until then they are typed (D9).
