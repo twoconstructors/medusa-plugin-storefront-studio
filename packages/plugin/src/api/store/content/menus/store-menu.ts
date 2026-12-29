@@ -75,6 +75,7 @@ export async function toStoreMenu(
       { images: new Map(), targets },
       textsOf(row)
     ) as Pick<StoreMenuItem, "label" | "link">
+    // Where a translation has a typed link, the original's target gives the name.
     const links = usableLinks(definition!, row, textsOf(row))
     const name = links
       .map((link) => targets.get(link)?.name)

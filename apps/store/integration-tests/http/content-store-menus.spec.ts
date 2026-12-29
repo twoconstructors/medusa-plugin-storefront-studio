@@ -276,6 +276,16 @@ medusaIntegrationTestRunner({
       expect(treeOf(await visit({ locale: DE }))).toEqual([["Own", "/deutsch"]])
     })
 
+    it("keeps the name of the original's target beside a typed link", async () => {
+      const about = await page("about", german("ueber-uns", "Über uns"))
+      await liveMenu([
+        item(0, "", `page:${about}`, { [DE]: { link: "/typed" } }),
+      ])
+      expect(treeOf(await visit({ locale: DE }))).toEqual([
+        ["Über uns", "/typed"],
+      ])
+    })
+
     it("is in the original where the menu is off, and leads to the language", async () => {
       const about = await page("about", german("ueber-uns", "Über uns"))
       await liveMenu(

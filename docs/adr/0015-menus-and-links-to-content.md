@@ -41,7 +41,7 @@ A storefront needs a header and a footer menu, each as a finished tree in the vi
     { "id": "…", "label": "Shirts", "link": { "url": "/collections/shirts" }, "children": [] } ] } ] } }
 ```
 
-Channels, languages and the `404` are as for settings. An item whose link leads nowhere now is left out with everything below it; a heading stays, also without items. The name that stands in for an empty label is in the language of the menu, which is the original where the menu is off in the language. Amended 2026-12-29 (D14.3).
+Channels, languages and the `404` are as for settings. An item whose link leads nowhere now is left out with everything below it; a heading stays, also without items. The name that stands in for an empty label is in the language of the menu, which is the original where the menu is off in the language. Where a language has a typed link instead, the name is that of the original's target; without one that can be reached, the item has no name there and is left out like a hidden one. Amended 2026-12-29 (D14.3).
 
 **The admin API** has `GET /admin/content/links?link=…`, which says of each named target its name, address and languages, whether it can be reached, and in which channels, for the pickers and the reasons in the tree. It returns nothing of Medusa's records to a role that may not read products.
 

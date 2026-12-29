@@ -711,7 +711,7 @@ The menu of one [place](#menus), such as `/store/content/menus/header`, ready to
 }
 ```
 
-- **Items** have up to three levels, and are in the order to show them. `label` is never empty: an item without one of its own has the name of what it leads to, in the language of the menu.
+- **Items** have up to three levels, and are in the order to show them. `label` is never empty: an item without one of its own has the name of what it leads to, in the language of the menu. A language that has a typed address for such an item keeps the name of what the original leads to, and does not have the item while nobody can see that: give the item a label there.
 - **`link`** is [a link as everywhere](#get-storecontententriestypeslug), or `null` for a heading, which can have an empty `children`. An item that leads to something that your visitors cannot see now is left out, with everything below it.
 - **Which menu:** the one of the sales channel, once it is published, or else the default one, as for [settings](#get-storecontentsettings). When there is none, also for a place that you do not have, the answer is the usual `404`.
 - **Languages** work as for settings: a menu that is off in a language is returned in the original, with `locale: null`. Its links lead to the language that you asked for all the same.
