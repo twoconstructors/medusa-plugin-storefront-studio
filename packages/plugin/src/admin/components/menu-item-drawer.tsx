@@ -10,7 +10,7 @@ import { useLinkTargets, type LinkTargets } from "../lib/link-targets"
 import { asShown } from "../lib/use-page-title"
 import { ActionButton } from "./action-button"
 import { CONTROL, FormField } from "./form-field"
-import { LinkChoiceFields, linkOf, toChoice } from "./link-drawer"
+import { LinkChoiceFields, linkOf, toChoice, type LinkChoice } from "./link-drawer"
 import { Tip } from "./publish-summary"
 
 /** The names of the fields that an item of a menu has. */
@@ -18,6 +18,9 @@ export const LABEL = "label"
 export const LINK = "link"
 
 export type ItemValues = { label: string; link: string }
+
+/** What was typed and is not saved, which outlives the drawer. */
+export type UnsavedItem = { label?: string; choice?: LinkChoice }
 
 const textIn = (item: EditedItem | undefined, name: string): string => {
   const value = item?.fields[name]
@@ -30,6 +33,7 @@ export const MenuItemDrawer = ({
   listPath,
   errors,
   languages,
+  unsaved,
   onSave,
   onRemove,
   onClose,
@@ -43,6 +47,8 @@ export const MenuItemDrawer = ({
   errors: Record<string, ContentError>
   /** Missing when it is not known which there are. */
   languages: Languages | undefined
+  /** Another dialog can take the drawer's place, such as after someone else's save. */
+  unsaved: { current: UnsavedItem }
   onSave: (values: ItemValues) => void
   /** Missing for a new one. */
   onRemove?: () => void
@@ -53,11 +59,12 @@ export const MenuItemDrawer = ({
   const text = (key: string) => t(`storefrontStudio.menus.editor.item.${key}`)
   const stored = { label: textIn(item, LABEL), link: textIn(item, LINK) }
   const [choice, setChoice] = useState(() =>
-    item && stored.link === ""
+    unsaved.current.choice ??
+    (item && stored.link === ""
       ? { kind: "heading" as const, values: {} }
-      : toChoice(stored.link)
+      : toChoice(stored.link))
   )
-  const [label, setLabel] = useState(stored.label)
+  const [label, setLabel] = useState(unsaved.current.label ?? stored.label)
   const [isRefused, setRefused] = useState(false)
 
   const link = linkOf(choice)
@@ -133,6 +140,7 @@ export const MenuItemDrawer = ({
               onChange={(choice) => {
                 setRefused(false)
                 setChoice(choice)
+                unsaved.current = { ...unsaved.current, choice }
               }}
             />
             <FormField
@@ -156,7 +164,10 @@ export const MenuItemDrawer = ({
                   autoComplete="off"
                   placeholder={targetName}
                   value={label}
-                  onChange={(event) => setLabel(event.target.value)}
+                  onChange={({ target: { value } }) => {
+                    setLabel(value)
+                    unsaved.current = { ...unsaved.current, label: value }
+                  }}
                 />
               )}
             </FormField>

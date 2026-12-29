@@ -1,6 +1,7 @@
 /** The page of one menu: its items as a tree, saved, undone and published. */
 import type { Page } from "@playwright/test"
 import {
+  changesDialog,
   ENTRIES,
   liveMessage,
   prompt,
@@ -240,6 +241,14 @@ test("a branch is dragged with the mouse, up, down and to the sides", async ({
   await expectTree(page, "Shop", ">Shirts", ">Table", ">>Cloths", ">Bath", "About")
   await page.keyboard.press("ControlOrMeta+Shift+z")
   await expectTree(page, "Shop", ">Shirts", ">Bath", ">Table", ">>Cloths", "About")
+
+  // To the very top, and to the very bottom.
+  await drag("About", 0, -6 * height)
+  await page.mouse.up()
+  await expectTree(page, "About", "Shop", ">Shirts", ">Bath", ">Table", ">>Cloths")
+  await drag("About", 0, 8 * height)
+  await page.mouse.up()
+  await expectTree(page, "Shop", ">Shirts", ">Bath", ">Table", ">>Cloths", "About")
 })
 
 test("the keyboard moves an item in the same way", async ({
@@ -294,6 +303,56 @@ test("the keyboard moves an item in the same way", async ({
   await expect(
     page.getByRole("menuitem", { name: /Move one level out/ })
   ).toContainText("This is on the first level already.")
+})
+
+test("the keyboard brings the place it has reached into sight", async ({
+  page,
+  makeMenu,
+}) => {
+  const names = Array.from({ length: 20 }, (_, index) => `Item ${index}`)
+  const id = await makeMenu("Main menu", { items: names.map((n) => item(n)) })
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(row(page, "Item 19")).not.toBeInViewport()
+  await handle(page, "Item 0").focus()
+  await page.keyboard.press("Space")
+  for (let step = 1; step < 20; step++) {
+    await page.keyboard.press("ArrowDown")
+  }
+  await expect(
+    told(page, "Item 0 would be 20 of 20 on the first level.")
+  ).toBeAttached()
+  await expect(row(page, "Item 19")).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press("Enter")
+  await expect.poll(() => tree(page)).toEqual([...names.slice(1), "Item 0"])
+})
+
+test("what is typed in the drawer outlives someone else's save", async ({
+  page,
+  get,
+  post,
+  makeMenu,
+}) => {
+  const id = await makeMenu("Main menu", { items: [item("Shop"), item("About")] })
+  await openAdmin(page, `${PATH}/${id}`)
+  await expectTree(page, "Shop", "About")
+  const { draft } = (await get(`${ENTRIES}/${id}`)).entry
+  await post(`${ENTRIES}/${id}`, {
+    revision: draft.revision,
+    title: "Main menu",
+    fields: draft.fields,
+  })
+  // The save of this is refused, a moment later.
+  await button(page, "Edit About").focus()
+  await page.keyboard.press("Alt+ArrowUp")
+  await button(page, "Edit Shop").click()
+  await labelField(page).fill("Store")
+  await expect(changesDialog(page)).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(changesDialog(page)).toBeHidden()
+  await expect(labelField(page)).toHaveValue("Store")
+  await drawer(page).getByRole("button", { name: "Cancel" }).click()
+  await button(page, "Edit Shop").click()
+  await expect(labelField(page)).toHaveValue("Shop")
 })
 
 test("an item is edited in its drawer, and removed with what is below it", async ({
@@ -356,7 +415,12 @@ test("a row says why visitors do not get it, and a publish what to fix", async (
   makeChannel,
   makeMenu,
 }) => {
-  await makeChannel("Wholesale")
+  const wholesale = await makeChannel("Wholesale")
+  const [trade] = await makeProducts({
+    title: "Trade cloth",
+    handle: "trade-cloth",
+    sales_channels: [{ id: wholesale }],
+  })
   const [runner] = await makeProducts({ title: "Runner", handle: "runner" })
   const old = await makeCollection("Old collection")
   const { entry: draft } = await post(ENTRIES, {
@@ -368,6 +432,9 @@ test("a row says why visitors do not get it, and a publish what to fix", async (
     items: [
       item("", `page:${draft.id}`),
       item("Below", "/below", 1),
+      item("Trade below", `product:${trade}`, 1),
+      item("", `product:${trade}`),
+      item("Care", "/care", 1),
       item("", `product:${runner}`),
       item("", `collection:${old}`),
     ],
@@ -377,6 +444,10 @@ test("a row says why visitors do not get it, and a publish what to fix", async (
 
   await expect(row(page, "Later")).toContainText("Hidden: page isn’t published")
   await expect(row(page, "Below")).toContainText("Hidden with Later")
+  // Nobody gets it, though some channels have the product.
+  await expect(row(page, "Trade below")).toContainText("Hidden with Later")
+  await expect(row(page, "Trade cloth")).toContainText(/Hidden in (?!Wholesale)/)
+  await expect(row(page, "Care")).toContainText(/Hidden in .+ with Trade cloth/)
   await expect(row(page, "Runner")).toContainText("/products/runner")
   await expect(row(page, "Deleted collection")).toContainText("Hidden: deleted")
 

@@ -73,7 +73,7 @@ import { TARGET_ICONS } from "./link-field"
 import { LiveMessage } from "./live-message"
 import { LoadFailure } from "./load-failure"
 import { MenuAction } from "./menu-action"
-import { LABEL, LINK, MenuItemDrawer, type ItemValues } from "./menu-item-drawer"
+import { LABEL, LINK, MenuItemDrawer, type ItemValues, type UnsavedItem } from "./menu-item-drawer"
 import { itemEditButton, MenuTree } from "./menu-tree"
 import { NamesAgain } from "./names-failure"
 import { PublishSummary } from "./publish-summary"
@@ -156,7 +156,12 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
   const { languages, nameOf: languageName, context: languagesContext } = known
   const { locales: codes } = languagesContext
   /** What is open over the page. */
-  const [asked, setAsked] = useState<Asked>()
+  const [asked, setOpened] = useState<Asked>()
+  const unsaved = useRef<UnsavedItem>({})
+  const setAsked = (asked: Asked | undefined) => {
+    unsaved.current = {}
+    setOpened(asked)
+  }
   const setNextFocus = useNextFocus()
 
   const goToUndone = ({ path, before, after }: Undone) => {
@@ -414,6 +419,7 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
               listPath={listPath}
               errors={errors}
               languages={languages}
+              unsaved={unsaved}
               onSave={(values) => saveItem(openedItem?.key, values)}
               onRemove={
                 openedItem &&
@@ -592,17 +598,16 @@ const Items = ({
       >
         {({ item }) => {
           const link = linkIn(item.fields)
-          const above = aboveOf(rows, item.key).find((key) => {
-            const parent = itemOf(key)
-            return parent && whyHidden(linkIn(parent.fields)) !== undefined
-          })
-          const hidden =
-            whyHidden(link) ??
-            (above === undefined
-              ? undefined
-              : t("storefrontStudio.menus.editor.items.hidden.above", {
-                  name: nameAt(above),
-                }))
+          const reasons = [
+            whyHidden(link),
+            ...aboveOf(rows, item.key).map((key) =>
+              whyHidden(linkIn(itemOf(key)?.fields ?? {}), nameAt(key))
+            ),
+          ]
+          // One that is hidden from all visitors is not said to be so for some.
+          const hidden = (
+            reasons.find((reason) => reason?.isForAll) ?? reasons.find(Boolean)
+          )?.text
           const target = parseTarget(link)
           const Icon = target
             ? TARGET_ICONS[target.kind]
@@ -679,23 +684,46 @@ function useHiddenReason(
   const users = channels.filter(({ id }) =>
     channelId === null ? !menuAt(menus, place, id)?.isLive : id === channelId
   )
-  return (link: string): string | undefined => {
+  /** With the name of the item above that has the link, where it is not its own. */
+  return (
+    link: string,
+    name?: string
+  ): { text: string; isForAll: boolean } | undefined => {
     const described = names.find(link)
     if (!described || described.status === "not_allowed") {
       return undefined
     }
     const { status, sales_channel_ids } = described
     if (status !== "available") {
-      return text(status)
+      return {
+        text: name === undefined ? text(status) : text("above", { name }),
+        isForAll: true,
+      }
     }
     const missing = sales_channel_ids
       ? users.filter(({ id }) => !sales_channel_ids.includes(id))
       : []
-    return missing.length === 0
-      ? undefined
-      : missing.length > NAMED
-        ? text("channels", { count: missing.length })
-        : text("channel", { names: listOf(missing.map(({ name }) => name)) })
+    if (missing.length === 0) {
+      return undefined
+    }
+    const isForAll = missing.length === users.length
+    if (name !== undefined && isForAll) {
+      return { text: text("above", { name }), isForAll }
+    }
+    const values = {
+      name,
+      context: name === undefined ? undefined : "above",
+    }
+    return {
+      text:
+        missing.length > NAMED
+          ? text("channels", { ...values, count: missing.length })
+          : text("channel", {
+              ...values,
+              names: listOf(missing.map(({ name }) => name)),
+            }),
+      isForAll,
+    }
   }
 }
 

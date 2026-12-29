@@ -31,7 +31,7 @@ export function rowsOf(items: EditedItem[], depthField: string): Row[] {
   return rows
 }
 
-type Branch = {
+export type Branch = {
   /** The item and all that is below it. */
   own: Row[]
   /** All others. */

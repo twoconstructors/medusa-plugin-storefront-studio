@@ -472,8 +472,10 @@
             "inactive_above": "Hidden: a category above isn’t active",
             "unknown": "Hidden: deleted",
             "channel": "Hidden in {{names}}",
+            "channel_above": "Hidden in {{names}} with {{name}}",
             "above": "Hidden with {{name}}",
-            "channels": "Hidden in {{count}} sales channels"
+            "channels": "Hidden in {{count}} sales channels",
+            "channels_above": "Hidden in {{count}} sales channels with {{name}}"
           },
           "remove": {
             "title": "Remove {{name}}?",

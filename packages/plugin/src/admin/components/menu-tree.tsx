@@ -35,11 +35,12 @@ import {
   positionOf,
   rowsWith,
   stepOf,
+  type Branch,
   type Row,
   type TreeMove,
   type TreePlace,
 } from "../lib/menu-tree"
-import { insideList } from "../lib/dragging"
+import { insideList, placeInColumn } from "../lib/dragging"
 import { useNextFocus } from "../lib/use-next-focus"
 import { MenuAction } from "./menu-action"
 import { isApple } from "./place-menu"
@@ -147,6 +148,13 @@ export const MenuTree = ({
       if (!isSamePlace(place, drag.place)) {
         tell("over", drag.key, rowsWith(branch, place))
       }
+      if (drag.isByKeys) {
+        // The rows stay, so nothing else brings the line into sight.
+        const row = isSamePlace(place, branch.place)
+          ? drag.key
+          : lineOf(branch, place).key
+        document.getElementById(rowId(row))?.scrollIntoView({ block: "nearest" })
+      }
     }
   }
   const moveTo = (key: string, place: TreePlace, focusId: string) => {
@@ -179,18 +187,17 @@ export const MenuTree = ({
     if (!branch || !now || !list.current) {
       return
     }
-    const middle = now.top + now.height / 2
     // As they are now, because the page can have scrolled.
-    const passed = branch.rest.findIndex(({ item }) => {
-      const row = document.getElementById(rowId(item.key))
-      const { top = 0, height = 0 } = row?.getBoundingClientRect() ?? {}
-      return top + height / 2 > middle
-    })
+    const sides = branch.rest.map(({ item }) =>
+      document.getElementById(rowId(item.key))?.getBoundingClientRect()
+    )
+    // It has a place among them, too.
+    sides.splice(branch.place.index, 0, undefined)
+    const index = placeInColumn(sides, branch.place.index, now)
     const step =
       parseFloat(getComputedStyle(list.current).getPropertyValue("--sfs-step")) ||
       32
     const depth = branch.place.depth + Math.round(delta.x / step)
-    const index = passed < 0 ? branch.rest.length : passed
     dragTo(nearestPlace(branch, { index, depth }), depth)
   }
 
@@ -236,12 +243,7 @@ export const MenuTree = ({
   }
 
   const isElsewhere = drag && branch && !isSamePlace(drag.place, branch.place)
-  /** The line is below the row before the place, or above the first one. */
-  const lineAt = isElsewhere
-    ? drag.place.index > 0
-      ? { key: branch.rest[drag.place.index - 1].item.key, side: "after" }
-      : { key: branch.rest[0].item.key, side: "before" }
-    : undefined
+  const lineAt = isElsewhere ? lineOf(branch, drag.place) : undefined
 
   return (
     <DndContext
@@ -302,6 +304,12 @@ export const MenuTree = ({
     </DndContext>
   )
 }
+
+/** The line is below the row before the place, or above the first one. */
+const lineOf = ({ rest }: Branch, { index }: TreePlace) =>
+  index > 0
+    ? { key: rest[index - 1].item.key, side: "after" }
+    : { key: rest[0].item.key, side: "before" }
 
 // dnd-kit's own texts are in English. Ours are told by the tree.
 const nowhere = document.createElement("div")
