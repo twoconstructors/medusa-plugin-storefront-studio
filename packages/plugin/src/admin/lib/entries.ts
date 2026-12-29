@@ -162,16 +162,21 @@ export const useOpenedEntry = (type: string, id: string | undefined) =>
   })
 
 /** The content type of the site settings, and the role that says whose a set is. */
-const SETTINGS = "settings"
+export const SETTINGS = "settings"
 
 /**
- * The settings of all sales channels that have none of their own. Until the first
- * change there are none, and looking at them stores nothing.
+ * The settings of one sales channel by their id, or without one those of all channels
+ * that have none of their own. Until the first change there are no such default ones,
+ * and looking at them stores nothing.
  */
-export const useOpenedSettings = () =>
+export const useOpenedSettings = (id: string | undefined) =>
   useQuery({
-    queryKey: [QUERY_KEY, "opened-settings"],
-    queryFn: () => openEntry(SETTINGS, loadDefaultSettings()),
+    queryKey: [QUERY_KEY, "opened-settings", id],
+    queryFn: () =>
+      openEntry(
+        SETTINGS,
+        id === undefined ? loadDefaultSettings() : loadEntry(id)
+      ),
     ...OPENED_ONCE,
   })
 

@@ -3,7 +3,7 @@ import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
 import { deleteUnusedImage, type OpenedImage } from "../lib/images"
-import { asShown, useEntryTitle } from "../lib/use-page-title"
+import { asShown, useEntryNames } from "../lib/use-page-title"
 import { ConfirmDialog } from "./confirm-dialog"
 
 /** Asks before an image is deleted, and names the entries that could miss it. */
@@ -69,7 +69,7 @@ const EarlierVersions = ({
   types: DefinitionDescription[] | undefined
 }) => {
   const { t } = useTranslation()
-  const titles = entries.map(useEntryTitle(types))
+  const titles = useEntryNames(entries, types).map(({ name }) => name)
   return (
     <p>
       {entries.length === 1

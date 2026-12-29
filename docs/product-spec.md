@@ -185,6 +185,8 @@ They are edited in a form of its own, a page of the Storefront section without a
 
 In another language, the form has what can be translated, each beside its original. That includes the address of a social link, while the links themselves are the same in every language. A language is switched on or off in the summary, and a text that was changed in Medusa has the same choice as in the editor. **History** opens a drawer with the published versions. As there is no preview, the chosen one says what restoring it would change in the draft.
 
+In a store with several sales channels, a bar above the form chooses whose settings are open and says which channels use them. “Add for a channel” makes a set for a channel that has none, and what was typed in the open form is saved first. A channel whose set is not published yet still uses the default. “Delete these settings” takes a channel’s set away for good, and the default takes over at once; the default itself cannot be deleted. A set also goes when its channel is deleted in Medusa. A store with one channel sees none of this, unless a set of a channel is left from before. Without the permission to see sales channels, the sets are shown without names, and none can be added.
+
 ### Navigation menus
 
 The storefront asks for a menu by its role, such as `header` or `footer`, and gets a finished tree in the visitor’s language.
@@ -319,7 +321,7 @@ The first release has a library for every image used in content. The files stay 
 - **Adding images:** from the Media page or from the image picker, several at once. JPG, PNG, WebP, GIF and SVG are accepted, up to 20 MB each. The server reads the type from the file itself and refuses an SVG that contains scripts.
 - **Alt text** belongs to the image and is written once for every place that uses it. It is translated in the library, falls back to the original, and is never required to publish.
 - **No draft:** a change to alt text goes live as soon as it is saved, wherever the image is used.
-- **Used in:** each image lists the pages, products and settings that use it, in live content or a draft, in any language and also in custom blocks.
+- **Used in:** each image lists the pages, products and settings that use it, in live content or a draft, in any language and also in custom blocks. Settings of one sales channel say which one.
 - **Deleting** removes the file for good. The server refuses it while live content or a draft uses the image. If only earlier versions do, the editor is warned that restoring one will leave a gap.
 - **Left out:** folders, videos and other files. Product photos stay with their products in Medusa.
 

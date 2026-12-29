@@ -2,6 +2,11 @@ import { History as HistoryIcon, Trash } from "@medusajs/icons"
 import { Container, Heading, IconButton, Skeleton } from "@medusajs/ui"
 import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
+import {
+  useLocation,
+  useNavigate,
+  type NavigateOptions,
+} from "react-router-dom"
 import type {
   ContentError,
   DefinitionDescription,
@@ -34,12 +39,17 @@ import {
   type OpenedEntry,
 } from "../lib/entries"
 import { shownPath, type Place } from "../lib/places"
+import { returnFocusTo } from "../lib/return-focus"
+import { SETTINGS_PATH, settingsChannelOf } from "../lib/sections"
 import { SETTINGS_GROUPS } from "../lib/settings-groups"
+import { useSettingsSets, type SettingsSets } from "../lib/settings-sets"
 import { useItemName } from "../lib/use-block-name"
 import { useContentErrorText } from "../lib/use-content-error-text"
 import { useEditorLanguages } from "../lib/use-editor-languages"
 import { LanguagesContext } from "../lib/use-readable"
+import { AddSettingsDrawer } from "./add-settings-drawer"
 import { DefinitionFields, FieldControl } from "./definition-fields"
+import { DeleteSettingsDialog } from "./delete-settings-dialog"
 import {
   EditorDialogs,
   EditorNotices,
@@ -66,22 +76,26 @@ import { LoadFailure } from "./load-failure"
 import { BarButton } from "./preview"
 import { PublishSummary } from "./publish-summary"
 import { RestoredMessage, RestoreQuestion, useRestore } from "./restore"
+import { hasSettingsChoice, SettingsBar } from "./settings-bar"
 import { HISTORY_BUTTON_ID, SettingsHistory } from "./settings-history"
 import { StatusMark } from "./status-mark"
 import { TranslationFields, type Translating } from "./translation-fields"
 
 /**
- * What every page of a storefront shares, for all sales channels that have no settings
- * of their own. It is a page of its own, with the drafts and the publish of the page
- * editor. Opening it stores nothing.
+ * What every page of a storefront shares: the settings of one sales channel by their id,
+ * or without one those of all channels that have none of their own. It is a page of its
+ * own, with the drafts and the publish of the page editor. Opening it stores nothing.
  */
-export const SettingsForm = () => {
+export const SettingsForm = ({ id }: { id?: string }) => {
   const { t } = useTranslation()
-  const opened = useOpenedSettings()
-  if (opened.data) {
+  const navigate = useNavigate()
+  const opened = useOpenedSettings(id)
+  const known = useSettingsSets()
+  // Or the form would jump down when it is known that there is a choice.
+  if (opened.data && known.isReady) {
     return (
       <EditedTypeContext value="settings">
-        <Form opened={opened.data} />
+        <Form opened={opened.data} known={known} />
       </EditedTypeContext>
     )
   }
@@ -97,6 +111,12 @@ export const SettingsForm = () => {
             error={opened.error}
             isFetching={opened.isFetching}
             onRetry={() => void opened.refetch()}
+            // The default ones are there, whatever is stored.
+            onClose={
+              id === undefined
+                ? undefined
+                : () => navigate(SETTINGS_PATH, { replace: true })
+            }
           />
         </div>
       ) : (
@@ -116,14 +136,24 @@ export const SettingsForm = () => {
   )
 }
 
-const Form = ({ opened }: { opened: OpenedEntry }) => {
+const Form = ({
+  opened,
+  known: knownSets,
+}: {
+  opened: OpenedEntry
+  known: SettingsSets
+}) => {
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
   const id = useId()
   const { definition, blockTypes } = opened
   const known = useEditorLanguages()
   const { languages, nameOf: languageName, context: languagesContext } = known
   const { locales: codes } = languagesContext
   const [isHistoryOpen, setHistoryOpen] = useState(false)
+  /** What is about to be done with a set as a whole. */
+  const [asked, setAsked] = useState<"add" | "delete">()
 
   /** One in a language that cannot be chosen is above the form of the original. */
   const showLanguage = (locale: string | undefined) =>
@@ -176,7 +206,24 @@ const Form = ({ opened }: { opened: OpenedEntry }) => {
         focus: () => document.getElementById(HISTORY_BUTTON_ID)?.focus(),
       }),
   })
-  const doneText = t("storefrontStudio.settings.live")
+
+  const channelId = entry ? settingsChannelOf(entry) : null
+  /** Of a publish: about the channel, when it has these alone. */
+  const publishText = (key: string) =>
+    channelId === null
+      ? t(`storefrontStudio.settings.${key}`)
+      : t(`storefrontStudio.settings.${key}`, {
+          context: "channel",
+          name: knownSets.textOf(channelId),
+        })
+  const doneText = publishText("live")
+  /** Opens other settings, without an id the default ones. What is unsaved is saved first. */
+  const openSet = (id: string | undefined, options?: NavigateOptions) => {
+    const path = id === undefined ? SETTINGS_PATH : `${SETTINGS_PATH}/${id}`
+    // To the choice, which is loaded anew there.
+    returnFocusTo(path)
+    void navigate(path, options)
+  }
 
   /** What the form has now: in a language, only what is translated. */
   const isShown = ({ name, kind, translatable }: FieldDescription) =>
@@ -242,6 +289,17 @@ const Form = ({ opened }: { opened: OpenedEntry }) => {
             onGoTo={goTo}
           />
         </div>
+        {hasSettingsChoice(knownSets) && (
+          <SettingsBar
+            known={knownSets}
+            entry={entry}
+            path={pathname}
+            isInert={isInert}
+            onChoose={openSet}
+            onAdd={() => setAsked("add")}
+            onDelete={() => setAsked("delete")}
+          />
+        )}
         {/* Each language has its own, and what is done there stays there. */}
         <div key={language?.code} inert={isInert}>
           {SETTINGS_GROUPS.map(({ name, fields }) => {
@@ -311,7 +369,7 @@ const Form = ({ opened }: { opened: OpenedEntry }) => {
         >
           {entry && editor.isReviewing && (
             <PublishSummary
-              title={t("storefrontStudio.settings.publish")}
+              title={publishText("publish")}
               entry={entry}
               content={content}
               definition={definition}
@@ -319,7 +377,7 @@ const Form = ({ opened }: { opened: OpenedEntry }) => {
               languages={languages}
               status={edited.statuses}
               languageName={languageName}
-              visibility={t("storefrontStudio.settings.goesLive")}
+              visibility={publishText("goesLive")}
               onPublish={editor.publish}
               onClose={() => editor.setReviewing(false)}
             />
@@ -333,6 +391,32 @@ const Form = ({ opened }: { opened: OpenedEntry }) => {
             />
           )}
           <RestoreQuestion restore={restore} />
+          {asked === "add" && (
+            <AddSettingsDrawer
+              known={knownSets}
+              hasDefault={
+                channelId === null
+                  ? entry !== undefined
+                  : knownSets.sets.some(({ channelId }) => channelId === null)
+              }
+              onSave={() => store.finish()}
+              onOpen={openSet}
+              onClose={() => setAsked(undefined)}
+            />
+          )}
+          {asked === "delete" && entry && channelId !== null && (
+            <DeleteSettingsDialog
+              known={knownSets}
+              entry={entry}
+              channelId={channelId}
+              store={store}
+              onDeleted={() => {
+                editor.guard.drop()
+                openSet(undefined, { replace: true })
+              }}
+              onClose={() => setAsked(undefined)}
+            />
+          )}
         </EditorDialogs>
       </Container>
     </LanguagesContext>

@@ -53,7 +53,13 @@ export const useImages = (query: { offset: number; limit: number }) =>
   })
 
 /** An entry that names an image, with the title of its draft. */
-export type ImageEntry = { id: string; type: string; title: string }
+export type ImageEntry = {
+  id: string
+  type: string
+  title: string
+  /** They say whose site settings it is. */
+  placements: { sales_channel_id: string | null }[]
+}
 
 /** An image that is read alone. */
 export type OpenedImage = ListedImage &

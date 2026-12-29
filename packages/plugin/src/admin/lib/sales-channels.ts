@@ -4,10 +4,13 @@ import { sdk } from "./sdk"
 
 export type SalesChannel = { id: string; name: string }
 
+/** Follows in the key of the query. */
+export const SALES_CHANNELS = "sales-channels"
+
 /** All of the store's sales channels, by name. Without `enabled`, none is loaded. */
 export const useSalesChannels = ({ enabled = true } = {}) =>
   useQuery({
-    queryKey: [QUERY_KEY, "sales-channels"],
+    queryKey: [QUERY_KEY, SALES_CHANNELS],
     queryFn: async () => {
       const channels: SalesChannel[] = []
       for (;;) {

@@ -120,6 +120,27 @@ div.sfs-sheet[data-state] {
   padding: 0 24px;
 }
 
+/* Whose settings they are, in a store with several sales channels. */
+.sfs-settings-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+}
+
+.sfs-settings-choice {
+  width: 220px;
+}
+
+.sfs-settings-usage {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
 .sfs-settings-group {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
@@ -2411,7 +2432,9 @@ label.sfs-summary-language {
   .sfs-product-picker > :last-child button,
   .sfs-publish-summary section > div > button,
   .sfs-publish-summary > :last-child button,
-  .sfs-settings-history > :last-child button {
+  .sfs-settings-history > :last-child button,
+  .sfs-settings-bar button,
+  .sfs-add-settings form button:not([role="radio"]) {
     min-width: 44px;
     min-height: 44px;
   }
@@ -2565,6 +2588,18 @@ label.sfs-summary-language {
 
   .sfs-settings-notices {
     padding: 0 12px;
+  }
+
+  .sfs-settings-bar {
+    padding: 12px 16px;
+  }
+
+  .sfs-settings-choice {
+    width: 100%;
+  }
+
+  .sfs-settings-usage {
+    flex-basis: 100%;
   }
 
   .sfs-settings-group {

@@ -386,6 +386,59 @@ test("a product's description that uses an image opens in its own editor", async
   await request.delete(`/admin/products/${product.id}`, { headers })
 })
 
+test("site settings that use an image say whose they are, and open there", async ({
+  page,
+  request,
+  post,
+  sql,
+}) => {
+  const id = await store(request, "shirt.png")
+  const makeSettings = async (sales_channel_id: string | null) => {
+    const { entry } = await post(ENTRIES, { type: "settings", sales_channel_id })
+    await post(`${ENTRIES}/${entry.id}`, {
+      revision: 1,
+      fields: { site_name: "Baltic", logo: id },
+    })
+    return entry.id as string
+  }
+  const makeChannel = async (name: string): Promise<string> =>
+    (await post("/admin/sales-channels", { name })).sales_channel.id
+  await makeSettings(null)
+  const own = await makeSettings(await makeChannel("Pop-up shop"))
+  const lost = await makeChannel("Lost")
+  await makeSettings(lost)
+  await sql("update sales_channel set deleted_at = now() where id = $1", [lost])
+  await openAdmin(page, `${PATH}/${id}`)
+
+  const links = drawer(page).getByRole("link")
+  await expect(links).toHaveCount(3)
+  for (const name of [
+    "Site settings",
+    "Site settings for Pop-up shop",
+    "Site settings for a deleted sales channel",
+  ]) {
+    await expect(links.and(page.getByRole("link", { name, exact: true }))).toBeVisible()
+  }
+  await expect(
+    drawer(page).getByRole("link", { name: "Site settings", exact: true })
+  ).toHaveAttribute("href", "/app/storefront/settings")
+  await drawer(page).getByRole("link", { name: /Pop-up shop$/ }).click()
+  await expect(page).toHaveURL(`/app/storefront/settings/${own}`)
+  await expect(page.locator(".sfs-settings")).toContainText("shirt.png")
+
+  // A role that may not see sales channels still finds the way.
+  await page.route("**/admin/sales-channels?**", (route) =>
+    route.fulfill({
+      status: 403,
+      json: { type: "forbidden", message: "Forbidden" },
+    })
+  )
+  await page.goto(`/app${PATH}/${id}`)
+  await expect(
+    drawer(page).getByRole("link", { name: "Site settings for one sales channel" })
+  ).toHaveCount(2)
+})
+
 test("an unused image is deleted, and the keyboard goes on", async ({
   page,
   request,
@@ -457,6 +510,28 @@ test("the dialog names the pages whose earlier versions would have a gap", async
   await button(page, "Delete").click()
   await expect(prompt(page)).toContainText(
     "Earlier versions of these pages used it: About us, Home."
+  )
+  await prompt(page).getByRole("button", { name: "Cancel" }).click()
+
+  // Site settings have no title, so it says whose they are.
+  const { sales_channel } = await post("/admin/sales-channels", {
+    name: "Pop-up shop",
+  })
+  const { entry } = await post(ENTRIES, {
+    type: "settings",
+    sales_channel_id: sales_channel.id,
+  })
+  for (const [index, logo] of [shirt, towel].entries()) {
+    await post(`${ENTRIES}/${entry.id}`, {
+      revision: index + 1,
+      fields: { site_name: "Baltic", logo },
+    })
+    await post(`${ENTRIES}/${entry.id}/publish`, { revision: index + 2 })
+  }
+  await page.reload()
+  await button(page, "Delete").click()
+  await expect(prompt(page)).toContainText(
+    /Earlier versions of these used it: .*Site settings for Pop-up shop/
   )
   await prompt(page).getByRole("button", { name: "Delete" }).click()
   await expect(names(page)).toHaveText(["towel.png"])
