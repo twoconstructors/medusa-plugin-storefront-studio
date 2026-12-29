@@ -25,15 +25,21 @@ const TIMEOUT = 15_000
  * Never throws, and logs nothing of the message.
  */
 export async function sendMessage(
-  { entryId, blockId, locale }: FormPlace,
+  place: FormPlace,
   fields: Record<string, unknown>
 ): Promise<SendResult> {
-  const path = ["content/forms", entryId, blockId]
-    .map((part, index) => (index === 0 ? part : encodeURIComponent(part)))
-    .join("/")
-  const query = locale ? `?${new URLSearchParams({ locale })}` : ""
   try {
-    const answer = await postToStore(`${path}${query}`, fields, TIMEOUT)
+    const { entryId, blockId, locale } = place
+    // Another text, such as "..", could lead to another route.
+    if (![entryId, blockId].every(isId)) {
+      return { status: "failed" }
+    }
+    const query = locale ? `?${new URLSearchParams({ locale })}` : ""
+    const answer = await postToStore(
+      `content/forms/${entryId}/${blockId}${query}`,
+      fields,
+      TIMEOUT
+    )
     if (answer.ok) {
       return { status: "sent" }
     }
@@ -47,3 +53,6 @@ export async function sendMessage(
   }
   return { status: "failed" }
 }
+
+const isId = (value: unknown): boolean =>
+  typeof value === "string" && /^\w+$/.test(value)

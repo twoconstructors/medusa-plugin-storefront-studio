@@ -100,6 +100,8 @@ export function ContactForm({ fields, place, isPreview }: Props) {
                 id: `${id}-${name}`,
                 name,
                 required: true,
+                // What is typed now would be gone after the answer.
+                readOnly: isSending,
                 defaultValue: values[name],
                 "aria-invalid": problem !== undefined,
                 "aria-describedby": problem && `${id}-${name}-problem`,
