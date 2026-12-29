@@ -19,7 +19,8 @@ import { MenuAction } from "./menu-action"
 
 export type PlaceAction = "duplicate" | "up" | "down" | "remove"
 
-const isApple = /mac|iphone|ipad/i.test(navigator.platform)
+/** For the names of the keys. */
+export const isApple = /mac|iphone|ipad/i.test(navigator.platform)
 
 /** What `moveWithKeys` listens to, for `aria-keyshortcuts`. */
 export const MOVE_KEYS = "Alt+ArrowUp Alt+ArrowDown"

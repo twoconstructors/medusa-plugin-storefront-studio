@@ -497,7 +497,8 @@ const useStateText = (originalName: string | undefined) => {
   }
 }
 
-const Tip = ({ children }: { children: ReactNode }) => (
+/** What to know beside what is done. */
+export const Tip = ({ children }: { children: ReactNode }) => (
   <div className="sfs-tip bg-ui-bg-subtle txt-compact-small text-ui-fg-subtle rounded-lg border">
     <span aria-hidden className="sfs-tip-bar" />
     <p className="sfs-notice-text">{children}</p>

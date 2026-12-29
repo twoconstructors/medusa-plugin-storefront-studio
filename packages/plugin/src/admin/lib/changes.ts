@@ -257,6 +257,18 @@ function listChanges(
   const stored = itemsOf(known, name)
   const before = new Map(stored.map((item) => [item.key, item]))
   const { gone, isMoved } = compareOrder(items, stored)
+  // In a tree, how deep an item is belongs to its place.
+  const { depth_field } = field
+  const ofForm = {
+    ...definition,
+    fields: definition.fields.filter(({ name }) => name !== depth_field),
+  }
+  const isDeeper =
+    depth_field !== undefined &&
+    items.some(({ key, fields }) => {
+      const own = before.get(key)
+      return own && !isSame(fields[depth_field], own.fields[depth_field])
+    })
   const value = owner.fields[name]
   const was = known?.fields[name]
   const isBroken = isUnshowable(field, value)
@@ -281,14 +293,14 @@ function listChanges(
         ...(known && !own
           ? [{ kind: "added" as const, definition, block, item }]
           : []),
-        ...fieldChanges(definition, item.fields, own?.fields ?? {}, block, item),
+        ...fieldChanges(ofForm, item.fields, own?.fields ?? {}, block, item),
         ...leftoverChanges(definition, item, own, block, item),
       ]
     }),
     ...gone.map(
       (item): Change => ({ kind: "removed", definition, block, item })
     ),
-    ...(isMoved
+    ...(isMoved || isDeeper
       ? [{ kind: "itemOrder" as const, definition: ownerType, field, block }]
       : []),
   ]

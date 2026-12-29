@@ -8,6 +8,7 @@ import {
   holdChanges,
   PATH,
   progress,
+  putFinger,
   questionTitles,
   tapHeight,
   toggle,
@@ -59,29 +60,6 @@ async function dragTo(page: Page, from: Locator, to: Locator) {
   await page.mouse.move(start.x, start.y)
   await page.mouse.down()
   await page.mouse.move(end.x, end.y, { steps: 10 })
-}
-
-/** A finger, as the browser sees one: it scrolls unless something prevents it. */
-async function putFinger(page: Page, from: { x: number; y: number }) {
-  const client = await page.context().newCDPSession(page)
-  let at = from
-  const send = (type: "touchStart" | "touchMove" | "touchEnd") =>
-    client.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: type === "touchEnd" ? [] : [at],
-    })
-  await send("touchStart")
-  return {
-    moveBy: async (x: number, y: number) => {
-      const start = at
-      for (let step = 1; step <= 10; step++) {
-        at = { x: start.x + (x * step) / 10, y: start.y + (y * step) / 10 }
-        await send("touchMove")
-        await page.waitForTimeout(20)
-      }
-    },
-    lift: () => send("touchEnd"),
-  }
 }
 
 // Also after a test that failed.

@@ -1,7 +1,8 @@
 /** What the tests of the menus in the admin share. */
 import type { Page } from "@playwright/test"
 import { ENTRIES } from "./editor"
-import { setLocales, test as base } from "./test"
+import { test as base } from "./products"
+import { setLocales } from "./test"
 
 export const PATH = "/storefront/menus"
 export const DE = "de-DE"

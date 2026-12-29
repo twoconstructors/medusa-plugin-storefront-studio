@@ -1,18 +1,30 @@
-import { ListBullet, Trash } from "@medusajs/icons"
-import { Button, clx, Container, Heading, Table, Text } from "@medusajs/ui"
+import { ListBullet, PencilSquare, Trash } from "@medusajs/icons"
+import {
+  Button,
+  clx,
+  Container,
+  DropdownMenu,
+  Heading,
+  Table,
+  Text,
+} from "@medusajs/ui"
 import { useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
+import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useEntries, type EntryInList } from "../lib/entries"
 import { useLanguages, type Language } from "../lib/languages"
 import {
   MENU,
+  menuPath,
   placementRole,
   placeOf,
+  toKnown,
   useMenus,
   useMenuTitle,
   type KnownMenu,
   type Menus,
 } from "../lib/menus"
+import { returnFocusTo } from "../lib/return-focus"
 import { settingsChannelOf } from "../lib/sections"
 import { translationStates } from "../lib/translation-status"
 import {
@@ -67,6 +79,8 @@ export const MenuList = () => {
   const isEmpty =
     entries.data?.count === 0 && !entries.isPlaceholderData && !list.isNarrowed
 
+  const navigate = useNavigate()
+  const { search } = useLocation()
   const [isCreating, setCreating] = useState(false)
   // Not in the row, which can leave the list while its dialog is open.
   const [deleted, setDeleted] = useState<KnownMenu>()
@@ -118,13 +132,15 @@ export const MenuList = () => {
       {isCreating && (
         <CreateMenuDrawer
           known={known}
+          onCreated={(id) => {
+            returnFocusTo(menuPath(id))
+            // The list's search and filters go along, for the way back.
+            void navigate({ pathname: menuPath(id), search })
+          }}
           onClose={() => setCreating(false)}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            // With the first menu, the button above the list takes its place.
-            requestAnimationFrame(() =>
-              document.getElementById(CREATE_BUTTON_ID)?.focus()
-            )
+            document.getElementById(CREATE_BUTTON_ID)?.focus()
           }}
         />
       )}
@@ -260,6 +276,8 @@ const MenuTable = ({
   const { t } = useTranslation()
   const text = (key: string) => t(`storefrontStudio.menus.columns.${key}`)
   const menuTitle = useMenuTitle()
+  const navigate = useNavigate()
+  const { search } = useLocation()
   // With one sales channel, there is nothing to tell apart.
   const hasUsers =
     known.channels.data?.length !== 1 ||
@@ -312,21 +330,24 @@ const MenuTable = ({
           const channelId = settingsChannelOf(entry)
           const user = known.userName(channelId)
           const badge = <StatusMark status={status} />
+          // The list's search and filters go along, for the way back.
+          const editor = { pathname: menuPath(id), search }
           return (
             <Table.Row key={id}>
               <Table.Cell>
                 <div className="sfs-title">
-                  <span
+                  <Link
+                    to={editor}
                     title={title}
                     className={clx(
-                      "sfs-cut",
+                      "sfs-cut rounded-md outline-hidden focus-visible:shadow-borders-focus",
                       asShown(draft.title) === ""
                         ? "text-ui-fg-muted"
                         : "text-ui-fg-base font-medium"
                     )}
                   >
                     {title}
-                  </span>
+                  </Link>
                 </div>
                 <div className="sfs-narrow">
                   <span className="sfs-hint text-ui-fg-muted">
@@ -372,20 +393,20 @@ const MenuTable = ({
                   label={t("storefrontStudio.pages.actions.label", { title })}
                 >
                   {(afterwards) => (
-                    <MenuAction
-                      icon={<Trash />}
-                      label={t("storefrontStudio.pages.actions.delete")}
-                      isDangerous
-                      onSelect={afterwards(() =>
-                        onDelete({
-                          id,
-                          title: draft.title,
-                          place: placeOf(entry),
-                          channelId,
-                          isLive: status !== "draft",
-                        })
-                      )}
-                    />
+                    <>
+                      <MenuAction
+                        icon={<PencilSquare />}
+                        label={t("storefrontStudio.pages.actions.edit")}
+                        onSelect={afterwards(() => void navigate(editor))}
+                      />
+                      <DropdownMenu.Separator />
+                      <MenuAction
+                        icon={<Trash />}
+                        label={t("storefrontStudio.pages.actions.delete")}
+                        isDangerous
+                        onSelect={afterwards(() => onDelete(toKnown(entry)))}
+                      />
+                    </>
                   )}
                 </RowMenu>
               </Table.Cell>

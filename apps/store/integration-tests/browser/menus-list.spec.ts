@@ -16,7 +16,7 @@ const CHANNELS = "**/admin/sales-channels?**"
 const ALL = "All channels without their own"
 
 const rows = (page: Page) => page.locator("tbody").getByRole("row")
-const names = (page: Page) => page.locator("tbody .sfs-title > span")
+const names = (page: Page) => page.locator("tbody .sfs-title > a")
 const columns = (page: Page) => page.getByRole("columnheader")
 /** What is in the cells of a row, without its menu. */
 const cells = async (page: Page, name: string) =>
@@ -49,6 +49,14 @@ async function askToDelete(page: Page, name: string) {
   await page.getByRole("menuitem", { name: "Delete" }).click()
 }
 
+/** A new menu is opened, to get its items. */
+async function backToList(page: Page) {
+  await expect(page).toHaveURL(/\/menus\/sfentry_/)
+  await page.getByRole("link", { name: "Menus", exact: true }).last().click()
+  await expect(page).toHaveURL(`/app${PATH}`)
+  await names(page).first().waitFor()
+}
+
 async function remove(page: Page, name: string) {
   await prompt(page).getByRole("textbox").fill(name)
   await prompt(page).getByRole("button", { name: "Delete" }).click()
@@ -77,9 +85,7 @@ test("a store with one channel makes its first menus", async ({
 
   await expect(toast(page, "Main menu was created")).toBeVisible()
   await expect(drawer(page)).toBeHidden()
-  await expect(
-    page.getByRole("button", { name: "Create", exact: true })
-  ).toBeFocused()
+  await backToList(page)
   await expect(columns(page)).toHaveText([
     "Name",
     "Place",
@@ -97,6 +103,7 @@ test("a store with one channel makes its first menus", async ({
   await page.keyboard.press("Escape")
   await nameField(page).fill("Links")
   await createButton(page).click()
+  await backToList(page)
   await expect(names(page)).toHaveText(["Links", "Main menu"])
 
   // Now every place has one.
@@ -221,6 +228,7 @@ test("a channel gets a copy of the default menu", async ({
   await createButton(page).click()
 
   await expect(toast(page, "Pop-up menu was created")).toBeVisible()
+  await backToList(page)
   expect(await cells(page, "Pop-up menu")).toEqual([
     "Header",
     "Pop-up shop",
@@ -255,6 +263,7 @@ test("a create whose answer is lost makes no second menu", async ({
   await expect(
     toast(page, "Main menu was there already, so no other menu was created")
   ).toBeVisible()
+  await backToList(page)
   expect(sent).toEqual([])
   expect(await storedMenus()).toHaveLength(1)
 })
@@ -353,6 +362,7 @@ test("a failure says what is wrong", async ({ page, makeMenu, makeChannel }) => 
   await expect(radio(page, "One sales channel")).toBeDisabled()
   await nameField(page).fill("Links")
   await createButton(page).click()
+  await backToList(page)
   await expect(names(page)).toHaveText(["Links", "Main menu"])
 })
 

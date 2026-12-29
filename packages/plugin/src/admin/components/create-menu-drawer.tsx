@@ -34,16 +34,26 @@ const EMPTY = "empty"
 /** Makes the menu of a place, which nobody sees until it is published. */
 export const CreateMenuDrawer = ({
   known,
+  onCreated,
   onClose,
   onCloseAutoFocus,
 }: {
   known: Menus
+  /** With the id of the new one, or of the one that was there. */
+  onCreated: (id: string) => void
   onClose: () => void
   onCloseAutoFocus: (event: Event) => void
 }) => {
   const { t } = useTranslation()
   const [isBusy, setBusy] = useState(false)
   const { menus, places, error } = known
+  const isKnown = Boolean(menus && places) && !known.channels.isPending
+  // Then it stays: channels that cannot be loaded are pending each time they are asked
+  // for again, also while the menu is made.
+  const [wasKnown, setKnown] = useState(isKnown)
+  if (isKnown && !wasKnown) {
+    setKnown(true)
+  }
 
   return (
     <Drawer open onOpenChange={() => !isBusy && onClose()}>
@@ -57,12 +67,13 @@ export const CreateMenuDrawer = ({
             <Heading level="h2">{t("storefrontStudio.menus.new.title")}</Heading>
           </Drawer.Title>
         </Drawer.Header>
-        {menus && places && !known.channels.isPending ? (
+        {menus && places && (isKnown || wasKnown) ? (
           <CreateMenuForm
             known={known}
             menus={menus}
             places={places}
             onBusy={setBusy}
+            onCreated={onCreated}
             onClose={onClose}
           />
         ) : (
@@ -92,12 +103,14 @@ const CreateMenuForm = ({
   menus,
   places,
   onBusy,
+  onCreated,
   onClose,
 }: {
   known: Menus
   menus: KnownMenu[]
   places: MenuPlace[]
   onBusy: (isBusy: boolean) => void
+  onCreated: (id: string) => void
   onClose: () => void
 }) => {
   const { t } = useTranslation()
@@ -181,7 +194,7 @@ const CreateMenuForm = ({
               title: menuTitle(made.title),
             })
           )
-          onClose()
+          onCreated(made.id)
         },
         onSettled: () => onBusy(false),
       }

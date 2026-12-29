@@ -76,6 +76,20 @@ async function readTargets(
   return found
 }
 
+/** The name that a link stands for where no text was given, as far as it is known. */
+export const useKnownLinkName = () => {
+  const client = useQueryClient()
+  return (link: string): string => {
+    const target = parseTarget(link)
+    return target
+      ? asShown(
+          client.getQueryData<string>(nameKey(toLink(target.kind, target.id))) ??
+            ""
+        )
+      : link
+  }
+}
+
 /**
  * What these links lead to. One with an address of its own needs no request, and is
  * called by that address.

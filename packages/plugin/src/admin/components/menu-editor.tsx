@@ -1,0 +1,781 @@
+import { Link as LinkIcon, PencilSquare, Plus, Text, Trash } from "@medusajs/icons"
+import { Badge, Container, Heading, Skeleton } from "@medusajs/ui"
+import { useEffect, useRef, useState } from "react"
+import { useTranslation } from "react-i18next"
+import { useLocation, useNavigate } from "react-router-dom"
+import type { ContentError, DefinitionDescription } from "../../definitions"
+import { MAX_ITEMS } from "../../definitions/items"
+import { parseTarget } from "../../definitions/links"
+import {
+  itemsOf,
+  keyNear,
+  newItem,
+  type EditedItem,
+} from "../lib/blocks"
+import { itemDefinition } from "../lib/definitions"
+import {
+  itemPath,
+  localeOf,
+  ownFieldPath,
+  wholeAt,
+} from "../lib/draft-parts"
+import type { Undone } from "../lib/draft-store"
+import { EditedTypeContext } from "../lib/edited-type"
+import {
+  deleteForGood,
+  sendDraft,
+  useLastPublisher,
+  useOpenedEntry,
+  type Entry,
+  type OpenedEntry,
+} from "../lib/entries"
+import { useLinkTargets, type LinkTargets } from "../lib/link-targets"
+import {
+  ITEMS,
+  menuAt,
+  MENU,
+  toKnown,
+  useKnownAs,
+  useMenus,
+  useMenuTitle,
+  type KnownMenu,
+  type Menus,
+} from "../lib/menus"
+import {
+  aboveOf,
+  branchAt,
+  itemsWith,
+  rowsOf,
+  type Row,
+} from "../lib/menu-tree"
+import type { Place } from "../lib/places"
+import { takeReturnedFocus } from "../lib/return-focus"
+import { MENUS_PATH } from "../lib/sections"
+import { useContentErrorText } from "../lib/use-content-error-text"
+import { useEditedAt, useWordList } from "../lib/use-edited-at"
+import { useEditorLanguages } from "../lib/use-editor-languages"
+import { useNextFocus } from "../lib/use-next-focus"
+import { asShown } from "../lib/use-page-title"
+import { LanguagesContext } from "../lib/use-readable"
+import { ActionButton } from "./action-button"
+import { AskPrompt } from "./ask-prompt"
+import { DeleteMenuDialog } from "./delete-menu-dialog"
+import {
+  EditorDialogs,
+  EditorNotices,
+  LastStep,
+  useDraftEditor,
+} from "./draft-editor"
+import { LanguageNotices, useEditedLanguage } from "./edited-language"
+import { PublishButton, SaveProgress } from "./editor-header"
+import { ErrorHint, focusOn, focusUndone } from "./form-field"
+import { TARGET_ICONS } from "./link-field"
+import { LiveMessage } from "./live-message"
+import { LoadFailure } from "./load-failure"
+import { MenuAction } from "./menu-action"
+import { LABEL, LINK, MenuItemDrawer, type ItemValues } from "./menu-item-drawer"
+import { itemEditButton, MenuTree } from "./menu-tree"
+import { NamesAgain } from "./names-failure"
+import { PublishSummary } from "./publish-summary"
+import { RenameMenuDialog } from "./rename-menu-dialog"
+import { RestoreQuestion, useRestore } from "./restore"
+import { focusRowMenu, RowMenu } from "./row-menu"
+import { StatusMark } from "./status-mark"
+
+const ADD_ITEM_ID = "sfs-add-menu-item"
+/** Of the menu with what is done with all of it. */
+const ACTIONS_ID = "menu"
+
+const textOf = (value: unknown): string =>
+  typeof value === "string" ? value : ""
+
+const linkIn = (fields: EditedItem["fields"]) => textOf(fields[LINK])
+
+const sendMenu = sendDraft(MENU)
+
+/**
+ * One menu: where it is used, and its items as a tree. It is a page of its own, with the
+ * drafts and the publish of the page editor. Another `id` needs another `key`.
+ */
+export const MenuEditor = ({ id }: { id: string }) => {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { search } = useLocation()
+  const opened = useOpenedEntry(MENU, id)
+
+  if (opened.data) {
+    return (
+      <EditedTypeContext value={MENU}>
+        <Editor opened={opened.data} />
+      </EditedTypeContext>
+    )
+  }
+  return (
+    <Container className="p-0">
+      <div className="sfs-settings-header">
+        <Heading>{t("storefrontStudio.menus.title")}</Heading>
+      </div>
+      {opened.isError ? (
+        <div className="sfs-settings-failure border-t">
+          <LoadFailure
+            texts="storefrontStudio.menus.editor"
+            error={opened.error}
+            isFetching={opened.isFetching}
+            onRetry={() => void opened.refetch()}
+            onClose={() =>
+              void navigate({ pathname: MENUS_PATH, search }, { replace: true })
+            }
+          />
+        </div>
+      ) : (
+        <div role="status" className="sfs-settings-group border-t">
+          <span className="sr-only">
+            {t("storefrontStudio.menus.editor.loading")}
+          </span>
+          <Skeleton style={{ height: 285 }} />
+        </div>
+      )}
+    </Container>
+  )
+}
+
+type Asked =
+  | { kind: "rename" | "delete" | "add" }
+  | { kind: "edit" | "remove"; key: string }
+
+const Editor = ({ opened }: { opened: OpenedEntry }) => {
+  const { t } = useTranslation()
+  const text = (key: string, values: Record<string, unknown> = {}) =>
+    t(`storefrontStudio.menus.editor.${key}`, values)
+  const navigate = useNavigate()
+  const { pathname, search } = useLocation()
+  const { definition, blockTypes } = opened
+  const menus = useMenus()
+  const menuTitle = useMenuTitle()
+  const known = useEditorLanguages()
+  const { languages, nameOf: languageName, context: languagesContext } = known
+  const { locales: codes } = languagesContext
+  /** What is open over the page. */
+  const [asked, setAsked] = useState<Asked>()
+  const setNextFocus = useNextFocus()
+
+  const goToUndone = ({ path, before, after }: Undone) => {
+    const key = wholeAt(path)?.item?.key
+    if (key === undefined) {
+      // The name, or the switch of a language, which is only in the summary.
+      setTarget({ focus: () => focusUndone(path) })
+      return
+    }
+    // One that is gone leaves the focus to the one in its place.
+    const next = keyNear(key, itemsOf(before, ITEMS), itemsOf(after, ITEMS))
+    setTarget({
+      focus: () =>
+        focusOn(
+          (next === undefined ? null : itemEditButton(next)) ??
+            document.getElementById(ADD_ITEM_ID)
+        ),
+    })
+  }
+  const goTo = ({ item }: Place) => {
+    if (item) {
+      setAsked({ kind: "edit", key: item.key })
+    } else {
+      setTarget({
+        focus: () => focusOn(document.getElementById(ADD_ITEM_ID)),
+      })
+    }
+  }
+  const editor = useDraftEditor({
+    opened,
+    send: sendMenu,
+    codes,
+    isSwitchedInSummary: codes.length > 0,
+    onUndone: goToUndone,
+  })
+  const { store, state, errors, isInert, setTarget } = editor
+  const { entry, content, progress } = state
+  const edited = useEditedLanguage(editor, known)
+  const restore = useRestore(editor, { onBegin: () => {}, onRestored: () => {} })
+
+  useEffect(() => {
+    if (takeReturnedFocus(pathname)) {
+      document.getElementById(ADD_ITEM_ID)?.focus()
+    }
+  }, [])
+
+  // The one that was opened: a menu is created before.
+  const saved = entry ?? opened.entry
+  const menu = saved && {
+    ...toKnown(saved),
+    // As it is on the screen.
+    title: content.title,
+  }
+  useKnownAs(menu, menus.menus)
+
+  const items = itemsOf(content, ITEMS)
+  const names = useLinkTargets(items.map(({ fields }) => linkIn(fields)))
+
+  const listField = definition.fields.find(({ name }) => name === ITEMS)
+  if (!saved || !menu || !listField) {
+    return null
+  }
+  const title = menuTitle(content.title)
+  const place = menus.placeName(menu.place)
+  const depthField = listField.depth_field ?? "depth"
+  const listPath = ownFieldPath(ITEMS)
+  const rows = rowsOf(items, depthField)
+  const itemType = itemDefinition(definition, listField)
+
+  const itemNameOf = ({ fields }: EditedItem): string => {
+    const link = linkIn(fields)
+    return (
+      asShown(textOf(fields[LABEL])) ||
+      (link && names.textOf(link)) ||
+      text("items.unnamed")
+    )
+  }
+
+  const change = (update: (items: EditedItem[]) => EditedItem[], key: string) =>
+    store.changeItems(listPath, update, itemPath(listPath, key))
+  const saveItem = (key: string | undefined, { label, link }: ItemValues) => {
+    if (key === undefined) {
+      const item = newItem(itemType)
+      item.fields = { ...item.fields, [LABEL]: label, [LINK]: link }
+      change((items) => [...items, item], item.key)
+      setNextFocus(() => itemEditButton(item.key))
+    } else {
+      change(
+        (items) =>
+          items.map((item) =>
+            item.key === key
+              ? { ...item, fields: { ...item.fields, [LABEL]: label, [LINK]: link } }
+              : item
+          ),
+        key
+      )
+    }
+    setAsked(undefined)
+  }
+  const branchKeys = (key: string) =>
+    new Set(branchAt(rows, key)?.own.map(({ item }) => item.key))
+  const without = (key: string) => {
+    const gone = branchKeys(key)
+    return (items: EditedItem[]) => items.filter(({ key }) => !gone.has(key))
+  }
+  const removeItem = (key: string) => {
+    const gone = branchKeys(key)
+    const index = rows.findIndex(({ item }) => item.key === key)
+    const neighbour = rows[index + gone.size] ?? rows[index - 1]
+    change(without(key), key)
+    setAsked(undefined)
+    setNextFocus(() =>
+      neighbour
+        ? itemEditButton(neighbour.item.key)
+        : document.getElementById(ADD_ITEM_ID)
+    )
+  }
+
+  const openedItem =
+    asked && "key" in asked
+      ? items.find(({ key }) => key === asked.key)
+      : undefined
+  const channelContext = menu.channelId === null ? undefined : "channel"
+  const goesLive = text("goesLive", {
+    place,
+    channel: menus.userName(menu.channelId),
+    context: channelContext,
+  })
+  const doneText = text("live", { title })
+
+  return (
+    <LanguagesContext value={languagesContext}>
+      <div
+        className="sfs-menu-editor sfs-draft outline-hidden"
+        // For the focus after a dialog, when what had it is gone.
+        tabIndex={-1}
+      >
+        <Container className="p-0">
+          <div className="sfs-settings-header">
+            <div className="sfs-settings-title">
+              <Heading className="sfs-menu-name">{title}</Heading>
+              <StatusMark status={saved.status} />
+            </div>
+            <SaveProgress state={state} className="sfs-settings-progress" />
+            <PublishButton
+              state={state}
+              reason={editor.reason}
+              isPreparing={editor.isPreparing}
+              doneText={doneText}
+              onPublish={editor.openSummary}
+            />
+            <RowMenu rowId={ACTIONS_ID} label={text("actions.label")}>
+              {(afterwards) => (
+                <>
+                  <MenuAction
+                    icon={<PencilSquare />}
+                    label={text("actions.rename")}
+                    onSelect={afterwards(() => setAsked({ kind: "rename" }))}
+                  />
+                  <MenuAction
+                    icon={<Trash />}
+                    label={text("actions.delete")}
+                    isDangerous
+                    onSelect={afterwards(() => setAsked({ kind: "delete" }))}
+                  />
+                </>
+              )}
+            </RowMenu>
+          </div>
+          <div className="sfs-settings-notices">
+            <EditorNotices
+              editor={editor}
+              languageName={languageName}
+              onGoTo={goTo}
+              onRestoreAgain={restore.restoreAgain}
+            />
+            <LanguageNotices
+              editor={editor}
+              known={known}
+              edited={edited}
+              onGoTo={goTo}
+            />
+          </div>
+          <Facts entry={saved} menu={menu} known={menus} />
+        </Container>
+        <Container className="p-0">
+          <div inert={isInert}>
+            <div className="sfs-menu-header">
+              <div>
+                <Heading level="h2">{text("items.title")}</Heading>
+                <p className="text-ui-fg-muted">{text("items.text")}</p>
+              </div>
+              <ActionButton
+                id={ADD_ITEM_ID}
+                variant="secondary"
+                reason={
+                  items.length >= MAX_ITEMS
+                    ? t("storefrontStudio.editor.items.full", {
+                        count: MAX_ITEMS,
+                      })
+                    : undefined
+                }
+                onClick={() => setAsked({ kind: "add" })}
+              >
+                <Plus aria-hidden />
+                {text("items.add")}
+              </ActionButton>
+            </div>
+            <Items
+              rows={rows}
+              itemType={itemType}
+              listPath={listPath}
+              errors={errors}
+              names={names}
+              nameOf={itemNameOf}
+              menu={menu}
+              known={menus}
+              currentKey={asked?.kind === "edit" ? asked.key : undefined}
+              onMove={(moved, key) =>
+                change(() => itemsWith(moved, depthField), key)
+              }
+              onEdit={(key) => setAsked({ kind: "edit", key })}
+              onRemove={(key) => setAsked({ kind: "remove", key })}
+            />
+          </div>
+        </Container>
+        <div aria-live="polite" className="sr-only">
+          <LastStep editor={editor} languageName={languageName} />
+        </div>
+        {progress === "live" && <LiveMessage title={doneText} />}
+        <EditorDialogs
+          editor={editor}
+          languageName={languageName}
+          onLoad={({ entry }) => store.replace(entry)}
+        >
+          {entry && editor.isReviewing && (
+            <PublishSummary
+              title={text("publish", { title })}
+              entry={entry}
+              content={content}
+              definition={definition}
+              blockTypes={blockTypes}
+              languages={languages}
+              status={edited.statuses}
+              languageName={languageName}
+              visibility={goesLive}
+              onPublish={editor.publish}
+              onClose={() => editor.setReviewing(false)}
+            />
+          )}
+          <RestoreQuestion restore={restore} />
+          {(asked?.kind === "add" || (asked?.kind === "edit" && openedItem)) && (
+            <MenuItemDrawer
+              item={openedItem}
+              listPath={listPath}
+              errors={errors}
+              languages={languages}
+              onSave={(values) => saveItem(openedItem?.key, values)}
+              onRemove={
+                openedItem &&
+                (() => setAsked({ kind: "remove", key: openedItem.key }))
+              }
+              onClose={() => setAsked(undefined)}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault()
+                // The question that the drawer has opened, or a new item, has it.
+                if (openedItem && document.activeElement === document.body) {
+                  itemEditButton(openedItem.key)?.focus()
+                } else if (document.activeElement === document.body) {
+                  document.getElementById(ADD_ITEM_ID)?.focus()
+                }
+              }}
+            />
+          )}
+          {asked?.kind === "remove" && openedItem && (
+            <RemoveQuestion
+              name={itemNameOf(openedItem)}
+              below={branchKeys(openedItem.key).size - 1}
+              isForGood={store.willItemsBeForGood(
+                listPath,
+                without(openedItem.key)
+              )}
+              focusAfter={() => itemEditButton(openedItem.key)}
+              onCancel={() => setAsked(undefined)}
+              onConfirm={() => removeItem(openedItem.key)}
+            />
+          )}
+          {asked?.kind === "rename" && (
+            <RenameMenuDialog
+              title={content.title}
+              onRename={(title) => store.change({ title })}
+              onClose={() => setAsked(undefined)}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault()
+                focusRowMenu(ACTIONS_ID)
+              }}
+            />
+          )}
+          {asked?.kind === "delete" && (
+            <DeleteMenu
+              known={menus}
+              menu={menu}
+              editor={editor}
+              onDeleted={() =>
+                void navigate(
+                  { pathname: MENUS_PATH, search },
+                  { replace: true }
+                )
+              }
+              onClose={() => setAsked(undefined)}
+            />
+          )}
+        </EditorDialogs>
+      </div>
+    </LanguagesContext>
+  )
+}
+
+/** Where the menu is used, and when it was published. */
+const Facts = ({
+  entry: { id, published_at },
+  menu: { place, channelId },
+  known,
+}: {
+  entry: Entry
+  menu: KnownMenu
+  known: Menus
+}) => {
+  const { t } = useTranslation()
+  const text = (key: string, values: Record<string, unknown> = {}) =>
+    t(`storefrontStudio.menus.editor.used.${key}`, values)
+  const editedAt = useEditedAt()
+  const publisher = useLastPublisher(id, published_at)
+  const date = published_at && editedAt(new Date(published_at))
+  const facts = [
+    { label: text("place"), value: known.placeName(place) },
+    // With one sales channel, there is nothing to tell apart.
+    ...(known.channels.data?.length === 1 && channelId === null
+      ? []
+      : [{ label: text("usedBy"), value: known.userName(channelId) }]),
+    {
+      label: text("lastPublished"),
+      value: !date
+        ? text("never")
+        : publisher
+          ? text("by", { date, name: publisher })
+          : date,
+    },
+  ]
+  return (
+    <dl className="sfs-menu-facts border-t">
+      {facts.map(({ label, value }) => (
+        <div key={label}>
+          <dt className="text-ui-fg-muted">{label}</dt>
+          <dd className="font-medium">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+const Items = ({
+  rows,
+  itemType,
+  listPath,
+  errors,
+  names,
+  nameOf,
+  menu,
+  known,
+  currentKey,
+  onMove,
+  onEdit,
+  onRemove,
+}: {
+  rows: Row[]
+  /** Of an item. */
+  itemType: DefinitionDescription
+  listPath: string
+  /** By path. */
+  errors: Record<string, ContentError>
+  names: LinkTargets
+  nameOf: (item: EditedItem) => string
+  menu: KnownMenu
+  known: Menus
+  currentKey: string | undefined
+  onMove: (rows: Row[], key: string) => void
+  onEdit: (key: string) => void
+  onRemove: (key: string) => void
+}) => {
+  const { t } = useTranslation()
+  const text = (key: string) => t(`storefrontStudio.menus.editor.items.${key}`)
+  const whyHidden = useHiddenReason(menu, known, names)
+  const errorText = useContentErrorText([])
+  const itemOf = (key: string) => rows.find(({ item }) => item.key === key)?.item
+  const nameAt = (key: string) => {
+    const item = itemOf(key)
+    return item ? nameOf(item) : ""
+  }
+
+  if (rows.length === 0) {
+    return (
+      <div className="sfs-menu-empty border-t">
+        <p className="txt-compact-small-plus">{text("empty")}</p>
+        <p className="text-ui-fg-muted">{text("emptyText")}</p>
+      </div>
+    )
+  }
+  /** What is wrong with an item in the original. */
+  const errorsOf = ({ key }: EditedItem): string[] => {
+    const start = `${itemPath(listPath, key)}.`
+    return Object.entries(errors)
+      .filter(
+        ([path]) => path.startsWith(start) && localeOf(path) === undefined
+      )
+      .map(([path, error]) => {
+        const field = itemType.fields.find(({ name }) =>
+          path.endsWith(`.${name}`)
+        )
+        return errorText(error, { label: field?.label, kind: field?.kind })
+      })
+  }
+
+  return (
+    <>
+      <MenuTree
+        rows={rows}
+        nameOf={nameAt}
+        currentKey={currentKey}
+        onMove={onMove}
+        onEdit={onEdit}
+        onRemove={onRemove}
+      >
+        {({ item }) => {
+          const link = linkIn(item.fields)
+          const above = aboveOf(rows, item.key).find((key) => {
+            const parent = itemOf(key)
+            return parent && whyHidden(linkIn(parent.fields)) !== undefined
+          })
+          const hidden =
+            whyHidden(link) ??
+            (above === undefined
+              ? undefined
+              : t("storefrontStudio.menus.editor.items.hidden.above", {
+                  name: nameAt(above),
+                }))
+          const target = parseTarget(link)
+          const Icon = target
+            ? TARGET_ICONS[target.kind]
+            : link === ""
+              ? Text
+              : LinkIcon
+          const problems = errorsOf(item)
+          return (
+            <div className="sfs-menu-item">
+              <div className="sfs-menu-item-text">
+                <span className="txt-compact-small-plus">{nameOf(item)}</span>
+                <span className="sfs-hint text-ui-fg-muted">
+                  {link === ""
+                    ? text("heading")
+                    : target
+                      ? (names.find(link)?.url ?? "")
+                      : link}
+                </span>
+                {problems.length > 0 && (
+                  <ErrorHint id={`${item.key}-error`}>
+                    {problems.join(" ")}
+                  </ErrorHint>
+                )}
+              </div>
+              <div className="sfs-menu-item-marks">
+                {hidden && (
+                  <Badge size="2xsmall" color="orange">
+                    {hidden}
+                  </Badge>
+                )}
+                <Badge size="2xsmall" className="sfs-menu-kind">
+                  <Icon aria-hidden />
+                  {link === ""
+                    ? text("headingBadge")
+                    : t(
+                        `storefrontStudio.editor.linkTarget.kinds.${target?.kind ?? "address"}`
+                      )}
+                </Badge>
+              </div>
+            </div>
+          )
+        }}
+      </MenuTree>
+      {names.error && (
+        <div className="sfs-menu-footer border-t">
+          <NamesAgain
+            text={t("storefrontStudio.editor.linkTarget.namesFailed")}
+            names={names}
+            fieldId={ADD_ITEM_ID}
+          />
+        </div>
+      )}
+      <p className="sfs-menu-footer border-t text-ui-fg-muted">
+        {text("footer")}
+      </p>
+    </>
+  )
+}
+
+/** The most channels that are named in a row. */
+const NAMED = 2
+
+/** Why visitors do not get an item, by its link: for all of them, or in some channels. */
+function useHiddenReason(
+  { place, channelId }: KnownMenu,
+  { channels: { data: channels = [] }, menus = [] }: Menus,
+  names: LinkTargets
+) {
+  const { t } = useTranslation()
+  const listOf = useWordList()
+  const text = (key: string, values: Record<string, unknown> = {}) =>
+    t(`storefrontStudio.menus.editor.items.hidden.${key}`, values)
+  /** Those that get this menu, once it is live. */
+  const users = channels.filter(({ id }) =>
+    channelId === null ? !menuAt(menus, place, id)?.isLive : id === channelId
+  )
+  return (link: string): string | undefined => {
+    const described = names.find(link)
+    if (!described || described.status === "not_allowed") {
+      return undefined
+    }
+    const { status, sales_channel_ids } = described
+    if (status !== "available") {
+      return text(status)
+    }
+    const missing = sales_channel_ids
+      ? users.filter(({ id }) => !sales_channel_ids.includes(id))
+      : []
+    return missing.length === 0
+      ? undefined
+      : missing.length > NAMED
+        ? text("channels", { count: missing.length })
+        : text("channel", { names: listOf(missing.map(({ name }) => name)) })
+  }
+}
+
+const RemoveQuestion = ({
+  name,
+  below,
+  isForGood,
+  ...props
+}: {
+  name: string
+  /** How many items go with it. */
+  below: number
+  isForGood: boolean
+  focusAfter: () => HTMLElement | null
+  onCancel: () => void
+  onConfirm: () => void
+}) => {
+  const { t } = useTranslation()
+  const text = (key: string, values: Record<string, unknown> = {}) =>
+    t(`storefrontStudio.menus.editor.items.remove.${key}`, values)
+  return (
+    <AskPrompt
+      {...props}
+      title={text("title", { name })}
+      text={
+        <>
+          <p>
+            {text("text", below > 0 ? { count: below, context: "below" } : {})}
+          </p>
+          {isForGood && <p>{text("forGood")}</p>}
+        </>
+      }
+      cancel={t("storefrontStudio.dialog.cancel")}
+      action={text("confirm")}
+    />
+  )
+}
+
+/** The question before the menu that is open is deleted, which nothing is saved into then. */
+const DeleteMenu = ({
+  known,
+  menu,
+  editor: { store, guard },
+  onDeleted,
+  onClose,
+}: {
+  known: Menus
+  menu: KnownMenu
+  editor: Pick<ReturnType<typeof useDraftEditor>, "store" | "guard">
+  onDeleted: () => void
+  onClose: () => void
+}) => {
+  const isDeleted = useRef(false)
+  return (
+    <DeleteMenuDialog
+      known={known}
+      menu={menu}
+      change={async () => {
+        store.giveUp()
+        try {
+          await deleteForGood(menu)
+        } catch (error) {
+          store.open()
+          void store.save()
+          throw error
+        }
+        isDeleted.current = true
+      }}
+      onClose={() => {
+        if (isDeleted.current) {
+          guard.drop()
+          onDeleted()
+        } else {
+          onClose()
+        }
+      }}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault()
+        focusRowMenu(ACTIONS_ID)
+      }}
+    />
+  )
+}

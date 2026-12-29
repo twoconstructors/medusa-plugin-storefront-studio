@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useEffect } from "react"
 import { useTranslation } from "react-i18next"
 import {
   ENTRIES,
@@ -10,11 +11,16 @@ import {
 } from "./entries"
 import { useSalesChannels } from "./sales-channels"
 import { postWithDetails, sdk } from "./sdk"
-import { settingsChannelOf } from "./sections"
+import { MENUS_PATH, settingsChannelOf } from "./sections"
 import { isRefusal } from "./use-error-text"
 import { asShown } from "./use-page-title"
 
 export const MENU = "menu"
+
+/** The list that a menu consists of. */
+export const ITEMS = "items"
+
+export const menuPath = (id: string) => `${MENUS_PATH}/${id}`
 
 /** What a menu's placement has before the place, such as in `menu:header`. */
 const ROLE_START = "menu:"
@@ -41,7 +47,11 @@ export type KnownMenu = {
   isLive: boolean
 }
 
-const toKnown = (entry: ListedEntry): KnownMenu => ({
+export const toKnown = (
+  entry: Pick<ListedEntry, "id" | "status" | "placements"> & {
+    draft: Pick<ListedEntry["draft"], "title">
+  }
+): KnownMenu => ({
   id: entry.id,
   title: entry.draft.title,
   place: placeOf(entry),
@@ -84,11 +94,33 @@ export const useMenuTitle = () => {
     asShown(title) || t("storefrontStudio.menus.untitled")
 }
 
+const MENUS_KEY = [QUERY_KEY, "menus"]
+
+/** Tells the list of menus how one of them is now, as its editor has it. */
+export function useKnownAs(
+  menu: KnownMenu | undefined,
+  /** The list, which can be loaded again while a change is not saved yet. */
+  known: KnownMenu[] | undefined
+): void {
+  const client = useQueryClient()
+  const inList = known?.find(({ id }) => id === menu?.id)
+  const isDifferent =
+    inList !== undefined &&
+    (inList.title !== menu?.title || inList.isLive !== menu.isLive)
+  useEffect(() => {
+    if (menu && isDifferent) {
+      client.setQueryData<KnownMenu[]>(MENUS_KEY, (known) =>
+        known?.map((one) => (one.id === menu.id ? menu : one))
+      )
+    }
+  })
+}
+
 /** Which menus there are, and where they can be. */
 export function useMenus() {
   const { t } = useTranslation()
   const menus = useQuery({
-    queryKey: [QUERY_KEY, "menus"],
+    queryKey: MENUS_KEY,
     queryFn: loadMenus,
     // Someone else can have added one.
     staleTime: 0,

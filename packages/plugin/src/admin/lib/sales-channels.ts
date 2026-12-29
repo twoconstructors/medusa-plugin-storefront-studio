@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { QUERY_KEY } from "./entries"
 import { sdk } from "./sdk"
+import { isRefusal } from "./use-error-text"
 
 export type SalesChannel = { id: string; name: string }
 
@@ -30,6 +31,8 @@ export const useSalesChannels = ({ enabled = true } = {}) =>
     // Medusa's own screens change channels without telling this query, and the
     // dashboard would keep an answer for 90 seconds.
     staleTime: 0,
+    // A role that may not see them gets the same answer again.
+    retry: (count, error) => !isRefusal(error) && count < 3,
   })
 
 /**

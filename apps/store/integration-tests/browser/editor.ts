@@ -189,3 +189,26 @@ export async function holdChanges(page: Page) {
     },
   }
 }
+
+/** A finger, as the browser sees one: it scrolls unless something prevents it. */
+export async function putFinger(page: Page, from: { x: number; y: number }) {
+  const client = await page.context().newCDPSession(page)
+  let at = from
+  const send = (type: "touchStart" | "touchMove" | "touchEnd") =>
+    client.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [at],
+    })
+  await send("touchStart")
+  return {
+    moveBy: async (x: number, y: number) => {
+      const start = at
+      for (let step = 1; step <= 10; step++) {
+        at = { x: start.x + (x * step) / 10, y: start.y + (y * step) / 10 }
+        await send("touchMove")
+        await page.waitForTimeout(20)
+      }
+    },
+    lift: () => send("touchEnd"),
+  }
+}

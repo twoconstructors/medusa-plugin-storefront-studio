@@ -9,8 +9,14 @@ import { ConfirmByNameDialog, type DialogProps } from "./confirm-dialog"
 export const DeleteMenuDialog = ({
   known,
   menu,
+  change = () => deleteForGood(menu),
   ...props
-}: DialogProps & { known: Menus; menu: KnownMenu }) => {
+}: DialogProps & {
+  known: Menus
+  menu: KnownMenu
+  /** Deletes it, where more has to be done. */
+  change?: () => Promise<unknown>
+}) => {
   const { t } = useTranslation()
   const menuTitle = useMenuTitle()
   const { place, channelId, isLive } = menu
@@ -48,7 +54,7 @@ export const DeleteMenuDialog = ({
         </>
       }
       action={text("confirm")}
-      change={() => deleteForGood(menu)}
+      change={change}
       onDone={() => toast.success(text("done"))}
     />
   )

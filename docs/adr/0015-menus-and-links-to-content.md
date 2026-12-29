@@ -45,6 +45,8 @@ Channels, languages and the `404` are as for settings. An item whose link leads 
 
 **The admin API** has `GET /admin/content/links?link=…`, which says of each named target its name, address and languages, whether it can be reached, and in which channels, for the pickers and the reasons in the tree. It returns nothing of Medusa's records to a role that may not read products, not even whether one exists. An answer is `{ links }`, each with `link`, `kind`, `status`, `name`, `url`, `sales_channel_ids` and `locales`, for at most 100 links. A page that is not live is described as its draft is. Amended 2026-12-29 (D14.5). The list of entries can be narrowed by `role`, and the draft of a listed entry has `item_count`, for the list of menus. Amended 2026-12-29 (D14.6).
 
+**The page of a menu** has its items as rows, which are moved with the mouse, a finger or the keys and take along what is below them. A line shows where an item would go. How far it is moved sideways chooses its depth there, but only one at which nothing that follows gets another parent. The same steps are in the menu of its row and on Alt with an arrow key, and each is one change to undo. An item is edited in a drawer that changes the draft with its own "Save". A row says why visitors do not get its item, also when that is because of the one above it, or only in some of the channels that use the menu. Amended 2026-12-29 (D14.7).
+
 ## Consequences
 
 - A change of a page's address, and a product that is hidden, reach menus and buttons without a publish. A storefront that caches has to refresh menus and pages with links after any event of an entry and after changes of products, collections and categories.

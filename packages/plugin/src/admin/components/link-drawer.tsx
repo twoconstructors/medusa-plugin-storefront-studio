@@ -1,6 +1,7 @@
 import { Button, Drawer, Heading, Input, Select, Text } from "@medusajs/ui"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import type { ContentError } from "../../definitions"
 import { parseLink, parseTarget, type TargetKind } from "../../definitions/links"
 import { choiceTexts } from "../lib/choices"
 import { toLink, useLinkTargets } from "../lib/link-targets"
@@ -10,7 +11,8 @@ import { SearchedChoice } from "./searched-choice"
 
 const TARGET_KINDS = ["page", "product", "collection", "category"] as const
 
-export type LinkKind = TargetKind | "address"
+/** A `heading` leads nowhere. Only an item of a menu can be one. */
+export type LinkKind = TargetKind | "address" | "heading"
 
 /** What is chosen for each kind, so that nothing is lost by looking at another. */
 export type LinkChoice = {
@@ -30,6 +32,9 @@ export function toChoice(link: string): LinkChoice {
 
 /** The link as it is stored, or `null` when there is none yet, or a wrong one. */
 export function linkOf({ kind, values }: LinkChoice): string | null {
+  if (kind === "heading") {
+    return ""
+  }
   const value = values[kind]?.trim() ?? ""
   if (value === "") {
     return null
@@ -154,26 +159,44 @@ export const LinkDrawer = ({
 /** What kind of thing a link leads to, and which one. */
 export const LinkChoiceFields = ({
   choice,
+  hasHeading = false,
   isRefused,
+  error,
   onChange,
 }: {
   choice: LinkChoice
+  /** Whether a heading with no link can be chosen too. */
+  hasHeading?: boolean
   /** Whether it was saved with an address that cannot be stored. */
   isRefused: boolean
+  /** Why the server refused the link that is chosen. */
+  error?: ContentError
   onChange: (choice: LinkChoice) => void
 }) => {
   const { t } = useTranslation()
   const text = (key: string) => t(`storefrontStudio.editor.linkTarget.${key}`)
   const { kind, values } = choice
   const value = values[kind] ?? ""
-  const link = kind === "address" || value === "" ? "" : toLink(kind, value)
+  const link =
+    kind === "address" || kind === "heading" || value === ""
+      ? ""
+      : toLink(kind, value)
+  const kinds: LinkKind[] = [...TARGET_KINDS, "address"]
+  if (hasHeading) {
+    kinds.push("heading")
+  }
   const names = useLinkTargets([link])
   const setValue = (value: string) =>
     onChange({ kind, values: { ...values, [kind]: value } })
 
   return (
     <>
-      <FormField label={text("kind")} kind="select" error={undefined}>
+      <FormField
+        label={text("kind")}
+        kind="select"
+        error={undefined}
+        hint={hasHeading ? text("kindHint") : undefined}
+      >
         {(control) => (
           <Select
             value={kind}
@@ -189,7 +212,7 @@ export const LinkChoiceFields = ({
               <Select.Value />
             </Select.Trigger>
             <Select.Content className="sfs-options">
-              {[...TARGET_KINDS, "address" as const].map((kind) => (
+              {kinds.map((kind) => (
                 <Select.Item key={kind} value={kind}>
                   {text(`kinds.${kind}`)}
                 </Select.Item>
@@ -198,48 +221,50 @@ export const LinkChoiceFields = ({
           </Select>
         )}
       </FormField>
-      <FormField
-        // Another control for each kind, so that none keeps an open list.
-        key={kind}
-        label={text(`kinds.${kind}`)}
-        kind={kind === "address" ? undefined : "collection"}
-        error={
-          isRefused
-            ? { path: "", code: "invalid_link", message: "" }
-            : undefined
-        }
-        hint={names.problemOf(link) ?? names.find(link)?.url ?? undefined}
-      >
-        {(control) =>
-          kind === "address" ? (
-            <Input
-              {...control}
-              className="sfs-input"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              inputMode="url"
-              placeholder={t("storefrontStudio.editor.link")}
-              value={value}
-              onChange={(event) => setValue(event.target.value)}
-            />
-          ) : (
-            <SearchedChoice
-              {...control}
-              label={text(`kinds.${kind}`)}
-              kind={kind}
-              value={value}
-              name={
-                value === ""
-                  ? t(`${choiceTexts(kind)}.choose`)
-                  : names.textOf(link)
-              }
-              isGone={names.find(link)?.status === "unknown"}
-              onChange={setValue}
-            />
-          )
-        }
-      </FormField>
+      {kind !== "heading" && (
+        <FormField
+          // Another control for each kind, so that none keeps an open list.
+          key={kind}
+          label={text(`kinds.${kind}`)}
+          kind={kind === "address" ? undefined : "collection"}
+          error={
+            isRefused
+              ? { path: "", code: "invalid_link", message: "" }
+              : error
+          }
+          hint={names.problemOf(link) ?? names.find(link)?.url ?? undefined}
+        >
+          {(control) =>
+            kind === "address" ? (
+              <Input
+                {...control}
+                className="sfs-input"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                inputMode="url"
+                placeholder={t("storefrontStudio.editor.link")}
+                value={value}
+                onChange={(event) => setValue(event.target.value)}
+              />
+            ) : (
+              <SearchedChoice
+                {...control}
+                label={text(`kinds.${kind}`)}
+                kind={kind}
+                value={value}
+                name={
+                  value === ""
+                    ? t(`${choiceTexts(kind)}.choose`)
+                    : names.textOf(link)
+                }
+                isGone={names.find(link)?.status === "unknown"}
+                onChange={setValue}
+              />
+            )
+          }
+        </FormField>
+      )}
     </>
   )
 }

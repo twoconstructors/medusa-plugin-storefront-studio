@@ -110,6 +110,8 @@ export const useDefinitions = () =>
 
 /** An entry with its whole draft. */
 export type Entry = Omit<ListedEntry, "draft"> & {
+  /** When it was published last. `null` when it is not live. */
+  published_at: string | null
   draft: ListedEntry["draft"] & StoredDraft
   medusa_edits: MedusaEdit[] | null
 }
@@ -327,6 +329,20 @@ export const useVersions = (id: string) =>
     gcTime: 0,
     networkMode: "always",
   })
+
+/** Who published an entry last, where that can be told. */
+export const useLastPublisher = (id: string, publishedAt: string | null) =>
+  useQuery({
+    // Another one after each publish.
+    queryKey: [QUERY_KEY, "last-publisher", id, publishedAt],
+    queryFn: async () => {
+      const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
+      const { versions } = await loadVersions(id, { limit: 1 }, signal)
+      return versions[0]?.published_by?.name ?? null
+    },
+    enabled: publishedAt !== null,
+    networkMode: "always",
+  }).data
 
 /** A version, which never changes. */
 export const useVersion = (id: string | undefined, number: number | undefined) =>

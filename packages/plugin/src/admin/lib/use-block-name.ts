@@ -13,6 +13,7 @@ import {
   useDefinitionTexts,
   type DefinitionGroup,
 } from "./definitions"
+import { useKnownLinkName } from "./link-targets"
 
 /** What to call a block: by its type, and by its first text if it has any. */
 export const useBlockName = (blockTypes: DefinitionDescription[]) => {
@@ -28,7 +29,7 @@ export const useBlockName = (blockTypes: DefinitionDescription[]) => {
 }
 
 /**
- * What to call an item of a list: by its first text, or by its first choice when it
+ * What to call an item of a list: by its first text, by what an item of a menu leads to, or by its first choice when it
  * has no field for a text. Without either, it is its place in the list, which one that
  * was removed does not have any more.
  */
@@ -37,6 +38,16 @@ export const useItemName = (
   group: DefinitionGroup
 ) => {
   const { labelOf, optionLabelOf } = useDefinitionTexts(group)
+  const linkName = useKnownLinkName()
+  /** Of what an item of a menu leads to, when it has no label. */
+  const targetNameOf = (
+    { fields }: DefinitionDescription,
+    item: EditedItem
+  ): string => {
+    const link = fields.find(({ name_of }) => name_of !== undefined)?.name_of
+    const value = link === undefined ? undefined : item.fields[link]
+    return typeof value === "string" ? linkName(value) : ""
+  }
   /** Such as "Instagram", for a link that has no text of its own. */
   const choiceOf = (
     { type, fields }: DefinitionDescription,
@@ -57,7 +68,7 @@ export const useItemName = (
   ) => {
     const label = labelOf(definition)
     const text = hasTitle(definition)
-      ? titleOf(definition, item)
+      ? titleOf(definition, item) || targetNameOf(definition, item)
       : choiceOf(definition, item)
     const position =
       Object.keys(owner.fields)
