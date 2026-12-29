@@ -41,6 +41,7 @@ medusaIntegrationTestRunner({
 
         expect([...new Set(tables)].sort()).toEqual([
           "storefront_studio_call_to_action",
+          "storefront_studio_contact_form",
           "storefront_studio_entry",
           "storefront_studio_entry_channel",
           "storefront_studio_entry_locale",
@@ -48,6 +49,7 @@ medusaIntegrationTestRunner({
           "storefront_studio_entry_version",
           "storefront_studio_faq",
           "storefront_studio_faq_item",
+          "storefront_studio_form_submission",
           "storefront_studio_hero",
           "storefront_studio_image",
           "storefront_studio_image_usage",
@@ -250,6 +252,7 @@ medusaIntegrationTestRunner({
 
         expect(own.map(({ model }) => model).sort()).toEqual([
           "StorefrontStudioCallToAction",
+          "StorefrontStudioContactForm",
           "StorefrontStudioEntry",
           "StorefrontStudioEntryChannel",
           "StorefrontStudioEntryLocale",
@@ -257,6 +260,7 @@ medusaIntegrationTestRunner({
           "StorefrontStudioEntryVersion",
           "StorefrontStudioFaq",
           "StorefrontStudioFaqItem",
+          "StorefrontStudioFormSubmission",
           "StorefrontStudioHero",
           "StorefrontStudioImage",
           "StorefrontStudioImageUsage",

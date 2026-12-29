@@ -1,5 +1,6 @@
 import {
   CursorArrowRays,
+  Envelope,
   GridLayout,
   LayoutLeftRight,
   LayoutTop,
@@ -77,6 +78,16 @@ export const PICTURES: Record<string, Picture> = {
       [22, 56, 60, 5],
       [132, 57, 8, 3],
       [22, 68, 118, 1, "pale"],
+    ],
+  },
+  contact_form: {
+    icon: Envelope,
+    bars: [
+      [40, 12, 50, 6, "dark"],
+      [40, 24, 80, 10, "pale"],
+      [40, 38, 80, 10, "pale"],
+      [40, 52, 80, 16, "pale"],
+      [40, 73, 24, 7, "dark"],
     ],
   },
   call_to_action: {

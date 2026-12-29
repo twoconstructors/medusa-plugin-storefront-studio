@@ -79,6 +79,7 @@ import {
   SALES_CHANNEL_REQUIRED,
 } from "./errors"
 import { addExtraLocales } from "./extra-locales"
+import type { FormMessageRow, NewFormMessage } from "./form-messages"
 import {
   imageNotFound,
   toImage,
@@ -215,6 +216,7 @@ type Dependencies = {
   storefrontStudioEntryVersionService: InternalService<
     InferTypeOf<typeof models.StorefrontStudioEntryVersion>
   >
+  storefrontStudioFormSubmissionService: InternalService<FormMessageRow>
   storefrontStudioImageService: InternalService<ImageRow>
   storefrontStudioImageUsageService: InternalService<
     InferTypeOf<typeof models.StorefrontStudioImageUsage>
@@ -233,9 +235,16 @@ const DRAFTS_AT_ONCE = 100
 /** The largest number that the column can hold. */
 const MAX_INTEGER = 2 ** 31 - 1
 
-/** The names of the models whose rows belong to an entry. */
+/**
+ * The names of the models whose rows belong to an entry. The messages of visitors
+ * do not, although they say which entry they were sent from.
+ */
 const ownedModels = Object.values(models)
-  .filter((model) => "entry_id" in model.parse().schema)
+  .filter(
+    (model) =>
+      "entry_id" in model.parse().schema &&
+      model !== models.StorefrontStudioFormSubmission
+  )
   .map((model) => model.name)
 
 /*
@@ -252,6 +261,8 @@ export default class StorefrontStudioService extends MedusaService({
 
   /** Its `upsert` replaces `content` whole; a generated update merges it. */
   protected readonly versions_: Dependencies["storefrontStudioEntryVersionService"]
+
+  protected readonly formMessages_: Dependencies["storefrontStudioFormSubmissionService"]
 
   protected readonly images_: Dependencies["storefrontStudioImageService"]
 
@@ -295,6 +306,7 @@ export default class StorefrontStudioService extends MedusaService({
     this.repository_ = container.baseRepository
     this.entries_ = container.storefrontStudioEntryService
     this.versions_ = container.storefrontStudioEntryVersionService
+    this.formMessages_ = container.storefrontStudioFormSubmissionService
     this.images_ = container.storefrontStudioImageService
     this.imageUsage_ = container.storefrontStudioImageUsageService
     this.placements_ = container.storefrontStudioPlacementService
@@ -1775,6 +1787,55 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   /**
+   * The entry with this id, if it is live in one of the channels, with all its live
+   * rows. `locale` is as for `findLiveEntry`. One that is off in the language is
+   * there only when it is the homepage, in the original. For an entry that describes
+   * a record, the caller asks Medusa whether visitors may see the record.
+   */
+  @InjectManager()
+  async findLiveEntryById(
+    id: string,
+    channelIds: string[],
+    locale: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LiveEntry | undefined> {
+    return await this.findLiveEntryById_(
+      id,
+      channelIds,
+      locale,
+      inOneSnapshot(sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async findLiveEntryById_(
+    id: string,
+    channelIds: string[],
+    locale: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LiveEntry | undefined> {
+    // PostgreSQL would fail on it, and no entry can have it.
+    if (!isStorableText(id)) {
+      return undefined
+    }
+    const [found] = await read<{ id: string }>(
+      `select e.id from storefront_studio_entry e
+       where e.id = ? and e.deleted_at is null and ${isInChannels(channelIds)}`,
+      [id, ...channelIds],
+      sharedContext
+    )
+    const entry = await this.readLiveEntry_(
+      found?.id,
+      await findHomepageId(channelIds, sharedContext),
+      locale,
+      sharedContext
+    )
+    return entry && (entry.locale === locale || entry.is_homepage)
+      ? entry
+      : undefined
+  }
+
+  /**
    * The live entry that describes this record of Medusa, with all its live rows.
    * `locale` is as for `findLiveEntry`. Whether visitors may see the record is not
    * known here: the caller asks Medusa.
@@ -2406,6 +2467,58 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     return row
+  }
+
+  /** Stores what a visitor sent. It must have been checked. Returns its id. */
+  @InjectManager()
+  @EmitEvents()
+  async addFormMessage(
+    input: NewFormMessage,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string> {
+    return await this.addFormMessage_(input, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async addFormMessage_(
+    input: NewFormMessage,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string> {
+    const { id } = await this.formMessages_.create(input, sharedContext)
+    return id
+  }
+
+  /** Deletes a message for good. Returns whether there was one. */
+  @InjectManager()
+  @EmitEvents()
+  async deleteFormMessage(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<boolean> {
+    return await this.deleteFormMessage_(id, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async deleteFormMessage_(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<boolean> {
+    // PostgreSQL would fail on it, and no message can have it.
+    if (!isStorableText(id)) {
+      return false
+    }
+    // With a lock, so that of two deletes at once only one finds it.
+    const found = await read(
+      `select id from storefront_studio_form_submission
+       where id = ? and deleted_at is null for update`,
+      [id],
+      sharedContext
+    )
+    if (found.length === 0) {
+      return false
+    }
+    await this.formMessages_.delete(id, sharedContext)
+    return true
   }
 
   /** Adds an image whose file is stored. The file must have been checked. */

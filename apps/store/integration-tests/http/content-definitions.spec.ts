@@ -411,6 +411,36 @@ medusaIntegrationTestRunner({
             together: [],
           },
           {
+            type: "contact_form",
+            label: "Contact form",
+            description: "Messages arrive under Form messages",
+            is_enabled: true,
+            fields: [
+              {
+                name: "heading",
+                kind: "text",
+                label: "Heading",
+                required: true,
+                translatable: true,
+              },
+              {
+                name: "intro",
+                kind: "textarea",
+                label: "Intro",
+                required: false,
+                translatable: true,
+              },
+              {
+                name: "success_message",
+                kind: "textarea",
+                label: "Message after sending",
+                required: true,
+                translatable: true,
+              },
+            ],
+            together: [],
+          },
+          {
             type: "call_to_action",
             label: "Call to action",
             description: "A short heading and one button",

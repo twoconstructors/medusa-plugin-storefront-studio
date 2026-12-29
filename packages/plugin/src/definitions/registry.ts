@@ -1,6 +1,7 @@
 import type { DmlEntity } from "@medusajs/framework/utils"
 import * as ownModels from "../modules/storefront-studio/models"
 import { callToActionBlock } from "./blocks/call-to-action"
+import { contactFormBlock } from "./blocks/contact-form"
 import { faqBlock } from "./blocks/faq"
 import { heroBlock } from "./blocks/hero"
 import { imageWithTextBlock } from "./blocks/image-with-text"
@@ -29,6 +30,7 @@ const OWN_BLOCKS: Definition[] = [
   imageWithTextBlock,
   richTextBlock,
   faqBlock,
+  contactFormBlock,
   callToActionBlock,
 ]
 

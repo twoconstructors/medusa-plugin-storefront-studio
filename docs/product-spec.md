@@ -73,7 +73,7 @@ Everything an editor creates is an entry. One shared table holds what all entrie
 | `storefront_studio_placement` | `role`, `sales_channel_id`, `entry_id` | Which entry a channel uses as its homepage, its settings, or a menu such as `menu:header` |
 | `storefront_studio_post_category` | `entry_id`, `category_id` | The categories of a post |
 | `storefront_studio_entry_version` | `entry_id`, `number`, `status`, `content`, `created_by` | The current draft and every published version, with the title, the address and who last edited it, so lists can search and sort |
-| `storefront_studio_form_submission` | `entry_id`, `block_id`, `locale`, `sales_channel_id`, `data` | Messages sent through a contact form, with the page’s title, so a message still makes sense after the page is deleted |
+| `storefront_studio_form_submission` | `entry_id`, `entry_type`, `entry_title`, `block_id`, `locale`, `sales_channel_id`, `name`, `email`, `message` | Messages sent through a contact form, with the page’s title, so a message still makes sense after the page is deleted |
 | `storefront_studio_entry_translation` | `entry_id`, `locale`, how many texts are missing or out of date, and whether the language is on in the draft | The Translations column and filter in the lists, updated on every save |
 | `storefront_studio_image` | `file_id`, `url`, `name`, `type`, `size`, `width`, `height`, `alt`, `created_by` | The media library, one row per image |
 | `storefront_studio_image_usage` | `image_id`, `entry_id`, `version_id` | Which draft and published versions use an image |

@@ -1,6 +1,6 @@
 # 0016. Form messages
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-29
 - Supersedes: none
 
@@ -24,7 +24,7 @@ A contact form is the first thing that visitors write, not editors. What they se
 
 It has `entry_id` and is still not one of the entry's tables: deleting a page, unpublishing it or taking the block out leaves its messages. Only an admin deletes one, for good.
 
-**Sending** is `POST /store/content/forms/:entry_id/:block_id` with `{ name, email, message, website }`. The answer is `{ success: true }`, and never the message or its id. The form has to be one that the visitor can see now: the entry is live, in one of the request's channels, with its product visible, and the block is shown in the language. Anything else gets the usual `404` ([0005](0005-the-content-api.md)), so a draft in the preview cannot be sent. A homepage that is off in the language is shown in the original, and so is its form. What is wrong with the fields is `400 invalid_content`, with a `path`, a `code` and a `message` for each: `required`, `too_long` or `invalid_email`. With several channels and none named, the message has the one that the entry shares with the key, or `null` when there are several.
+**Sending** is `POST /store/content/forms/:entry_id/:block_id` with `{ name, email, message, website }`. The answer is `{ success: true }`, and never the message or its id. The form has to be one that the visitor can see now: the entry is live, in one of the request's channels, with its product visible, and the block is shown in the language. Anything else gets the usual `404` ([0005](0005-the-content-api.md)), so a draft in the preview cannot be sent. A homepage that is off in the language is shown in the original, and so is its form. What is wrong with the fields is `400 invalid_form`, with a `path`, a `code` and a `message` for each: `required`, `too_long`, `invalid_email`, `invalid_type`, `invalid_text` or `unknown_field`. A name has at most 200 characters, an address 254 and a message 5000. With several channels and none named, the message has the one that the entry shares with the key, or `null` when there are several.
 
 **The trap** is `website`, a field that people do not see. When there is anything in it, the answer is the same as for a message that was stored, but nothing is stored, sent or announced. The server's log says that it happened, without what was written.
 

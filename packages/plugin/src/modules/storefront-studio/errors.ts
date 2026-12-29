@@ -8,6 +8,8 @@ export const ENTRY_IN_USE = "entry_in_use"
 /** A draft names the image, or an entry that is live. */
 export const IMAGE_IN_USE = "image_in_use"
 export const INVALID_CONTENT = "invalid_content"
+/** What a visitor filled in a form with was refused. */
+export const INVALID_FORM = "invalid_form"
 export const INVALID_PREVIEW_TOKEN = "invalid_preview_token"
 export const REVISION_CONFLICT = "revision_conflict"
 /** An address leads to several entries until one channel is named. */
@@ -27,6 +29,33 @@ export class InvalidContentError extends MedusaError {
       MedusaError.Types.INVALID_DATA,
       "The content has errors.",
       INVALID_CONTENT
+    )
+    this.errors = errors
+  }
+}
+
+export type FormError = {
+  /** The name of the field. */
+  path: string
+  code:
+    | "invalid_email"
+    | "invalid_text"
+    | "invalid_type"
+    | "required"
+    | "too_long"
+    | "unknown_field"
+  message: string
+}
+
+/** A visitor's message was refused. Lists every problem. */
+export class InvalidFormError extends MedusaError {
+  readonly errors: FormError[]
+
+  constructor(errors: FormError[]) {
+    super(
+      MedusaError.Types.INVALID_DATA,
+      "Some fields are not filled in as they have to be.",
+      INVALID_FORM
     )
     this.errors = errors
   }
