@@ -209,6 +209,7 @@ test("a part that is empty is left out", async ({
   await expect(footer(page).getByRole("list")).toHaveCount(0)
 })
 
+// `contact.unit.spec.ts` has the other forms of both.
 test("a contact detail adds nothing to its link", async ({
   page,
   visit,
@@ -217,18 +218,18 @@ test("a contact detail adds nothing to its link", async ({
   publishPage,
 }) => {
   await publishPage("about")
-  const email = "a+b@example.com?bcc=x&subject=y"
+  const email = "a+b@example.com"
   const id = await publishSettings({ fields: { site_name: "Baltic", email } })
 
   await visit("/about")
   await expect(footerLink(page, email)).toHaveAttribute(
     "href",
-    "mailto:a%2Bb@example.com%3Fbcc%3Dx%26subject%3Dy"
+    "mailto:a%2Bb@example.com"
   )
 
   // What is more than an address or a number is shown without a link.
   for (const [revision, email, phone] of [
-    [2, "a@example.com,b@example.com", "*21*123#"],
+    [2, "a+b@example.com?bcc=x&subject=y", "*21*123#"],
     [3, "Write to a@example.com", "123 ext. 4"],
   ] as const) {
     await post(`${ENTRIES}/${id}`, {
