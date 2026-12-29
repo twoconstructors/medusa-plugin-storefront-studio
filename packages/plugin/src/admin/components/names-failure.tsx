@@ -8,11 +8,31 @@ import { ActionButton } from "./action-button"
 /** Below a field whose names could not be loaded. The choice itself is there. */
 export const NamesFailure = ({
   kind,
-  names: { error, isFetching, refetch },
-  fieldId,
+  ...props
 }: {
   kind: ReferenceKind
   names: ReferenceNames
+  fieldId: string
+}) => {
+  const { t } = useTranslation()
+  return (
+    <NamesAgain
+      text={t(`storefrontStudio.editor.${kind}.namesFailed`)}
+      {...props}
+    />
+  )
+}
+
+/** Says that names could not be loaded, with a button to try it again. */
+export const NamesAgain = ({
+  text,
+  names: { error, isFetching, refetch },
+  fieldId,
+}: {
+  text: string
+  names: Pick<ReferenceNames, "error" | "isFetching"> & {
+    refetch: () => Promise<unknown>
+  }
   /** Gets the focus when the names are there, and this is gone. */
   fieldId: string
 }) => {
@@ -30,7 +50,7 @@ export const NamesFailure = ({
   return (
     <div className="flex items-center gap-x-2">
       <span role="alert" className="sfs-hint text-ui-fg-muted">
-        {t(`storefrontStudio.editor.${kind}.namesFailed`)} {errorText(error)}
+        {text} {errorText(error)}
       </span>
       <ActionButton
         variant="transparent"

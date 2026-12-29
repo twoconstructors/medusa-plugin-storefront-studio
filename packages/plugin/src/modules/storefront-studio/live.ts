@@ -66,6 +66,27 @@ export type ReachablePage = {
   locale: string | null
 }
 
+/** A page that a link names, as it is live, or as its draft is while it is not. */
+export type LinkedPage = {
+  id: string
+  is_live: boolean
+  /** Whether it is the homepage of every channel without its own. */
+  is_homepage: boolean
+  title: string
+  slug: string
+  /** `null` for all channels. */
+  sales_channel_ids: string[] | null
+  /** Those that say something of their own. */
+  locales: {
+    locale: string
+    is_enabled: boolean
+    /** `""` for the original's. */
+    slug: string
+    /** Only of a draft. Medusa has those of a live page. */
+    title: string
+  }[]
+}
+
 /** What a publish or an unpublish replaced, so that it can be undone. */
 export type PreviousLive = {
   entry_id: string

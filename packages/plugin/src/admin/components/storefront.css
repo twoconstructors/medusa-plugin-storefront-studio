@@ -1915,6 +1915,44 @@ button.sfs-drop:focus-visible {
   padding: 6px 8px;
 }
 
+/* A link to what was chosen, or an address with the button to choose something. */
+.sfs-link-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  border-radius: 6px;
+  padding: 0 2px 0 8px;
+}
+
+.sfs-link-card[data-invalid="true"] {
+  box-shadow: 0 0 0 1px var(--border-error);
+}
+
+.sfs-link-target {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sfs-link-typed {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sfs-link-typed > :first-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sfs-remove-link {
+  margin-right: auto;
+}
+
 /* The uploads that go on, or that failed, while their drawer is closed. */
 .sfs-uploads-notice {
   display: flex;
@@ -2428,6 +2466,9 @@ label.sfs-summary-language {
   .sfs-choose,
   .sfs-names-again,
   .sfs-collection-bin,
+  .sfs-link-card > button,
+  .sfs-link-button,
+  .sfs-link-drawer > form > :last-child button,
   .sfs-collections button,
   .sfs-product-picker > :last-child button,
   .sfs-publish-summary section > div > button,
@@ -2450,6 +2491,10 @@ label.sfs-summary-language {
   .sfs-add-image {
     height: 44px;
     font-size: 16px;
+  }
+
+  .sfs-link-card {
+    height: 44px;
   }
 
   .sfs-publish,

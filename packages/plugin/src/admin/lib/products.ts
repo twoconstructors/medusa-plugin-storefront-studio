@@ -31,19 +31,19 @@ export type ListedProduct = {
   collection: { id: string; title: string } | null
 }
 
-type Listed = { id: string; title: string }
+export type Listed = { id: string; title: string }
 
 const PRODUCT_FIELDS =
   "id,title,thumbnail,status,collection.id,collection.title"
 
 /** How long a request may take, in milliseconds. */
-const REQUEST_TIMEOUT = 60_000
+export const REQUEST_TIMEOUT = 60_000
 
 /** How long the names in a form are not read again, in milliseconds. */
-const NAMED_FOR = 60_000
+export const NAMED_FOR = 60_000
 
 /** An error now and not a wait, and only one more try. */
-const REQUEST = {
+export const REQUEST = {
   networkMode: "always",
   retry: (count: number, error: Error) => !isRefusal(error) && count < 1,
 } as const
@@ -65,7 +65,7 @@ const lastNamed = (client: QueryClient, kind: ReferenceKind, id: string) =>
   client.getQueryData<Named>(nameKey(kind, id))
 
 /** So that what is chosen from a list has its name at once. */
-function remember(client: QueryClient, kind: ReferenceKind, listed: Listed[]) {
+export function remember(client: QueryClient, kind: ReferenceKind, listed: Listed[]) {
   for (const { id, title } of listed) {
     client.setQueryData<Named>(nameKey(kind, id), { id, title, isGone: false })
   }
@@ -95,36 +95,6 @@ export function useProducts(query: {
     },
     placeholderData: keepPreviousData,
     // Medusa's own screens change products without telling this query.
-    staleTime: 0,
-  })
-}
-
-/** How many collections are shown at once. A search finds the others. */
-const SHOWN_COLLECTIONS = 20
-
-export function useCollections(search: string) {
-  const client = useQueryClient()
-  const q = search.trim() || undefined
-  return useQuery({
-    ...REQUEST,
-    queryKey: [QUERY_KEY, "collections", q],
-    queryFn: async () => {
-      const { collections, count } = await sdk.client.fetch<{
-        collections: Listed[]
-        count: number
-      }>("/admin/collections", {
-        query: {
-          q,
-          fields: "id,title",
-          order: "title",
-          limit: SHOWN_COLLECTIONS,
-        },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT),
-      })
-      remember(client, "collection", collections)
-      return { collections, count }
-    },
-    placeholderData: keepPreviousData,
     staleTime: 0,
   })
 }

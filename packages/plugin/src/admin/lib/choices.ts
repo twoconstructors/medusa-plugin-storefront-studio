@@ -1,0 +1,78 @@
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
+import type { TargetKind } from "../../definitions/links"
+import { ENTRIES, QUERY_KEY, type EntryList } from "./entries"
+import { rememberTargets } from "./link-targets"
+import { remember, REQUEST, REQUEST_TIMEOUT, type Listed } from "./products"
+import { sdk } from "./sdk"
+
+/** How many are shown at once. A search finds the others. */
+const SHOWN = 20
+
+type Choices = { choices: Listed[]; count: number }
+
+const load = <Answer>(path: string, query: Record<string, unknown>) =>
+  sdk.client.fetch<Answer & { count: number }>(path, {
+    query: { ...query, limit: SHOWN },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+  })
+
+const LOAD: Record<TargetKind, (q: string | undefined) => Promise<Choices>> = {
+  page: async (q) => {
+    const { entries, count } = await load<EntryList>(ENTRIES, {
+      q,
+      type: "page",
+      order: "title",
+    })
+    const choices = entries.map(({ id, draft }) => ({ id, title: draft.title }))
+    return { choices, count }
+  },
+  product: async (q) => {
+    const { products, count } = await load<{ products: Listed[] }>(
+      "/admin/products",
+      { q, fields: "id,title", order: "title" }
+    )
+    return { choices: products, count }
+  },
+  collection: async (q) => {
+    const { collections, count } = await load<{ collections: Listed[] }>(
+      "/admin/collections",
+      { q, fields: "id,title", order: "title" }
+    )
+    return { choices: collections, count }
+  },
+  category: async (q) => {
+    const { product_categories, count } = await load<{
+      product_categories: { id: string; name: string }[]
+    }>("/admin/product-categories", { q, fields: "id,name", order: "name" })
+    return {
+      choices: product_categories.map(({ id, name }) => ({ id, title: name })),
+      count,
+    }
+  },
+}
+
+/** The first of what can be chosen, by name. */
+export function useChoices(kind: TargetKind, search: string) {
+  const client = useQueryClient()
+  const q = search.trim() || undefined
+  return useQuery({
+    ...REQUEST,
+    queryKey: [QUERY_KEY, "choices", kind, q],
+    queryFn: async () => {
+      const answer = await LOAD[kind](q)
+      if (kind === "collection") {
+        remember(client, kind, answer.choices)
+      }
+      rememberTargets(client, kind, answer.choices)
+      return answer
+    },
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+  })
+}
+
+/** Where the texts of such a list are. */
+export const choiceTexts = (kind: TargetKind) =>
+  kind === "collection"
+    ? "storefrontStudio.editor.collection"
+    : `storefrontStudio.editor.linkTarget.lists.${kind}`

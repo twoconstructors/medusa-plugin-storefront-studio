@@ -31,6 +31,26 @@ export async function visibleProducts(
   )
 }
 
+/** What decides that for each of these products that exist. */
+export async function describeProducts(
+  scope: Scope,
+  productIds: string[]
+): Promise<
+  (Pick<FoundProduct, "id" | "title" | "handle"> & {
+    isPublished: boolean
+    channelIds: string[]
+  })[]
+> {
+  const products = await findProducts(scope, productIds)
+  return products.map((product) => ({
+    id: product.id,
+    title: product.title,
+    handle: product.handle,
+    isPublished: product.status === ProductStatus.PUBLISHED,
+    channelIds: channelIdsOf(product).sort(),
+  }))
+}
+
 /** Whether the product exists and is in one of the channels, whatever its status. */
 export async function isInChannels(
   scope: Scope,

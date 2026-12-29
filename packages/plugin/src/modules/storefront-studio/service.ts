@@ -114,6 +114,7 @@ import {
   type LiveState,
   type LocaleAddress,
   type PreviousLive,
+  type LinkedPage,
   type ReachablePage,
 } from "./live"
 import * as models from "./models"
@@ -2620,6 +2621,75 @@ export default class StorefrontStudioService extends MedusaService({
         ? [{ ...page, is_homepage, locale: is_enabled ? locale : null }]
         : []
     })
+  }
+
+  /** What the admin's screens tell of the ones of these pages that exist. */
+  @InjectManager()
+  async findLinkedPages(
+    ids: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LinkedPage[]> {
+    const pages = await read<
+      Omit<LinkedPage, "locales"> & { translations: unknown }
+    >(
+      `select e.id, e.published_at is not null as is_live,
+              exists (
+                select 1 from storefront_studio_placement p
+                where p.entry_id = e.id and p.role = ?
+                  and p.sales_channel_id is null and p.deleted_at is null
+              ) as is_homepage,
+              case when e.published_at is null then v.title else e.title end
+                as title,
+              case when e.published_at is null then v.slug
+                else coalesce(e.slug, '') end as slug,
+              case
+                when e.published_at is null
+                  then nullif(v.content->'sales_channel_ids', 'null')
+                when e.all_channels then null
+                else (
+                  select coalesce(
+                    jsonb_agg(c.sales_channel_id order by c.sales_channel_id),
+                    '[]'
+                  )
+                  from storefront_studio_entry_channel c
+                  where c.entry_id = e.id and c.deleted_at is null
+                )
+              end as sales_channel_ids,
+              case when e.published_at is null
+                then v.content->'translations' end as translations
+       from storefront_studio_entry e
+       join storefront_studio_entry_version v
+         on v.entry_id = e.id and v.status = 'draft' and v.deleted_at is null
+       where e.id in (select jsonb_array_elements_text(?::jsonb))
+         and e.type = 'page' and e.deleted_at is null`,
+      [HOMEPAGE, JSON.stringify(ids)],
+      sharedContext
+    )
+    const rows = await this.listStorefrontStudioEntryLocales(
+      { entry_id: pages.flatMap(({ id, is_live }) => (is_live ? id : [])) },
+      {},
+      sharedContext
+    )
+    return pages.map(({ translations, ...page }) => ({
+      ...page,
+      locales: page.is_live
+        ? rows
+            .filter(({ entry_id }) => entry_id === page.id)
+            .map(({ locale, is_enabled, slug }) => ({
+              locale,
+              is_enabled,
+              slug: slug ?? "",
+              title: "",
+            }))
+        : Object.entries(
+            (translations ?? {}) as DraftContent["translations"]
+          ).map(([locale, { is_enabled, slug, title }]) => ({
+            locale,
+            is_enabled,
+            slug,
+            title: title?.value ?? "",
+          })),
+    }))
   }
 
   /** The ones of these images that exist. */

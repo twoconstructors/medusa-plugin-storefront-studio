@@ -21,6 +21,7 @@ import {
 } from "../lib/draft-parts"
 import { useImageNames } from "../lib/images"
 import type { Language } from "../lib/languages"
+import { useLinkTargets } from "../lib/link-targets"
 import type { Edit } from "../lib/medusa-edits"
 import { isUnshowable } from "../lib/misfits"
 import { plainTextOf } from "../lib/plain-rich-text"
@@ -126,6 +127,7 @@ export const TranslationFields = ({
           translating={translating}
           hint={hints[field.name]}
           isCounted={isCounted}
+          hasTargets={group === "block_types"}
         />
       )
     )
@@ -154,6 +156,7 @@ export const TranslationField = ({
   },
   hint,
   isCounted = true,
+  hasTargets,
 }: {
   label: string
   kind: FieldKind
@@ -164,6 +167,8 @@ export const TranslationField = ({
   hint?: string
   /** Not in a block that the language does not show, which needs none. */
   isCounted?: boolean
+  /** For a `link`, whether a page or a product can be chosen for it. */
+  hasTargets?: boolean
 }) => {
   const { t } = useTranslation()
   const originalText = useOriginalText(originalName)
@@ -181,6 +186,7 @@ export const TranslationField = ({
   const isBroken = isUnshowable({ ...FIELD, kind }, translation?.value)
   const isLink = kind === "link"
   const isImage = kind === "image"
+  const links = useLinkTargets(isLink ? [shownOriginal] : [])
   const state =
     isCounted && !isLink && !isImage
       ? textState(original ?? "", translation)
@@ -196,7 +202,7 @@ export const TranslationField = ({
    * whoever only comes across the same text while typing.
    */
   const [typing, setTyping] = useState<{ settled: string | undefined }>()
-  /** For an image, while the library is open over it. */
+  /** While the library is open over an image, or the drawer over a link. */
   const [isPicking, setPicking] = useState(false)
   const originalOf = (translation?: TranslatedText) => (
     <OriginalText
@@ -257,7 +263,7 @@ export const TranslationField = ({
         label={label}
         text={
           shownOriginal
-            ? originalText("same", { link: shownOriginal })
+            ? originalText("same", { link: links.textOf(shownOriginal) })
             : originalText("noLink")
         }
         onChange={() => {
@@ -339,13 +345,18 @@ export const TranslationField = ({
             kind={kind}
             label={label}
             rows={rows}
+            error={errors[path]}
+            hasTargets={hasTargets}
+            onPicking={setPicking}
             value={isBroken ? undefined : translation?.value}
             onChange={(value, isTyped) => {
               setChanging(true)
+              // What is chosen in a drawer replaces it knowingly, as an image does.
+              const settled = isTyped ? typing?.settled : edit?.medusa
               translate(
                 path,
                 String(value),
-                edit && edit.medusa === typing?.settled
+                edit?.isSettled && edit.medusa === settled
                   ? edit.medusa
                   : undefined,
                 isTyped
@@ -384,12 +395,13 @@ export const OriginalText = ({
 }): ReactNode => {
   const { t } = useTranslation()
   const { textOf } = useImageNames(kind === "image" ? [original] : [])
+  const links = useLinkTargets(kind === "link" ? [original] : [])
   const plain = (value: string) =>
     kind === "rich_text"
       ? plainTextOf(value)
       : kind === "image" && value !== ""
         ? textOf(value)
-        : value
+        : links.textOf(value)
   const text = plain(original)
   if (text.trim() === "") {
     return originalText(kind === "image" ? "noImage" : "empty")

@@ -400,6 +400,7 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 - **To choose products,** click **Choose products**, or **Edit** when there are some. A drawer lists the products of your Medusa store, with a search, filters and sorting. Tick up to 100. They are added in the order in which you tick them, after those that are there, and a tick stays while you search or turn the page. **Save** puts the choice in the form, and **Cancel** leaves it as it was. Drafts are marked, and can be chosen too: visitors do not see a product until it is published and in the storefront's sales channel.
 - **A chosen product's menu,** which opens when you click the product, moves it earlier or later, or removes it. <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> on the product moves it too.
 - **A product or a collection that was deleted** in Medusa says so in the form. The page cannot be published until you remove it or choose another one. When the names could not be loaded, or your role may not see them, the form says that instead and keeps the choice.
+- **A link of a button** is typed, or chosen with the button beside it: a page, a product, a collection or a product category, by its name. A chosen one goes along when the address changes, and the field says why visitors do not see it now, such as for a page that is not published.
 - **Rich text** has two sizes of headings, bold, italic, bulleted and numbered lists, line breaks and links. Text that you paste keeps these and loses everything else, such as colours, images and unsafe links; a table becomes a line of text for each row. <kbd>Alt</kbd> with <kbd>F10</kbd> goes from the text to its buttons, and the arrow keys go from one to the next.
 - **An image** shows its picture, its name and its alt text. **Add image** or **Replace** opens the library of [Media](#media) beside the form, with the same search, filters and sorting. Choose an image and click **Use image**. **Upload** adds new ones there, or drop them on the library; the first of them is then chosen. The bin takes the image off the page and keeps it in the library.
 - **The alt text** of the chosen image can be changed there too. It is saved with the image when you click **Use image**, so it is live at once wherever the image is used. In another language, the field still has the original's alt text; translate it in Media.
@@ -771,6 +772,7 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `POST /admin/content/entries/:id/versions/:number/restore` | Copies a version into the draft |
 | `POST /admin/content/entries/:id/preview-token` | Returns a token [to preview the draft](#preview-a-draft) or one version |
 | `GET /admin/content/products` | [Lists the products](#list-products-with-their-descriptions) of your Medusa store with their descriptions, with filters, sorting, `offset` and `limit` |
+| `GET /admin/content/links` | [Describes the targets](#write-a-link) of links: their names, addresses and languages, and whether visitors can reach them |
 | `GET /admin/content/storefronts` | Returns `{ storefronts }`, [the option](#storefronts) with all its keys, and `page_path`, which is [`paths.page`](#paths): `sales_channel_ids` is `null` for all channels |
 | `GET /admin/content/languages` | Returns `{ languages, original }`: the store's languages that pages can be translated to, each as `{ code, name }`, and in the same form your `defaultLocale`, or `null` without it |
 | `GET /admin/content/placements` | Lists the homepages and whose site settings there are, as `{ id, role, sales_channel_id, entry_id }` with the `role` `homepage` or `settings`, with `offset` and `limit` |
@@ -1069,6 +1071,30 @@ A field of the kind `link` takes an address, or a page, a product, a collection 
 | `product:prod_01…`, `collection:pcol_01…`, `category:pcat_01…` | One of Medusa's, by its id |
 
 What it names has to exist when you publish; a save only warns. It does not have to be visible: [the Store API](#get-storecontententriestypeslug) gives no link to it until it is. A change of its address, or of whether it can be seen, needs no new publish, so refresh what you cache after [events of entries](#react-to-changes) and after Medusa's own of products, collections and categories. A link in a rich text can only be an address.
+
+`GET /admin/content/links?link=page:sfentry_01…&link=product:prod_01…` tells what up to 100 such links lead to, in the order in which you ask:
+
+```json
+{
+  "links": [
+    {
+      "link": "page:sfentry_01…",
+      "kind": "page",
+      "status": "available",
+      "name": "About us",
+      "url": "/about-us",
+      "sales_channel_ids": null,
+      "locales": {
+        "de-DE": { "name": "Über uns", "url": "/ueber-uns", "is_enabled": true }
+      }
+    }
+  ]
+}
+```
+
+- **`status`** is `available` when visitors can get there. Otherwise it says why not: `not_live` for a page that is not published, `not_published` or `no_channel` for a product, `inactive` for a category that is not active or is internal, `inactive_above` for one below such a category, `unknown` when there is no such target, and `not_allowed` when the user's role may not read products. The last two have `null` for the `name` and the `url`.
+- **`sales_channel_ids`** are the only channels in which visitors can get there. `null` means that there is no such limit, or that the user's role may not read sales channels.
+- **A page that is not live** is described as its draft is. The homepage of all channels has the `url` `/`.
 
 ### Images
 

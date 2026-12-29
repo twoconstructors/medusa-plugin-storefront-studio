@@ -65,7 +65,7 @@ export const useContentErrorText = (errors: (ContentError | undefined)[]) => {
     const referenceKey = `storefrontStudio.errors.${place.kind}.${code}`
     if (
       place.kind &&
-      isReference(place.kind) &&
+      (isReference(place.kind) || place.kind === "link") &&
       i18n.exists(referenceKey)
     ) {
       return t(referenceKey, {

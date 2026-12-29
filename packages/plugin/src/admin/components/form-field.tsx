@@ -156,7 +156,13 @@ export const FormField = ({
       weight="plus"
       className={isLabelHidden ? "sr-only" : undefined}
       // The browser does so by itself, but not for a text with formatting.
-      onClick={() => document.getElementById(id)?.focus()}
+      onClick={(event) => {
+        if (kind === "link") {
+          // It is a button when something is chosen, and typed into otherwise.
+          event.preventDefault()
+        }
+        document.getElementById(id)?.focus()
+      }}
     >
       {label}
       {isOptional && (

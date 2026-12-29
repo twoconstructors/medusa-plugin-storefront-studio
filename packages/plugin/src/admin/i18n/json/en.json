@@ -799,6 +799,88 @@
           "rejected": "Rejected"
         }
       },
+      "linkTarget": {
+        "choose": "Choose a link",
+        "chooseLabel": "Choose a page or product: {{label}}",
+        "edit": "Edit link",
+        "editLabel": "Edit: {{label}}",
+        "kind": "Links to",
+        "remove": "Remove link",
+        "save": "Save",
+        "follows": "The link follows the page or product, also when its address changes.",
+        "namesFailed": "The names of what the links lead to could not be loaded.",
+        "kinds": {
+          "page": "Page",
+          "product": "Product",
+          "collection": "Collection",
+          "category": "Product category",
+          "address": "Web address"
+        },
+        "gone": {
+          "page": "Deleted page",
+          "product": "Deleted product",
+          "collection": "Deleted collection",
+          "category": "Deleted category"
+        },
+        "goneNamed": "{{name}} (deleted)",
+        "unnamed": {
+          "page": "Unknown page",
+          "product": "Unknown product",
+          "collection": "Unknown collection",
+          "category": "Unknown category"
+        },
+        "missing": {
+          "page": "Choose a page.",
+          "product": "Choose a product.",
+          "collection": "Choose a collection.",
+          "category": "Choose a category.",
+          "address": "Type an address."
+        },
+        "statuses": {
+          "not_live": "Hidden: the page is not published",
+          "not_published": "Hidden: the product is not published",
+          "no_channel": "Hidden: the product is in no sales channel",
+          "inactive": "Hidden: the category is not active, or is internal",
+          "inactive_above": "Hidden: a category above it is not active, or is internal",
+          "unknown_page": "This page doesn’t exist any more",
+          "unknown_product": "This product doesn’t exist any more",
+          "unknown_collection": "This collection doesn’t exist any more",
+          "unknown_category": "This category doesn’t exist any more",
+          "not_allowed": "Your role may not see products"
+        },
+        "lists": {
+          "page": {
+            "choose": "Choose a page",
+            "search": "Search pages",
+            "loading": "Loading pages…",
+            "failed": "The pages could not be loaded.",
+            "more_one": "{{count}} more. Search for its name.",
+            "more_other": "{{count}} more. Search for a name.",
+            "noResults": "No page matches your search.",
+            "noneInStore": "There are no pages yet."
+          },
+          "product": {
+            "choose": "Choose a product",
+            "search": "Search products",
+            "loading": "Loading products…",
+            "failed": "The products could not be loaded.",
+            "more_one": "{{count}} more. Search for its name.",
+            "more_other": "{{count}} more. Search for a name.",
+            "noResults": "No product matches your search.",
+            "noneInStore": "There are no products in Medusa yet."
+          },
+          "category": {
+            "choose": "Choose a category",
+            "search": "Search categories",
+            "loading": "Loading categories…",
+            "failed": "The categories could not be loaded.",
+            "more_one": "{{count}} more. Search for its name.",
+            "more_other": "{{count}} more. Search for a name.",
+            "noResults": "No category matches your search.",
+            "noneInStore": "There are no categories in Medusa yet."
+          }
+        }
+      },
       "collection": {
         "choose": "Choose a collection",
         "search": "Search collections",
@@ -1064,6 +1146,12 @@
         "required": "Choose at least one product",
         "required_inBlock": "{{block}}: choose at least one product",
         "unknown_product": "A product here doesn’t exist any more. Remove it."
+      },
+      "link": {
+        "unknown_page": "This page doesn’t exist any more. Choose something else, or remove the link.",
+        "unknown_product": "This product doesn’t exist any more. Choose something else, or remove the link.",
+        "unknown_collection": "This collection doesn’t exist any more. Choose something else, or remove the link.",
+        "unknown_category": "This category doesn’t exist any more. Choose something else, or remove the link."
       },
       "collection": {
         "required": "Choose a collection",

@@ -3,6 +3,7 @@ import { useId, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { FieldKind } from "../../definitions"
 import { useImageNames } from "../lib/images"
+import { useLinkTargets } from "../lib/link-targets"
 import type { Edit } from "../lib/medusa-edits"
 import { plainTextOf } from "../lib/plain-rich-text"
 import { useOriginalText } from "../lib/use-original-text"
@@ -42,12 +43,15 @@ export const EditChoice = ({
 
   const isImage = kind === "image"
   const images = useImageNames(isImage ? [draft, medusa, originalLink] : [])
+  const links = useLinkTargets(
+    kind === "link" ? [draft, medusa, originalLink] : []
+  )
   const plain = (text: string) =>
     kind === "rich_text"
       ? plainTextOf(text)
       : isImage && text !== ""
         ? images.textOf(text)
-        : text
+        : links.textOf(text)
   const removed = t("storefrontStudio.editor.edits.removed")
   let noTranslation = t("storefrontStudio.editor.edits.none")
   if (kind === "link" || isImage) {

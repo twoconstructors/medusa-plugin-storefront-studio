@@ -106,11 +106,26 @@ async function findPages(
     .findReachablePages(ids, channelIds, locale)
   return pages.map(({ id, title, slug, is_homepage, locale }) => ({
     id,
-    url: is_homepage ? "/" : paths.page.split(":slug").join(slug),
+    url: is_homepage ? "/" : withSlug(paths.page, slug),
     name: title,
     nameField: "title",
     locale,
   }))
+}
+
+/** The ones of these collections that exist. */
+export async function listCollections(
+  scope: Scope,
+  ids: string[]
+): Promise<{ id: string; title: string; handle: string }[]> {
+  return ids.length === 0
+    ? []
+    : await scope
+        .resolve(Modules.PRODUCT)
+        .listProductCollections(
+          { id: ids },
+          { select: ["id", "title", "handle"], take: ids.length }
+        )
 }
 
 async function findCollections(
@@ -119,15 +134,7 @@ async function findCollections(
   paths: Paths,
   locale: string | null
 ): Promise<Found[]> {
-  const collections =
-    ids.length === 0
-      ? []
-      : await scope
-          .resolve(Modules.PRODUCT)
-          .listProductCollections(
-            { id: ids },
-            { select: ["id", "title", "handle"], take: ids.length }
-          )
+  const collections = await listCollections(scope, ids)
   return collections.map(({ id, title, handle }) => ({
     id,
     url: withHandle(paths.collection, handle),
@@ -137,13 +144,35 @@ async function findCollections(
   }))
 }
 
-/** Those that are active and not internal, and so is every one above them. */
 async function findCategories(
   scope: Scope,
   ids: string[],
   paths: Paths,
   locale: string | null
 ): Promise<Found[]> {
+  return (await describeCategories(scope, ids))
+    .filter(({ isShown, isInShown }) => isShown && isInShown)
+    .map(({ id, name, handle }) => ({
+      id,
+      url: withHandle(paths.category, handle),
+      name,
+      nameField: "name",
+      locale,
+    }))
+}
+
+type DescribedCategory = Category & {
+  /** Whether it is active and not internal. */
+  isShown: boolean
+  /** Whether every one above it is. */
+  isInShown: boolean
+}
+
+/** The ones of these categories that exist. */
+export async function describeCategories(
+  scope: Scope,
+  ids: string[]
+): Promise<DescribedCategory[]> {
   const categories = await listCategories(scope, ids)
   /** Medusa keeps the ids of those above it, and its own, with a dot between them. */
   const chainOf = ({ mpath }: Category) => (mpath ?? "").split(".").filter(Boolean)
@@ -158,15 +187,13 @@ async function findCategories(
     const category = known.get(id)
     return category?.is_active === true && !category.is_internal
   }
-  return categories
-    .filter((category) => [category.id, ...chainOf(category)].every(isShown))
-    .map(({ id, name, handle }) => ({
-      id,
-      url: withHandle(paths.category, handle),
-      name,
-      nameField: "name",
-      locale,
-    }))
+  return categories.map((category) => ({
+    ...category,
+    isShown: isShown(category.id),
+    isInShown: chainOf(category)
+      .filter((id) => id !== category.id)
+      .every(isShown),
+  }))
 }
 
 type Category = {
@@ -196,5 +223,8 @@ async function listCategories(
   return categories as unknown as Category[]
 }
 
-const withHandle = (path: string, handle: string): string =>
+export const withSlug = (path: string, slug: string): string =>
+  path.split(":slug").join(slug)
+
+export const withHandle = (path: string, handle: string): string =>
   path.split(":handle").join(encodeURIComponent(handle))
