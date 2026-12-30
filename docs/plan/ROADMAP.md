@@ -15,14 +15,6 @@ Rows are built in number order. What each delivers is described in the [product 
 
 <!-- One entry per planned row: "### D<n> — <title>", its one-line scope, what it needs, the records it will likely write or touch. -->
 
-### D16 — Storefront package
-
-The React package completed: a renderer and a Next.js example for every built-in block, types, and an example subscriber that refreshes cached pages.
-
-- Track: Release
-- Needs: D6, D10 to D15
-- Records: none expected
-
 ### D17 — First release
 
 Guides for developers and editors, accessibility checks, the check of the live preview on real hosting that [D6](D6.decisions.md) owes, and the first npm release. The check proves on two public HTTPS addresses that typing appears in the preview, that the token is renewed, and that another site cannot show the preview page in a frame.
