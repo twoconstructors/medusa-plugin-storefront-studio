@@ -2,7 +2,8 @@
  * Puts a throwaway store and the example storefront on two public addresses for
  * the hosting check, and takes both away at the end, also when it fails. Only
  * Ctrl+C while it is still putting them there leaves something: a database, which
- * the next run drops, and a project that Vercel deletes by itself after an hour.
+ * the next run drops, and a project on Vercel. How to delete it is said when it is
+ * made. Vercel can do that by itself after an hour, but not for every team.
  *
  * The store runs on this computer, behind a temporary tunnel of Cloudflare. The
  * storefront is on Vercel, or behind a second tunnel with
@@ -201,26 +202,28 @@ function deployToVercel(env: Record<string, string>, cleanups: Cleanup[]): strin
   const name = `storefront-studio-check-${randomBytes(4).toString("hex")}`
   const scope = process.env.VERCEL_SCOPE ? ` --scope ${process.env.VERCEL_SCOPE}` : ""
   const settings = Object.entries(env)
+    .filter(([, value]) => value)
     .map(([key, value]) => ` --env ${key}=${value}`)
     .join("")
+  const remove = `${VERCEL} project delete ${name} --confirm-name ${name}${scope}`
+  console.log(
+    `Deploying to Vercel as ${name}. If this is interrupted, delete it with:\n${remove}`
+  )
   cleanups.push(() => {
-    const { status } = spawnSync(
-      `${VERCEL} project delete ${name} --confirm-name ${name}${scope}`,
-      { shell: true, stdio: "inherit" }
-    )
+    const { status } = spawnSync(remove, { shell: true, stdio: "inherit" })
     if (status !== 0) {
       throw new Error(
-        `the project ${name} on Vercel. Vercel deletes it by itself an hour after it was made.`
+        `the project ${name} on Vercel. If Vercel's list of projects has it, run:\n${remove}`
       )
     }
   })
   const { status } = spawnSync(
-    `${VERCEL} deploy --prod --yes --project ${name} --create-if-missing --delete-project-after 1h${scope}${settings}`,
+    `${VERCEL} deploy --prod --yes --project ${name} --create-if-missing${scope}${settings}`,
     { cwd: folder, shell: true, stdio: "inherit" }
   )
   if (status !== 0) {
     throw new Error(
-      "Vercel did not deploy the storefront. With several teams, name one in VERCEL_SCOPE."
+      "Vercel did not deploy the storefront, and says why above. To use another team, name it in VERCEL_SCOPE."
     )
   }
   return `https://${name}.vercel.app`
