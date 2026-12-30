@@ -9,7 +9,12 @@ const config: NextConfig = {
   },
   // `next dev` would write an AGENTS.md. This repository has its own.
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  experimental: {
+    agentUpgrade: false,
+    // The cache of `lib/medusa.ts` only in memory. Next.js forgets on a restart
+    // what was dropped, and would show the old content from the disk again.
+    isrFlushToDisk: false,
+  },
 }
 
 export default config

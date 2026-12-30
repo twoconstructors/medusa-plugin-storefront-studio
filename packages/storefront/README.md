@@ -134,11 +134,12 @@ Then add the component under the block's type, as `components={{ testimonial: Te
 
 ## Cached pages
 
-A storefront that asks Medusa for the same menu on every visit does work for nothing. Keep the content in a cache instead, and drop it when the store says that something has changed. `apps/storefront` does so for Next.js, with three parts:
+A storefront that asks Medusa for the same menu on every visit does work for nothing. Keep the content in a cache instead, and drop it when the store says that something has changed. `apps/storefront` does so for Next.js, with four parts:
 
 1. [`medusa.ts`](../../apps/storefront/lib/medusa.ts) has `getCachedFromStore`, which gives every answer of the content one tag, and [`content.ts`](../../apps/storefront/lib/content.ts) uses it for all but the preview.
-2. [`app/api/revalidate/route.ts`](../../apps/storefront/app/api/revalidate/route.ts) drops everything with that tag, for a request that has the secret.
-3. In the store, the subscriber [`refresh-storefront.ts`](../../apps/store/src/subscribers/refresh-storefront.ts) calls that route after each event that can change a page. It needs the storefront's address in `STOREFRONT_URL`.
+2. [`app/api/revalidate/route.ts`](../../apps/storefront/app/api/revalidate/route.ts) drops everything with that tag, for a request that has the secret. It does so twice, the second time 5 seconds later, for an answer that was on its way during the change.
+3. [`next.config.ts`](../../apps/storefront/next.config.ts) has `isrFlushToDisk: false`, which keeps the cache in memory. From the disk, old content would be back after a restart.
+4. In the store, the subscriber [`refresh-storefront.ts`](../../apps/store/src/subscribers/refresh-storefront.ts) calls that route after each event that can change a page. It needs the storefront's address in `STOREFRONT_URL`.
 
 Set `REVALIDATE_SECRET` to the same long random text in the store and in the storefront. Without it, the storefront caches nothing.
 

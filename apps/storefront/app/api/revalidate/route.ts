@@ -1,7 +1,12 @@
 import { createHash, timingSafeEqual } from "node:crypto"
+import { setTimeout } from "node:timers/promises"
 import { revalidateTag } from "next/cache"
+import { after } from "next/server"
 import { CONTENT_TAG } from "../../../lib/medusa"
 import { revalidateSecret } from "../../../lib/settings"
+
+/** In milliseconds. Longer than Medusa takes for an answer. */
+const UNTIL_ANSWERED = 5_000
 
 /**
  * The store calls it when content has changed, from its subscriber
@@ -18,6 +23,12 @@ export function POST(request: Request) {
   }
   // At once, and not after one more visitor has seen the old content.
   revalidateTag(CONTENT_TAG, { expire: 0 })
+  // And again: an answer that was on its way during the change can have the old
+  // content, and is cached only now.
+  after(async () => {
+    await setTimeout(UNTIL_ANSWERED)
+    revalidateTag(CONTENT_TAG, { expire: 0 })
+  })
   return new Response(null, { status: 204 })
 }
 

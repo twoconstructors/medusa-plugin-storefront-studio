@@ -4,6 +4,7 @@ import {
   ProductCategoryWorkflowEvents,
   ProductCollectionWorkflowEvents,
   ProductWorkflowEvents,
+  SalesChannelWorkflowEvents,
   TranslationWorkflowEvents,
 } from "@medusajs/framework/utils"
 import {
@@ -57,6 +58,8 @@ export const config: SubscriberConfig = {
     ProductCollectionWorkflowEvents.DELETED,
     ProductCategoryWorkflowEvents.UPDATED,
     ProductCategoryWorkflowEvents.DELETED,
+    // Pages and products that were only in it.
+    SalesChannelWorkflowEvents.DELETED,
     // From Medusa's own screen: a publish does not send them.
     ...Object.values(TranslationWorkflowEvents),
   ],

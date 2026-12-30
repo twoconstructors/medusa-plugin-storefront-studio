@@ -62,6 +62,9 @@ const test = base.extend<{
 
 test.use({ isCaching: true })
 
+/** In milliseconds: the wait of `app/api/revalidate/route.ts`, and some more. */
+const DROPPED_TWICE = 7_000
+
 const addressOf = (path: string) =>
   `${process.env.BROWSER_TEST_STOREFRONT_URL}${path}`
 
@@ -82,16 +85,13 @@ test("a page comes from the cache until the store says that it has changed", asy
 }) => {
   const heading = page.getByRole("heading", { level: 1 })
   const id = await publish({ type: "page" }, about("First"))
-  // The event of the publish can come between, and then nothing is cached yet.
-  await expect(async () => {
-    await changeUnseen(id, "First")
-    await revalidate(`Bearer ${REVALIDATE_SECRET}`)
-    await visit("/about")
-    await expect(heading).toHaveText("First")
-    await changeUnseen(id, "Unseen")
-    await visit("/about")
-    await expect(heading).toHaveText("First", { timeout: 1 })
-  }).toPass()
+  // The storefront drops its cache twice after the publish.
+  await page.waitForTimeout(DROPPED_TWICE)
+  await visit("/about")
+  await expect(heading).toHaveText("First")
+  await changeUnseen(id, "Unseen")
+  await visit("/about")
+  await expect(heading).toHaveText("First")
 
   // Nobody else can empty the cache.
   for (const secret of [undefined, "", "Bearer ", "Bearer wrong", REVALIDATE_SECRET]) {
@@ -108,6 +108,27 @@ test("a page comes from the cache until the store says that it has changed", asy
     await visit("/about")
     await expect(heading).toHaveText("Second", { timeout: 1 })
   }).toPass()
+})
+
+test("an answer that was on its way during a change does not stay", async ({
+  page,
+  visit,
+  publish,
+  changeUnseen,
+  revalidate,
+}) => {
+  const heading = page.getByRole("heading", { level: 1 })
+  const id = await publish({ type: "page" }, about("Old"))
+  await page.waitForTimeout(DROPPED_TWICE)
+  expect(await revalidate(`Bearer ${REVALIDATE_SECRET}`)).toBe(204)
+  // As one that is cached only after the call.
+  await visit("/about")
+  await changeUnseen(id, "New")
+  await visit("/about")
+  await expect(heading).toHaveText("Old")
+  await page.waitForTimeout(DROPPED_TWICE)
+  await visit("/about")
+  await expect(heading).toHaveText("New")
 })
 
 test("a page that moves or goes offline is gone at once", async ({
