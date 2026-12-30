@@ -60,7 +60,7 @@ pnpm -r --filter "./packages/*" publish --access public
 
 It asks for a one-time password or opens the browser. A package whose version is on npm already is skipped, so the command can be repeated when one of the two failed.
 
-**A new package can wait for you on npm.** When `npm view` shows the version `0.0.0-stage`, npm has only a placeholder, and the real version is [staged](https://docs.npmjs.com/staged-publishing/). Approve it in the tab "Staged Packages" on npmjs.com, with two-factor authentication. npm also checks what is published, which can take a quarter of an hour.
+**A new package needs some minutes on npm,** which checks it first. Until then `npm view` shows the placeholder `0.0.0-stage`, and an install fails with a `404`. For `0.1.0` it took one minute for the React package and six for the plugin. When it stays so for more than half an hour, look at the tab "Staged Packages" on npmjs.com for a version that [waits for your approval](https://docs.npmjs.com/staged-publishing/).
 
 Then look at both versions:
 
