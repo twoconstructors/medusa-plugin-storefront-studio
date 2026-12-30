@@ -739,11 +739,13 @@ div.sfs-sheet[data-state] {
 }
 
 /*
- * Two of Medusa's colours are too faint for a text: the muted grey in its dark theme,
- * and the blue of links in its light one. They are others in all that has a class of
- * ours or is in it, and not in the rest of the admin.
+ * Two of Medusa's colours are too faint for a text: the muted grey in its dark theme
+ * and on the grey area of the preview, and the blue of links in its light one. They
+ * are others in all that has a class of ours or is in it, and not in the rest of the
+ * admin.
  */
-.dark [class*="sfs-"] {
+.dark [class*="sfs-"],
+.sfs-no-preview {
   --fg-muted: var(--fg-subtle);
 }
 

@@ -4,9 +4,12 @@
  * they work with the keyboard is in the tests of each screen.
  */
 import AxeBuilder from "@axe-core/playwright"
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 import {
+  addUser,
+  answerOf,
   button,
+  changesDialog,
   editor,
   ENTRIES,
   field,
@@ -19,8 +22,9 @@ import {
 } from "./editor"
 import { fileOf, picker, storeImage } from "./images"
 import { item, test } from "./menus"
-import { productPicker } from "./products"
-import { expect, openAdmin, setLocales } from "./test"
+import { setStorefronts } from "./preview"
+import { collectionField, collections, productPicker, source } from "./products"
+import { expect, openAdmin, PHONE, setLocales } from "./test"
 
 const DE = "de-DE"
 const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
@@ -69,12 +73,36 @@ async function problemsIn(
   return found
 }
 
-/** All that is wrong is told at the end, and not only the first of it. */
-const check = async (
-  page: Page,
+/**
+ * `shown` is only there once the screen is, or another one would be checked. All
+ * that is wrong is told at the end, and not only the first of it.
+ */
+async function check(
   screen: string,
+  shown: Locator,
   options: Parameters<typeof problemsIn>[1] = {}
-) => expect.soft(await problemsIn(page, options), screen).toEqual([])
+) {
+  await expect(shown.first(), screen).toBeVisible()
+  expect.soft(await problemsIn(shown.page(), options), screen).toEqual([])
+}
+
+const dialog = (page: Page, name: string | RegExp) =>
+  page.getByRole("dialog", { name })
+const menuItem = (page: Page, name: string | RegExp) =>
+  page.getByRole("menuitem", { name })
+const press = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true }).click()
+const versions = (page: Page) => page.locator(".sfs-version-row")
+/** Publishes what is stored, once more. */
+const publishAgain = async (
+  post: (path: string, body: object) => Promise<any>,
+  id: string,
+  revision: number,
+  draft: object
+) => {
+  await post(`${ENTRIES}/${id}`, { revision, ...draft })
+  await post(`${ENTRIES}/${id}/publish`, { revision: revision + 1 })
+}
 
 /** A page with every block of the plugin, live, and with a language. */
 async function makePage(
@@ -124,34 +152,45 @@ test.afterEach(async ({ get, post }) => {
 test("the list of pages and its dialogs", async ({ page, post, makeChannel }) => {
   await makeChannel("Outlet")
   await openAdmin(page, "/storefront/pages")
-  await expect(page.getByRole("heading", { name: "No pages yet" })).toBeVisible()
-  await check(page, "no pages")
+  await check("no pages", page.getByRole("heading", { name: "No pages yet" }))
 
   const { entry } = await post(ENTRIES, { type: "page", title: "Home", slug: "home" })
   await post(`${ENTRIES}/${entry.id}/publish`, { revision: 1 })
   await post(ENTRIES, { type: "page", title: "Contact", slug: "contact" })
   await page.reload()
   await expect(page.getByRole("row")).toHaveCount(3)
-  await check(page, "pages")
+  await check("pages", page.getByRole("link", { name: "Contact" }))
 
   const act = async (name: string) => {
     await page.getByRole("button", { name: "Actions for Home", exact: true }).click()
     await page.getByRole("menuitem", { name }).click()
   }
   await page.getByRole("button", { name: "Actions for Contact", exact: true }).click()
-  await check(page, "the menu of a page")
+  await check("the menu of a page", menuItem(page, "Duplicate"))
   await page.keyboard.press("Escape")
   await page.getByRole("button", { name: "Add filter" }).click()
   await page.getByRole("menuitem", { name: "Status" }).click()
-  await check(page, "a filter")
+  await check("a filter", page.getByRole("button", { name: "Unpublished changes" }))
+  await page.keyboard.press("Escape")
+  await press(page, "Sort")
+  await check("the ways to sort", page.getByRole("menuitemradio"))
   await page.keyboard.press("Escape")
   await act("Set as homepage")
-  await expect(page.getByRole("dialog").getByRole("radio").first()).toBeVisible()
   await page.getByRole("radio", { name: "Only some" }).click()
-  await check(page, "the homepage dialog")
+  await check("the homepage dialog", page.getByRole("dialog").getByRole("checkbox"))
+  await page.keyboard.press("Escape")
+  await act("Unpublish")
+  await check("the question before an unpublish", prompt(page))
   await page.keyboard.press("Escape")
   await act("Delete")
-  await check(page, "the question before a delete")
+  await check("the question before a delete", prompt(page))
+  await page.keyboard.press("Escape")
+
+  await page.setViewportSize(PHONE)
+  const sections = page.getByRole("button", { name: /^Storefront section: / })
+  await check("pages on a phone", sections)
+  await sections.click()
+  await check("the sections on a phone", dialog(page, "Storefront"))
 })
 
 test("the editor", async ({ page, request, post, makeProducts }) => {
@@ -163,7 +202,7 @@ test("the editor", async ({ page, request, post, makeProducts }) => {
   await expect(
     editor(page).frameLocator("iframe").getByRole("heading", { name: "Linen" })
   ).toBeVisible()
-  await check(page, "the editor")
+  await check("the editor", toggle(page, "Hero: Linen"))
 
   for (const name of [
     "Hero: Linen",
@@ -175,40 +214,116 @@ test("the editor", async ({ page, request, post, makeProducts }) => {
     "Call to action: Visit us",
   ]) {
     await toggle(page, name).click()
-    await check(page, name)
+    await check(name, button(page, `Close ${name}`))
   }
   await tab(page, "Settings").click()
-  await check(page, "Settings")
+  await check("Settings", editor(page).getByRole("tabpanel", { name: "Settings" }))
   await tab(page, "History").click()
-  await expect(
-    editor(page).getByRole("tabpanel", { name: "History" }).locator("li")
-  ).toHaveCount(2)
-  await check(page, "History")
+  await check("History", versions(page).nth(1))
+  await versions(page).nth(1).click()
+  await check("a version", button(page, "Restore as draft"))
   await tab(page, "Content").click()
 
   await button(page, "Add block").click()
-  await check(page, "the drawer with blocks")
-  await page.getByRole("dialog", { name: "Add a block" }).getByRole("button", { name: "Hero" }).click()
+  const newBlock = dialog(page, "Add a block").getByRole("button", { name: "Hero" })
+  await check("the drawer with blocks", newBlock)
+  await newBlock.click()
   await button(page, "Add image: Image").last().click()
-  await expect(picker(page).getByRole("list", { name: "Images" })).toBeVisible()
-  await check(page, "the image picker")
+  await check("the image picker", picker(page).getByRole("list", { name: "Images" }))
   await picker(page).getByRole("button", { name: "Cancel" }).click()
 
   // The new Hero has no heading.
   await button(page, "Publish").click()
-  await expect(summary(page)).toBeVisible()
-  await check(page, "the summary before a publish")
+  await check("the summary before a publish", summary(page).getByRole("switch"))
   await summary(page).getByRole("button", { name: "Publish", exact: true }).click()
-  await expect(
+  await check(
+    "a refused publish",
     editor(page).getByRole("region", { name: /^Fix \d+ things? to publish$/ })
-  ).toBeVisible()
-  await check(page, "a refused publish")
+  )
 
   await editor(page).getByRole("combobox", { name: "Language" }).click()
-  await check(page, "the languages")
-  await page.getByRole("option", { name: /^German/ }).click()
+  const german = page.getByRole("option", { name: /^German/ })
+  await check("the languages", german)
+  await german.click()
   await expect(field(page, "Title")).toHaveValue("Über uns")
-  await check(page, "a language")
+  await check("a language", button(page, "Next missing"))
+})
+
+test("what opens over the editor's form", async ({
+  page,
+  request,
+  post,
+  makeProducts,
+  makeCollection,
+}) => {
+  const image = await storeImage(request, "loom.png")
+  const [product] = await makeProducts("Linen shirt")
+  await makeCollection("Winter")
+  const id = await makePage(post, { image, product })
+  await openAdmin(page, `/storefront/pages/${id}`)
+  await expect(progress(page)).toHaveText("Saved")
+
+  await button(page, "Hero: Linen actions").click()
+  await menuItem(page, "Show in languages").click()
+  await check("the languages of a block", page.getByRole("menuitemcheckbox"))
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toHaveCount(0)
+
+  await toggle(page, "Rich text: Made by hand").click()
+  await editor(page).getByRole("textbox", { name: "Text", exact: true }).click()
+  await page.keyboard.press("ControlOrMeta+a")
+  await button(page, "Link").click()
+  await check("the link of a text", dialog(page, "Link").getByRole("textbox"))
+  await page.keyboard.press("Escape")
+
+  await toggle(page, "Product grid: New").click()
+  await source(page, "A collection").click()
+  await collectionField(page, "Choose a collection").click()
+  await check("the collections", collections(page).getByRole("button", { name: "Winter" }))
+  await page.keyboard.press("Escape")
+  await toggle(page, "Product grid: New").click()
+
+  await toggle(page, "Call to action: Visit us").click()
+  await button(page, "Choose a page or product: Button link").click()
+  const link = dialog(page, /^(Choose a|Edit) link$/)
+  await check("the drawer of a link", link.getByRole("combobox", { name: "Links to" }))
+  await link.getByRole("button", { name: "Cancel" }).click()
+
+  await field(page, "Title").fill("About our linen")
+  await expect(progress(page)).toHaveText("Saved")
+  await tab(page, "History").click()
+  await versions(page).nth(1).click()
+  await button(page, "Restore as draft").click()
+  await check("the question before a restore", prompt(page))
+  await prompt(page).getByRole("button", { name: "Cancel" }).click()
+  await tab(page, "Content").click()
+
+  const headers = await addUser(request, "Ben", "Ozols")
+  const path = `${ENTRIES}/${id}`
+  const { entry } = await answerOf(request.get(path, { headers }))
+  await answerOf(
+    request.post(path, {
+      headers,
+      data: { revision: entry.draft.revision, title: "Theirs", slug: "about-us" },
+    })
+  )
+  await field(page, "Title").fill("Mine")
+  await check("what someone else has saved", changesDialog(page))
+})
+
+test("the editor without a storefront, and on a phone", async ({ page, request, post, makeProducts }) => {
+  const image = await storeImage(request, "loom.png")
+  const [product] = await makeProducts("Linen shirt")
+  const id = await makePage(post, { image, product })
+  await setStorefronts(page)
+  await openAdmin(page, `/storefront/pages/${id}`)
+  await check("no preview", editor(page).getByRole("heading", { name: "No preview yet" }))
+  await button(page, "How to set up the preview").click()
+  await check("how to set up the preview", dialog(page, "Set up the preview").getByRole("listitem"))
+  await page.keyboard.press("Escape")
+  await page.setViewportSize(PHONE)
+  await toggle(page, "Hero: Linen").click()
+  await check("the editor on a phone", button(page, "Close Hero: Linen"))
 })
 
 test("products in the editor, and descriptions", async ({ page, post, get, makeProducts }) => {
@@ -227,78 +342,124 @@ test("products in the editor, and descriptions", async ({ page, post, get, makeP
   await openAdmin(page, `/storefront/pages/${entry.id}`)
   await toggle(page, "Product grid").click()
   await button(page, "Choose products").click()
-  await expect(productPicker(page).getByRole("checkbox").first()).toBeVisible()
-  await check(page, "the product picker")
+  await check("the product picker", productPicker(page).getByRole("checkbox"))
 
   await page.goto("/app/storefront/products")
-  await expect(page.getByRole("row").nth(1)).toBeVisible()
-  await check(page, "product descriptions")
+  await check("product descriptions", page.getByRole("row").nth(1))
   await page.goto(`/app/products/${product}`)
   const section = page.getByRole("region", { name: "Storefront description", exact: true })
-  await expect(section.getByRole("button", { name: "Write description" })).toBeVisible()
-  await check(page, "a product without a description", OUR_SECTION)
-  await section.getByRole("button", { name: "Write description" }).click()
-  await expect(editor(page).getByRole("textbox", { name: "Description", exact: true })).toBeVisible()
-  await check(page, "a product's description")
+  const write = section.getByRole("button", { name: "Write description" })
+  await check("a product without a description", write, OUR_SECTION)
+  await write.click()
+  await check(
+    "a product's description",
+    editor(page).getByRole("textbox", { name: "Description", exact: true })
+  )
   await page.goto(`/app/products/${product}`)
-  await expect(section.getByRole("link", { name: "Edit storefront description" })).toBeVisible()
-  await check(page, "a product with a description", OUR_SECTION)
+  await check(
+    "a product with a description",
+    section.getByRole("link", { name: "Edit storefront description" }),
+    OUR_SECTION
+  )
+
+  await page.goto("/app/storefront/products")
+  await press(page, "Actions for Linen shirt")
+  await menuItem(page, "Delete").click()
+  await check("the question before a description is deleted", prompt(page))
 })
 
 test("media", async ({ page, request }) => {
   await openAdmin(page, "/storefront/media")
-  await expect(page.getByRole("heading", { name: "No images yet" })).toBeVisible()
-  await check(page, "no images")
+  await check("no images", page.getByRole("heading", { name: "No images yet" }))
   const chooser = page.waitForEvent("filechooser")
   await page.getByRole("button", { name: "Upload", exact: true }).click()
-  const upload = page.getByRole("dialog", { name: "Upload images" })
+  const upload = dialog(page, "Upload images")
   await (await chooser).setFiles([
     fileOf("towel.png"),
     { ...fileOf("notes.png"), buffer: Buffer.from("no image") },
   ])
   await expect(upload.getByRole("listitem")).toHaveCount(2)
   await expect(upload.getByRole("progressbar")).toHaveCount(0)
-  await check(page, "uploads")
+  await check("uploads", upload)
 
   const id = await storeImage(request, "loom.png")
   await page.goto("/app/storefront/media")
-  await expect(page.getByRole("list", { name: "Images" })).toBeVisible()
-  await check(page, "images")
+  await check("images", page.getByRole("list", { name: "Images" }))
   await page.goto(`/app/storefront/media/${id}`)
-  await expect(page.getByRole("dialog", { name: "loom.png" }).getByLabel("Alt text")).toBeVisible()
-  await check(page, "an image")
+  const image = dialog(page, "loom.png")
+  await check("an image", image.getByLabel("Alt text"))
+  await image.getByRole("button", { name: "Delete", exact: true }).click()
+  await check("the question before an image is deleted", prompt(page))
 })
 
-test("site settings, menus and form messages", async ({ page, sql, makeChannel, makeMenu }) => {
-  await makeChannel("Outlet")
+test("site settings", async ({ page, post, makeChannel }) => {
+  const channel = await makeChannel("Outlet")
   await openAdmin(page, "/storefront/settings")
-  await expect(page.locator(".sfs-settings")).toBeVisible()
-  await page.getByRole("button", { name: "Add link" }).click()
-  await check(page, "site settings")
-  await page.getByRole("button", { name: "Add for a channel" }).click()
-  await check(page, "settings for a channel")
+  await press(page, "Add link")
+  await check("site settings", page.getByRole("textbox", { name: "Site name" }))
+  await press(page, "Add for a channel")
+  await check(
+    "settings for a channel",
+    dialog(page, "Add settings for a channel").getByRole("combobox")
+  )
 
-  await page.goto("/app/storefront/menus")
-  await expect(page.getByRole("button", { name: "Create menu" })).toBeVisible()
-  await check(page, "no menus")
+  const { entry } = await post(ENTRIES, { type: "settings", sales_channel_id: channel })
+  const named = (site_name: string) => ({ fields: { site_name } })
+  await publishAgain(post, entry.id, 1, named("Linen"))
+  await post(`${ENTRIES}/${entry.id}`, { revision: 2, ...named("Baltic Linen") })
+  await page.goto(`/app/storefront/settings/${entry.id}`)
+  await press(page, "Publish")
+  await check("the summary of settings", summary(page).getByRole("switch"))
+  await page.keyboard.press("Escape")
+  await press(page, "History")
+  await versions(page).nth(1).click()
+  const history = dialog(page, "History")
+  const restore = history.getByRole("button", { name: "Restore as draft" })
+  await check("the history of settings", restore)
+  await page.keyboard.press("Escape")
+  await press(page, "More for these settings")
+  await menuItem(page, /^Delete these settings/).click()
+  await check("the question before settings are deleted", prompt(page))
+})
+
+test("menus", async ({ page, makeMenu }) => {
+  await openAdmin(page, "/storefront/menus")
+  await check("no menus", page.getByRole("button", { name: "Create menu" }))
   const menu = await makeMenu("Main menu", {
     items: [item("Shop"), item("Shirts", "/shirts", 1), item("About", "/about")],
     isLive: true,
   })
   await page.reload()
   await expect(page.getByRole("row")).toHaveCount(2)
-  await check(page, "menus")
-  await page.getByRole("button", { name: "Create", exact: true }).click()
-  await check(page, "a new menu")
+  await check("menus", page.getByRole("link", { name: "Main menu" }))
+  await press(page, "Create")
+  await check("a new menu", page.getByRole("dialog").getByRole("textbox"))
   await page.goto(`/app/storefront/menus/${menu}`)
-  await expect(page.getByRole("list", { name: "Items" })).toBeVisible()
-  await check(page, "a menu")
-  await page.getByRole("button", { name: "Edit About" }).click()
-  await check(page, "a menu's item")
+  await check("a menu", page.getByRole("list", { name: "Items" }))
+  await press(page, "Edit About")
+  await check("a menu's item", dialog(page, "Edit item").getByRole("combobox"))
+  await page.keyboard.press("Escape")
 
-  await page.goto("/app/storefront/messages")
-  await expect(page.getByRole("heading", { name: "No messages yet" })).toBeVisible()
-  await check(page, "no messages")
+  for (const [name, screen] of [
+    ["Rename", prompt(page)],
+    ["History", versions(page).nth(1)],
+    ["Delete", prompt(page)],
+  ] as const) {
+    await press(page, "Menu actions")
+    await menuItem(page, name).click()
+    await check(`${name} in a menu`, screen)
+    await page.keyboard.press("Escape")
+  }
+  await page.getByRole("combobox", { name: "Language" }).click()
+  await page.getByRole("option", { name: /^German/ }).click()
+  await check("a menu in a language", page.getByRole("region", { name: /^Translation into/ }))
+  await press(page, "Edit About")
+  await check("a menu's item in a language", dialog(page, "Edit item in German").getByRole("table"))
+})
+
+test("form messages", async ({ page, sql }) => {
+  await openAdmin(page, "/storefront/messages")
+  await check("no messages", page.getByRole("heading", { name: "No messages yet" }))
   await sql(
     `insert into storefront_studio_form_submission
        (id, entry_id, entry_type, block_id, entry_title, name, email, message)
@@ -306,14 +467,11 @@ test("site settings, menus and form messages", async ({ page, sql, makeChannel, 
        'Ilze', 'ilze@example.com', 'Hello')`
   )
   await page.reload()
-  await expect(page.getByRole("row")).toHaveCount(2)
-  await check(page, "messages")
+  await check("messages", page.getByRole("row").nth(1))
   await page.goto("/app/storefront/messages/sfmessage_1")
-  await expect(page.getByRole("dialog")).toBeVisible()
-  await check(page, "a message")
+  await check("a message", page.getByRole("dialog").getByText("Hello"))
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click()
-  await expect(prompt(page)).toBeVisible()
-  await check(page, "the question before a message is deleted")
+  await check("the question before a message is deleted", prompt(page))
 })
 
 test("the example storefront", async ({ page, request, post, get, makeProducts, makeMenu }) => {
@@ -332,12 +490,18 @@ test("the example storefront", async ({ page, request, post, get, makeProducts, 
   })
   const storefront = process.env.BROWSER_TEST_STOREFRONT_URL!
   // It has one theme.
-  for (const path of ["/about-us", "/products/linen-shirt", "/nothing"]) {
-    await page.goto(`${storefront}${path}`)
-    await check(page, path, { themes: ["light"] })
+  for (const [path, status, heading] of [
+    ["/about-us", 200, "Linen"],
+    ["/products/linen-shirt", 200, "Linen shirt"],
+    ["/nothing", 404, /./],
+  ] as const) {
+    const answer = await page.goto(`${storefront}${path}`)
+    expect(answer!.status(), path).toBe(status)
+    await check(path, page.getByRole("heading", { name: heading }), { themes: ["light"] })
   }
   await page.goto(`${storefront}/about-us`)
   await page.getByRole("button", { name: "Send" }).click()
-  await expect(page.locator("[aria-invalid=true]").first()).toBeVisible()
-  await check(page, "a form with mistakes", { themes: ["light"] })
+  await check("a form with mistakes", page.locator("[aria-invalid=true]"), {
+    themes: ["light"],
+  })
 })
