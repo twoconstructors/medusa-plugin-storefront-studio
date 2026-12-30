@@ -19,6 +19,7 @@ import {
   type ListRows,
 } from "medusa-plugin-storefront-studio/definitions/index"
 import { toStoreFields } from "medusa-plugin-storefront-studio/definitions/content"
+import type { BuiltInBlockComponents } from "../content-blocks.js"
 import type {
   CallToActionFields,
   ContactFormFields,
@@ -159,6 +160,16 @@ const emptySettings: SettingsFields = {
   seo_description: "",
   seo_image: null,
 }
+/** Every block, which `tsc` compares with the type. */
+const blocks: Record<keyof BuiltInBlockComponents, true> = {
+  hero: true,
+  product_grid: true,
+  image_with_text: true,
+  rich_text: true,
+  faq: true,
+  contact_form: true,
+  call_to_action: true,
+}
 /** Every network, which `tsc` compares with the type. */
 const networks: Record<SocialLinkFields["network"], true> = {
   instagram: true,
@@ -262,15 +273,7 @@ describe("the types of the answers", () => {
   })
 
   it("have the fields of every block", () => {
-    expect([...blockTypes.keys()]).toEqual([
-      "hero",
-      "product_grid",
-      "image_with_text",
-      "rich_text",
-      "faq",
-      "contact_form",
-      "call_to_action",
-    ])
+    expect([...blockTypes.keys()]).toEqual(Object.keys(blocks))
     const inRow = { image: "image_1", button_link: "/d" }
     const heroType = blockTypes.get("hero")
     expect(fieldsOf(heroType, { ...hero, ...inRow })).toEqual(hero)

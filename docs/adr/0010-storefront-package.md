@@ -31,9 +31,9 @@ It loads nothing itself. A Product grid has only the ids of its products, so the
 
 - A storefront keeps its own markup and styles; the package decides neither.
 - Next.js can be upgraded without a release of the package.
-- A Next.js store copies a few files until D16 describes them.
+- A Next.js store copies files of the example, which the package's README lists. Amended 2026-12-30 (D16.2).
 - The types are written by hand, so a test compares them with what the plugin returns.
-- D9 to D15 add an example component for each block, and D16 completes the package.
+- D9 to D15 add an example component for each block, and D16 completes the package. A type that names every built-in block, `BuiltInBlockComponents`, makes the type check fail when a storefront lacks one. Amended 2026-12-30 (D16.2).
 
 ## Alternatives
 

@@ -15,6 +15,7 @@ const Text = ({ fields }) => <RichText content={fields.content} />
 ```
 
 - **`ContentBlocks`** renders each block with your component for its type, which gets the block's `id`, `type` and `fields`. A block of a type that has no component is left out.
+- **`BuiltInBlockComponents`** is the type of a map with a component for every block of the plugin. Give yours that type, and TypeScript names the blocks that it lacks, also after an update that adds one. `BlockComponents` is the one that `ContentBlocks` takes, where each can be missing and your store's own blocks can be added.
 - **`RichText`** renders the document in a rich text field, as plain HTML elements without classes. It never renders HTML from the content, and shows a link that is not safe as its text.
 - **Types** for the answers of the Store API, such as `Entry<PageFields>`, `ProductEntry`, `SettingsEntry`, `Menu`, `PreviewEntry`, `Block<HeroFields>` and `Image`. Each block of the plugin has a type for its `fields`: `HeroFields`, `ProductGridFields`, `ImageWithTextFields`, `RichTextFields`, `FaqFields`, `ContactFormFields` and `CallToActionFields`. `FormMessage` is what a contact form sends, and `FormError` one of the `errors` in the answer when a field is wrong. A list in a block, such as the `questions` of an FAQ, is an array of `Item`, each with an `id` for React's `key` and its own `fields`. An image has its `width` and `height`, or `null` for both: give them to your `<img>`, so that the page does not jump while it loads.
 
@@ -172,4 +173,27 @@ Render it also when the token is refused, because only the editor can send a new
 
 Load no analytics or other third-party scripts on the preview page, because its address has the token.
 
-[`apps/storefront`](../../apps/storefront) is a complete example for Next.js. Its `proxy.ts` has the headers that the preview page needs.
+[`apps/storefront`](../../apps/storefront) is a complete example. Its `proxy.ts` has the headers that the preview page needs.
+
+## Start from the Next.js example
+
+[`apps/storefront`](../../apps/storefront) is a small storefront for Next.js 16 with the App Router. Nothing in it is a dependency of this package: copy what you need into your own storefront and change it there.
+
+| What it does | Files to copy |
+| --- | --- |
+| Asks Medusa for content, and needs the settings in [`.env.template`](../../apps/storefront/.env.template) | `lib/settings.ts`, `lib/medusa.ts`, `lib/content.ts`, `lib/languages.ts` |
+| Shows the blocks, one component for each | `components/blocks.tsx` and the components that it imports, `lib/products.ts` for the product grid, `lib/contact-form.ts` for the form |
+| Shows pages and the homepage | `app/page.tsx`, `app/[...slug]/page.tsx`, `app/not-found.tsx`, `components/live-page.tsx`, `components/page-content.tsx`, `lib/metadata.ts` |
+| Puts the site settings and the menus around a page | `components/site-frame.tsx` with the header, the footer and the menu, `lib/contact.ts` |
+| Shows a product with its rich description | `components/product-page.tsx`, `components/product-content.tsx`, `lib/product-page.ts`, `lib/address.ts` and the two routes under `products/[handle]` |
+| Shows the editor's preview | `app/preview/page.tsx`, `components/editor-connection.tsx`, `proxy.ts` |
+| Drops [the cache](#cached-pages) after a change | `app/api/revalidate/route.ts`, the setting `isrFlushToDisk` of `next.config.ts`, and the subscriber in the store |
+
+`team.tsx` and `testimonial.tsx` are for the test store's own blocks: leave them out, and take them out of `blocks.tsx`. The styles in `app/globals.css` are only enough to see each block.
+
+What a storefront that is there already changes:
+
+- **Its addresses.** The example has a page at `/about` and a language before it, as in `/de/ueber-uns`. When yours start with something else, such as the country code of Medusa's starter, put the routes below that part, and set the plugin's options [`paths`](../plugin/README.md#paths) and [`storefronts`](../plugin/README.md#storefronts) to where they are. `linksIn` in `lib/languages.ts` is the one place that puts something before the links of the content.
+- **Its products.** `lib/products.ts` shows prices of the store's first region. Use your own way to load products, with the visitor's region.
+- **Its `proxy.ts`.** Next.js takes only one. Add the preview's headers to yours, and see that it does not redirect the preview page or `/api/revalidate`.
+- **Its headers.** A `Content-Security-Policy` or an `X-Frame-Options` of your own on the preview page can stop the editor from showing it.

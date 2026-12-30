@@ -3,6 +3,7 @@ import {
   ContentBlocks,
   type Block,
   type BlockComponents,
+  type BuiltInBlockComponents,
   type ContactFormFields,
 } from "medusa-storefront-studio-react"
 import { linksIn, type LinkTo } from "../lib/languages"
@@ -55,7 +56,7 @@ export async function Blocks({
       isPreview={isPreview}
     />
   )
-  const components: BlockComponents = {
+  const builtIn: BuiltInBlockComponents = {
     hero: within(Hero),
     product_grid: within(ProductGrid),
     image_with_text: within(ImageWithText),
@@ -63,6 +64,9 @@ export async function Blocks({
     faq: Faq,
     call_to_action: within(CallToAction),
     contact_form: Form,
+  }
+  const components: BlockComponents = {
+    ...builtIn,
     // The store's own blocks, from its Medusa config.
     testimonial: Testimonial,
     team: Team,

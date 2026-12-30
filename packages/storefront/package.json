@@ -15,6 +15,16 @@
   "files": [
     "dist"
   ],
+  "keywords": [
+    "medusa",
+    "medusa-v2",
+    "storefront",
+    "react",
+    "cms",
+    "content",
+    "blocks",
+    "rich-text"
+  ],
   "exports": {
     "./package.json": "./package.json",
     ".": {
