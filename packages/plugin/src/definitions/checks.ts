@@ -14,6 +14,7 @@ export type ContentError = {
     | "duplicate_locale"
     | "entry_in_use"
     | "incomplete_group"
+    | "invalid_depth"
     | "invalid_locale"
     | "invalid_slug"
     | "not_in_type"
@@ -25,11 +26,13 @@ export type ContentError = {
     | "too_large"
     | "too_many_locales"
     | "unknown_block"
+    | "unknown_category"
     | "unknown_channel"
     | "unknown_collection"
     | "unknown_field"
     | "unknown_image"
     | "unknown_locale"
+    | "unknown_page"
     | "unknown_product"
   message: string
   /**

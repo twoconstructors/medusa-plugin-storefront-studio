@@ -1,7 +1,6 @@
 /** The way of an image from a file to the storefront, and of another out again. */
 import type { Page } from "@playwright/test"
 import {
-  answerOf,
   button,
   close,
   editor,
@@ -39,7 +38,6 @@ test.afterEach(({ get, post }) => setLocales(get, post))
 test("an image is uploaded, described, translated, used and published, and an unused one is deleted", async ({
   page,
   request,
-  sql,
 }) => {
   const storefront = process.env.BROWSER_TEST_STOREFRONT_URL!
   await openAdmin(page, "/storefront/media")
@@ -86,7 +84,7 @@ test("an image is uploaded, described, translated, used and published, and an un
   await publishPage(page)
   await expectLive(page, "About us")
 
-  // In the storefront. Of its pages, only the preview has a language.
+  // In the storefront, in both languages.
   await expect(previewImage(page)).toHaveAttribute("alt", "Linen shirt")
   await editor(page).getByRole("combobox", { name: "Language" }).click()
   await page.getByRole("option", { name: /^Latvian/ }).click()
@@ -99,18 +97,9 @@ test("an image is uploaded, described, translated, used and published, and an un
   await expect(image).toHaveAttribute("alt", "Linen shirt")
   const file = new URL((await image.getAttribute("src"))!).pathname
   expect((await request.get(file)).headers()["content-type"]).toBe("image/png")
+  await visitor.goto(`${storefront}/lv/about-us`)
+  await expect(image).toHaveAttribute("alt", "Lina krekls")
   await visitor.close()
-  // What a storefront with more languages gets.
-  const [{ token }] = await sql(
-    "select token from api_key where type = 'publishable' order by created_at limit 1"
-  )
-  const { entry } = await answerOf(
-    request.get("/store/content/entries/page/about-us", {
-      headers: { "x-publishable-api-key": token },
-      params: { locale: LV },
-    })
-  )
-  expect(entry.blocks[0].fields.image.alt).toBe("Lina krekls")
 
   // The one in use stays, and the other one goes.
   await page.goto(MEDIA)

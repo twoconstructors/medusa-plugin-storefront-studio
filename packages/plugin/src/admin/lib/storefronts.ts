@@ -7,6 +7,8 @@ export type Storefront = {
   sales_channel_ids: string[] | null
   /** Where its preview page is, below `url`. */
   preview_path: string
+  /** Where a page is, below `url`, with `:slug` for its address. */
+  page_path: string
   /** Where a product's page is, below `url`, with `:handle` for its handle. */
   product_path: string
 }
@@ -53,9 +55,10 @@ export function isHomepageOf(
 
 /** Where visitors find a page. */
 export const pageAddress = (
-  { url }: Storefront,
+  { url, page_path }: Storefront,
   { slug, isHomepage }: { slug: string; isHomepage: boolean }
-): string => (isHomepage ? url : `${url}/${slug}`)
+): string =>
+  isHomepage ? url : url + page_path.split(":slug").join(slug)
 
 /** Where visitors see an entry, or why nobody can be sent there. */
 export type LivePage =

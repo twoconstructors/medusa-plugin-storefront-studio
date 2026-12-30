@@ -2,12 +2,14 @@ import {
   checkDraft,
   checkForPublish,
   storeImageIds,
+  storeLinks,
   toStoreFields,
 } from "../content"
 import { define, listsOf, type ContentTypeDefinition } from "../define"
 import { describeDefinition } from "../describe"
 import { field } from "../fields"
 import { imageReferences } from "../images"
+import { linkReferences } from "../link-references"
 import { withoutIds } from "../items"
 import { blockTypes, contentTypes, fillRegistry } from "../registry"
 import { withoutReplaces } from "../replaces"
@@ -217,7 +219,7 @@ describe("the Store API form of a list", () => {
       ["img_2", image("two")],
     ])
     expect(
-      toStoreFields(gallery, row, images, { heading: "Schuhe" }, items)
+      toStoreFields(gallery, row, { images, targets: new Map() }, { heading: "Schuhe" }, items)
     ).toEqual({
       heading: "Schuhe",
       slides: [
@@ -237,10 +239,10 @@ describe("the Store API form of a list", () => {
       ],
     })
     images.delete("img_2")
-    expect(toStoreFields(gallery, row, images, {}, items)).toMatchObject({
+    expect(toStoreFields(gallery, row, { images, targets: new Map() }, {}, items)).toMatchObject({
       slides: [{ fields: { image: image("one") } }, {}],
     })
-    expect(toStoreFields(gallery, row, images)).toMatchObject({ slides: [] })
+    expect(toStoreFields(gallery, row, { images, targets: new Map() })).toMatchObject({ slides: [] })
   })
 
   it("needs the images of its items", () => {
@@ -288,6 +290,49 @@ describe("what goes through content", () => {
     // Its type is not there any more, so nobody shows its images.
     const gone = { ...content.blocks[0], type: "gone" }
     expect(imageReferences("page", { ...content, blocks: [gone] })).toEqual([])
+  })
+
+  it("finds the targets of links in the list of a store's block", () => {
+    const content = contentOf([
+      {
+        id: "g",
+        type: "gallery",
+        fields: {
+          slides: [
+            {
+              id: "s1",
+              fields: { button_link: "page:sfentry_1" },
+              translations: { "de-DE": { button_link: { value: "/de" } } },
+            },
+            { id: "s2", fields: { button_link: "/typed" } },
+          ],
+        },
+      },
+    ])
+    expect(linkReferences("page", content)).toEqual([
+      {
+        value: "page:sfentry_1",
+        kind: "page",
+        id: "sfentry_1",
+        path: "blocks.g.fields.slides.s1.fields.button_link",
+        locale: null,
+      },
+    ])
+    const slides = [
+      { row: { id: "s1", button_link: "page:sfentry_1" } },
+      { row: { id: "s2", button_link: "/typed" } },
+    ]
+    expect(storeLinks(gallery, {}, {}, { slides })).toEqual(["page:sfentry_1"])
+    const targets = new Map([
+      ["page:sfentry_1", { url: "/about", name: "About" }],
+    ])
+    const sources = { images: new Map(), targets }
+    expect(
+      toStoreFields(gallery, {}, sources, {}, { slides }).slides
+    ).toMatchObject([
+      { fields: { button_link: { url: "/about" } } },
+      { fields: { button_link: { url: "/typed" } } },
+    ])
   })
 
   it("counts the texts of the items where their block is shown", () => {
@@ -517,5 +562,27 @@ describe("the definition of a list", () => {
       ...listsOf(definition).map(([, { model }]) => model),
     ])
     expect(new Set(models).size).toBe(models.length)
+  })
+})
+
+describe("a list that is a tree", () => {
+  const menu = contentTypes.get("menu") as ContentTypeDefinition
+  const depthProblems = (...depths: unknown[]) =>
+    checkDraft(menu, {
+      fields: {
+        items: depths.map((depth) => ({ fields: { label: "A", depth } })),
+      },
+    }).errors.map(({ path, code }) => `${path.split(".")[2]} ${code}`)
+
+  it("goes down one level at a time, and up any number", () => {
+    expect(depthProblems()).toEqual([])
+    expect(depthProblems(undefined, 1, 2, 2, 0, 1, 0)).toEqual([])
+    expect(depthProblems(1)).toEqual(["0 invalid_depth"])
+    expect(depthProblems(0, 1, 0, 2, 2, 1)).toEqual(["3 invalid_depth"])
+  })
+
+  it("reports a refused depth once, and not those below it", () => {
+    expect(depthProblems(0, "1", 2)).toEqual(["1 invalid_number"])
+    expect(depthProblems(0, 3, 2)).toEqual(["1 invalid_number"])
   })
 })

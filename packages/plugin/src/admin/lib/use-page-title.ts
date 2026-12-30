@@ -1,3 +1,4 @@
+import { asShown } from "./as-shown"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
 import { useDefinitionTexts } from "./definitions"
@@ -5,9 +6,7 @@ import type { ImageEntry } from "./images"
 import { isChannelGone, useSalesChannels } from "./sales-channels"
 import { settingsChannelOf } from "./sections"
 
-/** A text as the browser shows it, which is also how someone can type it. */
-export const asShown = (text: string) =>
-  text.normalize("NFC").replace(/\s+/g, " ").trim()
+export { asShown }
 
 /**
  * What to call each of the entries that name an image: by its title, or by its type

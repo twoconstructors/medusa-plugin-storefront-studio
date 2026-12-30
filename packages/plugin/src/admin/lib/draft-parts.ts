@@ -108,6 +108,10 @@ export const isInBlock = (path: string, key: string) =>
 /** The language of a translation, by its path. `undefined` for an original. */
 export const localeOf = (path: string): string | undefined => read(path).locale
 
+/** The key of the item of a list that what has the path is in, or that has it itself. */
+export const keyOfItemAt = (path: string): string | undefined =>
+  (wholeAt(path)?.item ?? read(path).item)?.key
+
 /** The path of the original of a translation. */
 export function originalPath(path: string): string {
   const { owner, name, isField } = read(path)

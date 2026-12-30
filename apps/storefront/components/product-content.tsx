@@ -1,5 +1,6 @@
 import { RichText, type ProductEntry } from "medusa-storefront-studio-react"
 import type { PreviewProduct } from "../lib/content"
+import { linksIn } from "../lib/languages"
 import { priceOf, type Product } from "../lib/products"
 import { Blocks } from "./blocks"
 import { SiteFrame } from "./site-frame"
@@ -18,12 +19,13 @@ type Props = {
  * The same for a live product and a preview, so that they never differ. Only a form
  * cannot be sent in a preview.
  */
-export function ProductContent({
+export async function ProductContent({
   product,
   entry,
   locale,
   isPreview = false,
 }: Props) {
+  const linkTo = await linksIn(locale)
   const description = entry?.fields.description
   return (
     <SiteFrame locale={locale}>
@@ -38,13 +40,15 @@ export function ProductContent({
           </header>
         )}
         {description ? (
-          <RichText content={description} />
+          <RichText content={description} linkTo={linkTo} />
         ) : (
           product?.description && (
             <p className="plain-description">{product.description}</p>
           )
         )}
-        {entry && <Blocks entry={entry} isPreview={isPreview} />}
+        {entry && (
+          <Blocks entry={entry} locale={locale} isPreview={isPreview} />
+        )}
       </main>
     </SiteFrame>
   )

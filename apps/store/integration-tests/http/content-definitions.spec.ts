@@ -68,6 +68,7 @@ medusaIntegrationTestRunner({
             ],
             together: [],
             is_addressed: true,
+            is_named: false,
           },
           {
             type: "product",
@@ -84,6 +85,7 @@ medusaIntegrationTestRunner({
             ],
             together: [],
             is_addressed: false,
+            is_named: false,
           },
           {
             type: "settings",
@@ -190,6 +192,53 @@ medusaIntegrationTestRunner({
             ],
             together: [],
             is_addressed: false,
+            is_named: false,
+          },
+          {
+            type: "menu",
+            label: "Menu",
+            description: null,
+            fields: [
+              {
+                name: "items",
+                kind: "list",
+                label: "Items",
+                required: false,
+                translatable: false,
+                item_label: "Item",
+                depth_field: "depth",
+                fields: [
+                  {
+                    name: "label",
+                    kind: "text",
+                    label: "Label",
+                    required: true,
+                    translatable: true,
+                    name_of: "link",
+                  },
+                  {
+                    name: "link",
+                    kind: "link",
+                    label: "Link",
+                    required: false,
+                    translatable: true,
+                  },
+                  {
+                    name: "depth",
+                    kind: "number",
+                    label: "Depth",
+                    required: true,
+                    translatable: false,
+                    min: 0,
+                    max: 2,
+                    default: 0,
+                  },
+                ],
+              },
+            ],
+            together: [],
+            is_addressed: false,
+            is_named: true,
           },
         ],
         block_types: [
@@ -555,6 +604,10 @@ medusaIntegrationTestRunner({
             ],
             together: [],
           },
+        ],
+        menu_places: [
+          { role: "header", name: "Header" },
+          { role: "footer", name: "Footer" },
         ],
       })
     })

@@ -15,6 +15,8 @@ export const AdminListEntries = z.object({
   /** Looked for in the draft's title and slug. */
   q: searchText.optional(),
   id: ids.optional(),
+  /** What the entry is used for, such as `homepage` or `menu:header`. */
+  role: ids.optional(),
   status: oneOrSeveral(
     z.enum(entryStatuses),
     `A status is one of: ${entryStatuses.join(", ")}.`
@@ -56,20 +58,34 @@ export const AdminCreateEntry = z
     type: z.string(),
     /** For the type `product`: a create returns the entry that it has already. */
     product_id: z.string().nullish(),
-    /** For the type `settings`: whose set it is, `null` for the default. */
+    /** For the types `settings` and `menu`: whose set it is, `null` for the default. */
     sales_channel_id: z
       .string()
       .refine(isStorableText, "This is not the id of a sales channel.")
       .nullish(),
     /** For a channel's own `settings`: starts from the draft of the default. */
     copy_default: z.boolean().optional(),
+    /** For the type `menu`: its place, such as `header`. */
+    role: z.string().nullish(),
+    /** For the type `menu`: the id of one whose draft it starts from. */
+    copy_from: z.string().nullish(),
   })
   .transform(
-    ({ type, product_id, sales_channel_id, copy_default, ...content }) => ({
+    ({
       type,
       product_id,
       sales_channel_id,
       copy_default,
+      role,
+      copy_from,
+      ...content
+    }) => ({
+      type,
+      product_id,
+      sales_channel_id,
+      copy_default,
+      role,
+      copy_from,
       content,
     })
   )

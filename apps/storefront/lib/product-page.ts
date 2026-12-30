@@ -1,15 +1,13 @@
 import { cache } from "react"
 import { getDescription } from "./content"
-import { languageOf } from "./medusa"
 import { getProduct } from "./products"
 
 /**
  * What the page of a product shows, all of it in one language, which is
- * `locale`. `null` when visitors cannot see the product. Asked once for each
+ * `locale`: that of the address, unless the originals are written in it. `null` when visitors cannot see the product. Asked once for each
  * request.
  */
-export const getProductPage = cache(async (handle: string, asked: string) => {
-  const locale = await languageOf(asked)
+export const getProductPage = cache(async (handle: string, locale: string) => {
   const product = await getProduct(handle, locale)
   if (!product) {
     return null

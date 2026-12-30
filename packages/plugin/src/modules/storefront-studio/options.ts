@@ -1,6 +1,6 @@
 import { MedusaError, normalizeLocale } from "@medusajs/framework/utils"
 import { PLUGIN_NAME } from "../../constants"
-import { isLocaleCode } from "../../definitions"
+import { isLocaleCode, type TargetKind } from "../../definitions"
 import { isRecord } from "../../definitions/is-record"
 import { isStorableText } from "../../definitions/storable-text"
 import { isEmail } from "./form-messages"
@@ -16,8 +16,24 @@ export type Storefront = {
   sales_channel_ids: string[] | null
   /** Where its preview page is, below `url`. Starts with a slash. */
   preview_path: string
+  /** Where its pages are, below `url`: `paths.page` for all storefronts. */
+  page_path: string
   /** Where a product's page is, below `url`, with `:handle` for its handle. */
   product_path: string
+}
+
+/**
+ * Where a storefront has the pages of a kind, below its own address, with `:slug`
+ * for a page's address and `:handle` for the handle of the others.
+ */
+export type Paths = Record<TargetKind, string>
+
+/** A place of a storefront that has a menu, such as its header. */
+export type MenuPlace = {
+  /** What a storefront asks for. */
+  role: string
+  /** What an editor sees. */
+  name: string
 }
 
 /** Who gets an email about each message of a contact form. */
@@ -34,9 +50,26 @@ export type PluginOptions = {
   extraLocales: ExtraLocale[]
   /** Without one, there is no preview. */
   storefronts: Storefront[]
+  paths: Paths
+  menus: MenuPlace[]
   /** `null` when nobody gets an email. */
   formNotifications: FormNotifications | null
 }
+
+const DEFAULT_PATHS: Paths = {
+  page: "/:slug",
+  product: "/products/:handle",
+  collection: "/collections/:handle",
+  category: "/categories/:handle",
+}
+
+const DEFAULT_MENUS: MenuPlace[] = [
+  { role: "header", name: "Header" },
+  { role: "footer", name: "Footer" },
+]
+
+/** It is a part of an address, and of the role of a placement. */
+const MENU_ROLE = /^[a-z][a-z0-9_-]{0,49}$/
 
 const STOREFRONT_KEYS = [
   "name",
@@ -63,6 +96,7 @@ export function parseOptions(
     throw malformed("extraLocales", "a list of { code, name }")
   }
   const codes = new Set<string>()
+  const paths = parsePaths(options.paths ?? {})
   return {
     defaultLocale:
       options.defaultLocale === undefined || options.defaultLocale === null
@@ -83,7 +117,9 @@ export function parseOptions(
         name: parseName(locale.name, `${path}.name`, "the name of the language"),
       }
     }),
-    storefronts: parseStorefronts(options.storefronts ?? []),
+    storefronts: parseStorefronts(options.storefronts ?? [], paths),
+    paths,
+    menus: parseMenus(options.menus ?? DEFAULT_MENUS),
     formNotifications: parseFormNotifications(options.formNotifications ?? null),
   }
 }
@@ -115,7 +151,66 @@ function parseFormNotifications(value: unknown): FormNotifications | null {
   }
 }
 
-function parseStorefronts(storefronts: unknown): Storefront[] {
+function parseMenus(menus: unknown): MenuPlace[] {
+  if (!Array.isArray(menus)) {
+    throw malformed("menus", "a list of { role, name }")
+  }
+  const roles = new Set<string>()
+  return menus.map((menu: unknown, index) => {
+    const path = `menus[${index}]`
+    if (!isRecord(menu)) {
+      throw malformed(path, "an object with a role and a name")
+    }
+    const { role, name, ...others } = menu
+    const [unknown] = Object.keys(others)
+    if (unknown !== undefined) {
+      throw malformed(
+        `${path}.${unknown}`,
+        "left out: a menu has only role, name"
+      )
+    }
+    if (typeof role !== "string" || !MENU_ROLE.test(role)) {
+      throw malformed(
+        `${path}.role`,
+        'a short name of lower-case letters, digits, "-" and "_" that starts with a letter, such as "header"'
+      )
+    }
+    if (roles.has(role)) {
+      throw malformed(`${path}.role`, `there once, but "${role}" is repeated`)
+    }
+    roles.add(role)
+    return { role, name: parseName(name, `${path}.name`, "the name of the place") }
+  })
+}
+
+function parsePaths(paths: unknown): Paths {
+  if (!isRecord(paths)) {
+    throw malformed("paths", "an object with a path for each kind of content")
+  }
+  const kinds = Object.keys(DEFAULT_PATHS)
+  const unknown = Object.keys(paths).find((kind) => !kinds.includes(kind))
+  if (unknown !== undefined) {
+    throw malformed(
+      `paths.${unknown}`,
+      `left out: there are only ${kinds.join(", ")}`
+    )
+  }
+  const parse = (kind: TargetKind) =>
+    parsePattern(
+      paths[kind] ?? DEFAULT_PATHS[kind],
+      `paths.${kind}`,
+      kind === "page" ? ":slug" : ":handle",
+      DEFAULT_PATHS[kind]
+    )
+  return {
+    page: parse("page"),
+    product: parse("product"),
+    collection: parse("collection"),
+    category: parse("category"),
+  }
+}
+
+function parseStorefronts(storefronts: unknown, paths: Paths): Storefront[] {
   if (!Array.isArray(storefronts)) {
     throw malformed("storefronts", "a list of { name, url }")
   }
@@ -149,9 +244,12 @@ function parseStorefronts(storefronts: unknown): Storefront[] {
         storefront.preview_path ?? "/preview",
         `${path}.preview_path`
       ),
-      product_path: parseProductPath(
-        storefront.product_path ?? "/products/:handle",
-        `${path}.product_path`
+      page_path: paths.page,
+      product_path: parsePattern(
+        storefront.product_path ?? paths.product,
+        `${path}.product_path`,
+        ":handle",
+        DEFAULT_PATHS.product
       ),
     }
   })
@@ -214,18 +312,23 @@ function parsePath(value: unknown, path: string): string {
 }
 
 /**
- * Nothing but the handle is filled in, so a link would have any other placeholder
+ * Nothing but its one placeholder is filled in, so a link would have any other placeholder
  * in it as it is, also one in the form of a router: `[country]`, `{locale}`, `*`.
  */
-function parseProductPath(value: unknown, path: string): string {
+function parsePattern(
+  value: unknown,
+  path: string,
+  placeholder: string,
+  example: string
+): string {
   const names =
     typeof value === "string" && PATH.test(value) && !/[[\]{}*<>]/.test(value)
       ? (value.match(/:\w+/g) ?? [])
       : []
-  if (names.length === 0 || names.some((name) => name !== ":handle")) {
+  if (names.length === 0 || names.some((name) => name !== placeholder)) {
     throw malformed(
       path,
-      'a path that starts with one slash and has ":handle" as its only placeholder, such as "/products/:handle"'
+      `a path that starts with one slash and has "${placeholder}" as its only placeholder, such as "${example}"`
     )
   }
   return value as string

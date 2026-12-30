@@ -1,5 +1,6 @@
 import type {
   Entry,
+  Menu,
   PageFields,
   PreviewEntry,
   ProductEntry,
@@ -20,11 +21,19 @@ export type PreviewProduct = PreviewEntry<ProductFields> & {
 /** Why there is nothing to preview. */
 export type PreviewProblem = "refused" | "missing" | "failed"
 
-/** `null` when there is none. Asked once for each request. */
-export const getHomepage = cache(() => getLive<Page>("home"))
+/*
+ * A `locale` below is one that the store has, or `""` for the original.
+ */
 
-export const getPage = cache((slug: string) =>
-  getLive<Page>(`entries/page/${encodeURIComponent(slug)}`)
+/** `null` when there is none. Asked once for each request and language. */
+export const getHomepage = cache((locale: string) =>
+  getEntry<Page>(`home${localeQuery(locale)}`)
+)
+
+export const getPage = cache((slug: string, locale: string) =>
+  getEntry<Page>(
+    `entries/page/${encodeURIComponent(slug)}${localeQuery(locale)}`
+  )
 )
 
 /**
@@ -37,7 +46,7 @@ export async function getDescription(
   locale: string
 ): Promise<ProductEntry | null> {
   try {
-    return await getLive(
+    return await getEntry(
       `products/${encodeURIComponent(productId)}${localeQuery(locale)}`
     )
   } catch (error) {
@@ -54,7 +63,7 @@ export async function getDescription(
 export const getSettings = cache(
   async (locale: string): Promise<SettingsEntry | null> => {
     try {
-      return await getLive(`settings${localeQuery(locale)}`)
+      return await getEntry(`settings${localeQuery(locale)}`)
     } catch (error) {
       console.error("The site settings could not be loaded", error)
       return null
@@ -62,7 +71,30 @@ export const getSettings = cache(
   }
 )
 
-async function getLive<Found>(path: string): Promise<Found | null> {
+/**
+ * The menu for a place, or `null` to show none: it is not there for a place that
+ * nobody has made one for. Never throws, as the settings.
+ */
+export const getMenu = cache(
+  async (place: "header" | "footer", locale: string): Promise<Menu | null> => {
+    try {
+      const answer = await getLive<{ menu: Menu }>(
+        `menus/${place}${localeQuery(locale)}`
+      )
+      return answer && answer.menu
+    } catch (error) {
+      console.error("A menu could not be loaded", error)
+      return null
+    }
+  }
+)
+
+async function getEntry<Found>(path: string): Promise<Found | null> {
+  const answer = await getLive<{ entry: Found }>(path)
+  return answer && answer.entry
+}
+
+async function getLive<Answer>(path: string): Promise<Answer | null> {
   const answer = await get(path)
   if (answer.status === 404) {
     return null
@@ -70,7 +102,7 @@ async function getLive<Found>(path: string): Promise<Found | null> {
   if (!answer.ok) {
     throw new Error(`Medusa answered ${answer.status} for ${path}`)
   }
-  return (await answer.json()).entry
+  return await answer.json()
 }
 
 /**
@@ -112,5 +144,5 @@ export async function getPreview(
 const localeQuery = (locale: string) =>
   locale && `?${new URLSearchParams({ locale })}`
 
-const get = (path: string,headers?: Record<string, string>) =>
+const get = (path: string, headers?: Record<string, string>) =>
   getFromStore(`content/${path}`, headers)

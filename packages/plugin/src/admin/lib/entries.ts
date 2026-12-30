@@ -26,7 +26,7 @@ import type { MedusaEdit } from "./medusa-edits"
 import { listPlacements } from "./placements"
 import { DetailedError, postWithDetails, sdk } from "./sdk"
 import type { LanguageStatus } from "./translation-status"
-import { isRefusal } from "./use-error-text"
+import { isMissing, isRefusal } from "./use-error-text"
 
 /** The parts of a listed entry that the screens use. */
 export type ListedEntry = {
@@ -49,7 +49,11 @@ export type ListedEntry = {
 }
 
 /** Only a list has the status of the translations, for each language of the store. */
-export type EntryInList = ListedEntry & { translation_status: LanguageStatus[] }
+export type EntryInList = Omit<ListedEntry, "draft"> & {
+  /** And the number of items in the lists that the entry itself has. */
+  draft: ListedEntry["draft"] & { item_count: number | null }
+  translation_status: LanguageStatus[]
+}
 
 export type EntryList = { entries: EntryInList[]; count: number }
 
@@ -82,12 +86,21 @@ export const useEntries = (
 type Definitions = {
   content_types: DefinitionDescription[]
   block_types: BlockDescription[]
+  /** Where a storefront shows menus, by the plugin's options. */
+  menu_places: MenuPlace[]
+}
+
+export type MenuPlace = {
+  /** What a storefront asks for. */
+  role: string
+  /** What to call it. */
+  name: string
 }
 
 const loadDefinitions = () =>
   sdk.client.fetch<Definitions>("/admin/content/definitions")
 
-/** For the names of the content types. */
+/** For the names of the content types, and the places of menus. */
 export const useDefinitions = () =>
   useQuery({
     queryKey: [QUERY_KEY, "definitions"],
@@ -97,6 +110,8 @@ export const useDefinitions = () =>
 
 /** An entry with its whole draft. */
 export type Entry = Omit<ListedEntry, "draft"> & {
+  /** When it was published last. `null` when it is not live. */
+  published_at: string | null
   draft: ListedEntry["draft"] & StoredDraft
   medusa_edits: MedusaEdit[] | null
 }
@@ -315,6 +330,20 @@ export const useVersions = (id: string) =>
     networkMode: "always",
   })
 
+/** Who published an entry last, where that can be told. */
+export const useLastPublisher = (id: string, publishedAt: string | null) =>
+  useQuery({
+    // Another one after each publish.
+    queryKey: [QUERY_KEY, "last-publisher", id, publishedAt],
+    queryFn: async () => {
+      const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
+      const { versions } = await loadVersions(id, { limit: 1 }, signal)
+      return versions[0]?.published_by?.name ?? null
+    },
+    enabled: publishedAt !== null,
+    networkMode: "always",
+  }).data
+
 /** A version, which never changes. */
 export const useVersion = (id: string | undefined, number: number | undefined) =>
   useQuery({
@@ -495,3 +524,24 @@ export const unpublishEntry = (id: string) =>
 
 export const deleteEntry = (id: string) =>
   sdk.client.fetch(`${ENTRIES}/${id}`, { method: "DELETE" })
+
+/**
+ * Deletes an entry for good. One that is gone already, or whose answer was lost, counts
+ * as deleted too.
+ */
+export async function deleteForGood(entry: Pick<Entry, "id">): Promise<void> {
+  try {
+    await deleteEntry(entry.id)
+  } catch (error) {
+    if (isMissing(error)) {
+      return
+    }
+    if (!isRefusal(error)) {
+      const found = await readEntry(entry as Entry)
+      if ("failure" in found && found.failure.reason === "deleted") {
+        return
+      }
+    }
+    throw error
+  }
+}

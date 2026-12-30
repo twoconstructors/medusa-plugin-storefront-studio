@@ -20,7 +20,7 @@ describe("the title in a language", () => {
     const scope = {} as MedusaStoreRequest["scope"]
     const languages = { locale: DE, original: null, others: [DE] }
     const texts = new Map([["sfentry_1", { title: "Hemd" }]])
-    return (await withBlocks(scope, entry, languages, texts)).title
+    return (await withBlocks(scope, entry, languages, texts, [])).title
   }
 
   it("is Medusa's translation", async () => {

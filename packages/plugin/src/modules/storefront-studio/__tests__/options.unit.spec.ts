@@ -14,6 +14,16 @@ describe("parseOptions", () => {
       defaultLocale: null,
       extraLocales: [],
       storefronts: [],
+      menus: [
+        { role: "header", name: "Header" },
+        { role: "footer", name: "Footer" },
+      ],
+      paths: {
+        page: "/:slug",
+        product: "/products/:handle",
+        collection: "/collections/:handle",
+        category: "/categories/:handle",
+      },
       formNotifications: null,
     }
     expect(parseOptions()).toEqual(none)
@@ -22,6 +32,7 @@ describe("parseOptions", () => {
         defaultLocale: null,
         extraLocales: null,
         storefronts: null,
+        menus: null,
         formNotifications: null,
       })
     ).toEqual(none)
@@ -35,6 +46,61 @@ describe("parseOptions", () => {
         database: {},
       })
     ).toMatchObject({ defaultLocale: "en-US", extraLocales: [latvian] })
+  })
+
+  it("takes the places of menus, also none", () => {
+    const menus = [{ role: "main-2", name: " Main " }]
+    expect(parseOptions({ menus }).menus).toEqual([
+      { role: "main-2", name: "Main" },
+    ])
+    expect(parseOptions({ menus: [] }).menus).toEqual([])
+  })
+
+  it.each([
+    ["menus", {}],
+    ["menus[0]", ["header"]],
+    ["menus[0].role", [{ name: "Header" }]],
+    ["menus[0].role", [{ role: "Header", name: "Header" }]],
+    ["menus[0].role", [{ role: "menu:header", name: "Header" }]],
+    ["menus[0].name", [{ role: "header" }]],
+    ["menus[0].label", [{ role: "header", name: "Header", label: "x" }]],
+    [
+      "menus[1].role",
+      [
+        { role: "header", name: "Header" },
+        { role: "header", name: "Again" },
+      ],
+    ],
+  ])("refuses %s of %j", (path, menus) => {
+    expect(() => parseOptions({ menus })).toThrow(`The option "${path}"`)
+  })
+
+  it("has the store's own paths, also for the products of its storefronts", () => {
+    const { paths, storefronts } = parseOptions({
+      ...withStorefront({}),
+      paths: { page: "/pages/:slug", product: "/p/:handle" },
+    })
+    expect(paths).toEqual({
+      page: "/pages/:slug",
+      product: "/p/:handle",
+      collection: "/collections/:handle",
+      category: "/categories/:handle",
+    })
+    expect(storefronts[0]).toMatchObject({
+      page_path: "/pages/:slug",
+      product_path: "/p/:handle",
+    })
+  })
+
+  it.each([
+    ["paths", "/:slug"],
+    ["paths.post", { post: "/blog/:slug" }],
+    ["paths.page", { page: "/:handle" }],
+    ["paths.page", { page: "/pages" }],
+    ["paths.product", { product: "/:country/products/:handle" }],
+    ["paths.category", { category: "categories/:handle" }],
+  ])("refuses %s when it is wrong", (path, paths) => {
+    expect(() => parseOptions({ paths })).toThrow(`The option "${path}"`)
   })
 
   it("names a template when the option for emails does not", () => {
@@ -66,6 +132,7 @@ describe("parseOptions", () => {
         ...shop,
         sales_channel_ids: null,
         preview_path: "/preview",
+        page_path: "/:slug",
         product_path: "/products/:handle",
       },
       {
@@ -73,6 +140,7 @@ describe("parseOptions", () => {
         url: "https://balticlinen.example/lv",
         sales_channel_ids: ["sc_1", "sc_2"],
         preview_path: "/api/preview",
+        page_path: "/:slug",
         product_path: "/shop/:handle",
       },
     ])

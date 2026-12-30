@@ -1,45 +1,62 @@
 import type { ReactNode } from "react"
 import type { RichTextDocument, RichTextNode } from "./types.js"
 
+type Props = {
+  content: RichTextDocument | null
+  /**
+   * Gives the address for a link, such as one with a language before it. Gets only
+   * safe ones. Without it, a link leads where the editor said.
+   */
+  linkTo?: (url: string) => string
+}
+
 /**
  * Renders the document that the Store API returns for a rich text. A node that
  * it does not know is left out, and a mark that it does not know has no effect.
  */
-export function RichText({ content }: { content: RichTextDocument | null }) {
-  return <>{renderBlocks(content?.content)}</>
+export function RichText({ content, linkTo = (url) => url }: Props) {
+  return <>{renderBlocks(content?.content, linkTo)}</>
 }
 
-function renderBlocks(nodes: RichTextNode[] = []): ReactNode {
+type LinkTo = NonNullable<Props["linkTo"]>
+
+function renderBlocks(
+  nodes: RichTextNode[] = [],
+  linkTo: LinkTo
+): ReactNode {
   return nodes.map((node, index) => {
     switch (node.type) {
       case "paragraph":
-        return <p key={index}>{renderInline(node.content)}</p>
+        return <p key={index}>{renderInline(node.content, linkTo)}</p>
       case "heading":
         return node.attrs?.level === 2 ? (
-          <h2 key={index}>{renderInline(node.content)}</h2>
+          <h2 key={index}>{renderInline(node.content, linkTo)}</h2>
         ) : (
-          <h3 key={index}>{renderInline(node.content)}</h3>
+          <h3 key={index}>{renderInline(node.content, linkTo)}</h3>
         )
       case "bulletList":
-        return <ul key={index}>{renderItems(node.content)}</ul>
+        return <ul key={index}>{renderItems(node.content, linkTo)}</ul>
       case "orderedList":
-        return <ol key={index}>{renderItems(node.content)}</ol>
+        return <ol key={index}>{renderItems(node.content, linkTo)}</ol>
       default:
         return null
     }
   })
 }
 
-function renderItems(nodes: RichTextNode[] = []): ReactNode {
+function renderItems(nodes: RichTextNode[] = [], linkTo: LinkTo): ReactNode {
   return nodes.map((node, index) =>
     node.type === "listItem" ? (
-      <li key={index}>{renderBlocks(node.content)}</li>
+      <li key={index}>{renderBlocks(node.content, linkTo)}</li>
     ) : null
   )
 }
 
 /** A link with a bold word is several nodes, but one link for the visitor. */
-function renderInline(nodes: RichTextNode[] = []): ReactNode {
+function renderInline(
+  nodes: RichTextNode[] = [],
+  linkTo: LinkTo
+): ReactNode {
   const parts: { href: string | undefined; nodes: RichTextNode[] }[] = []
   for (const node of nodes) {
     const href = linkOf(node)
@@ -55,7 +72,7 @@ function renderInline(nodes: RichTextNode[] = []): ReactNode {
     return href === undefined ? (
       texts
     ) : (
-      <a key={index} href={href}>
+      <a key={index} href={linkTo(href)}>
         {texts}
       </a>
     )

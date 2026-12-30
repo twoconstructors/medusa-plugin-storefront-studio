@@ -4,7 +4,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import { rolesOfTypes } from "../../modules/storefront-studio/placements"
+import { isRoleOfType } from "../../modules/storefront-studio/placements"
 import { deleteEntryOfGone } from "./delete-entry-of-gone"
 import { unknownChannels } from "./unknown-channels"
 
@@ -20,7 +20,7 @@ export const deleteChannelEntryStep = createStep(
     slot: { role: string; sales_channel_id: string },
     { container }
   ) => {
-    if (!rolesOfTypes().includes(slot.role)) {
+    if (!isRoleOfType(slot.role)) {
       throw new MedusaError(
         MedusaError.Types.INVALID_DATA,
         `A sales channel has no entry of its own for "${slot.role}".`

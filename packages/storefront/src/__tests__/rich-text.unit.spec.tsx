@@ -127,4 +127,20 @@ describe("RichText", () => {
   ])("shows only the text of a link to %j", (href) => {
     expect(render(paragraph(text("a", link(href))))).toBe("<p>a</p>")
   })
+
+  it("gives a link the address that the storefront wants", () => {
+    const list = {
+      type: "bulletList",
+      content: [
+        item(paragraph(text("a", link("/b")), text("c", link("javascript:d")))),
+      ],
+    }
+    const rendered = renderToStaticMarkup(
+      <RichText
+        content={{ type: "doc", content: [list] }}
+        linkTo={(url) => `/lv${url}`}
+      />
+    )
+    expect(rendered).toBe('<ul><li><p><a href="/lv/b">a</a>c</p></li></ul>')
+  })
 })

@@ -16,18 +16,21 @@ import { RestoreButton, type useRestore } from "./restore"
 export const HISTORY_BUTTON_ID = "sfs-history"
 
 /**
- * The versions of the settings, over their form. They have no preview, so the one that
+ * The versions of the settings or of a menu, over their form. They have no preview, so the one that
  * is chosen says in words what is different in it.
  */
 export const SettingsHistory = ({
   editor,
   restore,
   languageName,
+  focusAfter = () => document.getElementById(HISTORY_BUTTON_ID)?.focus(),
   onClose,
 }: {
   editor: DraftEditor
   restore: ReturnType<typeof useRestore>
   languageName: (code: string) => string
+  /** Gives the focus back to what opened it. */
+  focusAfter?: () => void
   onClose: () => void
 }) => {
   const { t } = useTranslation()
@@ -47,7 +50,7 @@ export const SettingsHistory = ({
           event.preventDefault()
           // Unless the form says why nothing was restored.
           if (!document.activeElement?.closest(".sfs-problems")) {
-            document.getElementById(HISTORY_BUTTON_ID)?.focus()
+            focusAfter()
           }
         }}
       >

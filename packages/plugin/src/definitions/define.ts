@@ -27,6 +27,18 @@ export type ContentTypeDefinition = Definition & {
    * it. There is one such entry for each sales channel, and one for all others.
    */
   role?: string
+  /**
+   * There is one such entry for each place too, which is a part of the role: that of
+   * a menu is `menu:header`. The option `menus` has the places.
+   */
+  hasPlaces?: true
+  /** Whether the one for all other channels can be deleted, as any other can. */
+  canLoseDefault?: true
+  /**
+   * Its entries have a title without an address: a name for editors, which is the
+   * same in every language and which no store route returns.
+   */
+  isNamed?: true
 }
 
 type DefinitionOf<Fields extends Definition["fields"]> = Definition<

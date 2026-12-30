@@ -656,6 +656,33 @@ test("an image is among the changes that someone else was faster with", async ({
   ])
 })
 
+test("an Escape as soon as the library opens closes only the library", async ({
+  page,
+  store,
+  openHero,
+}) => {
+  const image = await store("shirt.png")
+  await openHero({ image })
+  await replace(page).evaluate((button: HTMLElement) => {
+    // Sooner than any key of a person or of Playwright.
+    new MutationObserver((_changes, observer) => {
+      if (document.querySelectorAll("[role=dialog]").length === 2) {
+        observer.disconnect()
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "Escape",
+            bubbles: true,
+            cancelable: true,
+          })
+        )
+      }
+    }).observe(document.body, { childList: true, subtree: true })
+    button.click()
+  })
+  await expect(picker(page)).toBeHidden()
+  await expect(replace(page)).toBeFocused()
+})
+
 test("an image is chosen and removed with the keyboard only", async ({
   page,
   store,

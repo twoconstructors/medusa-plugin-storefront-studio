@@ -1,4 +1,4 @@
-import { parseLink } from "./links"
+import { parseFieldLink, parseTarget } from "./links"
 import { parseRichText, type RichTextDocument } from "./rich-text"
 import { isStorableText } from "./storable-text"
 
@@ -56,6 +56,18 @@ export type StoreImage = {
 /** By id. Has only images that exist. */
 export type StoreImages = ReadonlyMap<string, StoreImage>
 
+/** Where the target of a link is now, and its name. */
+export type StoreTarget = { url: string; name: string }
+
+/**
+ * By the stored link, such as `page:sfentry_01…`. Has only targets to which a
+ * visitor can be sent.
+ */
+export type StoreTargets = ReadonlyMap<string, StoreTarget>
+
+/** What the values of one answer name, looked up before. */
+export type StoreSources = { images: StoreImages; targets: StoreTargets }
+
 /** A product or a collection of Medusa, which a storefront loads itself. */
 export type StoreReference = { id: string }
 
@@ -109,8 +121,13 @@ export type FieldDefinition = {
   onlyWhen?: FieldCondition
   /** Checks a value that is not `null` and returns it as it is stored. */
   parse(value: unknown): { value: FieldValue } | { problem: FieldProblem }
-  /** `undefined` for an image that is not one of `images`. */
-  toStore(value: FieldValue, images: StoreImages): StoreValue | undefined
+  /**
+   * Only of a `text`: the link beside it whose target's name stands in for an empty
+   * one. It is then not required. The plugin's menu has it, and no helper takes it.
+   */
+  nameOf?: string
+  /** `undefined` for an image or a target of a link that is not in `sources`. */
+  toStore(value: FieldValue, sources: StoreSources): StoreValue | undefined
 }
 
 /**
@@ -129,6 +146,13 @@ export type ListDefinition<Model = string> = {
   model: Model
   /** Of an item, which cannot have a list itself. */
   fields: Record<string, FieldDefinition>
+  /**
+   * Makes the list a tree, in the order in which it is read: the `number` of an item
+   * that says how deep it is. The first is at 0, and none is more than one deeper
+   * than the one before it. Only the plugin's own lists can have it, so the helper
+   * does not take it.
+   */
+  depthField?: string
 }
 
 type TextOptions = { label?: string; required?: boolean }
@@ -239,7 +263,7 @@ export const field = {
       "link",
       options,
       (text) => {
-        const link = text.trim() === "" ? "" : parseLink(text)
+        const link = text.trim() === "" ? "" : parseFieldLink(text)
         return link !== null
           ? { value: link }
           : {
@@ -250,12 +274,22 @@ export const field = {
               },
             }
       },
-      (value) => (value === "" ? null : { url: String(value) })
+      (value, { targets }) => {
+        const link = String(value)
+        if (link === "") {
+          return null
+        }
+        if (!parseTarget(link)) {
+          return { url: link }
+        }
+        const target = targets.get(link)
+        return target && { url: target.url }
+      }
     ),
 
   /** The id of an image, which a storefront never sees. */
   image: (options: TextOptions = {}) =>
-    textField("image", options, plainText, (value, images) =>
+    textField("image", options, plainText, (value, { images }) =>
       value === "" ? null : images.get(String(value))
     ),
 

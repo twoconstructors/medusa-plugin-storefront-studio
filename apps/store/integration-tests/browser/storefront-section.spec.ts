@@ -4,6 +4,7 @@ import { expect, openAdmin, PHONE, test } from "./test"
 const LIST = "**/admin/content/entries?*"
 const SECTIONS = [
   "Pages",
+  "Menus",
   "Media",
   "Form messages",
   "Product descriptions",
@@ -38,6 +39,7 @@ test("the menu item leads to the pages", async ({ page }) => {
   await expect(ourMenu(page).getByRole("paragraph")).toHaveText([
     "Website",
     "Pages",
+    "Menus",
     "Media",
     "Form messages",
     "Store",

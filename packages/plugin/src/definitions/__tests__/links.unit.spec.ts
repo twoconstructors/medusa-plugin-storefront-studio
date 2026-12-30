@@ -1,4 +1,4 @@
-import { parseLink } from "../links"
+import { parseFieldLink, parseLink, parseTarget } from "../links"
 
 describe("parseLink", () => {
   it.each([
@@ -43,5 +43,34 @@ describe("parseLink", () => {
     "#top",
   ])("refuses %j", (link) => {
     expect(parseLink(link)).toBeNull()
+  })
+})
+
+describe("a link to a target", () => {
+  it.each(["page", "product", "collection", "category"])(
+    "names a %s in a field",
+    (kind) => {
+      expect(parseFieldLink(` ${kind}:id_1 `)).toBe(`${kind}:id_1`)
+      expect(parseTarget(`${kind}:id_1`)).toEqual({ kind, id: "id_1" })
+    }
+  )
+
+  it.each([
+    "page:",
+    "page: id",
+    "Page:id",
+    "post:id",
+    "page:a b",
+    "page:a\0",
+    `page:${"a".repeat(101)}`,
+  ])("is not %j", (link) => {
+    expect(parseFieldLink(link)).toBeNull()
+    expect(parseTarget(link)).toBeUndefined()
+  })
+
+  it("cannot be in a rich text, and no address is one", () => {
+    expect(parseLink("page:id_1")).toBeNull()
+    expect(parseTarget("/page:id")).toBeUndefined()
+    expect(parseTarget(null)).toBeUndefined()
   })
 })

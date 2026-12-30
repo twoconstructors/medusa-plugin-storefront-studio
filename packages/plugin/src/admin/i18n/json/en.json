@@ -341,6 +341,170 @@
         "noChannels": "The product is in no sales channel, so no storefront shows it."
       }
     },
+    "menus": {
+      "title": "Menus",
+      "text": "A storefront asks for a menu by its place, such as the header.",
+      "untitled": "Untitled menu",
+      "loading": "Loading menus",
+      "error": "The menus could not be loaded",
+      "create": "Create",
+      "columns": {
+        "name": "Name",
+        "place": "Place",
+        "usedBy": "Used by",
+        "items": "Items"
+      },
+      "usedBy": {
+        "default": "All channels without their own",
+        "deleted": "Deleted sales channel",
+        "unknown": "Unknown sales channel"
+      },
+      "empty": {
+        "title": "No menus yet",
+        "text": "Create the menu for your storefront’s header first. Visitors see it once you publish it.",
+        "create": "Create menu"
+      },
+      "new": {
+        "title": "Create menu",
+        "name": "Name",
+        "nameHint": "Only shown in this admin",
+        "needsName": "Give the menu a name.",
+        "place": "Place",
+        "placeHint": "The storefront’s code decides which places exist",
+        "placeTaken": "{{name}} (has its menu)",
+        "noPlaces": "The plugin’s options have no places for menus.",
+        "usedBy": "Used by",
+        "default": "All channels without their own",
+        "defaultText": "Every sales channel uses it that has no menu of its own in this place",
+        "defaultTaken": "{{title}} already does this. To change it, edit that menu.",
+        "channel": "One sales channel",
+        "channelText": "That channel stops using the default menu when you publish this one",
+        "salesChannel": "Sales channel",
+        "chooseChannel": "Choose a sales channel",
+        "needsChannel": "Choose a sales channel.",
+        "channelTaken": "{{name}} (has {{title}})",
+        "taken": "{{title}} is there already. Choose another place or sales channel.",
+        "start": "Start from",
+        "empty": "An empty menu",
+        "copy": "A copy of {{title}}",
+        "notYet": "Nothing changes on the storefront until you publish the menu.",
+        "create": "Create",
+        "done": "{{title}} was created",
+        "wasThere": "{{title}} was there already, so no other menu was created"
+      },
+      "delete": {
+        "title": "Delete {{title}}?",
+        "neverLive": "It was never published, so nothing changes on the storefront.",
+        "default": "Sales channels without a menu of their own have none in the place “{{place}}” from then on.",
+        "takesOver": "{{other}} takes over at once in {{channel}}.",
+        "unknown": "The default menu of the place “{{place}}” takes over at once in {{channel}}, if one is published.",
+        "noDefault": "{{channel}} has no menu in the place “{{place}}” from then on.",
+        "nobody": "Its sales channel was deleted, so nothing changes on the storefront.",
+        "forGood": "The menu is deleted with its translations and all earlier versions. It can’t be undone.",
+        "confirm": "Delete",
+        "done": "{{title}} was deleted"
+      },
+      "editor": {
+        "loading": "Loading the menu",
+        "error": "The menu could not be loaded",
+        "missing": {
+          "title": "This menu doesn’t exist",
+          "text": "It may have been deleted, on its own or with its sales channel.",
+          "back": "Back to the menus"
+        },
+        "used": {
+          "place": "Place",
+          "usedBy": "Used by",
+          "lastPublished": "Last published",
+          "never": "Not yet",
+          "by": "{{date}}, by {{name}}"
+        },
+        "actions": {
+          "label": "Menu actions",
+          "rename": "Rename",
+          "delete": "Delete"
+        },
+        "rename": {
+          "title": "Rename menu",
+          "text": "The name is only shown in this admin.",
+          "name": "Name",
+          "confirm": "Rename"
+        },
+        "publish": "Publish {{title}}",
+        "live": "{{title}} is live",
+        "goesLive": "It goes live for all sales channels that have no menu of their own in the place “{{place}}”.",
+        "goesLive_channel": "It goes live for {{channel}} in the place “{{place}}”.",
+        "items": {
+          "title": "Items",
+          "text": "Drag to reorder. Drag right to put an item under the one above, up to three levels.",
+          "add": "Add item",
+          "footer": "Links follow their target. If a page’s address changes, the menu needs no new publish.",
+          "empty": "No items yet",
+          "emptyText": "Add a page, a product, a collection, a web address, or a heading for the items below it.",
+          "heading": "A heading with no link",
+          "headingBadge": "Heading",
+          "unnamed": "Item without a label",
+          "edit": "Edit {{name}}",
+          "moveIn": "Put under the item above",
+          "moveOut": "Move one level out",
+          "moveInKeys": "{{altKey}} →",
+          "moveOutKeys": "{{altKey}} ←",
+          "reasons": {
+            "isFirst": "This is the first one here.",
+            "isLast": "This is the last one here.",
+            "nothingAbove": "There is no item above it on this level.",
+            "isDeep": "A menu has up to three levels.",
+            "isOut": "This is on the first level already."
+          },
+          "how": "To move it, press Space, then the up and down keys for its place and the left and right keys for its level, and Space again. Escape puts it back.",
+          "pickedUp": "{{name}} is picked up. It is {{position}} of {{count}} on the first level.",
+          "pickedUp_under": "{{name}} is picked up. It is {{position}} of {{count}} under {{parent}}.",
+          "over": "{{name}} would be {{position}} of {{count}} on the first level.",
+          "over_under": "{{name}} would be {{position}} of {{count}} under {{parent}}.",
+          "moved": "{{name}} is now {{position}} of {{count}} on the first level.",
+          "moved_under": "{{name}} is now {{position}} of {{count}} under {{parent}}.",
+          "putBack": "{{name}} stays where it was.",
+          "hidden": {
+            "not_live": "Hidden: page isn’t published",
+            "not_published": "Hidden: product is a draft",
+            "no_channel": "Hidden: product is in no sales channel",
+            "inactive": "Hidden: category isn’t active",
+            "inactive_above": "Hidden: a category above isn’t active",
+            "unknown": "Hidden: deleted",
+            "off": "Hidden: switched off in {{language}}",
+            "channel": "Hidden in {{names}}",
+            "channel_above": "Hidden in {{names}} with {{name}}",
+            "above": "Hidden with {{name}}",
+            "channels": "Hidden in {{count}} sales channels",
+            "channels_above": "Hidden in {{count}} sales channels with {{name}}"
+          },
+          "remove": {
+            "title": "Remove {{name}}?",
+            "text": "It is removed with its translations.",
+            "text_below_one": "It is removed with the item under it, and with their translations.",
+            "text_below_other": "It is removed with the {{count}} items under it, and with their translations.",
+            "forGood": "It can’t be undone, and neither can what you changed before it.",
+            "confirm": "Remove"
+          }
+        },
+        "item": {
+          "add": "Add item",
+          "edit": "Edit item",
+          "translate": "Edit item in {{language}}",
+          "translateHint": "Leave empty to use its own name in this language",
+          "link": "Link",
+          "done": "Done",
+          "label": "Label",
+          "labelHint": "Leave empty to use its own name in each language",
+          "labelHintAlone": "Leave empty to use its own name",
+          "needsLabel": "Give the item a label.",
+          "visitors": "What visitors see",
+          "hidden": "If the target is unpublished, deleted or not sold in a storefront’s channel, the item and everything under it are left out there.",
+          "remove": "Remove item",
+          "save": "Save"
+        }
+      }
+    },
     "media": {
       "title": "Media",
       "text": "Images for your pages. Product photos stay with their products.",
@@ -619,9 +783,11 @@
           "goesLive": "This page goes live",
           "goesLive_product": "This description goes live",
           "goesLive_settings": "These settings go live",
+          "goesLive_menu": "This menu goes live",
           "goesLiveAt": "Visitors find it at {{address}}",
           "goesLiveAt_product": "In place of Medusa’s plain one",
           "goesLiveAt_settings": "Your storefront shows them on every page",
+          "goesLiveAt_menu": "Your storefront shows it in its place",
           "fields": {
             "changed": "{{fields}} changed",
             "confirmed": "{{fields}} marked as still correct",
@@ -657,9 +823,11 @@
         "publish": "The page was not published.",
         "publish_product": "The description was not published.",
         "publish_settings": "The site settings were not published.",
+        "publish_menu": "The menu was not published.",
         "maybe_publish": "The page may be published already, but the answer was lost.",
         "maybe_publish_product": "The description may be published already, but the answer was lost.",
         "maybe_publish_settings": "The site settings may be published already, but the answer was lost.",
+        "maybe_publish_menu": "The menu may be published already, but the answer was lost.",
         "restore": "The version was not restored.",
         "maybe_restore": "The version may be your draft already, but the answer was lost."
       },
@@ -669,14 +837,17 @@
         "no_answer_maybe_publish": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the page is live.",
         "no_answer_maybe_publish_product": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the description is live.",
         "no_answer_maybe_publish_settings": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the site settings are live.",
+        "no_answer_maybe_publish_menu": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the menu is live.",
         "no_answer_restore": "The connection was lost, or the server has a problem. Your draft is as it was. Try again.",
         "no_answer_maybe_restore": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether it is. Until then, you can’t change anything.",
         "conflict": "Someone else saved this page first.",
         "conflict_product": "Someone else saved this description first.",
         "conflict_settings": "Someone else saved the site settings first.",
+        "conflict_menu": "Someone else saved this menu first.",
         "deleted": "This page was deleted in the meantime. Copy the texts that you want to keep.",
         "deleted_product": "This description was deleted in the meantime, on its own or with its product. Copy the texts that you want to keep.",
         "deleted_settings": "These settings were deleted in the meantime, on their own or with their sales channel. Copy the texts that you want to keep.",
+        "deleted_menu": "This menu was deleted in the meantime, on its own or with its sales channel. Copy the texts that you want to keep.",
         "signed_out": "Your login has ended. Sign in again in another tab, then come back and try again.",
         "maybe_created": "The connection was lost while this page was being created, so it may exist already. Look for it in the list of pages. If it is there and you create it again, you have it twice."
       },
@@ -687,9 +858,11 @@
         "title": "{{name}} saved this page while you were editing",
         "title_product": "{{name}} saved this description while you were editing",
         "title_settings": "{{name}} saved the site settings while you were editing",
+        "title_menu": "{{name}} saved this menu while you were editing",
         "titleNoName": "This page was saved while you were editing",
         "titleNoName_product": "This description was saved while you were editing",
         "titleNoName_settings": "The site settings were saved while you were editing",
+        "titleNoName_menu": "This menu was saved while you were editing",
         "notSaved_one": "Your last change isn’t saved.",
         "notSaved_other": "Your last {{count}} changes aren’t saved.",
         "copy": "Copy what you need, then load {{name}}’s version and carry on from there.",
@@ -735,6 +908,7 @@
         "publishing": "The page is being published.",
         "publishing_product": "The description is being published.",
         "publishing_settings": "The site settings are being published.",
+        "publishing_menu": "The menu is being published.",
         "viewing": "You’re looking at an earlier version.",
         "undone": "Undone. {{changes}}",
         "redone": "Redone. {{changes}}"
@@ -765,10 +939,12 @@
           "live": "The live page doesn’t change.",
           "live_product": "The live description doesn’t change.",
           "live_settings": "The live settings don’t change.",
+          "live_menu": "The live menu doesn’t change.",
           "action": "Replace draft"
         }
       },
       "titleField": "Title",
+      "titleField_menu": "Name",
       "titleHint": "Shown in this admin, and as the page’s name in menus and search results",
       "titleExample": "About us",
       "link": "https://… or /page",
@@ -839,6 +1015,90 @@
           "draft": "Draft",
           "proposed": "Proposed",
           "rejected": "Rejected"
+        }
+      },
+      "linkTarget": {
+        "choose": "Choose a link",
+        "chooseLabel": "Choose a page or product: {{label}}",
+        "edit": "Edit link",
+        "editLabel": "Edit: {{label}}",
+        "kind": "Links to",
+        "kindHint": "Page, product, collection, product category, web address, or a heading with no link",
+        "remove": "Remove link",
+        "save": "Save",
+        "follows": "The link follows the page or product, also when its address changes.",
+        "namesFailed": "The names of what the links lead to could not be loaded.",
+        "kinds": {
+          "page": "Page",
+          "product": "Product",
+          "collection": "Collection",
+          "category": "Product category",
+          "address": "Web address",
+          "heading": "Heading with no link"
+        },
+        "gone": {
+          "page": "Deleted page",
+          "product": "Deleted product",
+          "collection": "Deleted collection",
+          "category": "Deleted category"
+        },
+        "goneNamed": "{{name}} (deleted)",
+        "unnamed": {
+          "page": "Unknown page",
+          "product": "Unknown product",
+          "collection": "Unknown collection",
+          "category": "Unknown category"
+        },
+        "missing": {
+          "page": "Choose a page.",
+          "product": "Choose a product.",
+          "collection": "Choose a collection.",
+          "category": "Choose a category.",
+          "address": "Type an address."
+        },
+        "statuses": {
+          "not_live": "Hidden: the page is not published",
+          "not_published": "Hidden: the product is not published",
+          "no_channel": "Hidden: the product is in no sales channel",
+          "inactive": "Hidden: the category is not active, or is internal",
+          "inactive_above": "Hidden: a category above it is not active, or is internal",
+          "unknown_page": "This page doesn’t exist any more",
+          "unknown_product": "This product doesn’t exist any more",
+          "unknown_collection": "This collection doesn’t exist any more",
+          "unknown_category": "This category doesn’t exist any more",
+          "not_allowed": "Your role may not see products"
+        },
+        "lists": {
+          "page": {
+            "choose": "Choose a page",
+            "search": "Search pages",
+            "loading": "Loading pages…",
+            "failed": "The pages could not be loaded.",
+            "more_one": "{{count}} more. Search for its name.",
+            "more_other": "{{count}} more. Search for a name.",
+            "noResults": "No page matches your search.",
+            "noneInStore": "There are no pages yet."
+          },
+          "product": {
+            "choose": "Choose a product",
+            "search": "Search products",
+            "loading": "Loading products…",
+            "failed": "The products could not be loaded.",
+            "more_one": "{{count}} more. Search for its name.",
+            "more_other": "{{count}} more. Search for a name.",
+            "noResults": "No product matches your search.",
+            "noneInStore": "There are no products in Medusa yet."
+          },
+          "category": {
+            "choose": "Choose a category",
+            "search": "Search categories",
+            "loading": "Loading categories…",
+            "failed": "The categories could not be loaded.",
+            "more_one": "{{count}} more. Search for its name.",
+            "more_other": "{{count}} more. Search for a name.",
+            "noResults": "No category matches your search.",
+            "noneInStore": "There are no categories in Medusa yet."
+          }
         }
       },
       "collection": {
@@ -944,6 +1204,7 @@
         "text": "A language that is off gets “page not found”.",
         "text_product": "A language that is off shows Medusa’s plain description.",
         "text_settings": "A language that is off shows the original settings.",
+        "text_menu": "A language that is off shows the original menu.",
         "text_homepage": "A language that is off gets “page not found” at this page’s address. As the homepage, it still shows there, in the original."
       },
       "channels": {
@@ -978,11 +1239,14 @@
         "noneMissing": "No text is missing.",
         "fallback": "Missing texts show in {{language}}. Blocks are the same in every language, so add, move or set them up in the original.",
         "fallback_unnamed": "Missing texts show in the original language. Blocks are the same in every language, so add, move or set them up in the original.",
+        "fallbackMenu": "Missing texts show in {{language}}. The items are the same in every language, so add, move or remove them in the original.",
+        "fallbackMenu_unnamed": "Missing texts show in the original language. The items are the same in every language, so add, move or remove them in the original.",
         "fallbackSettings": "Missing texts show in {{language}}. Social links are the same in every language, so add or remove them, or choose their network, in the original.",
         "fallbackSettings_unnamed": "Missing texts show in the original language. Social links are the same in every language, so add or remove them, or choose their network, in the original.",
         "isOff": "This page is off in {{language}}, so visitors don’t see it there.",
         "isOff_product": "This description is off in {{language}}, so visitors see Medusa’s plain one there. You can turn it on when you publish.",
         "isOff_settings": "The settings are off in {{language}}, so visitors see the original ones there. You can turn them on when you publish.",
+        "isOff_menu": "The menu is off in {{language}}, so visitors see the original one there. You can turn it on when you publish.",
         "isOff_homepage": "This page is off in {{language}}, so visitors see it there only as the homepage, in the original.",
         "text": "{{language}}: {{text}}",
         "text_unnamed": "Original: {{text}}",
@@ -1109,6 +1373,12 @@
         "required": "Choose at least one product",
         "required_inBlock": "{{block}}: choose at least one product",
         "unknown_product": "A product here doesn’t exist any more. Remove it."
+      },
+      "link": {
+        "unknown_page": "This page doesn’t exist any more. Choose something else, or remove the link.",
+        "unknown_product": "This product doesn’t exist any more. Choose something else, or remove the link.",
+        "unknown_collection": "This collection doesn’t exist any more. Choose something else, or remove the link.",
+        "unknown_category": "This category doesn’t exist any more. Choose something else, or remove the link."
       },
       "collection": {
         "required": "Choose a collection",

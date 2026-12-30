@@ -8,6 +8,10 @@ import type {
   StoreEntryList,
   WholeStoreEntry,
 } from "medusa-plugin-storefront-studio/api/store/content/entries/store-entry"
+import type {
+  StoreMenu,
+  StoreMenuItem,
+} from "medusa-plugin-storefront-studio/api/store/content/menus/store-menu"
 import {
   blockTypes,
   contentTypes,
@@ -25,6 +29,8 @@ import type {
   HeroFields,
   Image,
   ImageWithTextFields,
+  Menu,
+  MenuItem,
   PageFields,
   PreviewEntry,
   ProductFields,
@@ -49,7 +55,11 @@ const sameTypes: [
   IsSame<EntryList, StoreEntryList>,
   IsSame<Entry, WholeStoreEntry>,
   IsSame<PreviewEntry, WholeStoreEntry<string | null>>,
-] = [true, true, true, true]
+  // The items hold items, which cannot be written out without an end.
+  IsSame<Omit<Menu, "items">, Omit<StoreMenu, "items">>,
+  IsSame<Omit<MenuItem, "children">, Omit<StoreMenuItem, "children">>,
+  IsSame<keyof Menu | keyof MenuItem, keyof StoreMenu | keyof StoreMenuItem>,
+] = [true, true, true, true, true, true, true]
 
 const document: RichTextDocument = {
   type: "doc",
@@ -203,7 +213,7 @@ const fieldsOf = (
   definition: Definition | undefined,
   row: object,
   items?: ListRows
-) => toStoreFields(definition!, { ...row }, images, {}, items)
+) => toStoreFields(definition!, { ...row }, { images, targets: new Map() }, {}, items)
 
 describe("the types of the answers", () => {
   it("are those of the plugin", () => {
@@ -211,7 +221,13 @@ describe("the types of the answers", () => {
   })
 
   it("have the fields of every content type", () => {
-    expect([...contentTypes.keys()]).toEqual(["page", "product", "settings"])
+    // A menu has an answer of its own.
+    expect([...contentTypes.keys()]).toEqual([
+      "page",
+      "product",
+      "settings",
+      "menu",
+    ])
     const type = contentTypes.get("page")
     expect(fieldsOf(type, { ...page, seo_image: "image_1" })).toEqual(page)
     expect(fieldsOf(type, {})).toEqual(emptyPage)

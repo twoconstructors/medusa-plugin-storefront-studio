@@ -364,6 +364,9 @@ function parseList(
   }
   checkConditions(fields, `${path}.fields`)
   checkOtherColumns(model, fields, "itemColumns", `${path}.model`)
+  if (list.depthField !== undefined) {
+    throw malformed(`${path}.depthField`, "left out: only a menu is a tree")
+  }
   return { ...list, model: model.name, fields }
 }
 
@@ -397,6 +400,9 @@ function checkField(
   path: string
 ): void {
   checkFieldName(name, base, path)
+  if (field.nameOf !== undefined) {
+    throw malformed(`${path}.nameOf`, "left out: only a menu's items have it")
+  }
   const found = columnsOf(model).get(name)
   if (!found) {
     throw malformed(

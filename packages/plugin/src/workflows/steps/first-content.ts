@@ -23,6 +23,8 @@ type FirstContentInput = {
   product_id?: string | null
   sales_channel_id?: string | null
   copy_default?: boolean
+  role?: string | null
+  copy_from?: string | null
   content?: unknown
 }
 
@@ -30,7 +32,7 @@ type FirstContentInput = {
  * What a new entry starts from, which still has to be checked: what was sent, or
  * Medusa's own texts for a type that describes its records. One of a type with a
  * role takes no content, because a create can return one that is there already: it
- * is empty here, and `copyDefaultStep` has the copy of the default.
+ * is empty here but for its name, and `copyStep` has the copy of another one.
  */
 export const firstContentStep = createStep(
   "first-content",
@@ -40,11 +42,13 @@ export const firstContentStep = createStep(
       product_id = null,
       sales_channel_id,
       copy_default,
+      role: place,
+      copy_from,
       content = {},
     }: FirstContentInput,
     { container }
   ) => {
-    const { record, role } = contentTypeOf(type)
+    const { record, role, hasPlaces, isNamed } = contentTypeOf(type)
     // Each of these keys is known only to a type that describes records, or to one
     // with a role.
     const sent = isRecord(content)
@@ -53,8 +57,10 @@ export const firstContentStep = createStep(
           ...(record === undefined && product_id !== null && { product_id }),
           ...(role === undefined &&
             sales_channel_id !== undefined && { sales_channel_id }),
-          ...(role === undefined &&
+          ...((role === undefined || hasPlaces) &&
             copy_default !== undefined && { copy_default }),
+          ...(!hasPlaces && place !== undefined && { role: place }),
+          ...(!hasPlaces && copy_from !== undefined && { copy_from }),
         }
       : content
     if (record === undefined && role === undefined) {
@@ -69,20 +75,43 @@ export const firstContentStep = createStep(
         message: "A product is required.",
       })
     }
+    if (hasPlaces) {
+      const places = await container
+        .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
+        .getMenuPlaces()
+      if (!places.some((known) => known.role === place)) {
+        errors.push({
+          path: "role",
+          code: (place ?? "") === "" ? "required" : "invalid_option",
+          message: `The place must be one of: ${places
+            .map((known) => known.role)
+            .join(", ")}.`,
+        })
+      }
+    }
     const isForDefault = (sales_channel_id ?? null) === null
-    if (role !== undefined && copy_default && isForDefault) {
+    if (role !== undefined && !hasPlaces && copy_default && isForDefault) {
       errors.push({
         path: "copy_default",
         code: "nothing_to_copy",
         message: "Only one for a sales channel can be a copy of the default.",
       })
     }
-    refuseUnknownKeys(isRecord(sent) ? sent : {}, [], "", errors)
+    refuseUnknownKeys(
+      isRecord(sent) ? sent : {},
+      isNamed ? ["title"] : [],
+      "",
+      errors
+    )
     if (errors.length > 0) {
       throw new InvalidContentError(errors)
     }
     return new StepResponse(
-      product_id === null ? {} : await firstDescription(container, product_id)
+      product_id === null
+        ? isNamed && isRecord(sent)
+          ? { title: sent.title }
+          : {}
+        : await firstDescription(container, product_id)
     )
   }
 )

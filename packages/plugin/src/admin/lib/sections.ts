@@ -12,18 +12,21 @@ export const MESSAGES_PATH = "/storefront/messages"
 
 export const PRODUCTS_PATH = "/storefront/products"
 
+export const MENUS_PATH = "/storefront/menus"
+
 export const SETTINGS_PATH = "/storefront/settings"
 
 /**
  * The screen that has the entries of a type: the list that their editor opens over, or
  * of the settings the form of the default ones.
  */
-export const listPath = (type: string): string =>
-  type === "product"
-    ? PRODUCTS_PATH
-    : type === "settings"
-      ? SETTINGS_PATH
-      : PAGES_PATH
+export const listPath = (type: string): string => LIST_PATHS[type] ?? PAGES_PATH
+
+const LIST_PATHS: Record<string, string> = {
+  product: PRODUCTS_PATH,
+  menu: MENUS_PATH,
+  settings: SETTINGS_PATH,
+}
 
 /** Whose site settings an entry is: those of one sales channel, or `null` for the default. */
 export const settingsChannelOf = ({
@@ -76,6 +79,7 @@ export const sectionGroups = [
     label: "storefrontStudio.menu.website",
     sections: [
       { label: "storefrontStudio.pages.title", path: PAGES_PATH },
+      { label: "storefrontStudio.menus.title", path: MENUS_PATH },
       { label: "storefrontStudio.media.title", path: MEDIA_PATH },
       { label: "storefrontStudio.messages.title", path: MESSAGES_PATH },
     ],

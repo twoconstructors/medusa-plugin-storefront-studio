@@ -24,6 +24,7 @@ export const ConfirmDialog = ({
   action,
   isDangerous = false,
   isReady = true,
+  isStored = true,
   change,
   reason,
   onDone,
@@ -37,6 +38,8 @@ export const ConfirmDialog = ({
   action: string
   isDangerous?: boolean
   isReady?: boolean
+  /** Not for one that an editor stores later, so that there is nothing new to load. */
+  isStored?: boolean
   change: () => Promise<unknown>
   /** In place of the words of an error, where it gives any. */
   reason?: (error: unknown) => string | undefined
@@ -49,7 +52,7 @@ export const ConfirmDialog = ({
   const { mutate, isPending, error } = useMutation({
     mutationFn: change,
     // Also after an error, which can mean that the list is out of date.
-    onSettled: refresh,
+    onSettled: () => (isStored ? refresh() : undefined),
     networkMode: "always",
   })
 

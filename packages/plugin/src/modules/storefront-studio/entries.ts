@@ -44,6 +44,8 @@ export type EntryFilters = {
   /** Looked for in the draft's title and slug. */
   q?: string
   id?: string[]
+  /** Finds the entries with a placement in one of the roles. */
+  role?: string[]
   status?: EntryStatus[]
   /** Finds the drafts that include one of the channels, or are in all. */
   sales_channel_id?: string[]
@@ -65,7 +67,11 @@ export type DraftSummary = {
 export type Draft = DraftSummary & DraftDetails
 
 /** What a list has of a draft. */
-export type ListedDraft = DraftSummary & Pick<DraftContent, "sales_channel_ids">
+export type ListedDraft = DraftSummary &
+  Pick<DraftContent, "sales_channel_ids"> & {
+    /** Of the lists that the entry itself has. `null` for a type without one. */
+    item_count: number | null
+  }
 
 type DraftDetails = Pick<
   DraftContent,

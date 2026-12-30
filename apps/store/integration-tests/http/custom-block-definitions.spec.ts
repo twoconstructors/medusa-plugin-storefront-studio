@@ -480,6 +480,25 @@ describe("the option blocks", () => {
     ["blocks[0].together", "at least two fields", [note({ together: [["body", "gone"]] })]],
 
     ["blocks[0].fields.lines.itemLabel", "one item", [withList({ itemLabel: undefined })]],
+    // Only the plugin's own menu is a tree.
+    ["blocks[0].fields.lines.depthField", "left out", [
+      note({
+        model: blockModel({}),
+        fields: {
+          lines: {
+            ...field.list({
+              itemLabel: "Line",
+              model: itemModel({ body: model.text() }),
+              fields: { body: field.text() },
+            }),
+            depthField: "body",
+          },
+        },
+      }),
+    ]],
+    ["blocks[0].fields.body.nameOf", "left out", [
+      note({ fields: { body: { ...field.text(), nameOf: "link" } } }),
+    ]],
     ["blocks[0].fields.lines.model", "model.define()", [withList({ model: "NoteLine" })]],
     ["blocks[0].fields.lines.model", 'itemColumns(), but its "block_id"', [
       withList({ model: blockModel({ body: long() }, "note_line", "noteline") }),

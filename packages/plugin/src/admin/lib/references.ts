@@ -18,6 +18,10 @@ export const isImageId = isIdOf("sfimage")
 export const isProductId = isIdOf("prod")
 export const isCollectionId = isIdOf("pcol")
 
+/** The same for a link that names what it leads to. */
+export const isTargetLink = (text: string): boolean =>
+  /^(page:sfentry|product:prod|collection:pcol|category:pcat)_\w+$/.test(text)
+
 /** The ids that such a field has, in their order. */
 export const idsIn = (value: unknown): string[] =>
   (Array.isArray(value) ? value : [value]).filter(

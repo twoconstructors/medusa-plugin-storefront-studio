@@ -40,24 +40,36 @@ export const isDefaultSlot = ({ sales_channel_id }: PlacementSlot): boolean =>
   sales_channel_id === null
 
 /**
- * What an entry of a type with a role is for: a channel, or by default. `undefined`
- * for any other type.
+ * What an entry of a type with a role is for: a channel, or by default, and for a
+ * type with places also one of them. `undefined` for any other type.
  */
 export function slotOf(
   type: string,
-  sales_channel_id: string | null
+  sales_channel_id: string | null,
+  place: string | null = null
 ): PlacementSlot | undefined {
-  const role = contentTypes.get(type)?.role
-  return role === undefined ? undefined : { role, sales_channel_id }
+  const { role, hasPlaces } = contentTypes.get(type) ?? {}
+  if (role === undefined) {
+    return undefined
+  }
+  if (hasPlaces && place === null) {
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      `An entry of the type "${type}" needs a place.`
+    )
+  }
+  return { role: hasPlaces ? `${role}:${place}` : role, sales_channel_id }
 }
 
-/** The roles whose placements are made and deleted with their entries. */
-export const rolesOfTypes = (): string[] =>
-  [...contentTypes.values()].flatMap(({ role }) => role ?? [])
+/** Whether placements with this role are made and deleted with their entries. */
+export const isRoleOfType = (role: string): boolean =>
+  [...contentTypes.values()].some((type) =>
+    type.hasPlaces ? role.startsWith(`${type.role}:`) : type.role === role
+  )
 
 /** Refuses to set or remove a placement that is made with its entry. */
 export function refuseRoleOfType(role: string): void {
-  if (rolesOfTypes().includes(role)) {
+  if (isRoleOfType(role)) {
     throw new MedusaError(
       MedusaError.Types.NOT_ALLOWED,
       `The placement for "${role}" is made and deleted with its entry.`

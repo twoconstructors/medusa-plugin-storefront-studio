@@ -15,8 +15,40 @@ export async function isVisible(
   productId: string,
   channelIds: string[]
 ): Promise<boolean> {
-  const product = await findProduct(scope, productId)
-  return product?.status === ProductStatus.PUBLISHED && shares(product, channelIds)
+  return (await visibleProducts(scope, [productId], channelIds)).length > 0
+}
+
+/** The ones of these products that visitors of the channels can see now. */
+export async function visibleProducts(
+  scope: Scope,
+  productIds: string[],
+  channelIds: string[]
+): Promise<Pick<FoundProduct, "id" | "title" | "handle">[]> {
+  const products = await findProducts(scope, productIds)
+  return products.filter(
+    (product) =>
+      product.status === ProductStatus.PUBLISHED && shares(product, channelIds)
+  )
+}
+
+/** What decides that for each of these products that exist. */
+export async function describeProducts(
+  scope: Scope,
+  productIds: string[]
+): Promise<
+  (Pick<FoundProduct, "id" | "title" | "handle"> & {
+    isPublished: boolean
+    channelIds: string[]
+  })[]
+> {
+  const products = await findProducts(scope, productIds)
+  return products.map((product) => ({
+    id: product.id,
+    title: product.title,
+    handle: product.handle,
+    isPublished: product.status === ProductStatus.PUBLISHED,
+    channelIds: channelIdsOf(product).sort(),
+  }))
 }
 
 /** Whether the product exists and is in one of the channels, whatever its status. */
@@ -42,6 +74,8 @@ export async function channelsOfProducts(
 
 type FoundProduct = {
   id: string
+  title: string
+  handle: string
   status: string
   /** Missing for a product that is in no channel. */
   sales_channels_link?: ({ sales_channel_id: string } | null)[] | null
@@ -64,7 +98,13 @@ async function findProducts(
   }
   const { data } = await scope.resolve(ContainerRegistrationKeys.QUERY).graph({
     entity: "product",
-    fields: ["id", "status", "sales_channels_link.sales_channel_id"],
+    fields: [
+      "id",
+      "title",
+      "handle",
+      "status",
+      "sales_channels_link.sales_channel_id",
+    ],
     filters: { id: ids },
   })
   return data as FoundProduct[]

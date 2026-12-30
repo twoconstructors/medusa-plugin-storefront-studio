@@ -265,6 +265,34 @@ describe("changesOf", () => {
       ])
     })
 
+    it("counts how deep an item of a tree is as its place", () => {
+      const TREE = define("faq", { heading: "text", questions: "list" })
+      const [, list] = TREE.fields
+      list.depth_field = "depth"
+      list.fields = [
+        { ...FAQ.fields[0], name: "question" },
+        { ...FAQ.fields[0], name: "depth", kind: "number", translatable: false },
+      ]
+      const at = (depth: number) =>
+        withItems(faq, "questions", [
+          a,
+          { ...b, fields: { question: "B", depth } },
+        ])
+      const now = at(1)
+      expect(
+        changesOf(
+          {
+            content: { ...CONTENT, blocks: [now] },
+            stored: { ...CONTENT, blocks: [at(0)] },
+          },
+          PAGE,
+          [TREE]
+        )
+      ).toEqual([
+        { kind: "itemOrder", definition: TREE, field: list, block: now },
+      ])
+    })
+
     it("has the translations of an item, in a language that only it names", () => {
       const text = (value: string, original = "A") => ({ value, original })
       const withGerman = (question: object, answer?: object) =>

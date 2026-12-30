@@ -23,6 +23,7 @@ import { idsIn } from "../lib/references"
 import { CollectionField } from "./collection-field"
 import { FormField, type ControlProps } from "./form-field"
 import { ImageField } from "./image-field"
+import { LinkField } from "./link-field"
 import { MisfitValue } from "./kept-value"
 import { ProductsField } from "./products-field"
 import { RichTextField } from "./rich-text-field"
@@ -201,6 +202,7 @@ const DefinitionField = ({
               description: optionDescriptionOf(type, field, option),
             }))}
             hint={hint}
+            hasTargets={group === "block_types"}
             value={isBroken ? undefined : value}
             onChange={onChange}
           />
@@ -228,8 +230,10 @@ export const FieldControl = ({
   options = [],
   hasCards = false,
   hint,
+  hasTargets,
   value,
   onChange,
+  onPicking,
   ...control
 }: ControlProps & {
   kind: FieldKind
@@ -238,7 +242,7 @@ export const FieldControl = ({
   rows: number
   /** For `products`, as `DraftStore` has it. */
   path?: string
-  /** For `products` and a `collection`, which then ask for the names again. */
+  /** For `products`, a `collection` and a `link`, which then ask for the names again. */
   error?: ContentError
   /** For a `select`. */
   options?: readonly SelectOption[]
@@ -246,9 +250,13 @@ export const FieldControl = ({
   hasCards?: boolean
   /** For an `image`, what it is for. */
   hint?: string
+  /** For a `link`, whether a page or a product can be chosen for it. */
+  hasTargets?: boolean
   value: FieldValue | undefined
   /** What is typed without a long pause is one change to undo. The rest is not. */
   onChange: (value: FieldValue, isTyped: boolean) => void
+  /** For a `link`: while its drawer is open, the field has to stay. */
+  onPicking?: (isPicking: boolean) => void
 }) => {
   const { t } = useTranslation()
   const text = String(value ?? "")
@@ -280,16 +288,14 @@ export const FieldControl = ({
       )
     case "link":
       return (
-        <Input
+        <LinkField
           {...control}
-          className="sfs-input"
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          inputMode="url"
-          placeholder={t("storefrontStudio.editor.link")}
+          label={label}
           value={text}
-          onChange={(event) => type(event.target.value)}
+          error={error}
+          hasTargets={hasTargets}
+          onChange={onChange}
+          onPicking={onPicking}
         />
       )
     case "rich_text":

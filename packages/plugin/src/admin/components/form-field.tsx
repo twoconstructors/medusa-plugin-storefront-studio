@@ -4,7 +4,7 @@ import { useId, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError, FieldKind } from "../../definitions"
 import { localeOf } from "../lib/draft-parts"
-import { DRAFT_FORM } from "../lib/edited-type"
+import { DRAFT_DRAWER, DRAFT_FORM } from "../lib/edited-type"
 import { useContentErrorText } from "../lib/use-content-error-text"
 
 /** What ties a control to its label and to what is below it. */
@@ -32,7 +32,7 @@ const WITH_BUTTON: readonly FieldKind[] = [
 const fieldAt = (path: string) =>
   document.querySelector(
     // The path of a product has its id, which can have any characters.
-    `${DRAFT_FORM} [data-path="${CSS.escape(path)}"]`
+    `:is(${DRAFT_FORM}, ${DRAFT_DRAWER}) [data-path="${CSS.escape(path)}"]`
   )
 
 /**
@@ -156,7 +156,13 @@ export const FormField = ({
       weight="plus"
       className={isLabelHidden ? "sr-only" : undefined}
       // The browser does so by itself, but not for a text with formatting.
-      onClick={() => document.getElementById(id)?.focus()}
+      onClick={(event) => {
+        if (kind === "link") {
+          // It is a button when something is chosen, and typed into otherwise.
+          event.preventDefault()
+        }
+        document.getElementById(id)?.focus()
+      }}
     >
       {label}
       {isOptional && (

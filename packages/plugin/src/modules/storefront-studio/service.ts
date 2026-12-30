@@ -21,6 +21,7 @@ import {
   contentTypes,
   copySlug,
   countByLanguage,
+  describeContentType,
   describeDefinition,
   idPrefixOf,
   imageReferences,
@@ -121,11 +122,15 @@ import {
   type LiveState,
   type LocaleAddress,
   type PreviousLive,
+  type LinkedPage,
+  type ReachablePage,
 } from "./live"
 import * as models from "./models"
 import {
   parseOptions,
   type FormNotifications,
+  type MenuPlace,
+  type Paths,
   type PluginOptions,
   type Storefront,
 } from "./options"
@@ -135,9 +140,9 @@ import {
   HOMEPAGE,
   isCovered,
   isDefaultSlot,
+  isRoleOfType,
   placementRoles,
   refuseRoleOfType,
-  rolesOfTypes,
   slotOf,
   toPlacement,
   type Placement,
@@ -171,8 +176,10 @@ export type CreateEntryInput = {
   record_id?: string | null
   /** For a type with a role: whose entry it is. `null` for the default. */
   sales_channel_id?: string | null
+  /** For a type with places: the one that it is for, such as `header`. */
+  place?: string | null
   /**
-   * `null` when it was to be a copy of the default, and there is none: then only an
+   * `null` when it was to be a copy, and there is nothing to copy: then only an
    * entry that is there already can be returned.
    */
   content: DraftContent | null
@@ -360,6 +367,16 @@ export default class StorefrontStudioService extends MedusaService({
     return this.options_.defaultLocale
   }
 
+  /** Where a storefront has each kind of content. */
+  async getPaths(): Promise<Paths> {
+    return this.options_.paths
+  }
+
+  /** The places that a menu can be made for, in the order of the option. */
+  async getMenuPlaces(): Promise<MenuPlace[]> {
+    return this.options_.menus
+  }
+
   /** Whom to tell about a form's message. `null` when nobody is to be told. */
   async getFormNotifications(): Promise<FormNotifications | null> {
     return this.options_.formNotifications
@@ -383,9 +400,9 @@ export default class StorefrontStudioService extends MedusaService({
     input: CreateEntryInput,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; is_new: boolean }> {
-    const { type, record_id, sales_channel_id = null, content } = input
+    const { type, record_id, sales_channel_id = null, place, content } = input
     const imageIds = content ? imageIdsIn(type, content) : []
-    const slot = slotOf(type, sales_channel_id)
+    const slot = slotOf(type, sales_channel_id, place)
     const created = await inTurn(
       [
         ...imageIds,
@@ -416,7 +433,7 @@ export default class StorefrontStudioService extends MedusaService({
     | { entry: EntryRow; version: VersionRow; placements: PlacementSummary[] }
     | { existing: EntryWith<Draft> }
   > {
-    const { type, record_id = null, sales_channel_id = null } = input
+    const { type, record_id = null, sales_channel_id = null, place } = input
     if ((contentTypes.get(type)?.record !== undefined) !== (record_id !== null)) {
       throw new MedusaError(
         MedusaError.Types.UNEXPECTED_STATE,
@@ -435,7 +452,7 @@ export default class StorefrontStudioService extends MedusaService({
         return { existing: await this.retrieveEntry_(id, sharedContext) }
       }
     }
-    const slot = slotOf(type, sales_channel_id)
+    const slot = slotOf(type, sales_channel_id, place)
     if (slot) {
       await lockSlots([slot], sharedContext)
       // Read after the lock, as above.
@@ -449,11 +466,17 @@ export default class StorefrontStudioService extends MedusaService({
     // Only now, because it does not matter when there is an entry already.
     if (input.content === null) {
       throw new InvalidContentError([
-        {
-          path: "copy_default",
-          code: "nothing_to_copy",
-          message: "There is no default to copy yet.",
-        },
+        contentTypes.get(type)?.hasPlaces
+          ? {
+              path: "copy_from",
+              code: "nothing_to_copy",
+              message: "There is nothing of this type with this id to copy.",
+            }
+          : {
+              path: "copy_default",
+              code: "nothing_to_copy",
+              message: "There is no default to copy yet.",
+            },
       ])
     }
     // There is no earlier draft that an id could come from.
@@ -541,7 +564,7 @@ export default class StorefrontStudioService extends MedusaService({
     const ids = new Map(current.map(({ locale, id }) => [locale, id]))
     const definition = contentTypes.get(type)
     const rows = countByLanguage(content, {
-      type: definition && describeDefinition(definition),
+      type: definition && describeContentType(definition),
       blockTypes: [...blockTypes.values()].map(describeDefinition),
     }).map((counts) => ({ ...counts, id: ids.get(counts.locale), entry_id }))
     const kept = new Set(rows.map(({ id }) => id))
@@ -706,13 +729,17 @@ export default class StorefrontStudioService extends MedusaService({
       return undefined
     }
     const { type } = entry
-    const { record, role } = contentTypes.get(type) ?? {}
+    const { record, role, canLoseDefault } = contentTypes.get(type) ?? {}
     // One of a type with a role is always placed, and its placement goes with it.
     const placements =
       role === undefined ? [] : await placementsOf(id, sharedContext)
     if (role === undefined) {
       await refusePlaced(id, sharedContext)
-    } else if (!isUndo && placements.some(isDefaultSlot)) {
+    } else if (
+      !isUndo &&
+      !canLoseDefault &&
+      placements.some(isDefaultSlot)
+    ) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
         "This is used wherever there is nothing else, so it cannot be deleted."
@@ -1584,9 +1611,14 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     const rows = await read<
-      { id: string } & Pick<ListedDraft, "sales_channel_ids">
+      { id: string } & Pick<ListedDraft, "sales_channel_ids" | "item_count">
     >(
-      `select e.id, v.content->'sales_channel_ids' as sales_channel_ids ${from}
+      `select e.id, v.content->'sales_channel_ids' as sales_channel_ids,
+         (
+           select sum(jsonb_array_length(value))::int
+           from jsonb_each(v.content->'fields')
+           where jsonb_typeof(value) = 'array'
+         ) as item_count ${from}
        order by ${sortedBy[page.order]}, v.id desc limit ? offset ?`,
       [...values, page.limit, page.offset],
       sharedContext
@@ -1620,7 +1652,7 @@ export default class StorefrontStudioService extends MedusaService({
     const draftById = new Map(drafts.map((draft) => [draft.entry_id, draft]))
     return {
       count: Number(count),
-      entries: rows.flatMap(({ id, sales_channel_ids }) => {
+      entries: rows.flatMap(({ id, sales_channel_ids, item_count }) => {
         const entry = entryById.get(id)
         const draft = draftById.get(id)
         return entry && draft
@@ -1628,7 +1660,7 @@ export default class StorefrontStudioService extends MedusaService({
               {
                 ...toEntry(
                   entry,
-                  { ...toDraftSummary(draft), sales_channel_ids },
+                  { ...toDraftSummary(draft), sales_channel_ids, item_count },
                   published.get(id),
                   placements.get(id) ?? []
                 ),
@@ -1940,7 +1972,8 @@ export default class StorefrontStudioService extends MedusaService({
 
   /**
    * The live entry of a type with a role, with all its live rows: the channel's
-   * own when that is live, or else the default one. Unlike a homepage's, its
+   * own when that is live, or else the default one, for a type
+   * with places the one for that place. Unlike a homepage's, its
    * placement is there before the first publish. Several channels have only the
    * default one. One that is off in the language is there in the original.
    */
@@ -1949,12 +1982,14 @@ export default class StorefrontStudioService extends MedusaService({
     type: string,
     channelIds: string[],
     locale: string | null,
+    place: string | null = null,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveEntry | undefined> {
     return await this.findLiveRoleEntry_(
       type,
       channelIds,
       locale,
+      place,
       inOneSnapshot(sharedContext)
     )
   }
@@ -1964,9 +1999,13 @@ export default class StorefrontStudioService extends MedusaService({
     type: string,
     channelIds: string[],
     locale: string | null,
+    place: string | null = null,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveEntry | undefined> {
-    const role = contentTypes.get(type)?.role
+    // PostgreSQL would fail on it, and no placement can have it.
+    const role = isStorableText(place ?? "")
+      ? slotOf(type, null, place)?.role
+      : undefined
     if (role === undefined) {
       return undefined
     }
@@ -2116,6 +2155,31 @@ export default class StorefrontStudioService extends MedusaService({
     const slot = slotOf(type, null)
     const id = slot && (await this.findPlacedEntryId(slot, sharedContext))
     if (id === undefined) {
+      return undefined
+    }
+    const { draft } = await this.retrieveEntry(id, sharedContext)
+    return copyOf(type, draft)
+  }
+
+  /**
+   * The content of a new entry that copies the draft of another one of the type.
+   * `undefined` when there is no such entry.
+   */
+  @InjectManager()
+  async copyOther(
+    type: string,
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<DraftContent | undefined> {
+    const [found] = isStorableText(id)
+      ? await read<{ id: string }>(
+          `select id from storefront_studio_entry
+           where id = ? and type = ? and deleted_at is null`,
+          [id, type],
+          sharedContext
+        )
+      : []
+    if (!found) {
       return undefined
     }
     const { draft } = await this.retrieveEntry(id, sharedContext)
@@ -2369,13 +2433,10 @@ export default class StorefrontStudioService extends MedusaService({
     channelId: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<Placement[]> {
-    const ofTypes = rolesOfTypes()
-    const find = () =>
-      findPlacements(
-        `sales_channel_id = ? and role <> all(${textArray(ofTypes)})`,
-        [channelId, ...ofTypes],
-        sharedContext
-      )
+    const find = async () =>
+      (
+        await findPlacements("sales_channel_id = ?", [channelId], sharedContext)
+      ).filter(({ role }) => !isRoleOfType(role))
     const found = await find()
     await lockSlots(found, sharedContext)
     // Again, because one that was replaced before the lock has a new id. Only
@@ -2385,6 +2446,23 @@ export default class StorefrontStudioService extends MedusaService({
       (await find()).filter(({ role }) => roles.has(role)),
       sharedContext
     )
+  }
+
+  /**
+   * The roles in which a channel has an entry of its own that is made for it, such
+   * as its settings, also of a place that is not in the options any more.
+   */
+  @InjectManager()
+  async listOwnRoles(
+    channelId: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string[]> {
+    const placements = await findPlacements(
+      "sales_channel_id = ?",
+      [channelId],
+      sharedContext
+    )
+    return placements.flatMap(({ role }) => (isRoleOfType(role) ? [role] : []))
   }
 
   /** Deletes placements that were read under the lock on their slots. */
@@ -2685,6 +2763,128 @@ export default class StorefrontStudioService extends MedusaService({
       throw imageNotFound(id)
     }
     return toImageDetails(row, await findImageUse(id, sharedContext))
+  }
+
+  /** The ones of these pages that exist, whether they are live or not. */
+  @InjectManager()
+  async findPageIds(
+    ids: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string[]> {
+    const rows = await read<{ id: string }>(
+      `select id from storefront_studio_entry
+       where id in (select jsonb_array_elements_text(?::jsonb))
+         and type = 'page' and deleted_at is null`,
+      [JSON.stringify(ids)],
+      sharedContext
+    )
+    return rows.map(({ id }) => id)
+  }
+
+  /**
+   * Where visitors of these channels find the ones of these pages that they can
+   * see in the language: at the page's address there, or at the storefront's own
+   * for the homepage, which is there in every language.
+   */
+  @InjectManager()
+  async findReachablePages(
+    ids: string[],
+    channelIds: string[],
+    locale: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<ReachablePage[]> {
+    const pages = await read<ReachablePage & { is_enabled: boolean }>(
+      `select e.id, e.title, coalesce(l.slug, e.slug) as slug,
+              coalesce(l.is_enabled, true) as is_enabled
+       from storefront_studio_entry e
+       left join storefront_studio_entry_locale l
+         on l.entry_id = e.id and l.locale = ? and l.deleted_at is null
+       where e.id in (select jsonb_array_elements_text(?::jsonb))
+         and e.type = 'page' and e.published_at is not null
+         and e.deleted_at is null and ${isInChannels(channelIds)}`,
+      // No language has an empty code, so the original finds no row of one.
+      [locale ?? "", JSON.stringify(ids), ...channelIds],
+      sharedContext
+    )
+    if (pages.length === 0) {
+      return []
+    }
+    const homepageId = await findHomepageId(channelIds, sharedContext)
+    return pages.flatMap(({ is_enabled, ...page }) => {
+      const is_homepage = page.id === homepageId
+      return is_enabled || is_homepage
+        ? [{ ...page, is_homepage, locale: is_enabled ? locale : null }]
+        : []
+    })
+  }
+
+  /** What the admin's screens tell of the ones of these pages that exist. */
+  @InjectManager()
+  async findLinkedPages(
+    ids: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LinkedPage[]> {
+    const pages = await read<
+      Omit<LinkedPage, "locales"> & { translations: unknown }
+    >(
+      `select e.id, e.published_at is not null as is_live,
+              exists (
+                select 1 from storefront_studio_placement p
+                where p.entry_id = e.id and p.role = ?
+                  and p.sales_channel_id is null and p.deleted_at is null
+              ) as is_homepage,
+              case when e.published_at is null then v.title else e.title end
+                as title,
+              case when e.published_at is null then v.slug
+                else coalesce(e.slug, '') end as slug,
+              case
+                when e.published_at is null
+                  then nullif(v.content->'sales_channel_ids', 'null')
+                when e.all_channels then null
+                else (
+                  select coalesce(
+                    jsonb_agg(c.sales_channel_id order by c.sales_channel_id),
+                    '[]'
+                  )
+                  from storefront_studio_entry_channel c
+                  where c.entry_id = e.id and c.deleted_at is null
+                )
+              end as sales_channel_ids,
+              case when e.published_at is null
+                then v.content->'translations' end as translations
+       from storefront_studio_entry e
+       join storefront_studio_entry_version v
+         on v.entry_id = e.id and v.status = 'draft' and v.deleted_at is null
+       where e.id in (select jsonb_array_elements_text(?::jsonb))
+         and e.type = 'page' and e.deleted_at is null`,
+      [HOMEPAGE, JSON.stringify(ids)],
+      sharedContext
+    )
+    const rows = await this.listStorefrontStudioEntryLocales(
+      { entry_id: pages.flatMap(({ id, is_live }) => (is_live ? id : [])) },
+      {},
+      sharedContext
+    )
+    return pages.map(({ translations, ...page }) => ({
+      ...page,
+      locales: page.is_live
+        ? rows
+            .filter(({ entry_id }) => entry_id === page.id)
+            .map(({ locale, is_enabled, slug }) => ({
+              locale,
+              is_enabled,
+              slug: slug ?? "",
+              title: "",
+            }))
+        : Object.entries(
+            (translations ?? {}) as DraftContent["translations"]
+          ).map(([locale, { is_enabled, slug, title }]) => ({
+            locale,
+            is_enabled,
+            slug,
+            title: title?.value ?? "",
+          })),
+    }))
   }
 
   /** The ones of these images that exist. */
@@ -3221,8 +3421,16 @@ function entryConditions(
     conditions.push(condition)
     values.push(...itsValues)
   }
-  const { type, record_id, q, id, status, sales_channel_id, translations } =
-    filters
+  const {
+    type,
+    record_id,
+    q,
+    id,
+    role,
+    status,
+    sales_channel_id,
+    translations,
+  } = filters
   if (type) {
     add("e.type = ?", type)
   }
@@ -3235,6 +3443,16 @@ function entryConditions(
   }
   if (id) {
     add(`e.id = any(${textArray(id)})`, ...id)
+  }
+  if (role) {
+    add(
+      `exists (
+        select 1 from storefront_studio_placement p
+        where p.entry_id = e.id and p.deleted_at is null
+          and p.role = any(${textArray(role)})
+      )`,
+      ...role
+    )
   }
   if (status) {
     add(`(${status.map((one) => hasStatus[one]).join(" or ") || "false"})`)

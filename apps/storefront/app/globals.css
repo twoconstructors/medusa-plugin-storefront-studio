@@ -24,7 +24,7 @@ main {
   padding: 1.5rem 1.5rem 0;
 }
 
-.site-header a {
+.site-header .site-name {
   color: inherit;
   font-size: 1.25rem;
   font-weight: 600;
@@ -57,7 +57,7 @@ main {
 }
 
 .site-footer address,
-.site-footer ul {
+.site-footer .social-links {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 1.5rem;
@@ -65,6 +65,33 @@ main {
   padding: 0;
   font-style: normal;
   list-style: none;
+}
+
+.site-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The first level beside each other, and the others below their own item. */
+.site-menu > ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  margin: 1rem 0;
+}
+
+.site-menu ul ul {
+  padding: 0.25rem 0 0 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.site-menu a {
+  color: inherit;
+}
+
+.site-menu span {
+  font-weight: 600;
 }
 
 h1,

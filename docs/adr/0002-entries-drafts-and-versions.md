@@ -22,6 +22,7 @@ Pages come first, but settings, menus, product descriptions, posts and types a s
 | `storefront_studio_page` | `entry_id`, `seo_title`, `seo_description`, `seo_image`, `hide_from_search` |
 | `storefront_studio_product_description` | `entry_id`, `description` ([0013](0013-product-descriptions.md)). Amended 2026-12-28 (D12.1). |
 | `storefront_studio_settings` | `entry_id` and the fields of a set of site settings ([0014](0014-site-settings.md)). Amended 2026-12-29 (D13.1). |
+| `storefront_studio_menu`, `storefront_studio_menu_item` | `entry_id`; for an item also `rank`, `label`, `link` and `depth` ([0015](0015-menus-and-links-to-content.md)). Amended 2026-12-29 (D14.1). |
 
 The images of the media library are not entries, and only their `alt` is translatable ([0011](0011-media-library.md)). Amended 2026-12-25 (D8.2). Which of them a version names is in `storefront_studio_image_usage`, which belongs to the entry. Amended 2026-12-25 (D8.3).
 

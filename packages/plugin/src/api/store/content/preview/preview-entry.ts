@@ -26,12 +26,13 @@ const TYPE_ROW_ID = "type_row"
  * translations in place of Medusa's. A language that is off for the entry is
  * shown: its editor needs to see it. A field that is switched off in Medusa's
  * settings is in the original, as it is on the live page. Images have no draft, so
- * they are as visitors see them.
+ * they are as visitors see them, and so is where a link leads.
  */
 export async function toPreviewEntry(
   scope: MedusaStoreRequest["scope"],
   { id, type, product_id, published_at, is_homepage, content }: PreviewVersion,
-  languages: StoreLanguages
+  languages: StoreLanguages,
+  channelIds: string[]
 ): Promise<WholeStoreEntry<string | null>> {
   const { locale } = languages
   const { title, slug, translations } = content
@@ -92,7 +93,8 @@ export async function toPreviewEntry(
       rows,
     },
     languages,
-    texts
+    texts,
+    channelIds
   )
 }
 

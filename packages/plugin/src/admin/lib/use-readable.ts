@@ -6,9 +6,10 @@ import { labelFromName } from "./definitions"
 import { useImageNames } from "./images"
 import type { Language } from "./languages"
 import { isEmptyValue } from "./leftovers"
+import { useLinkTargets } from "./link-targets"
 import { plainTextOf } from "./plain-rich-text"
 import { useReferenceNames } from "./products"
-import { isCollectionId, isImageId, isProductId } from "./references"
+import { isCollectionId, isImageId, isProductId, isTargetLink } from "./references"
 
 /** The languages of the editor that is open. */
 export const LanguagesContext = createContext<{
@@ -43,8 +44,13 @@ export function useReadable(values: unknown[]) {
     texts.filter(isCollectionId)
   )
 
+  const links = useLinkTargets(texts.filter(isTargetLink))
+
   const textOf = (value: unknown): string => {
     if (typeof value === "string") {
+      if (isTargetLink(value)) {
+        return links.textOf(value)
+      }
       if (isImageId(value)) {
         return images.textOf(value)
       }

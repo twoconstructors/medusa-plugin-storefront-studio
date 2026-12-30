@@ -5,6 +5,7 @@ import { useDefinitionTexts } from "./definitions"
 import type { DraftState } from "./draft-store"
 import { useImageNames } from "./images"
 import { useReferenceNames } from "./products"
+import { useLinkTargets } from "./link-targets"
 import type { ReferenceKind } from "./references"
 import { useFieldName } from "./use-field-name"
 import { useReadable } from "./use-readable"
@@ -67,6 +68,14 @@ export function useNamedChanges(
   const products = useReferenceNames("products", idsOf("products"))
   const collections = useReferenceNames("collection", idsOf("collection"))
 
+  const links = useLinkTargets(
+    changes.flatMap((change) =>
+      change.kind === "field" && change.field.kind === "link"
+        ? [change.text]
+        : []
+    )
+  )
+
   const readable = useReadable(
     changes.flatMap((change) =>
       change.kind === "leftover" ? [change.value] : []
@@ -79,6 +88,9 @@ export function useNamedChanges(
     if (ids) {
       const names = field.kind === "products" ? products : collections
       return ids.map(names.textOf).join(", ")
+    }
+    if (field.kind === "link") {
+      return links.textOf(change.text)
     }
     const option = field.options?.find(({ value }) => value === change.text)
     const { optionLabelOf } = block ? blockTexts : typeTexts

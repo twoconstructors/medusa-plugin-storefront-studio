@@ -5,6 +5,7 @@ import {
   contentTypes,
   listsOf,
   storeImageIds,
+  storeLinks,
   toStoreFields,
   toStoreText,
   type ContentTypeDefinition,
@@ -12,6 +13,7 @@ import {
   type ListRows,
   type StoreFieldValue,
   type StoreImages,
+  type StoreSources,
 } from "../../../../definitions"
 import {
   STOREFRONT_STUDIO_MODULE,
@@ -25,6 +27,7 @@ import {
   type LiveEntry,
   type LiveRow,
 } from "../../../../modules/storefront-studio/live"
+import { targetsOf } from "../../../utils/link-targets"
 import {
   liveTextsOf,
   localeOf,
@@ -71,25 +74,30 @@ export type StoreEntryList = {
   limit: number
 }
 
-/** The entries as a list has them, each in its language. */
+/**
+ * The entries as a list has them, each in its language. The channels are those of
+ * the request, which decide where a link can lead.
+ */
 export async function toStoreEntries(
   scope: Scope,
   entries: LiveEntry[],
-  languages: StoreLanguages
+  languages: StoreLanguages,
+  channelIds: string[]
 ): Promise<StoreEntry[]> {
   const texts = await liveTextsOf(scope, entries)
-  const images = await imagesOf(scope, entries, texts)
-  return entries.map((entry) => toStoreEntry(entry, languages, texts, images))
+  const sources = await sourcesOf(scope, entries, languages, texts, channelIds)
+  return entries.map((entry) => toStoreEntry(entry, languages, texts, sources))
 }
 
 /** One entry with its blocks, in its language. */
 export async function toWholeStoreEntry(
   scope: Scope,
   entry: LiveEntry,
-  languages: StoreLanguages
+  languages: StoreLanguages,
+  channelIds: string[]
 ): Promise<WholeStoreEntry> {
   const texts = await liveTextsOf(scope, [entry])
-  return await withBlocks(scope, entry, languages, texts)
+  return await withBlocks(scope, entry, languages, texts, channelIds)
 }
 
 /** The same for an entry whose texts are known, such as that of a preview. */
@@ -97,11 +105,12 @@ export async function withBlocks<PublishedAt>(
   scope: Scope,
   entry: LiveEntry<PublishedAt>,
   languages: StoreLanguages,
-  texts: LiveTexts
+  texts: LiveTexts,
+  channelIds: string[]
 ): Promise<WholeStoreEntry<PublishedAt>> {
-  const images = await imagesOf(scope, [entry], texts)
+  const sources = await sourcesOf(scope, [entry], languages, texts, channelIds)
   return {
-    ...toStoreEntry(entry, languages, texts, images),
+    ...toStoreEntry(entry, languages, texts, sources),
     blocks: shownBlocks(entry).map(({ definition, row, lists }) => {
       const id = String(row.id)
       return {
@@ -110,7 +119,7 @@ export async function withBlocks<PublishedAt>(
         fields: toStoreFields(
           definition,
           row,
-          images,
+          sources,
           texts.get(id),
           translatedLists(lists, texts)
         ),
@@ -120,25 +129,52 @@ export async function withBlocks<PublishedAt>(
 }
 
 /**
- * The images that the entries of one answer show, by id. Read after the texts,
- * because a translation can name another image. The alt text is in the language
- * of the answer, or else in the original.
+ * What the entries of one answer name: images, and the targets of links. Read
+ * after the texts, because a translation can name others.
+ */
+async function sourcesOf(
+  scope: Scope,
+  entries: Pick<LiveEntry, "type" | "locale" | "rows">[],
+  { locale }: StoreLanguages,
+  texts: LiveTexts,
+  channelIds: string[]
+): Promise<StoreSources> {
+  const shown = entries
+    .flatMap((entry) => [ownFields(entry), ...shownBlocks(entry)])
+    .map(
+      ({ definition, row, lists }) =>
+        [
+          definition,
+          row,
+          texts.get(String(row.id)),
+          translatedLists(lists, texts),
+        ] as const
+    )
+  return {
+    images: await imagesOf(
+      scope,
+      shown.flatMap((content) => storeImageIds(...content)),
+      localeOf(entries)
+    ),
+    targets: await targetsOf(
+      scope,
+      shown.flatMap((content) => storeLinks(...content)),
+      channelIds,
+      locale,
+      localeOf(entries)
+    ),
+  }
+}
+
+/**
+ * These images by id. The alt text is in the language of the answer, or else in
+ * the original.
  */
 async function imagesOf(
   scope: Scope,
-  entries: Pick<LiveEntry, "type" | "locale" | "rows">[],
-  texts: LiveTexts
+  ids: string[],
+  locale: string | null
 ): Promise<StoreImages> {
-  const ids = entries
-    .flatMap((entry) => [ownFields(entry), ...shownBlocks(entry)])
-    .flatMap(({ definition, row, lists }) =>
-      storeImageIds(
-        definition,
-        row,
-        texts.get(String(row.id)),
-        translatedLists(lists, texts)
-      )
-    )
   if (ids.length === 0) {
     return new Map()
   }
@@ -147,7 +183,7 @@ async function imagesOf(
     .findStoreImages([...new Set(ids)])
   const altTexts = await textsIn(
     scope,
-    localeOf(entries),
+    locale,
     images.map(({ id }) => id)
   )
   return new Map(
@@ -162,7 +198,7 @@ function toStoreEntry<PublishedAt>(
   entry: LiveEntry<PublishedAt>,
   { others, original }: StoreLanguages,
   texts: LiveTexts,
-  images: StoreImages
+  sources: StoreSources
 ): StoreEntry<PublishedAt> {
   const { id, product_id, title, published_at, is_homepage, locale, rows } =
     entry
@@ -190,7 +226,7 @@ function toStoreEntry<PublishedAt>(
     fields: toStoreFields(
       type,
       row,
-      images,
+      sources,
       texts.get(String(row.id)),
       translatedLists(lists, texts)
     ),
@@ -218,7 +254,7 @@ function translatedLists(
 }
 
 /** The type's own fields of an entry, and the items of its own lists. */
-function ownFields({
+export function ownFields({
   type,
   rows,
 }: Pick<LiveEntry, "type" | "rows">): DefinedRow {

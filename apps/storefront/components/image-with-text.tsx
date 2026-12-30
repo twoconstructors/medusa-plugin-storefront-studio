@@ -1,6 +1,10 @@
 import type { Block, ImageWithTextFields } from "medusa-storefront-studio-react"
+import type { InLanguage } from "./blocks"
 
-export function ImageWithText({ fields }: Block<ImageWithTextFields>) {
+export function ImageWithText({
+  fields,
+  linkTo,
+}: Block<ImageWithTextFields> & InLanguage) {
   const { image, heading, text, image_side, button_label, button_link } = fields
   return (
     <section className="image-with-text" data-image-side={image_side}>
@@ -17,7 +21,7 @@ export function ImageWithText({ fields }: Block<ImageWithTextFields>) {
         <h2>{heading}</h2>
         <p>{text}</p>
         {button_label && button_link && (
-          <a className="button" href={button_link.url}>
+          <a className="button" href={linkTo(button_link.url)}>
             {button_label}
           </a>
         )}

@@ -34,7 +34,7 @@ export async function GET(
     { offset, limit }
   )
   res.json({
-    entries: await toStoreEntries(req.scope, entries, languages),
+    entries: await toStoreEntries(req.scope, entries, languages, channelIds),
     count,
     offset,
     limit,

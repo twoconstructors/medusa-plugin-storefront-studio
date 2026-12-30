@@ -176,6 +176,165 @@ div.sfs-sheet[data-state] {
   opacity: 0.6;
 }
 
+/* The page of one menu, and its items as a tree. */
+.sfs-menu-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sfs-menu-editor [inert] {
+  opacity: 0.6;
+}
+
+.sfs-menu-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sfs-menu-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 12px 24px;
+  padding: 12px 24px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.sfs-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+}
+
+.sfs-menu-header p,
+.sfs-menu-footer,
+.sfs-menu-empty p + p {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.sfs-menu-footer {
+  padding: 14px 24px;
+}
+
+.sfs-menu-empty {
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.sfs-menu-tree {
+  /* How far each level is to the right. The drag reads it too. */
+  --sfs-step: 32px;
+
+  position: relative;
+}
+
+.sfs-menu-row {
+  position: relative;
+  scroll-margin: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 8px calc(12px + var(--sfs-depth) * var(--sfs-step));
+}
+
+/* In a language there is no handle, so the name is below the heading. */
+.sfs-menu-row[data-off] {
+  padding-left: calc(24px + var(--sfs-depth) * var(--sfs-step));
+}
+
+.sfs-menu-row[data-current] {
+  background: var(--bg-highlight);
+}
+
+.sfs-menu-row[data-carried] {
+  opacity: 0.5;
+}
+
+.sfs-menu-row[data-dragged] {
+  z-index: 1;
+  opacity: 0.9;
+}
+
+.sfs-menu-row[data-line]::after {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  left: calc(12px + var(--sfs-line-depth) * var(--sfs-step));
+  height: 2px;
+  background: var(--border-interactive);
+  content: "";
+}
+
+.sfs-menu-row[data-line="after"]::after {
+  bottom: -1px;
+}
+
+.sfs-menu-row[data-line="before"]::after {
+  top: -1px;
+}
+
+.sfs-menu-tree:has([data-carried]) * {
+  cursor: grabbing;
+}
+
+.sfs-menu-item {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.sfs-menu-item-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sfs-menu-item-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 10px;
+}
+
+.sfs-menu-kind {
+  gap: 4px;
+}
+
+.sfs-menu-kind svg {
+  width: 12px;
+  height: 12px;
+}
+
+.sfs-visitors {
+  width: 100%;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+}
+
+.sfs-visitors :is(caption, th, td) {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.sfs-visitors th {
+  width: 90px;
+}
+
+.sfs-visitors td {
+  overflow-wrap: anywhere;
+}
+
 .sfs-social-links {
   display: flex;
   flex-direction: column;
@@ -392,6 +551,21 @@ div.sfs-sheet[data-state] {
 .sfs-channels-column,
 .sfs-edited-column {
   width: 11.1%;
+}
+
+/* The name has what the others leave. */
+.sfs-users-column {
+  width: 19.8%;
+}
+
+.sfs-items-column {
+  width: 8.5%;
+}
+
+.sfs-table .sfs-users {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  white-space: normal;
 }
 
 .sfs-table-room {
@@ -1966,6 +2140,44 @@ button.sfs-drop:focus-visible {
   padding: 6px 8px;
 }
 
+/* A link to what was chosen, or an address with the button to choose something. */
+.sfs-link-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  border-radius: 6px;
+  padding: 0 2px 0 8px;
+}
+
+.sfs-link-card[data-invalid="true"] {
+  box-shadow: 0 0 0 1px var(--border-error);
+}
+
+.sfs-link-target {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sfs-link-typed {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sfs-link-typed > :first-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sfs-remove-link {
+  margin-right: auto;
+}
+
 /* The uploads that go on, or that failed, while their drawer is closed. */
 .sfs-uploads-notice {
   display: flex;
@@ -2479,12 +2691,17 @@ label.sfs-summary-language {
   .sfs-choose,
   .sfs-names-again,
   .sfs-collection-bin,
+  .sfs-link-card > button,
+  .sfs-link-button,
+  .sfs-link-drawer > form > :last-child button,
+  .sfs-link-drawer > :last-child button,
   .sfs-collections button,
   .sfs-product-picker > :last-child button,
   .sfs-publish-summary section > div > button,
   .sfs-publish-summary > :last-child button,
   .sfs-settings-history > :last-child button,
   .sfs-settings-bar button,
+  .sfs-menu-row > button,
   .sfs-add-settings form button:not([role="radio"]) {
     min-width: 44px;
     min-height: 44px;
@@ -2501,6 +2718,10 @@ label.sfs-summary-language {
   .sfs-add-image {
     height: 44px;
     font-size: 16px;
+  }
+
+  .sfs-link-card {
+    height: 44px;
   }
 
   .sfs-publish,
@@ -2652,6 +2873,34 @@ label.sfs-summary-language {
 
   .sfs-settings-usage {
     flex-basis: 100%;
+  }
+
+  .sfs-menu-facts,
+  .sfs-menu-header {
+    padding: 12px 16px;
+  }
+
+  .sfs-menu-tree {
+    --sfs-step: 16px;
+  }
+
+  .sfs-menu-row {
+    gap: 4px;
+    padding-right: 4px;
+    padding-left: calc(8px + var(--sfs-depth) * var(--sfs-step));
+  }
+
+  .sfs-menu-row[data-off] {
+    padding-left: calc(16px + var(--sfs-depth) * var(--sfs-step));
+  }
+
+  .sfs-menu-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sfs-menu-item-marks {
+    justify-content: flex-start;
   }
 
   .sfs-settings-group {

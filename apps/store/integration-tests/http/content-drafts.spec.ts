@@ -647,6 +647,8 @@ medusaIntegrationTestRunner({
             title: "First",
             slug: "",
             sales_channel_ids: null,
+            // Only a menu has items to count.
+            item_count: null,
             saved_at: expect.any(String),
             saved_by: { id: expect.any(String), name: "Ben" },
           },
@@ -744,6 +746,7 @@ medusaIntegrationTestRunner({
             entry_id,
             site_name: "",
           })
+          await service().createStorefrontStudioMenus({ entry_id })
           await service().createStorefrontStudioRichTexts({
             entry_id,
             rank: 0,
@@ -766,6 +769,7 @@ medusaIntegrationTestRunner({
           // they need.
           for (const [table, columns] of [
             ["social_link", ["link"]],
+            ["menu_item", ["label", "link"]],
             ["hero", ["heading"]],
             ["product_grid", ["products"]],
             ["image_with_text", ["image", "heading", "text"]],
@@ -802,7 +806,7 @@ medusaIntegrationTestRunner({
              -- What visitors sent stays: see content-forms.spec.ts.
              and table_name <> 'storefront_studio_form_submission'`
         )
-        expect(tables).toHaveLength(18)
+        expect(tables).toHaveLength(20)
         for (const { name } of tables) {
           const { rows } = await dbConnection.raw(
             "select entry_id from ??",

@@ -21,12 +21,13 @@ import {
   type FieldValue,
   type ListDefinition,
   type StoreFieldValue,
-  type StoreImages,
+  type StoreSources,
   type StoreValue,
 } from "./fields"
 import { isRecord } from "./is-record"
 import { ownValue } from "./is-same"
 import { isItems, listsIn, MAX_ITEMS } from "./items"
+import { parseTarget } from "./links"
 import { isLocaleCode, ORIGINAL } from "./locales"
 import { blockTypes, isDisabled, isTranslatable } from "./registry"
 import { isStorableText } from "./storable-text"
@@ -166,13 +167,14 @@ export function checkForPublish(
  * the texts that Medusa has for it in the language of the answer. A translation
  * that is missing, or that was broken in Medusa's screen, gives the original, and
  * an original that does not pass its check an empty value. So does an image that
- * does not exist, and a field that does not count beside the others. `images` has
- * those of `storeImageIds` that exist.
+ * does not exist, a link whose target a visitor cannot reach, and a field that does
+ * not count beside the others. `sources` has what `storeImageIds` and
+ * `storeLinks` name, as far as it can be shown.
  */
 export function toStoreFields(
   definition: Pick<Definition, "model" | "fields">,
   row: Record<string, unknown>,
-  images: StoreImages,
+  sources: StoreSources,
   translations: Record<string, unknown> = {},
   items: ListRows = {}
 ): Record<string, StoreFieldValue> {
@@ -181,27 +183,44 @@ export function toStoreFields(
       ? (items[name] ?? []).map((item) => ({
           id: String(item.row.id),
           fields: mapValues(field.fields, (itemField, itemName) =>
-            toStoreValue(field, itemName, itemField, item, images)
+            toStoreValue(field, itemName, itemField, item, sources)
           ),
         }))
-      : toStoreValue(definition, name, field, { row, translations }, images)
+      : toStoreValue(definition, name, field, { row, translations }, sources)
   )
 }
 
 /** The ids of the images that `toStoreFields` needs, also of those that are gone. */
-export function storeImageIds(
-  { model, fields }: Pick<Definition, "model" | "fields">,
+export const storeImageIds = (...content: StoreContent): string[] =>
+  storeTexts("image", ...content)
+
+/** The links with a target that `toStoreFields` needs, also to one that is gone. */
+export const storeLinks = (...content: StoreContent): string[] =>
+  usableLinks(...content).filter((link) => parseTarget(link))
+
+/** Every link that they can show: a translation comes before its original. */
+export const usableLinks = (...content: StoreContent): string[] =>
+  storeTexts("link", ...content)
+
+type StoreContent = [
+  definition: Pick<Definition, "model" | "fields">,
   row: Record<string, unknown>,
-  translations: Record<string, unknown> = {},
-  items: ListRows = {}
+  translations?: Record<string, unknown>,
+  items?: ListRows,
+]
+
+/** What the fields of a kind can show, in translations and originals. */
+function storeTexts(
+  kind: "image" | "link",
+  ...[{ model, fields }, row, translations = {}, items = {}]: StoreContent
 ): string[] {
   return Object.entries(fields).flatMap(([name, field]) => {
     if (field.kind === "list") {
       return (items[name] ?? []).flatMap((item) =>
-        storeImageIds(field, item.row, item.translations)
+        storeTexts(kind, field, item.row, item.translations)
       )
     }
-    return field.kind === "image"
+    return field.kind === kind
       ? usableValues(model, name, field, { row, translations }).map(String)
       : []
   })
@@ -229,13 +248,13 @@ function toStoreValue(
   name: string,
   field: FieldDefinition,
   row: TranslatedRow,
-  images: StoreImages
+  sources: StoreSources
 ): StoreValue {
   const usable = isInUse(definition, field, row.row)
     ? usableValues(definition.model, name, field, row)
     : []
   const values = [...usable, field.empty].map((value) =>
-    field.toStore(value, images)
+    field.toStore(value, sources)
   )
   return values.find((value) => value !== undefined) ?? null
 }
@@ -326,7 +345,11 @@ function checkContent(
     errors
   )
   const needsOwn = isPublish && type.isAddressed
-  const title = checkTitle(input.title, needsOwn, errors)
+  const title = checkTitle(
+    input.title,
+    isPublish && (type.isAddressed || type.isNamed === true),
+    errors
+  )
   const slug = checkSlug(input.slug, "slug", errors)
   if (needsOwn && (input.slug ?? "") === "") {
     errors.push({
@@ -340,7 +363,7 @@ function checkContent(
     refuseNotInType(
       type,
       {
-        title: title !== "",
+        title: title !== "" && !type.isNamed,
         slug: slug !== "",
         sales_channel_ids: sales_channel_ids !== null,
       },
@@ -487,7 +510,8 @@ function checkFields<
       isPublish &&
       field.required &&
       isEmpty(value) &&
-      isInUse(definition, field, values)
+      isInUse(definition, field, values) &&
+      !hasTargetsName(field, values)
     ) {
       errors.push({
         path: `${path}.${name}`,
@@ -522,6 +546,15 @@ function checkFields<
   }
   return result
 }
+
+/** Whether the name of what a link beside it leads to stands in for the field. */
+const hasTargetsName = (
+  field: FieldDefinition | ListDefinition,
+  values: Record<string, unknown>
+): boolean =>
+  field.kind !== "list" &&
+  field.nameOf !== undefined &&
+  parseTarget(values[field.nameOf]) !== undefined
 
 function isEmpty(value: BlockValues[string] | undefined): boolean {
   return value === "" || (Array.isArray(value) && value.length === 0)
@@ -634,9 +667,38 @@ function checkItems(
     ]
   })
   if (checked.length === items.length) {
+    checkDepths(list, checked, path, errors)
     return checked
   }
   return staysWhole ? stored : undefined
+}
+
+/** Refuses an item of a tree that is not below the one before it, or beside it. */
+function checkDepths(
+  { depthField }: ListDefinition,
+  items: DraftItem[],
+  path: string,
+  errors: ContentError[]
+): void {
+  if (depthField === undefined) {
+    return
+  }
+  let deepest = 0
+  items.forEach(({ id, fields }, index) => {
+    // Without one, it was refused, and nothing is known of those below it.
+    const depth = Number(fields[depthField] ?? MAX_ITEMS)
+    if (fields[depthField] !== undefined && depth > deepest) {
+      errors.push({
+        path: `${path}.${id ?? index}.fields.${depthField}`,
+        code: "invalid_depth",
+        message:
+          index === 0
+            ? "The first item cannot be below another one."
+            : "An item can be only one level below the one before it.",
+      })
+    }
+    deepest = depth + 1
+  })
 }
 
 /**

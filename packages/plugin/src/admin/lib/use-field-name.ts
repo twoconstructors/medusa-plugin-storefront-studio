@@ -7,7 +7,7 @@ import {
   useDefinitionTexts,
 } from "./definitions"
 import type { EditedContent } from "./draft-parts"
-import { isForSearch } from "./edited-type"
+import { isForSearch, useTextContext } from "./edited-type"
 import { useItemName, useShortBlockName } from "./use-block-name"
 
 type Named = {
@@ -38,13 +38,14 @@ export const useFieldName = (
   content: Pick<EditedContent, "fields" | "blocks">
 ) => {
   const { t } = useTranslation()
+  const context = useTextContext()
   const ofEntry = useDefinitionTexts("content_types")
   const ofBlock = useDefinitionTexts("block_types")
   const blockName = useShortBlockName(blockTypes, content.blocks)
   const nameInBlock = useItemName("block_types")
   const nameInEntry = useItemName("content_types")
   const ownLabels: Record<string, string> = {
-    title: t("storefrontStudio.editor.titleField"),
+    title: t("storefrontStudio.editor.titleField", { context }),
     slug: t("storefrontStudio.editor.address.title"),
     sales_channel_ids: t("storefrontStudio.editor.channels.title"),
   }
