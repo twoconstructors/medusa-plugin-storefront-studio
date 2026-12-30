@@ -1341,6 +1341,8 @@ export const config: SubscriberConfig = {
 }
 ```
 
+It is less work to refresh all content after each event, because one page's title and address can be in a menu or a link on every other. The [example subscriber](../../apps/store/src/subscribers/refresh-storefront.ts) does that, also after Medusa's own events of products, collections, categories and translations, and the [React package](../storefront/README.md#cached-pages) says what the storefront needs for it.
+
 `storefront_studio.placement.changed`, which is `PlacementEvents.CHANGED`, has `{ role, sales_channel_id, entry_id, previous_entry_id }`. A `sales_channel_id` of `null` is the default homepage. `entry_id` is `null` when a channel's own homepage was removed, and `previous_entry_id` when there was none before. After it, fetch these again:
 
 - `/`;

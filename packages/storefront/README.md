@@ -132,6 +132,21 @@ type TeamFields = { heading: string; members: Item<MemberFields>[] }
 
 Then add the component under the block's type, as `components={{ testimonial: Testimonial }}`. Keep it until no live page has the block: one that is [switched off](../plugin/README.md#switch-off-change-or-remove-a-block) is still on the pages that had it. The [Testimonial](../../apps/storefront/components/testimonial.tsx) and the [Team](../../apps/storefront/components/team.tsx) of `apps/storefront` are complete examples.
 
+## Cached pages
+
+A storefront that asks Medusa for the same menu on every visit does work for nothing. Keep the content in a cache instead, and drop it when the store says that something has changed. `apps/storefront` does so for Next.js, with three parts:
+
+1. [`medusa.ts`](../../apps/storefront/lib/medusa.ts) has `getCachedFromStore`, which gives every answer of the content one tag, and [`content.ts`](../../apps/storefront/lib/content.ts) uses it for all but the preview.
+2. [`app/api/revalidate/route.ts`](../../apps/storefront/app/api/revalidate/route.ts) drops everything with that tag, for a request that has the secret.
+3. In the store, the subscriber [`refresh-storefront.ts`](../../apps/store/src/subscribers/refresh-storefront.ts) calls that route after each event that can change a page. It needs the storefront's address in `STOREFRONT_URL`.
+
+Set `REVALIDATE_SECRET` to the same long random text in the store and in the storefront. Without it, the storefront caches nothing.
+
+- **One tag for everything,** because the title and the address of one page can be in the menu, or in a link, on every other. Each page is made of new answers on its next visit, and not before.
+- **What is not cached:** the preview, whose drafts are not public; products and prices, which belong to Medusa; and the store's languages, whose changes send no event.
+- **When the store cannot reach the storefront,** Medusa logs an error, and a visitor gets the old content for an hour at most. The same goes for a change that sends no event, such as one that is made in the database.
+- **Several servers:** Next.js keeps its cache on each server, and the call reaches only one of them. Give them [a shared cache](https://nextjs.org/docs/app/guides/self-hosting#shared-cache), or leave the secret out.
+
 ## The preview page
 
 `PreviewConnection` connects the page that the editor shows in its frame:

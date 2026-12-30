@@ -439,7 +439,7 @@ The storefront reads content through the public routes below. Admin routes cover
 
 It also includes types, a rich text renderer and example components for Next.js. Storefronts on other frameworks can use the Store API directly.
 
-**Caching.** Publishing and unpublishing emit an event with the entry’s type, and an example subscriber shows how to refresh the storefront’s cached pages. Menus must be refreshed after any of these events and after product changes, because they show other entries’ titles and addresses. A change to an image’s alt text emits an event too.
+**Caching.** Publishing and unpublishing emit an event with the entry’s type, and an example subscriber in the test store refreshes the example storefront’s cached pages, all of them after each change. Menus must be refreshed after any of these events and after product changes, because they show other entries’ titles and addresses. A change to an image’s alt text emits an event too.
 
 ## Validation
 
