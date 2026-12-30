@@ -1,6 +1,10 @@
 # medusa-storefront-studio-react
 
-React components for a storefront that shows content from [`medusa-plugin-storefront-studio`](../plugin/README.md). It needs React 19, and works in any React framework. It is not published yet.
+React components for a storefront that shows content from [`medusa-plugin-storefront-studio`](../plugin/README.md). It needs React 19, and works in any React framework. The two are released together: use the same version of both.
+
+```sh
+npm install medusa-storefront-studio-react
+```
 
 ```tsx
 import { ContentBlocks, RichText } from "medusa-storefront-studio-react"

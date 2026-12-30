@@ -95,18 +95,18 @@ test("each format of the toolbar is in the saved draft", async ({
   const { saved } = await openText(page, { post, get })
   await box(page).click()
 
-  await button(page, "Heading 2").click()
-  await expect(button(page, "Heading 2")).toHaveAttribute(
+  await button(page, "H2 heading").click()
+  await expect(button(page, "H2 heading")).toHaveAttribute(
     "aria-pressed",
     "true"
   )
   await expect(box(page)).toBeFocused()
   await page.keyboard.type("Large")
   await page.keyboard.press("Enter")
-  await button(page, "Heading 3").click()
+  await button(page, "H3 heading").click()
   await page.keyboard.type("Small")
   await page.keyboard.press("Enter")
-  await expect(button(page, "Heading 3")).toHaveAttribute(
+  await expect(button(page, "H3 heading")).toHaveAttribute(
     "aria-pressed",
     "false"
   )
@@ -170,7 +170,7 @@ test("each format of the toolbar is in the saved draft", async ({
   await button(page, "Numbered list").click()
   await button(page, "Bullet list").click()
   await page.keyboard.press("ControlOrMeta+Home")
-  await button(page, "Heading 2").click()
+  await button(page, "H2 heading").click()
   const { content } = await saved()
   expect(content[0]).toEqual(paragraph(text("Large")))
   expect(JSON.stringify(content)).not.toContain("orderedList")
@@ -452,17 +452,17 @@ test("the keyboard alone reaches and uses the toolbar", async ({
   await page.keyboard.press("Tab")
 
   // One stop for all of the buttons, and the arrow keys between them.
-  await expect(button(page, "Heading 2")).toBeFocused()
+  await expect(button(page, "H2 heading")).toBeFocused()
   await page.keyboard.press("ArrowRight")
-  await expect(button(page, "Heading 3")).toBeFocused()
+  await expect(button(page, "H3 heading")).toBeFocused()
   await page.keyboard.press("End")
   await expect(button(page, "Link")).toBeFocused()
   await page.keyboard.press("ArrowRight")
-  await expect(button(page, "Heading 2")).toBeFocused()
+  await expect(button(page, "H2 heading")).toBeFocused()
   await page.keyboard.press("ArrowLeft")
   await expect(button(page, "Link")).toBeFocused()
   await page.keyboard.press("Home")
-  await expect(button(page, "Heading 2")).toBeFocused()
+  await expect(button(page, "H2 heading")).toBeFocused()
   await page.keyboard.press("Tab")
   await expect(box(page)).toBeFocused()
 
@@ -470,7 +470,7 @@ test("the keyboard alone reaches and uses the toolbar", async ({
   await page.keyboard.type("- One")
   await page.keyboard.press("Enter")
   await page.keyboard.press("Alt+F10")
-  await expect(button(page, "Heading 2")).toBeFocused()
+  await expect(button(page, "H2 heading")).toBeFocused()
   await page.keyboard.press("ArrowRight")
   await page.keyboard.press("ArrowRight")
   await expect(button(page, "Bold")).toBeFocused()

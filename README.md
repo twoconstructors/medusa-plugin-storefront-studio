@@ -2,17 +2,39 @@
 
 A [Medusa](https://medusajs.com) plugin for the content around your products: pages built from blocks, navigation menus, site settings and rich product descriptions, all managed in the Medusa admin. A store does not need a separate CMS beside it.
 
-> **Status: before the first release.** Pages with seven kinds of blocks, Hero, Product grid, Image with text, Rich text, FAQ, Contact form and Call to action, and with blocks that a store [defines itself](packages/plugin/README.md#your-own-blocks), can be drafted, translated, published and read, with an address in each of the store's languages. They are for all sales channels or chosen ones, and each channel can have its own homepage. Medusa's admin has a Storefront section with a list of the pages, where you can search, filter and sort them, duplicate, unpublish and delete one, and choose the homepages, and an editor that creates, changes, translates and publishes them, with a live preview of the draft on your own storefront, undo and redo, and a history of published versions to look at and restore. A media library has the images for them, with an alt text in each language. What visitors send through a contact form is stored, listed under Form messages and, if you want, announced by email. Each product of the store can have a rich description with blocks, which is written from Medusa's page of the product or from a list of all products, in the same editor, and is deleted with its product. Site settings, with a logo, contact details, an announcement, social links and texts for search engines, are drafted, translated and published in the same way, once for all sales channels or with a set of its own for each. Navigation menus are built as a tree for each place of the storefront, such as its header, also with a different one for a sales channel. Their items, and the links in blocks, can lead to a page, a product, a collection or a category, and follow it when its address changes. [The plugin's README](packages/plugin/README.md) describes the setup with its peer dependencies, the screens, the routes, the events and the hook, and [the product spec](docs/product-spec.md) says what is planned.
+- **[Guide for developers](docs/guides/developers.md):** install the plugin, show its content in a storefront, and go live.
+- **[Guide for editors](docs/guides/editors.md):** write pages, menus, translations and product descriptions in the admin.
+- **[The plugin's README](packages/plugin/README.md):** every option, screen, route, event and hook.
+- **[Changelog](CHANGELOG.md)**
+
+It needs Medusa 2.25.1 or later:
+
+```sh
+npm install medusa-plugin-storefront-studio
+```
+
+![The editor, with the page's blocks on the left and the live preview on the right](docs/guides/images/editor.png)
+
+## What it does
+
+- **Pages** from seven kinds of blocks, and from [blocks that your store defines itself](packages/plugin/README.md#your-own-blocks), with drafts, a history of versions and a live preview on your real storefront.
+- **Translations** of every text, with an address in each of the store's languages.
+- **Sales channels:** pages for all of them or chosen ones, and a homepage, menus and settings of their own.
+- **Navigation menus** whose links follow a page, a product, a collection or a category to its new address.
+- **Rich product descriptions,** written from Medusa's page of the product.
+- **Site settings, a media library, and a contact form** with a list of what visitors sent.
+
+The content comes from a Store API, so any storefront can show it. [What comes in later versions](docs/product-spec.md) is in the product spec.
 
 ## What is in here
 
 | Folder | Contents |
 | --- | --- |
 | `packages/plugin` | The plugin, published as `medusa-plugin-storefront-studio` |
-| `packages/storefront` | [React components for storefronts](packages/storefront/README.md), `medusa-storefront-studio-react`, not published yet |
+| `packages/storefront` | [React components for storefronts](packages/storefront/README.md), published as `medusa-storefront-studio-react` |
 | `apps/store` | A standard Medusa store with demo products, used to develop and test the plugin |
 | `apps/storefront` | A Next.js storefront that shows the store's pages, its products at `/products/:handle`, its menus and previews, each language at an address such as `/de`, and an example to copy from |
-| `docs` | The product spec, notes on Medusa's behaviour, and Slipway's plans and decision records |
+| `docs` | The guides, the product spec, notes on Medusa's behaviour, and Slipway's plans and decision records |
 
 ## Run it
 
@@ -45,10 +67,11 @@ The database uses port 5432. If Docker says the port is taken, stop the other Po
 | `pnpm check` | Builds of the plugin and the React package, lint, types and unit tests; needs no database |
 | `pnpm gate` | `check`, then the production builds of the store and the storefront, the API tests and the browser tests; needs `pnpm db:up` |
 | `pnpm test:browser` | Builds the packages, the store and the storefront, and runs the browser tests. Add a name, such as `storefront-section`, to run one file |
+| `pnpm test:hosting` | The live preview on real public hosting, before some releases ([how](docs/releasing.md#2-check)). It is not part of the gate |
 
 A package or an app is built again only when its files, the packages it uses, the settings, the lockfile or the build itself changed. `node scripts/build.cjs packages --force`, or `apps`, builds in any case. The API tests and the browser tests run up to four files at the same time, by the number of processor threads. Each browser worker starts a store and a storefront of its own, and their logs are in `apps/store/test-results`.
 
-CI runs all of `pnpm gate` on Linux, and only when it is started by hand: `gh workflow run ci.yml --ref <branch>`. Do so before a release to npm, because the gate runs on the computer of whoever merges. The job `gate` passes only when all the others did. A browser job that fails keeps `apps/store/test-results` as an artifact of the run for a week.
+CI runs all of `pnpm gate` on Linux, and only when it is started by hand: `gh workflow run ci.yml --ref <branch>`. Do so before [a release](docs/releasing.md), because the gate runs on the computer of whoever merges. The job `gate` passes only when all the others did. A browser job that fails keeps `apps/store/test-results` as an artifact of the run for a week.
 
 The browser tests use [Playwright](https://playwright.dev) and need its Chromium once on each machine, and again after an upgrade of Playwright:
 

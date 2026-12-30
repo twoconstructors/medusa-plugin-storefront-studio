@@ -61,7 +61,13 @@ export const PreviewSetupDrawer = ({ onClose }: { onClose: () => void }) => {
             </Heading>
           </Drawer.Title>
         </Drawer.Header>
-        <Drawer.Body className="sfs-drawer-body">
+        {/* Nothing in it has the focus, so the keyboard needs it to scroll. */}
+        <Drawer.Body
+          className="sfs-drawer-body"
+          role="region"
+          aria-label={t("storefrontStudio.editor.preview.setup.title")}
+          tabIndex={0}
+        >
           <Text size="small">
             {t("storefrontStudio.editor.preview.setup.text")}
           </Text>

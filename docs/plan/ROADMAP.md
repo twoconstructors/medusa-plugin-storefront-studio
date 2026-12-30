@@ -15,13 +15,9 @@ Rows are built in number order. What each delivers is described in the [product 
 
 <!-- One entry per planned row: "### D<n> — <title>", its one-line scope, what it needs, the records it will likely write or touch. -->
 
-### D17 — First release
+### D18 — Publish 0.1.0
 
-Guides for developers and editors, accessibility checks, the check of the live preview on real hosting that [D6](D6.decisions.md) owes, and the first npm release. The check proves on two public HTTPS addresses that typing appears in the preview, that the token is renewed, and that another site cannot show the preview page in a frame.
-
-- Track: Release
-- Needs: D1 to D16; `cloudflared` and a Vercel login for the hosting check, from the owner; the owner's decision to publish to npm
-- Records: releases
+The run of the live preview check on real hosting that [D17](D17.decisions.md) owes, and what it finds put right. Then the owner publishes both packages on npm and makes the repository public, by [the steps of a release](../releasing.md).
 
 ## Candidates
 

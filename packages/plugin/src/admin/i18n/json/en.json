@@ -963,8 +963,8 @@
       },
       "richText": {
         "toolbar": "Formatting of {{label}}",
-        "heading": "Heading 2",
-        "subheading": "Heading 3",
+        "heading": "H2 heading",
+        "subheading": "H3 heading",
         "bold": "Bold",
         "italic": "Italic",
         "bulletList": "Bullet list",

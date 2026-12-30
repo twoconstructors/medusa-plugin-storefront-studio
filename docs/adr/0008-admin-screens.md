@@ -51,6 +51,8 @@ D4 adds the first screens, and every later deliverable of the Editing track adds
 
 **Browser tests** use Playwright, a development dependency, against a production build of the test store with a database of its own. They are part of `slipway run gate`, and so of CI. CI runs the parts of `gate` in parallel jobs, with the browser tests split over several of them, and its job `gate` says whether all of them passed. Playwright splits the tests by file, so a file must not rely on what another one left in the store. Amended 2026-12-26 (D10.1). Rules that the server enforces are tested through the API; the browser tests prove the screens.
 
+**Accessibility** is WCAG 2.2 at level AA. One browser test opens the screens, dialogs and drawers in the light and in the dark theme, and checks each with axe, a development dependency. A program finds only a part of what can be wrong, so the keyboard has tests of its own. What is Medusa's own is left out of the check: its menu, its top bar, the picture in its search field, and the rest of its page of a product. Two of Medusa's colours are too faint for small texts, its muted grey in the dark theme and on the grey area of the preview, and the blue of its links in the light one. Our own parts use the next stronger colour of Medusa there, although the first is drawn. Amended 2026-12-30 (D17.1).
+
 ## Consequences
 
 - A new section adds a page, a menu item, texts and browser tests, and no layout of its own.
@@ -81,3 +83,4 @@ D4 adds the first screens, and every later deliverable of the Editing track adds
 - **History.** Restore a version only through `DraftStore`, after the draft is saved, and ask only when the draft has changes that are not published. A restored draft counts as such until it is published. Change nothing until it is known which draft is stored, and never restore again by itself.
 - **Names from Medusa.** Ask for them by id, at most 100 in one request, and only to show them. Only the sales channels are loaded as a whole list, with `useSalesChannels`. A name that is gone, not loaded or not allowed never changes the choice, and the field says which it is.
 - **Browser tests.** Prove a screen with Playwright on a production build, as part of the gate. Write each browser test file so that it passes when it runs alone.
+- **Accessibility.** Add each new screen, dialog and drawer to `accessibility.spec.ts`, and fix what it finds in our own parts rather than leave it out.

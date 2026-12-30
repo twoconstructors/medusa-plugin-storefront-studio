@@ -21,6 +21,8 @@
     "test:unit": "pnpm -r test:unit",
     "test:integration": "pnpm build:packages && pnpm --filter store test:integration:http",
     "test:browser": "pnpm build:packages && pnpm build:apps && pnpm --filter store test:browser",
+    "test:hosting": "pnpm build:packages && pnpm build:apps && pnpm --filter store test:hosting",
+    "test:hosting:tunnel": "pnpm build:packages && pnpm build:apps && pnpm --filter store test:hosting:tunnel",
     "check": "pnpm build:packages && pnpm run \"/^(lint|typecheck|test:unit)$/\"",
     "gate": "pnpm check && pnpm build:apps && pnpm --filter store test:integration:http && pnpm --filter store test:browser"
   },

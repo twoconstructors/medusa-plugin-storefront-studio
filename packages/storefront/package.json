@@ -1,10 +1,11 @@
 {
   "name": "medusa-storefront-studio-react",
-  "version": "0.0.1",
-  "private": true,
+  "version": "0.1.0",
   "description": "React components for storefronts that show content from medusa-plugin-storefront-studio.",
   "author": "twoconstructors",
   "license": "MIT",
+  "homepage": "https://github.com/twoconstructors/medusa-plugin-storefront-studio/tree/main/packages/storefront#readme",
+  "bugs": "https://github.com/twoconstructors/medusa-plugin-storefront-studio/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/twoconstructors/medusa-plugin-storefront-studio.git",
@@ -41,7 +42,8 @@
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:unit": "jest"
+    "test:unit": "jest",
+    "prepublishOnly": "tsc -p tsconfig.build.json"
   },
   "devDependencies": {
     "@swc/core": "^1.7.28",
