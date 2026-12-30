@@ -210,7 +210,7 @@ test("each formatting of a text is a change of its own", async ({
   await page.keyboard.press("End")
   await page.keyboard.type(" you")
   // Those that change no text: a button, the keys, and the form of a link.
-  await button(page, "Heading 2").click()
+  await button(page, "H2 heading").click()
   await page.keyboard.press("ControlOrMeta+a")
   await page.keyboard.press("ControlOrMeta+i")
   await button(page, "Link").click()

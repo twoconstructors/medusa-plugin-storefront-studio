@@ -738,6 +738,19 @@ div.sfs-sheet[data-state] {
   color: var(--fg-error);
 }
 
+/*
+ * Two of Medusa's colours are too faint for a text: the muted grey in its dark theme,
+ * and the blue of links in its light one. They are others in all that has a class of
+ * ours or is in it, and not in the rest of the admin.
+ */
+.dark [class*="sfs-"] {
+  --fg-muted: var(--fg-subtle);
+}
+
+html:not(.dark) [class*="sfs-"] {
+  --fg-interactive: var(--fg-interactive-hover);
+}
+
 /* A hint and an error below a field, and a description. */
 .sfs-hint {
   font-size: 12px;
