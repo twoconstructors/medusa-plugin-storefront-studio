@@ -11,6 +11,9 @@ import { getFreePort, TestDatabaseUtils } from "@medusajs/test-utils"
 import { Client } from "@medusajs/framework/pg"
 import { loadEnv } from "@medusajs/framework/utils"
 
+/** What the store and a storefront that caches have in common. */
+export const REVALIDATE_SECRET = "browser-tests"
+
 export const ADMIN = { email: "admin@example.com", password: "supersecret" }
 
 const STORE = join(__dirname, "../..")
@@ -58,8 +61,12 @@ export default async function prepareDatabase() {
   return () => drop(database)
 }
 
-/** Starts a worker's own store and storefront. `worker` is no other worker's. */
-export async function startStore(worker: number) {
+/**
+ * Starts a worker's own store and storefront. `worker` is no other worker's. The
+ * storefront caches only for `isCaching`: a change is on a page a moment after the
+ * answer to it then, and most tests look at once.
+ */
+export async function startStore(worker: number, isCaching: boolean) {
   const database = `${process.env.BROWSER_TEST_DATABASE}_${worker}`
   const databaseUrl = TestDatabaseUtils.getDatabaseURL(database)
   // Only for this machine: the admin's password is in this repository. Two names
@@ -70,6 +77,8 @@ export async function startStore(worker: number) {
   const storefrontHost = "localhost"
   const storefrontPort = String(await getFreePort())
   const storefrontUrl = `http://${storefrontHost}:${storefrontPort}`
+  // Empty rather than missing, so that a developer's `.env` does not fill it in.
+  const cacheEnv = { REVALIDATE_SECRET: isCaching ? REVALIDATE_SECRET : "" }
   const storeLog = `store-${worker}`
   const storefrontLog = `storefront-${worker}`
 
@@ -86,6 +95,7 @@ export async function startStore(worker: number) {
     const store = medusa(storeLog, ["start", "--host", host, "--port", port], {
       DATABASE_URL: databaseUrl,
       STOREFRONT_URL: storefrontUrl,
+      ...cacheEnv,
     })
     running.push(store)
     await isReady(store, `${url}/health`)
@@ -101,6 +111,7 @@ export async function startStore(worker: number) {
           MEDUSA_ADMIN_URL: url,
           MEDUSA_PUBLISHABLE_KEY: await publishableKey(databaseUrl),
           NEXT_TELEMETRY_DISABLED: "1",
+          ...cacheEnv,
         },
       }
     )

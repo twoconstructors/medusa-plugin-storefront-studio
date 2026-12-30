@@ -48,11 +48,21 @@ async function truncate(sql: Fixtures["sql"], tables: string) {
   }
 }
 
-export const test = base.extend<Fixtures, { ownStore: void }>({
+type WorkerFixtures = {
+  /**
+   * Whether the storefront caches. A file that chooses it with `test.use` gets a
+   * worker, a store and a storefront of its own.
+   */
+  isCaching: boolean
+  ownStore: void
+}
+
+export const test = base.extend<Fixtures, WorkerFixtures>({
+  isCaching: [false, { scope: "worker", option: true }],
   /** Each worker has a store of its own. After a failed test, a new worker starts. */
   ownStore: [
-    async ({}, use, { workerIndex }) => {
-      const store = await startStore(workerIndex)
+    async ({ isCaching }, use, { workerIndex }) => {
+      const store = await startStore(workerIndex, isCaching)
       process.env.BROWSER_TEST_URL = store.url
       process.env.BROWSER_TEST_STOREFRONT_URL = store.storefrontUrl
       process.env.BROWSER_TEST_DATABASE_URL = store.databaseUrl

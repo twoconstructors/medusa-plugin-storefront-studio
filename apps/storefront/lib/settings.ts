@@ -2,6 +2,8 @@
 export const medusaUrl = () => address("MEDUSA_URL")
 export const adminUrl = () => address("MEDUSA_ADMIN_URL")
 export const publishableKey = () => setting("MEDUSA_PUBLISHABLE_KEY")
+/** `""` for a storefront that caches nothing. */
+export const revalidateSecret = () => process.env.REVALIDATE_SECRET ?? ""
 
 const HELP = "See apps/storefront/.env.template."
 

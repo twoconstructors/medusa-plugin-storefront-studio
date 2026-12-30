@@ -8,7 +8,7 @@ import type {
   SettingsEntry,
 } from "medusa-storefront-studio-react"
 import { cache } from "react"
-import { getFromStore } from "./medusa"
+import { getCachedFromStore, getFromStore } from "./medusa"
 
 export type Page = Entry<PageFields>
 export type PreviewPage = PreviewEntry<PageFields> & { type: "page" }
@@ -95,7 +95,7 @@ async function getEntry<Found>(path: string): Promise<Found | null> {
 }
 
 async function getLive<Answer>(path: string): Promise<Answer | null> {
-  const answer = await get(path)
+  const answer = await getCachedFromStore(`content/${path}`)
   if (answer.status === 404) {
     return null
   }
@@ -111,7 +111,7 @@ async function getLive<Answer>(path: string): Promise<Answer | null> {
  */
 const SENDABLE = /^[\x21-\x7e]*$/
 
-/** Never throws, so that the preview page stays connected to the editor. */
+/** Never cached, and never throws, so that the preview page stays connected to the editor. */
 export async function getPreview(
   id: string,
   token: string,
@@ -120,9 +120,9 @@ export async function getPreview(
   if (!SENDABLE.test(token)) {
     return "refused"
   }
-  const path = `preview/${encodeURIComponent(id)}${localeQuery(locale)}`
+  const path = `content/preview/${encodeURIComponent(id)}${localeQuery(locale)}`
   try {
-    const answer = await get(path, {
+    const answer = await getFromStore(path, {
       "x-storefront-studio-preview-token": token,
     })
     if (answer.ok) {
@@ -143,6 +143,3 @@ export async function getPreview(
 
 const localeQuery = (locale: string) =>
   locale && `?${new URLSearchParams({ locale })}`
-
-const get = (path: string, headers?: Record<string, string>) =>
-  getFromStore(`content/${path}`, headers)

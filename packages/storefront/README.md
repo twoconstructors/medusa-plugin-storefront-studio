@@ -15,6 +15,7 @@ const Text = ({ fields }) => <RichText content={fields.content} />
 ```
 
 - **`ContentBlocks`** renders each block with your component for its type, which gets the block's `id`, `type` and `fields`. A block of a type that has no component is left out.
+- **`BuiltInBlockComponents`** is the type of a map with a component for every block of the plugin. Give yours that type, and TypeScript names the blocks that it lacks, also after an update that adds one. `BlockComponents` is the one that `ContentBlocks` takes, where each can be missing and your store's own blocks can be added.
 - **`RichText`** renders the document in a rich text field, as plain HTML elements without classes. It never renders HTML from the content, and shows a link that is not safe as its text.
 - **Types** for the answers of the Store API, such as `Entry<PageFields>`, `ProductEntry`, `SettingsEntry`, `Menu`, `PreviewEntry`, `Block<HeroFields>` and `Image`. Each block of the plugin has a type for its `fields`: `HeroFields`, `ProductGridFields`, `ImageWithTextFields`, `RichTextFields`, `FaqFields`, `ContactFormFields` and `CallToActionFields`. `FormMessage` is what a contact form sends, and `FormError` one of the `errors` in the answer when a field is wrong. A list in a block, such as the `questions` of an FAQ, is an array of `Item`, each with an `id` for React's `key` and its own `fields`. An image has its `width` and `height`, or `null` for both: give them to your `<img>`, so that the page does not jump while it loads.
 
@@ -132,6 +133,22 @@ type TeamFields = { heading: string; members: Item<MemberFields>[] }
 
 Then add the component under the block's type, as `components={{ testimonial: Testimonial }}`. Keep it until no live page has the block: one that is [switched off](../plugin/README.md#switch-off-change-or-remove-a-block) is still on the pages that had it. The [Testimonial](../../apps/storefront/components/testimonial.tsx) and the [Team](../../apps/storefront/components/team.tsx) of `apps/storefront` are complete examples.
 
+## Cached pages
+
+A storefront that asks Medusa for the same menu on every visit does work for nothing. Keep the content in a cache instead, and drop it when the store says that something has changed. `apps/storefront` does so for Next.js, with four parts:
+
+1. [`medusa.ts`](../../apps/storefront/lib/medusa.ts) has `getCachedFromStore`, which gives every answer of the content one tag, and [`content.ts`](../../apps/storefront/lib/content.ts) uses it for all but the preview.
+2. [`app/api/revalidate/route.ts`](../../apps/storefront/app/api/revalidate/route.ts) drops everything with that tag, for a request that has the secret. It does so twice, the second time 5 seconds later, for an answer that was on its way during the change.
+3. [`next.config.ts`](../../apps/storefront/next.config.ts) has `isrFlushToDisk: false`, which keeps the cache in memory. From the disk, old content would be back after a restart.
+4. In the store, the subscriber [`refresh-storefront.ts`](../../apps/store/src/subscribers/refresh-storefront.ts) calls that route after each event that can change a page. It needs the storefront's address in `STOREFRONT_URL`.
+
+Set `REVALIDATE_SECRET` to the same long random text in the store and in the storefront. Without it, the storefront caches nothing.
+
+- **One tag for everything,** because the title and the address of one page can be in the menu, or in a link, on every other. Each page is made of new answers on its next visit, and not before.
+- **What is not cached:** the preview, whose drafts are not public; products and prices, which belong to Medusa; and the store's languages, whose changes send no event.
+- **When the store cannot reach the storefront,** Medusa logs an error, and a visitor gets the old content for an hour at most. The same goes for a change that sends no event, such as one that is made in the database.
+- **Several servers:** Next.js keeps its cache on each server, and the call reaches only one of them. Give them [a shared cache](https://nextjs.org/docs/app/guides/self-hosting#shared-cache), or leave the secret out.
+
 ## The preview page
 
 `PreviewConnection` connects the page that the editor shows in its frame:
@@ -156,4 +173,27 @@ Render it also when the token is refused, because only the editor can send a new
 
 Load no analytics or other third-party scripts on the preview page, because its address has the token.
 
-[`apps/storefront`](../../apps/storefront) is a complete example for Next.js. Its `proxy.ts` has the headers that the preview page needs.
+[`apps/storefront`](../../apps/storefront) is a complete example. Its `proxy.ts` has the headers that the preview page needs.
+
+## Start from the Next.js example
+
+[`apps/storefront`](../../apps/storefront) is a small storefront for Next.js 16 with the App Router. Nothing in it is a dependency of this package: copy what you need into your own storefront and change it there.
+
+| What it does | Files to copy |
+| --- | --- |
+| Asks Medusa for content, and needs the settings in [`.env.template`](../../apps/storefront/.env.template) | `lib/settings.ts`, `lib/medusa.ts`, `lib/content.ts`, `lib/languages.ts` |
+| Shows the blocks, one component for each | `components/blocks.tsx` and the components that it imports, `lib/products.ts` for the product grid, `lib/contact-form.ts` for the form, and `serverFunctions: false` of `next.config.ts`, so that `next dev` does not print what a visitor wrote |
+| Shows pages and the homepage | `app/page.tsx`, `app/[...slug]/page.tsx`, `app/not-found.tsx`, `components/live-page.tsx`, `components/page-content.tsx`, `lib/metadata.ts` |
+| Puts the site settings and the menus around a page | `components/site-frame.tsx` with the header, the footer and the menu, `lib/contact.ts` |
+| Shows a product with its rich description | `components/product-page.tsx`, `components/product-content.tsx`, `lib/product-page.ts`, `lib/address.ts` and the two routes under `products/[handle]` |
+| Shows the editor's preview | `app/preview/page.tsx`, `components/editor-connection.tsx`, `proxy.ts`, `incomingRequests` of `next.config.ts`, which keeps the token out of the log of `next dev`, and the files for pages and for products. Without the latter, take the products out of `app/preview/page.tsx` |
+| Drops [the cache](#cached-pages) after a change | `app/api/revalidate/route.ts`, the setting `isrFlushToDisk` of `next.config.ts`, and the subscriber in the store |
+
+`team.tsx` and `testimonial.tsx` are for the test store's own blocks: leave them out, and take them out of `blocks.tsx`. The styles in `app/globals.css` are only enough to see each block.
+
+What a storefront that is there already changes:
+
+- **Its addresses.** The example has a page at `/about` and a language before it, as in `/de/ueber-uns`. When yours start with something else, such as the country code of Medusa's starter, put the routes below that part. In the plugin's options, that part belongs in the `url` of [`storefronts`](../plugin/README.md#storefronts), and [`paths`](../plugin/README.md#paths) have only what comes after it. In the code, put it before every link in `linksIn` of `lib/languages.ts`, which now leaves those of the original as they are, and before the two redirects in `components/live-page.tsx`.
+- **Its products.** `lib/products.ts` shows prices of the store's first region. Use your own way to load products, with the visitor's region.
+- **Its `proxy.ts`.** Next.js takes only one. Add the preview's headers to yours, and change its `matcher`, which is exactly `/preview`, and the one in `next.config.ts` to where your preview page is. Without the headers, other sites can show the page in a frame, and its address with the token can leak. See also that it does not redirect the preview page or `/api/revalidate`.
+- **Its headers.** A `Content-Security-Policy` or an `X-Frame-Options` of your own on the preview page can stop the editor from showing it.

@@ -1,7 +1,13 @@
 "use client"
 
 import type { ContactFormFields } from "medusa-storefront-studio-react"
-import { useActionState, useEffect, useId, useRef } from "react"
+import {
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  type CSSProperties,
+} from "react"
 import {
   sendMessage,
   type FormPlace,
@@ -37,6 +43,19 @@ type Props = {
   place: FormPlace
   /** The editor's frame sends no forms, and Medusa takes none for a draft. */
   isPreview: boolean
+}
+
+/**
+ * For the trap. Here and not in the stylesheet, because a visitor who sees it and
+ * fills it in loses the message. Not `display: none`, which some bots look for.
+ */
+const OUT_OF_SIGHT: CSSProperties = {
+  position: "absolute",
+  left: "-100vw",
+  width: 1,
+  height: 1,
+  margin: 0,
+  overflow: "hidden",
 }
 
 export function ContactForm({ fields, place, isPreview }: Props) {
@@ -126,7 +145,7 @@ export function ContactForm({ fields, place, isPreview }: Props) {
               )
             })}
             {/* A trap for bots, which fill in every field. */}
-            <div className="trap" aria-hidden="true">
+            <div style={OUT_OF_SIGHT} aria-hidden="true">
               <label htmlFor={`${id}-website`}>Leave this empty</label>
               <input
                 id={`${id}-website`}
