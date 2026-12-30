@@ -18,7 +18,7 @@ export const ADMIN = { email: "admin@example.com", password: "supersecret" }
 
 const STORE = join(__dirname, "../..")
 const STORE_BUILD = join(STORE, ".medusa/server")
-const STOREFRONT = join(STORE, "../storefront")
+export const STOREFRONT = join(STORE, "../storefront")
 const RESULTS = join(STORE, "test-results")
 /**
  * For each of the two servers. One that ends by itself fails at once, so a long
@@ -26,16 +26,21 @@ const RESULTS = join(STORE, "test-results")
  */
 const START_TIMEOUT = 300_000
 
-/** Playwright runs this once, before its workers, and what it returns at the end. */
-export default async function prepareDatabase() {
+/** `command` makes them. */
+export function expectBuilds(command: string) {
   for (const built of [
     join(STORE_BUILD, "public/admin/index.html"),
     join(STOREFRONT, ".next/BUILD_ID"),
   ]) {
     if (!existsSync(built)) {
-      throw new Error(`Run \`pnpm test:browser\`: ${built} is not there.`)
+      throw new Error(`Run \`${command}\`: ${built} is not there.`)
     }
   }
+}
+
+/** Playwright runs this once, before its workers, and what it returns at the end. */
+export default async function prepareDatabase() {
+  expectBuilds("pnpm test:browser")
   // Images that an earlier run uploaded, when the build is still the same.
   rmSync(join(STORE_BUILD, "static"), { recursive: true, force: true })
   // The workers get these too.
@@ -45,7 +50,6 @@ export default async function prepareDatabase() {
   process.env.BROWSER_TEST_DATABASE = database
   const env = { DATABASE_URL: TestDatabaseUtils.getDatabaseURL(database) }
 
-  mkdirSync(RESULTS, { recursive: true })
   await onServer(`create database "${database}"`)
   try {
     await finish(medusa("prepare", ["db:migrate"], env))
@@ -126,11 +130,11 @@ export async function startStore(worker: number, isCaching: boolean) {
   return { url, storefrontUrl, databaseUrl, stop }
 }
 
-const drop = (database: string) =>
+export const drop = (database: string) =>
   onServer(`drop database if exists "${database}" with (force)`)
 
 /** Runs one statement about a database, which needs a connection to another. */
-async function onServer(statement: string): Promise<void> {
+export async function onServer(statement: string): Promise<void> {
   const client = new Client({
     connectionString: TestDatabaseUtils.getDatabaseURL("postgres"),
   })
@@ -142,7 +146,7 @@ async function onServer(statement: string): Promise<void> {
   }
 }
 
-const medusa = (name: string, args: string[], env: NodeJS.ProcessEnv) =>
+export const medusa = (name: string, args: string[], env: NodeJS.ProcessEnv) =>
   start(require.resolve("@medusajs/cli/cli.js"), args, {
     name,
     cwd: STORE_BUILD,
@@ -150,11 +154,12 @@ const medusa = (name: string, args: string[], env: NodeJS.ProcessEnv) =>
   })
 
 /** Without a shell or pnpm in between, so that a kill stops the program itself. */
-function start(
+export function start(
   script: string,
   args: string[],
   { name, cwd, env }: { name: string; cwd: string; env: NodeJS.ProcessEnv }
 ): ChildProcess {
+  mkdirSync(RESULTS, { recursive: true })
   const log = openSync(logOf(name), logs.has(name) ? "a" : "w")
   logs.add(name)
   return spawn(process.execPath, [script, ...args], {
@@ -166,13 +171,13 @@ function start(
 
 const logs = new Set<string>()
 const logOf = (name: string) => join(RESULTS, `${name}.log`)
-const lastLines = (name: string) =>
+export const lastLines = (name: string) =>
   logs.has(name)
     ? `${logOf(name)} ends with:\n${readFileSync(logOf(name), "utf8").slice(-5_000)}`
     : ""
 
 /** The one that the store's first migration makes. */
-async function publishableKey(connectionString: string): Promise<string> {
+export async function publishableKey(connectionString: string): Promise<string> {
   const client = new Client({ connectionString })
   await client.connect()
   const { rows } = await client.query(
@@ -182,7 +187,7 @@ async function publishableKey(connectionString: string): Promise<string> {
   return rows[0].token
 }
 
-async function finish(command: ChildProcess): Promise<void> {
+export async function finish(command: ChildProcess): Promise<void> {
   const code = await new Promise((resolve, reject) => {
     command.on("error", reject).on("exit", resolve)
   })
@@ -192,7 +197,7 @@ async function finish(command: ChildProcess): Promise<void> {
 }
 
 /** A storefront without a homepage is ready too, and answers with a 404. */
-async function isReady(running: ChildProcess, url: string): Promise<void> {
+export async function isReady(running: ChildProcess, url: string): Promise<void> {
   const end = Date.now() + START_TIMEOUT
   while (Date.now() < end && !hasEnded(running)) {
     const isUp = await fetch(url).then(
@@ -212,7 +217,7 @@ const hasEnded = ({ exitCode, signalCode }: ChildProcess) =>
   exitCode !== null || signalCode !== null
 
 /** Medusa ends its open requests first, but is not waited for longer than 10 s. */
-async function stopProcess(running: ChildProcess): Promise<void> {
+export async function stopProcess(running: ChildProcess): Promise<void> {
   if (hasEnded(running)) {
     return
   }

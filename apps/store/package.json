@@ -15,7 +15,9 @@
     "typecheck": "tsc --noEmit",
     "test:unit": "cross-env TEST_TYPE=unit NODE_OPTIONS=--experimental-vm-modules jest --passWithNoTests",
     "test:integration:http": "cross-env TEST_TYPE=integration:http NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=4096\" jest --forceExit",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "test:hosting": "playwright test --config integration-tests/hosting/playwright.config.ts",
+    "test:hosting:tunnel": "cross-env HOSTING_CHECK_STOREFRONT=tunnel pnpm test:hosting"
   },
   "dependencies": {
     "@medusajs/admin-sdk": "2.25.1",
