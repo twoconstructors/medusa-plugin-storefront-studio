@@ -282,16 +282,6 @@ h3 {
   cursor: default;
 }
 
-/* Out of sight, and not `display: none`, which some bots look for. */
-.contact-form form > .trap {
-  position: absolute;
-  left: -100vw;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-}
-
 .call-to-action {
   margin: 2rem 0;
   padding: 2rem 1.5rem;
