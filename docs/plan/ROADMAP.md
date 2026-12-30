@@ -15,6 +15,10 @@ Rows are built in number order. What each delivers is described in the [product 
 
 <!-- One entry per planned row: "### D<n> — <title>", its one-line scope, what it needs, the records it will likely write or touch. -->
 
+### D18 — Publish 0.1.0
+
+The run of the live preview check on real hosting that [D17](D17.decisions.md) owes, and what it finds put right. Then the owner publishes both packages on npm and makes the repository public, by [the steps of a release](../releasing.md).
+
 ## Candidates
 
 Second release:
