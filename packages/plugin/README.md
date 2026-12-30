@@ -2,11 +2,15 @@
 
 Content pages, navigation menus, rich product descriptions and site settings for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
-> **Before the first release.** The plugin is not on npm yet. It has pages with seven kinds of blocks: Hero, Product grid, Image with text, Rich text, FAQ, Contact form and Call to action, and with [blocks of your own](#your-own-blocks). The admin has [a Storefront section](#the-storefront-section) that lists them, and an editor that creates, changes, translates and publishes them, with a live preview on your storefront. [Media](#media) has the images for them, with an alt text in every language. [Form messages](#messages-from-visitors) have what visitors sent through a contact form. Each product can have [a rich description](#product-descriptions), with blocks, translations, history and preview as a page has. [Site settings](#site-settings) have what every page of a storefront shares, and each sales channel can have its own. [Menus](#menus-in-the-admin) are trees of links, one for each place of the storefront, and a link to a page, a product, a collection or a category [follows it](#write-a-link) to its new address.
+This is the reference: every option, screen, route, event and hook. To begin, read the [guide for developers](../../docs/guides/developers.md), from a new store to a live one. The people who write the content have [a guide for editors](../../docs/guides/editors.md).
+
+- **[In the admin](#the-storefront-section):** pages from seven kinds of blocks, [menus](#menus-in-the-admin), [product descriptions](#product-descriptions), [site settings](#site-settings), [media](#media) and [messages from visitors](#messages-from-visitors), with [an editor](#the-editor) that translates, previews and publishes.
+- **[For your storefront](#read-content-in-a-storefront):** a Store API that returns content as data, and [React components](../storefront/README.md).
+- **For your store's code:** [blocks of your own](#your-own-blocks), [events](#react-to-changes) and [a check before each publish](#check-a-page-before-it-is-published).
 
 ## Set up
 
-Add the plugin to `medusa-config.ts`, then create its tables with `npx medusa db:migrate`:
+Install the plugin in your store's backend with `npm install medusa-plugin-storefront-studio`, add it to `medusa-config.ts`, then create its tables with `npx medusa db:migrate`:
 
 ```ts
 plugins: [

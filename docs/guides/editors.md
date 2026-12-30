@@ -1,0 +1,147 @@
+# Guide for editors
+
+How to write what visitors see around your products: pages, menus, product descriptions and the details that every page shares. You need a login to your store's Medusa admin and nothing else.
+
+Everything is under **Storefront** in the admin's menu. Two things hold everywhere:
+
+- **What you change is a draft.** It is saved by itself while you type, and visitors see nothing of it until you click **Publish**. Only the alt text of an image is live at once.
+- **What you publish can be taken back.** Earlier versions are kept, and you can restore one.
+
+- [Make a page](#make-a-page)
+- [Publish it](#publish-it)
+- [Choose the homepage](#choose-the-homepage)
+- [Change a page that is live](#change-a-page-that-is-live)
+- [Translate a page](#translate-a-page)
+- [Use images](#use-images)
+- [Build a menu](#build-a-menu)
+- [Describe a product](#describe-a-product)
+- [Fill in the site settings](#fill-in-the-site-settings)
+- [Read messages from visitors](#read-messages-from-visitors)
+- [When something is in the way](#when-something-is-in-the-way)
+
+## Make a page
+
+![The list of pages, with a search, filters, and the status and translations of each page](images/pages.png)
+
+1. Open **Storefront → Pages** and click **Create**.
+2. Type a title. The address below it follows the title, such as `/about-us` for "About us". You can change it.
+3. Click **Add block** and choose what the page begins with.
+4. Fill in the block's fields. The preview on the right shows the page on your real storefront.
+5. Add more blocks. Drag one by the handle at its left to move it.
+
+![The editor, with the page's blocks on the left and the live preview on the right](images/editor.png)
+
+| Block | Use it for |
+| --- | --- |
+| **Hero** | The top of a page: a large heading with an image and a button |
+| **Image with text** | A picture beside a text, on the left or the right |
+| **Product grid** | Products that you choose, or a collection |
+| **Rich text** | Longer texts with headings, lists and links |
+| **FAQ** | Questions that open to show their answer |
+| **Contact form** | A form whose messages you read in the admin |
+| **Call to action** | A short text with one button, often at the end |
+
+Your developer can switch blocks off, and add others under **Your blocks**.
+
+**For a link,** use the button beside the field and choose the page, product, collection or category by its name. The link then still works when its address changes. Type an address only for other websites, and begin it with `https://`.
+
+**Made a mistake?** Press <kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>Z</kbd>.
+
+## Publish it
+
+![The summary before a publish, with what changes for visitors and a switch for each language](images/publish.png)
+
+1. Click **Publish**. A summary shows what is different for visitors.
+2. Check it, and click **Publish** in the summary.
+
+The page is live at once. If something is missing, nothing is published, and a list above the form says what. Click an entry to go to its field.
+
+**To take a page offline,** choose **Unpublish** in its menu in the list, the three dots. The draft and all versions stay.
+
+## Choose the homepage
+
+1. Publish the page.
+2. In the list, open its menu and choose **Set as homepage**.
+3. Choose whether it is the homepage by default, or only in some sales channels, and click **Set homepage**.
+
+The change is live at once. The homepage has a house beside its title. It cannot be unpublished or deleted until another page has taken its place.
+
+## Change a page that is live
+
+Click its title, change what you want, and publish again. Until then, visitors see the page as it was.
+
+**To go back to an earlier version,** open **History** in the editor. Click a version to see it in the preview, and **Restore as draft** to work with it. Then publish.
+
+**To try something without risk,** choose **Duplicate** in the page's menu and work on the copy.
+
+**When a colleague saved the same page** in the meantime, the editor says who it was, and nothing of theirs is lost. Copy your texts from the list that it shows, load the other version, and put them in.
+
+## Translate a page
+
+Your store needs more than one language for this. Otherwise the admin shows nothing of it.
+
+![The editor in German, with the original above each text and what is still missing](images/translate.png)
+
+1. Choose the language at the top of the editor.
+2. Type the translation below each original. **Next missing** leads to the next text without one.
+3. Under **Settings**, give the page an address in that language, and a title and a description for search engines.
+4. Publish.
+
+- **What you leave empty** shows in the original. You can publish a page that is half translated, or switch the language off in the summary until it is ready.
+- **When the original changes,** its translations are marked as out of date and stay live. Change them, or click **Still correct**.
+- **Blocks are added, moved and removed in the original.** To show one in some languages only, use **Show in languages** in its menu.
+
+## Use images
+
+**Media** has every image that you have uploaded. JPG, PNG, WebP, GIF and SVG work, up to 20 MB each.
+
+- **Upload** in Media, or right where you need the image, with **Add image** in a block.
+- **Write an alt text** for each image that says something. It is read out to people who cannot see it. Describe what is in the picture, such as "Linen towels on a wooden table". Leave it empty for mere decoration.
+- **Translate the alt text** in Media: open the image and choose the language above it.
+- **An image that a page uses cannot be deleted.** The image says which pages those are.
+
+## Build a menu
+
+![The page of a menu, with items below each other and a heading that has two items under it](images/menu.png)
+
+1. Open **Storefront → Menus**. Open a menu, or click **Create** and choose its place, such as the header.
+2. Click **Add item** and choose what it leads to. **Heading** is for an item that only has others under it.
+3. Leave the label empty to use the name of what the item leads to.
+4. Drag an item up or down, and to the right to put it under the one above. There can be three levels.
+5. Click **Publish**.
+
+An item that says **Hidden** is not shown to visitors, and says why, such as a page that is not published yet. It comes back by itself, unless what it leads to was deleted.
+
+## Describe a product
+
+Medusa's own description of a product is plain text. Here you can write one with headings, lists and links, and add blocks below it.
+
+1. Open the product in Medusa, and click **Write description** in the section **Storefront description** at the bottom. Or find it under **Storefront → Product descriptions**.
+2. The editor begins with Medusa's text. Change it, and add blocks if you want.
+3. Click **Publish**.
+
+The product's name, price and photos stay in Medusa. **When you delete a product, its description is deleted for good.**
+
+## Fill in the site settings
+
+**Site settings** has what every page shares: the name and logo, the footer, your contact details, an announcement, your social links, and the texts that search engines get for a page without its own. Fill in what you have, and click **Publish**. Only the name is required.
+
+In a store with several sales channels, each can have settings of its own. It then uses only those, and nothing of the default ones.
+
+## Read messages from visitors
+
+**Form messages** has what people sent through a contact form. Click a name to read a message. **Reply by email** opens your mail program.
+
+A message is personal data. Delete it when you no longer need it. Nothing else deletes it, not even deleting the page.
+
+## When something is in the way
+
+| What you see | What it means |
+| --- | --- |
+| **Publish** is grey | Point at it to read why. Often nothing has changed since the last time |
+| "Not saved" | The connection is lost. Leave the page open: it tries again by itself |
+| An address is in use | Another published page has it. The message names that page |
+| "Missing image" | The image was deleted. Choose another one, or remove it |
+| A text shows "In this draft" and "Live now" | Someone changed the text in Medusa's own translation screen. Choose which one stays |
+| A page is live, but its link gives "page not found" | It may be switched off in that language, or not be in that sales channel. Look under **Settings** |
+| No preview | A new page needs a block first. Otherwise the place of the preview says what to ask your developer |

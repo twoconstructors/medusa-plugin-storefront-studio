@@ -10,7 +10,7 @@ The Store API returns blocks and rich text as data ([0004](0004-block-and-field-
 
 ## Decision
 
-**A package of its own,** `medusa-storefront-studio-react` in `packages/storefront`, beside the plugin, because a storefront must not install Medusa's server. It is private until the owner decides to publish it.
+**A package of its own,** `medusa-storefront-studio-react` in `packages/storefront`, beside the plugin, because a storefront must not install Medusa's server. It is private until the owner decides to publish it. It is ready to be published, together with the plugin and in the same version ([0017](0017-releases.md)). Amended 2026-12-30 (D17.3).
 
 **React is its only peer dependency,** in version 19, the only one that it is tested with; an older one can be added later without breaking a storefront (amended 2026-12-25 (D6.2)). It has no other runtime dependency. It works in any React framework and has:
 

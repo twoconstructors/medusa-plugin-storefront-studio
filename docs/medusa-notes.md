@@ -119,4 +119,5 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **`plugin:build`** fails when the plugin has no TypeScript file outside `src/admin`.
 - **`plugin:db:generate`** needs `DB_USERNAME` and `DB_PASSWORD`.
 - **A production build** has to be started inside `.medusa/server`. Started in the store's folder, Medusa does not find the built admin.
+- **Medusa's starter** (2.25.7 and 2.25.8) names `@medusajs/ui` 4.3.7, older than what its dashboard needs. `npm install` then fails with `ERESOLVE` in `.medusa/server`, also without this plugin. It brings `@medusajs/icons` 2.25.0, so the plugin's peer range for that one begins there and not at 2.25.1.
 - **Production mode over plain HTTP:** send `x-forwarded-proto: https`, or the admin login fails.
