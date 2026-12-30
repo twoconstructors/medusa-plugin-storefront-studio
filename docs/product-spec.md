@@ -510,11 +510,11 @@ The rules that came from the screen designs hold too. They were tested on 22 Dec
 - A drawer opened from code must hand the keyboard focus back when it closes. Medusa’s drawer only does so when it has its own trigger button.
 - With Medusa’s local file storage, a new production build can remove uploaded images, because they lie inside the build folder. The plugin’s setup guide must recommend separate file storage for live stores.
 
-**Not tested yet:** a store on real public hosting, delivery by a real email provider, and file storage other than Medusa’s local one.
+**Not tested yet:** a store in production on a hosting service, delivery by a real email provider, and file storage other than Medusa’s local one.
 
 ## Build order
 
-The preview works in the test app but has not run on real hosting, so a rough version of it still comes early.
+When this order was made, the preview had not run on real hosting, so a rough version of it comes early.
 
 1. **Foundation:** the repository and development setup, the shared entry tables, the page type, admin and store routes, sales channel rules, publishing, unpublishing and version history.
 2. **First full path:** hero and rich text blocks, the Pages list with search and filters, a basic editor with a language switcher, and live preview in a Next.js storefront.
@@ -543,7 +543,7 @@ The plugin is developed on its own, without any real store. The repository uses 
 
 ## Risks
 
-- **Preview in a frame** depends on each storefront’s security headers and hosting. It worked between two addresses on one machine. It has not been tested on real hosting; that is left for the end of the build, before the first release.
+- **Preview in a frame** depends on each storefront’s security headers and hosting. It worked between two addresses on one machine, and on 2026-12-30 with the example storefront on Vercel and the store behind a public tunnel. Other hosting services are not tested.
 - **Medusa updates** can affect admin extensions, so the test store should run against each new release.
 - **Form spam** may get past a trap field. A rate limit or captcha may be needed before a public launch.
 - Mostra moves fast: it published 14 npm releases in its first month, and translations and preview are already specified there.

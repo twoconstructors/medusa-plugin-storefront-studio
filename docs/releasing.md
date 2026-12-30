@@ -8,7 +8,7 @@ The steps to publish both packages on npm. Only the owner does this, from their 
 
 - **An npm account** with [two-factor authentication](https://docs.npmjs.com/configuring-two-factor-authentication). Sign in with `npm login`, and look at `npm whoami`. The account that publishes a name first owns it.
 - **Make this repository public at the same time.** The pages of the packages on npm link to its guides, its example storefront and its issues, and none of these work while it is private. Its whole history becomes public too, not just the last state.
-- **Run the hosting check** below. It has never run on real hosting.
+- **The hosting check** below passed on 2026-12-30, with the storefront on Vercel. It is needed again only after the changes that it names.
 
 ## 1. Prepare
 
@@ -41,6 +41,8 @@ pnpm test:hosting
 ```
 
 `pnpm test:hosting:tunnel` puts the storefront behind a second tunnel. It needs no account, and proves less: no real host for storefronts has added its own headers.
+
+The check takes a few minutes, and longer while Cloudflare is [slow to publish the address](https://github.com/cloudflare/cloudflared/issues/1835) of a new tunnel: it waits for that for up to 40 minutes. On Windows, open a new terminal after installing `cloudflared`, or it is not found. If a run is cut off, delete its project on Vercel with the command that it printed.
 
 ## 3. Look at what will be published
 

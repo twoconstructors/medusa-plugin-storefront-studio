@@ -17,7 +17,7 @@ Rows are built in number order. What each delivers is described in the [product 
 
 ### D18 — Publish 0.1.0
 
-The run of the live preview check on real hosting that [D17](D17.decisions.md) owes, and what it finds put right. Then the owner publishes both packages on npm and makes the repository public, by [the steps of a release](../releasing.md).
+The check of the live preview on real hosting that [D17](D17.decisions.md) owed passed on 2026-12-30 (3 of 3 tests, the storefront on Vercel), after three repairs to the check itself. What is left: the owner publishes both packages on npm and makes the repository public, by [the steps of a release](../releasing.md).
 
 ## Candidates
 

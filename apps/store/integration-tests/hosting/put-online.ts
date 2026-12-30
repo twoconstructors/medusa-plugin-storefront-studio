@@ -2,7 +2,8 @@
  * Puts a throwaway store and the example storefront on two public addresses for
  * the hosting check, and takes both away at the end, also when it fails. Only
  * Ctrl+C while it is still putting them there leaves something: a database, which
- * the next run drops, and a project that Vercel deletes by itself after an hour.
+ * the next run drops, and a project on Vercel. How to delete it is said when it is
+ * made. Vercel can do that by itself after an hour, but not for every team.
  *
  * The store runs on this computer, behind a temporary tunnel of Cloudflare. The
  * storefront is on Vercel, or behind a second tunnel with
@@ -10,6 +11,7 @@
  */
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process"
 import { randomBytes } from "node:crypto"
+import { promises as dns } from "node:dns"
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
@@ -149,7 +151,7 @@ async function openTunnel(port: string, cleanups: Cleanup[]): Promise<string> {
     { stdio: ["ignore", "ignore", "pipe"] }
   )
   cleanups.push(() => stopProcess(tunnel))
-  return await new Promise((resolve, reject) => {
+  const url = await new Promise<string>((resolve, reject) => {
     let said = ""
     const fail = () => reject(new Error(`cloudflared opened no tunnel:\n${said}`))
     const timeout = setTimeout(fail, 60_000)
@@ -164,6 +166,48 @@ async function openTunnel(port: string, cleanups: Cleanup[]): Promise<string> {
       }
     })
   })
+  await waitForName(new URL(url).hostname)
+  return url
+}
+
+/**
+ * Cloudflare can take more than 20 minutes to publish the name of a new tunnel
+ * (github.com/cloudflare/cloudflared/issues/1835). Until then only its own name
+ * servers are asked: any other one, also that of this computer or of Vercel, would
+ * go on saying for a while that there is no such name.
+ */
+async function waitForName(name: string): Promise<void> {
+  const resolver = new dns.Resolver()
+  try {
+    // Node does not always find the name servers that Windows uses.
+    resolver.setServers(["1.1.1.1", "8.8.8.8"])
+    const [server] = await resolver.resolveNs("trycloudflare.com")
+    const { address } = await dns.lookup(server, { family: 4 })
+    resolver.setServers([address])
+  } catch ({ message }) {
+    console.log(`Cloudflare's name servers were not found: ${message}`)
+    return
+  }
+  const end = Date.now() + 40 * 60_000
+  let isTold = false
+  while (Date.now() < end) {
+    try {
+      await resolver.resolve4(name)
+      return
+    } catch ({ code, message }) {
+      if (code !== dns.NOTFOUND && code !== dns.NODATA) {
+        // The network does not let them be asked, so the first visit will tell.
+        console.log(`Cloudflare's name servers cannot be asked: ${message}`)
+        return
+      }
+    }
+    if (!isTold) {
+      console.log(`Waiting until Cloudflare publishes ${name}, up to 40 minutes`)
+      isTold = true
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5_000))
+  }
+  throw new Error(`Cloudflare did not publish ${name} in 40 minutes. Try again later.`)
 }
 
 async function serveBehindTunnel(env: NodeJS.ProcessEnv, cleanups: Cleanup[]) {
@@ -201,26 +245,28 @@ function deployToVercel(env: Record<string, string>, cleanups: Cleanup[]): strin
   const name = `storefront-studio-check-${randomBytes(4).toString("hex")}`
   const scope = process.env.VERCEL_SCOPE ? ` --scope ${process.env.VERCEL_SCOPE}` : ""
   const settings = Object.entries(env)
+    .filter(([, value]) => value)
     .map(([key, value]) => ` --env ${key}=${value}`)
     .join("")
+  const remove = `${VERCEL} project delete ${name} --confirm-name ${name}${scope}`
+  console.log(
+    `Deploying to Vercel as ${name}. If this is interrupted, delete it with:\n${remove}`
+  )
   cleanups.push(() => {
-    const { status } = spawnSync(
-      `${VERCEL} project delete ${name} --confirm-name ${name}${scope}`,
-      { shell: true, stdio: "inherit" }
-    )
+    const { status } = spawnSync(remove, { shell: true, stdio: "inherit" })
     if (status !== 0) {
       throw new Error(
-        `the project ${name} on Vercel. Vercel deletes it by itself an hour after it was made.`
+        `the project ${name} on Vercel. If Vercel's list of projects has it, run:\n${remove}`
       )
     }
   })
   const { status } = spawnSync(
-    `${VERCEL} deploy --prod --yes --project ${name} --create-if-missing --delete-project-after 1h${scope}${settings}`,
+    `${VERCEL} deploy --prod --yes --project ${name} --create-if-missing${scope}${settings}`,
     { cwd: folder, shell: true, stdio: "inherit" }
   )
   if (status !== 0) {
     throw new Error(
-      "Vercel did not deploy the storefront. With several teams, name one in VERCEL_SCOPE."
+      "Vercel did not deploy the storefront, and says why above. To use another team, name it in VERCEL_SCOPE."
     )
   }
   return `https://${name}.vercel.app`
