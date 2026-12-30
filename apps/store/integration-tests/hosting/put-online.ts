@@ -1,6 +1,8 @@
 /**
  * Puts a throwaway store and the example storefront on two public addresses for
- * the hosting check, and takes both away at the end, also when it fails.
+ * the hosting check, and takes both away at the end, also when it fails. Only
+ * Ctrl+C while it is still putting them there leaves something: a database, which
+ * the next run drops, and a project that Vercel deletes by itself after an hour.
  *
  * The store runs on this computer, behind a temporary tunnel of Cloudflare. The
  * storefront is on Vercel, or behind a second tunnel with
@@ -30,6 +32,7 @@ import {
 const STORE = join(__dirname, "../..")
 const REACT_PACKAGE = join(STORE, "../../packages/storefront")
 const HOST = "127.0.0.1"
+const DATABASES = "storefront_studio_hosting_"
 const VERCEL = "npx --yes vercel@69.11.1"
 
 type Cleanup = () => unknown
@@ -53,7 +56,7 @@ export default async function putOnline() {
   }
 
   try {
-    const database = `storefront_studio_hosting_${process.pid}`
+    const database = `${DATABASES}${process.pid}`
     const databaseUrl = TestDatabaseUtils.getDatabaseURL(database)
     // The admin is on the internet for as long as the check takes.
     const admin = {
@@ -66,6 +69,7 @@ export default async function putOnline() {
       COOKIE_SECRET: randomBytes(32).toString("hex"),
       REVALIDATE_SECRET: "",
     }
+    await dropLeftOvers()
     await onServer(`create database "${database}"`)
     cleanups.push(() => drop(database))
     await finish(medusa("prepare", ["db:migrate"], env))
@@ -105,10 +109,22 @@ export default async function putOnline() {
   } catch (error) {
     await takeOffline()
     throw new Error(
-      `${error.message}\n${lastLines("prepare")}\n${lastLines("store-online")}`
+      `${error.message}\n${lastLines("prepare")}\n${lastLines("store-online")}\n${lastLines("storefront-online")}`
     )
   }
   return takeOffline
+}
+
+/** Of runs that were interrupted, and not of one that still goes on. */
+async function dropLeftOvers() {
+  const rows = await onServer(
+    `select datname from pg_database
+     where starts_with(datname, '${DATABASES}')
+       and datname not in (select datname from pg_stat_activity where datname is not null)`
+  )
+  for (const { datname } of rows) {
+    await drop(datname)
+  }
 }
 
 /** Asked first, so that nothing is made when one is missing. */

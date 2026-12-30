@@ -134,13 +134,13 @@ export const drop = (database: string) =>
   onServer(`drop database if exists "${database}" with (force)`)
 
 /** Runs one statement about a database, which needs a connection to another. */
-export async function onServer(statement: string): Promise<void> {
+export async function onServer(statement: string): Promise<any[]> {
   const client = new Client({
     connectionString: TestDatabaseUtils.getDatabaseURL("postgres"),
   })
   await client.connect()
   try {
-    await client.query(statement)
+    return (await client.query(statement)).rows
   } finally {
     await client.end()
   }
