@@ -4,20 +4,24 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { NavLink, useLocation, useNavigate } from "react-router-dom"
 import { sectionGroups } from "../lib/sections"
+import { useEscapeOnTop } from "../lib/use-escape-on-top"
 import { StudioStyles } from "./studio-styles"
 
 /** Around the screen of every section: our own menu, and the section beside it. */
-export const StorefrontLayout = ({ children }: { children: ReactNode }) => (
-  <div className="sfs-screen">
-    <StudioStyles />
-    <div className="sfs-layout">
-      <SectionMenu />
-      <SectionSelector />
-      <SectionSheet />
-      <div className="sfs-content">{children}</div>
+export const StorefrontLayout = ({ children }: { children: ReactNode }) => {
+  useEscapeOnTop()
+  return (
+    <div className="sfs-screen">
+      <StudioStyles />
+      <div className="sfs-layout">
+        <SectionMenu />
+        <SectionSelector />
+        <SectionSheet />
+        <div className="sfs-content">{children}</div>
+      </div>
     </div>
-  </div>
-)
+  )
+}
 
 const SectionMenu = () => {
   const { t } = useTranslation()
