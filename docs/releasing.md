@@ -15,7 +15,7 @@ The steps to publish both packages on npm. Only the owner does this, from their 
 On a branch:
 
 1. Give both `packages/plugin/package.json` and `packages/storefront/package.json` the new version. A test compares them.
-2. In `CHANGELOG.md`, put the version and the day above what is under "Unreleased", as `## 0.2.0 (2027-01-31)`, and leave an empty "Unreleased" above it. For `0.1.0`, the section is there and only the day is missing.
+2. In `CHANGELOG.md`, put the version and the day above what is under "Unreleased", as `## 0.2.0 (2027-01-31)`, and leave an empty "Unreleased" above it.
 3. Merge it.
 
 ## 2. Check
@@ -59,6 +59,8 @@ pnpm -r --filter "./packages/*" publish --access public
 ```
 
 It asks for a one-time password or opens the browser. A package whose version is on npm already is skipped, so the command can be repeated when one of the two failed.
+
+**A new package needs some minutes on npm,** which checks it first. Until then `npm view` shows the placeholder `0.0.0-stage`, and an install fails with a `404`. For `0.1.0` it took one minute for the React package and six for the plugin. When it stays so for more than half an hour, look at the tab "Staged Packages" on npmjs.com for a version that [waits for your approval](https://docs.npmjs.com/staged-publishing/).
 
 Then look at both versions:
 

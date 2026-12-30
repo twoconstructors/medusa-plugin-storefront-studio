@@ -4,7 +4,7 @@ Each version has what a store notices, and **what an update asks of it** in bold
 
 ## Unreleased
 
-## 0.1.0
+## 0.1.0 (2026-12-31)
 
 The first release, for Medusa 2.25.1 or later. Begin with the [guide for developers](docs/guides/developers.md) or the [guide for editors](docs/guides/editors.md).
 
