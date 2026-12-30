@@ -11,6 +11,7 @@
  */
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process"
 import { randomBytes } from "node:crypto"
+import { promises as dns } from "node:dns"
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
@@ -150,7 +151,7 @@ async function openTunnel(port: string, cleanups: Cleanup[]): Promise<string> {
     { stdio: ["ignore", "ignore", "pipe"] }
   )
   cleanups.push(() => stopProcess(tunnel))
-  return await new Promise((resolve, reject) => {
+  const url = await new Promise<string>((resolve, reject) => {
     let said = ""
     const fail = () => reject(new Error(`cloudflared opened no tunnel:\n${said}`))
     const timeout = setTimeout(fail, 60_000)
@@ -165,6 +166,40 @@ async function openTunnel(port: string, cleanups: Cleanup[]): Promise<string> {
       }
     })
   })
+  await waitForName(new URL(url).hostname)
+  return url
+}
+
+/**
+ * Cloudflare can take more than 20 minutes to publish the name of a new tunnel
+ * (github.com/cloudflare/cloudflared/issues/1835). Until then only its own name
+ * servers are asked: any other one, also that of this computer or of Vercel, would
+ * go on saying for a while that there is no such name.
+ */
+async function waitForName(name: string): Promise<void> {
+  const servers = await dns.resolveNs("trycloudflare.com")
+  const resolver = new dns.Resolver()
+  resolver.setServers(await dns.resolve4(servers[0]))
+  const end = Date.now() + 40 * 60_000
+  let isTold = false
+  while (Date.now() < end) {
+    try {
+      await resolver.resolve4(name)
+      return
+    } catch ({ code, message }) {
+      if (code !== dns.NOTFOUND && code !== dns.NODATA) {
+        // The network does not let them be asked, so the first visit will tell.
+        console.log(`Cloudflare's name servers cannot be asked: ${message}`)
+        return
+      }
+    }
+    if (!isTold) {
+      console.log(`Waiting until Cloudflare publishes ${name}, up to 40 minutes`)
+      isTold = true
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5_000))
+  }
+  throw new Error(`Cloudflare did not publish ${name} in 40 minutes. Try again later.`)
 }
 
 async function serveBehindTunnel(env: NodeJS.ProcessEnv, cleanups: Cleanup[]) {
