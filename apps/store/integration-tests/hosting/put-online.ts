@@ -177,9 +177,17 @@ async function openTunnel(port: string, cleanups: Cleanup[]): Promise<string> {
  * go on saying for a while that there is no such name.
  */
 async function waitForName(name: string): Promise<void> {
-  const servers = await dns.resolveNs("trycloudflare.com")
   const resolver = new dns.Resolver()
-  resolver.setServers(await dns.resolve4(servers[0]))
+  try {
+    // Node does not always find the name servers that Windows uses.
+    resolver.setServers(["1.1.1.1", "8.8.8.8"])
+    const [server] = await resolver.resolveNs("trycloudflare.com")
+    const { address } = await dns.lookup(server, { family: 4 })
+    resolver.setServers([address])
+  } catch ({ message }) {
+    console.log(`Cloudflare's name servers were not found: ${message}`)
+    return
+  }
   const end = Date.now() + 40 * 60_000
   let isTold = false
   while (Date.now() < end) {
