@@ -2,10 +2,12 @@
 
 How to write what visitors see around your products: pages, menus, product descriptions and the details that every page shares. You need a login to your store's Medusa admin and nothing else.
 
-Everything is under **Storefront** in the admin's menu. Two things hold everywhere:
+Everything is under **Storefront** in the admin's menu. Two things to know first:
 
-- **What you change is a draft.** It is saved by itself while you type, and visitors see nothing of it until you click **Publish**. Only the alt text of an image is live at once.
+- **What you write is a draft.** Pages, product descriptions, menus and site settings are saved by themselves while you type, and visitors see nothing of it until you click **Publish**.
 - **What you publish can be taken back.** Earlier versions are kept, and you can restore one.
+
+Three things are live at once: the alt text of an image, the choice of the homepage, and whatever you unpublish or delete. **Deleting is for good,** with the translations and all earlier versions. To take a page or a product description offline and keep it, use **Unpublish**.
 
 - [Make a page](#make-a-page)
 - [Publish it](#publish-it)
@@ -96,7 +98,7 @@ Your store needs more than one language for this. Otherwise the admin shows noth
 **Media** has every image that you have uploaded. JPG, PNG, WebP, GIF and SVG work, up to 20 MB each.
 
 - **Upload** in Media, or right where you need the image, with **Add image** in a block.
-- **Write an alt text** for each image that says something. It is read out to people who cannot see it. Describe what is in the picture, such as "Linen towels on a wooden table". Leave it empty for mere decoration.
+- **Write an alt text** for each image that says something. It is read out to people who cannot see it. Describe what is in the picture, such as "Linen towels on a wooden table". Leave it empty for mere decoration. Click **Save** in Media, or **Use image** in a block: an image does not save itself.
 - **Translate the alt text** in Media: open the image and choose the language above it.
 - **An image that a page uses cannot be deleted.** The image says which pages those are.
 
@@ -106,7 +108,7 @@ Your store needs more than one language for this. Otherwise the admin shows noth
 
 1. Open **Storefront → Menus**. Open a menu, or click **Create** and choose its place, such as the header.
 2. Click **Add item** and choose what it leads to. **Heading** is for an item that only has others under it.
-3. Leave the label empty to use the name of what the item leads to.
+3. Leave the label empty to use the name of what the item leads to, and click **Save**.
 4. Drag an item up or down, and to the right to put it under the one above. There can be three levels.
 5. Click **Publish**.
 

@@ -72,6 +72,8 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
+With the version that you have published in place of `0.1.0`.
+
 Make a [release on GitHub](https://github.com/twoconstructors/medusa-plugin-storefront-studio/releases/new) from the tag, with the section of the changelog as its text.
 
 **Medusa's list of [integrations](https://medusajs.com/integrations)** is made from public npm packages with certain keywords, which the plugin has. Whether and when Medusa lists it is up to them.
