@@ -221,7 +221,7 @@ test("a message has the language of the form", async ({
     await post(`${ENTRIES}/${entry.id}/publish`, { revision: 2 })
 
     await page.goto(
-      `${process.env.BROWSER_TEST_STOREFRONT_URL}/products/towel?locale=${DE}`
+      `${process.env.BROWSER_TEST_STOREFRONT_URL}/de/products/towel`
     )
     await fillIn(page)
     await send(page).click()
