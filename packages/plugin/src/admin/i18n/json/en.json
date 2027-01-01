@@ -1364,7 +1364,8 @@
         "not_translatable": "This is the same in every language now. Take out the translations.",
         "unknown_block": "This store no longer has this kind of block. Remove it.",
         "disabled_block": "This kind of block is switched off in this store. Remove it.",
-        "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens between them, and at most 255 characters."
+        "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens, with single slashes between the parts, and at most 255 characters.",
+        "hidden_address": "Your storefront has products, collections or categories at addresses like this, so visitors may not find this page here."
       },
       "images": {
         "changed_in_medusa": "This image was changed in Medusa, under Settings → Translations. Choose which one to keep."

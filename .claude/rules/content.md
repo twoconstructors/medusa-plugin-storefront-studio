@@ -30,7 +30,7 @@ The numbers at the end of a rule are its records in `docs/adr`. Open one when th
 - **Entry tables.** Every table that belongs to an entry carries `entry_id`, list items included. The names of the plugin's own models start with `StorefrontStudio`; those of a store's blocks do not. Each model has an id prefix of its own. (0002, 0012)
 - **Drafts stay private.** Public routes read the live tables, never a version's `content`; only the preview with its token may. (0002)
 - **One draft.** An entry has exactly one `draft` version, saved whole. A save keeps the version row's `title` and `slug` equal to its `content` and raises `revision` by one. (0002)
-- **Slug.** Treat `slug` as the page's whole address, not one part of it; only the server's check limits its form. (0002)
+- **Slug.** Treat `slug` as the page's whole address, which can have slashes, and never read a parent from it; only the server's check limits its form. (0002, 0019)
 - **Old addresses.** Whatever changes the live addresses of an entry also writes its old ones with `nextOldAddresses`, in the same transaction, and its undo puts back what they were. Keep whole addresses by language, and nothing about why they changed. (0019)
 - **Translatable columns.** Mark an entry's visitor-facing text, image and link columns `translatable()` in the migration that creates them, and store an empty optional one as `""`. (0002)
 - **Deleting.** Delete an entry's rows for good, from every table that carries its `entry_id`, except that of a block or a list whose definition is gone, which the plugin cannot reach, and except form messages, which stay. (0002, 0012, 0016)

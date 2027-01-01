@@ -308,6 +308,7 @@ medusaIntegrationTestRunner({
             live: null,
             placements: [],
             medusa_edits: [],
+            old_addresses: [],
             draft: {
               revision: 1,
               title: "",

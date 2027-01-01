@@ -51,5 +51,10 @@ describe("nextOldAddresses", () => {
       { locale: null, slug: "b", stopped_at: "2027-01-01" },
       { locale: "de-DE", slug: "a", stopped_at: "2026-01-01" },
     ])
+    // With the day on which it stopped last.
+    const older = { ...row, id: "2", locale: "de-DE", stopped_at: "2025-01-01" }
+    expect(
+      nextOldAddresses([older, row], at("b", "c"), at("a", "c"), "2027-01-01")
+    ).toContainEqual({ locale: "de-DE", slug: "a", stopped_at: "2026-01-01" })
   })
 })

@@ -13,6 +13,7 @@ export type ContentError = {
     | "disabled_block"
     | "duplicate_locale"
     | "entry_in_use"
+    | "hidden_address"
     | "incomplete_group"
     | "invalid_depth"
     | "invalid_locale"
@@ -120,7 +121,7 @@ export function checkSlug(
     errors.push({
       path,
       code: "invalid_slug",
-      message: `The address can have only lower-case letters a–z, digits and single hyphens between them, and at most ${MAX_SLUG_LENGTH} characters.`,
+      message: `The address can have only lower-case letters a–z, digits and single hyphens between them, with single slashes between its parts, and at most ${MAX_SLUG_LENGTH} characters.`,
     })
   }
   return slug

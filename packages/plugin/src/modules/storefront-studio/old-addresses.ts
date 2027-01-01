@@ -40,7 +40,8 @@ export function nextOldAddresses(
       .flatMap(({ slug, stopped_at }) =>
         localesWithOwn(now).map((locale) => ({ locale, slug, stopped_at }))
       ),
-  ]
+    // Of two for one address, the last counts.
+  ].sort((a, b) => timeOf(b) - timeOf(a))
   const keys = all.map(keyOf)
   return all.filter(
     (row, index) => !isSameIn(row, now) && keys.indexOf(keyOf(row)) === index
@@ -62,6 +63,10 @@ function stoppedAddresses(
     return slug && !isSameIn({ locale, slug }, now) ? [{ locale, slug }] : []
   })
 }
+
+/** A workflow turns the dates of what it undoes into texts. */
+const timeOf = ({ stopped_at }: OldAddressRow): number =>
+  new Date(stopped_at).getTime()
 
 const localesWithOwn = ({ translations }: Addresses): string[] =>
   Object.keys(translations).filter((locale) => translations[locale]?.slug)
@@ -89,6 +94,6 @@ export const toOldAddresses = (rows: OldAddressRow[]): OldAddress[] =>
     }))
     .sort(
       (a, b) =>
-        b.stopped_at.localeCompare(a.stopped_at) ||
+        timeOf(b) - timeOf(a) ||
         keyOf(a).localeCompare(keyOf(b))
     )

@@ -12,6 +12,7 @@ import {
   createUserAccountWorkflow,
   linkSalesChannelsToApiKeyWorkflow,
 } from "@medusajs/medusa/core-flows"
+import { STOREFRONT_STUDIO_MODULE } from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import fillOldAddresses from "medusa-plugin-storefront-studio/migration-scripts/storefront-studio-old-addresses"
 import {
   storefrontStudioPublishEntryWorkflow,
@@ -196,6 +197,23 @@ medusaIntegrationTestRunner({
       })
     })
 
+    it("that cannot be read do not make a publish fail", async () => {
+      const id = await createLive(page("about"))
+      await save(id, page("team"))
+      const service = getContainer().resolve(STOREFRONT_STUDIO_MODULE) as any
+      const broken = jest
+        .spyOn(Object.getPrototypeOf(service), "listOldAddresses")
+        .mockRejectedValue(new Error("No connection"))
+      try {
+        expect((await post(`/${id}/publish`, { revision: 2 })).entry).toMatchObject(
+          { live: { slug: "team" }, old_addresses: null }
+        )
+      } finally {
+        broken.mockRestore()
+      }
+      expect(await oldOf(id)).toEqual(["about"])
+    })
+
     it("of the original still counts in a language when it is used again", async () => {
       const id = await createLive(page("about"))
       await change(id, page("about-us", { "de-DE": "ueber" }))
@@ -343,6 +361,19 @@ medusaIntegrationTestRunner({
         expect(await leads("about")).toBe("/first")
       })
 
+      it("passes over a page that is off in the language", async () => {
+        const first = await createLive(page("about"))
+        await change(first, page("first"))
+        const second = await createLive(page("about"))
+        await change(second, {
+          ...page("second"),
+          translations: { "de-DE": { is_enabled: false } },
+        })
+
+        expect(await leads("about")).toBe("/second")
+        expect(await leads("about?locale=de-DE")).toBe("/first")
+      })
+
       it("leads only to what the sales channel has", async () => {
         const inChannel = (slug: string, channel: string) =>
           page(slug, {}, { sales_channel_ids: [channel] })
@@ -363,6 +394,60 @@ medusaIntegrationTestRunner({
         expect(await leads("about", inOutlet)).toBe("/out")
         expect(await leads("about", both)).toBe("/out")
         expect(await leads("about")).toBe("/web")
+      })
+    })
+
+    describe("an address with slashes", () => {
+      it("is published, read, left, copied and refused like any other", async () => {
+        const id = await createLive(page("about/team", { "de-DE": "wir/team" }))
+        const key = await getContainer()
+          .resolve(Modules.API_KEY)
+          .listApiKeys({ type: "publishable" })
+        const headers = { "x-publishable-api-key": key[0].token }
+        const read = async (path: string) =>
+          (
+            await api
+              .get(`/store/content/${path}`, { headers })
+              .catch(({ response }: Row) => response)
+          ).data
+        expect((await read("entries/page/about%2Fteam")).entry).toMatchObject({
+          id,
+          slug: "about/team",
+          alternates: [
+            { slug: "about/team" },
+            { locale: "de-DE", slug: "wir/team" },
+            { locale: "fr-FR", slug: "about/team" },
+          ],
+        })
+        const german = await read("entries/page/wir%2Fteam?locale=de-DE")
+        expect(german.entry.id).toBe(id)
+        // It is one address, not a page below another.
+        expect((await read("entries/page/about")).type).toBe("not_found")
+
+        const { entry: copy } = await post(`/${id}/duplicate`)
+        expect(copy.draft.slug).toBe("about/team-copy")
+
+        await change(id, page("team"))
+        expect(await read("redirects/page/about%2Fteam")).toEqual({
+          redirect: { url: "/team" },
+        })
+        const { response } = await post("", {
+          type: "page",
+          slug: "about//team",
+        }).catch((error) => error)
+        expect(response.data.errors).toMatchObject([
+          { path: "slug", code: "invalid_slug" },
+        ])
+      })
+
+      it("is warned of where the storefront has something else, and can be published", async () => {
+        const content = page("products/towel", { "de-DE": "collections/tuch" })
+        const { entry, warnings } = await post("", { type: "page", ...content })
+        expect(warnings.map(({ path, code }: Row) => `${path} ${code}`)).toEqual([
+          "slug hidden_address",
+          "translations.de-DE.slug hidden_address",
+        ])
+        expect((await publish(entry.id)).live.slug).toBe("products/towel")
       })
     })
 

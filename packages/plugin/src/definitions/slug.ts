@@ -1,4 +1,5 @@
-const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
+/** One or more parts, with a slash between them. */
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/
 
 /** Well under the 2,704 bytes that fit in a PostgreSQL index entry. */
 export const MAX_SLUG_LENGTH = 255
@@ -23,8 +24,8 @@ export function isValidSlug(slug: string): boolean {
 }
 
 /**
- * The slug for a copy of an entry: `about` gives `about-copy`, then
- * `about-copy-2`. An entry without a slug gives a copy without one.
+ * The slug for a copy of an entry, beside it: `about` gives `about-copy`, then
+ * `about-copy-2`, and `about/team` gives `about/team-copy`. An entry without a slug gives a copy without one.
  */
 export function copySlug(slug: string, taken: ReadonlySet<string>): string {
   if (slug === "") {
@@ -35,7 +36,7 @@ export function copySlug(slug: string, taken: ReadonlySet<string>): string {
     const suffix = number === 1 ? "-copy" : `-copy-${number}`
     const start = stem
       .slice(0, MAX_SLUG_LENGTH - suffix.length)
-      .replace(/-$/, "")
+      .replace(/[-/]$/, "")
     if (!taken.has(start + suffix)) {
       return start + suffix
     }

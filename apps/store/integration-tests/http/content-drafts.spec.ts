@@ -171,6 +171,7 @@ medusaIntegrationTestRunner({
             live: null,
             placements: [],
             medusa_edits: [],
+            old_addresses: [],
             draft: {
               revision: 1,
               title: "About us",
@@ -760,6 +761,12 @@ medusaIntegrationTestRunner({
             entry_id,
             sales_channel_id: "sc_1",
           })
+          await service().createStorefrontStudioOldAddresses({
+            entry_id,
+            locale: null,
+            slug: `old-${entry_id}`,
+            stopped_at: new Date(),
+          })
           await service().createStorefrontStudioImageUsages({
             entry_id,
             image_id: "image_1",
@@ -806,7 +813,7 @@ medusaIntegrationTestRunner({
              -- What visitors sent stays: see content-forms.spec.ts.
              and table_name <> 'storefront_studio_form_submission'`
         )
-        expect(tables).toHaveLength(20)
+        expect(tables).toHaveLength(21)
         for (const { name } of tables) {
           const { rows } = await dbConnection.raw(
             "select entry_id from ??",
