@@ -93,6 +93,13 @@ export function joinsOf({
   )
 }
 
+/** The names of the fields with products, whose live ones are in a table of their own. */
+export function productFieldsOf({ fields }: Pick<Definition, "fields">): string[] {
+  return Object.entries(fields).flatMap(([name, { kind }]) =>
+    kind === "products" ? [name] : []
+  )
+}
+
 /** `undefined` when there is no such list any more, or no such definition. */
 export function listNamed(
   definition: Pick<Definition, "fields"> | undefined,

@@ -1,9 +1,11 @@
 export { refuseUnknownKeys, type ContentError } from "./checks"
 export * from "./content"
 export {
+  isInUse,
   listNamed,
   joinsOf,
   listsOf,
+  productFieldsOf,
   type ContentTypeDefinition,
   type Definition,
 } from "./define"
