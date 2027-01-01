@@ -8,6 +8,7 @@ import { toLink, useLinkTargets } from "../lib/link-targets"
 import { useTextsOf } from "../lib/type-texts"
 import { ActionButton } from "./action-button"
 import { FormField } from "./form-field"
+import { SearchedChoice } from "./searched-choice"
 import { TargetList } from "./target-list"
 import { Tip } from "./tip"
 
@@ -197,19 +198,27 @@ const groupOf = (kind: LinkKind): number => {
 
 /** What kind of thing a link leads to, and which one. */
 export const LinkChoiceFields = ({
+  label,
   choice,
   hasHeading = false,
+  isCompact = false,
+  isDisabled = false,
   isRefused,
   error,
   onChange,
 }: {
+  /** In place of "Links to". */
+  label?: string
   choice: LinkChoice
+  /** Whether what it can be stays out of sight until it is asked for. */
+  isCompact?: boolean
+  isDisabled?: boolean
   /** Whether a heading with no link can be chosen too. */
   hasHeading?: boolean
   /** Whether it was saved with an address that cannot be stored. */
   isRefused: boolean
   /** Why the server refused the link that is chosen. */
-  error?: ContentError
+  error?: ContentError | string
   onChange: (choice: LinkChoice) => void
 }) => {
   const { t } = useTranslation()
@@ -236,13 +245,14 @@ export const LinkChoiceFields = ({
   return (
     <>
       <FormField
-        label={text("kind")}
+        label={label ?? text("kind")}
         kind="select"
         error={undefined}
       >
         {(control) => (
           <Select
             value={kind}
+            disabled={isDisabled}
             onValueChange={(kind) =>
               onChange({ kind: kind as LinkKind, values })
             }
@@ -250,7 +260,7 @@ export const LinkChoiceFields = ({
             <Select.Trigger
               {...control}
               className="sfs-input"
-              aria-label={text("kind")}
+              aria-label={label ?? text("kind")}
             >
               <Select.Value />
             </Select.Trigger>
@@ -283,6 +293,8 @@ export const LinkChoiceFields = ({
           // Another control for each kind, so that none keeps an open list.
           key={kind}
           label={nameOf(kind)}
+          // The list says it where it is always there.
+          hint={isCompact ? names.problemOf(link) : undefined}
           error={
             isRefused
               ? { path: "", code: "invalid_link", message: "" }
@@ -298,9 +310,21 @@ export const LinkChoiceFields = ({
                 autoCapitalize="none"
                 spellCheck={false}
                 inputMode="url"
+                disabled={isDisabled}
                 placeholder={t("storefrontStudio.editor.link")}
                 value={value}
                 onChange={(event) => setValue(event.target.value)}
+              />
+            ) : isCompact ? (
+              <SearchedChoice
+                {...control}
+                label={nameOf(kind)}
+                kind={kind}
+                value={value}
+                name={value === "" ? text("nothing") : names.textOf(link)}
+                isDisabled={isDisabled}
+                isGone={names.find(link)?.status === "unknown"}
+                onChange={setValue}
               />
             ) : (
               <TargetList

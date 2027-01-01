@@ -31,7 +31,7 @@ An address was one part, such as `about`. Stores want `about/team` too, and the 
 ## Consequences
 
 - A page can be moved without losing its visitors, as often as needed, and every old address leads straight to the current one.
-- An address is never given back: an old one leads to its page until another page takes it or the page is deleted. Nobody can remove one by hand.
+- An address is never given back: an old one leads to its page until another page takes it or the page is deleted. Nobody can remove one by hand. A redirect that an editor types comes before it ([0025](0025-typed-redirects.md)). Amended 2027-01-01 (D26).
 - The entry's route and the redirect are two requests, but only for an address without a page.
 - What was deleted leaves no redirect.
 
@@ -39,4 +39,4 @@ An address was one part, such as `about`. Stores want `about/team` too, and the 
 
 - Searching the versions for each `404`, without a table: declined. It reads JSON of every page for every wrong address, which bots ask for all day.
 - Redirects in the answer of the entry's route, with another status: declined. It changes an answer that storefronts rely on.
-- A list of redirects that an editor writes: a candidate for later. It can be a table beside this one.
+- A list of redirects that an editor writes: a candidate for later. It can be a table beside this one. It is since 2027-01-01 ([0025](0025-typed-redirects.md)). Amended 2027-01-01 (D26).

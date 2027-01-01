@@ -595,6 +595,32 @@ test("form messages", async ({ page, sql }) => {
   await check("the question before a message is deleted", prompt(page))
 })
 
+test("redirects", async ({ page, post }) => {
+  await openAdmin(page, "/storefront/redirects")
+  await check("no redirects", page.getByRole("heading", { name: "No redirects yet" }))
+  const { entry } = await post(ENTRIES, { type: "page", title: "FAQ", slug: "faq" })
+  await post(`${ENTRIES}/${entry.id}/publish`, { revision: 1 })
+  for (const path of ["/faq", "/old"]) {
+    await post("/admin/content/redirects", { path, url: "/contact" })
+  }
+  await page.reload()
+  await check("redirects", page.getByRole("cell", { name: "Page is live here", exact: true }))
+  await page.getByRole("link", { name: "/faq" }).click()
+  await check("a redirect that a page hides", page.getByText("A page is live at this address."))
+  await page.getByRole("button", { name: "Delete redirect" }).click()
+  await check("the question before a redirect is deleted", prompt(page))
+  await page.goto("/app/storefront/redirects/create")
+  await check("a new redirect", page.getByRole("dialog").getByRole("combobox"))
+  await page.goto("/app/storefront/redirects/import")
+  await check("the import of redirects", page.getByRole("button", { name: /^Choose a file/ }))
+  await page.locator("input[type=file]").setInputFiles({
+    name: "old.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("/a,/b\n/c,/c"),
+  })
+  await check("what a file would do", page.getByText("It leads to itself"))
+})
+
 test("the example storefront", async ({ page, request, post, get, makeProducts, makeMenu }) => {
   const image = await storeImage(request, "loom.png", { alt: "A loom" })
   const { sales_channels } = await get("/admin/sales-channels")

@@ -4,6 +4,7 @@ import { decodedPart } from "../lib/address"
 import { getSettings } from "../lib/content"
 import { getListingPage, type ListingKind } from "../lib/listings"
 import { metadataOf } from "../lib/metadata"
+import { movedOrMissing, type Query } from "../lib/moved"
 import { ListingContent } from "./listing-content"
 
 type Props = {
@@ -12,6 +13,11 @@ type Props = {
   handle: string
   /** The language, or `""` for the original. `null` for one that there is not. */
   locale: string | null
+}
+
+const PATHS: Record<ListingKind, string> = {
+  collection: "/collections",
+  category: "/categories",
 }
 
 export async function listingMetadata(props: Props): Promise<Metadata> {
@@ -27,10 +33,22 @@ export async function listingMetadata(props: Props): Promise<Metadata> {
   )
 }
 
-export async function ListingPage(props: Props) {
+export async function ListingPage({
+  query,
+  ...props
+}: Props & {
+  /** What is after the `?` of the address. */
+  query: Query
+}) {
   const found = await find(props)
   if (!found) {
-    notFound()
+    return props.locale === null
+      ? notFound()
+      : await movedOrMissing(
+          `${PATHS[props.kind]}/${decodeURIComponent(props.handle)}`,
+          props.locale,
+          query
+        )
   }
   return <ListingContent kind={props.kind} {...found} />
 }

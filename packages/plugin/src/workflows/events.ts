@@ -43,3 +43,13 @@ export const FormEvents = {
 export const PlacementEvents = {
   CHANGED: "storefront_studio.placement.changed",
 } as const
+
+/**
+ * Each has `{ id }`, and there is one event for each redirect. Ask again for every
+ * address that had no page: a redirect can have its target from now on, or none.
+ */
+export const RedirectEvents = {
+  CREATED: "storefront_studio.redirect.created",
+  UPDATED: "storefront_studio.redirect.updated",
+  DELETED: "storefront_studio.redirect.deleted",
+} as const

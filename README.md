@@ -24,7 +24,7 @@ npm install medusa-plugin-storefront-studio
 - **[Content types of your own](packages/plugin/README.md#your-own-content-types),** such as shop locations or recipes, with the same editor.
 - **Navigation menus** whose links follow a page, a product, a collection or a category to its new address.
 - **Rich product descriptions,** and content for collections and categories, written from Medusa's own pages of them.
-- **Redirects** from the addresses that a page had before.
+- **Redirects** from the addresses that a page had before, and from those of an earlier shop, one by one or from a CSV file.
 - **Site settings, a media library, and a contact form** with a list of what visitors sent.
 
 The content comes from a Store API, so any storefront can show it. [What comes in later versions](docs/product-spec.md) is in the product spec.

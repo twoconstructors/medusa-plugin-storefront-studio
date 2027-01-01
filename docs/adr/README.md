@@ -28,3 +28,4 @@ Decisions that would be expensive to reverse, one file each, named `<number>-<sl
 | [0022](0022-the-blog.md) | The blog | accepted |
 | [0023](0023-medusas-patterns-first.md) | Medusa's patterns first | accepted |
 | [0024](0024-scheduled-publishing.md) | Scheduled publishing | accepted |
+| [0025](0025-typed-redirects.md) | Typed redirects | accepted |
