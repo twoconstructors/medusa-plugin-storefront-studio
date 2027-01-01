@@ -690,7 +690,15 @@ medusaIntegrationTestRunner({
 
         expect(status).toBe(200)
         expect(data).toEqual({
-          entry: { ...live, status: "draft", published_at: null, live: null },
+          entry: {
+            ...live,
+            status: "draft",
+            published_at: null,
+            live: null,
+            old_addresses: [
+              { locale: null, slug: "about", stopped_at: expect.any(String) },
+            ],
+          },
         })
         expect(await rows("storefront_studio_entry")).toMatchObject([
           { id: live.id, title: "", slug: null, published_at: null },
@@ -737,7 +745,15 @@ medusaIntegrationTestRunner({
         expect((await get(`/${live.id}`)).status).toBe(404)
         expect(answer.status).toBe(200)
         expect(answer.data).toEqual({
-          entry: { ...live, status: "draft", published_at: null, live: null },
+          entry: {
+            ...live,
+            status: "draft",
+            published_at: null,
+            live: null,
+            old_addresses: [
+              { locale: null, slug: "about", stopped_at: expect.any(String) },
+            ],
+          },
         })
         expect((await eventsSoFar())[1]).toEqual({
           name: "storefront_studio.entry.unpublished",

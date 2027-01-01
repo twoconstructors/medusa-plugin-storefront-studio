@@ -127,6 +127,14 @@ import {
 } from "./live"
 import * as models from "./models"
 import {
+  keyOf,
+  nextOldAddresses,
+  NO_ADDRESSES,
+  toOldAddresses,
+  type OldAddress,
+  type OldAddressRow,
+} from "./old-addresses"
+import {
   parseOptions,
   type FormNotifications,
   type MenuPlace,
@@ -240,6 +248,9 @@ type Dependencies = {
   storefrontStudioImageUsageService: InternalService<
     InferTypeOf<typeof models.StorefrontStudioImageUsage>
   >
+  storefrontStudioOldAddressService: InternalService<
+    InferTypeOf<typeof models.StorefrontStudioOldAddress>
+  >
   storefrontStudioPlacementService: InternalService<PlacementRow>
   storefrontStudioEntryTranslationService: InternalService<
     InferTypeOf<typeof models.StorefrontStudioEntryTranslation>
@@ -250,6 +261,9 @@ type PlacementRow = InferTypeOf<typeof models.StorefrontStudioPlacement>
 
 /** The drafts that `addTranslationCounts` locks at once. */
 const DRAFTS_AT_ONCE = 100
+
+/** The entries that `fillOldAddresses` locks at once. */
+const ENTRIES_AT_ONCE = 100
 
 /** The largest number that the column can hold. */
 const MAX_INTEGER = 2 ** 31 - 1
@@ -286,6 +300,8 @@ export default class StorefrontStudioService extends MedusaService({
   protected readonly images_: Dependencies["storefrontStudioImageService"]
 
   protected readonly imageUsage_: Dependencies["storefrontStudioImageUsageService"]
+
+  protected readonly oldAddresses_: Dependencies["storefrontStudioOldAddressService"]
 
   protected readonly placements_: Dependencies["storefrontStudioPlacementService"]
 
@@ -328,6 +344,7 @@ export default class StorefrontStudioService extends MedusaService({
     this.formMessages_ = container.storefrontStudioFormSubmissionService
     this.images_ = container.storefrontStudioImageService
     this.imageUsage_ = container.storefrontStudioImageUsageService
+    this.oldAddresses_ = container.storefrontStudioOldAddressService
     this.placements_ = container.storefrontStudioPlacementService
     this.translations_ = container.storefrontStudioEntryTranslationService
     this.ownTable_ = (model) =>
@@ -798,7 +815,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive }> {
     const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
-    const { row, draft, version, live, placements } = await inTurn(
+    const { row, draft, version, live, old_addresses, placements } = await inTurn(
       [input.id, ...imageIds],
       () => this.publishEntry_(input, imageIds, sharedContext)
     )
@@ -816,6 +833,7 @@ export default class StorefrontStudioService extends MedusaService({
         changed_at: row.updated_at,
         version_id: version.id,
         live,
+        old_addresses,
       },
     }
   }
@@ -835,6 +853,7 @@ export default class StorefrontStudioService extends MedusaService({
     draft: VersionRow
     version: VersionRow
     live: LiveState
+    old_addresses: OldAddressRow[]
     placements: PlacementSummary[]
   }> {
     const { id, revision, content, user_id } = input
@@ -897,7 +916,13 @@ export default class StorefrontStudioService extends MedusaService({
       },
       sharedContext
     )
-    return { row, draft, version, live, placements }
+    const old_addresses = await this.changeOldAddresses_(
+      entry,
+      (rows) =>
+        nextOldAddresses(rows, toAddresses(live), content, publishedAt),
+      sharedContext
+    )
+    return { row, draft, version, live, old_addresses, placements }
   }
 
   /**
@@ -911,7 +936,7 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive | null }> {
-    const { row, draft, live, placements } = await inTurn([id], () =>
+    const { row, draft, live, old_addresses, placements } = await inTurn([id], () =>
       this.unpublishEntry_(id, sharedContext)
     )
     return {
@@ -922,6 +947,7 @@ export default class StorefrontStudioService extends MedusaService({
         changed_at: row.updated_at,
         version_id: null,
         live,
+        old_addresses,
       },
     }
   }
@@ -934,6 +960,7 @@ export default class StorefrontStudioService extends MedusaService({
     row: EntryRow
     draft: VersionRow
     live: LiveState | null
+    old_addresses: OldAddressRow[]
     placements: PlacementSummary[]
   }> {
     const entry = await this.lockEntry_(id, sharedContext)
@@ -956,13 +983,19 @@ export default class StorefrontStudioService extends MedusaService({
         { id, updated_at: new Date() },
         sharedContext
       )
-      return { row, draft, live: null, placements }
+      return { row, draft, live: null, old_addresses: [], placements }
     }
     await refusePlaced(id, sharedContext)
     const live = await this.readLive_(entry, sharedContext)
     await lockAddresses(entry.type, [toAddresses(live)], sharedContext)
     const row = await this.writeLive_(id, live.rows, NOT_LIVE, sharedContext)
-    return { row, draft, live, placements: [] }
+    const old_addresses = await this.changeOldAddresses_(
+      entry,
+      (rows) =>
+        nextOldAddresses(rows, toAddresses(live), NO_ADDRESSES, new Date()),
+      sharedContext
+    )
+    return { row, draft, live, old_addresses, placements: [] }
   }
 
   /**
@@ -988,7 +1021,7 @@ export default class StorefrontStudioService extends MedusaService({
 
   @InjectTransactionManager()
   protected async undoLiveChange_(
-    { entry_id: id, changed_at, version_id, live }: PreviousLive,
+    { entry_id: id, changed_at, version_id, live, old_addresses }: PreviousLive,
     changeTexts: ChangeTexts | undefined,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
@@ -1046,6 +1079,14 @@ export default class StorefrontStudioService extends MedusaService({
     }
     const next = taken.length > 0 ? NOT_LIVE : live
     await this.writeLive_(id, current.rows, next, sharedContext)
+    await this.changeOldAddresses_(
+      entry,
+      () =>
+        taken.length > 0
+          ? nextOldAddresses(old_addresses, old, NO_ADDRESSES, new Date())
+          : old_addresses,
+      sharedContext
+    )
     if (version_id !== null) {
       await this.versions_.delete(version_id, sharedContext)
       await this.imageUsage_.delete({ version_id }, sharedContext)
@@ -1063,6 +1104,147 @@ export default class StorefrontStudioService extends MedusaService({
       changeTexts,
       sharedContext
     )
+  }
+
+  /**
+   * Replaces the old addresses of a locked entry with what `change` makes of them,
+   * and returns what they were. An entry of a type without addresses has none.
+   */
+  @InjectTransactionManager()
+  protected async changeOldAddresses_(
+    { id, type }: Pick<EntryRow, "id" | "type">,
+    change: (rows: OldAddressRow[]) => OldAddressRow[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<OldAddressRow[]> {
+    if (!contentTypes.get(type)?.isAddressed) {
+      return []
+    }
+    const rows = await readOldAddresses(id, sharedContext)
+    const next = change(rows)
+    const kept = new Set(next.map((row) => row.id))
+    const removed = rows.flatMap((row) =>
+      row.id !== undefined && !kept.has(row.id) ? [row.id] : []
+    )
+    const known = new Set(rows.map((row) => row.id))
+    const added = next.filter((row) => row.id === undefined || !known.has(row.id))
+    if (removed.length > 0) {
+      await this.oldAddresses_.delete(removed, sharedContext)
+    }
+    if (added.length > 0) {
+      await this.oldAddresses_.create(
+        added.map((row) => ({
+          ...row,
+          entry_id: id,
+          // A workflow turns the dates of what it undoes into texts.
+          stopped_at: new Date(row.stopped_at),
+        })),
+        sharedContext
+      )
+    }
+    return rows
+  }
+
+  /** The addresses that an entry had while it was live, the last one first. */
+  @InjectManager()
+  async listOldAddresses(
+    entryId: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<OldAddress[]> {
+    return toOldAddresses(await readOldAddresses(entryId, sharedContext))
+  }
+
+  /**
+   * Finds the old addresses of entries in their published versions, for those from
+   * before there was a table for them. It adds only what is missing. Each call does
+   * the entries after the id that the one before returned, and the last returns
+   * `null`.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async fillOldAddresses(
+    after: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string | null> {
+    return await this.fillOldAddresses_(after, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async fillOldAddresses_(
+    after: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string | null> {
+    const found = await read<{ id: string }>(
+      `select id from storefront_studio_entry
+       where id > ? and deleted_at is null order by id limit ? for update`,
+      [after ?? "", ENTRIES_AT_ONCE],
+      sharedContext
+    )
+    for (const { id } of found) {
+      // Read after the lock, so this is what the last change left.
+      const [entry] = await read<
+        Pick<EntryRow, "id" | "type" | "updated_at"> & {
+          is_live: boolean
+          slug: string | null
+          locales: Record<string, string>
+        }
+      >(
+        `select e.id, e.type, e.updated_at, e.published_at is not null as is_live,
+           e.slug, coalesce((
+             select jsonb_object_agg(l.locale, coalesce(l.slug, ''))
+             from storefront_studio_entry_locale l
+             where l.entry_id = e.id and l.deleted_at is null
+           ), '{}') as locales
+         from storefront_studio_entry e where e.id = ?`,
+        [id],
+        sharedContext
+      )
+      const versions = await read<{
+        created_at: Date | string
+        slug: string
+        locales: Record<string, string>
+      }>(
+        `select v.created_at, v.slug, coalesce((
+             select jsonb_object_agg(t.key, coalesce(t.value->>'slug', ''))
+             from jsonb_each(v.content->'translations') t
+           ), '{}') as locales
+         from storefront_studio_entry_version v
+         where v.entry_id = ? and v.status = 'published' and v.deleted_at is null
+         order by v.number`,
+        [id],
+        sharedContext
+      )
+      if (!entry || versions.length === 0) {
+        continue
+      }
+      const addresses = ({ slug, locales }: Pick<typeof entry, "slug" | "locales">) => ({
+        slug,
+        translations: Object.fromEntries(
+          Object.entries(locales).map(([locale, slug]) => [locale, { slug }])
+        ),
+      })
+      let rows: OldAddressRow[] = []
+      let before: Addresses = NO_ADDRESSES
+      for (const version of versions) {
+        const now = addresses(version)
+        rows = nextOldAddresses(rows, before, now, version.created_at)
+        before = now
+      }
+      rows = nextOldAddresses(
+        rows,
+        before,
+        entry.is_live ? addresses(entry) : NO_ADDRESSES,
+        entry.updated_at
+      )
+      await this.changeOldAddresses_(
+        entry,
+        (stored) => {
+          const known = new Set(stored.map(keyOf))
+          return [...stored, ...rows.filter((row) => !known.has(keyOf(row)))]
+        },
+        sharedContext
+      )
+    }
+    return found.at(-1)?.id ?? null
   }
 
   /** What Medusa should have of an entry, as of one moment. Without a lock. */
@@ -3813,6 +3995,18 @@ async function findEntry(
     sharedContext
   )
   return entry
+}
+
+async function readOldAddresses(
+  entryId: string,
+  sharedContext: Context
+): Promise<OldAddressRow[]> {
+  return await read<OldAddressRow>(
+    `select id, locale, slug, stopped_at from storefront_studio_old_address
+     where entry_id = ? and deleted_at is null`,
+    [entryId],
+    sharedContext
+  )
 }
 
 async function findRecordEntry(

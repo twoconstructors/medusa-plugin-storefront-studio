@@ -123,7 +123,7 @@ medusaIntegrationTestRunner({
     /** Every row that a publish writes, without when it was last written. */
     const everything = async () =>
       await Promise.all(
-        ["entry", "entry_locale", "entry_version", "page"].map(async (table) =>
+        ["entry", "entry_locale", "entry_version", "old_address", "page"].map(async (table) =>
           (await rows(table)).map(({ updated_at: _updated, ...row }) => row)
         )
       )

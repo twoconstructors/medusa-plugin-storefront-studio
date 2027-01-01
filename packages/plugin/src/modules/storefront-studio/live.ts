@@ -10,6 +10,7 @@ import {
   type DraftContent,
 } from "../../definitions"
 import { productIdOf } from "./entries"
+import type { OldAddressRow } from "./old-addresses"
 import {
   StorefrontStudioEntryChannel,
   StorefrontStudioEntryLocale,
@@ -96,6 +97,8 @@ export type PreviousLive = {
   /** The version that a publish added. */
   version_id: string | null
   live: LiveState
+  /** What it had as its old addresses. */
+  old_addresses: OldAddressRow[]
 }
 
 /**

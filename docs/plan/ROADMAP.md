@@ -52,9 +52,13 @@ Not in it: redirects that an editor types, and a page tree with parents. The add
 6. The list of categories, and their editor: that of a page without blocks, with languages, channels, SEO fields and history, in place of the drawer that was drawn.
 7. A blog in the example storefront, and the guides.
 
-## Later
+## Candidates for a third release
 
 - A page tree with parents, in place of typed addresses with slashes
+- Medusa 2.23 and 2.24: run all tests on them, and lower the plugin's minimum version if they pass. 2.22 and older have React 18 in the admin and are left out
+
+## Later
+
 - Redirects that an editor types
 - Scheduled publishing
 - Content in Medusa's store search
