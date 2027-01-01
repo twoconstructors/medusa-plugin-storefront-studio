@@ -23,6 +23,7 @@ A Medusa plugin (`packages/plugin`) and the store it is developed against (`apps
 | File | For work on |
 | --- | --- |
 | `content.md` | Anything of the plugin outside its admin screens: definitions, service, workflows, API. Also the editor's blocks, fields and menu tree |
+| `images.md` | The library of images: uploads, where an image is used, alt texts |
 | `api.md` | Admin and Store API routes, and the service and workflows behind them, beside `content.md` |
 | `admin.md` | Admin screens and browser tests |
 | `storefront.md` | The React package, the example storefront, the preview |
