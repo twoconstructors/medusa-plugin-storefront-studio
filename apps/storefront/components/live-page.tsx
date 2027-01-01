@@ -7,7 +7,7 @@ import {
 } from "../lib/content"
 import { languageAt, prefixOf } from "../lib/languages"
 import { pageMetadata } from "../lib/metadata"
-import { movedOrMissing } from "../lib/moved"
+import { movedOrMissing, type Query } from "../lib/moved"
 import { PageContent } from "./page-content"
 
 /** What an address leads to: `["lv", "par-mums"]`, or `[]` for the homepage. */
@@ -27,10 +27,16 @@ export async function livePageMetadata(parts: string[]) {
 }
 
 /** A page or the homepage, in the language that its address starts with. */
-export async function LivePage({ parts }: { parts: string[] }) {
+export async function LivePage({
+  parts,
+  query,
+}: {
+  parts: string[]
+  query: Query
+}) {
   const { page, slug, locale } = await find(parts)
   if (!page) {
-    return await movedOrMissing("page", slug, locale)
+    return await movedOrMissing(`/${slug}`, locale, query)
   }
   // The originals are written in it, and have no language before their address.
   if (locale !== "" && originalOf(page) === locale) {

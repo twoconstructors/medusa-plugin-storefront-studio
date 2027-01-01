@@ -60,19 +60,21 @@ export const getPage = cache((slug: string, locale: string) =>
   )
 )
 
+/** `is_typed` tells that an editor typed `url`, so that it is meant as it is. */
+export type Redirect = Link & { is_typed: boolean }
+
 /**
- * Where the entry of this type is now that had this address before, without the
- * language before it. `null` when there is none. Only for an address without one.
+ * Where a visitor goes on who opened this address, with what is after the `?`: to
+ * what an editor chose, or to where the entry is now that had the address before.
+ * `null` when there is none. Only for an address at which there is nothing.
  */
 export async function getRedirect(
-  type: string,
-  slug: string,
+  path: string,
   locale: string
-): Promise<string | null> {
-  const answer = await getLive<{ redirect: Link }>(
-    `redirects/${type}/${encodeURIComponent(slug)}${localeQuery(locale)}`
-  )
-  return answer && answer.redirect.url
+): Promise<Redirect | null> {
+  const query = new URLSearchParams({ path, ...(locale && { locale }) })
+  const answer = await getLive<{ redirect: Redirect }>(`redirects?${query}`)
+  return answer && answer.redirect
 }
 
 /**

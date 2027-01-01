@@ -12,5 +12,10 @@ export const generateMetadata = async (props: Props) =>
 
 /** Where the type's `path` in the store's `medusa-config.ts` says that a shop is. */
 export default async function Shop(props: Props) {
-  return <ShopPage {...await shopOf(props)} />
+  return (
+    <ShopPage
+      {...await shopOf(props)}
+      query={await props.searchParams}
+    />
+  )
 }

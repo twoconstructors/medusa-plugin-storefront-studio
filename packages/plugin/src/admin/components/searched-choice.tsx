@@ -23,6 +23,7 @@ export const SearchedChoice = ({
   value,
   name,
   isGone,
+  isDisabled = false,
   onChange,
 }: ControlProps & {
   label: string
@@ -32,6 +33,7 @@ export const SearchedChoice = ({
   /** What to call it, or what to say when nothing is chosen. */
   name: string
   isGone: boolean
+  isDisabled?: boolean
   onChange: (value: string) => void
 }) => {
   const [isOpen, setOpen] = useState(false)
@@ -42,6 +44,7 @@ export const SearchedChoice = ({
           id={id}
           type="button"
           data-control
+          disabled={isDisabled}
           aria-label={`${label}: ${name}`}
           aria-invalid={isInvalid}
           aria-describedby={describedBy}

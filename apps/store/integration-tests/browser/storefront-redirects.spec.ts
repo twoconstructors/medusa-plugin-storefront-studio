@@ -1,4 +1,7 @@
-/** What the example storefront does with an address that a page had before. */
+/**
+ * What the example storefront does with an address that a page had before, and with
+ * one that an editor typed a redirect for.
+ */
 import type { APIResponse } from "@playwright/test"
 import { ENTRIES } from "./editor"
 import { hero } from "./preview"
@@ -196,3 +199,84 @@ for (const [type, path] of [
     expect((await ask(`${path}/nothing`)).status()).toBe(404)
   })
 }
+
+const REDIRECTS = "/admin/content/redirects"
+
+test("a typed redirect leads on from any address of the storefront", async ({
+  ask,
+  create,
+  post,
+}) => {
+  const page = await create({ slug: "redirect-target" })
+  const target = { reference: "page", reference_id: page }
+  const other = { url: "https://example.com/a?b=1#c" }
+  await post(REDIRECTS, { path: "/shop/old.html?id=12", ...target })
+  for (const path of [
+    "/products/old",
+    "/collections/old",
+    "/categories/old",
+    "/blog/old",
+    "/blog/categories/old",
+    "/locations/old",
+    "/größe",
+  ]) {
+    await post(REDIRECTS, { path, ...other })
+    expectRedirect(await ask(encodeURI(path)), other.url)
+  }
+
+  expectRedirect(
+    await ask("/shop/old.html?utm_source=a%2Fb&id=12"),
+    "/redirect-target"
+  )
+  expect((await ask("/shop/old.html?id=13")).status()).toBe(404)
+  const long = encodeURIComponent("ä".repeat(1800))
+  expect((await ask(`/shop/nothing?x=${long}`)).status()).toBe(404)
+  await post(REDIRECTS, { path: "/latvian", url: "/par-mūms" })
+  expectRedirect(await ask("/latvian"), "/par-m%C5%ABms")
+  // What is there is not led away from.
+  await post(REDIRECTS, { path: "/redirect-target", ...other })
+  expect((await ask("/redirect-target")).status()).toBe(200)
+})
+
+test("a typed redirect is for every language, or for an address with one", async ({
+  ask,
+  create,
+  get,
+  post,
+}) => {
+  await setLocales(get, post, DE)
+  try {
+    const page = await create({
+      slug: "typed-about",
+      translations: { [DE]: { slug: "typed-ueber" } },
+    })
+    const target = { reference: "page", reference_id: page }
+    await post(REDIRECTS, { path: "/old-about", ...target })
+    await post(REDIRECTS, { path: "/de/alt.html", ...target })
+    await post(REDIRECTS, { path: "/old-path", url: "/new-path" })
+    await post(REDIRECTS, { path: "/old-german", url: "/de/typed-ueber" })
+    await post(REDIRECTS, { path: "/de/english", url: "/english" })
+
+    expectRedirect(await ask("/old-about"), "/typed-about")
+    expectRedirect(await ask("/de/old-about"), "/de/typed-ueber")
+    expectRedirect(await ask("/de/alt.html"), "/de/typed-ueber")
+    expect((await ask("/alt.html")).status()).toBe(404)
+    expectRedirect(await ask("/de/old-path"), "/de/new-path")
+    expectRedirect(await ask("/old-german"), "/de/typed-ueber")
+    expectRedirect(await ask("/de/english"), "/english")
+
+    // The store cannot know that these come back with a language.
+    for (const [path, url] of [
+      ["/self", "/de/self"],
+      ["/eins", "/de/zwei"],
+      ["/zwei", "/eins"],
+    ]) {
+      await post(REDIRECTS, { path, url })
+    }
+    for (const path of ["/self", "/de/self", "/eins", "/de/zwei", "/de/eins"]) {
+      expect((await ask(path)).status(), path).toBe(404)
+    }
+  } finally {
+    await setLocales(get, post)
+  }
+})

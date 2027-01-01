@@ -67,13 +67,14 @@ medusaIntegrationTestRunner({
           "storefront_studio_product_description",
           "storefront_studio_product_grid",
           "storefront_studio_product_in_entry",
+          "storefront_studio_redirect",
           "storefront_studio_rich_text",
           "storefront_studio_settings",
           "storefront_studio_social_link",
         ])
       })
 
-      it("all carry entry_id, except the entry's own and the library's", async () => {
+      it("all carry entry_id, except the entry's own, the library's and the redirects'", async () => {
         const names = await columns()
         const tables = new Set(names.map((name) => name.split(".")[0]))
         const without = [...tables].filter(
@@ -83,6 +84,7 @@ medusaIntegrationTestRunner({
         expect(without.sort()).toEqual([
           "storefront_studio_entry",
           "storefront_studio_image",
+          "storefront_studio_redirect",
         ])
       })
 
@@ -289,6 +291,7 @@ medusaIntegrationTestRunner({
           "StorefrontStudioProductDescription",
           "StorefrontStudioProductGrid",
           "StorefrontStudioProductInEntry",
+          "StorefrontStudioRedirect",
           "StorefrontStudioRichText",
           "StorefrontStudioSettings",
           "StorefrontStudioSocialLink",
