@@ -9,7 +9,7 @@ import {
   type EditedContent,
 } from "../lib/draft-parts"
 import type { OldAddress } from "../lib/entries"
-import type { Languages } from "../lib/languages"
+import type { Language, Languages } from "../lib/languages"
 import { useOriginalText } from "../lib/use-original-text"
 import { FormField } from "./form-field"
 import { SettingsSection } from "./settings-section"
@@ -146,7 +146,8 @@ export const AddressSettings = ({
       <OldAddresses
         addresses={oldAddresses}
         isLive={isLive}
-        languageName={others.length === 0 ? undefined : languageName}
+        languages={languages?.languages}
+        languageName={languageName}
       />
     </SettingsSection>
   )
@@ -156,24 +157,30 @@ export const AddressSettings = ({
 const OldAddresses = ({
   addresses,
   isLive,
+  languages,
   languageName,
 }: {
   addresses: OldAddress[] | null
   isLive: boolean
-  /** Missing in a store with one language, where it says nothing. */
-  languageName: ((code: string) => string) | undefined
+  /** Missing while they are not known. */
+  languages: Language[] | undefined
+  languageName: (code: string) => string
 }) => {
   const { t } = useTranslation()
   const id = useId()
-  if (addresses?.length === 0) {
-    return null
-  }
-  // One of the original counts in every language.
   const shown = addresses?.filter(
     ({ locale, slug }) =>
       locale === null ||
-      !addresses.some((other) => other.locale === null && other.slug === slug)
+      // One of a language that the store does not have any more leads nowhere,
+      // and one of the original counts in every language.
+      ((!languages || languages.some(({ code }) => code === locale)) &&
+        !addresses.some(
+          (other) => other.locale === null && other.slug === slug
+        ))
   )
+  if (shown?.length === 0) {
+    return null
+  }
   return (
     <div className="flex flex-col gap-y-1">
       <h3 id={id} className="txt-compact-small-plus">
@@ -199,7 +206,7 @@ const OldAddresses = ({
               <span style={{ overflowWrap: "anywhere" }}>
                 {asAddress(slug)}
               </span>
-              {languageName && (
+              {(locale !== null || Boolean(languages?.length)) && (
                 <span className="text-ui-fg-muted">
                   {locale === null
                     ? t("storefrontStudio.editor.address.old.everywhere")

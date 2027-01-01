@@ -31,12 +31,12 @@ export async function LivePage({ parts }: { parts: string[] }) {
   const { page, slug, locale } = await find(parts)
   if (!page) {
     const url = slug === "" ? null : await getRedirect(slug, locale)
-    const target = url && (await linksIn(locale))(url)
-    // An address that starts like a language, such as `de/team`, can lead to itself.
-    if (!target || target === `/${parts.join("/")}`) {
+    // No page can be opened at an address that starts like a language, such as
+    // `de/team`: a visitor could be sent around in circles.
+    if (url === null || (await languageAt(url.split("/")[1])) !== null) {
       notFound()
     }
-    permanentRedirect(target)
+    permanentRedirect((await linksIn(locale))(url))
   }
   // The originals are written in it, and have no language before their address.
   if (locale !== "" && originalOf(page) === locale) {

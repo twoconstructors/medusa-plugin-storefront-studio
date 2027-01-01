@@ -104,6 +104,21 @@ test("old addresses say their language, and that they lead nowhere offline", asy
         "These lead to this page again once it is published."
       )
     ).toBeVisible()
+
+    // Without the language, its old address leads nowhere.
+    await setLocales(get, post)
+    await page.reload()
+    await tab(page, "Settings").click()
+    await expect(oldAddresses(page)).toHaveText(["/about-us", "/about"])
+    await page.route(`**${ENTRIES}/${id}`, async (route) => {
+      const { entry } = await (await route.fetch()).json()
+      await route.fulfill({ json: { entry: { ...entry, old_addresses: null } } })
+    })
+    await page.reload()
+    await tab(page, "Settings").click()
+    await expect(
+      editor(page).getByText("The old addresses could not be loaded.")
+    ).toBeVisible()
   } finally {
     await setLocales(get, post)
   }

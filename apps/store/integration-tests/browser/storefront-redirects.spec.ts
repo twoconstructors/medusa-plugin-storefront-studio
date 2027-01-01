@@ -109,9 +109,13 @@ test("an old address leads to the page in its language", async ({
     expect((await ask("/wir")).status()).toBe(404)
 
     // The storefront takes `de` for the language, and would go round in circles.
-    const trap = await create({ slug: "kontakt" })
-    await move(trap, { slug: "de/kontakt" })
-    expect((await ask("/de/kontakt")).status()).toBe(404)
+    const first = await create({ slug: "kontakt" })
+    const second = await create({ slug: "team" })
+    await move(first, { slug: "de/team" })
+    await move(second, { slug: "de/kontakt" })
+    for (const path of ["/de/kontakt", "/de/team", "/kontakt"]) {
+      expect((await ask(path)).status(), path).toBe(404)
+    }
   } finally {
     await setLocales(get, post)
   }
