@@ -27,7 +27,7 @@ export const generateMetadata = async (props: Props) => {
 export default async function CategoryOrPage(props: Props) {
   const { found, parts } = await find(props)
   if (!found) {
-    return <LivePage parts={parts} />
+    return <LivePage parts={parts} query={await props.searchParams} />
   }
-  return <ListingPage {...found} />
+  return <ListingPage {...found} query={await props.searchParams} />
 }

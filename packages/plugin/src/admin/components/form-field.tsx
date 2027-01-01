@@ -97,7 +97,8 @@ export const FormField = ({
   name = label,
   kind,
   path,
-  error,
+  error: problem,
+  warning,
   hint,
   isOptional = false,
   isLabelHidden = false,
@@ -115,8 +116,10 @@ export const FormField = ({
   kind?: FieldKind
   /** As `DraftStore` has it, for a link that leads here. */
   path?: string
-  error: ContentError | undefined
-  /** Gives way to an error. */
+  error: ContentError | string | undefined
+  /** What to know before it is saved all the same. Gives way to an error. */
+  warning?: ReactNode
+  /** Gives way to both. */
   hint?: string
   /** Whether it can stay empty in a page that is published. */
   isOptional?: boolean
@@ -135,6 +138,7 @@ export const FormField = ({
   children: (control: ControlProps) => ReactNode
 }) => {
   const { t } = useTranslation()
+  const error = typeof problem === "string" ? undefined : problem
   const errorText = useContentErrorText([error])
   const about = useTypeTexts()
   const id = useId()
@@ -144,17 +148,18 @@ export const FormField = ({
   const describedBy = [
     mark && markId,
     original && originalId,
-    (error || hint) && hintId,
+    (problem || warning || hint) && hintId,
   ]
     .filter(Boolean)
     .join(" ")
 
   /** It can be published all the same. */
-  const isWarning = error?.code === "hidden_address"
+  const isWarning =
+    error?.code === "hidden_address" || (!problem && Boolean(warning))
   const control = children({
     id,
     ...(isWarning && { "data-warning": true }),
-    ...(error && !isWarning && { "aria-invalid": true }),
+    ...(problem && !isWarning && { "aria-invalid": true }),
     ...(describedBy && { "aria-describedby": describedBy }),
   })
   const labelElement = (
@@ -215,14 +220,20 @@ export const FormField = ({
       )}
       {isWarning ? (
         <Tip isWarning id={hintId}>
-          <TipTitle>
-            {t("storefrontStudio.errors.hiddenAddress.title", about)}
-          </TipTitle>{" "}
-          {t("storefrontStudio.errors.hiddenAddress.text")}
+          {error ? (
+            <>
+              <TipTitle>
+                {t("storefrontStudio.errors.hiddenAddress.title", about)}
+              </TipTitle>{" "}
+              {t("storefrontStudio.errors.hiddenAddress.text")}
+            </>
+          ) : (
+            warning
+          )}
         </Tip>
-      ) : error ? (
+      ) : problem ? (
         <ErrorHint id={hintId}>
-          {errorText(error, { label: name, kind })}
+          {error ? errorText(error, { label: name, kind }) : String(problem)}
         </ErrorHint>
       ) : (
         hint && (

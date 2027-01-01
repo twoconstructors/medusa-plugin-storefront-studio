@@ -4,7 +4,7 @@ import { getCategory, getPost, getPosts } from "../lib/blog"
 import { getSettings } from "../lib/content"
 import { linksIn } from "../lib/languages"
 import { metadataOf, pageMetadata } from "../lib/metadata"
-import { movedOrMissing } from "../lib/moved"
+import { movedOrMissing, type Query } from "../lib/moved"
 import { CategoryContent } from "./category-content"
 import { PostContent } from "./post-content"
 import { PostList } from "./post-list"
@@ -17,6 +17,10 @@ type InLanguage = {
 type AtAddress = InLanguage & {
   /** The parts of its address, as Next.js gives them. */
   slug: string[]
+}
+type Asked = {
+  /** What is after the `?` of the address. */
+  query: Query
 }
 type Paged = {
   /** From the address, such as `2`. The first page has none. */
@@ -32,12 +36,15 @@ async function find<Found>(
   return slug === null || locale === null ? null : await get(slug, locale)
 }
 
-/** What to do for an address of this type without an entry. */
-async function moved(type: string, { slug: parts, locale }: AtAddress): Promise<never> {
+/** What to do for an address below `start` without an entry. */
+async function moved(
+  start: string,
+  { slug: parts, locale, query }: AtAddress & Asked
+): Promise<never> {
   const slug = decodedPart(parts.join("/"))
   return slug === null || locale === null
     ? notFound()
-    : await movedOrMissing(type, slug, locale)
+    : await movedOrMissing(`${start}/${slug}`, locale, query)
 }
 
 /** The number of a page of a list. Anything else is no address of ours. */
@@ -63,10 +70,10 @@ async function postsOn(query: Parameters<typeof getPosts>[0]) {
 export const postMetadata = async (props: AtAddress) =>
   pageMetadata(await find(props, getPost), await getSettings(props.locale ?? ""))
 
-export async function PostPage(props: AtAddress) {
+export async function PostPage(props: AtAddress & Asked) {
   const post = await find(props, getPost)
   if (!post) {
-    return await moved("post", props)
+    return await moved("/blog", props)
   }
   // The originals are written in it, and have no language before their address.
   if (props.locale && post.alternates[0]?.locale === props.locale) {
@@ -82,16 +89,16 @@ export const categoryMetadata = async (props: AtAddress) =>
   )
 
 /** A category with its posts. */
-export async function CategoryPage(props: AtAddress & Paged) {
+export async function CategoryPage(props: AtAddress & Asked) {
   const category = await find(props, getCategory)
   if (!category) {
-    return await moved("post_category", props)
+    return await moved("/blog/categories", props)
   }
   const locale = props.locale ?? ""
   if (locale !== "" && category.alternates[0]?.locale === locale) {
     permanentRedirect(`/blog/categories/${category.slug}`)
   }
-  const page = pageOf(props)
+  const page = pageOf({ page: props.query.page })
   const [posts, linkTo] = await Promise.all([
     postsOn({ locale, category: category.slug, page }),
     linksIn(locale),

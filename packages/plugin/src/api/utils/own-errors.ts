@@ -7,10 +7,12 @@ import {
   ENTRY_IN_USE,
   IMAGE_IN_USE,
   INVALID_CONTENT,
+  INVALID_REDIRECTS,
   REVISION_CONFLICT,
   type EntryInUseError,
   type ImageInUseError,
   type InvalidContentError,
+  type InvalidRedirectsError,
   type RevisionConflictError,
 } from "../../modules/storefront-studio/errors"
 import { withRecordTitles } from "./record-titles"
@@ -30,6 +32,11 @@ export async function sendOwnErrors(
   } catch (error) {
     if (isInvalidContent(error)) {
       const { type, code, message, errors } = error
+      res.status(400).json({ type, code, message, errors })
+    } else if (isInvalidRedirects(error)) {
+      const { type, code, message } = error
+      // A route takes one redirect, so which one it is says nothing.
+      const errors = error.errors.map(({ index: _, ...problem }) => problem)
       res.status(400).json({ type, code, message, errors })
     } else if (isRevisionConflict(error)) {
       const { type, code, message, revision, saved_at } = error
@@ -59,6 +66,9 @@ const isImageInUse = (error: unknown): error is ImageInUseError =>
 
 const isInvalidContent = (error: unknown): error is InvalidContentError =>
   isRecord(error) && error.code === INVALID_CONTENT
+
+const isInvalidRedirects = (error: unknown): error is InvalidRedirectsError =>
+  isRecord(error) && error.code === INVALID_REDIRECTS
 
 const isRevisionConflict = (error: unknown): error is RevisionConflictError =>
   isRecord(error) && error.code === REVISION_CONFLICT

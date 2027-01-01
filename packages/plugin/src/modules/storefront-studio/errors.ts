@@ -10,6 +10,8 @@ export const IMAGE_IN_USE = "image_in_use"
 export const INVALID_CONTENT = "invalid_content"
 /** What a visitor filled in a form with was refused. */
 export const INVALID_FORM = "invalid_form"
+/** A redirect was refused. */
+export const INVALID_REDIRECTS = "invalid_redirects"
 export const INVALID_PREVIEW_TOKEN = "invalid_preview_token"
 export const REVISION_CONFLICT = "revision_conflict"
 /** An address leads to several entries until one channel is named. */
@@ -56,6 +58,45 @@ export class InvalidFormError extends MedusaError {
       MedusaError.Types.INVALID_DATA,
       "Some fields are not filled in as they have to be.",
       INVALID_FORM
+    )
+    this.errors = errors
+  }
+}
+
+export type RedirectError = {
+  /** Which of the redirects that were sent, from 0. */
+  index: number
+  /** The name of the key. */
+  path: "path" | "url" | "reference" | "reference_id" | "sales_channel_id"
+  code:
+    | "address_in_use"
+    | "address_too_long"
+    | "circle"
+    | "homepage_address"
+    | "invalid_address"
+    | "required"
+    | Extract<
+        ContentError["code"],
+        | "invalid_link"
+        | "unknown_category"
+        | "unknown_channel"
+        | "unknown_collection"
+        | "unknown_entry"
+        | "unknown_page"
+        | "unknown_product"
+      >
+  message: string
+}
+
+/** Redirects were refused, all that were sent. Lists every problem. */
+export class InvalidRedirectsError extends MedusaError {
+  readonly errors: RedirectError[]
+
+  constructor(errors: RedirectError[]) {
+    super(
+      MedusaError.Types.INVALID_DATA,
+      "The redirect has errors.",
+      INVALID_REDIRECTS
     )
     this.errors = errors
   }

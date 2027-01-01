@@ -7,7 +7,7 @@ Nearly everything is under **Storefront** in the admin's menu. Two things to kno
 - **What you write is a draft.** Pages, posts, product descriptions, menus and site settings are saved by themselves while you type, and visitors see nothing of it until you click **Publish**.
 - **What you publish can be taken back.** Earlier versions are kept, and you can restore one.
 
-Three things are live at once: the alt text of an image, the choice of the homepage, and whatever you unpublish or delete. **Deleting is for good,** with the translations and all earlier versions. To take a page, a product description or the content of a collection or a category offline and keep it, use **Unpublish**.
+Four things are live at once: the alt text of an image, the choice of the homepage, a redirect, and whatever you unpublish or delete. **Deleting is for good,** with the translations and all earlier versions. To take a page, a product description or the content of a collection or a category offline and keep it, use **Unpublish**.
 
 - [Make a page](#make-a-page)
 - [Publish it](#publish-it)
@@ -18,6 +18,7 @@ Three things are live at once: the alt text of an image, the choice of the homep
 - [Write a blog](#write-a-blog)
 - [Write other content of your store](#write-other-content-of-your-store)
 - [Build a menu](#build-a-menu)
+- [Send visitors on from old addresses](#send-visitors-on-from-old-addresses)
 - [Describe a product](#describe-a-product)
 - [Add content to a collection or a category](#add-content-to-a-collection-or-a-category)
 - [Fill in the site settings](#fill-in-the-site-settings)
@@ -138,6 +139,24 @@ Links and menus can lead to these entries too: choose the kind of content, and t
 5. Click **Publish**.
 
 An item that says **Hidden** is not shown to visitors, and says why, such as a page that is not published yet. It comes back by itself, unless what it leads to was deleted.
+
+## Send visitors on from old addresses
+
+When a page here gets another address, its old one leads there by itself. **Storefront → Redirects** is for all other addresses, such as those of the shop that you had before.
+
+1. Click **Create**.
+2. Paste the old link. Only the part after your domain is kept, such as `/shop/towel.html?id=12`.
+3. Choose what it leads to, such as a product, and then which one. The redirect follows it when its address changes.
+4. Look at **What visitors get**, and click **Save**. It works at once.
+
+**For many addresses at once,** click **Import** and choose a CSV file, which Excel, Numbers and Google Sheets can save. **redirects-template.csv** in the same place shows how to arrange it. You see first how many redirects are added and changed, and which lines are left out and why. Nothing changes until you click **Import** below. You can correct the lines in the file and import it again.
+
+| Status | What it means |
+| --- | --- |
+| **Active** | Visitors are sent on |
+| **Page is live here** | You have a page at the old address, and visitors see that one. The redirect works when the page is unpublished or gets another address |
+| **Page is live in some channels** | The same, but only for visitors of some sales channels |
+| **Target is offline** | What it leads to is not published, or was deleted. Visitors see "page not found" until you publish it or choose something else |
 
 ## Describe a product
 
