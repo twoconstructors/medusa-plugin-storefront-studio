@@ -1024,8 +1024,11 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/entries/:id` | Returns the entry with its draft |
 | `POST /admin/content/entries/:id` | Saves the whole draft |
 | `DELETE /admin/content/entries/:id` | Deletes the entry and its history for good |
-| `POST /admin/content/entries/:id/publish` | Makes the draft live. `today`, such as `2027-01-31`, is the date for [a post](#the-blog) without one, and the day in UTC when you leave it out. A post that was published before gets the date of its last published version instead |
-| `POST /admin/content/entries/:id/unpublish` | Takes the entry offline; the draft and the history stay |
+| `POST /admin/content/entries/:id/publish` | Makes the draft live. `today`, such as `2027-01-31`, is the date for [a post](#the-blog) without one, and the day in UTC when you leave it out. A post that was published before gets the date of its last published version instead. `ends_at` is when the entry goes offline again, `null` for never; without it, [an end](#publish-at-a-time) that is still to come stays |
+| `POST /admin/content/entries/:id/unpublish` | Takes the entry offline; the draft, the history and what is scheduled stay |
+| `POST /admin/content/entries/:id/schedule` | Keeps the draft as it is now, [to go live at a time](#publish-at-a-time), or changes that time |
+| `DELETE /admin/content/entries/:id/schedule` | Cancels that; `404` when nothing is scheduled |
+| `POST /admin/content/entries/:id/end` | Changes when a live entry goes offline, as `{ "ends_at": "…" }`, or `null` for never |
 | `POST /admin/content/entries/:id/duplicate` | Creates a new draft from this one |
 | `GET /admin/content/entries/:id/versions` | Lists the published versions, with `offset` and `limit` |
 | `GET /admin/content/entries/:id/versions/:number` | Returns one version with its content |
@@ -1114,6 +1117,41 @@ Saving, publishing and restoring need the draft's current `revision`, which is i
 - **`409`, `code: "revision_conflict"`:** someone saved the draft in the meantime. `revision`, `saved_at` and `saved_by` say which revision is current, and who saved it and when. Nothing was changed.
 - **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. A path into a list goes on with the item, as in `blocks.<block id>.fields.questions.<question id>.fields.answer`. A block or an item without an `id` has its position there, from 0. `duplicate_id` is at an `id` that is there twice or that another page has, `invalid_id` at one that the server cannot have given, and `too_many_items` at a list with more than 100 items. `slug_in_use` also has `used_by`, with the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage. `unknown_image` is at a field with [an image that does not exist](#images), and `invalid_option` at a choice whose value is not one of [its options](#content-types-and-blocks). `invalid_number` is at a number that is not a whole one in its range. A field with products has `too_many_items` for more than 100, `duplicate_id` for a product that is there twice, and one `unknown_product` for each that does not exist, with its id in the message. A collection that does not exist gives `unknown_collection`. A link to something that does not exist has `unknown_page`, `unknown_entry`, `unknown_product`, `unknown_collection` or `unknown_category`. A category of a post that does not exist is no error: a publish leaves it out. One answer lists at most 1000 products and collections that do not exist, and a publish is refused until there are none. `invalid_id` is at such a field too, for an id with more than 100 characters. `unknown_block` is at the `type` of a block that has no definition, `unknown_field` at a field that its definition does not have, and `disabled_block` at the `type` of a new block that is [switched off](#switch-off-change-or-remove-a-block). What the stored draft has already, unchanged and in the same block, is not refused for its definition: a save keeps it, and `warnings` has the same path and code. Only a warning, never an error, is `hidden_address`, for an address like `products/towel`: by [the option `paths`](#paths), the `path` of a store's own type or a storefront's `product_path`, something else is at addresses like it, and your storefront's code decides which one visitors see.
 - **`400`, `code: "entry_in_use"`:** the page is a homepage, so it cannot be unpublished or deleted. `placements` says where.
+
+### Publish at a time
+
+```json
+{ "revision": 3, "starts_at": "2027-01-31T09:00:00+02:00", "ends_at": "2027-02-07T00:00:00+02:00" }
+```
+
+Send this to `POST /admin/content/entries/:id/schedule`. What goes live is the draft as it is now: later edits stay in the draft. It is checked as a publish is, and again when it goes live. What was scheduled before is replaced, and a publish by hand takes it away.
+
+- **`starts_at`** is when it goes live, up to a minute later. **`ends_at`** is when it goes offline again. Without it, the end that there is stays; `null` is for never. Both have to be in the future, or the answer is `invalid_content` with the code `not_in_future` or `ends_before_start` at the time.
+- **Without `revision`,** only the times of what is scheduled change, and not its content.
+- **`day`,** such as `2027-01-31`, is the date for [a post](#the-blog) without one. Without it, that is the day of `starts_at` in UTC.
+- **A homepage, site settings and menus** cannot have an end, because they cannot go offline. An entry with an end cannot become a homepage.
+
+Every entry has what is scheduled, and when what is live goes offline:
+
+```json
+{
+  "ends_at": null,
+  "end_refusal": null,
+  "scheduled": {
+    "id": "sfver_01…",
+    "revision": 3,
+    "starts_at": "2027-01-31T07:00:00.000Z",
+    "ends_at": "2027-02-06T22:00:00.000Z",
+    "scheduled_at": "2027-01-28T12:30:00.000Z",
+    "scheduled_by": { "id": "user_01…", "name": "Anna" },
+    "refusal": null
+  }
+}
+```
+
+**When it is refused at its time,** because another page took the address for example, everything stays as it was, and the admin gets a notification. `refusal`, or `end_refusal` for an end, has the reason as `{ refused_at, code, message, errors }`, with the `errors` of `invalid_content`. It is not tried again until you set a new time.
+
+A scheduled job of Medusa does this every minute, so it needs a server in [the worker mode](https://docs.medusajs.com/learn/production/worker-mode) `shared`, which is the default, or `worker`. What was due while none ran is done when one is back. The workflows are `storefrontStudioScheduleEntryWorkflow`, which has a hook `validate` as the publish has, `storefrontStudioCancelScheduleWorkflow` and `storefrontStudioChangeEndWorkflow`.
 
 ### Old addresses
 

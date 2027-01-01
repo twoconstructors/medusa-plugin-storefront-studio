@@ -1442,6 +1442,7 @@
           "comment": null,
           "enumItems": [
             "draft",
+            "scheduled",
             "published"
           ],
           "mappedType": "enum"
@@ -1501,6 +1502,70 @@
           "autoincrement": false,
           "primary": false,
           "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "json"
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "starts_on": {
+          "name": "starts_on",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "refusal": {
+          "name": "refusal",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
@@ -1602,6 +1667,33 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_storefront_studio_entry_version_entry_id_unique\" ON \"storefront_studio_entry_version\" (\"entry_id\") WHERE status = 'draft' AND deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_storefront_studio_entry_version_scheduled_unique",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_storefront_studio_entry_version_scheduled_unique\" ON \"storefront_studio_entry_version\" (\"entry_id\") WHERE status = 'scheduled' AND deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_storefront_studio_entry_version_starts_at",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_storefront_studio_entry_version_starts_at\" ON \"storefront_studio_entry_version\" (\"starts_at\") WHERE status = 'scheduled' AND deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_storefront_studio_entry_version_ends_at",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_storefront_studio_entry_version_ends_at\" ON \"storefront_studio_entry_version\" (\"ends_at\") WHERE ends_at IS NOT NULL AND deleted_at IS NULL"
         },
         {
           "keyName": "IDX_storefront_studio_entry_version_entry_id_number_unique",

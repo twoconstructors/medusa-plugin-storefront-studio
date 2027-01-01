@@ -4,7 +4,7 @@ Each version has what a store notices, and **what an update asks of it** in bold
 
 ## Unreleased
 
-Nothing yet.
+- **Content goes live, and offline, at a chosen time,** so far only through the admin API ([publish at a time](packages/plugin/README.md#publish-at-a-time)). What goes live is the draft as it was scheduled. New routes are `POST` and `DELETE /admin/content/entries/:id/schedule` and `POST /admin/content/entries/:id/end`, and a publish takes `ends_at`. Every entry has the new keys `scheduled`, `ends_at` and `end_refusal`. New codes are `not_in_future`, `ends_before_start` and `schedule_changed`. A scheduled job, `storefront-studio-schedule`, runs every minute, and the admin gets a notification of what was refused at its time. **If a check of your store hooks into the publish workflow,** add it to the hook `validate` of `storefrontStudioScheduleEntryWorkflow` too, so that an editor hears of a problem before the time. The migration adds four columns (D25).
 
 ## 0.2.0 (2027-01-01)
 

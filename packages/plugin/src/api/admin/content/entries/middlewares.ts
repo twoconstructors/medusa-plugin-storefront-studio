@@ -9,6 +9,7 @@ import { contentTypes, MAX_BODY_SIZE, recordKinds } from "../../../../definition
 import { RECORD_RESOURCES } from "../../../utils/may-read"
 import { noStore } from "../../../utils/no-store"
 import {
+  AdminChangeEnd,
   AdminChangeRevision,
   AdminCreateEntry,
   AdminCreatePreviewToken,
@@ -16,6 +17,7 @@ import {
   AdminListVersions,
   AdminPublishEntry,
   AdminSaveDraft,
+  AdminScheduleEntry,
 } from "./validators"
 
 /**
@@ -58,6 +60,16 @@ export const adminEntriesMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/admin/content/entries/:id/publish",
     middlewares: [validateAndTransformBody(AdminPublishEntry)],
+  },
+  {
+    method: ["POST"],
+    matcher: "/admin/content/entries/:id/schedule",
+    middlewares: [validateAndTransformBody(AdminScheduleEntry)],
+  },
+  {
+    method: ["POST"],
+    matcher: "/admin/content/entries/:id/end",
+    middlewares: [validateAndTransformBody(AdminChangeEnd)],
   },
   {
     method: ["POST"],

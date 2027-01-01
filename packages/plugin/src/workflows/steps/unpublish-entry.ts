@@ -16,11 +16,17 @@ import { undoLiveChange } from "./medusa-texts"
  */
 export const unpublishEntryStep = createStep(
   "unpublish-entry",
-  async (id: string, { container }) => {
+  async (
+    { id, is_end }: { id: string; is_end?: boolean },
+    { container }
+  ) => {
     const service = container.resolve<StorefrontStudioService>(
       STOREFRONT_STUDIO_MODULE
     )
-    const { entry, previous } = await service.unpublishEntry(id)
+    const { entry, previous } = await service.unpublishEntry(
+      id,
+      is_end ?? false
+    )
     return new StepResponse(
       {
         entry,

@@ -40,12 +40,36 @@ export type AdminListEntries = z.infer<typeof AdminListEntries>
 /** A day such as `2027-01-31`. */
 const day = z.string().refine(isDay, 'This must be a day such as "2027-01-31".')
 
+/** A time such as `2027-01-31T09:00:00Z`, or with an offset in place of the `Z`. */
+const time = z.iso
+  .datetime({
+    offset: true,
+    error: 'This must be a time such as "2027-01-31T09:00:00Z".',
+  })
+  .transform((text) => new Date(text))
+
 export const AdminPublishEntry = z.object({
   revision: z.number().int(),
   /** Where the editor is, for a post that has no date yet. */
   today: day.optional(),
+  /** When it goes offline, `null` for never. Without it, that stays as it is. */
+  ends_at: time.nullish(),
 })
 export type AdminPublishEntry = z.infer<typeof AdminPublishEntry>
+
+export const AdminScheduleEntry = z.object({
+  /** Of the draft. Without it, only the times of what is scheduled change. */
+  revision: z.number().int().optional(),
+  starts_at: time,
+  /** When it goes offline again, as in a publish. */
+  ends_at: time.nullish(),
+  /** The day of `starts_at` where the editor is, for a post that has no date yet. */
+  day: day.optional(),
+})
+export type AdminScheduleEntry = z.infer<typeof AdminScheduleEntry>
+
+export const AdminChangeEnd = z.object({ ends_at: time.nullable() })
+export type AdminChangeEnd = z.infer<typeof AdminChangeEnd>
 
 export const AdminListVersions = z.object(pageQuery)
 export type AdminListVersions = z.infer<typeof AdminListVersions>

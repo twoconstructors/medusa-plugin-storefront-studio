@@ -12,6 +12,7 @@ import type {
   StorefrontStudioEntryVersion,
 } from "./models"
 import type { PlacementSummary } from "./placements"
+import type { Refusal, Schedule } from "./schedule"
 
 /** `changed` is live, with a draft that differs from what is live. */
 export const entryStatuses = ["draft", "published", "changed"] as const
@@ -93,6 +94,12 @@ export type EntryWith<DraftForm> = RecordIds & {
   status: EntryStatus
   created_at: string
   published_at: string | null
+  /** When what is live goes offline. `null` for never, and when it is not live. */
+  ends_at: string | null
+  /** Why it did not go offline at that time. It is not tried again. */
+  end_refusal: Refusal | null
+  /** What goes live later. */
+  scheduled: Schedule | null
   /** What visitors see, in the original. `null` when it is not live. */
   live: { title: string; slug: string } | null
   /** Where the entry is in use, such as the homepage of a sales channel. */
@@ -215,11 +222,20 @@ export function recordIdsOf({
   return toRecordIds(contentTypes.get(type)?.record, record_id ?? null)
 }
 
-/** `publishedRevision` is the draft revision that the live version came from. */
+/** What an entry has of its other versions than the draft. */
+export type EntryHistory = {
+  /** The draft revision that the last published version came from. */
+  revision?: number
+  /** Of that version. They count only while it is live. */
+  ends_at?: string | null
+  end_refusal?: Refusal | null
+  scheduled?: Schedule | null
+}
+
 export function toEntry<DraftForm extends DraftSummary>(
   entry: EntryRow,
   draft: DraftForm,
-  publishedRevision: number | undefined,
+  { revision, ends_at, end_refusal, scheduled }: EntryHistory,
   placements: PlacementSummary[]
 ): EntryWith<DraftForm> {
   // Missing, not `null`, on a row that was created in the same transaction.
@@ -231,11 +247,14 @@ export function toEntry<DraftForm extends DraftSummary>(
     status:
       publishedAt === null
         ? "draft"
-        : draft.revision === publishedRevision
+        : draft.revision === revision
           ? "published"
           : "changed",
     created_at: new Date(entry.created_at).toISOString(),
     published_at: publishedAt && new Date(publishedAt).toISOString(),
+    ends_at: (publishedAt && ends_at) || null,
+    end_refusal: (publishedAt && end_refusal) || null,
+    scheduled: scheduled ?? null,
     live:
       publishedAt === null
         ? null

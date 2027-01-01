@@ -13,6 +13,7 @@ import {
 } from "../../definitions"
 import { recordIdsOf } from "./entries"
 import type { OldAddressRow } from "./old-addresses"
+import type { ScheduledRow } from "./schedule"
 import {
   StorefrontStudioEntryChannel,
   StorefrontStudioEntryLocale,
@@ -101,6 +102,8 @@ export type PreviousLive = {
   live: LiveState
   /** What it had as its old addresses. */
   old_addresses: OldAddressRow[]
+  /** What was scheduled, which a publish takes away. */
+  scheduled?: ScheduledRow | null
   /** What a publish changed in the own fields of the draft, if anything. */
   completed?: {
     /** Of the draft, which keeps it. */

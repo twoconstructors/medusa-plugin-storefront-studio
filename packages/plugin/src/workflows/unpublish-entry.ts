@@ -10,17 +10,22 @@ import { unpublishEntryStep } from "./steps/unpublish-entry"
 
 export type UnpublishEntryWorkflowInput = {
   id: string
+  /** Only if the time has come at which it goes offline. Fails otherwise. */
+  is_end?: boolean
 }
 
 /**
  * Takes an entry offline, frees its addresses and removes its translations from
- * Medusa. Its draft and its history stay. One that is not live is left as it is,
+ * Medusa. Its draft, its history and what is scheduled stay. One that is not live is left as it is,
  * without an event.
  */
 export const storefrontStudioUnpublishEntryWorkflow = createWorkflow(
   "storefront-studio-unpublish-entry",
   function (input: UnpublishEntryWorkflowInput) {
-    const { entry, previous, slug, locales } = unpublishEntryStep(input.id)
+    const { entry, previous, slug, locales } = unpublishEntryStep({
+      id: input.id,
+      is_end: input.is_end,
+    })
     removeTranslationsStep(previous)
     when({ previous }, (freed) => freed.previous !== null).then(() => {
       emitEventStep({

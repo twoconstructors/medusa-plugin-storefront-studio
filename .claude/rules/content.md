@@ -89,3 +89,6 @@ The numbers at the end of a rule are its records in `docs/adr`. Open one when th
 - **Dates.** Store a `date` as the text `2027-01-31`, never as a time, and never put it through a time zone. (0020)
 - **Entries in a field.** Keep the entries that a field names, such as a post's categories, as ids in the draft and as rows of a join table while live, and look for the live ones on each request. Lock them before you write the rows, and leave out one that is gone. (0022, 0015)
 - **A post's date.** Fill in an empty one in the publish, in the draft and the version alike: the day of the last published version, or else `today` of the request. Order posts by it, never by `published_at`. (0022)
+- **Schedules.** Never change a `scheduled` version, but replace it, so that its id tells the job whether it is still the same. Only the job's workflows make it live or end it, and they look again under the entry's lock. (0024, 0003)
+- **Ends.** Keep `ends_at` on the version that it is for, and refuse it, and a placement beside it, wherever an entry may not go offline. A publish that does not name it keeps one that is still to come. (0024, 0006)
+- **Refused when due.** Keep the reason in `refusal`, notify the channel `feed` once, and never try it again without a new time. Only a failure that is no refusal is tried again, for ten minutes. (0024)
