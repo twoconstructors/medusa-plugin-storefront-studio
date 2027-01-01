@@ -34,7 +34,7 @@ The content comes from a Store API, so any storefront can show it. [What comes i
 | `packages/storefront` | [React components for storefronts](packages/storefront/README.md), published as `medusa-storefront-studio-react` |
 | `apps/store` | A standard Medusa store with demo products, used to develop and test the plugin |
 | `apps/storefront` | A Next.js storefront that shows the store's pages, its products at `/products/:handle`, its menus and previews, each language at an address such as `/de`, and an example to copy from |
-| `docs` | The guides, the product spec, notes on Medusa's behaviour, and Slipway's plans and decision records |
+| `docs` | The guides, the product spec, notes on Medusa's behaviour, the plans and the decision records |
 
 ## Run it
 
@@ -89,14 +89,11 @@ pnpm exec medusa plugin:db:generate
 
 ## Setup
 
-This repository uses two plugins for Claude Code. Their settings are committed, but each clone installs the plugins once:
+This repository uses one plugin for Claude Code. Its settings are committed, but each clone installs it once:
 
 ```sh
-claude plugin marketplace add twoconstructors/slipway --scope project
 claude plugin marketplace add medusajs/medusa-agent-skills --scope project
-claude plugin install slipway@slipway --scope project
 claude plugin install medusa-dev@medusa --scope project
 ```
 
-- [Slipway](https://github.com/twoconstructors/slipway) runs the scope → build → ship workflow.
-- [medusa-dev](https://github.com/medusajs/medusa-agent-skills) is Medusa's own plugin: skills for building modules, workflows, API routes and admin screens, plus the MedusaDocs MCP server, which searches Medusa's documentation. It needs no account.
+[medusa-dev](https://github.com/medusajs/medusa-agent-skills) is Medusa's own plugin: skills for building modules, workflows, API routes and admin screens, plus the MedusaDocs MCP server, which searches Medusa's documentation. It needs no account.

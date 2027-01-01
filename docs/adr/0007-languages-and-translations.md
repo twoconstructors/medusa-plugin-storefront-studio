@@ -111,10 +111,4 @@ A translation that does not pass its field's check gives the original, and so do
 
 ## Rules
 
-- **Languages.** Read the store's `supported_locales` for each request and serve only those; anything else gets the original. Normalise codes as Medusa does, and never require `defaultLocale`.
-- **Translations.** Keep a translation in the draft beside its original, as `{ value, original }`. Check it with its field's own check, treat an empty value as missing, and fall back to the original field by field. Never require one to publish. (with: 0004)
-- **Translation counts.** Count missing and out-of-date texts only with `countTexts`. Every write of a draft writes its counts in the same transaction. (with: 0002)
-- **Languages of an entry.** An entry is live in a language unless `is_enabled` is `false` there. A block's `locales` names the original as `"original"`.
-- **Addresses per language.** Within a language, live entries of one type that share a channel never share an address, also when the language is off or removed. Check and lock every address of the entry, old and new. (with: 0003, 0006)
-- **Writing to Medusa.** Write an entry's translations only in a step of a publish, an unpublish or a delete that puts the old ones back when it fails, through the Translation Module's service, under the entry's row lock and only if the entry has not changed since; one entry or image at a time on each server. Keep `texts_version_id` the version whose texts Medusa has. Remove a text by writing `""`. Remove the translations of deleted rows. (with: 0003)
-- **Medusa's edits.** Never overwrite a text that was edited in Medusa's screen unless the draft has that text or names it in `replaces`, which one publish uses up; refuse the publish with `changed_in_medusa`. Not refused are the texts of a removed block or list item, which go with it, an entry that is offline, which has no edits, an edit in a field that is switched off in Medusa, which is kept, and a title for an entry of a type without one, which is ignored.
+The rules that follow from this record are in [content.md](../../.claude/rules/content.md), each with the number of its records.

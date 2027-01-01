@@ -59,8 +59,4 @@ A store needs more than Medusa's plain description on a product page. The spec d
 
 ## Rules
 
-- **One description.** Create a product's entry only through the create that takes `product_id`, under the lock on type and product. It returns the one that is there, and looks for the product again after the entry is stored.
-- **Deleted products.** Delete the description of a deleted product only after looking, under the entry's lock, whether the product is really gone, because nothing brings a description back.
-- **What is the product's.** Never store a product's title, handle or channels in its entry: they are `""` and `null` there. Ask Medusa for them when they are needed. Tell whether an entry is live by `published_at`, not by its `slug`. (with: 0002)
-- **Product visibility.** Ask the Product Module on each store request whether the product is published and in one of the request's channels, and answer `404` otherwise. Only the preview with its token shows one that is not published, and only in the product's channels. (with: 0005, 0009)
-- **Products in lists.** Read products and their channels through Medusa's modules or its query, never by SQL on its tables, and ask for the permission to read products where an admin route lists them or returns Medusa's texts of one, and for the one to read sales channels where it returns their channels.
+The rules that follow from this record are in [api.md](../../.claude/rules/api.md) and [content.md](../../.claude/rules/content.md), each with the number of its records.

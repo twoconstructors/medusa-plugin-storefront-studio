@@ -110,8 +110,4 @@ What that means in detail, amended 2026-12-26 (D10.4):
 
 ## Rules
 
-- **Block registry.** Read block definitions from the one registry that has the plugin's own and the store's, and never fix a list of blocks when a file is loaded. Do not ask whose a block is, except for its picture.
-- **Custom block API.** Export what a store needs to define a block from `medusa-plugin-storefront-studio/blocks` only, and load no service and no screen there. Add options; do not rename or remove them. Refuse a wrong definition at the start, and name it.
-- **Store's tables.** Read and write a store's block tables only inside the plugin's transaction, with a fresh manager of that module that has the transaction's context and an event manager of its own, and flush it before the commit. (with: 0003)
-- **Switched-off blocks.** Refuse a new block of a type in `disabledBlocks` with `disabled_block`, and treat one that the stored draft has like any other.
-- **Content without a definition.** Keep what the stored draft has and its definition no longer allows, warn about it on a save, and refuse the same when it is new. A publish refuses it too, except a field that is gone, which it leaves out. The editor shows it, to copy, replace or take out. (with: 0002)
+The rules that follow from this record are in [content.md](../../.claude/rules/content.md), each with the number of its records.

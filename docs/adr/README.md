@@ -1,10 +1,10 @@
 # Records
 
-Decisions that would be expensive to reverse, one file each, named `<number>-<slug>.md`. A record is `proposed` at scope, `accepted` at the head of the step that builds it, and `superseded` by a later record. The `## Rules` of accepted records generate the digests in `docs/rules`.
+Decisions that would be expensive to reverse, one file each, named `<number>-<slug>.md`. A record is `accepted` when the work that it decides is merged, and `superseded` by a later one. The rules that follow from them are in `.claude/rules`.
 
 | Record | Title | Status |
 | --- | --- | --- |
-| [0001](0001-the-process.md) | The process | accepted |
+| [0001](0001-the-process.md) | The process | superseded by 0018 |
 | [0002](0002-entries-drafts-and-versions.md) | Entries, drafts and versions | accepted |
 | [0003](0003-publishing.md) | Publishing | accepted |
 | [0004](0004-block-and-field-definitions.md) | Block and field definitions | accepted |
@@ -21,3 +21,4 @@ Decisions that would be expensive to reverse, one file each, named `<number>-<sl
 | [0015](0015-menus-and-links-to-content.md) | Menus and links to content | accepted |
 | [0016](0016-form-messages.md) | Form messages | accepted |
 | [0017](0017-releases.md) | Releases | accepted |
+| [0018](0018-a-lighter-process.md) | A lighter process | accepted |

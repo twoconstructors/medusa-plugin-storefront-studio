@@ -1,0 +1,75 @@
+---
+paths:
+  - "packages/plugin/src/definitions/**"
+  - "packages/plugin/src/modules/**"
+  - "packages/plugin/src/workflows/**"
+  - "packages/plugin/src/subscribers/**"
+  - "packages/plugin/src/migration-scripts/**"
+  - "packages/plugin/src/images/**"
+  - "packages/plugin/src/emails/**"
+  - "packages/plugin/src/api/**"
+  - "packages/plugin/src/*.ts"
+  - "apps/store/src/modules/**"
+  - "apps/store/integration-tests/http/**"
+---
+
+# Rules: Entries, publishing, definitions and translations
+
+The numbers at the end of a rule are its records in `docs/adr`. Open one when the line is not enough.
+
+- **Entry tables.** Every table that belongs to an entry carries `entry_id`, list items included. The names of the plugin's own models start with `StorefrontStudio`; those of a store's blocks do not. Each model has an id prefix of its own. (0002, 0012)
+- **Drafts stay private.** Public routes read the live tables, never a version's `content`; only the preview with its token may. (0002)
+- **One draft.** An entry has exactly one `draft` version, saved whole. A save keeps the version row's `title` and `slug` equal to its `content` and raises `revision` by one. (0002)
+- **Slug.** Treat `slug` as the page's whole address, not one part of it; only the server's check limits its form. (0002)
+- **Translatable columns.** Mark an entry's visitor-facing text, image and link columns `translatable()` in the migration that creates them, and store an empty optional one as `""`. (0002)
+- **Deleting.** Delete an entry's rows for good, from every table that carries its `entry_id`, except that of a block or a list whose definition is gone, which the plugin cannot reach, and except form messages, which stay. (0002, 0012, 0016)
+- **Revisions.** Every change to a draft, and every publish, carries the revision it is based on; a stale one changes nothing and is answered with our own 409. No revision number is used twice, not even by an undo. (0003, 0002)
+- **Live writes.** Write live tables only in the service's transaction, under the entry's row lock and `pg_advisory_xact_lock` on type and slug, several locks in sorted order. Never use Medusa's Locking Module for this. (0003)
+- **Writing rows.** Write rows with the module's internal services inside a public method with `@EmitEvents()`, never with raw SQL. Do not call a generated method after a write in the same transaction: it emits the events before the commit. Write a version's `content` with `upsert`, because an update merges it. (0003)
+- **Compensation.** Each publish step that writes has a compensation that restores the previous live state, and a test that makes a later step fail. It leaves alone what was changed since, and never gives two live entries that share a channel one address in a language. (0003, 0007)
+- **Block ids.** A block, and an item of a list, keeps its id across saves, moves and publishes; only a duplicate gets new ones. The server gives the id, with the prefix of its own table, and refuses any other. (0003)
+- **When to check.** A draft save refuses a wrong shape; required fields, free addresses, and channels, images, products and collections that exist are checked on publish, which reports every problem at once. (0003, 0011)
+- **Definitions.** A block's or type's checks and its Store API form come from its definition. Do not write checks for one block by hand, and read what is translatable from the model. (0004)
+- **Choices.** Store a `select` as text in a column that is not translatable and has no check in the database. Its first option is its empty value; refuse any value that is not one of its options with `invalid_option`. (0004)
+- **Lists.** Give the items of a list a model of their own and fields as a block has, but never a list. Whatever walks through the content of an entry or its blocks also walks through their items, with the helpers in `definitions/items.ts`; the editor has its own only where it needs an item's key, its position or a second block. (0004)
+- **Numbers.** Give a `number` a smallest, a largest and a default, which is its empty value, and refuse anything but a whole number between them with `invalid_number`. (0004)
+- **Products.** Store products and collections of Medusa by their ids, return them as `{ id }`, and never load them for a storefront. Look for them in Medusa on a save and on a publish, with one query for each kind, list at most 1000 that are gone in one answer, and never let one break an answer of the Store API. (0004)
+- **Only when.** Give `onlyWhen` only to a `products` or `collection` field. Ask `isInUse` before a field is required, looked up or returned, and keep the value of one that does not count. (0004)
+- **Links.** Store a link as text: `http(s)://`, a path with one leading `/`, `mailto:` or `tel:`, or in a field the target that it leads to; refuse the rest, and a target in rich text. Return it as `{ url }` or `null`. (0004)
+- **Rich text.** Store Tiptap JSON as text and accept only the allowed nodes, marks and attributes, checked on the server. Return it as a JSON document, or `null` when empty. Never store or return HTML. (0004)
+- **Broken live values.** Check a live value again before the Store API returns it, and return one that does not pass in its empty form; from D3, a broken translation gives the original. (0004)
+- **Images.** Store the image's id, and never return a bare id from the Store API: return `{ url, alt, width, height }` or `null`. (0004, 0011)
+- **Zod.** Import it from `@medusajs/framework/zod`. (0004)
+- **Not live.** On store routes, answer an unknown type, an unknown slug, an entry that is not live, one that is in none of the request's channels, one that is off in the language of the answer and an address of another language with the same 404. Only the routes for the homepage, for settings and for menus fall back to the original, and only the preview with its token shows what is not live or off in a language. (0005, 0007, 0009, 0014)
+- **Live reads.** Read the live tables for one answer in one repeatable-read transaction, so that it is never half old and half new. (0005)
+- **Events.** Emit `storefront_studio.entry.*` after the commit, with the id, type, `product_id` and slug, the addresses in other languages as `locales`, and `previous_slug` where a publish changed one. (0005, 0007)
+- **Channels.** A draft's `sales_channel_ids` is `null` for all channels. Every store route filters by the channels of the publishable key and never returns a channel's id. Live entries of one type may share an address in a language only when they share no channel. (0006, 0003, 0007)
+- **Placements.** Which entry a channel uses in a role is a row in the placement table, where a `null` channel is the default. Set a homepage's under the entry's row lock and then `pg_advisory_xact_lock` on role and channel; remove it under the second. Refuse any change that would leave a placed homepage offline or outside its channel. (0006, 0003, 0014)
+- **Languages.** Read the store's `supported_locales` for each request and serve only those; anything else gets the original. Normalise codes as Medusa does, and never require `defaultLocale`. (0007)
+- **Translations.** Keep a translation in the draft beside its original, as `{ value, original }`. Check it with its field's own check, treat an empty value as missing, and fall back to the original field by field. Never require one to publish. (0007, 0004)
+- **Translation counts.** Count missing and out-of-date texts only with `countTexts`. Every write of a draft writes its counts in the same transaction. (0007, 0002)
+- **Languages of an entry.** An entry is live in a language unless `is_enabled` is `false` there. A block's `locales` names the original as `"original"`. (0007)
+- **Addresses per language.** Within a language, live entries of one type that share a channel never share an address, also when the language is off or removed. Check and lock every address of the entry, old and new. (0007, 0003, 0006)
+- **Writing to Medusa.** Write an entry's translations only in a step of a publish, an unpublish or a delete that puts the old ones back when it fails, through the Translation Module's service, under the entry's row lock and only if the entry has not changed since; one entry or image at a time on each server. Keep `texts_version_id` the version whose texts Medusa has. Remove a text by writing `""`. Remove the translations of deleted rows. (0007, 0003)
+- **Medusa's edits.** Never overwrite a text that was edited in Medusa's screen unless the draft has that text or names it in `replaces`, which one publish uses up; refuse the publish with `changed_in_medusa`. Not refused are the texts of a removed block or list item, which go with it, an entry that is offline, which has no edits, an edit in a field that is switched off in Medusa, which is kept, and a title for an entry of a type without one, which is ignored. (0007)
+- **Uploads.** Take the type and the measures of a file from its bytes, never from its name or the type that was sent. Refuse an SVG with anything that is not on the list of allowed parts, and never repair one. Make the stored file's name on the server. (0011)
+- **Image use.** Every write of a version writes its rows in the usage table in the same transaction, under a shared lock on its images, taken first and in sorted order. Delete an image only under its row's lock, never while a draft or a live version names it in a field that is defined, and the file after the commit. (0011, 0003, 0012)
+- **Missing images.** Keep an image that does not exist in a draft with the warning `unknown_image`, refuse it on a publish, and never let it break an answer of the Store API. (0011)
+- **Alt text.** Write an image's translations only in a save or a delete of the image, through the Translation Module's service and under the image's row lock, and put them back when it fails. Send `storefront_studio.image.updated` with the live entries that use it when an alt text has changed. (0011, 0005, 0007)
+- **Block registry.** Read block definitions from the one registry that has the plugin's own and the store's, and never fix a list of blocks when a file is loaded. Do not ask whose a block is, except for its picture. (0012)
+- **Custom block API.** Export what a store needs to define a block from `medusa-plugin-storefront-studio/blocks` only, and load no service and no screen there. Add options; do not rename or remove them. Refuse a wrong definition at the start, and name it. (0012)
+- **Store's tables.** Read and write a store's block tables only inside the plugin's transaction, with a fresh manager of that module that has the transaction's context and an event manager of its own, and flush it before the commit. (0012, 0003)
+- **Switched-off blocks.** Refuse a new block of a type in `disabledBlocks` with `disabled_block`, and treat one that the stored draft has like any other. (0012)
+- **Content without a definition.** Keep what the stored draft has and its definition no longer allows, warn about it on a save, and refuse the same when it is new. A publish refuses it too, except a field that is gone, which it leaves out. The editor shows it, to copy, replace or take out. (0012, 0002)
+- **One description.** Create a product's entry only through the create that takes `product_id`, under the lock on type and product. It returns the one that is there, and looks for the product again after the entry is stored. (0013)
+- **Deleted products.** Delete the description of a deleted product only after looking, under the entry's lock, whether the product is really gone, because nothing brings a description back. (0013)
+- **What is the product's.** Never store a product's title, handle or channels in its entry: they are `""` and `null` there. Ask Medusa for them when they are needed. Tell whether an entry is live by `published_at`, not by its `slug`. (0013, 0002)
+- **Product visibility.** Ask the Product Module on each store request whether the product is published and in one of the request's channels, and answer `404` otherwise. Only the preview with its token shows one that is not published, and only in the product's channels. (0013, 0005, 0009)
+- **One set.** Make the placement of a `settings` entry in the transaction that creates it, under the lock on role and channel, and remove it only with the entry. A create returns the set that is there, and looks for the channel again after the entry is stored. Delete the set of a deleted channel only after looking, under the entry's lock, whether the channel is really gone. (0014, 0006)
+- **Which set.** Serve the channel's own set only when it is live, or else the default, and never a mix of the two. Do not take a placement as proof that its entry is live. (0014, 0005)
+- **Types without an address.** Ask the definition whether a type has a title, an address and channels of its own; never compare the type's name for it. (0014, 0002)
+- **Links to content.** Store the target of a link as `page:`, `product:`, `collection:` or `category:` and its id, and look for its address on each request with the option `paths`. Return `null` for one that the visitor cannot reach, and never its id. (0015, 0004)
+- **Menu trees.** Keep a tree as an ordered list with depths, and change the place and the depth of an item together with all that is below it. Leave an item that cannot be reached out of an answer with everything below it. (0015, 0004)
+- **Menu places.** Give a menu the role `menu:<place>` with a placement made with its entry, by the rules for settings; only its default can be deleted too. (0015, 0014)
+- **Messages stay.** Leave form messages out of whatever deletes or replaces an entry's rows. Only the delete of a message removes it, for good. (0016, 0002)
+- **Personal data.** Never put what a visitor wrote in a form into an event, a log, an answer of the Store API or the `data` of a Medusa notification. Ask for the permission on customers where an admin route returns or deletes it. (0016)

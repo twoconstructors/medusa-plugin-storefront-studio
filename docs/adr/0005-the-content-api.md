@@ -117,9 +117,4 @@ Other errors have Medusa's own form, `{ type, message }`, with a `code` where th
 
 ## Rules
 
-- **Response shape.** Return the own fields of a type, a block or a list's item under `fields`, never beside the plugin's keys. Add keys to a published shape; do not rename or remove them.
-- **Routes.** Store routes are under `/store/content`, admin routes under `/admin/content`, one set for every content type, with GET, POST and DELETE only. Products with their descriptions have routes of their own, under `products`; what is found by its placement, such as the homepage, settings and menus, has a store route of its own. Every change runs a workflow. (with: 0013, 0014)
-- **Not live.** On store routes, answer an unknown type, an unknown slug, an entry that is not live, one that is in none of the request's channels, one that is off in the language of the answer and an address of another language with the same 404. Only the routes for the homepage, for settings and for menus fall back to the original, and only the preview with its token shows what is not live or off in a language. (with: 0007, 0009, 0014)
-- **Live reads.** Read the live tables for one answer in one repeatable-read transaction, so that it is never half old and half new.
-- **Own errors.** Send `revision_conflict` as 409, `invalid_content` as 400 with every error's `path`, `code` and `message`, `entry_in_use` as 400 with the `placements`, `image_in_use` as 400 with `used_in`, and `invalid_form` as 400 with its errors in the form of those of `invalid_content`, from the route itself. A `slug_in_use` also has `used_by`: the `title` of a live entry that has the address, and the `sales_channel_ids` that both are in, `null` for all. (with: 0011, 0016)
-- **Events.** Emit `storefront_studio.entry.*` after the commit, with the id, type, `product_id` and slug, the addresses in other languages as `locales`, and `previous_slug` where a publish changed one. (with: 0007)
+The rules that follow from this record are in [api.md](../../.claude/rules/api.md) and [content.md](../../.claude/rules/content.md), each with the number of its records.

@@ -62,9 +62,4 @@ The items of a list in a block ([0004](0004-block-and-field-definitions.md)) hav
 
 ## Rules
 
-- **Entry tables.** Every table that belongs to an entry carries `entry_id`, list items included. The names of the plugin's own models start with `StorefrontStudio`; those of a store's blocks do not. Each model has an id prefix of its own. (with: 0012)
-- **Drafts stay private.** Public routes read the live tables, never a version's `content`; only the preview with its token may.
-- **One draft.** An entry has exactly one `draft` version, saved whole. A save keeps the version row's `title` and `slug` equal to its `content` and raises `revision` by one.
-- **Slug.** Treat `slug` as the page's whole address, not one part of it; only the server's check limits its form.
-- **Translatable columns.** Mark an entry's visitor-facing text, image and link columns `translatable()` in the migration that creates them, and store an empty optional one as `""`.
-- **Deleting.** Delete an entry's rows for good, from every table that carries its `entry_id`, except that of a block or a list whose definition is gone, which the plugin cannot reach, and except form messages, which stay. (with: 0012, 0016)
+The rules that follow from this record are in [content.md](../../.claude/rules/content.md), each with the number of its records.

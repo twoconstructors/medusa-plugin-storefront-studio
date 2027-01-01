@@ -43,4 +43,4 @@ It loads nothing itself. A Product grid has only the ids of its products, so the
 
 ## Rules
 
-- **Storefront package.** Keep React its only dependency, render on the server without state or effects, and put what needs the browser in the preview's entry point. Leave out unknown block types, and never render raw HTML. It loads no products. Framework code belongs in `apps/storefront`. (with: 0004, 0009)
+The rules that follow from this record are in [storefront.md](../../.claude/rules/storefront.md), each with the number of its records.
