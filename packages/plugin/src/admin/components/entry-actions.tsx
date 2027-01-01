@@ -9,6 +9,7 @@ import {
 import { DropdownMenu, toast } from "@medusajs/ui"
 import { useMutation } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
+import { textContextOf } from "../lib/edited-type"
 import { duplicateEntry, useRefresh, type ListedEntry } from "../lib/entries"
 import { useErrorText } from "../lib/use-error-text"
 import { usePageTitle } from "../lib/use-page-title"
@@ -17,25 +18,28 @@ import { MenuAction } from "./menu-action"
 import { focusRowMenu, RowMenu } from "./row-menu"
 
 /** The actions that ask something first. */
-export type PageDialog = "homepage" | "unpublish" | "delete"
+export type EntryDialog = "homepage" | "unpublish" | "delete"
 
-export const PageActions = ({
+/** What can be done with a page, or with an entry of a type that the store adds. */
+export const EntryActions = ({
   entry,
   onEdit,
   onOpen,
 }: {
   entry: ListedEntry
   onEdit: () => void
-  onOpen: (dialog: PageDialog) => void
+  onOpen: (dialog: EntryDialog) => void
 }) => {
   const { t } = useTranslation()
   const title = usePageTitle()(entry.draft.title)
   const duplicate = useDuplicate(title)
 
+  const context = textContextOf(entry.type)
+
   const notLive = !entry.live
   const inUse =
     entry.placements.length > 0
-      ? t("storefrontStudio.errors.codes.entry_in_use")
+      ? t("storefrontStudio.errors.codes.entry_in_use", { context })
       : undefined
 
   return (
@@ -61,19 +65,25 @@ export const PageActions = ({
             onSelect={() => duplicate.mutate(entry.id)}
           />
           <DropdownMenu.Separator />
-          <MenuAction
-            icon={<House />}
-            label={t("storefrontStudio.pages.actions.homepage")}
-            reason={
-              notLive ? t("storefrontStudio.pages.homepage.notLive") : undefined
-            }
-            onSelect={afterwards(() => onOpen("homepage"))}
-          />
+          {entry.type === "page" && (
+            <MenuAction
+              icon={<House />}
+              label={t("storefrontStudio.pages.actions.homepage")}
+              reason={
+                notLive
+                  ? t("storefrontStudio.pages.homepage.notLive")
+                  : undefined
+              }
+              onSelect={afterwards(() => onOpen("homepage"))}
+            />
+          )}
           <MenuAction
             icon={<EyeSlash />}
             label={t("storefrontStudio.pages.actions.unpublish")}
             reason={
-              notLive ? t("storefrontStudio.pages.unpublish.notLive") : inUse
+              notLive
+                ? t("storefrontStudio.pages.unpublish.notLive", { context })
+                : inUse
             }
             onSelect={afterwards(() => onOpen("unpublish"))}
           />
@@ -95,12 +105,15 @@ export const PageActions = ({
 const OpenLiveAction = ({ entry }: { entry: ListedEntry }) => {
   const { t } = useTranslation()
   const { address, reason } = useLivePage(entry)
+  const context = textContextOf(entry.type)
 
   return (
     <MenuAction
       icon={<ArrowUpRightOnBox />}
       label={t("storefrontStudio.pages.actions.openLive")}
-      reason={reason && t(`storefrontStudio.livePage.reasons.${reason}`)}
+      reason={
+        reason && t(`storefrontStudio.livePage.reasons.${reason}`, { context })
+      }
       href={address}
     />
   )

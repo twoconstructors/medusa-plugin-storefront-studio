@@ -1,6 +1,8 @@
 import { toast } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
+import { textContextOf } from "../lib/edited-type"
 import { deleteEntry, unpublishEntry, type ListedEntry } from "../lib/entries"
+import { useAddressOf } from "../lib/use-address-of"
 import { usePageTitle } from "../lib/use-page-title"
 import {
   ConfirmByNameDialog,
@@ -8,10 +10,12 @@ import {
   type DialogProps,
 } from "./confirm-dialog"
 
-type PageDialogProps = DialogProps & { entry: ListedEntry }
+type EntryDialogProps = DialogProps & { entry: ListedEntry }
 
-export const UnpublishDialog = ({ entry, ...props }: PageDialogProps) => {
+export const UnpublishDialog = ({ entry, ...props }: EntryDialogProps) => {
   const { t } = useTranslation()
+  const addressOf = useAddressOf(entry.type)
+  const context = textContextOf(entry.type)
   const title = usePageTitle()(entry.draft.title)
 
   return (
@@ -23,10 +27,10 @@ export const UnpublishDialog = ({ entry, ...props }: PageDialogProps) => {
           <p>
             {t("storefrontStudio.pages.unpublish.text", {
               // The draft can have another one, which visitors do not know yet.
-              address: `/${entry.live?.slug ?? ""}`,
+              address: addressOf(entry.live?.slug ?? ""),
             })}
           </p>
-          <p>{t("storefrontStudio.pages.unpublish.stays")}</p>
+          <p>{t("storefrontStudio.pages.unpublish.stays", { context })}</p>
         </>
       }
       action={t("storefrontStudio.pages.actions.unpublish")}
@@ -38,8 +42,9 @@ export const UnpublishDialog = ({ entry, ...props }: PageDialogProps) => {
   )
 }
 
-export const DeleteDialog = ({ entry, ...props }: PageDialogProps) => {
+export const DeleteDialog = ({ entry, ...props }: EntryDialogProps) => {
   const { t } = useTranslation()
+  const context = textContextOf(entry.type)
   const title = usePageTitle()(entry.draft.title)
 
   return (
@@ -52,7 +57,8 @@ export const DeleteDialog = ({ entry, ...props }: PageDialogProps) => {
           {t(
             entry.live
               ? "storefrontStudio.pages.delete.textLive"
-              : "storefrontStudio.pages.delete.text"
+              : "storefrontStudio.pages.delete.text",
+            { context }
           )}
         </p>
       }

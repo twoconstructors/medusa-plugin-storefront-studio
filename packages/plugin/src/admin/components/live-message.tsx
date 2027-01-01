@@ -2,6 +2,7 @@ import { CheckCircleSolid } from "@medusajs/icons"
 import { Button, toast } from "@medusajs/ui"
 import { useEffect, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
+import { textContextOf } from "../lib/edited-type"
 import type { Entry } from "../lib/entries"
 import type { EditedProduct } from "../lib/product-descriptions"
 import type { Storefront } from "../lib/storefronts"
@@ -35,11 +36,14 @@ export const LivePageMessage = ({
 }) => {
   const { t } = useTranslation()
   const { address, reason } = useLivePage(entry, storefront)
+  const context = textContextOf(entry.type)
   return (
     <LiveMessage
       {...props}
-      text={reason && t(`storefrontStudio.livePage.reasons.${reason}`)}
-      open={t("storefrontStudio.livePage.open")}
+      text={
+        reason && t(`storefrontStudio.livePage.reasons.${reason}`, { context })
+      }
+      open={t("storefrontStudio.livePage.open", { context })}
       address={address}
     />
   )

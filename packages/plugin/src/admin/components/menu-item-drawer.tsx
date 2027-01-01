@@ -18,7 +18,13 @@ import {
 import { asShown } from "../lib/use-page-title"
 import { ActionButton } from "./action-button"
 import { CONTROL, focusField, FormField } from "./form-field"
-import { LinkChoiceFields, linkOf, toChoice, type LinkChoice } from "./link-drawer"
+import {
+  LinkChoiceFields,
+  linkOf,
+  missingKey,
+  toChoice,
+  type LinkChoice,
+} from "./link-drawer"
 import { Tip } from "./publish-summary"
 import { TranslationField, type Translating } from "./translation-fields"
 
@@ -59,11 +65,12 @@ export const MenuItemDrawer = ({
   const text = (key: string) => t(`storefrontStudio.menus.editor.item.${key}`)
   const stored = item ? namedItem(item) : { label: "", link: "" }
   const translations = item?.translations ?? {}
-  const [choice, setChoice] = useState(() =>
-    unsaved.current.choice ??
-    (item && stored.link === ""
-      ? { kind: "heading" as const, values: {} }
-      : toChoice(stored.link))
+  const [choice, setChoice] = useState(
+    () =>
+      unsaved.current.choice ??
+      (item && stored.link === ""
+        ? { kind: "heading" as const, values: {} }
+        : toChoice(stored.link))
   )
   const [label, setLabel] = useState(unsaved.current.label ?? stored.label)
   const [isRefused, setRefused] = useState(false)
@@ -85,7 +92,7 @@ export const MenuItemDrawer = ({
     item && isSame ? errors[itemFieldPath(listPath, item.key, name)] : undefined
 
   const reason = isEmpty
-    ? t(`storefrontStudio.editor.linkTarget.missing.${choice.kind}`)
+    ? t(missingKey(choice.kind))
     : needsLabel && asShown(label) === ""
       ? text("needsLabel")
       : undefined
@@ -112,7 +119,9 @@ export const MenuItemDrawer = ({
             const wrong = currentTarget.querySelector<HTMLElement>(
               '[aria-invalid="true"]'
             )
-            ;(wrong ?? currentTarget.querySelector<HTMLElement>(CONTROL))?.focus()
+            ;(
+              wrong ?? currentTarget.querySelector<HTMLElement>(CONTROL)
+            )?.focus()
           }
         }}
         onCloseAutoFocus={onCloseAutoFocus}

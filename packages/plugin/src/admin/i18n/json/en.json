@@ -6,6 +6,7 @@
       "chosen": "Storefront section: {{name}}",
       "sections": "Storefront sections",
       "website": "Website",
+      "content": "Your content",
       "store": "Store",
       "configuration": "Configuration"
     },
@@ -129,6 +130,7 @@
       "title": "Pages",
       "untitled": "Untitled",
       "loading": "Loading pages",
+      "loading_entry": "Loading entries",
       "create": "Create",
       "columns": {
         "title": "Title",
@@ -154,15 +156,19 @@
       },
       "unpublish": {
         "notLive": "This page isn’t published.",
+        "notLive_entry": "This entry isn’t published.",
         "title": "Unpublish {{title}}?",
         "text": "Visitors will get “page not found” at {{address}}, in every language and sales channel.",
         "stays": "The page, its translations and its history stay here, so you can publish it again.",
+        "stays_entry": "The entry, its translations and its history stay here, so you can publish it again.",
         "done": "{{title}} was unpublished"
       },
       "delete": {
         "title": "Delete {{title}}?",
         "text": "The page is deleted with its translations and all earlier versions. It can’t be undone.",
+        "text_entry": "The entry is deleted with its translations and all earlier versions. It can’t be undone.",
         "textLive": "Visitors will get “page not found”, and the page is deleted with its translations and all earlier versions. It can’t be undone.",
+        "textLive_entry": "Visitors will get “page not found”, and the entry is deleted with its translations and all earlier versions. It can’t be undone.",
         "done": "{{title}} was deleted"
       },
       "homepage": {
@@ -216,10 +222,14 @@
       },
       "empty": {
         "title": "No pages yet",
+        "title_entry": "No entries yet",
         "text": "Create your homepage first. You can preview it before anyone else sees it.",
-        "create": "Create page"
+        "text_entry": "Create the first one. You can preview it before anyone else sees it.",
+        "create": "Create page",
+        "create_entry": "Create entry"
       },
-      "error": "The pages could not be loaded"
+      "error": "The pages could not be loaded",
+      "error_entry": "The entries could not be loaded"
     },
     "products": {
       "title": "Product descriptions",
@@ -665,23 +675,29 @@
         "confirmDelete": {
           "title": "Delete this message?",
           "text": "The message from {{name}} and their email address are deleted for good.",
-            "forbidden": "Your role in Medusa may not delete customers, and so no messages from visitors.",
+          "forbidden": "Your role in Medusa may not delete customers, and so no messages from visitors.",
           "done": "The message was deleted"
         }
       }
     },
     "editor": {
       "title": "Page editor",
+      "title_entry": "Entry editor",
       "close": "Close editor",
       "closeKey": "esc",
       "untitled": "Untitled page",
+      "untitled_entry": "Untitled entry",
       "optional": "(optional)",
       "loading": "Loading the page",
+      "loading_entry": "Loading the entry",
       "error": "The page could not be loaded",
+      "error_entry": "The entry could not be loaded",
       "missing": {
         "title": "This page doesn’t exist",
+        "title_entry": "This entry doesn’t exist",
         "text": "It may have been deleted.",
-        "back": "Show all pages"
+        "back": "Show all pages",
+        "back_entry": "Show all entries"
       },
       "views": {
         "label": "Editor or preview",
@@ -714,8 +730,10 @@
         "versionFailed": "The version could not be loaded",
         "versionNotLoaded": "The version is not loaded yet",
         "notStored": "The page is not saved yet",
+        "notStored_entry": "The entry is not saved yet",
         "notShown": {
           "title": "No storefront shows this page",
+          "title_entry": "No storefront shows this entry",
           "title_version": "No storefront shows this version",
           "text": "It is in none of the sales channels that your storefronts show. You can choose others under Settings.",
           "text_version": "It is in none of the sales channels that your storefronts show. You can restore it, and then choose others under Settings."
@@ -781,6 +799,7 @@
           "nothing": "Nothing is different from the live version.",
           "onlyLanguages": "Only the languages below are different.",
           "goesLive": "This page goes live",
+          "goesLive_entry": "This entry goes live",
           "goesLive_product": "This description goes live",
           "goesLive_settings": "These settings go live",
           "goesLive_menu": "This menu goes live",
@@ -821,10 +840,12 @@
       "failed": {
         "save": "Your changes are not saved.",
         "publish": "The page was not published.",
+        "publish_entry": "The entry was not published.",
         "publish_product": "The description was not published.",
         "publish_settings": "The site settings were not published.",
         "publish_menu": "The menu was not published.",
         "maybe_publish": "The page may be published already, but the answer was lost.",
+        "maybe_publish_entry": "The entry may be published already, but the answer was lost.",
         "maybe_publish_product": "The description may be published already, but the answer was lost.",
         "maybe_publish_settings": "The site settings may be published already, but the answer was lost.",
         "maybe_publish_menu": "The menu may be published already, but the answer was lost.",
@@ -835,31 +856,38 @@
         "no_answer": "There is no connection to the server, or it has a problem. Saving is tried again by itself.",
         "no_answer_publish": "The connection was lost, or the server has a problem. Your changes are saved. Try again.",
         "no_answer_maybe_publish": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the page is live.",
+        "no_answer_maybe_publish_entry": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the entry is live.",
         "no_answer_maybe_publish_product": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the description is live.",
         "no_answer_maybe_publish_settings": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the site settings are live.",
         "no_answer_maybe_publish_menu": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the menu is live.",
         "no_answer_restore": "The connection was lost, or the server has a problem. Your draft is as it was. Try again.",
         "no_answer_maybe_restore": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether it is. Until then, you can’t change anything.",
         "conflict": "Someone else saved this page first.",
+        "conflict_entry": "Someone else saved this entry first.",
         "conflict_product": "Someone else saved this description first.",
         "conflict_settings": "Someone else saved the site settings first.",
         "conflict_menu": "Someone else saved this menu first.",
         "deleted": "This page was deleted in the meantime. Copy the texts that you want to keep.",
+        "deleted_entry": "This entry was deleted in the meantime. Copy the texts that you want to keep.",
         "deleted_product": "This description was deleted in the meantime, on its own or with its product. Copy the texts that you want to keep.",
         "deleted_settings": "These settings were deleted in the meantime, on their own or with their sales channel. Copy the texts that you want to keep.",
         "deleted_menu": "This menu was deleted in the meantime, on its own or with its sales channel. Copy the texts that you want to keep.",
         "signed_out": "Your login has ended. Sign in again in another tab, then come back and try again.",
-        "maybe_created": "The connection was lost while this page was being created, so it may exist already. Look for it in the list of pages. If it is there and you create it again, you have it twice."
+        "maybe_created": "The connection was lost while this page was being created, so it may exist already. Look for it in the list of pages. If it is there and you create it again, you have it twice.",
+        "maybe_created_entry": "The connection was lost while this entry was being created, so it may exist already. Look for it in the list. If it is there and you create it again, you have it twice."
       },
       "signIn": "Sign in",
       "openList": "Open the list of pages",
+      "openList_entry": "Open the list",
       "createAgain": "Create it again",
       "conflict": {
         "title": "{{name}} saved this page while you were editing",
+        "title_entry": "{{name}} saved this entry while you were editing",
         "title_product": "{{name}} saved this description while you were editing",
         "title_settings": "{{name}} saved the site settings while you were editing",
         "title_menu": "{{name}} saved this menu while you were editing",
         "titleNoName": "This page was saved while you were editing",
+        "titleNoName_entry": "This entry was saved while you were editing",
         "titleNoName_product": "This description was saved while you were editing",
         "titleNoName_settings": "The site settings were saved while you were editing",
         "titleNoName_menu": "This menu was saved while you were editing",
@@ -906,6 +934,7 @@
         "nothingToUndo": "There is nothing to undo.",
         "nothingToRedo": "There is nothing to redo.",
         "publishing": "The page is being published.",
+        "publishing_entry": "The entry is being published.",
         "publishing_product": "The description is being published.",
         "publishing_settings": "The site settings are being published.",
         "publishing_menu": "The menu is being published.",
@@ -937,6 +966,7 @@
           "title": "Replace your draft?",
           "text": "Your draft has changes you haven’t published. Restoring the version from {{date}} replaces them.",
           "live": "The live page doesn’t change.",
+          "live_entry": "The live entry doesn’t change.",
           "live_product": "The live description doesn’t change.",
           "live_settings": "The live settings don’t change.",
           "live_menu": "The live menu doesn’t change.",
@@ -946,6 +976,7 @@
       "titleField": "Title",
       "titleField_menu": "Name",
       "titleHint": "Shown in this admin, and as the page’s name in menus and search results",
+      "titleHint_entry": "Shown in this admin, and as the entry’s name in menus and search results",
       "titleExample": "About us",
       "link": "https://… or /page",
       "select": "Choose an option",
@@ -1034,6 +1065,7 @@
           "product": "Product",
           "collection": "Collection",
           "category": "Product category",
+          "entry": "Entry",
           "address": "Web address",
           "heading": "Heading with no link"
         },
@@ -1041,24 +1073,28 @@
           "page": "Deleted page",
           "product": "Deleted product",
           "collection": "Deleted collection",
-          "category": "Deleted category"
+          "category": "Deleted category",
+          "entry": "Deleted entry"
         },
         "goneNamed": "{{name}} (deleted)",
         "unnamed": {
           "page": "Unknown page",
           "product": "Unknown product",
           "collection": "Unknown collection",
-          "category": "Unknown category"
+          "category": "Unknown category",
+          "entry": "Unknown entry"
         },
         "missing": {
           "page": "Choose a page.",
           "product": "Choose a product.",
           "collection": "Choose a collection.",
           "category": "Choose a category.",
+          "entry": "Choose an entry.",
           "address": "Type an address."
         },
         "statuses": {
           "not_live": "Hidden: the page is not published",
+          "not_live_entry": "Hidden: the entry is not published",
           "not_published": "Hidden: the product is not published",
           "no_channel": "Hidden: the product is in no sales channel",
           "inactive": "Hidden: the category is not active, or is internal",
@@ -1067,6 +1103,7 @@
           "unknown_product": "This product doesn’t exist any more",
           "unknown_collection": "This collection doesn’t exist any more",
           "unknown_category": "This category doesn’t exist any more",
+          "unknown_entry": "This entry doesn’t exist any more",
           "not_allowed": "Your role may not see products"
         },
         "lists": {
@@ -1099,6 +1136,16 @@
             "more_other": "{{count}} more. Search for a name.",
             "noResults": "No category matches your search.",
             "noneInStore": "There are no categories in Medusa yet."
+          },
+          "entry": {
+            "choose": "Choose an entry",
+            "search": "Search entries",
+            "loading": "Loading entries…",
+            "failed": "The entries could not be loaded.",
+            "more_one": "{{count}} more. Search for its name.",
+            "more_other": "{{count}} more. Search for a name.",
+            "noResults": "No entry matches your search.",
+            "noneInStore": "There are no entries yet."
           }
         }
       },
@@ -1162,6 +1209,8 @@
         "remove": {
           "title": "Remove this block?",
           "text": "{{name}} is removed from the page, with its translations.",
+          "text_entry_forGood": "{{name}} is removed from the entry, with its translations. It can’t be undone, and neither can what you changed before it.",
+          "text_entry": "{{name}} is removed from the entry, with its translations.",
           "text_product": "{{name}} is removed from the description, with its translations.",
           "text_forGood": "{{name}} is removed from the page, with its translations. It can’t be undone, and neither can what you changed before it.",
           "text_product_forGood": "{{name}} is removed from the description, with its translations. It can’t be undone, and neither can what you changed before it."
@@ -1215,6 +1264,7 @@
         "allText": "Including any you add later",
         "some": "Only some",
         "someText": "Choose which storefronts show this page",
+        "someText_entry": "Choose which storefronts show this entry",
         "deletedText": "It no longer exists in Medusa. Untick it to take it out."
       },
       "search": {
@@ -1245,6 +1295,7 @@
         "fallbackSettings": "Missing texts show in {{language}}. Social links are the same in every language, so add or remove them, or choose their network, in the original.",
         "fallbackSettings_unnamed": "Missing texts show in the original language. Social links are the same in every language, so add or remove them, or choose their network, in the original.",
         "isOff": "This page is off in {{language}}, so visitors don’t see it there.",
+        "isOff_entry": "This entry is off in {{language}}, so visitors don’t see it there.",
         "isOff_product": "This description is off in {{language}}, so visitors see Medusa’s plain one there. You can turn it on when you publish.",
         "isOff_settings": "The settings are off in {{language}}, so visitors see the original ones there. You can turn them on when you publish.",
         "isOff_menu": "The menu is off in {{language}}, so visitors see the original one there. You can turn it on when you publish.",
@@ -1323,11 +1374,15 @@
     },
     "livePage": {
       "open": "Open page",
+      "open_entry": "Open entry",
       "reasons": {
         "notLive": "This page isn’t published.",
+        "notLive_entry": "This entry isn’t published.",
         "noStorefront": "No storefront is set up.",
         "notShown": "No storefront shows this page.",
-        "unknown": "It isn’t known yet which storefront shows this page."
+        "notShown_entry": "No storefront shows this entry.",
+        "unknown": "It isn’t known yet which storefront shows this page.",
+        "unknown_entry": "It isn’t known yet which storefront shows this entry."
       }
     },
     "dialog": {
@@ -1351,6 +1406,7 @@
       "usedIn_sentence": "“{{title}}” already uses this address in {{channels}}.",
       "codes": {
         "entry_in_use": "This page is a homepage. Set another homepage first.",
+        "entry_in_use_entry": "This entry is in use. Take it out there first.",
         "changed_in_medusa": "This text was changed in Medusa, under Settings → Translations. Choose which version to keep.",
         "unknown_image": "This image doesn’t exist any more. Choose another one, or remove it.",
         "unknown_product": "This product doesn’t exist any more. Remove it.",
@@ -1380,7 +1436,8 @@
         "unknown_page": "This page doesn’t exist any more. Choose something else, or remove the link.",
         "unknown_product": "This product doesn’t exist any more. Choose something else, or remove the link.",
         "unknown_collection": "This collection doesn’t exist any more. Choose something else, or remove the link.",
-        "unknown_category": "This category doesn’t exist any more. Choose something else, or remove the link."
+        "unknown_category": "This category doesn’t exist any more. Choose something else, or remove the link.",
+        "unknown_entry": "This entry doesn’t exist any more. Choose something else, or remove the link."
       },
       "collection": {
         "required": "Choose a collection",
@@ -1452,6 +1509,13 @@
       "pages": "pages",
       "previous": "Prev",
       "next": "Next"
+    },
+    "content": {
+      "error": "The content types could not be loaded",
+      "unknownType": {
+        "title": "There is no such content type",
+        "text": "This store has no content type “{{type}}”. Its definition may have been removed."
+      }
     }
   }
 }

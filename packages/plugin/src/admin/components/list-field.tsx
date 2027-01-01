@@ -7,18 +7,16 @@ import type {
   DefinitionDescription,
   FieldDescription,
 } from "../../definitions"
+import { itemsOf, moved, type EditedItem, type ListOwner } from "../lib/blocks"
 import {
-  itemsOf,
-  moved,
-  type EditedBlock,
-  type EditedItem,
-} from "../lib/blocks"
-import { itemDefinition, useDefinitionTexts } from "../lib/definitions"
+  itemDefinition,
+  useDefinitionTexts,
+  type DefinitionGroup,
+} from "../lib/definitions"
 import {
-  blockFieldPath,
   itemFieldPath,
   localeOf,
-  withTranslatedTexts,
+  withTranslatedItems,
 } from "../lib/draft-parts"
 import type { DraftStore } from "../lib/draft-store"
 import { isUnshowable } from "../lib/misfits"
@@ -51,13 +49,16 @@ export const itemButton = (key: string): HTMLElement | null =>
 const ROWS = 3
 
 /**
- * The items of a list in a block, each closed to one line or open to its fields.
+ * The items of a list, in a block or of the entry itself, each closed to one line or
+ * open to its fields.
  * They are the same in every language, so a language has only their texts.
  */
 export const ListField = ({
-  blockType,
+  group,
+  ownerType,
   field,
-  block,
+  owner,
+  path,
   refused,
   problems,
   translating,
@@ -65,10 +66,15 @@ export const ListField = ({
   onOpenChange,
   store,
 }: {
-  blockType: DefinitionDescription
+  /** Of what the list is in. */
+  group: DefinitionGroup
+  ownerType: DefinitionDescription
   /** The list. */
   field: FieldDescription
-  block: EditedBlock
+  /** The block with its languages, or the entry itself, which is in all of them. */
+  owner: ListOwner & { locales?: string[] | null }
+  /** Of the list, as `DraftStore` has it. */
+  path: string
   /** By path, why the server refused a value. */
   refused: Record<string, ContentError>
   /** By path, why a value could not be published. */
@@ -77,35 +83,37 @@ export const ListField = ({
   translating: Translating | undefined
   openKeys: ReadonlySet<string>
   onOpenChange: (key: string, isOpen: boolean) => void
-  store: Pick<DraftStore<never>, "change" | "changeItems" | "willItemsBeForGood">
+  store: Pick<
+    DraftStore<never>,
+    "change" | "changeItems" | "willItemsBeForGood"
+  >
 }) => {
   const { t } = useTranslation()
-  const { labelOf, fieldLabelOf } = useDefinitionTexts("block_types")
-  const nameOf = useItemName("block_types")
+  const { labelOf, fieldLabelOf } = useDefinitionTexts(group)
+  const nameOf = useItemName(group)
   const errorText = useContentErrorText([])
   const id = useId()
   const addId = `${id}-add`
   /** For a screen reader, which does not see an item move. */
   const [announcement, setAnnouncement] = useState("")
 
-  const definition = itemDefinition(blockType, field)
+  const definition = itemDefinition(ownerType, field)
   const itemLabel = labelOf(definition)
-  const items = itemsOf(block, field.name)
-  const path = blockFieldPath(block.key, field.name)
+  const items = itemsOf(owner, field.name)
   const locale = translating?.language.code
   // What is wrong with the list itself is in the original.
   const error = translating ? undefined : (refused[path] ?? problems[path])
   /** With the texts by which its items are known. */
-  const shownBlock =
-    locale === undefined ? block : withTranslatedTexts(block, locale)
-  const shownItems = itemsOf(shownBlock, field.name)
+  const shownOwner =
+    locale === undefined ? owner : withTranslatedItems(owner, locale)
+  const shownItems = itemsOf(shownOwner, field.name)
 
   const { change, add, remove, question, setNextFocus } = useListItems({
-    group: "block_types",
+    group,
     definition,
     items,
     path,
-    nameOf: (item) => nameOf(definition, item, block).name,
+    nameOf: (item) => nameOf(definition, item, owner).name,
     store,
     addId,
     findNew: (key) =>
@@ -124,7 +132,7 @@ export const ListField = ({
     change((items) => moved(items, item.key, by), item.key)
     setAnnouncement(
       t("storefrontStudio.editor.items.moved", {
-        name: nameOf(definition, item, block).name,
+        name: nameOf(definition, item, owner).name,
         position: result.indexOf(item) + 1,
         count: result.length,
       })
@@ -132,8 +140,10 @@ export const ListField = ({
     setNextFocus(() => document.getElementById(focusId))
   }
   /** From when the field was of another kind. */
-  const isBroken = isUnshowable(field, block.fields[field.name])
-  const isTranslated = definition.fields.some(({ translatable }) => translatable)
+  const isBroken = isUnshowable(field, owner.fields[field.name])
+  const isTranslated = definition.fields.some(
+    ({ translatable }) => translatable
+  )
   if (translating && (items.length === 0 || !isTranslated)) {
     return null
   }
@@ -148,7 +158,7 @@ export const ListField = ({
       data-path={translating ? undefined : path}
     >
       <span id={`${id}-label`} className="txt-compact-small-plus">
-        {fieldLabelOf(blockType.type, field)}
+        {fieldLabelOf(ownerType.type, field)}
         {!field.required && !translating && (
           <span className="font-normal text-ui-fg-muted">
             {" "}
@@ -158,8 +168,8 @@ export const ListField = ({
       </span>
       {isBroken && !translating && (
         <MisfitValue
-          label={fieldLabelOf(blockType.type, field)}
-          value={block.fields[field.name]}
+          label={fieldLabelOf(ownerType.type, field)}
+          value={owner.fields[field.name]}
           path={path}
           onTakeOut={() => change(() => [])}
         />
@@ -170,7 +180,7 @@ export const ListField = ({
           isOff={translating !== undefined}
           nameOf={(key) => {
             const item = withKey(key)
-            return item ? nameOf(definition, item, block).name : ""
+            return item ? nameOf(definition, item, owner).name : ""
           }}
           onAnnounce={setAnnouncement}
           onMove={(key, by, focusId) => {
@@ -185,11 +195,12 @@ export const ListField = ({
               const { name, text, numbered } = nameOf(
                 definition,
                 shownItems[index],
-                shownBlock
+                shownOwner
               )
               return (
                 <Item
                   key={item.key}
+                  group={group}
                   item={item}
                   definition={definition}
                   name={name}
@@ -202,9 +213,12 @@ export const ListField = ({
                   status={
                     locale === undefined
                       ? undefined
-                      : countItem(block, field.name, item, blockType, locale)
+                      : countItem(owner, field.name, item, ownerType, locale)
                   }
-                  isCounted={locale === undefined || isShownIn(block, locale)}
+                  isCounted={
+                    locale === undefined ||
+                    isShownIn({ locales: owner.locales ?? null }, locale)
+                  }
                   isOpen={openKeys.has(item.key)}
                   isFirst={index === 0}
                   isLast={index === items.length - 1}
@@ -253,6 +267,7 @@ export const ListField = ({
 }
 
 const Item = ({
+  group,
   item,
   definition,
   name,
@@ -273,6 +288,8 @@ const Item = ({
   onMove,
   onRemove,
 }: {
+  /** Of what the list is in. */
+  group: DefinitionGroup
   item: EditedItem
   definition: DefinitionDescription
   /** For what has no other text, such as "Question: Why?". */
@@ -350,9 +367,7 @@ const Item = ({
               isLast ? t("storefrontStudio.editor.items.isLast") : undefined
             }
             side="bottom"
-            onAction={(action) =>
-              onMove(action === "up" ? -1 : 1, menuId(key))
-            }
+            onAction={(action) => onMove(action === "up" ? -1 : 1, menuId(key))}
           />
         )}
         <h4 className="sfs-item-title">
@@ -389,7 +404,9 @@ const Item = ({
             size="small"
             variant="transparent"
             className="text-ui-fg-muted"
-            aria-label={t("storefrontStudio.editor.items.removeLabel", { name })}
+            aria-label={t("storefrontStudio.editor.items.removeLabel", {
+              name,
+            })}
             aria-keyshortcuts={MOVE_KEYS}
             onClick={onRemove}
           >
@@ -406,7 +423,7 @@ const Item = ({
         >
           {translating ? (
             <TranslationFields
-              group="block_types"
+              group={group}
               definition={definition}
               pathOf={pathOf}
               translating={translating}
@@ -416,7 +433,7 @@ const Item = ({
           ) : (
             <>
               <DefinitionFields
-                group="block_types"
+                group={group}
                 definition={definition}
                 values={fields}
                 pathOf={pathOf}
@@ -425,6 +442,7 @@ const Item = ({
                 onChange={onChange}
               />
               <Leftovers
+                group={group}
                 owner={item}
                 definition={definition}
                 pathOf={pathOf}

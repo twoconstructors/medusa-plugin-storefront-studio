@@ -3,8 +3,11 @@ import { isRecord } from "../../definitions/is-record"
 
 export const PAGES_PATH = "/storefront/pages"
 
-/** Stands where the id would be in the address of a page that is not stored. */
-export const NEW_PAGE = "create"
+/** Above the address of every content type that the store adds. */
+export const CONTENT_PATH = "/storefront/content"
+
+/** Stands where the id would be in the address of an entry that is not stored. */
+export const NEW_ENTRY = "create"
 
 export const MEDIA_PATH = "/storefront/media"
 
@@ -20,9 +23,10 @@ export const SETTINGS_PATH = "/storefront/settings"
  * The screen that has the entries of a type: the list that their editor opens over, or
  * of the settings the form of the default ones.
  */
-export const listPath = (type: string): string => LIST_PATHS[type] ?? PAGES_PATH
+export const listPath = (type: string): string => LIST_PATHS[type] ?? `${CONTENT_PATH}/${type}`
 
 const LIST_PATHS: Record<string, string> = {
+  page: PAGES_PATH,
   product: PRODUCTS_PATH,
   menu: MENUS_PATH,
   settings: SETTINGS_PATH,
@@ -73,8 +77,16 @@ export function openedFromIn(state: unknown): OpenedFrom | undefined {
     : undefined
 }
 
-/** The plugin's own menu. A section is added here when its screen exists. */
-export const sectionGroups = [
+export type SectionGroup = {
+  label: string
+  sections: { label: string; path: string }[]
+}
+
+/**
+ * The plugin's own sections, by the keys of their texts. One is added here when its
+ * screen exists. `useSectionGroups` adds those of the store's content types.
+ */
+export const sectionGroups: SectionGroup[] = [
   {
     label: "storefrontStudio.menu.website",
     sections: [

@@ -12,7 +12,7 @@ const define = (type: string, name: string): DefinitionDescription => ({
     { name, kind: "text", label: name, required: false, translatable: true },
   ],
   together: [],
-  is_addressed: type === "page",
+  is_addressed: false,
 })
 const HERO = define("hero", "heading")
 const hero = withKey({
@@ -43,10 +43,21 @@ describe("the places of a product's description", () => {
     }
   })
 
-  it("are in another order for a page, whose fields are for search engines", () => {
-    const paths = pathsIn("page")
-    expect(paths.slice(0, 2)).toEqual(["title", "slug"])
-    expect(paths.at(-1)).toBe("fields.text")
+  it("have those for search engines last in a page and in a store's type", () => {
+    const type = define("shop", "text")
+    const fields = [...define("shop", "seo_title").fields, ...type.fields]
+    expect(
+      placesOf(CONTENT, { ...type, is_addressed: true, fields }, [HERO]).map(
+        ({ path }) => path
+      )
+    ).toEqual([
+      "title",
+      "slug",
+      "fields.text",
+      HEADING,
+      "sales_channel_ids",
+      "fields.seo_title",
+    ])
   })
 
   it("lead to the next missing text from top to bottom", () => {
