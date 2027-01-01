@@ -1,6 +1,6 @@
 # Storefront Studio
 
-A [Medusa](https://medusajs.com) plugin for the content around your products: pages built from blocks, navigation menus, site settings and rich product descriptions, all managed in the Medusa admin. A store does not need a separate CMS beside it.
+A [Medusa](https://medusajs.com) plugin for the content around your products: pages built from blocks, a blog, navigation menus, site settings and rich product descriptions, all managed in the Medusa admin. A store does not need a separate CMS beside it.
 
 - **[Guide for developers](docs/guides/developers.md):** install the plugin, show its content in a storefront, and go live.
 - **[Guide for editors](docs/guides/editors.md):** write pages, menus, translations and product descriptions in the admin.
@@ -20,8 +20,11 @@ npm install medusa-plugin-storefront-studio
 - **Pages** from seven kinds of blocks, and from [blocks that your store defines itself](packages/plugin/README.md#your-own-blocks), with drafts, a history of versions and a live preview on your real storefront.
 - **Translations** of every text, with an address in each of the store's languages.
 - **Sales channels:** pages for all of them or chosen ones, and a homepage, menus and settings of their own.
+- **A blog:** posts with a cover, an author, a date and categories.
+- **[Content types of your own](packages/plugin/README.md#your-own-content-types),** such as shop locations or recipes, with the same editor.
 - **Navigation menus** whose links follow a page, a product, a collection or a category to its new address.
-- **Rich product descriptions,** written from Medusa's page of the product.
+- **Rich product descriptions,** and content for collections and categories, written from Medusa's own pages of them.
+- **Redirects** from the addresses that a page had before.
 - **Site settings, a media library, and a contact form** with a list of what visitors sent.
 
 The content comes from a Store API, so any storefront can show it. [What comes in later versions](docs/product-spec.md) is in the product spec.
