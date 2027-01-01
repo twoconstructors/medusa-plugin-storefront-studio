@@ -20,31 +20,46 @@ export const sdk = new Medusa({
 
 /** A refused request, with all that the server said about it. */
 export class DetailedError extends FetchError {
+  // Medusa's own error has these from 2.24.0 only.
+  readonly code: string | undefined
+  readonly type: string | undefined
+
   constructor(
     readonly details: Record<string, unknown>,
     { status, statusText }: Pick<Response, "status" | "statusText">
   ) {
     const text = (key: string) =>
       typeof details[key] === "string" ? details[key] : undefined
-    super(
-      text("message") ?? statusText,
-      statusText,
-      status,
-      text("code"),
-      text("type")
-    )
+    super(text("message") ?? statusText, statusText, status)
+    this.code = text("code")
+    this.type = text("type")
   }
 }
 
 /**
- * Sends a change whose errors have details, such as the path of each problem.
- * Medusa's client keeps only an error's message, code and type, so this one
- * request goes without it, to the same address and with the same login.
+ * Sends a change, whose errors have a code and maybe details, such as the path of
+ * each problem. Medusa's client drops the details, and before 2.24.0 the code too,
+ * so a change goes without it, to the same address and with the same login.
  */
-export async function postWithDetails<Answer>(
+export const postWithDetails = <Answer>(
   path: string,
-  body: object,
+  body?: object,
   signal?: AbortSignal
+): Promise<Answer> => sendWithDetails(path, { method: "POST", body, signal })
+
+/** The same for a delete. */
+export const deleteWithDetails = (
+  path: string,
+  signal?: AbortSignal
+): Promise<unknown> => sendWithDetails(path, { method: "DELETE", signal })
+
+async function sendWithDetails<Answer>(
+  path: string,
+  {
+    method,
+    body,
+    signal,
+  }: { method: "POST" | "DELETE"; body?: object; signal?: AbortSignal }
 ): Promise<Answer> {
   const headers = new Headers({
     "content-type": "application/json",
@@ -52,7 +67,7 @@ export async function postWithDetails<Answer>(
     ...(await loginHeaders()),
   })
   const response = await fetch(addressOf(path), {
-    method: "POST",
+    method,
     headers,
     credentials: AUTH_TYPE === "jwt" ? "omit" : "include",
     body: JSON.stringify(body),

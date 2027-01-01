@@ -1,6 +1,20 @@
 import { model } from "@medusajs/framework/utils"
 
 /**
+ * Use this for every model rather than `model.define`. Rows are deleted for good, so
+ * it leaves out the index on `deleted_at`. Medusa before 2.24.2 cannot leave it out,
+ * and there only the model names that index: the migrations never make it.
+ */
+export const defineModel = ((name, columns) => {
+  const entity = model.define(name, columns)
+  const { skipDeletedAtIndex } = entity as {
+    skipDeletedAtIndex?: () => unknown
+  }
+  skipDeletedAtIndex?.call(entity)
+  return entity
+}) as typeof model.define
+
+/**
  * The columns every table of an entry has. The id prefix must be different for
  * each model: with a shared one, Medusa's cache takes one type for another.
  */
