@@ -110,7 +110,7 @@ const OpenLiveAction = ({ entry }: { entry: ListedEntry }) => {
   return (
     <MenuAction
       icon={<ArrowUpRightOnBox />}
-      label={t("storefrontStudio.pages.actions.openLive")}
+      label={t("storefrontStudio.pages.actions.openLive", { context })}
       reason={
         reason && t(`storefrontStudio.livePage.reasons.${reason}`, { context })
       }

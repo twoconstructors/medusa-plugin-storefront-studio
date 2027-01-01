@@ -24,7 +24,7 @@ export const productGridBlock = define({
       ],
     }),
     products: field.products({
-      label: "Chosen",
+      label: "Chosen products",
       required: true,
       onlyWhen: { field: "source", value: "products" },
     }),
@@ -33,7 +33,7 @@ export const productGridBlock = define({
       onlyWhen: { field: "source", value: "collection" },
     }),
     limit: field.number({
-      description: "Most products to show",
+      description: "How many products to show at most",
       min: 1,
       max: 100,
       default: 8,

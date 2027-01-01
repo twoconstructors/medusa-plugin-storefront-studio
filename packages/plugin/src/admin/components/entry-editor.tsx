@@ -29,7 +29,9 @@ import {
   EditedTypeContext,
   isForSearch,
   isStoreType,
+  POST,
   textContextOf,
+  useExamples,
   useTextContext,
   type EditedType,
 } from "../lib/edited-type"
@@ -44,7 +46,6 @@ import {
 import { isHomepage } from "../lib/homepages"
 import { ImageSavedContext } from "../lib/image-saved"
 import { asOwner } from "../lib/leftovers"
-import { POST } from "../lib/post-categories"
 import { placesOf, shownPath, type Place } from "../lib/places"
 import { returnFocusTo } from "../lib/return-focus"
 import {
@@ -266,6 +267,7 @@ const Editor = ({
 }) => {
   const { t } = useTranslation()
   const context = useTextContext()
+  const examples = useExamples()
   const addressOf = useAddressOf(type)
   /** A page, or an entry of the store's: with a title, an address and Settings. */
   const isPage = record === undefined
@@ -686,7 +688,7 @@ const Editor = ({
                       hint={
                         isPublished
                           ? undefined
-                          : t("storefrontStudio.editor.titleHint", { context })
+                          : t("storefrontStudio.editor.titleHint")
                       }
                     >
                       {(control) => (
@@ -695,9 +697,7 @@ const Editor = ({
                           ref={titleInput}
                           className="sfs-input"
                           autoComplete="off"
-                          placeholder={t(
-                            "storefrontStudio.editor.titleExample"
-                          )}
+                          placeholder={examples.title}
                           value={content.title}
                           onChange={(event) => changeTitle(event.target.value)}
                         />
@@ -708,9 +708,7 @@ const Editor = ({
                         <AddressField
                           label={t("storefrontStudio.editor.address.title")}
                           slug={content.slug}
-                          placeholder={t(
-                            "storefrontStudio.editor.address.example"
-                          )}
+                          placeholder={examples.address}
                           error={errors.slug}
                           onChange={(slug) => {
                             followsTitle.current = false

@@ -7,6 +7,7 @@ import {
   close,
   editor,
   ENTRIES,
+  expectExamples,
   expectLive,
   field,
   progress,
@@ -52,6 +53,7 @@ test.describe("far from the server's day", () => {
     const care = await makeCategory(post, "Care")
     await makeCategory(post, "Materials")
     await openAdmin(page, `${POSTS}/create`)
+    await expectExamples(page, "How to care for linen", "/how-to-care-for-linen")
     await field(page, "Title").fill("Washing linen")
     const labels = await editor(page)
       .getByRole("tabpanel")
@@ -264,6 +266,7 @@ test("a category has its description, its languages and no blocks", async ({
   await setLocales(get, post, "de-DE")
   try {
     await openAdmin(page, `${CATEGORIES}/create`)
+    await expectExamples(page, "Guides", "/guides")
     await field(page, "Title").fill("Workshop")
     await field(page, "Description").fill("How things are made")
     await expect(

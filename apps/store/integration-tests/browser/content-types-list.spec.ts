@@ -79,12 +79,12 @@ test("an entry has the actions of a page, except the homepage", async ({
   await actions(page, "Riga").click()
   await expect(page.getByRole("menuitem")).toHaveText([
     "Edit",
-    "Open live page",
+    "Open live entry",
     "Duplicate",
     "Unpublish",
     "Delete",
   ])
-  await expect(item(page, "Open live page")).toHaveAttribute(
+  await expect(item(page, "Open live entry")).toHaveAttribute(
     "href",
     `${process.env.BROWSER_TEST_STOREFRONT_URL}/locations/riga`
   )

@@ -485,7 +485,7 @@ medusaIntegrationTestRunner({
               {
                 name: "products",
                 kind: "products",
-                label: "Chosen",
+                label: "Chosen products",
                 required: true,
                 translatable: false,
                 only_when: { field: "source", value: "products" },
@@ -502,7 +502,7 @@ medusaIntegrationTestRunner({
                 name: "limit",
                 kind: "number",
                 label: "Limit",
-                description: "Most products to show",
+                description: "How many products to show at most",
                 required: true,
                 translatable: false,
                 min: 1,

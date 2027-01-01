@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react"
+import { useTranslation } from "react-i18next"
 import { isRecordKind } from "../../definitions/records"
 import type { DefinitionGroup } from "./definitions"
 
@@ -10,6 +11,10 @@ export type EditedType = string
 
 /** Those of the plugin itself. What describes a record of Medusa is one of them too. */
 const OWN_TYPES = ["page", "settings", "menu"]
+
+/** The content types of the blog. */
+export const POST = "post"
+export const POST_CATEGORY = "post_category"
 
 /**
  * Whether the type has the editor of any type: one that the store adds, or one of the
@@ -56,6 +61,22 @@ export const textContextOf = (type: EditedType): string | undefined => {
     return "entry"
   }
   return isRecordKind(type) && type !== "product" ? "record" : type
+}
+
+/**
+ * What an empty title and an empty address show as an example. Nothing for a type that
+ * the store adds, because we don't know what its entries are.
+ */
+export const useExamples = (): { title?: string; address?: string } => {
+  const { t } = useTranslation()
+  const type = useContext(EditedTypeContext)
+  if (type !== "page" && type !== POST && type !== POST_CATEGORY) {
+    return {}
+  }
+  return {
+    title: t("storefrontStudio.editor.titleExample", { context: type }),
+    address: t("storefrontStudio.editor.address.example", { context: type }),
+  }
 }
 
 /**

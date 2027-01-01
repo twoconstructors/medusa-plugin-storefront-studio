@@ -17,6 +17,21 @@ export const field = (page: Page, name: string) =>
   editor(page).getByRole("textbox", {
     name: new RegExp(`^${name}( \\(optional\\))?$`),
   })
+/** What an empty title and an empty address show, or `null` for nothing. */
+export async function expectExamples(
+  page: Page,
+  title: string | null,
+  address: string | null
+) {
+  for (const [name, example] of [
+    ["Title", title],
+    ["Address", address],
+  ] as const) {
+    await expect
+      .poll(() => field(page, name).getAttribute("placeholder"))
+      .toBe(example)
+  }
+}
 /** The one of a rich text. A Hero has a text too, which is optional. */
 export const richTextBox = (page: Page) =>
   editor(page).getByRole("textbox", { name: "Text", exact: true })

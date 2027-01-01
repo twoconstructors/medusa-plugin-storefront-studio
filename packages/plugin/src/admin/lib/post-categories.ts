@@ -1,12 +1,9 @@
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
+import { POST_CATEGORY } from "./edited-type"
 import { ENTRIES, QUERY_KEY, type EntryList } from "./entries"
 import { sdk } from "./sdk"
 import { usePageTitle } from "./use-page-title"
-
-/** The content types of the blog. */
-export const POST = "post"
-export const POST_CATEGORY = "post_category"
 
 /** The most that one request gives. */
 const AT_ONCE = 100

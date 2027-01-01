@@ -4,11 +4,14 @@ import { use, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { useEntries, type EntryInList, type ListedEntry } from "../lib/entries"
-import { EditedTypeContext, useTextContext } from "../lib/edited-type"
-import { useLanguages, type Language } from "../lib/languages"
 import {
+  EditedTypeContext,
   POST,
   POST_CATEGORY,
+  useTextContext,
+} from "../lib/edited-type"
+import { useLanguages, type Language } from "../lib/languages"
+import {
   useCategoryNames,
   usePostCategories,
   type PostCategories,
