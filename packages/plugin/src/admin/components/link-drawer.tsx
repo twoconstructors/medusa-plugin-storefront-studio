@@ -188,6 +188,10 @@ export const LinkChoiceFields = ({
       : toLink(kind, value)
   const { kinds: targets, nameOf } = useLinkKinds()
   const kinds: LinkKind[] = [...targets, "address"]
+  if (kind !== "heading" && !kinds.includes(kind)) {
+    // A type that the store no longer has, or while the types are not known.
+    kinds.unshift(kind)
+  }
   if (hasHeading) {
     kinds.push("heading")
   }

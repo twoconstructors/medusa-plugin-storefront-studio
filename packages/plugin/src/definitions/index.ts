@@ -59,6 +59,7 @@ export {
 } from "./records"
 export {
   blockTypes,
+  blockTypesOf,
   contentTypes,
   idPrefixOf,
   isAddressed,

@@ -309,7 +309,7 @@ test("what opens over the editor's form", async ({
   await toggle(page, "Product grid: New").click()
 
   await toggle(page, "Call to action: Visit us").click()
-  await button(page, "Choose a page or product: Button link").click()
+  await button(page, "Choose what it leads to: Button link").click()
   const link = dialog(page, /^(Choose a|Edit) link$/)
   await check("the drawer of a link", link.getByRole("combobox", { name: "Links to" }))
   await link.getByRole("button", { name: "Cancel" }).click()

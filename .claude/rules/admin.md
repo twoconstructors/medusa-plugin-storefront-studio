@@ -21,3 +21,4 @@ The numbers at the end of a rule are its records in `docs/adr`. Open one when th
 - **Names from Medusa.** Ask for them by id, at most 100 in one request, and only to show them. Only the sales channels are loaded as a whole list, with `useSalesChannels`. A name that is gone, not loaded or not allowed never changes the choice, and the field says which it is. (0008)
 - **Browser tests.** Prove a screen with Playwright on a production build, as part of the gate. Write each browser test file so that it passes when it runs alone. (0008)
 - **Accessibility.** Add each new screen, dialog and drawer to `accessibility.spec.ts`, and fix what it finds in our own parts rather than leave it out. (0008)
+- **Any type of entry.** Write the list, the editor and the dialogs for entries of any type, ask the definition what there is, and give a text that says "page" its variant with the context `entry`. (0020, 0008)

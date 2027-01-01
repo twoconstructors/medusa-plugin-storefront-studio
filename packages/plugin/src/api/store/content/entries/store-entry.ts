@@ -1,7 +1,7 @@
 import type { MedusaStoreRequest } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 import {
-  blockTypes,
+  blockTypesOf,
   contentTypes,
   listsOf,
   pickRecordIds,
@@ -272,13 +272,15 @@ export function ownFields({
 
 /**
  * The blocks in their order on the page, without those that are limited to other
- * languages, each with its items. None for an entry of a list.
+ * languages, each with its items. None for an entry of a list, and for one of a type
+ * that has no blocks any more.
  */
 function shownBlocks({
+  type,
   locale,
   rows,
-}: Pick<LiveEntry, "locale" | "rows">): DefinedRow[] {
-  return [...blockTypes.values()]
+}: Pick<LiveEntry, "type" | "locale" | "rows">): DefinedRow[] {
+  return [...blockTypesOf(type).values()]
     .flatMap((definition) => {
       const lists = listsOf(definition).map(
         ([name, { model }]) => [name, itemsByBlock(rows[model])] as const

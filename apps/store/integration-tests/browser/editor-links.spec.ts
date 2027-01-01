@@ -40,7 +40,7 @@ const choose = async (page: Page, kind: string, title: string) => {
     .click()
 }
 const openButton = (page: Page) =>
-  button(page, "Choose a page or product: Button link")
+  button(page, "Choose what it leads to: Button link")
 const editButton = (page: Page) => button(page, "Edit: Button link")
 /** What the field shows: the name and the kind of what was chosen. */
 const card = (page: Page) => editor(page).locator(".sfs-link-card")

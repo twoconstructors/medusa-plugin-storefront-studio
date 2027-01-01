@@ -13,6 +13,7 @@ export const TranslationSummary = ({
   originalName,
   status: { is_enabled, total, missing, outdated },
   isHomepage,
+  hasBlocks,
   inert,
   onNext,
 }: {
@@ -21,6 +22,7 @@ export const TranslationSummary = ({
   status: LanguageStatus
   /** A homepage is there in every language, if need be in the original. */
   isHomepage: boolean
+  hasBlocks: boolean
   inert: boolean
   onNext: () => void
 }) => {
@@ -77,7 +79,9 @@ export const TranslationSummary = ({
             ? "fallbackSettings"
             : context === "menu"
               ? "fallbackMenu"
-              : "fallback"
+              : hasBlocks
+                ? "fallback"
+                : "fallbackFields"
         )}
       </span>
     </section>

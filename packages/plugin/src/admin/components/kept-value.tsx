@@ -9,6 +9,7 @@ import {
   type DefinitionGroup,
 } from "../lib/definitions"
 import { leftoverPath, type DraftParts } from "../lib/draft-parts"
+import { useTextContext } from "../lib/edited-type"
 import {
   leftoversOf,
   withoutLeftover,
@@ -276,11 +277,12 @@ export const UnknownBlock = ({
   name: string
 }) => {
   const { t } = useTranslation()
+  const context = useTextContext()
   const parts = useReadable([block.fields, block.translations]).partsOf(block)
   return (
     <>
       <span className="sfs-hint text-ui-fg-muted">
-        {t("storefrontStudio.editor.blocks.goneText")}
+        {t("storefrontStudio.editor.blocks.goneText", { context })}
       </span>
       {parts.length > 0 && (
         <KeptValue

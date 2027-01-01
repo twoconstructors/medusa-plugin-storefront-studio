@@ -15,6 +15,7 @@ Three things are live at once: the alt text of an image, the choice of the homep
 - [Change a page that is live](#change-a-page-that-is-live)
 - [Translate a page](#translate-a-page)
 - [Use images](#use-images)
+- [Write other content of your store](#write-other-content-of-your-store)
 - [Build a menu](#build-a-menu)
 - [Describe a product](#describe-a-product)
 - [Add content to a collection or a category](#add-content-to-a-collection-or-a-category)
@@ -46,7 +47,7 @@ Three things are live at once: the alt text of an image, the choice of the homep
 
 Your developer can switch blocks off, and add others under **Your blocks**.
 
-**For a link,** use the button beside the field and choose the page, product, collection or category by its name. The link then still works when its address changes. Type an address only for other websites, and begin it with `https://`.
+**For a link,** use the button beside the field and choose the page, product, collection, category or [other content](#write-other-content-of-your-store) by its name. The link then still works when its address changes. Type an address only for other websites, and begin it with `https://`.
 
 **Made a mistake?** Press <kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>Z</kbd>.
 
@@ -102,6 +103,14 @@ Your store needs more than one language for this. Otherwise the admin shows noth
 - **Write an alt text** for each image that says something. It is read out to people who cannot see it. Describe what is in the picture, such as "Linen towels on a wooden table". Leave it empty for mere decoration. Click **Save** in Media, or **Use image** in a block: an image does not save itself.
 - **Translate the alt text** in Media: open the image and choose the language above it.
 - **An image that a page uses cannot be deleted.** The image says which pages those are.
+
+## Write other content of your store
+
+Your developer can add other kinds of content than pages, such as shop locations or events. Each has its own list under **Your content** in the menu on the left, and works as a page does: a draft that is saved by itself, a preview, translations, **Publish** and a history.
+
+What is different is that such an entry has fields of its own, such as a street address or opening hours. They are between the title and the blocks. A kind of content can also have no blocks at all.
+
+Links and menus can lead to these entries too: choose the kind of content, and then the entry by its name.
 
 ## Build a menu
 

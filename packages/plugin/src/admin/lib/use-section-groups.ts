@@ -12,15 +12,16 @@ export function useSectionGroups(): SectionGroup[] {
     .filter(({ plural }) => plural != null)
     .map((type) => ({ label: pluralOf(type), path: listPath(type.type) }))
 
-  const [website, ...others] = sectionGroups.map(({ label, sections }) => ({
+  const groups = sectionGroups.map(({ label, sections }) => ({
     label: t(label),
     sections: sections.map(({ label, path }) => ({ label: t(label), path })),
   }))
   return content.length === 0
-    ? [website, ...others]
+    ? groups
     : [
-        website,
+        ...groups.slice(0, -1),
         { label: t("storefrontStudio.menu.content"), sections: content },
-        ...others,
+        // The configuration is the last one.
+        ...groups.slice(-1),
       ]
 }
