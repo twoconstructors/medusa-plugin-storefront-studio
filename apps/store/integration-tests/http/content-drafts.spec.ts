@@ -758,9 +758,11 @@ medusaIntegrationTestRunner({
             site_name: "",
           })
           await service().createStorefrontStudioMenus({ entry_id })
-          await service().createStorefrontStudioPosts({
+          await service().createStorefrontStudioPosts({ entry_id })
+          await service().createStorefrontStudioPostInCategories({
             entry_id,
-            categories: [],
+            category_id: entry_id,
+            rank: 0,
           })
           await service().createStorefrontStudioPostCategories({ entry_id })
           await service().createStorefrontStudioRichTexts({

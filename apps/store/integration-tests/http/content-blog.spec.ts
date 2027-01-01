@@ -447,6 +447,19 @@ medusaIntegrationTestRunner({
         (await visit("/post/one")).data.entry.fields.categories.map(
           ({ slug }: Row) => slug
         )
+      /** Waits until one change waits for a lock in the database. */
+      const untilOneWaits = async () => {
+        let count = 0
+        for (let tries = 0; count !== 1 && tries < 100; tries++) {
+          await new Promise((resolve) => setTimeout(resolve, 50))
+          const { rows } = await dbConnection.raw(
+            `select count(*)::int as count from pg_stat_activity
+             where datname = current_database() and wait_event_type = 'Lock'`
+          )
+          count = rows[0].count
+        }
+        expect(count).toBe(1)
+      }
       /** The table: a post, a category and its place. */
       const stored = async (): Promise<[string, string, number][]> => {
         const { rows } = await dbConnection.raw(
@@ -541,6 +554,28 @@ medusaIntegrationTestRunner({
         } finally {
           meanwhile = async () => undefined
         }
+        expect(await ofPost()).toEqual(["news"])
+        expect(await stored()).toEqual([[one.id, news.id, 1]])
+      })
+
+      it("is left out of a publish that waits for its delete", async () => {
+        const care = await category("Care")
+        const news = await category("News")
+        const one = await createPost("one", { categories: [care.id, news.id] })
+        const holder = await dbConnection.transaction()
+        await holder.raw(
+          "select id from storefront_studio_entry where id = ? for update",
+          [care.id]
+        )
+        // It has seen that the category is there, and waits for it.
+        const publishing = publish(one)
+        await untilOneWaits()
+        await holder.raw("delete from storefront_studio_entry where id = ?", [
+          care.id,
+        ])
+        await holder.commit()
+
+        expect((await publishing).status).toBe("published")
         expect(await ofPost()).toEqual(["news"])
         expect(await stored()).toEqual([[one.id, news.id, 1]])
       })

@@ -273,9 +273,6 @@ type PlacementRow = InferTypeOf<typeof models.StorefrontStudioPlacement>
 /** The drafts that `addTranslationCounts` locks at once. */
 const DRAFTS_AT_ONCE = 100
 
-/** The entries that `fillOldAddresses` locks at once. */
-const ENTRIES_AT_ONCE = 100
-
 /** The largest number that the column can hold. */
 const MAX_INTEGER = 2 ** 31 - 1
 
@@ -1242,8 +1239,9 @@ export default class StorefrontStudioService extends MedusaService({
   /**
    * Finds the old addresses of entries in their published versions, for those from
    * before there was a table for them. It adds only what is missing. Each call does
-   * the entries after the id that the one before returned, and the last returns
-   * `null`.
+   * the entry after the id that the one before returned, and the last returns `null`.
+   * One at a time: with the locks of several, this and the publish of a post, which
+   * also locks its categories, could wait for each other.
    */
   @InjectManager()
   @EmitEvents()
@@ -1259,78 +1257,83 @@ export default class StorefrontStudioService extends MedusaService({
     after: string | null,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string | null> {
-    const found = await read<{ id: string }>(
+    const [next] = await read<{ id: string }>(
       `select id from storefront_studio_entry
-       where id > ? and deleted_at is null order by id limit ? for update`,
-      [after ?? "", ENTRIES_AT_ONCE],
+       where id > ? and deleted_at is null order by id limit 1`,
+      [after ?? ""],
       sharedContext
     )
-    for (const { id } of found) {
-      // Read after the lock, so this is what the last change left.
-      const [entry] = await read<
-        Pick<EntryRow, "id" | "type" | "updated_at"> & {
-          is_live: boolean
-          slug: string | null
-          locales: Record<string, string>
-        }
-      >(
-        `select e.id, e.type, e.updated_at, e.published_at is not null as is_live,
-           e.slug, coalesce((
-             select jsonb_object_agg(l.locale, coalesce(l.slug, ''))
-             from storefront_studio_entry_locale l
-             where l.entry_id = e.id and l.deleted_at is null
-           ), '{}') as locales
-         from storefront_studio_entry e where e.id = ?`,
-        [id],
-        sharedContext
-      )
-      const versions = await read<{
-        created_at: Date | string
-        slug: string
-        locales: Record<string, string>
-      }>(
-        `select v.created_at, v.slug, coalesce((
-             select jsonb_object_agg(t.key, coalesce(t.value->>'slug', ''))
-             from jsonb_each(v.content->'translations') t
-           ), '{}') as locales
-         from storefront_studio_entry_version v
-         where v.entry_id = ? and v.status = 'published' and v.deleted_at is null
-         order by v.number`,
-        [id],
-        sharedContext
-      )
-      if (!entry || versions.length === 0) {
-        continue
-      }
-      const addresses = ({ slug, locales }: Pick<typeof entry, "slug" | "locales">) => ({
-        slug,
-        translations: Object.fromEntries(
-          Object.entries(locales).map(([locale, slug]) => [locale, { slug }])
-        ),
-      })
-      let rows: OldAddressRow[] = []
-      let before: Addresses = NO_ADDRESSES
-      for (const version of versions) {
-        const now = addresses(version)
-        rows = nextOldAddresses(rows, before, now, version.created_at)
-        before = now
-      }
-      rows = nextOldAddresses(
-        rows,
-        before,
-        entry.is_live ? addresses(entry) : NO_ADDRESSES,
-        entry.updated_at
-      )
-      await this.changeOldAddresses_(
-        entry,
-        (stored) => {
-          const known = new Set(stored.map(keyOf))
-          return [...stored, ...rows.filter((row) => !known.has(keyOf(row)))]
-        },
-        sharedContext
-      )
+    if (!next) {
+      return null
     }
-    return found.at(-1)?.id ?? null
+    const { id } = next
+    // Not in the query above, which would find none when this one is deleted
+    // while it waits, and the rest would be left out.
+    await this.lockEntry_(id, sharedContext)
+    // Read after the lock, so this is what the last change left.
+    const [entry] = await read<
+      Pick<EntryRow, "id" | "type" | "updated_at"> & {
+        is_live: boolean
+        slug: string | null
+        locales: Record<string, string>
+      }
+    >(
+      `select e.id, e.type, e.updated_at, e.published_at is not null as is_live,
+         e.slug, coalesce((
+           select jsonb_object_agg(l.locale, coalesce(l.slug, ''))
+           from storefront_studio_entry_locale l
+           where l.entry_id = e.id and l.deleted_at is null
+         ), '{}') as locales
+       from storefront_studio_entry e where e.id = ?`,
+      [id],
+      sharedContext
+    )
+    const versions = await read<{
+      created_at: Date | string
+      slug: string
+      locales: Record<string, string>
+    }>(
+      `select v.created_at, v.slug, coalesce((
+           select jsonb_object_agg(t.key, coalesce(t.value->>'slug', ''))
+           from jsonb_each(v.content->'translations') t
+         ), '{}') as locales
+       from storefront_studio_entry_version v
+       where v.entry_id = ? and v.status = 'published' and v.deleted_at is null
+       order by v.number`,
+      [id],
+      sharedContext
+    )
+    if (!entry || versions.length === 0) {
+      return id
+    }
+    const addresses = ({ slug, locales }: Pick<typeof entry, "slug" | "locales">) => ({
+      slug,
+      translations: Object.fromEntries(
+        Object.entries(locales).map(([locale, slug]) => [locale, { slug }])
+      ),
+    })
+    let rows: OldAddressRow[] = []
+    let before: Addresses = NO_ADDRESSES
+    for (const version of versions) {
+      const now = addresses(version)
+      rows = nextOldAddresses(rows, before, now, version.created_at)
+      before = now
+    }
+    rows = nextOldAddresses(
+      rows,
+      before,
+      entry.is_live ? addresses(entry) : NO_ADDRESSES,
+      entry.updated_at
+    )
+    await this.changeOldAddresses_(
+      entry,
+      (stored) => {
+        const known = new Set(stored.map(keyOf))
+        return [...stored, ...rows.filter((row) => !known.has(keyOf(row)))]
+      },
+      sharedContext
+    )
+    return id
   }
 
   /** What Medusa should have of an entry, as of one moment. Without a lock. */
