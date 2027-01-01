@@ -60,8 +60,8 @@ medusaIntegrationTestRunner({
         return rows[0].count === 1
       })
 
-    const record = async ({ data }: { data: Row }) => {
-      events.push(data)
+    const record = async ({ data }: { data: unknown }) => {
+      events.push(data as Row)
     }
     const bus = () => getContainer().resolve(Modules.EVENT_BUS)
 
