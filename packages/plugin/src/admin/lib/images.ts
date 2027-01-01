@@ -21,7 +21,7 @@ import {
   type ImageTexts,
   type TypedTexts,
 } from "./image-form"
-import { postFile, sdk } from "./sdk"
+import { deleteWithDetails, postFile, postWithDetails, sdk } from "./sdk"
 import { toUploadFailure, UploadQueue, type SendFile } from "./upload-queue"
 import { isMissing, isRefusal } from "./use-error-text"
 import { asShown } from "./use-page-title"
@@ -200,11 +200,11 @@ export function useSaveImage(image: Pick<ListedImage, "id"> & ImageTexts) {
       }
       const wasOffline = !navigator.onLine
       try {
-        await sdk.client.fetch(pathOf(id), {
-          method: "POST",
-          body: changes,
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT),
-        })
+        await postWithDetails(
+          pathOf(id),
+          changes,
+          AbortSignal.timeout(REQUEST_TIMEOUT)
+        )
       } catch (error) {
         // Without a connection, nothing was sent.
         if (isRefusal(error) || wasOffline) {
@@ -230,10 +230,7 @@ export function useSaveImage(image: Pick<ListedImage, "id"> & ImageTexts) {
 }
 
 const deleteImage = ({ id }: Pick<ListedImage, "id">) =>
-  sdk.client.fetch(pathOf(id), {
-    method: "DELETE",
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT),
-  })
+  deleteWithDetails(pathOf(id), AbortSignal.timeout(REQUEST_TIMEOUT))
 
 /**
  * Deletes an image for good, unless someone has started to use it. One that is

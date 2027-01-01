@@ -26,7 +26,7 @@ A store owner installs one Medusa plugin, runs migrations, and builds a homepage
 - **After that:** content in Medusa’s store search, and blocks nested inside other blocks
 - **Permissions:** at first, every admin user can edit content. Medusa’s own roles need a Medusa license key, so the plugin will support them but never require them.
 
-The target is Medusa 2.25 or later, whose admin runs on React 19.
+The target is Medusa 2.23 or later, whose admin runs on React 19. Releases are tested on the newest version, 2.23.0 and 2.24.1.
 
 ## How it compares with Mostra
 

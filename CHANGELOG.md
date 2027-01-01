@@ -4,7 +4,7 @@ Each version has what a store notices, and **what an update asks of it** in bold
 
 ## Unreleased
 
-Nothing yet.
+- **Medusa 2.23 and 2.24 are supported.** The plugin needs Medusa 2.23.0 or later, where it needed 2.25.1. Before Medusa 2.24.2, the message after a publish looks a little simpler, and has the link to the page in its text. **Before Medusa 2.25, build the store with `NODE_ENV=production`** ([why](docs/guides/developers.md#1-install-the-plugin)). Nothing changes in a store on Medusa 2.25 (D24).
 
 ## 0.2.0 (2027-01-01)
 

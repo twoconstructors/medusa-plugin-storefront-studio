@@ -1,8 +1,13 @@
 import { FetchError } from "@medusajs/js-sdk"
 import { useTranslation } from "react-i18next"
 
-/** Whether the server said no, so that the same request would fail again. */
-export const isRefusal = (error: unknown): error is FetchError =>
+/**
+ * Whether the server said no, so that the same request would fail again. Medusa's own
+ * errors have a code from 2.24.0 only, and those of `postWithDetails` always.
+ */
+export const isRefusal = (
+  error: unknown
+): error is FetchError & { code?: string } =>
   error instanceof FetchError &&
   error.status !== undefined &&
   error.status < 500

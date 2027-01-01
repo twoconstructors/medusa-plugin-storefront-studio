@@ -13,7 +13,7 @@ From a Medusa store to one whose pages, menus, site settings and product descrip
 
 ## 1. Install the plugin
 
-You need Medusa 2.25.1 or later and its PostgreSQL database. In the folder of your store's backend, the one with `medusa-config.ts`:
+You need Medusa 2.23.0 or later and its PostgreSQL database. In the folder of your store's backend, the one with `medusa-config.ts`:
 
 ```sh
 npm install medusa-plugin-storefront-studio
@@ -35,6 +35,8 @@ module.exports = defineConfig({
   ],
 })
 ```
+
+**Before Medusa 2.25, build your store with `NODE_ENV=production`,** such as `NODE_ENV=production npx medusa build`. Otherwise the whole admin is built with the development version of React, which is slower and runs parts of each screen twice. Newer versions of Medusa do it by themselves. Of the older ones, 2.23.2 or later is the better choice: before it, the button that closes a drawer has no name for a screen reader.
 
 Create its tables, and start the store:
 

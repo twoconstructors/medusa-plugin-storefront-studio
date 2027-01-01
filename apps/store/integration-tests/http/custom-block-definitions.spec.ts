@@ -753,7 +753,7 @@ describe("the option blocks", () => {
     expect(logger.error.mock.calls).toEqual([
       [expect.stringContaining('"note" of the model "DiaryNote" in the module "diary"')],
       // The store of the tests above has stopped, and its modules with it.
-      [expect.stringMatching(/^The module "blocks" .* cannot be loaded/)],
+      [expect.stringMatching(/^The module "blocks" (.* cannot be loaded|has no service)/)],
     ])
     MedusaModule.unregisterModuleResolution("diary")
   })

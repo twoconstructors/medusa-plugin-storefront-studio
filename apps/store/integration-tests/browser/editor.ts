@@ -74,6 +74,8 @@ export const changesDialog = (
   page: Page,
   name: string | RegExp = /saved .*while you were editing$/
 ) => page.getByRole("alertdialog", { name })
+/** The X of Medusa's drawer. Before 2.23.2, it has no name. */
+export const closeX = (drawer: Locator) => drawer.locator("kbd + button")
 /** The message that a page is live. It is outside the editor. */
 export const liveMessage = (page: Page, title: string) =>
   page.locator("[data-sonner-toast]", { hasText: `${title} is live` })

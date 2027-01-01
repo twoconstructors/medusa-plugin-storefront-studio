@@ -20,6 +20,8 @@ const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
 const MEDUSAS_OWN = [
   // The picture in its field for a search.
   ".pointer-events-none[role=img]",
+  // The X of its drawers, which has a name from Medusa 2.23.2 on.
+  "kbd + button:not([aria-label])",
   "aside",
   ".grid-cols-2.border-b:has(ol)",
   "[data-aria-hidden=true]",

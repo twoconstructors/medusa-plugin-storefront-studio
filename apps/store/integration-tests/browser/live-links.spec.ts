@@ -1,4 +1,5 @@
 /** "Open page" after a publish, and "Open live page" in the list's menu. */
+import { toast } from "@medusajs/ui"
 import type { Page } from "@playwright/test"
 import {
   button,
@@ -14,6 +15,9 @@ import {
 } from "./editor"
 import { setStorefronts, type Storefront } from "./preview"
 import { expect, openAdmin, PHONE, test as base } from "./test"
+
+/** Before Medusa 2.24.2, the message is Medusa's own, which has no disabled button. */
+const hasOwnLooks = "custom" in toast
 
 const site = (
   name: string,
@@ -185,9 +189,12 @@ test("after a publish that no storefront shows, the message says so", async ({
 
   const message = liveMessage(page, "A page with a title that is quite long")
   await expect(message).toContainText("No storefront is set up.")
+  await expect(message.getByRole("link")).toHaveCount(0)
+  if (!hasOwnLooks) {
+    return
+  }
   const open = message.getByRole("button", { name: "Open page" })
   await expect(open).toBeDisabled()
-  await expect(message.getByRole("link")).toHaveCount(0)
   expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   const box = (await message.locator(".sfs-live-message").boundingBox())!
   expect(box.x).toBeGreaterThanOrEqual(0)
