@@ -85,8 +85,8 @@ const PATH = /^(\/(?!\.{1,2}(\/|$))[^/?#\\\s]+)+\/?$/
 /**
  * Checks the plugin's options from the store's Medusa config, and names the one
  * that is wrong. Medusa adds keys of its own to them, so others are ignored.
- * `registerStoreBlocks` checks `blocks`, which takes the store's modules too, and
- * `disabledBlocks`.
+ * `registerStoreDefinitions` checks `blocks`, `contentTypes` and `disabledBlocks`,
+ * which takes the store's modules too.
  */
 export function parseOptions(
   options: Record<string, unknown> = {}
@@ -183,7 +183,7 @@ function parseMenus(menus: unknown): MenuPlace[] {
   })
 }
 
-function parsePaths(paths: unknown): Paths {
+export function parsePaths(paths: unknown): Paths {
   if (!isRecord(paths)) {
     throw malformed("paths", "an object with a path for each kind of content")
   }
@@ -315,7 +315,7 @@ function parsePath(value: unknown, path: string): string {
  * Nothing but its one placeholder is filled in, so a link would have any other placeholder
  * in it as it is, also one in the form of a router: `[country]`, `{locale}`, `*`.
  */
-function parsePattern(
+export function parsePattern(
   value: unknown,
   path: string,
   placeholder: string,

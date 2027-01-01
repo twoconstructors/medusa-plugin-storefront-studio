@@ -1,8 +1,11 @@
 import { loadEnv, defineConfig } from "@medusajs/framework/utils"
 import { defineBlock, field } from "medusa-plugin-storefront-studio/blocks"
+import { defineContentType } from "medusa-plugin-storefront-studio/content-types"
 import { Team } from "./src/modules/blocks/models/team"
 import { TeamMember } from "./src/modules/blocks/models/team-member"
 import { Testimonial } from "./src/modules/blocks/models/testimonial"
+import { OpeningHours } from "./src/modules/locations/models/opening-hours"
+import { ShopLocation } from "./src/modules/locations/models/shop-location"
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
 
@@ -17,7 +20,10 @@ module.exports = defineConfig({
       cookieSecret: process.env.COOKIE_SECRET,
     },
   },
-  modules: [{ resolve: "./src/modules/blocks" }],
+  modules: [
+    { resolve: "./src/modules/blocks" },
+    { resolve: "./src/modules/locations" },
+  ],
   plugins: [
     {
       resolve: "medusa-plugin-storefront-studio",
@@ -30,6 +36,38 @@ module.exports = defineConfig({
             name: "Test storefront",
             url: process.env.STOREFRONT_URL || "http://localhost:8000",
           },
+        ],
+        contentTypes: [
+          defineContentType({
+            type: "shop_location",
+            label: "Shop location",
+            plural: "Shop locations",
+            path: "/locations/:slug",
+            module: "locations",
+            model: ShopLocation,
+            fields: {
+              address: field.textarea({ required: true }),
+              phone: field.text(),
+              photo: field.image(),
+              summary: field.textarea(),
+              opened_on: field.date({ label: "Open since" }),
+              hours: field.list({
+                label: "Opening hours",
+                itemLabel: "Days",
+                model: OpeningHours,
+                fields: {
+                  days: field.text({ required: true }),
+                  hours: field.text(),
+                },
+              }),
+              seo_title: field.text({ label: "Title" }),
+              seo_description: field.textarea({ label: "Description" }),
+              seo_image: field.image({ label: "Sharing image" }),
+              hide_from_search: field.boolean({
+                label: "Hide from search engines",
+              }),
+            },
+          }),
         ],
         blocks: [
           defineBlock({

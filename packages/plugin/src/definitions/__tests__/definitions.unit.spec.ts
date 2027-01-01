@@ -513,6 +513,43 @@ describe("a type that describes a product", () => {
   })
 })
 
+describe("a date", () => {
+  const date = field.date()
+
+  it.each(["2027-01-31", "2028-02-29", "1000-01-01", "9999-12-31", ""])(
+    "takes %j",
+    (day) => {
+      expect(date.parse(` ${day}`)).toEqual({ value: day })
+    }
+  )
+
+  it.each([
+    "2027-02-29",
+    "2027-06-31",
+    "2027-13-01",
+    "2027-00-10",
+    "0999-12-31",
+    "12027-01-01",
+    "2027-1-31",
+    "31.01.2027",
+    "2027-01-31T10:00:00Z",
+    "tomorrow",
+  ])("refuses %j", (day) => {
+    expect(date.parse(day)).toEqual({
+      problem: expect.objectContaining({ code: "invalid_date" }),
+    })
+  })
+
+  it("is a text for a storefront, or null", () => {
+    const sources = { images: new Map(), targets: new Map() }
+    expect(date.toStore("2027-01-31", sources)).toBe("2027-01-31")
+    expect(date.toStore("", sources)).toBeNull()
+    expect(date.parse(20270131)).toEqual({
+      problem: expect.objectContaining({ code: "invalid_type" }),
+    })
+  })
+})
+
 describe("toStoreFields", () => {
   const [linen, wool] = ["linen", "wool"].map((name) => ({
     url: `https://files.example.com/${name}.png`,

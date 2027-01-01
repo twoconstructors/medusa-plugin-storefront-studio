@@ -1,10 +1,10 @@
 import { model } from "@medusajs/framework/utils"
-import { typeItemColumns } from "../columns"
+import { entryItemColumns } from "../columns"
 
 /** An item of a published menu. */
 export const StorefrontStudioMenuItem = model
   .define("storefront_studio_menu_item", {
-    ...typeItemColumns("sfmenuitem"),
+    ...entryItemColumns("sfmenuitem"),
     label: model.text().translatable().default(""),
     link: model.text().translatable().default(""),
     /** It is below the nearest item before it with a smaller depth. */

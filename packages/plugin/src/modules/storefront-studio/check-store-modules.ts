@@ -12,7 +12,7 @@ import {
 } from "@medusajs/framework/utils"
 import { isRecord } from "../../definitions/is-record"
 import type { StoreBlock } from "../../definitions/registry"
-import { registerStoreBlocks } from "../../definitions/store-blocks"
+import { registerStoreDefinitions } from "../../definitions/store-definitions"
 import { malformed } from "./options"
 
 /** The names of the models that a module has, in the two places that count. */
@@ -23,8 +23,8 @@ type ModelNames = {
 }
 
 /**
- * Refuses a block whose model, or whose list's model, its module does not have:
- * its rows could be neither read nor written, and every page would fail with
+ * Refuses a block or a content type whose model, or whose list's model, its module does not have:
+ * its rows could be neither read nor written, and every entry would fail with
  * them. A loader, because the service's constructor cannot wait for a file, and
  * an error in a loader stops the start of the server too.
  */
@@ -35,27 +35,27 @@ export default async function checkStoreModules({
   const modules: Record<string, unknown> =
     container.resolve(ContainerRegistrationKeys.CONFIG_MODULE)?.modules ?? {}
   // The service does the same when it is created, which is after this.
-  const blocks = registerStoreBlocks(
-    options?.blocks,
-    modules,
-    options?.disabledBlocks
-  )
-  for (const [index, block] of blocks.entries()) {
-    const { module } = block
+  const { blocks, types } = registerStoreDefinitions(options, modules)
+  const defined = [
+    ...types.map((type, index) => [`contentTypes[${index}]`, type] as const),
+    ...blocks.map((block, index) => [`blocks[${index}]`, block] as const),
+  ]
+  for (const [option, one] of defined) {
+    const { module } = one
     const names = await modelNames(module, modules[module])
     if (!names) {
       continue
     }
-    for (const [path, name] of modelPaths(block)) {
+    for (const [path, name] of modelPaths(one)) {
       if (!names.service.has(name)) {
         throw malformed(
-          `blocks[${index}].${path}`,
+          `${option}.${path}`,
           `a model of the module "${module}", whose service has no "${name}": add it there, as in MedusaService({ ${name} })`
         )
       }
       if (names.folder && !names.folder.has(name)) {
         throw malformed(
-          `blocks[${index}].${path}`,
+          `${option}.${path}`,
           `a model that the module "${module}" exports from a file directly in its folder "models", but Medusa finds no "${name}" there: it skips subfolders and files with the name "index"`
         )
       }
@@ -63,7 +63,7 @@ export default async function checkStoreModules({
   }
 }
 
-/** The models of a block, each with its place in the definition. */
+/** The models of a block or a content type, each with its place in the definition. */
 function modelPaths({
   definition: { model, fields },
 }: StoreBlock): [path: string, name: string][] {

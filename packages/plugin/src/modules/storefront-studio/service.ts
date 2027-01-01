@@ -43,11 +43,15 @@ import {
   type StoreImage,
 } from "../../definitions"
 import { isStorableText } from "../../definitions/storable-text"
-import { storeBlocksNow, type StoreBlock } from "../../definitions/registry"
 import {
-  registerStoreBlocks,
+  storeBlocksNow,
+  storeTypesNow,
+  type StoreBlock,
+} from "../../definitions/registry"
+import {
+  registerStoreDefinitions,
   reportClashes,
-} from "../../definitions/store-blocks"
+} from "../../definitions/store-definitions"
 import {
   productIdOf,
   toDraft,
@@ -299,12 +303,13 @@ export default class StorefrontStudioService extends MedusaService({
   /** Medusa runs these, once every module is loaded. */
   __hooks = {
     onApplicationStart: async (): Promise<void> => {
+      const defined = [...storeTypesNow(), ...this.storeBlocks_]
       reportClashes(
-        this.storeBlocks_,
+        defined,
         MedusaModule.getAllJoinerConfigs(),
         this.logger_
       )
-      await reportMissingTables(this.storeBlocks_, this.logger_)
+      await reportMissingTables(defined, this.logger_)
       await addExtraLocales(this.options_.extraLocales, this.logger_)
     },
   }
@@ -316,11 +321,7 @@ export default class StorefrontStudioService extends MedusaService({
   ) {
     super(...arguments)
     this.options_ = parseOptions(options)
-    registerStoreBlocks(
-      options?.blocks,
-      container.configModule?.modules ?? {},
-      options?.disabledBlocks
-    )
+    registerStoreDefinitions(options, container.configModule?.modules ?? {})
     this.logger_ = container.logger
     this.repository_ = container.baseRepository
     this.entries_ = container.storefrontStudioEntryService
@@ -343,17 +344,22 @@ export default class StorefrontStudioService extends MedusaService({
     return storeBlocksNow()
   }
 
-  /** Every table that carries `entry_id`, those of a store's blocks too. */
+  /** The tables of the store's own blocks and content types, by their model. */
+  protected get ofStore_(): Map<string, LiveTable> {
+    return storeTables([...storeTypesNow(), ...this.storeBlocks_])
+  }
+
+  /** Every table that carries `entry_id`, those of the store too. */
   protected get owned_(): Pick<LiveTable, "delete">[] {
     return [
       ...ownedModels.map(this.ownTable_),
-      ...storeTables(this.storeBlocks_).values(),
+      ...this.ofStore_.values(),
     ]
   }
 
   /** The live tables but the entry's own, by the model's name. */
   protected get live_(): Map<string, LiveTable> {
-    const ofStore = storeTables(this.storeBlocks_)
+    const ofStore = this.ofStore_
     return new Map(
       liveModels().map((name) => [
         name,

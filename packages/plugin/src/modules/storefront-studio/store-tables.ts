@@ -23,12 +23,12 @@ type StoreModule = {
   aggregatedEvents(input: { context: Context }): void | Promise<void>
 }
 
-/** The tables of a store's blocks and of the items in them, by their model. */
+/** The tables of what a store defines and of the items in it, by their model. */
 export function storeTables(
-  blocks: readonly StoreBlock[]
+  defined: readonly StoreBlock[]
 ): Map<string, LiveTable> {
   return new Map(
-    blocks.flatMap(({ module, models }) =>
+    defined.flatMap(({ module, models }) =>
       models.map(({ name }): [string, LiveTable] => [
         name,
         storeTable(module, name),
@@ -114,15 +114,15 @@ async function loadModule(name: string): Promise<StoreModule> {
 }
 
 /**
- * Logs the models of the blocks that their module made no service for, once every
+ * Logs the models of the store that their module made no service for, once every
  * module is loaded. For a module that loads its models itself, the start cannot
  * tell before.
  */
 export async function reportMissingTables(
-  blocks: readonly StoreBlock[],
+  defined: readonly StoreBlock[],
   logger: Pick<Logger, "error">
 ): Promise<void> {
-  for (const { module, models } of blocks) {
+  for (const { module, models } of defined) {
     if (!container.hasRegistration(module)) {
       continue
     }
@@ -135,7 +135,7 @@ export async function reportMissingTables(
       }
     } catch (error) {
       logger.error(
-        `The module "${module}" with blocks of the store cannot be loaded: ${(error as Error).message}`
+        `The module "${module}" with content of the store cannot be loaded: ${(error as Error).message}`
       )
     }
   }
@@ -149,4 +149,4 @@ const hasService = (services: StoreModule["__container__"], model: string) =>
   Object.getOwnPropertyDescriptor(services, serviceKey(model)) !== undefined
 
 const missingService = (module: string, model: string) =>
-  `The module "${module}" has no service for the model "${model}" of a block, so no page can be read or published. Export the model from a file directly in the module's folder "models"; Medusa skips subfolders and files with the name "index".`
+  `The module "${module}" has no service for the model "${model}" of a block or a content type, so no entry with it can be read or published. Export the model from a file directly in the module's folder "models"; Medusa skips subfolders and files with the name "index".`

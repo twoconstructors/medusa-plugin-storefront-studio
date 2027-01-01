@@ -1358,6 +1358,7 @@
         "unsafe_svg": "This SVG has something that is not known to be safe, such as a script or a link. Export it in a simpler form, or as a PNG.",
         "image_too_large": "This file is too large. An image can be up to 20 MB.",
         "invalid_link": "Start the link with https://, http://, a single /, mailto: or tel:.",
+        "invalid_date": "Enter a whole date, with a year from 1000.",
         "invalid_option": "Choose one of the options in the list.",
         "invalid_type": "What it has now doesn’t fit this field any more. Replace it, or take it out.",
         "invalid_rich_text": "What it has now doesn’t fit this field any more. Replace it, or take it out.",
