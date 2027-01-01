@@ -64,6 +64,4 @@ The page says `ready` each time it is loaded, and the editor then sends what it 
 
 ## Rules
 
-- **Preview token.** Sign it with a key derived from `jwtSecret` for previews only, for one entry and its draft or one version, for 15 minutes. Take it from the header, answer every unusable one with the same `401`, and never log it. (with: 0002)
-- **Preview answers.** Return a version in the shape of a live entry, only to a key that has one of its channels, and always with `no-store`. (with: 0005, 0006)
-- **Preview messages.** Send to the other window's exact origin, and check origin and window on receipt. Do not loosen the frame's `sandbox`. Add message types; do not change the ones there are.
+The rules that follow from this record are in [api.md](../../.claude/rules/api.md) and [storefront.md](../../.claude/rules/storefront.md), each with the number of its records.

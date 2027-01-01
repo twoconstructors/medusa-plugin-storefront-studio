@@ -28,7 +28,7 @@ git pull
 git status --short
 pnpm install --frozen-lockfile
 pnpm db:up
-slipway run gate
+pnpm gate
 ```
 
 `git status` must print nothing, and the gate must be green.

@@ -67,6 +67,4 @@ Channels, languages and the `404` are as for settings. An item whose link leads 
 
 ## Rules
 
-- **Links to content.** Store the target of a link as `page:`, `product:`, `collection:` or `category:` and its id, and look for its address on each request with the option `paths`. Return `null` for one that the visitor cannot reach, and never its id. (with: 0004)
-- **Menu trees.** Keep a tree as an ordered list with depths, and change the place and the depth of an item together with all that is below it. Leave an item that cannot be reached out of an answer with everything below it. (with: 0004)
-- **Menu places.** Give a menu the role `menu:<place>` with a placement made with its entry, by the rules for settings; only its default can be deleted too. (with: 0014)
+The rules that follow from this record are in [content.md](../../.claude/rules/content.md), each with the number of its records.

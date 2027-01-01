@@ -58,5 +58,4 @@ One Medusa backend can serve several storefronts, each with its own publishable 
 
 ## Rules
 
-- **Channels.** A draft's `sales_channel_ids` is `null` for all channels. Every store route filters by the channels of the publishable key and never returns a channel's id. Live entries of one type may share an address in a language only when they share no channel. (with: 0003, 0007)
-- **Placements.** Which entry a channel uses in a role is a row in the placement table, where a `null` channel is the default. Set a homepage's under the entry's row lock and then `pg_advisory_xact_lock` on role and channel; remove it under the second. Refuse any change that would leave a placed homepage offline or outside its channel. (with: 0003, 0014)
+The rules that follow from this record are in [content.md](../../.claude/rules/content.md), each with the number of its records.

@@ -77,7 +77,4 @@ The errors of our own are `unsupported_image`, `unsafe_svg` and `image_too_large
 
 ## Rules
 
-- **Uploads.** Take the type and the measures of a file from its bytes, never from its name or the type that was sent. Refuse an SVG with anything that is not on the list of allowed parts, and never repair one. Make the stored file's name on the server.
-- **Image use.** Every write of a version writes its rows in the usage table in the same transaction, under a shared lock on its images, taken first and in sorted order. Delete an image only under its row's lock, never while a draft or a live version names it in a field that is defined, and the file after the commit. (with: 0003, 0012)
-- **Missing images.** Keep an image that does not exist in a draft with the warning `unknown_image`, refuse it on a publish, and never let it break an answer of the Store API.
-- **Alt text.** Write an image's translations only in a save or a delete of the image, through the Translation Module's service and under the image's row lock, and put them back when it fails. Send `storefront_studio.image.updated` with the live entries that use it when an alt text has changed. (with: 0005, 0007)
+The rules that follow from this record are in [content.md](../../.claude/rules/content.md), each with the number of its records.

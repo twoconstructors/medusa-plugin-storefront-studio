@@ -55,9 +55,4 @@ Publishing also refuses channels that leave out one of the entry's placements ([
 
 ## Rules
 
-- **Revisions.** Every change to a draft, and every publish, carries the revision it is based on; a stale one changes nothing and is answered with our own 409. No revision number is used twice, not even by an undo. (with: 0002)
-- **Live writes.** Write live tables only in the service's transaction, under the entry's row lock and `pg_advisory_xact_lock` on type and slug, several locks in sorted order. Never use Medusa's Locking Module for this.
-- **Writing rows.** Write rows with the module's internal services inside a public method with `@EmitEvents()`, never with raw SQL. Do not call a generated method after a write in the same transaction: it emits the events before the commit. Write a version's `content` with `upsert`, because an update merges it.
-- **Compensation.** Each publish step that writes has a compensation that restores the previous live state, and a test that makes a later step fail. It leaves alone what was changed since, and never gives two live entries that share a channel one address in a language. (with: 0007)
-- **Block ids.** A block, and an item of a list, keeps its id across saves, moves and publishes; only a duplicate gets new ones. The server gives the id, with the prefix of its own table, and refuses any other.
-- **When to check.** A draft save refuses a wrong shape; required fields, free addresses, and channels, images, products and collections that exist are checked on publish, which reports every problem at once. (with: 0011)
+The rules that follow from this record are in [content.md](../../.claude/rules/content.md), each with the number of its records.

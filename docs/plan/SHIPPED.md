@@ -1,6 +1,6 @@
 # Shipped
 
-Rows move here from the ledger when `/slipway:ship` closes their lane.
+A row is added here when a deliverable is merged.
 
 | D | Title | Shipped | Pull request |
 | --- | --- | --- | --- |
@@ -21,3 +21,4 @@ Rows move here from the ledger when `/slipway:ship` closes their lane.
 | [D15](D15.md) | Contact form | 2026-12-29 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/17 |
 | [D16](D16.md) | Storefront package | 2026-12-30 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/20 |
 | [D17](D17.md) | First release | 2026-12-30 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/21 |
+| D18 | Publish 0.1.0 | 2026-12-30 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/23 |

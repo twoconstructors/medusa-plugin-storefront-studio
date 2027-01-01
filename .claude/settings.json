@@ -1,11 +1,5 @@
 {
   "extraKnownMarketplaces": {
-    "slipway": {
-      "source": {
-        "source": "github",
-        "repo": "twoconstructors/slipway"
-      }
-    },
     "medusa": {
       "source": {
         "source": "github",
@@ -14,12 +8,6 @@
     }
   },
   "enabledPlugins": {
-    "slipway@slipway": true,
     "medusa-dev@medusa": true
-  },
-  "permissions": {
-    "deny": [
-      "Edit(/docs/rules/**)"
-    ]
   }
 }

@@ -54,6 +54,4 @@ It has `entry_id` and is still not one of the entry's tables: deleting a page, u
 
 ## Rules
 
-- **Messages stay.** Leave form messages out of whatever deletes or replaces an entry's rows. Only the delete of a message removes it, for good. (with: 0002)
-- **Personal data.** Never put what a visitor wrote in a form into an event, a log, an answer of the Store API or the `data` of a Medusa notification. Ask for the permission on customers where an admin route returns or deletes it.
-- **Forms.** Take a message only for a form that the visitor can see now, and answer the trap as if the message was stored. (with: 0005)
+The rules that follow from this record are in [api.md](../../.claude/rules/api.md) and [content.md](../../.claude/rules/content.md), each with the number of its records.

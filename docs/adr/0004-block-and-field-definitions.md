@@ -85,14 +85,4 @@ A block or a content type is a Medusa model plus a description of its form. The 
 
 ## Rules
 
-- **Definitions.** A block's or type's checks and its Store API form come from its definition. Do not write checks for one block by hand, and read what is translatable from the model.
-- **Choices.** Store a `select` as text in a column that is not translatable and has no check in the database. Its first option is its empty value; refuse any value that is not one of its options with `invalid_option`.
-- **Lists.** Give the items of a list a model of their own and fields as a block has, but never a list. Whatever walks through the content of an entry or its blocks also walks through their items, with the helpers in `definitions/items.ts`; the editor has its own only where it needs an item's key, its position or a second block.
-- **Numbers.** Give a `number` a smallest, a largest and a default, which is its empty value, and refuse anything but a whole number between them with `invalid_number`.
-- **Products.** Store products and collections of Medusa by their ids, return them as `{ id }`, and never load them for a storefront. Look for them in Medusa on a save and on a publish, with one query for each kind, list at most 1000 that are gone in one answer, and never let one break an answer of the Store API.
-- **Only when.** Give `onlyWhen` only to a `products` or `collection` field. Ask `isInUse` before a field is required, looked up or returned, and keep the value of one that does not count.
-- **Links.** Store a link as text: `http(s)://`, a path with one leading `/`, `mailto:` or `tel:`, or in a field the target that it leads to; refuse the rest, and a target in rich text. Return it as `{ url }` or `null`.
-- **Rich text.** Store Tiptap JSON as text and accept only the allowed nodes, marks and attributes, checked on the server. Return it as a JSON document, or `null` when empty. Never store or return HTML.
-- **Broken live values.** Check a live value again before the Store API returns it, and return one that does not pass in its empty form; from D3, a broken translation gives the original.
-- **Images.** Store the image's id, and never return a bare id from the Store API: return `{ url, alt, width, height }` or `null`. (with: 0011)
-- **Zod.** Import it from `@medusajs/framework/zod`.
+The rules that follow from this record are in [content.md](../../.claude/rules/content.md), each with the number of its records.

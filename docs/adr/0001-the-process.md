@@ -1,6 +1,6 @@
 # 0001. The process
 
-- Status: accepted
+- Status: superseded by [0018](0018-a-lighter-process.md)
 - Date: 2026-12-22
 - Supersedes: none
 

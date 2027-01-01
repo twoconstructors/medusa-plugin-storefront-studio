@@ -51,7 +51,4 @@ Every page of a storefront shares a name, a logo, contact details, an announceme
 
 ## Rules
 
-- **One set.** Make the placement of a `settings` entry in the transaction that creates it, under the lock on role and channel, and remove it only with the entry. A create returns the set that is there, and looks for the channel again after the entry is stored. Delete the set of a deleted channel only after looking, under the entry's lock, whether the channel is really gone. (with: 0006)
-- **Which set.** Serve the channel's own set only when it is live, or else the default, and never a mix of the two. Do not take a placement as proof that its entry is live. (with: 0005)
-- **Types without an address.** Ask the definition whether a type has a title, an address and channels of its own; never compare the type's name for it. (with: 0002)
-- **Default SEO texts.** Leave it to the storefront to use the settings' texts for a page, and never return them as the page's own.
+The rules that follow from this record are in [content.md](../../.claude/rules/content.md) and [api.md](../../.claude/rules/api.md), each with the number of its records.

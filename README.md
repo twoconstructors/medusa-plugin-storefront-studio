@@ -34,7 +34,7 @@ The content comes from a Store API, so any storefront can show it. [What comes i
 | `packages/storefront` | [React components for storefronts](packages/storefront/README.md), published as `medusa-storefront-studio-react` |
 | `apps/store` | A standard Medusa store with demo products, used to develop and test the plugin |
 | `apps/storefront` | A Next.js storefront that shows the store's pages, its products at `/products/:handle`, its menus and previews, each language at an address such as `/de`, and an example to copy from |
-| `docs` | The guides, the product spec, notes on Medusa's behaviour, and Slipway's plans and decision records |
+| `docs` | The guides, the product spec, notes on Medusa's behaviour, the plans and the decision records |
 
 ## Run it
 
@@ -71,7 +71,7 @@ The database uses port 5432. If Docker says the port is taken, stop the other Po
 
 A package or an app is built again only when its files, the packages it uses, the settings, the lockfile or the build itself changed. `node scripts/build.cjs packages --force`, or `apps`, builds in any case. The API tests and the browser tests run up to four files at the same time, by the number of processor threads. Each browser worker starts a store and a storefront of its own, and their logs are in `apps/store/test-results`.
 
-CI runs all of `pnpm gate` on Linux, and only when it is started by hand: `gh workflow run ci.yml --ref <branch>`. Do so before [a release](docs/releasing.md), because the gate runs on the computer of whoever merges. The job `gate` passes only when all the others did. A browser job that fails keeps `apps/store/test-results` as an artifact of the run for a week.
+CI runs all of `pnpm gate` on Linux, and only when it is started by hand: `gh workflow run ci.yml --ref <branch>`. Do so before [a release](docs/releasing.md) and for a change of the workflow, the dependencies or the build, because the gate runs on the computer of whoever merges. The job `gate` passes only when all the others did. A browser job that fails keeps `apps/store/test-results` as an artifact of the run for a week.
 
 The browser tests use [Playwright](https://playwright.dev) and need its Chromium once on each machine, and again after an upgrade of Playwright:
 
@@ -89,14 +89,11 @@ pnpm exec medusa plugin:db:generate
 
 ## Setup
 
-This repository uses two plugins for Claude Code. Their settings are committed, but each clone installs the plugins once:
+This repository uses one plugin for Claude Code. Its settings are committed, but each clone installs it once:
 
 ```sh
-claude plugin marketplace add twoconstructors/slipway --scope project
 claude plugin marketplace add medusajs/medusa-agent-skills --scope project
-claude plugin install slipway@slipway --scope project
 claude plugin install medusa-dev@medusa --scope project
 ```
 
-- [Slipway](https://github.com/twoconstructors/slipway) runs the scope → build → ship workflow.
-- [medusa-dev](https://github.com/medusajs/medusa-agent-skills) is Medusa's own plugin: skills for building modules, workflows, API routes and admin screens, plus the MedusaDocs MCP server, which searches Medusa's documentation. It needs no account.
+[medusa-dev](https://github.com/medusajs/medusa-agent-skills) is Medusa's own plugin: skills for building modules, workflows, API routes and admin screens, plus the MedusaDocs MCP server, which searches Medusa's documentation. It needs no account.
