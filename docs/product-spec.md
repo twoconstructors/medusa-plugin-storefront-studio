@@ -21,7 +21,7 @@ A store owner installs one Medusa plugin, runs migrations, and builds a homepage
 
 **Left for later**
 
-- **Second release:** blog posts with categories, custom content types defined in code, content attached to Medusa’s categories and collections, and redirects from old slugs
+- **Second release:** blog posts with categories, custom content types defined in code, content attached to Medusa’s categories and collections, redirects from old slugs, and addresses with slashes
 - **After that:** scheduled publishing, content in Medusa’s store search, and blocks nested inside other blocks
 - **Permissions:** at first, every admin user can edit content. Medusa’s own roles need a Medusa license key, so the plugin will support them but never require them.
 
@@ -208,7 +208,7 @@ A post is a page with an excerpt, a cover, an author, a date and any number of c
 - **Date** is filled in on the first publish and can be changed. A future date does not delay publishing; that comes with scheduled publishing.
 - **Deleting a category** removes it from its posts at once. A draft that still names it publishes without it.
 - **Unpublishing a category** hides it on posts and as a filter, but the posts stay live.
-- **Still to design:** the category form shows a name, address and description, but not its languages, sales channels, SEO fields or history. That is settled when the second release is planned.
+- **Category form:** the drawn drawer shows only a name, address and description. A category also has languages, sales channels, SEO fields and history, so it is edited in the page editor without blocks.
 
 ### Decision: product descriptions are edited on the product
 
@@ -523,7 +523,7 @@ When this order was made, the preview had not run on real hosting, so a rough ve
 5. **Site settings and menus:** the settings form, the menu tree editor, and a choice of set per channel.
 6. **Contact form:** submissions, notification and spam trap.
 7. **First release:** guides for developers and editors, accessibility checks, and the first npm release.
-8. **Second release:** posts, post categories and the blog list, then custom content types, content on Medusa’s categories and collections, and redirects.
+8. **Second release:** redirects and nested addresses, custom content types, and content on Medusa’s categories and collections, then the blog. The order and the steps are in the [roadmap](plan/ROADMAP.md).
 
 ## Development setup
 

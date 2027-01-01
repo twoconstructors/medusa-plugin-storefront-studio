@@ -19,8 +19,8 @@ A Medusa plugin (`packages/plugin`) and the store it is developed against (`apps
 
 | File | For work on |
 | --- | --- |
-| `content.md` | Anything of the plugin outside its admin screens: definitions, service, workflows, API |
-| `api.md` | Admin and Store API routes, beside `content.md` |
+| `content.md` | Anything of the plugin outside its admin screens: definitions, service, workflows, API. Also the editor's blocks, fields and menu tree |
+| `api.md` | Admin and Store API routes, and the service and workflows behind them, beside `content.md` |
 | `admin.md` | Admin screens and browser tests |
 | `storefront.md` | The React package, the example storefront, the preview |
 | `releases.md` | Versions, the changelog, npm |
@@ -34,7 +34,7 @@ The reasons are in [record 0018](docs/adr/0018-a-lighter-process.md). What is pl
 1. **Plan.** A deliverable has one branch, one pull request and one short plan, `docs/plan/D<n>.md`: what it delivers, the decisions, and steps with the tests that prove each.
 2. **Ask the owner** before anything that is expensive to change later: a table, what a store's code or a storefront uses, weaker security, a new runtime dependency. For a small one, take the option you would recommend, write it in the plan under "Decisions", and go on.
 3. **Build a step.** Run only the tests that it reaches: `pnpm test:integration <file>`, `pnpm test:browser <file> <file>`. End it with `pnpm check`.
-4. **Review each step once,** in a fresh context that did not build it. Check each finding, fix the real ones, and run again only the tests that the fixes reach. Say in the commit what was built, tested and found.
+4. **Review each step once,** in a fresh context that did not build it. Check each finding, fix the real ones, and run again only the tests that the fixes reach. Write what a store notices under "Unreleased" in `CHANGELOG.md`, and say in the commit what was built, tested and found.
 5. **Before the merge,** merge `main` into the branch and run `pnpm gate` once on the result, not after each step. The owner says when to merge.
 6. **GitHub Actions runs only by hand** ([README](README.md#check-it)): once before a release, and for a change of the workflow, the dependencies or the build. The gate proves everything else.
 

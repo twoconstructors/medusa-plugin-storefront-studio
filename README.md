@@ -71,7 +71,7 @@ The database uses port 5432. If Docker says the port is taken, stop the other Po
 
 A package or an app is built again only when its files, the packages it uses, the settings, the lockfile or the build itself changed. `node scripts/build.cjs packages --force`, or `apps`, builds in any case. The API tests and the browser tests run up to four files at the same time, by the number of processor threads. Each browser worker starts a store and a storefront of its own, and their logs are in `apps/store/test-results`.
 
-CI runs all of `pnpm gate` on Linux, and only when it is started by hand: `gh workflow run ci.yml --ref <branch>`. Do so before [a release](docs/releasing.md), because the gate runs on the computer of whoever merges. The job `gate` passes only when all the others did. A browser job that fails keeps `apps/store/test-results` as an artifact of the run for a week.
+CI runs all of `pnpm gate` on Linux, and only when it is started by hand: `gh workflow run ci.yml --ref <branch>`. Do so before [a release](docs/releasing.md) and for a change of the workflow, the dependencies or the build, because the gate runs on the computer of whoever merges. The job `gate` passes only when all the others did. A browser job that fails keeps `apps/store/test-results` as an artifact of the run for a week.
 
 The browser tests use [Playwright](https://playwright.dev) and need its Chromium once on each machine, and again after an upgrade of Playwright:
 

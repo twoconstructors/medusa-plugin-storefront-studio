@@ -51,4 +51,4 @@ Every page of a storefront shares a name, a logo, contact details, an announceme
 
 ## Rules
 
-The rules that follow from this record are in [content.md](../../.claude/rules/content.md) and [storefront.md](../../.claude/rules/storefront.md), each with the number of its records.
+The rules that follow from this record are in [content.md](../../.claude/rules/content.md) and [api.md](../../.claude/rules/api.md), each with the number of its records.

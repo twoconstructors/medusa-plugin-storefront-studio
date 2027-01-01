@@ -1,6 +1,9 @@
 ---
 paths:
   - "packages/plugin/src/api/**"
+  - "packages/plugin/src/modules/**"
+  - "packages/plugin/src/workflows/**"
+  - "apps/storefront/lib/**"
   - "apps/store/integration-tests/http/**"
 ---
 
@@ -15,3 +18,4 @@ The numbers at the end of a rule are its records in `docs/adr`. Open one when th
 - **Preview answers.** Return a version in the shape of a live entry, only to a key that has one of its channels, and always with `no-store`. (0009, 0005, 0006)
 - **Products in lists.** Read products and their channels through Medusa's modules or its query, never by SQL on its tables, and ask for the permission to read products where an admin route lists them or returns Medusa's texts of one, and for the one to read sales channels where it returns their channels. (0013)
 - **Forms.** Take a message only for a form that the visitor can see now, and answer the trap as if the message was stored. (0016, 0005)
+- **Default SEO texts.** Leave it to the storefront to use the settings' texts for a page, and never return them as the page's own. (0014)
