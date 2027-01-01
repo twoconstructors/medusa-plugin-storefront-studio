@@ -143,7 +143,14 @@ Then add the component under the block's type, as `components={{ testimonial: Te
 An entry of a type that your store [defines itself](../plugin/README.md#your-own-content-types) is an `Entry` with your fields, whose types are those of the table above. In the list of a type it is an `EntrySummary`, which has no blocks, and in the preview a `PreviewEntry`:
 
 ```tsx
-import type { Entry, Image, PageFields } from "medusa-storefront-studio-react"
+import {
+  ContentBlocks,
+  type Entry,
+  type Image,
+  type PageFields,
+} from "medusa-storefront-studio-react"
+// The map of your components, as for a page.
+import { components } from "./blocks"
 
 // With the fields of a page for search engines, when your type has them too.
 type ShopFields = PageFields & {

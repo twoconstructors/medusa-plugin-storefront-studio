@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation"
+import { notFound, permanentRedirect } from "next/navigation"
 import { decodedPart } from "../lib/address"
 import { getSettings } from "../lib/content"
 import { linksIn } from "../lib/languages"
@@ -8,8 +8,8 @@ import { ShopContent } from "./shop-content"
 import { SiteFrame } from "./site-frame"
 
 type Props = {
-  /** As it is in the address. */
-  slug: string
+  /** The parts of its address, as Next.js gives them. */
+  slug: string[]
   /** The language, or `""` for the original. `null` for one that there is not. */
   locale: string | null
 }
@@ -22,11 +22,15 @@ export async function ShopPage(props: Props) {
   if (!shop) {
     notFound()
   }
+  // The originals are written in it, and have no language before their address.
+  if (props.locale && shop.alternates[0]?.locale === props.locale) {
+    permanentRedirect(`/locations/${shop.slug}`)
+  }
   return <ShopContent shop={shop} locale={props.locale ?? ""} />
 }
 
-async function find({ slug: encoded, locale }: Props) {
-  const slug = decodedPart(encoded)
+async function find({ slug: parts, locale }: Props) {
+  const slug = decodedPart(parts.join("/"))
   return slug === null || locale === null ? null : await getShop(slug, locale)
 }
 

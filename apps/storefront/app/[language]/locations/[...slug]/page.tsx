@@ -1,7 +1,7 @@
 import { shopMetadata, ShopPage } from "../../../../components/shop-page"
 import { languageAt } from "../../../../lib/languages"
 
-type Props = PageProps<"/[language]/locations/[slug]">
+type Props = PageProps<"/[language]/locations/[...slug]">
 
 const shopOf = async ({ params }: Props) => {
   const { language, slug } = await params

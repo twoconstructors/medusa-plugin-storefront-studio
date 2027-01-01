@@ -570,11 +570,14 @@ medusaIntegrationTestRunner({
 
     it("keeps the blocks from before the type had none, until they are taken out", async () => {
       const { id } = await create()
+      await publish(id)
       const { entry } = (await api.get(`${ENTRIES}/${id}`, admin)).data
       const { revision, title, slug, fields, translations, blocks } =
         entry.draft
       expect(blocks.length).toBeGreaterThan(0)
+      expect((await visit()).data.entry.blocks).toHaveLength(blocks.length)
       startWith(changed({ hasBlocks: false }))
+      expect((await visit()).data.entry.blocks).toEqual([])
 
       const draft = { title, slug, fields, translations }
       const saved = await post(`/${id}`, { revision, ...draft, blocks })

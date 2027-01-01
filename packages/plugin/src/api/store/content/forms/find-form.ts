@@ -1,6 +1,6 @@
 import type { MedusaStoreRequest } from "@medusajs/framework/http"
 import { Modules } from "@medusajs/framework/utils"
-import { contentTypes } from "../../../../definitions"
+import { blockTypesOf, contentTypes } from "../../../../definitions"
 import { contactFormBlock } from "../../../../definitions/blocks/contact-form"
 import {
   STOREFRONT_STUDIO_MODULE,
@@ -36,6 +36,8 @@ export async function findForm(
     !entry ||
     // Without its definition, the entry itself is not shown any more.
     !contentTypes.has(entry.type) ||
+    // So are its blocks, when the type has none any more.
+    !blockTypesOf(entry.type).has(contactFormBlock.type) ||
     !block ||
     !isShownIn(block, entry.locale)
   ) {

@@ -33,19 +33,30 @@ export const getShop = cache((slug: string, locale: string) =>
   )
 )
 
-/** As many as one answer can have, the newest first. They come without their blocks. */
-export const getShops = cache(
-  async (locale: string): Promise<EntrySummary<ShopFields>[]> => {
+/** The most that one answer can have. */
+const LIMIT = 100
+
+type ShopSummary = EntrySummary<ShopFields>
+
+/** All of them, the newest first. They come without their blocks. */
+export const getShops = cache(async (locale: string): Promise<ShopSummary[]> => {
+  const shops: ShopSummary[] = []
+  for (;;) {
     const query = new URLSearchParams({
-      limit: "100",
+      limit: String(LIMIT),
+      offset: String(shops.length),
       ...(locale !== "" && { locale }),
     })
-    const answer = await getLive<{ entries: EntrySummary<ShopFields>[] }>(
+    const answer = await getLive<{ entries: ShopSummary[] }>(
       `entries/${SHOP}?${query}`
     )
-    return answer?.entries ?? []
+    const entries = answer?.entries ?? []
+    shops.push(...entries)
+    if (entries.length < LIMIT) {
+      return shops
+    }
   }
-)
+})
 
 /**
  * A day as visitors write it. It has no time and no time zone, so it is read and

@@ -1,6 +1,6 @@
 import { shopMetadata, ShopPage } from "../../../components/shop-page"
 
-type Props = PageProps<"/locations/[slug]">
+type Props = PageProps<"/locations/[...slug]">
 
 const shopOf = async ({ params }: Props) => ({
   slug: (await params).slug,

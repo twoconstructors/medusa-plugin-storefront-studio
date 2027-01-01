@@ -76,7 +76,7 @@ The editor opens the page at `url` and `preview_path` in a frame, with `type`, `
 
 ### Paths
 
-A link can lead to a page, a product, a collection or a category instead of an address. The Store API returns where that is now, so a link follows a page to its new address. Say where your storefront has each of them, if it is not where these defaults say:
+A link can lead to a page, an entry of [your store's own types](#your-own-content-types), a product, a collection or a category instead of an address. The Store API returns where that is now, so a link follows a page to its new address. Say where your storefront has each of them, if it is not where these defaults say:
 
 ```ts
 options: {
@@ -399,7 +399,7 @@ contentTypes: [
 ],
 ```
 
-- **`type`** is what the type is called in the API, in links and in the admin's addresses. Never change it. It has lower-case letters, digits and underscores. It cannot be one of the plugin's own types, `collection`, `category`, `post` or `post_category`, which the plugin keeps for itself, or `address`, `heading`, `http`, `https`, `mailto` or `tel`.
+- **`type`** is what the type is called in the API, in links and in the admin's addresses. Never change it. It starts with a lower-case letter and has only those, digits and underscores. It cannot be one of the plugin's own types, `collection`, `category`, `post` or `post_category`, which the plugin keeps for itself, or `address`, `heading`, `http`, `https`, `mailto` or `tel`.
 - **`label` and `plural`** are what editors call one entry and several.
 - **`path`** is where your storefront has the page of an entry, in the form of [the option `paths`](#paths) and with `:slug`. No other content can have the same one.
 - **`fields`** are [those of a block](#4-register-the-block). `{}` is enough for a type with a title and blocks only.
@@ -418,9 +418,9 @@ A wrong definition stops the server with a message that names it.
 
 A field of a type can be added, changed and removed [as that of a block](#switch-off-change-or-remove-a-block), also with the script for [a translatable field](#add-a-translatable-field-later) that comes later.
 
-When a type that had blocks gets `hasBlocks: false`, the blocks of its entries stay in the draft until an editor takes them out, and the entry cannot be published before.
+When a type that had blocks gets `hasBlocks: false`, the blocks of its entries stay in the draft until an editor takes them out, and the entry cannot be published before. Your storefront does not get them any more, at once.
 
-When a type's definition is gone, its entries stay stored, and work again when it comes back. Until then they are not in the admin and not in the Store API, and a link to one leads nowhere. **To remove a type for good,** delete its entries first, and then the definition, the model and the table: without the definition, the plugin cannot reach the table.
+When a type's definition is gone, its entries stay stored, and work again when it comes back. If its model was gone too, switch its translations on again in Medusa's translation settings. Until then they are not in the admin and not in the Store API, and a link to one leads nowhere. **To remove a type for good,** delete its entries first, and then the definition, the model and the table: without the definition, the plugin cannot reach the table.
 
 ## The Storefront section
 
@@ -677,7 +677,7 @@ One entry with its blocks, in the order of the page. The types with addresses ar
 - **`slug` is the page's whole address** in the language of the answer, without the leading slash. Today it is one part, such as `about-us`, but a later version may allow `about/team`. Do not build a storefront route that takes only one part: in Next.js, use `[...slug]` and join the parts with `/`. Pass the slug through `encodeURIComponent` when you put it in the request's address.
 - **`published_at`** is when the version that is live was published, so it changes with every publish.
 - **`is_homepage`** is `true` for the page that `GET /store/content/home` returns to the same key and `sales_channel_id`. A homepage keeps an address of its own, so use this to send visitors from there to `/`.
-- **A link** is `{ "url": "…" }`, or `null` when there is none. The address starts with `https://`, `http://`, a single `/`, `mailto:` or `tel:`. A link to a page, a product, a collection or a category gives its address of now, in the language that you asked for and by [the option `paths`](#paths), such as `/products/shirt`. It is `null` while your visitors cannot see what it leads to: a page or a product that is not published, is off in the language or is in none of the request's channels, or a category that is not active or is internal, or is below one like that. A link of a language's own is then the original's instead. Put what your storefront has in front of every address, such as a language, before each `url` that starts with `/`.
+- **A link** is `{ "url": "…" }`, or `null` when there is none. The address starts with `https://`, `http://`, a single `/`, `mailto:` or `tel:`. A link to a page or another entry, a product, a collection or a category gives its address of now, in the language that you asked for and by [the option `paths`](#paths) or the `path` of the type, such as `/products/shirt`. It is `null` while your visitors cannot see what it leads to: a page, another entry or a product that is not published, is off in the language or is in none of the request's channels, or a category that is not active or is internal, or is below one like that. A link of a language's own is then the original's instead. Put what your storefront has in front of every address, such as a language, before each `url` that starts with `/`.
 - **Rich text** is a [Tiptap](https://tiptap.dev) JSON document, or `null` when it is empty. It has only paragraphs, headings of level 2 and 3, bulleted and numbered lists, line breaks, bold, italic and links.
 - **An empty text** is `""`.
 - **An image** is `{ "url": "…", "alt": "…", "width": 1600, "height": 900 }`, or `null` when there is none, also when it was deleted. A language can have another image than the original. `alt` is in the language of the answer, or else in the original, and can be `""`. `width` and `height` are in pixels, and both `null` for an SVG that does not state them. A page's `seo_image` is for a link to the page that someone shares.

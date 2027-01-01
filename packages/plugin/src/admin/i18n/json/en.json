@@ -1174,12 +1174,15 @@
         "invalid": "Not saved",
         "toFix": "{{count}} to fix",
         "gone": "No longer in this store",
+        "gone_entry": "No longer possible here",
         "goneText": "This store no longer has this kind of block, so it can’t be edited or published. You can still move it, copy what is in it, and remove it.",
+        "goneText_entry": "This kind of block is no longer possible here, so it can’t be edited or published. You can still move it, copy what is in it, and remove it.",
         "moved": "{{name}} is now block {{position}} of {{count}}.",
         "actions": {
           "label": "{{name}} actions",
           "duplicate": "Duplicate",
           "isGone": "This store no longer has this kind of block.",
+          "isGone_entry": "This kind of block is no longer possible here.",
           "isOff": "This kind of block is switched off in this store.",
           "moveUp": "Move up",
           "moveUpKeys": "{{altKey}} ↑",
@@ -1424,6 +1427,7 @@
         "invalid_rich_text": "What it has now doesn’t fit this field any more. Replace it, or take it out.",
         "not_translatable": "This is the same in every language now. Take out the translations.",
         "unknown_block": "This store no longer has this kind of block. Remove it.",
+        "unknown_block_entry": "This kind of block is no longer possible here. Remove it.",
         "disabled_block": "This kind of block is switched off in this store. Remove it.",
         "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens between them, and at most 255 characters."
       },

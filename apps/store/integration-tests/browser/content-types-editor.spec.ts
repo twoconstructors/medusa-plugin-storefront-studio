@@ -315,7 +315,7 @@ test("a type without blocks has only its fields, and keeps what its definition l
   await openAdmin(page, `${SHOPS}/${id}`)
   await expect(field(page, "Phone")).toBeVisible()
   // One from when the type had blocks can only go.
-  await expect(editor(page)).toContainText("TestimonialNo longer in this store")
+  await expect(editor(page)).toContainText("TestimonialNo longer possible here")
   await button(page, "Testimonial actions").click()
   await expect(
     page.getByRole("menuitem", { name: "Duplicate" })

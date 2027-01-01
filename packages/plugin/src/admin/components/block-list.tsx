@@ -382,6 +382,7 @@ const Block = ({
   onMove: (by: number, focusId: string) => void
 }) => {
   const { t } = useTranslation()
+  const context = useTextContext()
   const { fieldLabelOf } = useDefinitionTexts("block_types")
   const { key, type, fields } = block
   const shownText = useShownText()
@@ -459,7 +460,7 @@ const Block = ({
       Array.isArray(fields[name]) ? idsIn(fields[name]) : []
     ).length
   const summaryText = !definition
-    ? t("storefrontStudio.editor.blocks.gone")
+    ? t("storefrontStudio.editor.blocks.gone", { context })
     : neededLabel === undefined
       ? [
           summary,
@@ -558,7 +559,7 @@ const Block = ({
             canRemove
             whyNotDuplicate={
               !definition
-                ? t("storefrontStudio.editor.blocks.actions.isGone")
+                ? t("storefrontStudio.editor.blocks.actions.isGone", { context })
                 : definition.is_enabled
                   ? undefined
                   : t("storefrontStudio.editor.blocks.actions.isOff")
