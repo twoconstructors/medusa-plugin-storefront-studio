@@ -20,6 +20,7 @@ import {
   tab,
   toggle,
 } from "./editor"
+import { CATEGORIES, makeCategory, makePost, POSTS } from "./blog"
 import { fileOf, picker, storeImage } from "./images"
 import { item, test } from "./menus"
 import { setStorefronts } from "./preview"
@@ -216,6 +217,20 @@ test("a content type of the store", async ({ page, post, makeMenu }) => {
   const menu = await makeMenu("Main", { items: [item("", `${SHOP}:${id}`)] })
   await page.goto(`/app/storefront/menus/${menu}`)
   await check("a link to an entry", page.getByText("Shop location", { exact: true }))
+})
+
+test("the lists of the blog", async ({ page, post }) => {
+  await openAdmin(page, CATEGORIES)
+  await check("no categories", page.getByRole("heading", { name: "No categories yet" }))
+  const care = await makeCategory(post, "Care", {
+    isLive: true,
+    fields: { description: "Washing and mending" },
+  })
+  await makePost(post, "Washing linen", { fields: { categories: [care] } })
+  await page.reload()
+  await check("the categories", page.getByRole("link", { name: "1 post in Care" }))
+  await page.goto(`/app${POSTS}?category_id=${care}`)
+  await check("the posts", page.getByRole("link", { name: "Washing linen" }))
 })
 
 test("the editor", async ({ page, request, post, makeProducts }) => {

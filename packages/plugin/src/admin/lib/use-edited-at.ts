@@ -115,6 +115,18 @@ export const useDayText = () => {
         })
 }
 
+/** "31 Jan 2027" for the same, where there is less room. */
+export const useShortDay = () => {
+  const format = useDateFormat()
+  return (value: string): string =>
+    value === "" || misfitOfKind("date", value)
+      ? value
+      : format(new Date(`${value}T00:00:00Z`), {
+          dateStyle: "medium",
+          timeZone: "UTC",
+        })
+}
+
 /** "Heading, text and button label", as the language of the admin writes it. */
 export const useWordList = () => {
   const { i18n } = useTranslation()

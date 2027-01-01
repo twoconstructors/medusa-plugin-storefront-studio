@@ -547,6 +547,15 @@ div.sfs-sheet[data-state] {
   width: 18.1%;
 }
 
+/* Beside an address. The title and the translations give way to it. */
+.sfs-description-column {
+  width: 16%;
+}
+
+.sfs-posts-column {
+  width: 7%;
+}
+
 /* A date with a year needs a second line in it. */
 .sfs-channels-column,
 .sfs-edited-column {

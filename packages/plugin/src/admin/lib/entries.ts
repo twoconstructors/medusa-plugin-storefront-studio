@@ -39,6 +39,8 @@ export type ListedEntry = {
   live: { title: string; slug: string } | null
   /** Where the entry is in use. A `null` channel is the default. */
   placements: { id: string; role: string; sales_channel_id: string | null }[]
+  /** Of a category of posts, in a list: how many drafts are in it. */
+  post_count?: number | null
   draft: {
     title: string
     slug: string
@@ -50,8 +52,11 @@ export type ListedEntry = {
 
 /** Only a list has the status of the translations, for each language of the store. */
 export type EntryInList = Omit<ListedEntry, "draft"> & {
-  /** And the number of items in the lists that the entry itself has. */
-  draft: ListedEntry["draft"] & { item_count: number | null }
+  /**
+   * And the number of items in the lists that the entry itself has, with those of its
+   * own fields that the list of its type shows.
+   */
+  draft: ListedEntry["draft"] & { item_count: number | null; fields: Record<string, unknown> }
   translation_status: LanguageStatus[]
 }
 

@@ -6,6 +6,7 @@
       "chosen": "Storefront section: {{name}}",
       "sections": "Storefront sections",
       "website": "Website",
+      "blog": "Blog",
       "content": "Your content",
       "store": "Store",
       "configuration": "Configuration"
@@ -230,6 +231,45 @@
       },
       "error": "The pages could not be loaded",
       "error_entry": "The entries could not be loaded"
+    },
+    "posts": {
+      "title": "Posts",
+      "loading": "Loading posts",
+      "error": "The posts could not be loaded",
+      "columns": {
+        "categories": "Categories",
+        "date": "Date"
+      },
+      "noCategories": "None",
+      "goneCategory": "Deleted category",
+      "noDate": "Set on publish",
+      "inCategories_one": "{{count}} category",
+      "inCategories_other": "{{count}} categories",
+      "categoriesError": "The categories could not be loaded",
+      "empty": {
+        "title": "No posts yet",
+        "text": "Write the first one. You can preview it before anyone else sees it.",
+        "create": "Create post"
+      }
+    },
+    "categories": {
+      "title": "Categories",
+      "subtitle": "For blog posts only. Product categories stay under Products.",
+      "loading": "Loading categories",
+      "error": "The categories could not be loaded",
+      "columns": {
+        "description": "Description",
+        "posts": "Posts"
+      },
+      "postsIn_one": "{{count}} post in {{title}}",
+      "postsIn_other": "{{count}} posts in {{title}}",
+      "posts_one": "The category is in {{count}} post. It stays, and shows without the category at once.",
+      "posts_other": "The category is in {{count}} posts. They stay, and show without the category at once.",
+      "empty": {
+        "title": "No categories yet",
+        "text": "Create the first one, and choose it for your posts.",
+        "create": "Create category"
+      }
     },
     "products": {
       "title": "Product descriptions",
