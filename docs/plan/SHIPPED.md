@@ -27,3 +27,4 @@ A row is added here when a deliverable is merged.
 | [D21](D21.md) | Content on collections and categories | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/27 |
 | [D22](D22.md) | Blog | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/28 |
 | [D23](D23.md) | The drawn looks of the second release | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/31 |
+| [D24](D24.md) | Medusa 2.23 and 2.24 | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/39 |
