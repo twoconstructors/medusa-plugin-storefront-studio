@@ -33,7 +33,7 @@ const test = base.extend<{
 })
 
 const HIDDEN = /^Your storefront has products, collections or categories/
-const LEADS = /^Visitors who open one of these are sent to this page/
+const LEADS = /^Visitors who open one of these are sent to the address of now/
 
 const oldAddresses = (page: Page) =>
   editor(page)
@@ -101,7 +101,7 @@ test("old addresses say their language, and that they lead nowhere offline", asy
     await tab(page, "Settings").click()
     await expect(
       editor(page).getByText(
-        "These lead to this page again once it is published."
+        "These lead to the address of now once this is published again."
       )
     ).toBeVisible()
 

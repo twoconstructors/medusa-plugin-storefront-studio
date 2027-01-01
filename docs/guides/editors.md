@@ -177,7 +177,7 @@ A message is personal data. Delete it when you no longer need it. Nothing else d
 | --- | --- |
 | **Publish** is grey | Point at it to read why. Often nothing has changed since the last time |
 | "Not saved" | The connection is lost. Leave the page open: it tries again by itself |
-| "Visitors may not find this page here" below an address | The shop has products, collections or categories at such addresses, such as `/products/towel`. You can publish, but choose another address unless your developer says that it works |
+| "Visitors may not find this here" below an address | The shop has something else at such addresses, such as a product at `/products/towel` or a post at `/blog/linen`. You can publish, but choose another address unless your developer says that it works |
 | An address is in use | Another published page has it. The message names that page |
 | "Missing image" | The image was deleted. Choose another one, or remove it |
 | A text shows "In this draft" and "Live now" | Someone changed the text in Medusa's own translation screen. Choose which one stays |

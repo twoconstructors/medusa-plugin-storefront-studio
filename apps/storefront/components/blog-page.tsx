@@ -4,6 +4,7 @@ import { getCategory, getPost, getPosts } from "../lib/blog"
 import { getSettings } from "../lib/content"
 import { linksIn } from "../lib/languages"
 import { metadataOf, pageMetadata } from "../lib/metadata"
+import { movedOrMissing } from "../lib/moved"
 import { CategoryContent } from "./category-content"
 import { PostContent } from "./post-content"
 import { PostList } from "./post-list"
@@ -29,6 +30,14 @@ async function find<Found>(
 ): Promise<Found | null> {
   const slug = decodedPart(parts.join("/"))
   return slug === null || locale === null ? null : await get(slug, locale)
+}
+
+/** What to do for an address of this type without an entry. */
+async function moved(type: string, { slug: parts, locale }: AtAddress): Promise<never> {
+  const slug = decodedPart(parts.join("/"))
+  return slug === null || locale === null
+    ? notFound()
+    : await movedOrMissing(type, slug, locale)
 }
 
 /** The number of a page of a list. Anything else is no address of ours. */
@@ -57,7 +66,7 @@ export const postMetadata = async (props: AtAddress) =>
 export async function PostPage(props: AtAddress) {
   const post = await find(props, getPost)
   if (!post) {
-    notFound()
+    return await moved("post", props)
   }
   // The originals are written in it, and have no language before their address.
   if (props.locale && post.alternates[0]?.locale === props.locale) {
@@ -76,7 +85,7 @@ export const categoryMetadata = async (props: AtAddress) =>
 export async function CategoryPage(props: AtAddress & Paged) {
   const category = await find(props, getCategory)
   if (!category) {
-    notFound()
+    return await moved("post_category", props)
   }
   const locale = props.locale ?? ""
   if (locale !== "" && category.alternates[0]?.locale === locale) {

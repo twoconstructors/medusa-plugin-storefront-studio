@@ -67,7 +67,8 @@ export const editorPath = (entry: {
 /** Of those that have no list of ours. */
 const EDITOR_PATHS: Record<string, string> = {
   collection: "/storefront/collections",
-  category: "/storefront/categories",
+  // Those of the blog are at `CATEGORIES_PATH`.
+  category: "/storefront/product-categories",
 }
 
 /** Medusa's own page of a record. */

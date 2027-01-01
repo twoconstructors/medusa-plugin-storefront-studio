@@ -3,7 +3,8 @@ import { decodedPart } from "../lib/address"
 import { getSettings } from "../lib/content"
 import { linksIn } from "../lib/languages"
 import { metadataOf, pageMetadata } from "../lib/metadata"
-import { getShop, getShops } from "../lib/shops"
+import { movedOrMissing } from "../lib/moved"
+import { getShop, getShops, SHOP } from "../lib/shops"
 import { ShopContent } from "./shop-content"
 import { SiteFrame } from "./site-frame"
 
@@ -20,7 +21,10 @@ export const shopMetadata = async (props: Props) =>
 export async function ShopPage(props: Props) {
   const shop = await find(props)
   if (!shop) {
-    notFound()
+    const slug = decodedPart(props.slug.join("/"))
+    return slug === null || props.locale === null
+      ? notFound()
+      : await movedOrMissing(SHOP, slug, props.locale)
   }
   // The originals are written in it, and have no language before their address.
   if (props.locale && shop.alternates[0]?.locale === props.locale) {

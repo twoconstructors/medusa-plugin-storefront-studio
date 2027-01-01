@@ -61,15 +61,16 @@ export const getPage = cache((slug: string, locale: string) =>
 )
 
 /**
- * Where the page is now that had this address before, without the language before
- * it. `null` when there is none. Only for an address without a page.
+ * Where the entry of this type is now that had this address before, without the
+ * language before it. `null` when there is none. Only for an address without one.
  */
 export async function getRedirect(
+  type: string,
   slug: string,
   locale: string
 ): Promise<string | null> {
   const answer = await getLive<{ redirect: Link }>(
-    `redirects/page/${encodeURIComponent(slug)}${localeQuery(locale)}`
+    `redirects/${type}/${encodeURIComponent(slug)}${localeQuery(locale)}`
   )
   return answer && answer.redirect.url
 }

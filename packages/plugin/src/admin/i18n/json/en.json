@@ -268,6 +268,74 @@
         "title": "No categories yet",
         "text": "Create the first one, and choose it for your posts.",
         "create": "Create category"
+      },
+      "forbidden": "Your role in Medusa may not see categories.",
+      "actions": {
+        "label": "Actions for the content of {{title}}",
+        "write": "Add content",
+        "unpublish": "Unpublish",
+        "delete": "Delete"
+      },
+      "openLive": {
+        "noStorefront": "No storefront is set up.",
+        "unknown": "The category could not be loaded, so its address isn’t known."
+      },
+      "write": {
+        "error": "The content of {{title}} could not be started"
+      },
+      "section": {
+        "title": "Storefront content",
+        "loading": "Loading the storefront content",
+        "failed": "The storefront content could not be loaded.",
+        "gone": "This category no longer exists in Medusa.",
+        "none": "None yet. Your storefront shows the plain description above. The first draft starts from it.",
+        "noneAtAll": "None yet. Here you can add a text and blocks, which your storefront shows with the products of this category.",
+        "edit": "Edit storefront content"
+      },
+      "editor": {
+        "title": "Category content",
+        "loading": "Loading the content",
+        "error": "The content could not be loaded",
+        "missing": {
+          "title": "This content doesn’t exist",
+          "text": "It may have been deleted, on its own or with its category.",
+          "back": "Show all categories"
+        },
+        "keeps": "keeps its name and products from Medusa.",
+        "inactive": "It isn’t active in Medusa, or is internal, so visitors don’t see it. You can publish its content already. The preview shows only that.",
+        "inactiveAbove": "A category above it isn’t active in Medusa, or is internal, so visitors don’t see its content. You can publish it already.",
+        "open": "Open category",
+        "gone": "This category no longer exists in Medusa, and its content is deleted with it. Copy the texts that you want to keep.",
+        "forbidden": "Your role in Medusa may not see categories, so the name of this one isn’t shown. You can still edit and publish its content.",
+        "failed": "The category could not be loaded from Medusa. You can still edit and publish its content.",
+        "notShown": {
+          "gone": {
+            "title": "This category doesn’t exist",
+            "text": "It was deleted in Medusa."
+          }
+        },
+        "publish": "Publish the content of {{title}}",
+        "publishNoName": "Publish this content",
+        "live": "The content of {{title}} is live",
+        "liveNoName": "The content is live",
+        "published": "The content of {{title}} is published",
+        "publishedNoName": "The content is published",
+        "itsChannels": "Goes live at once in all sales channels, because Medusa has none for a category.",
+        "liveLater": "Visitors can’t see this category in Medusa now. They see the content once they can.",
+        "onceSeen": "Visitors see it as soon as they can see the category."
+      },
+      "thenPlain": "Visitors get Medusa’s plain description instead, at once and in every language.",
+      "thenNothing": "Visitors will see only the products of this category, at once and in every language.",
+      "unpublish": {
+        "notLive": "This content isn’t published.",
+        "title": "Unpublish the content of {{title}}?",
+        "stays": "The content, its translations and its history stay here, so you can publish it again.",
+        "done": "The content of {{title}} was unpublished"
+      },
+      "delete": {
+        "title": "Delete the content of {{title}}?",
+        "text": "The content is deleted with its translations and all earlier versions. It can’t be undone. The category stays.",
+        "done": "The content of {{title}} was deleted"
       }
     },
     "products": {
@@ -451,76 +519,6 @@
       "delete": {
         "title": "Delete the content of {{title}}?",
         "text": "The content is deleted with its translations and all earlier versions. It can’t be undone. The collection stays.",
-        "done": "The content of {{title}} was deleted"
-      }
-    },
-    "categories": {
-      "forbidden": "Your role in Medusa may not see categories.",
-      "actions": {
-        "label": "Actions for the content of {{title}}",
-        "write": "Add content",
-        "unpublish": "Unpublish",
-        "delete": "Delete"
-      },
-      "openLive": {
-        "noStorefront": "No storefront is set up.",
-        "unknown": "The category could not be loaded, so its address isn’t known."
-      },
-      "write": {
-        "error": "The content of {{title}} could not be started"
-      },
-      "section": {
-        "title": "Storefront content",
-        "loading": "Loading the storefront content",
-        "failed": "The storefront content could not be loaded.",
-        "gone": "This category no longer exists in Medusa.",
-        "none": "None yet. Your storefront shows the plain description above. The first draft starts from it.",
-        "noneAtAll": "None yet. Here you can add a text and blocks, which your storefront shows with the products of this category.",
-        "edit": "Edit storefront content"
-      },
-      "editor": {
-        "title": "Category content",
-        "loading": "Loading the content",
-        "error": "The content could not be loaded",
-        "missing": {
-          "title": "This content doesn’t exist",
-          "text": "It may have been deleted, on its own or with its category.",
-          "back": "Show all categories"
-        },
-        "keeps": "keeps its name and products from Medusa.",
-        "inactive": "It isn’t active in Medusa, or is internal, so visitors don’t see it. You can publish its content already. The preview shows only that.",
-        "inactiveAbove": "A category above it isn’t active in Medusa, or is internal, so visitors don’t see its content. You can publish it already.",
-        "open": "Open category",
-        "gone": "This category no longer exists in Medusa, and its content is deleted with it. Copy the texts that you want to keep.",
-        "forbidden": "Your role in Medusa may not see categories, so the name of this one isn’t shown. You can still edit and publish its content.",
-        "failed": "The category could not be loaded from Medusa. You can still edit and publish its content.",
-        "notShown": {
-          "gone": {
-            "title": "This category doesn’t exist",
-            "text": "It was deleted in Medusa."
-          }
-        },
-        "publish": "Publish the content of {{title}}",
-        "publishNoName": "Publish this content",
-        "live": "The content of {{title}} is live",
-        "liveNoName": "The content is live",
-        "published": "The content of {{title}} is published",
-        "publishedNoName": "The content is published",
-        "itsChannels": "Goes live at once in all sales channels, because Medusa has none for a category.",
-        "liveLater": "Visitors can’t see this category in Medusa now. They see the content once they can.",
-        "onceSeen": "Visitors see it as soon as they can see the category."
-      },
-      "thenPlain": "Visitors get Medusa’s plain description instead, at once and in every language.",
-      "thenNothing": "Visitors will see only the products of this category, at once and in every language.",
-      "unpublish": {
-        "notLive": "This content isn’t published.",
-        "title": "Unpublish the content of {{title}}?",
-        "stays": "The content, its translations and its history stay here, so you can publish it again.",
-        "done": "The content of {{title}} was unpublished"
-      },
-      "delete": {
-        "title": "Delete the content of {{title}}?",
-        "text": "The content is deleted with its translations and all earlier versions. It can’t be undone. The category stays.",
         "done": "The content of {{title}} was deleted"
       }
     },
@@ -1485,8 +1483,8 @@
         "example": "/about-us",
         "old": {
           "title": "Old addresses",
-          "text": "Visitors who open one of these are sent to this page, unless another page has the address now.",
-          "text_offline": "These lead to this page again once it is published.",
+          "text": "Visitors who open one of these are sent to the address of now, unless something else is there.",
+          "text_offline": "These lead to the address of now once this is published again.",
           "failed": "The old addresses could not be loaded.",
           "everywhere": "Every language"
         }
@@ -1672,7 +1670,7 @@
         "unknown_block_entry": "This kind of block is no longer possible here. Remove it.",
         "disabled_block": "This kind of block is switched off in this store. Remove it.",
         "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens, with single slashes between the parts, and at most 255 characters.",
-        "hidden_address": "Your storefront has products, collections or categories at addresses like this, so visitors may not find this page here."
+        "hidden_address": "Your storefront has something else at addresses like this, such as products or a blog, so visitors may not find this here."
       },
       "images": {
         "changed_in_medusa": "This image was changed in Medusa, under Settings → Translations. Choose which one to keep."

@@ -269,7 +269,7 @@ test("the content of a hidden category says so, and can be published", async ({
 }) => {
   const id = await makeSummer("category", { is_active: false })
   const entry = await write("category", id, { blocks: [hero("New in")] })
-  await openAdmin(page, `/storefront/categories/${entry}`)
+  await openAdmin(page, `/storefront/product-categories/${entry}`)
   await expect(box(page)).toContainText("It isn’t active in Medusa")
   await expect(
     frame(page).getByRole("heading", { name: "New in" })

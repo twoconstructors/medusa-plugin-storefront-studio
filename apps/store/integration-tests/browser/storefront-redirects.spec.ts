@@ -159,3 +159,40 @@ for (const path of [
     expect((await ask(`/${path}-not`)).status()).toBe(404)
   })
 }
+
+for (const [type, path] of [
+  ["post", "/blog"],
+  ["post_category", "/blog/categories"],
+  ["shop_location", "/locations"],
+]) {
+  test(`an old address of a ${type} leads to it`, async ({
+    ask,
+    get,
+    post,
+  }) => {
+    const shop = { address: "Brivibas 1", phone: "", summary: "" }
+    const fields = type === "shop_location" ? shop : {}
+    const { entry } = await post(ENTRIES, {
+      type,
+      title: "Old",
+      slug: "old",
+      fields,
+    })
+    await post(`${ENTRIES}/${entry.id}/publish`, { revision: 1 })
+    expect((await ask(`${path}/old`)).status()).toBe(200)
+    const { entry: stored } = await get(`${ENTRIES}/${entry.id}`)
+    await post(`${ENTRIES}/${entry.id}`, {
+      revision: stored.draft.revision,
+      title: "New",
+      slug: "new/one",
+      fields: stored.draft.fields,
+    })
+    await post(`${ENTRIES}/${entry.id}/publish`, {
+      revision: stored.draft.revision + 1,
+    })
+
+    expectRedirect(await ask(`${path}/old`), `${path}/new/one`)
+    expect((await ask(`${path}/new/one`)).status()).toBe(200)
+    expect((await ask(`${path}/nothing`)).status()).toBe(404)
+  })
+}
