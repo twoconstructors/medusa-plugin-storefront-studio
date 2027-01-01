@@ -32,7 +32,7 @@ const test = base.extend<{
   },
 })
 
-const HIDDEN = /^Your storefront has products, collections or categories/
+const HIDDEN = /^Your storefront has something else at addresses like this/
 const LEADS = /^Visitors who open one of these are sent to the address of now/
 
 const oldAddresses = (page: Page) =>

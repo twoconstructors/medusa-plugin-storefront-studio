@@ -25,6 +25,7 @@ const DE = "de-DE"
 const TEXTS = {
   collection: {
     several: "collections",
+    editors: "/storefront/collections",
     none: "None yet. Here you can add a text and blocks, which your storefront shows with the products of this collection.",
     first: "",
     summary: "Goes live at once in all sales channels, because Medusa has none for a collection.",
@@ -33,6 +34,8 @@ const TEXTS = {
   },
   category: {
     several: "categories",
+    // The categories of the blog have `/storefront/categories`.
+    editors: "/storefront/product-categories",
     none: "None yet. Your storefront shows the plain description above. The first draft starts from it.",
     first: "For warm days",
     summary: "Goes live at once in all sales channels, because Medusa has none for a category.",
@@ -54,7 +57,7 @@ const pathOf = (kind: Kind, id: string) => `/${TEXTS[kind].several}/${id}`
 const site = () => process.env.BROWSER_TEST_STOREFRONT_URL!
 
 for (const kind of ["collection", "category"] as const) {
-  const { several, none, first, summary: visibility, offline, unknown } =
+  const { several, editors, none, first, summary: visibility, offline, unknown } =
     TEXTS[kind]
 
   test(`the content of a ${kind} is begun on its page, and published`, async ({
@@ -73,7 +76,7 @@ for (const kind of ["collection", "category"] as const) {
 
     await addButton(page).click()
     await expect(page).toHaveURL(
-      new RegExp(`/app/storefront/${several}/sfentry_\\w+$`)
+      new RegExp(`/app${editors}/sfentry_\\w+$`)
     )
     await expect(editor(page)).toHaveAccessibleName("Summer")
     await expect(editor(page).getByRole("tab")).toHaveText(["Content", "History"])
@@ -140,7 +143,7 @@ for (const kind of ["collection", "category"] as const) {
     })
 
     // By its address on its own.
-    await openAdmin(page, `/storefront/${several}/${entry}`)
+    await openAdmin(page, `${editors}/${entry}`)
     await expect(description(page)).toHaveText("Light linen")
     await close(page)
     await expect(page).toHaveURL(new RegExp(`/app${pathOf(kind, id)}$`))
@@ -159,7 +162,7 @@ for (const kind of ["collection", "category"] as const) {
     await close(page)
     await expect(page).toHaveURL(new RegExp(`/app/${several}$`))
 
-    await page.goto(`/app/storefront/${several}/${entry}`)
+    await page.goto(`/app${editors}/${entry}`)
     await expect(editor(page)).toContainText("This content doesn’t exist")
     await button(page, `Show all ${several}`).click()
     await expect(page).toHaveURL(new RegExp(`/app/${several}$`))
@@ -235,7 +238,7 @@ for (const kind of ["collection", "category"] as const) {
     await page.route(route, (route) =>
       route.fulfill({ status: 403, json: { type: "forbidden", message: "No" } })
     )
-    await openAdmin(page, `/storefront/${several}/${entry}`)
+    await openAdmin(page, `${editors}/${entry}`)
     await expect(box(page)).toContainText(`Your role in Medusa may not see ${several}`)
     await expect(
       frame(page).getByRole("heading", { name: "New in" })
@@ -269,7 +272,7 @@ test("the content of a hidden category says so, and can be published", async ({
 }) => {
   const id = await makeSummer("category", { is_active: false })
   const entry = await write("category", id, { blocks: [hero("New in")] })
-  await openAdmin(page, `/storefront/product-categories/${entry}`)
+  await openAdmin(page, `${TEXTS.category.editors}/${entry}`)
   await expect(box(page)).toContainText("It isn’t active in Medusa")
   await expect(
     frame(page).getByRole("heading", { name: "New in" })
