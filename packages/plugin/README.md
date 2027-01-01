@@ -127,13 +127,13 @@ For anything else, such as an address for each sales channel, leave the option o
 
 ### Newer versions
 
-[Site settings](#site-settings) says whether npm has a newer version of the plugin. For that, your server asks `registry.npmjs.org` when someone opens that screen, at most once a day, or again after a restart. It sends the name of the package and nothing about your store. To switch that off:
+[Site settings](#site-settings) says whether npm has a newer version of the plugin. For that, your server asks `registry.npmjs.org` when someone opens that screen, at most once a day, or again after a restart. Each server process asks for itself. It sends the name of the package and nothing about your store. To switch that off:
 
 ```ts
 options: { updateCheck: false }
 ```
 
-The screen then has the installed version only, as it does when npm does not answer.
+The screen then has only the installed version and the changelog. When npm does not answer, it has what npm said last, if anything.
 
 ### Your own blocks
 

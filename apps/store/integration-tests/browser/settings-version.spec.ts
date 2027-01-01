@@ -35,16 +35,13 @@ test("the newest version is up to date, and a newer one is named", async ({
   makeOwn,
 }) => {
   const id = await makeOwn(await makeChannel("Outlet"), { site_name: "Outlet" })
-  const now = new Date()
-  const time = now.toLocaleTimeString("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-  })
+  const now = new Date(2027, 0, 1, 14, 20)
+  await page.clock.setFixedTime(now)
   await answer(page, null, now)
   await openAdmin(page, PATH)
   await expect(card(page)).toContainText("Version 0.3.0")
   await expect(card(page).getByText("Up to date", { exact: true })).toBeVisible()
-  await expect(card(page)).toContainText(`Checked today, ${time}`)
+  await expect(card(page)).toContainText("Checked today, 14:20")
   const link = card(page).getByRole("link")
   await expect(link).toHaveText("Changelog")
   await expect(link).toHaveAttribute("href", CHANGELOG)

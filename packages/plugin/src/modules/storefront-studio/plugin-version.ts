@@ -55,10 +55,13 @@ export class UpdateCheck {
   }
 }
 
-/** Such as `0.3.0` or `1.0.0-beta.1`. */
-const VERSION = /^(\d+)\.(\d+)\.(\d+)(-[\w.-]+)?$/
+/** Such as `0.3.0`, `1.0.0-beta.1` or, from a local build, `0.3.0+a1b2c3`. */
+const VERSION = /^(\d+)\.(\d+)\.(\d+)(-[\w.-]+)?(\+[\w.-]+)?$/
 
-/** Whether `version` comes after `other`. One before a release comes before it. */
+/**
+ * Whether `version` comes after `other`. One before a release comes before it,
+ * and two before the same release are not compared.
+ */
 export function isNewer(version: string, other: string): boolean {
   const one = VERSION.exec(version)
   const two = VERSION.exec(other)

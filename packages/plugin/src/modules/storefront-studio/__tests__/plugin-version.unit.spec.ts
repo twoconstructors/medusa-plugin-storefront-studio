@@ -21,6 +21,7 @@ describe("isNewer", () => {
     ["1.0.0", "0.99.99"],
     ["0.10.0", "0.9.0"],
     ["0.3.0", "0.3.0-beta.1"],
+    ["0.4.0", "0.3.0+a1b2c3"],
   ])("says that %s comes after %s, and not before it", (newer, older) => {
     expect(isNewer(newer, older)).toBe(true)
     expect(isNewer(older, newer)).toBe(false)
