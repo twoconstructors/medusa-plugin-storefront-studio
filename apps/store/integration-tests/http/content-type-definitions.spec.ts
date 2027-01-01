@@ -105,6 +105,8 @@ medusaIntegrationTestRunner({
           "category",
           "settings",
           "menu",
+          "post",
+          "post_category",
           "shop_location",
         ])
         expect(data.content_types.at(-1)).toEqual(SHOP_LOCATION)
@@ -238,6 +240,8 @@ describe("the option contentTypes", () => {
     "category",
     "settings",
     "menu",
+    "post",
+    "post_category",
   ]
   beforeEach(() => registerStoreDefinitions({}, {}))
 
@@ -265,7 +269,7 @@ describe("the option contentTypes", () => {
 
     const [one, two] = [...contentTypes.values()]
       .slice(-2)
-      .map(describeContentType)
+      .map((type) => describeContentType(type))
     expect(one).toEqual({
       type: "event",
       label: "Event",
@@ -308,7 +312,7 @@ describe("the option contentTypes", () => {
 
     ["contentTypes[0].type", "a name of", [event({ type: "My event" })]],
     ["contentTypes[1].type", '"event" is repeated', [event(), other({ type: "event" })]],
-    ...[...OWN, "post", "post_category", "http",
+    ...[...OWN, "http",
       "https", "mailto", "tel", "constructor",
     ].map((type): [string, string, unknown] => [
       "contentTypes[0].type",
@@ -324,6 +328,7 @@ describe("the option contentTypes", () => {
     ["contentTypes[0].path", '":slug" as its only placeholder', [event({ path: "/events/:handle" })]],
     ["contentTypes[0].path", 'is that of "page"', [event({ path: "/:slug" })]],
     ["contentTypes[0].path", 'is that of "page"', [event({ path: "/info/:slug/" })], { paths: { page: "/info/:slug" } }],
+    ["contentTypes[0].path", 'is that of "post"', [event({ path: "/blog/:slug" })]],
     ["contentTypes[0].path", 'is that of "product"', [event({ path: "/products/:slug" })]],
     ["contentTypes[1].path", 'is that of "event"', [event(), other({ path: "/events/:slug" })]],
 

@@ -16,6 +16,7 @@ import {
   type RecordIds,
   type RecordKind,
 } from "../../definitions/records"
+import { toDay } from "./date-filter"
 import { emptyContent } from "./definitions"
 import type {
   CreateEntry,
@@ -42,6 +43,8 @@ export type ListedEntry = RecordIds & {
   live: { title: string; slug: string } | null
   /** Where the entry is in use. A `null` channel is the default. */
   placements: { id: string; role: string; sales_channel_id: string | null }[]
+  /** Of a category of posts, in a list: how many drafts are in it. */
+  post_count?: number | null
   draft: {
     title: string
     slug: string
@@ -53,8 +56,11 @@ export type ListedEntry = RecordIds & {
 
 /** Only a list has the status of the translations, for each language of the store. */
 export type EntryInList = Omit<ListedEntry, "draft"> & {
-  /** And the number of items in the lists that the entry itself has. */
-  draft: ListedEntry["draft"] & { item_count: number | null }
+  /**
+   * And the number of items in the lists that the entry itself has, with those of its
+   * own fields that the list of its type shows.
+   */
+  draft: ListedEntry["draft"] & { item_count: number | null; fields: Record<string, unknown> }
   translation_status: LanguageStatus[]
 }
 
@@ -405,7 +411,15 @@ export const createDefaultSettings: CreateEntry<Entry> = async () => {
 export const sendSettings = sendDraft(SETTINGS)
 
 export const publishDraft: PublishDraft<Entry> = ({ id, draft }) =>
-  sendChange(`${pathOf(id)}/publish`, { revision: draft.revision }, true)
+  sendChange(
+    `${pathOf(id)}/publish`,
+    {
+      revision: draft.revision,
+      // A post without a date gets the day where its editor is, not the server's.
+      today: toDay(new Date()),
+    },
+    true
+  )
 
 export const restoreVersion: RestoreVersion<Entry> = ({ id, draft }, number) =>
   sendChange<{ entry: Entry; warnings: ContentError[] }>(

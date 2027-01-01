@@ -17,6 +17,11 @@ export type PublishEntryWorkflowInput = {
   /** The draft's revision to publish. */
   revision: number
   user_id: string | null
+  /**
+   * The day, such as `2027-01-31`, where the publish is made: what gets the day of
+   * its first publish gets this one. Without it, that is the day in UTC.
+   */
+  today?: string
 }
 
 /**
@@ -32,6 +37,7 @@ export const storefrontStudioPublishEntryWorkflow = createWorkflow(
     const content = checkPublishStep({
       entry: current,
       revision: input.revision,
+      today: input.today,
     })
     const validate = createHook("validate", {
       id: input.id,

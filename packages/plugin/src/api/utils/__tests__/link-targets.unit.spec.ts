@@ -52,8 +52,8 @@ it("puts each target where the store's option has its kind", async () => {
   ]
   const targets = await targetsOf(scope, [...links, "/typed"], ["sc_1"], null, null)
   expect(links.map((link) => targets.get(link))).toEqual([
-    { url: "/pages/about", name: "About" },
-    { url: "/", name: "Home" },
+    { url: "/pages/about", name: "About", slug: "about" },
+    { url: "/", name: "Home", slug: "home" },
     { url: "/p/a%20b/a%20b.html", name: "Shirt" },
     { url: "/c/summer", name: "Summer" },
     { url: "/k/linen", name: "Linen" },

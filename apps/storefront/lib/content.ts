@@ -14,6 +14,7 @@ import type {
 } from "medusa-storefront-studio-react"
 import { cache } from "react"
 import { getCachedFromStore, getFromStore } from "./medusa"
+import type { PreviewCategory, PreviewPost } from "./blog"
 import type { PreviewShop } from "./shops"
 
 export type Page = Entry<PageFields>
@@ -31,6 +32,15 @@ export type PreviewListing =
       collection_id: string
     })
   | (PreviewEntry<CategoryFields> & { type: "category"; category_id: string })
+
+/** What can be previewed, which its `type` tells apart. */
+export type Preview =
+  | PreviewPage
+  | PreviewProduct
+  | PreviewListing
+  | PreviewPost
+  | PreviewCategory
+  | PreviewShop
 
 /** Why there is nothing to preview. */
 export type PreviewProblem = "refused" | "missing" | "failed"
@@ -163,9 +173,7 @@ export async function getPreview(
   id: string,
   token: string,
   locale: string
-): Promise<
-  PreviewPage | PreviewProduct | PreviewListing | PreviewShop | PreviewProblem
-> {
+): Promise<Preview | PreviewProblem> {
   if (!SENDABLE.test(token)) {
     return "refused"
   }

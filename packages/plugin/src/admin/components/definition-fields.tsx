@@ -21,6 +21,7 @@ import { useHasTargets } from "../lib/edited-type"
 import { fieldRows } from "../lib/field-rows"
 import { isUnshowable, misfitOf } from "../lib/misfits"
 import { idsIn } from "../lib/references"
+import { CategoriesField } from "./categories-field"
 import { CollectionField } from "./collection-field"
 import { DateField } from "./date-field"
 import { FormField, type ControlProps } from "./form-field"
@@ -171,7 +172,7 @@ const DefinitionField = ({
           ? undefined
           : (hint ?? (fieldDescriptionOf(type, field) || undefined))
       }
-      isOptional={!required && kind !== "boolean"}
+      isOptional={!required && kind !== "boolean" && !field.publish_day}
       isInline={kind === "boolean"}
       kept={
         isBroken && (
@@ -338,6 +339,15 @@ export const FieldControl = ({
           label={label}
           path={path}
           error={error}
+          value={idsIn(value)}
+          onChange={choose}
+        />
+      )
+    case "entries":
+      return (
+        <CategoriesField
+          {...control}
+          label={label}
           value={idsIn(value)}
           onChange={choose}
         />

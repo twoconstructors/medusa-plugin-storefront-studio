@@ -1,6 +1,8 @@
 import {
   DocumentText,
+  Folder,
   FolderOpen,
+  Newspaper,
   ShoppingBag,
   SquaresPlus,
   Tag,
@@ -13,6 +15,8 @@ import { useDefinitions } from "./entries"
 
 const ICONS: Record<string, ComponentType> = {
   page: DocumentText,
+  post: Newspaper,
+  post_category: Folder,
   product: ShoppingBag,
   collection: Tag,
   category: FolderOpen,

@@ -16,6 +16,11 @@ export const MESSAGES_PATH = "/storefront/messages"
 
 export const PRODUCTS_PATH = "/storefront/products"
 
+export const POSTS_PATH = "/storefront/posts"
+
+/** Of posts. Those of products are Medusa's. */
+export const CATEGORIES_PATH = "/storefront/categories"
+
 export const MENUS_PATH = "/storefront/menus"
 
 export const SETTINGS_PATH = "/storefront/settings"
@@ -29,6 +34,8 @@ export const listPath = (type: string): string => LIST_PATHS[type] ?? `${CONTENT
 
 const LIST_PATHS: Record<string, string> = {
   page: PAGES_PATH,
+  post: POSTS_PATH,
+  post_category: CATEGORIES_PATH,
   product: PRODUCTS_PATH,
   collection: "/collections",
   category: "/categories",
@@ -116,6 +123,13 @@ export const sectionGroups: SectionGroup[] = [
       { label: "storefrontStudio.menus.title", path: MENUS_PATH },
       { label: "storefrontStudio.media.title", path: MEDIA_PATH },
       { label: "storefrontStudio.messages.title", path: MESSAGES_PATH },
+    ],
+  },
+  {
+    label: "storefrontStudio.menu.blog",
+    sections: [
+      { label: "storefrontStudio.posts.title", path: POSTS_PATH },
+      { label: "storefrontStudio.categories.title", path: CATEGORIES_PATH },
     ],
   },
   {

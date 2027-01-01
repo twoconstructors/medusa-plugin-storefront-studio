@@ -60,7 +60,7 @@ export function findHidden(
   ]
     // With the same form for both, the storefront has to look for each anyway.
     .filter((path) => formOf(path) !== formOf(own))
-    .map(matcherOf)
+    .map((path) => matcherOf(path, own))
   return [
     { path: "slug", slug },
     ...Object.entries(translations).map(([locale, translation]) => ({
@@ -88,11 +88,19 @@ const withoutEnd = (path: string): string => path.replace(/\/$/, "")
 const formOf = (path: string): string =>
   withoutEnd(path).split(PLACEHOLDER).join(":")
 
-/** Finds the addresses of a path, in which a handle is one part. */
-const matcherOf = (path: string): RegExp =>
-  new RegExp(
+/**
+ * Finds the addresses of a path. A handle is one part, and a slug can be several.
+ * Only below the own path does it count as that: an entry at `/blog/a/b` is not
+ * hidden by the pages at `/:slug`, but by the categories at `/blog/a/:slug`.
+ */
+const matcherOf = (path: string, own: string): RegExp => {
+  const [start] = path.split(PLACEHOLDER)
+  const [ownStart] = own.split(PLACEHOLDER)
+  const isBelow = start !== ownStart && start.startsWith(ownStart)
+  return new RegExp(
     `^${withoutEnd(path)
       .split(PLACEHOLDER)
       .map((text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-      .join("[^/]+")}$`
+      .join(path.includes(":slug") && isBelow ? ".+" : "[^/]+")}$`
   )
+}

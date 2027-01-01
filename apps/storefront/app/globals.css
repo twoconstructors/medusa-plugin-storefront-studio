@@ -355,7 +355,8 @@ h3 {
   text-decoration: none;
 }
 
-.shop img {
+.shop img,
+.post img {
   display: block;
   max-width: 100%;
   height: auto;
@@ -390,4 +391,34 @@ h3 {
   gap: 1rem;
   padding: 0;
   list-style: none;
+}
+
+.posts {
+  display: grid;
+  gap: 2.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.posts img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.posts h2 {
+  margin: 1rem 0 0;
+}
+
+.post-facts {
+  margin: 0.25rem 0;
+  font-size: 0.9rem;
+}
+
+.post-pages {
+  display: flex;
+  gap: 2rem;
+  margin-top: 2rem;
 }

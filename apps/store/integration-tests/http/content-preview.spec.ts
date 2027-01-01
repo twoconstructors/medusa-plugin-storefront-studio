@@ -259,6 +259,8 @@ medusaIntegrationTestRunner({
                 collection: "/collections/:handle",
                 category: "/categories/:handle",
                 shop_location: "/locations/:slug",
+                post: "/blog/:slug",
+                post_category: "/blog/categories/:slug",
               },
             },
           ],

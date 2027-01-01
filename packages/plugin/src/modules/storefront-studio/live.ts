@@ -100,6 +100,13 @@ export type PreviousLive = {
   live: LiveState
   /** What it had as its old addresses. */
   old_addresses: OldAddressRow[]
+  /** What a publish changed in the own fields of the draft, if anything. */
+  completed?: {
+    /** Of the draft, which keeps it. */
+    revision: number
+    before: DraftContent["fields"]
+    after: DraftContent["fields"]
+  }
 }
 
 /**

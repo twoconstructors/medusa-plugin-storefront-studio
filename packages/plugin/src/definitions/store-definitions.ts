@@ -62,8 +62,6 @@ const RESERVED_TYPES = [
   // The admin's names for what a link can lead to beside entries.
   "address",
   "heading",
-  "post",
-  "post_category",
   "http",
   "https",
   "mailto",
@@ -94,6 +92,7 @@ const COLUMNS: Record<
   products: { column: "array", canBeTranslatable: false },
   number: { column: "number", canBeTranslatable: false },
   date: { column: "text", canBeTranslatable: false },
+  entries: { column: "array", canBeTranslatable: false },
   boolean: { column: "boolean", canBeTranslatable: false },
 }
 

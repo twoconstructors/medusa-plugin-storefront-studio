@@ -44,6 +44,7 @@ import {
 import { isHomepage } from "../lib/homepages"
 import { ImageSavedContext } from "../lib/image-saved"
 import { asOwner } from "../lib/leftovers"
+import { POST } from "../lib/post-categories"
 import { placesOf, shownPath, type Place } from "../lib/places"
 import { returnFocusTo } from "../lib/return-focus"
 import {
@@ -505,6 +506,17 @@ const Editor = ({
     }),
     seo_image: t("storefrontStudio.editor.search.image"),
   }
+  const postHints =
+    type === POST
+      ? {
+          excerpt: t("storefrontStudio.editor.post.excerpt"),
+          ...(!content.fields.date && {
+            date: t(
+              `storefrontStudio.editor.post.${isPublished ? "sameDate" : "date"}`
+            ),
+          }),
+        }
+      : undefined
   const searchTitleId = useId()
   const listOf = (field: FieldDescription) => (
     <ListField
@@ -720,7 +732,7 @@ const Editor = ({
                     )}
                   </>
                 )}
-                {isPage && ownFields(contentFields)}
+                {isPage && ownFields(contentFields, postHints)}
                 {isStoreType(type) && !translating && (
                   <Leftovers
                     group="content_types"

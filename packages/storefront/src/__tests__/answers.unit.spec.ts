@@ -35,6 +35,8 @@ import type {
   Menu,
   MenuItem,
   PageFields,
+  PostCategoryFields,
+  PostFields,
   PreviewEntry,
   ProductFields,
   ProductGridFields,
@@ -77,6 +79,12 @@ const image: Image = {
   height: null,
 }
 const images = new Map([["image_1", image]])
+const targets = new Map([
+  [
+    "post_category:sfentry_1",
+    { name: "a", slug: "b", url: "/blog/categories/b" },
+  ],
+])
 
 const page: PageFields = {
   seo_title: "a",
@@ -84,6 +92,21 @@ const page: PageFields = {
   seo_image: image,
   hide_from_search: true,
 }
+const categoryOfPost = {
+  id: "sfentry_1",
+  title: "a",
+  slug: "b",
+  url: "/blog/categories/b",
+}
+const post: PostFields = {
+  ...page,
+  excerpt: "a",
+  cover: image,
+  author: "b",
+  date: "2027-01-31",
+  categories: [categoryOfPost],
+}
+const category: PostCategoryFields = { ...page, description: "a" }
 const product: ProductFields = { description: document }
 const described: CollectionFields & CategoryFields = { description: document }
 const settings: SettingsFields = {
@@ -150,6 +173,15 @@ const emptyPage: PageFields = {
   seo_image: null,
   hide_from_search: false,
 }
+const emptyPost: PostFields = {
+  ...emptyPage,
+  excerpt: "",
+  cover: null,
+  author: "",
+  date: null,
+  categories: [],
+}
+const emptyCategory: PostCategoryFields = { ...emptyPage, description: "" }
 const emptyProduct: ProductFields = { description: null }
 const emptyDescribed: CollectionFields & CategoryFields = { description: null }
 const emptySettings: SettingsFields = {
@@ -228,7 +260,7 @@ const fieldsOf = (
   definition: Definition | undefined,
   row: object,
   items?: ListRows
-) => toStoreFields(definition!, { ...row }, { images, targets: new Map() }, {}, items)
+) => toStoreFields(definition!, { ...row }, { images, targets }, {}, items)
 
 describe("the types of the answers", () => {
   it("are those of the plugin", () => {
@@ -244,10 +276,25 @@ describe("the types of the answers", () => {
       "category",
       "settings",
       "menu",
+      "post",
+      "post_category",
     ])
     const type = contentTypes.get("page")
     expect(fieldsOf(type, { ...page, seo_image: "image_1" })).toEqual(page)
     expect(fieldsOf(type, {})).toEqual(emptyPage)
+    const postType = contentTypes.get("post")
+    const named = {
+      cover: "image_1",
+      seo_image: "image_1",
+      categories: ["sfentry_1", "sfentry_gone"],
+    }
+    expect(fieldsOf(postType, { ...post, ...named })).toEqual(post)
+    expect(fieldsOf(postType, {})).toEqual(emptyPost)
+    const categoryType = contentTypes.get("post_category")
+    expect(
+      fieldsOf(categoryType, { ...category, seo_image: "image_1" })
+    ).toEqual(category)
+    expect(fieldsOf(categoryType, {})).toEqual(emptyCategory)
     const productType = contentTypes.get("product")
     expect(fieldsOf(productType, { description: stored })).toEqual(product)
     expect(fieldsOf(productType, {})).toEqual(emptyProduct)

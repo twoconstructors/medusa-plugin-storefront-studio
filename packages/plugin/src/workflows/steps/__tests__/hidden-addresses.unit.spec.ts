@@ -2,6 +2,8 @@ import { findHidden } from "../hidden-addresses"
 
 const PATHS = {
   page: "/:slug",
+  post: "/blog/:slug",
+  post_category: "/blog/categories/:slug",
   product: "/products/:handle",
   collection: "/c.1/:handle/",
   category: "/categories/:handle",
@@ -45,6 +47,28 @@ describe("findHidden", () => {
   it("takes a path for what it says", () => {
     expect(hidden("c-1/linen")).toBe(false)
     expect(hidden("linen", { collection: "/:handle" }, "/:handle/")).toBe(false)
+  })
+
+  it("knows the blog and the types of a store, whose addresses can have slashes", () => {
+    const paths = { ...PATHS, shop: "/shops/:slug" }
+    const isHidden = (type: string, slug: string) =>
+      findHidden(
+        type,
+        { slug, sales_channel_ids: null, translations: {} },
+        paths,
+        []
+      ).length > 0
+    expect(isHidden("page", "blog/linen")).toBe(true)
+    expect(isHidden("page", "blog/2027/linen")).toBe(true)
+    expect(isHidden("page", "shops/riga")).toBe(true)
+    expect(isHidden("post", "categories/news")).toBe(true)
+    expect(isHidden("post", "categories/news/old")).toBe(true)
+
+    expect(isHidden("page", "blog")).toBe(false)
+    expect(isHidden("post", "categories")).toBe(false)
+    expect(isHidden("post", "2027/linen")).toBe(false)
+    expect(isHidden("post_category", "news/old")).toBe(false)
+    expect(isHidden("shop", "latvia/riga")).toBe(false)
   })
 
   it("names each language", () => {

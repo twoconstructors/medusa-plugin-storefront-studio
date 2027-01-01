@@ -31,6 +31,7 @@ export const UnpublishDialog = ({ entry, ...props }: EntryDialogProps) => {
             })}
           </p>
           <p>{t("storefrontStudio.pages.unpublish.stays", { context })}</p>
+          <PostsOfCategory entry={entry} />
         </>
       }
       action={t("storefrontStudio.pages.actions.unpublish")}
@@ -40,6 +41,14 @@ export const UnpublishDialog = ({ entry, ...props }: EntryDialogProps) => {
       }
     />
   )
+}
+
+/** Of a category with posts, which lose it at once and stay as they are. */
+const PostsOfCategory = ({ entry: { post_count } }: { entry: ListedEntry }) => {
+  const { t } = useTranslation()
+  return post_count ? (
+    <p>{t("storefrontStudio.categories.posts", { count: post_count })}</p>
+  ) : null
 }
 
 export const DeleteDialog = ({ entry, ...props }: EntryDialogProps) => {
@@ -53,14 +62,17 @@ export const DeleteDialog = ({ entry, ...props }: EntryDialogProps) => {
       name={title}
       title={t("storefrontStudio.pages.delete.title", { title })}
       description={
-        <p>
-          {t(
-            entry.live
-              ? "storefrontStudio.pages.delete.textLive"
-              : "storefrontStudio.pages.delete.text",
-            { context }
-          )}
-        </p>
+        <>
+          <p>
+            {t(
+              entry.live
+                ? "storefrontStudio.pages.delete.textLive"
+                : "storefrontStudio.pages.delete.text",
+              { context }
+            )}
+          </p>
+          <PostsOfCategory entry={entry} />
+        </>
       }
       action={t("storefrontStudio.pages.actions.delete")}
       change={() => deleteEntry(entry.id)}

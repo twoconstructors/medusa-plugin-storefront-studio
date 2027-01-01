@@ -86,6 +86,8 @@ The Store API returns content as data, and your storefront decides how it looks.
 | A page by its address | [`GET /store/content/entries/page/:slug`](../../packages/plugin/README.md#get-storecontententriestypeslug) |
 | Where a page is now, after a `404` | [`GET /store/content/redirects/page/:slug`](../../packages/plugin/README.md#get-storecontentredirectstypeslug) |
 | All pages, for a sitemap | [`GET /store/content/entries/page`](../../packages/plugin/README.md#get-storecontententriestype) |
+| A post, or a category of posts | [`GET /store/content/entries/post/:slug`](../../packages/plugin/README.md#the-fields-of-the-blog), and `post_category` in place of `post` |
+| The posts of a blog, also of one category | [`GET /store/content/entries/post`](../../packages/plugin/README.md#a-list-of-posts) |
 | The rich description of a product | [`GET /store/content/products/:product_id`](../../packages/plugin/README.md#get-storecontentproductsproduct_id) |
 | The text and blocks of a collection or a category | [`GET /store/content/collections/:collection_id` and `/categories/:category_id`](../../packages/plugin/README.md#get-storecontentcollectionscollection_id-and-categoriescategory_id) |
 | A menu | [`GET /store/content/menus/:role`](../../packages/plugin/README.md#get-storecontentmenusrole) |
@@ -99,7 +101,7 @@ Things that are easy to miss:
 - **An address can have slashes,** such as `about/team`. Use a route that takes several parts, such as `[...slug]` in Next.js, and encode the whole address as one part of the request: `about%2Fteam`.
 - **When a page gets another address,** ask for the redirect after the `404`, and send the visitor there. Nothing else does it for links on other websites.
 - **Send the language** as `?locale=` or `x-medusa-locale` with each request. What is not translated comes in the original.
-- **Tell the plugin your addresses** if they differ from `/:slug`, `/products/:handle`, `/collections/:handle` and `/categories/:handle`, with the option [`paths`](../../packages/plugin/README.md#paths). Links and menus lead there.
+- **Tell the plugin your addresses** if they differ from `/:slug`, `/blog/:slug`, `/blog/categories/:slug`, `/products/:handle`, `/collections/:handle` and `/categories/:handle`, with the option [`paths`](../../packages/plugin/README.md#paths). Links and menus lead there.
 - **Name your menus** with the option [`menus`](../../packages/plugin/README.md#menus) if your storefront has other places than a header and a footer.
 
 ## 4. Set up the live preview

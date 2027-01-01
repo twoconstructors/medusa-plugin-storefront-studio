@@ -1,10 +1,10 @@
 # medusa-plugin-storefront-studio
 
-Content pages, navigation menus, rich product descriptions and site settings for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
+Content pages, a blog, navigation menus, rich product descriptions and site settings for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
 This is the reference: every option, screen, route, event and hook. To begin, read the [guide for developers](../../docs/guides/developers.md), from a new store to a live one. The people who write the content have [a guide for editors](../../docs/guides/editors.md).
 
-- **[In the admin](#the-storefront-section):** pages from seven kinds of blocks, [menus](#menus-in-the-admin), [product descriptions](#product-descriptions), [the content of collections and categories](#collections-and-categories), [site settings](#site-settings), [media](#media) and [messages from visitors](#messages-from-visitors), with [an editor](#the-editor) that translates, previews and publishes.
+- **[In the admin](#the-storefront-section):** pages from seven kinds of blocks, [a blog](#the-blog), [menus](#menus-in-the-admin), [product descriptions](#product-descriptions), [the content of collections and categories](#collections-and-categories), [site settings](#site-settings), [media](#media) and [messages from visitors](#messages-from-visitors), with [an editor](#the-editor) that translates, previews and publishes.
 - **[For your storefront](#read-content-in-a-storefront):** a Store API that returns content as data, and [React components](../storefront/README.md).
 - **For your store's code:** [blocks](#your-own-blocks) and [content types](#your-own-content-types) of your own, [events](#react-to-changes) and [a check before each publish](#check-a-page-before-it-is-published).
 
@@ -76,12 +76,14 @@ The editor opens the page at `url` and `preview_path` in a frame, with `type`, `
 
 ### Paths
 
-A link can lead to a page, an entry of [your store's own types](#your-own-content-types), a product, a collection or a category instead of an address. The Store API returns where that is now, so a link follows a page to its new address. Say where your storefront has each of them, if it is not where these defaults say:
+A link can lead to a page, a post or a category of [the blog](#the-blog), an entry of [your store's own types](#your-own-content-types), a product, a collection or a category instead of an address. The Store API returns where that is now, so a link follows a page to its new address. Say where your storefront has each of them, if it is not where these defaults say:
 
 ```ts
 options: {
   paths: {
     page: "/:slug",
+    post: "/blog/:slug",
+    post_category: "/blog/categories/:slug",
     product: "/products/:handle",
     collection: "/collections/:handle",
     category: "/categories/:handle",
@@ -399,7 +401,7 @@ contentTypes: [
 ],
 ```
 
-- **`type`** is what the type is called in the API, in links and in the admin's addresses. Never change it. It starts with a lower-case letter and has only those, digits and underscores. It cannot be one of the plugin's own types, `collection`, `category`, `post` or `post_category`, which the plugin keeps for itself, or `address`, `heading`, `http`, `https`, `mailto` or `tel`.
+- **`type`** is what the type is called in the API, in links and in the admin's addresses. Never change it. It starts with a lower-case letter and has only those, digits and underscores. It cannot be one of the plugin's own types, `collection` or `category`, which the plugin keeps for itself, or `address`, `heading`, `http`, `https`, `mailto` or `tel`.
 - **`label` and `plural`** are what editors call one entry and several.
 - **`path`** is where your storefront has the page of an entry, in the form of [the option `paths`](#paths) and with `:slug`. No other content can have the same one.
 - **`fields`** are [those of a block](#4-register-the-block). `{}` is enough for a type with a title and blocks only.
@@ -424,7 +426,7 @@ When a type's definition is gone, its entries stay stored, and work again when i
 
 ## The Storefront section
 
-Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages**, [**Menus**](#menus-in-the-admin), [**Media**](#media), [**Form messages**](#messages-from-visitors), [**Product descriptions**](#product-descriptions) and [**Site settings**](#site-settings). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
+Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages**, [**Menus**](#menus-in-the-admin), [**Posts** and **Categories**](#the-blog), [**Media**](#media), [**Form messages**](#messages-from-visitors), [**Product descriptions**](#product-descriptions) and [**Site settings**](#site-settings). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
 
 - **Translations** says "All ready", "1 of 2 ready" or "Not started", over the languages that are on for the page. A language is ready when no text is missing or out of date. Point at it, tap it or go to it with the keyboard to read which languages need work: how many of their texts are missing or out of date, or that they are not started. A page that is off in every language has nothing left to translate, so it says "All ready".
 - **On a phone,** a page has its title and its status, and its translations only when they need work. Tap it to open it, tap the translations to read which languages need work, or tap the three dots for its menu. The number of results is shown only when the list has more than one page. The button at the top opens the menu with the sections. In a window that is too narrow for all columns, the list scrolls sideways.
@@ -441,6 +443,17 @@ A homepage has a house beside its title that names its sales channels. It can be
 [Content types of your store](#your-own-content-types) are in the menu under **Your content**. Each has a list like that of the pages, with everything above but the homepage.
 
 The texts are in English.
+
+### The blog
+
+**Posts** and **Categories** are in the menu under **Blog**. Both have a list like that of the pages, and are written in [the editor](#the-editor) with drafts, translations, sales channels, the preview and history. There is nothing to set up: a store without a blog leaves both lists empty.
+
+- **A post** has an excerpt, a cover image, an author, a date and any number of categories, and blocks as a page has.
+- **The date** is filled in when the post is first published, with the day on which the editor does it, and can be changed. If you empty it later, the next publish brings back the one that was published last. The list and your storefront have the newest date first. A date in the future does not delay a publish. A copy of a post has no date.
+- **A category** has a name, an address and a description, and no blocks. Categories have no levels, and nothing to do with Medusa's categories of products. Their list says how many posts each has, drafts included, and leads to them.
+- **When a category is renamed, unpublished or deleted,** its posts show that at once and need no new publish. They stay live. A post whose draft still names a category that was deleted shows it as such in the editor, and is published without it.
+
+Your storefront needs a page for a post, one for a category and a list: [the fields](#the-fields-of-the-blog), [the list](#a-list-of-posts) and [the option `paths`](#paths) say what they get. [With React](../storefront/README.md#a-blog), the types and an example are there.
 
 ### Product descriptions
 
@@ -624,7 +637,7 @@ Adding or removing a language of the store sends no event of this plugin, so ref
 
 ### `GET /store/content/entries/:type/:slug`
 
-One entry with its blocks, in the order of the page. The types with addresses are `page` and [your store's own](#your-own-content-types); [the description of a product](#get-storecontentproductsproduct_id), [the content of a collection or a category](#get-storecontentcollectionscollection_id-and-categoriescategory_id) and [the site settings](#get-storecontentsettings) have routes of their own. With `/page/ueber-uns?locale=de-DE`:
+One entry with its blocks, in the order of the page. The types with addresses are `page`, [`post` and `post_category`](#the-fields-of-the-blog), and [your store's own](#your-own-content-types); [the description of a product](#get-storecontentproductsproduct_id), [the content of a collection or a category](#get-storecontentcollectionscollection_id-and-categoriescategory_id) and [the site settings](#get-storecontentsettings) have routes of their own. With `/page/ueber-uns?locale=de-DE`:
 
 ```json
 {
@@ -703,6 +716,43 @@ One entry with its blocks, in the order of the page. The types with addresses ar
 - **A list** has its items in order, as `[{ "id": "…", "fields": { … } }]`, and is `[]` when it is empty. An item has its `id` in every language, and keeps it when it is moved. Its fields have the forms above.
 - **A block that is limited to other languages** is left out, with the items of its list.
 - **New keys can appear** in an entry, a block, an item, a link, an image or a product. Ignore those you do not know, and skip a block whose `type` you have no component for.
+
+#### The fields of the blog
+
+A `post` has these `fields` beside its `blocks`:
+
+```json
+{
+  "excerpt": "What the harvest looked like this year.",
+  "cover": {
+    "url": "https://files.example.com/….jpg",
+    "alt": "A field of flax",
+    "width": 1600,
+    "height": 900
+  },
+  "author": "Anna",
+  "date": "2027-01-31",
+  "categories": [
+    {
+      "id": "sfentry_01…",
+      "title": "News",
+      "slug": "news",
+      "url": "/blog/categories/news"
+    }
+  ],
+  "seo_title": "",
+  "seo_description": "",
+  "seo_image": null,
+  "hide_from_search": false
+}
+```
+
+A `post_category` has a `description` and the same four fields for search engines, and its `blocks` are always `[]`.
+
+- **`date`** is the day of the post for its readers, which is not `published_at`. It is `null` only in [a preview](#preview-a-draft), while the draft has none.
+- **`categories`** are in the order of the draft and in the language of the answer. One that your visitors cannot see is left out: a category that is deleted, not published, off in the language or in none of the request's channels. The `slug` is its whole address, and `url` follows [the option `paths`](#paths).
+
+#### When there is nothing
 
 A type that does not exist, an address that does not exist in the language, a page that is not published, one that is off in the language and one that is in none of the request's channels all give the same answer, `404`:
 
@@ -900,7 +950,7 @@ When you cache the answer, refresh it after every [event of an entry](#react-to-
 
 ### `GET /store/content/entries/:type`
 
-The published entries of a type, for sitemaps and static builds. They have the form above, without `blocks`, but with the lists in their fields. The last published comes first.
+The published entries of a type, for sitemaps and static builds. They have the form above, without `blocks`, but with the lists in their fields. The last published comes first, and posts are [in the order of their date](#a-list-of-posts).
 
 ```json
 { "entries": [], "count": 0, "offset": 0, "limit": 20 }
@@ -909,6 +959,12 @@ The published entries of a type, for sitemaps and static builds. They have the f
 `limit` is 20 unless you give another, and at most 100. Use `offset` to get the next page. `count` is the number of entries on all pages. A publish, an unpublish or a delete between two requests moves the entries, so one can appear twice or be missed. An unknown type gives the same `404`, and so do `product`, `collection`, `category`, `settings` and `menu`, which have [routes](#get-storecontentproductsproduct_id) [of their](#get-storecontentsettings) [own](#get-storecontentmenusrole).
 
 The list includes pages that are hidden from search engines. Leave those with `fields.hide_from_search` out of a sitemap. Without a `locale`, it has every page, with its address in each language in `alternates`, so a sitemap needs no requests for the other languages. With a `locale`, it has the pages that are on in that language.
+
+#### A list of posts
+
+`GET /store/content/entries/post` has the newest `date` first, and posts of the same day by when they were created, the last one first. A date in the future does not hide a post.
+
+`category` finds the posts of one category, by its address in the language that you ask for: `/store/content/entries/post?category=neuigkeiten&locale=de-DE`. When there is no such category for your visitors, the answer is the `404` of an address, and a category without posts has an empty list. With another type than `post`, `category` gets a `400`.
 
 ### Preview a draft
 
@@ -968,7 +1024,7 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/entries/:id` | Returns the entry with its draft |
 | `POST /admin/content/entries/:id` | Saves the whole draft |
 | `DELETE /admin/content/entries/:id` | Deletes the entry and its history for good |
-| `POST /admin/content/entries/:id/publish` | Makes the draft live |
+| `POST /admin/content/entries/:id/publish` | Makes the draft live. `today`, such as `2027-01-31`, is the date for [a post](#the-blog) without one, and the day in UTC when you leave it out. A post that was published before gets the date of its last published version instead |
 | `POST /admin/content/entries/:id/unpublish` | Takes the entry offline; the draft and the history stay |
 | `POST /admin/content/entries/:id/duplicate` | Creates a new draft from this one |
 | `GET /admin/content/entries/:id/versions` | Lists the published versions, with `offset` and `limit` |
@@ -1056,7 +1112,7 @@ A Product grid has the ids of products, in order, and of a collection of your Me
 Saving, publishing and restoring need the draft's current `revision`, which is in `entry.draft` of every answer with an entry. Some answers have details of their own:
 
 - **`409`, `code: "revision_conflict"`:** someone saved the draft in the meantime. `revision`, `saved_at` and `saved_by` say which revision is current, and who saved it and when. Nothing was changed.
-- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. A path into a list goes on with the item, as in `blocks.<block id>.fields.questions.<question id>.fields.answer`. A block or an item without an `id` has its position there, from 0. `duplicate_id` is at an `id` that is there twice or that another page has, `invalid_id` at one that the server cannot have given, and `too_many_items` at a list with more than 100 items. `slug_in_use` also has `used_by`, with the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage. `unknown_image` is at a field with [an image that does not exist](#images), and `invalid_option` at a choice whose value is not one of [its options](#content-types-and-blocks). `invalid_number` is at a number that is not a whole one in its range. A field with products has `too_many_items` for more than 100, `duplicate_id` for a product that is there twice, and one `unknown_product` for each that does not exist, with its id in the message. A collection that does not exist gives `unknown_collection`. A link to something that does not exist has `unknown_page`, `unknown_entry`, `unknown_product`, `unknown_collection` or `unknown_category`. One answer lists at most 1000 products and collections that do not exist, and a publish is refused until there are none. `invalid_id` is at such a field too, for an id with more than 100 characters. `unknown_block` is at the `type` of a block that has no definition, `unknown_field` at a field that its definition does not have, and `disabled_block` at the `type` of a new block that is [switched off](#switch-off-change-or-remove-a-block). What the stored draft has already, unchanged and in the same block, is not refused for its definition: a save keeps it, and `warnings` has the same path and code. Only a warning, never an error, is `hidden_address`, for an address like `products/towel`: by [the option `paths`](#paths), or a storefront's `product_path`, something else is at addresses like it, and your storefront's code decides which one visitors see.
+- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. A path into a list goes on with the item, as in `blocks.<block id>.fields.questions.<question id>.fields.answer`. A block or an item without an `id` has its position there, from 0. `duplicate_id` is at an `id` that is there twice or that another page has, `invalid_id` at one that the server cannot have given, and `too_many_items` at a list with more than 100 items. `slug_in_use` also has `used_by`, with the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage. `unknown_image` is at a field with [an image that does not exist](#images), and `invalid_option` at a choice whose value is not one of [its options](#content-types-and-blocks). `invalid_number` is at a number that is not a whole one in its range. A field with products has `too_many_items` for more than 100, `duplicate_id` for a product that is there twice, and one `unknown_product` for each that does not exist, with its id in the message. A collection that does not exist gives `unknown_collection`. A link to something that does not exist has `unknown_page`, `unknown_entry`, `unknown_product`, `unknown_collection` or `unknown_category`. A category of a post that does not exist is no error: a publish leaves it out. One answer lists at most 1000 products and collections that do not exist, and a publish is refused until there are none. `invalid_id` is at such a field too, for an id with more than 100 characters. `unknown_block` is at the `type` of a block that has no definition, `unknown_field` at a field that its definition does not have, and `disabled_block` at the `type` of a new block that is [switched off](#switch-off-change-or-remove-a-block). What the stored draft has already, unchanged and in the same block, is not refused for its definition: a save keeps it, and `warnings` has the same path and code. Only a warning, never an error, is `hidden_address`, for an address like `products/towel`: by [the option `paths`](#paths), the `path` of a store's own type or a storefront's `product_path`, something else is at addresses like it, and your storefront's code decides which one visitors see.
 - **`400`, `code: "entry_in_use"`:** the page is a homepage, so it cannot be unpublished or deleted. `placements` says where.
 
 ### Old addresses
@@ -1131,16 +1187,17 @@ A menu is saved, published, restored and translated as a page is. It cannot be u
 | `role` | Entries that are used in this role, such as `homepage` or `menu:header`, in any sales channel |
 | `status` | `draft` for not live, `published`, or `changed` for live with changes that are not published |
 | `sales_channel_id` | Entries whose draft is in this channel, also those in all channels |
+| `category_id` | Posts whose draft is in one of these categories, by the ids of their entries |
 | `translations` | `ready` for entries with every text translated and up to date in every language, `not_started` for those without any translation, or `incomplete` for all between |
 | `created_at`, `updated_at` | Entries created, or last saved, in a period: `updated_at[$gte]=2026-12-01&updated_at[$lt]=2027-01-01` |
 
-- **Several values:** `id`, `role`, `status`, `sales_channel_id` and `translations` also take a list, as `status[]=draft&status[]=changed`, which finds the entries with any of them. More than 100 different values get a `400`.
+- **Several values:** `id`, `role`, `status`, `sales_channel_id`, `category_id` and `translations` also take a list, as `status[]=draft&status[]=changed`, which finds the entries with any of them. More than 100 different values get a `400`.
 - **Dates** take `$gte`, `$gt`, `$lte` and `$lt`, and are written as `2026-12-24`, which is its start in UTC, or with a time and a time zone, as `2026-12-24T10:00:00Z`. Encode the `+` of a time zone as `%2B`.
-- **`order`** is `title`, `created_at` or `updated_at`, with a `-` before it for descending. The last saved comes first when you leave it out.
+- **`order`** is `title`, `created_at` or `updated_at`, with a `-` before it for descending. The last saved comes first when you leave it out. For posts there is `date` too, which is that of the draft: with `-date`, those without one come first.
 - **Pages:** `limit` is 20 unless you give another, and at most 100. `count` is the number of entries on all pages.
 - **Anything unknown,** such as another status, column or operator, gets a `400`.
 
-An entry in the list has the keys of an entry elsewhere but `medusa_edits` and `old_addresses`, and its `draft` has no `fields`, `translations` and `blocks`. It has `item_count` instead, the number of items in the lists that the entry itself has, such as those of a menu, or `null` for a type without a list. `live` is what visitors see, as `{ title, slug }` in the original, or `null` when the entry is not live. When a new address is not published yet, `live.slug` is the one that works and `draft.slug` the one to come.
+An entry in the list has the keys of an entry elsewhere but `medusa_edits` and `old_addresses`, and its `draft` has no `translations` and `blocks`. Its `fields` are only those that a list shows: the `categories` and the `date` of a post, the `description` of a category, and none of the other types. A category has `post_count`, the number of posts whose draft is in it, which is `null` for every other type. The `draft` has `item_count` too, the number of items in the lists that the entry itself has, such as those of a menu, or `null` for a type without a list. `live` is what visitors see, as `{ title, slug }` in the original, or `null` when the entry is not live. When a new address is not published yet, `live.slug` is the one that works and `draft.slug` the one to come.
 
 Only an entry in the list, and one in [the list of products](#list-products-with-their-descriptions), has `translation_status`, which tells how far the draft's translations are in each language that the store has now:
 
@@ -1292,12 +1349,13 @@ Post this to `/admin/content/placements`. `sales_channel_id` is the channel, or 
 
 ### Write a link
 
-A field of the kind `link` takes an address, or a page, a product, a collection or a category by its id:
+A field of the kind `link` takes an address, or a page, another entry, a product, a collection or a category by its id:
 
 | Link | Leads to |
 | --- | --- |
 | `https://…`, `http://…`, `/contact`, `mailto:…`, `tel:…` | That address |
 | `page:sfentry_01…` | A page, by the id of its entry |
+| `post:sfentry_01…`, `post_category:sfentry_01…` | A post, or a category of posts, by the id of its entry |
 | `shop_location:sfentry_01…` | An entry of [your store's own types](#your-own-content-types), by its type and its id |
 | `product:prod_01…`, `collection:pcol_01…`, `category:pcat_01…` | One of Medusa's, by its id |
 
@@ -1436,19 +1494,21 @@ What visitors sent through a contact form. A role of Medusa needs the permission
 ```
 
 - **`fields`** are in the order of the form. `name` is the key under `fields` in a draft.
-- **`kind`** is `text`, `textarea`, `rich_text`, `link`, `image`, `boolean`, `date`, `select`, `number`, `products`, `collection` or `list`. Later versions add more.
+- **`kind`** is `text`, `textarea`, `rich_text`, `link`, `image`, `boolean`, `date`, `select`, `number`, `products`, `collection`, `entries` or `list`. Later versions add more.
 - **`item_label`** is only there for a `list`: what to call one of its items, such as `"Question"`.
 - **`fields` of a `list`** are those of its items, in the same form. A block and a content type can have lists, and an item has none. A `required` list needs an item to publish, and it is never `translatable` itself.
 - **`options`** is only there for a `select`: `[{ "value": "left", "label": "Left" }, …]`. An option can have a `description` too, a sentence that says what it does. A draft has the `value` of one of them, and the first one when you leave the field out. Any other value is refused.
 - **`min`, `max` and `default`** are only there for a `number`, which is a whole one. A draft has the `default` when you leave the field out. A `number` can also have a `description`, which says what it counts.
 - **`name_of`** is only there for the label of a menu's item, and `depth_field` for the list of its items: the link whose target gives the name when the label is empty, and the field that says how deep an item is.
+- **`entry_type`** is only there for `entries`, such as the categories of a post: the type of the entries whose ids it has, at most 100.
+- **`publish_day`** is only there, and `true`, for a `date` that a publish fills in when it is empty.
 - **`only_when`** is only there for a field that counts just while another one of the same block or item has a certain value: `{ "field": "source", "value": "products" }`. Otherwise it is not `required` and not shown to visitors, but a draft keeps its value.
 - **`required`** fields must be filled in to publish. A draft can leave them empty.
 - **`together`** has groups of fields that must be all filled in or all empty to publish. A `required` field in a group is needed in any case, and is reported once, as `required`.
 - **`description`** is a sentence that says what a block is for, or `null` when there is none.
 - **`is_addressed`** is only there for a content type. It is `false` when its entries have no title, address and sales channels of their own, such as a product's description and the site settings.
 - **`has_blocks`** is only there for a content type, and `false` for one without blocks.
-- **`plural` and `path`** are only there for a content type: the name for several entries and where a storefront has them, for [your store's own types](#your-own-content-types), and `null` for the plugin's.
+- **`plural` and `path`** are only there for a content type. `plural` is the name for several entries of [your store's own types](#your-own-content-types), and `null` for the plugin's. `path` is where a storefront has the entries of a type, also those of the blog, and `null` for `page`, whose path is [`paths.page`](#paths), and for types without addresses.
 - **`is_enabled`** is only there for a block. It is `false` for one that is [switched off](#switch-off-change-or-remove-a-block): a new one is refused, and one that a draft has can still be edited.
 
 ## React to changes

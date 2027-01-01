@@ -477,7 +477,7 @@ function fieldChanges(
         block,
         item,
         text: kind === "rich_text" ? plainTextOf(text) : text,
-        ...(isReference(kind) && { ids: idsIn(value) }),
+        ...((isReference(kind) || kind === "entries") && { ids: idsIn(value) }),
       },
     ]
   })

@@ -199,6 +199,7 @@ medusaIntegrationTestRunner({
                   fields: { description: rich("Soft linen") },
                   block_types: ["hero", "rich_text", "hero"],
                 },
+                post_count: null,
                 translation_status: [
                   {
                     locale: DE,

@@ -65,13 +65,12 @@ Everything an editor creates is an entry. One shared table holds what all entrie
 | Table | Main columns | Purpose |
 | --- | --- | --- |
 | `storefront_studio_entry` | `type`, `title`, `slug`, `record_id`, an “all channels” switch, `published_at` | The published entry; `record_id` is the Medusa product it describes, if any |
-| One per content type, such as `storefront_studio_page` | `entry_id` and the type’s own fields | Fields of pages, posts, categories, settings, menus and product descriptions |
+| One per content type, such as `storefront_studio_page` | `entry_id` and the type’s own fields | Fields of pages, posts, post categories, settings, menus and product descriptions. A post has the ids of its categories in its own row |
 | One per block type, such as `storefront_studio_hero` | `entry_id`, `rank`, `locales`, and the block’s own fields | The published blocks |
 | One per list, such as `storefront_studio_faq_item` or `storefront_studio_menu_item` | `entry_id`, the parent’s id, `rank`, and the item’s fields | Items inside a block or a content type |
 | `storefront_studio_entry_locale` | `entry_id`, `locale`, `slug`, `is_enabled` | The address in each translated language, and whether that language is live |
 | `storefront_studio_entry_channel` | `entry_id`, `sales_channel_id` | The sales channels of an entry that is not in all channels |
 | `storefront_studio_placement` | `role`, `sales_channel_id`, `entry_id` | Which entry a channel uses as its homepage, its settings, or a menu such as `menu:header` |
-| `storefront_studio_post_category` | `entry_id`, `category_id` | The categories of a post |
 | `storefront_studio_entry_version` | `entry_id`, `number`, `status`, `content`, `created_by` | The current draft and every published version, with the title, the address and who last edited it, so lists can search and sort |
 | `storefront_studio_form_submission` | `entry_id`, `entry_type`, `entry_title`, `block_id`, `locale`, `sales_channel_id`, `name`, `email`, `message` | Messages sent through a contact form, with the page’s title, so a message still makes sense after the page is deleted |
 | `storefront_studio_entry_translation` | `entry_id`, `locale`, how many texts are missing or out of date, and whether the language is on in the draft | The Translations column and filter in the lists, updated on every save |
@@ -173,7 +172,7 @@ The plugin ships six content types. The split between releases was decided on 22
 | Menu | A tree of items | None | No | First |
 | Product description | Rich description | The product’s own | Yes | First |
 | Post | Excerpt, cover image, author, date, categories, SEO fields | Slug | Yes | Second |
-| Post category | Description | Slug | No | Second |
+| Post category | Description, SEO fields | Slug | No | Second |
 
 The shared tables are designed for all six from the start, so the second release only adds tables.
 
@@ -202,10 +201,10 @@ The storefront asks for a menu by its role, such as `header` or `footer`, and ge
 
 ### Blog posts and categories
 
-A post is a page with an excerpt, a cover, an author, a date and any number of categories. Lists show the newest date first, with paging and a category filter.
+A post is a page with an excerpt, a cover, an author, a date and any number of categories. Lists show the newest date first, with paging and a category filter. Record [0022](adr/0022-the-blog.md) has the decisions.
 
 - **Post categories** are separate from Medusa’s product categories, and form a flat list with no levels.
-- **Date** is filled in on the first publish and can be changed. A future date does not delay publishing; that comes with scheduled publishing.
+- **Date** is filled in on the first publish, with the editor’s own day, and can be changed. A future date does not delay publishing; that comes with scheduled publishing.
 - **Deleting a category** removes it from its posts at once. A draft that still names it publishes without it.
 - **Unpublishing a category** hides it on posts and as a filter, but the posts stay live.
 - **Category form:** the drawn drawer shows only a name, address and description. A category also has languages, sales channels, SEO fields and history, so it is edited in the page editor without blocks.
@@ -353,7 +352,7 @@ The editor sends the frame a new token before the old one expires, and keeps try
 - **When a storefront does not answer** within 10 seconds, its place says so, with what to check, and the page can still be edited and published.
 - **Earlier versions:** History shows them in the same preview, so a token can name a version as well as the draft. A version is shown on the storefronts of its own channels, and that of a product’s description on those of the product’s channels now. Without a storefront, it can still be restored.
 - **In a new tab,** the preview works until its token runs out, because the editor cannot renew it there.
-- **Address patterns:** the option `paths` holds a path for pages, products, collections and categories, such as `/products/:handle`. The defaults follow Medusa’s starter storefront. “Open live page”, the menu editor and the menu API all use them.
+- **Address patterns:** the option `paths` holds a path for pages, posts, post categories, products, collections and categories, such as `/products/:handle`. The defaults follow Medusa’s starter storefront. “Open live page”, the menu editor and the menu API all use them.
 
 ### The editor
 

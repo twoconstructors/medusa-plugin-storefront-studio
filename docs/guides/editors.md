@@ -1,10 +1,10 @@
 # Guide for editors
 
-How to write what visitors see around your products: pages, menus, product descriptions and the details that every page shares. You need a login to your store's Medusa admin and nothing else.
+How to write what visitors see around your products: pages, a blog, menus, product descriptions and the details that every page shares. You need a login to your store's Medusa admin and nothing else.
 
 Nearly everything is under **Storefront** in the admin's menu. Two things to know first:
 
-- **What you write is a draft.** Pages, product descriptions, menus and site settings are saved by themselves while you type, and visitors see nothing of it until you click **Publish**.
+- **What you write is a draft.** Pages, posts, product descriptions, menus and site settings are saved by themselves while you type, and visitors see nothing of it until you click **Publish**.
 - **What you publish can be taken back.** Earlier versions are kept, and you can restore one.
 
 Three things are live at once: the alt text of an image, the choice of the homepage, and whatever you unpublish or delete. **Deleting is for good,** with the translations and all earlier versions. To take a page, a product description or the content of a collection or a category offline and keep it, use **Unpublish**.
@@ -15,6 +15,7 @@ Three things are live at once: the alt text of an image, the choice of the homep
 - [Change a page that is live](#change-a-page-that-is-live)
 - [Translate a page](#translate-a-page)
 - [Use images](#use-images)
+- [Write a blog](#write-a-blog)
 - [Write other content of your store](#write-other-content-of-your-store)
 - [Build a menu](#build-a-menu)
 - [Describe a product](#describe-a-product)
@@ -104,9 +105,23 @@ Your store needs more than one language for this. Otherwise the admin shows noth
 - **Translate the alt text** in Media: open the image and choose the language above it.
 - **An image that a page uses cannot be deleted.** The image says which pages those are.
 
+## Write a blog
+
+A post is made as a page is, with blocks, a preview and translations. **Storefront → Posts** has all of them, the newest first.
+
+1. Open **Storefront → Categories** if you want to sort your posts, and create and publish one for each subject, such as News. These are not the categories of your products.
+2. Open **Storefront → Posts** and click **Create**.
+3. Write the title and the excerpt, which is the short text in the list of posts. Choose a cover image, and type who wrote it.
+4. Click **Choose categories** and pick any number of them.
+5. Add blocks for the post itself, and click **Publish**.
+
+**The date** is filled in when you publish for the first time. Change it under the fields of the post if it should say another day. The newest date is first on your storefront. A post with a date in the future is not held back: visitors see it as soon as you publish.
+
+**Changing a category** changes it on all its posts at once when you publish it. If you unpublish or delete one, its posts stay live and only lose the category. The list of categories says how many posts each has, and a click on the number shows them.
+
 ## Write other content of your store
 
-Your developer can add other kinds of content than pages, such as shop locations or events. Each has its own list under **Your content** in the menu on the left, and works as a page does: a draft that is saved by itself, a preview, translations, **Publish** and a history.
+Your developer can add other kinds of content than pages and posts, such as shop locations or events. Each has its own list under **Your content** in the menu on the left, and works as a page does: a draft that is saved by itself, a preview, translations, **Publish** and a history.
 
 What is different is that such an entry has fields of its own, such as a street address or opening hours. They are between the title and the blocks. A kind of content can also have no blocks at all.
 

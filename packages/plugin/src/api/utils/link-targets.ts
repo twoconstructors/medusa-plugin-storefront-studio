@@ -1,6 +1,7 @@
 import type { MedusaStoreRequest } from "@medusajs/framework/http"
 import { Modules } from "@medusajs/framework/utils"
 import {
+  entryLink,
   isAddressed,
   parseTarget,
   toStoreText,
@@ -24,6 +25,8 @@ type Found = {
   kind: string
   id: string
   url: string
+  /** Only of an entry: its address in the language. */
+  slug?: string
   name: string
   /** What Medusa's translations call the name. */
   nameField: "title" | "name"
@@ -78,9 +81,13 @@ export async function targetsOf(
     all.flatMap((target) => (target.locale === null ? [] : [target.id]))
   )
   return new Map(
-    all.map(({ kind, id, url, name, nameField }): [string, StoreTarget] => [
-      `${kind}:${id}`,
-      { url, name: toStoreText(name, texts.get(id)?.[nameField]) },
+    all.map(({ kind, id, url, slug, name, nameField }): [string, StoreTarget] => [
+      entryLink(kind, id),
+      {
+        url,
+        name: toStoreText(name, texts.get(id)?.[nameField]),
+        ...(slug !== undefined && { slug }),
+      },
     ])
   )
 }
@@ -105,6 +112,7 @@ async function findEntries(
     kind: type,
     id,
     url: is_homepage ? "/" : withSlug(paths[type], slug),
+    slug,
     name: title,
     nameField: "title",
     locale,

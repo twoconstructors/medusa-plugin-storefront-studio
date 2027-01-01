@@ -656,9 +656,11 @@ medusaIntegrationTestRunner({
             sales_channel_ids: null,
             // Only a menu has items to count.
             item_count: null,
+            fields: {},
             saved_at: expect.any(String),
             saved_by: { id: expect.any(String), name: "Ben" },
           },
+          post_count: null,
           // The store has no languages.
           translation_status: [],
         })
@@ -756,6 +758,11 @@ medusaIntegrationTestRunner({
             site_name: "",
           })
           await service().createStorefrontStudioMenus({ entry_id })
+          await service().createStorefrontStudioPosts({
+            entry_id,
+            categories: [],
+          })
+          await service().createStorefrontStudioPostCategories({ entry_id })
           await service().createStorefrontStudioRichTexts({
             entry_id,
             rank: 0,
@@ -821,7 +828,7 @@ medusaIntegrationTestRunner({
              -- What visitors sent stays: see content-forms.spec.ts.
              and table_name <> 'storefront_studio_form_submission'`
         )
-        expect(tables).toHaveLength(23)
+        expect(tables).toHaveLength(25)
         for (const { name } of tables) {
           const { rows } = await dbConnection.raw(
             "select entry_id from ??",

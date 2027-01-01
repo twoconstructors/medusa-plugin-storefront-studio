@@ -80,7 +80,9 @@ export const TranslationSummary = ({
             : context === "menu"
               ? "fallbackMenu"
               : hasBlocks
-                ? "fallback"
+                ? context === "entry"
+                  ? "fallbackBoth"
+                  : "fallback"
                 : "fallbackFields"
         )}
       </span>

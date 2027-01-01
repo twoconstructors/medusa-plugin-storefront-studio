@@ -6,6 +6,7 @@
       "chosen": "Storefront section: {{name}}",
       "sections": "Storefront sections",
       "website": "Website",
+      "blog": "Blog",
       "content": "Your content",
       "store": "Store",
       "configuration": "Configuration"
@@ -230,6 +231,44 @@
       },
       "error": "The pages could not be loaded",
       "error_entry": "The entries could not be loaded"
+    },
+    "posts": {
+      "title": "Posts",
+      "loading": "Loading posts",
+      "error": "The posts could not be loaded",
+      "columns": {
+        "categories": "Categories",
+        "date": "Date"
+      },
+      "noCategories": "None",
+      "noDate": "Set on publish",
+      "inCategories_one": "{{count}} category",
+      "inCategories_other": "{{count}} categories",
+      "categoriesError": "The categories could not be loaded",
+      "empty": {
+        "title": "No posts yet",
+        "text": "Write the first one. You can preview it before anyone else sees it.",
+        "create": "Create post"
+      }
+    },
+    "categories": {
+      "title": "Categories",
+      "subtitle": "For blog posts only. Product categories stay under Products.",
+      "loading": "Loading categories",
+      "error": "The categories could not be loaded",
+      "columns": {
+        "description": "Description",
+        "posts": "Posts"
+      },
+      "postsIn_one": "{{count}} post in {{title}}",
+      "postsIn_other": "{{count}} posts in {{title}}",
+      "posts_one": "The category is in {{count}} post. It stays, and shows without the category at once.",
+      "posts_other": "The category is in {{count}} posts. They stay, and show without the category at once.",
+      "empty": {
+        "title": "No categories yet",
+        "text": "Create the first one, and choose it for your posts.",
+        "create": "Create category"
+      }
     },
     "products": {
       "title": "Product descriptions",
@@ -611,6 +650,8 @@
           "hidden": {
             "not_live": "Hidden: page isn’t published",
             "not_live_entry": "Hidden: entry isn’t published",
+            "not_live_post": "Hidden: post isn’t published",
+            "not_live_post_category": "Hidden: category isn’t published",
             "not_published": "Hidden: product is a draft",
             "no_channel": "Hidden: product is in no sales channel",
             "inactive": "Hidden: category isn’t active",
@@ -1201,13 +1242,15 @@
         "edit": "Edit link",
         "editLabel": "Edit: {{label}}",
         "kind": "Links to",
-        "kindHint": "Page, product, collection, product category, web address, or a heading with no link",
+        "kindHint": "Page, post, post category, product, collection, product category, web address, or a heading with no link",
         "remove": "Remove link",
         "save": "Save",
         "follows": "The link follows what it leads to, also when its address changes.",
         "namesFailed": "The names of what the links lead to could not be loaded.",
         "kinds": {
           "page": "Page",
+          "post": "Post",
+          "post_category": "Post category",
           "product": "Product",
           "collection": "Collection",
           "category": "Product category",
@@ -1217,6 +1260,8 @@
         },
         "gone": {
           "page": "Deleted page",
+          "post": "Deleted post",
+          "post_category": "Deleted category",
           "product": "Deleted product",
           "collection": "Deleted collection",
           "category": "Deleted category",
@@ -1225,6 +1270,8 @@
         "goneNamed": "{{name}} (deleted)",
         "unnamed": {
           "page": "Unknown page",
+          "post": "Unknown post",
+          "post_category": "Unknown category",
           "product": "Unknown product",
           "collection": "Unknown collection",
           "category": "Unknown category",
@@ -1232,6 +1279,8 @@
         },
         "missing": {
           "page": "Choose a page.",
+          "post": "Choose a post.",
+          "post_category": "Choose a category.",
           "product": "Choose a product.",
           "collection": "Choose a collection.",
           "category": "Choose a category.",
@@ -1240,12 +1289,16 @@
         },
         "statuses": {
           "not_live": "Hidden: the page is not published",
+          "not_live_post": "Hidden: the post is not published",
+          "not_live_post_category": "Hidden: the category is not published",
           "not_live_entry": "Hidden: the entry is not published",
           "not_published": "Hidden: the product is not published",
           "no_channel": "Hidden: the product is in no sales channel",
           "inactive": "Hidden: the category is not active, or is internal",
           "inactive_above": "Hidden: a category above it is not active, or is internal",
           "unknown_page": "This page doesn’t exist any more",
+          "unknown_post": "This post doesn’t exist any more",
+          "unknown_post_category": "This category doesn’t exist any more",
           "unknown_product": "This product doesn’t exist any more",
           "unknown_collection": "This collection doesn’t exist any more",
           "unknown_category": "This category doesn’t exist any more",
@@ -1262,6 +1315,26 @@
             "more_other": "{{count}} more. Search for a name.",
             "noResults": "No page matches your search.",
             "noneInStore": "There are no pages yet."
+          },
+          "post": {
+            "choose": "Choose a post",
+            "search": "Search posts",
+            "loading": "Loading posts…",
+            "failed": "The posts could not be loaded.",
+            "more_one": "{{count}} more. Search for its name.",
+            "more_other": "{{count}} more. Search for a name.",
+            "noResults": "No post matches your search.",
+            "noneInStore": "There are no posts yet."
+          },
+          "post_category": {
+            "choose": "Choose a category",
+            "search": "Search categories",
+            "loading": "Loading categories…",
+            "failed": "The categories could not be loaded.",
+            "more_one": "{{count}} more. Search for its name.",
+            "more_other": "{{count}} more. Search for a name.",
+            "noResults": "No category matches your search.",
+            "noneInStore": "There are no categories yet. Create them under Categories in the Blog section."
           },
           "product": {
             "choose": "Choose a product",
@@ -1308,6 +1381,16 @@
         "goneNamed": "{{name}} (deleted)",
         "unnamed": "Unknown collection",
         "namesFailed": "The name of the collection could not be loaded."
+      },
+      "categories": {
+        "choose": "Choose categories",
+        "remove": "Remove {{name}}",
+        "failed": "The names of the categories could not be loaded."
+      },
+      "post": {
+        "excerpt": "Shown in the post list and under the title",
+        "date": "Set to the day when you publish, unless you choose one",
+        "sameDate": "Left empty, it goes back to the date that was published last"
       },
       "blocks": {
         "title": "Blocks",
@@ -1450,6 +1533,8 @@
         "noneMissing": "No text is missing.",
         "fallback": "Missing texts show in {{language}}. Blocks are the same in every language, so add, move or set them up in the original.",
         "fallback_unnamed": "Missing texts show in the original language. Blocks are the same in every language, so add, move or set them up in the original.",
+        "fallbackBoth": "Missing texts show in {{language}}. Blocks, and fields without a text of their own such as a date, are the same in every language, so change them in the original.",
+        "fallbackBoth_unnamed": "Missing texts show in the original language. Blocks, and fields without a text of their own such as a date, are the same in every language, so change them in the original.",
         "fallbackFields": "Missing texts show in {{language}}. Lists, dates and numbers are the same in every language, so change them in the original.",
         "fallbackFields_unnamed": "Missing texts show in the original language. Lists, dates and numbers are the same in every language, so change them in the original.",
         "fallbackMenu": "Missing texts show in {{language}}. The items are the same in every language, so add, move or remove them in the original.",

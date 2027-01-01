@@ -4,34 +4,7 @@ What comes next, in which order, and what can be built at the same time. What is
 
 ## Second release
 
-| | Delivers | Waits for | Release |
-| --- | --- | --- | --- |
-| D20 | Custom content types | nothing | 0.2.0 |
-| D22 | Blog | D20 | 0.3.0 |
-
-D19, D20 and D21, which are [done](SHIPPED.md), were built side by side and merged in this order. Each merges `main` into itself before its gate, and makes its migration again when another one was merged first. Expect conflicts in `service.ts`, `entry-editor.tsx`, `store-entry.ts`, `en.json` and the plugin's README.
-
-D20 comes before the blog, because the list, the editor, paths and links are made for pages only. A post then needs mostly its own fields.
-
-### D20. Custom content types
-
-1. `defineContentType`, checked at the start as `defineBlock` is. It refuses the names of the plugin's own types, also of those to come: `collection`, `category`, `post` and `post_category`.
-2. Publishing, versions, translations and deleting with the type's table in the store's module.
-3. A path for each type, and links to its entries from menus and blocks.
-4. A field of the kind `date`.
-5. One list for any type, under "Your content".
-6. The editor and the preview for any type, with or without blocks.
-7. Shop locations as the example in `apps/store` and `apps/storefront`, and the guide.
-
-### D22. Blog
-
-1. The types `post` and `post_category`, and the categories of a post.
-2. Store routes: by the post's own date, newest first, with paging and a filter by category. `published_at` changes with every publish, so it cannot be that date.
-3. Deleted and unpublished categories.
-4. The list of posts.
-5. The editor of a post: excerpt, cover, author, date and categories.
-6. The list of categories, and their editor: that of a page without blocks, with languages, channels, SEO fields and history, in place of the drawer that was drawn.
-7. A blog in the example storefront, and the guides.
+D19 to D22 are built and [done](SHIPPED.md): redirects and nested pages, custom content types, content on collections and categories, and the blog. They are together on the branch `development`, where the owner tries them out. What is left is the merge into `main` and the release: 0.2.0 was planned after D21, and 0.3.0 for the blog. Before the release, `pnpm test:hosting` runs on the owner's computer.
 
 ## Candidates for a third release
 

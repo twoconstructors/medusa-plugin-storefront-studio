@@ -14,6 +14,7 @@ import {
   AdminCreatePreviewToken,
   AdminListEntries,
   AdminListVersions,
+  AdminPublishEntry,
   AdminSaveDraft,
 } from "./validators"
 
@@ -56,7 +57,7 @@ export const adminEntriesMiddlewares: MiddlewareRoute[] = [
   {
     method: ["POST"],
     matcher: "/admin/content/entries/:id/publish",
-    middlewares: [validateAndTransformBody(AdminChangeRevision)],
+    middlewares: [validateAndTransformBody(AdminPublishEntry)],
   },
   {
     method: ["POST"],

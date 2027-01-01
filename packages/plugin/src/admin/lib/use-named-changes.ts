@@ -4,6 +4,7 @@ import type { Change } from "./changes"
 import { useDefinitionTexts } from "./definitions"
 import type { DraftState } from "./draft-store"
 import { useImageNames } from "./images"
+import { useCategoryNames, usePostCategories } from "./post-categories"
 import { useReferenceNames } from "./products"
 import { useLinkTargets } from "./link-targets"
 import type { ReferenceKind } from "./references"
@@ -69,6 +70,14 @@ export function useNamedChanges(
   const products = useReferenceNames("products", idsOf("products"))
   const collections = useReferenceNames("collection", idsOf("collection"))
 
+  const categories = useCategoryNames(
+    usePostCategories({
+      enabled: changes.some(
+        (change) => change.kind === "field" && change.field.kind === "entries"
+      ),
+    })
+  )
+
   const links = useLinkTargets(
     changes.flatMap((change) =>
       change.kind === "field" && change.field.kind === "link"
@@ -89,7 +98,12 @@ export function useNamedChanges(
   const textOf = (change: Extract<Change, { kind: "field" }>) => {
     const { definition: owner, field, block, ids } = change
     if (ids) {
-      const names = field.kind === "products" ? products : collections
+      const names =
+        field.kind === "products"
+          ? products
+          : field.kind === "entries"
+            ? categories
+            : collections
       return ids.map(names.textOf).join(", ")
     }
     if (field.kind === "link") {

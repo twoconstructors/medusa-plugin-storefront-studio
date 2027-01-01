@@ -11,7 +11,10 @@ export type EditedType = string
 /** Those of the plugin itself. What describes a record of Medusa is one of them too. */
 const OWN_TYPES = ["page", "settings", "menu"]
 
-/** Whether the store has added the type, so that our texts can only say "entry". */
+/**
+ * Whether the type has the editor of any type: one that the store adds, or one of the
+ * blog. Our texts about it say "entry".
+ */
 export const isStoreType = (type: string): boolean =>
   !OWN_TYPES.includes(type) && !isRecordKind(type)
 
@@ -35,8 +38,8 @@ export const EditedTypeContext = createContext<EditedType>("page")
 
 /**
  * For `t`, as its `context`: the texts of the editor are about a page, and those
- * that do not fit another type have one of their own for it. Any type of the store
- * has those for an "entry".
+ * that do not fit another type have one of their own for it. Any other type has
+ * those for an "entry".
  */
 export const useTextContext = (): string | undefined =>
   textContextOf(useContext(EditedTypeContext))

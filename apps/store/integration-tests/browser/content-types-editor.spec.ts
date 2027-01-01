@@ -248,6 +248,8 @@ test("links and menus lead to an entry, by the name of its type", async ({
   await drawer.getByRole("combobox", { name: "Links to" }).click()
   await expect(page.getByRole("option")).toHaveText([
     "Page",
+    "Post",
+    "Post category",
     "Product",
     "Collection",
     "Product category",

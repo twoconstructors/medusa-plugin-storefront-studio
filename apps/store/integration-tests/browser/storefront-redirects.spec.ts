@@ -138,3 +138,24 @@ test("a page can be at an address like that of a translated product", async ({
   expectRedirect(await ask("/about/products/care"), "/care")
   expect((await ask("/about/products/nothing")).status()).toBe(404)
 })
+
+for (const path of [
+  "about/collections/care",
+  "about/categories/care",
+  "about/blog",
+  "about/blog/care",
+  "about/blog/categories/care",
+  "about/locations",
+  "about/locations/care",
+]) {
+  test(`a page can be at ${path}`, async ({ page, ask, create, move }) => {
+    const id = await create({ slug: path })
+
+    await page.goto(`${process.env.BROWSER_TEST_STOREFRONT_URL}/${path}`)
+    await expect(page.getByRole("heading", { name: "About us" })).toBeVisible()
+    await expect(page).toHaveTitle("About")
+    await move(id, { slug: "care" })
+    expectRedirect(await ask(`/${path}`), "/care")
+    expect((await ask(`/${path}-not`)).status()).toBe(404)
+  })
+}
