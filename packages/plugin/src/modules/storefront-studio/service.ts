@@ -3064,7 +3064,7 @@ export default class StorefrontStudioService extends MedusaService({
    * The redirect for visitors of these channels who open the address. As with
    * placements, those of a channel count only for a request with that channel alone.
    * `undefined` when there is none, and when it would send them around in a circle:
-   * that can come from a redirect that was deleted since, and hid another one.
+   * that can come from a redirect that was changed or deleted since, and hid another.
    */
   @InjectManager()
   async findRedirectFrom(
@@ -3093,7 +3093,11 @@ export default class StorefrontStudioService extends MedusaService({
         return undefined
       }
       seen.set(found.id, found)
-      next = ownAddress(found.url, this.siteUrls_)
+      next = ownAddress(
+        found.url,
+        this.options_.storefronts,
+        channelId
+      )
     }
     const [first] = seen.values()
     return first
@@ -3149,6 +3153,12 @@ export default class StorefrontStudioService extends MedusaService({
   ): Promise<{ rows: RedirectRow[]; previous: PreviousRedirect[] }> {
     const before = await lockRedirects(sharedContext)
     const byId = new Map(before.map((redirect) => [redirect.id, redirect]))
+    if (new Set(changes.map(({ id }) => id)).size < changes.length) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "A redirect can be changed only once at the same time."
+      )
+    }
     const previous = changes.map(({ id }) => {
       const redirect = byId.get(id)
       if (!redirect) {
@@ -3236,7 +3246,7 @@ export default class StorefrontStudioService extends MedusaService({
 
     const wanted = previous.filter(({ id }) => isUntouched(id))
     const conflicts = new Map(
-      findConflicts(wanted, before, this.siteUrls_).map((error) => [
+      findConflicts(wanted, before, this.options_.storefronts).map((error) => [
         error.index,
         error.message,
       ])
@@ -3262,15 +3272,11 @@ export default class StorefrontStudioService extends MedusaService({
     }
   }
 
-  protected get siteUrls_(): string[] {
-    return this.options_.storefronts.map(({ url }) => url)
-  }
-
   protected refuseConflicts_(
     changed: StoredRedirect[],
     before: StoredRedirect[]
   ): void {
-    const errors = findConflicts(changed, before, this.siteUrls_)
+    const errors = findConflicts(changed, before, this.options_.storefronts)
     if (errors.length > 0) {
       throw new InvalidRedirectsError(errors)
     }

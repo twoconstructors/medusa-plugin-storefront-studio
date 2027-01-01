@@ -1,5 +1,5 @@
 import type { MedusaStoreRequest } from "@medusajs/framework/http"
-import { entryLink, isAddressed } from "../../../../definitions"
+import { entryLink, isRecordKind } from "../../../../definitions"
 import { isValidSlug } from "../../../../definitions/slug"
 import {
   STOREFRONT_STUDIO_MODULE,
@@ -38,11 +38,15 @@ export async function findRedirect(
   const service = scope.resolve<StorefrontStudioService>(
     STOREFRONT_STUDIO_MODULE
   )
-  const entries = entriesAt(address.path, await service.getPaths())
-  for (const { type, slug } of entries) {
-    if (await service.isLiveAt(type, slug, channelIds, locale)) {
-      return undefined
-    }
+  const [closest, ...others] = entriesAt(address.path, await service.getPaths())
+  // Only the closest: a page at `/blog/care` is hidden by the posts there, and the
+  // storefront, which asks, shows nothing.
+  if (
+    closest &&
+    !isRecordKind(closest.type) &&
+    (await service.isLiveAt(closest.type, closest.slug, channelIds, locale))
+  ) {
+    return undefined
   }
   const redirect = await service.findRedirectFrom(address, channelIds)
   const typed =
@@ -50,7 +54,10 @@ export async function findRedirect(
   if (typed) {
     return typed
   }
-  for (const entry of entries) {
+  for (const entry of closest ? [closest, ...others] : []) {
+    if (isRecordKind(entry.type)) {
+      continue
+    }
     const url = await movedTo(scope, entry, channelIds, locale)
     if (url !== undefined) {
       return { url, is_typed: false }
@@ -83,7 +90,7 @@ async function leadsTo(
   locale: string | null
 ): Promise<StoreRedirect | undefined> {
   if (url !== null) {
-    return { url, is_typed: true }
+    return { url: encoded(url), is_typed: true }
   }
   if (reference === null || reference_id === null) {
     return undefined
@@ -110,29 +117,39 @@ async function urlOf(
 }
 
 /**
- * What entries would be at a path, by the option `paths`: `/blog/care` is that of the
- * post `care`, and of the page `blog/care`. The one whose path says the most is the
- * first.
+ * What would be at a path, by the option `paths`: `/blog/care` is that of the post
+ * `care`, and of the page `blog/care`. The one whose path says the most is the first.
+ * For a kind of Medusa's records, `slug` is the handle.
  */
 export function entriesAt(
   path: string,
   paths: Record<string, string>
 ): EntryAddress[] {
   return Object.entries(paths)
-    .filter(([type]) => isAddressed(type))
-    .sort(([, a], [, b]) => b.length - a.length)
-    .flatMap(([type, pattern]) => {
-      const [start, ...others] = (parseAddress(pattern)?.path ?? "")
-        .split(":slug")
-        .map((text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .map(([type, pattern]) => ({
+      type,
+      parts: (parseAddress(pattern)?.path ?? "").split(/:(?:slug|handle)/),
+    }))
+    .sort((a, b) => b.parts.join("").length - a.parts.join("").length)
+    .flatMap(({ type, parts }) => {
+      const [start, ...others] = parts.map((text) =>
+        text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+      )
       if (others.length === 0) {
         return []
       }
-      const [end, ...again] = others
-      const matcher = new RegExp(
-        `^${start}(.+)${[end, ...again].join("\\1")}$`
-      )
+      const one = isRecordKind(type) ? "[^/]+" : ".+"
+      const matcher = new RegExp(`^${start}(${one})${others.join("\\1")}$`)
       const slug = matcher.exec(path)?.[1]
-      return slug !== undefined && isValidSlug(slug) ? [{ type, slug }] : []
+      return slug !== undefined && (isRecordKind(type) || isValidSlug(slug))
+        ? [{ type, slug }]
+        : []
     })
+}
+
+/** As it can be sent in a header, which takes only ASCII. */
+function encoded(url: string): string {
+  return /^https?:/i.test(url)
+    ? new URL(url).href
+    : url.replace(/[^\x21-\x7e]+/g, encodeURIComponent)
 }

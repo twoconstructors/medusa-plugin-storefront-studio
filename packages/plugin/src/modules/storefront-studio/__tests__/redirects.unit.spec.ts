@@ -43,6 +43,9 @@ describe("parseAddress", () => {
     ["/a%2fb", "/a%2Fb"],
     ["/100%", "/100%25"],
     ["/caf%e9", "/caf%E9"],
+    ["/%C3%A4%FF", "/ä%FF"],
+    ["/%41%ff%e2%82", "/A%FF%E2%82"],
+    ["/%F0%9F%98%80", "/%F0%9F%98%80"],
     ["/a%00", "/a%00"],
     ["/Towel", "/Towel"],
     ["/p?b=2&a=1&&b=2", "/p?a=1&b=2"],
@@ -104,27 +107,41 @@ describe("pickRedirect", () => {
     expect(pick(all, "", "outlet")).toBe("/all")
     expect(pick(all, "")).toBe("/all")
     expect(pick(all, "a=1", "web")).toBe("/more")
+    const other = redirect("/p?b=2 -> /own", "web")
+    expect(pick([...all, other], "a=1&b=2", "web")).toBe("/own")
   })
 })
+
+const SITES = [
+  { url: "https://shop.example.com", sales_channel_ids: null },
+  { url: "https://shop.example.com/lv", sales_channel_ids: ["web"] },
+  { url: "https://outlet.example.com", sales_channel_ids: ["outlet"] },
+]
 
 describe("ownAddress", () => {
   it.each([
     ["/about#team", "/about"],
     ["https://shop.example.com/about?a=1", "/about?a=1"],
+    ["https://SHOP.example.com:443/about", "/about"],
+    ["http://shop.example.com/about", "/about"],
+    ["/x/../about", "/about"],
+    ["https://shop.example.com/lv/about", "/about"],
+    ["https://shop.example.com/lvx", "/lvx"],
+    ["https://outlet.example.com/about", null],
     ["https://shop.example.com", "/"],
     ["https://shop.example.com?a=1", "/?a=1"],
     ["https://shop.example.com.evil.com/about", null],
     ["https://example.com/about", null],
     [null, null],
   ])("finds in %j the address %j", (url, address) => {
-    const own = ownAddress(url, ["https://shop.example.com"])
+    const own = ownAddress(url, SITES, "web")
     expect(own && wholeAddress(own)).toBe(address)
   })
 })
 
 describe("findConflicts", () => {
   const codes = (changed: StoredRedirect[], before: StoredRedirect[] = []) =>
-    findConflicts(changed, before, ["https://shop.example.com"]).map(
+    findConflicts(changed, before, SITES).map(
       ({ index, path, code }) => `${index} ${path} ${code}`
     )
 
@@ -172,6 +189,14 @@ describe("findConflicts", () => {
         others.map((other) => redirect(other))
       )
     ).toEqual([])
+  })
+
+  it("knows which channels a storefront is for", () => {
+    const text = "/a -> https://outlet.example.com/a"
+
+    expect(codes([redirect(text, "web")])).toEqual([])
+    expect(codes([redirect(text, "outlet")])).toEqual(["0 url circle"])
+    expect(codes([redirect(text)])).toEqual(["0 url circle"])
   })
 
   it("looks at every channel in which the redirect counts", () => {

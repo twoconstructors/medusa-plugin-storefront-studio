@@ -3,6 +3,7 @@ import { MedusaError } from "@medusajs/framework/utils"
 import { isStorableText } from "../../definitions/storable-text"
 import type { RedirectError } from "./errors"
 import type { StorefrontStudioRedirect } from "./models"
+import type { Storefront } from "./options"
 
 export const REDIRECT_ID_PREFIX = "sfredirect"
 
@@ -138,6 +139,10 @@ function parametersOf(query: string): string[] {
 /** What stands for itself. The rest is encoded, or could be read as something else. */
 const PLAIN = /^[\p{L}\p{M}\p{N}\-._~!$'()*,;:@]$/u
 
+/** The bytes of one character in UTF-8, or else one byte, or what is not encoded. */
+const ENCODED_OR_PLAIN =
+  /%[cd][0-9a-f]%[89ab][0-9a-f]|%e[0-9a-f](?:%[89ab][0-9a-f]){2}|%f[0-7](?:%[89ab][0-9a-f]){3}|%[0-9a-f]{2}|[^]/giu
+
 /**
  * One part of an address, with letters of any language as they are, so that an
  * editor can read it, and everything else encoded. Bytes that are no text in UTF-8,
@@ -145,7 +150,7 @@ const PLAIN = /^[\p{L}\p{M}\p{N}\-._~!$'()*,;:@]$/u
  */
 function canonical(part: string): string {
   return part
-    .replace(/(?:%[0-9a-f]{2})+|[^]/giu, (token) => {
+    .replace(ENCODED_OR_PLAIN, (token) => {
       if (token.length < 3) {
         return encode(token)
       }
@@ -183,33 +188,51 @@ export function pickRedirect<Row extends StoredRedirect>(
     .sort(
       (a, b) =>
         named(b).length - named(a).length ||
-        (a.query < b.query ? -1 : a.query > b.query ? 1 : 0) ||
         Number(a.sales_channel_id === null) -
-          Number(b.sales_channel_id === null)
+          Number(b.sales_channel_id === null) ||
+        (a.query < b.query ? -1 : 1)
     )
   return best
 }
 
 /**
- * The address of the storefront itself that a redirect leads to. `null` for a target
- * and for another site. `siteUrls` is where the store's own storefronts begin.
+ * The address of the storefront itself that a redirect leads a visitor of a channel
+ * to. `null` for a target and for another site, such as the store's own for other
+ * channels.
  */
 export function ownAddress(
   url: string | null,
-  siteUrls: string[]
+  sites: Site[],
+  channelId: string | null
 ): Address | null {
   if (url === null) {
     return null
   }
-  const site = siteUrls.find(
-    (start) => url.startsWith(start) && /^([/?#]|$)/.test(url.slice(start.length))
-  )
-  const [address] = url.slice(site?.length ?? 0).split("#")
-  // The storefront's own start, with nothing after it.
-  return parseAddress(
-    site !== undefined && !address.startsWith("/") ? `/${address}` : address
-  )
+  if (url.startsWith("/")) {
+    // As a browser does, which also resolves "..".
+    const { pathname, search } = new URL(url, "http://storefront")
+    return parseAddress(pathname + search)
+  }
+  const { host, pathname, search } = new URL(url)
+  // Without the protocol: a site sends visitors on from http to https.
+  const [start] = sites
+    .filter(
+      ({ sales_channel_ids }) =>
+        sales_channel_ids === null ||
+        (channelId !== null && sales_channel_ids.includes(channelId))
+    )
+    .map((site) => new URL(site.url))
+    .filter((site) => site.host === host)
+    .map((site) => site.pathname.replace(/\/$/, ""))
+    .filter((start) => `${pathname}/`.startsWith(`${start}/`))
+    .sort((a, b) => b.length - a.length)
+  return start === undefined
+    ? null
+    : parseAddress((pathname.slice(start.length) || "/") + search)
 }
+
+/** One of the store's own storefronts. */
+export type Site = Pick<Storefront, "url" | "sales_channel_ids">
 
 /**
  * What is wrong with the ones of `changed` among all redirects as they are going to
@@ -219,7 +242,7 @@ export function ownAddress(
 export function findConflicts(
   changed: StoredRedirect[],
   before: StoredRedirect[],
-  siteUrls: string[]
+  sites: Site[]
 ): RedirectError[] {
   const changedIds = new Set(changed.map(({ id }) => id))
   const after = [...before.filter(({ id }) => !changedIds.has(id)), ...changed]
@@ -234,7 +257,10 @@ export function findConflicts(
     const same = byPath.get(row.path)
     same ? same.push(row) : byPath.set(row.path, [row])
   }
-  const channels = [...new Set(after.map((row) => row.sales_channel_id))]
+  const channels = [
+    ...after.map((row) => row.sales_channel_id),
+    ...sites.flatMap(({ sales_channel_ids }) => sales_channel_ids ?? []),
+  ]
 
   const isCircle = (start: StoredRedirect, channelId: string | null) => {
     const seen = new Set<string>()
@@ -244,7 +270,7 @@ export function findConflicts(
         return true
       }
       seen.add(row.id)
-      const next = ownAddress(row.url, siteUrls)
+      const next = ownAddress(row.url, sites, channelId)
       row =
         next === null
           ? undefined

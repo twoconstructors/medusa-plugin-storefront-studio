@@ -229,6 +229,10 @@ test("a typed redirect leads on from any address of the storefront", async ({
     "/redirect-target"
   )
   expect((await ask("/shop/old.html?id=13")).status()).toBe(404)
+  const long = encodeURIComponent("ä".repeat(1800))
+  expect((await ask(`/shop/nothing?x=${long}`)).status()).toBe(404)
+  await post(REDIRECTS, { path: "/latvian", url: "/par-mūms" })
+  expectRedirect(await ask("/latvian"), "/par-m%C5%ABms")
   // What is there is not led away from.
   await post(REDIRECTS, { path: "/redirect-target", ...other })
   expect((await ask("/redirect-target")).status()).toBe(200)
@@ -260,6 +264,18 @@ test("a typed redirect is for every language, or for an address with one", async
     expectRedirect(await ask("/de/old-path"), "/de/new-path")
     expectRedirect(await ask("/old-german"), "/de/typed-ueber")
     expectRedirect(await ask("/de/english"), "/english")
+
+    // The store cannot know that these come back with a language.
+    for (const [path, url] of [
+      ["/self", "/de/self"],
+      ["/eins", "/de/zwei"],
+      ["/zwei", "/eins"],
+    ]) {
+      await post(REDIRECTS, { path, url })
+    }
+    for (const path of ["/self", "/de/self", "/eins", "/de/zwei", "/de/eins"]) {
+      expect((await ask(path)).status(), path).toBe(404)
+    }
   } finally {
     await setLocales(get, post)
   }

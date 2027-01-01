@@ -788,13 +788,13 @@ Where a visitor goes on who opened an address at which your storefront has nothi
 
 It looks for these, in this order:
 
-1. **An entry that is live at the address,** by [the option `paths`](#paths). Then there is no redirect, and the answer is the `404`.
+1. **An entry that is live at the address,** of the type that [the option `paths`](#paths) has there: a post, and not a page, at `/blog/care`. Then there is no redirect, and the answer is the `404`.
 2. **[A redirect that was typed](#redirects).** One whose target visitors cannot reach now does not count.
 3. **An entry that had the address before,** as the next route has it, of any type.
 
 - **`url`** is made as that of [a link](#get-storecontententriestypeslug), or is the address that was typed for the redirect, which can also lead to another website.
 - **`is_typed`** is `true` for a typed `url`, which is meant as it is. When your addresses have a language, put it before the others only, and before a typed one when you asked without the language.
-- **An old address can have a language too,** such as `/de/alt.html`. When yours begin with one, ask first with the whole address and then without the language, as [`apps/storefront`](../../apps/storefront/lib/moved.ts) does.
+- **An old address can have a language too,** such as `/de/alt.html`. When yours begin with one, ask first with the whole address and then without the language, as [`apps/storefront`](../../apps/storefront/lib/moved.ts) does. Follow the way before you send a visitor on, as it does too: the plugin refuses circles, but does not know your languages, so one from `/kontakt` to `/de/kontakt` could come back to itself.
 - **The answer is the same `404`** as above when there is nothing, and a `400` without a `path`.
 
 Use a permanent redirect, such as `308`, but do not let browsers keep it: a page can be at the address one day.

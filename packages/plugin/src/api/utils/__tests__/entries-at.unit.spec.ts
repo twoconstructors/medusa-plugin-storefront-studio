@@ -18,7 +18,11 @@ describe("entriesAt", () => {
       "page blog/categories/care",
     ])
     expect(textOf("/about", paths)).toEqual(["page about"])
-    expect(textOf("/products/towel", paths)).toEqual(["page products/towel"])
+    expect(textOf("/products/towel", paths)).toEqual([
+      "product towel",
+      "page products/towel",
+    ])
+    expect(textOf("/products/a/b", paths)).toEqual(["page products/a/b"])
   })
 
   it("has nothing for what no entry can have", () => {

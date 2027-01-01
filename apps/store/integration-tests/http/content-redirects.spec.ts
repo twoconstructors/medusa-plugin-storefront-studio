@@ -449,6 +449,15 @@ medusaIntegrationTestRunner({
         await run(failingDeleteWorkflow, { ids: [id] })
         expect(await all()).toEqual(["/a /new"])
 
+        // It would make a circle now.
+        const back = await add("/c", "/d")
+        meanwhile = () => add("/d", "/c")
+        await run(failingDeleteWorkflow, { ids: [back.id] })
+        expect(await all()).toEqual(["/a /new", "/d /c"])
+        await remove(
+          `${REDIRECTS}/${(await get(`${REDIRECTS}?q=/d`)).data.redirects[0].id}`
+        )
+
         meanwhile = async () => {
           const { data } = await get(`${REDIRECTS}?q=/n1`)
           await post(`${REDIRECTS}/${data.redirects[0].id}`, { url: "/mine" })
@@ -483,6 +492,16 @@ medusaIntegrationTestRunner({
         })
         expect(await leads("/shop/towel.html?id=13")).toBe(404)
         expect(await leads("/shop/towel.html")).toBe(404)
+      })
+
+      it("gives an address as a header can have it", async () => {
+        await add("/a", "/par-mūms?q=ä b")
+        await add("/b", "https://example.com/каталог")
+
+        expect(await leads("/a")).toBe("/par-m%C5%ABms?q=%C3%A4%20b")
+        expect(await leads("/b")).toBe(
+          `https://example.com/${encodeURIComponent("каталог")}`
+        )
       })
 
       it("has the answer of every other route when there is nothing", async () => {
@@ -569,6 +588,9 @@ medusaIntegrationTestRunner({
 
         expect(await leads("/blog/care")).toBe("/blog/linen-care")
         expect(await leads("/care")).toBe(404)
+        // A page at that address is not shown there.
+        await createLivePage("blog/care")
+        expect(await leads("/blog/care")).toBe("/blog/linen-care")
       })
 
       it("leads away from no entry that is live", async () => {

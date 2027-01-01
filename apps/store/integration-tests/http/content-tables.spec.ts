@@ -287,6 +287,7 @@ medusaIntegrationTestRunner({
           "StorefrontStudioPostInCategory",
           "StorefrontStudioProductDescription",
           "StorefrontStudioProductGrid",
+          "StorefrontStudioRedirect",
           "StorefrontStudioRichText",
           "StorefrontStudioSettings",
           "StorefrontStudioSocialLink",
