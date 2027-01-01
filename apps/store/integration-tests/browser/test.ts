@@ -32,18 +32,21 @@ export async function signIn(request: APIRequestContext, user = ADMIN) {
 
 /**
  * Empties the tables. The store can still be deleting what the test before had, such
- * as the description of its product, and then the database stops one of the two.
+ * as the descriptions of its products one after the other, and then the database
+ * stops one of the two. Each try can meet the next of them.
  */
 async function truncate(sql: Fixtures["sql"], tables: string) {
   const DEADLOCK = "40P01"
+  const ATTEMPTS = 20
   for (let attempt = 1; ; attempt++) {
     try {
       await sql(`truncate ${tables}`)
       return
     } catch (error) {
-      if ((error as { code?: string }).code !== DEADLOCK || attempt === 5) {
+      if ((error as { code?: string }).code !== DEADLOCK || attempt === ATTEMPTS) {
         throw error
       }
+      await new Promise((resolve) => setTimeout(resolve, 100))
     }
   }
 }

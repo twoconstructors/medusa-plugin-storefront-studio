@@ -41,6 +41,8 @@ medusaIntegrationTestRunner({
 
         expect([...new Set(tables)].sort()).toEqual([
           "storefront_studio_call_to_action",
+          "storefront_studio_category_content",
+          "storefront_studio_collection_content",
           "storefront_studio_contact_form",
           "storefront_studio_entry",
           "storefront_studio_entry_channel",
@@ -254,6 +256,8 @@ medusaIntegrationTestRunner({
 
         expect(own.map(({ model }) => model).sort()).toEqual([
           "StorefrontStudioCallToAction",
+          "StorefrontStudioCategoryContent",
+          "StorefrontStudioCollectionContent",
           "StorefrontStudioContactForm",
           "StorefrontStudioEntry",
           "StorefrontStudioEntryChannel",
