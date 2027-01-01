@@ -24,6 +24,7 @@
     "test:hosting": "pnpm build:packages && pnpm build:apps && pnpm --filter store test:hosting",
     "test:hosting:tunnel": "pnpm build:packages && pnpm build:apps && pnpm --filter store test:hosting:tunnel",
     "check": "pnpm build:packages && pnpm run \"/^(lint|typecheck|test:unit)$/\"",
+    "test:medusa": "node scripts/on-medusa.cjs",
     "gate": "pnpm check && pnpm build:apps && pnpm --filter store test:integration:http && pnpm --filter store test:browser"
   },
   "pnpm": {

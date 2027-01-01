@@ -18,7 +18,7 @@ plugins: [
 ]
 ```
 
-It needs Medusa 2.25.1 or later. Its admin screens share packages with Medusa's admin, so that both use the same copy: `@medusajs/dashboard`, `@medusajs/icons`, `@medusajs/js-sdk`, `@medusajs/ui`, `@tanstack/react-query`, `react`, `react-dom`, `react-i18next` and `react-router-dom`. When your package manager reports one of them as a missing peer dependency, add it to your store in the version that your `@medusajs/dashboard` has.
+It needs Medusa 2.23.0 or later. Its admin screens share packages with Medusa's admin, so that both use the same copy: `@medusajs/dashboard`, `@medusajs/icons`, `@medusajs/js-sdk`, `@medusajs/ui`, `@tanstack/react-query`, `react`, `react-dom`, `react-i18next` and `react-router-dom`. When your package manager reports one of them as a missing peer dependency, add it to your store in the version that your `@medusajs/dashboard` has.
 
 ### File storage
 

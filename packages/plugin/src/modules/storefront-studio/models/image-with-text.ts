@@ -1,9 +1,10 @@
 import { model } from "@medusajs/framework/utils"
-import { blockColumns } from "../columns"
+import { blockColumns, defineModel } from "../columns"
 
 /** A published Image with text block. */
-export const StorefrontStudioImageWithText = model
-  .define("storefront_studio_image_with_text", {
+export const StorefrontStudioImageWithText = defineModel(
+  "storefront_studio_image_with_text",
+  {
     ...blockColumns("sfimagetext"),
     image: model.text().translatable(),
     heading: model.text().translatable(),
@@ -12,6 +13,5 @@ export const StorefrontStudioImageWithText = model
     image_side: model.text().default("left"),
     button_label: model.text().translatable().default(""),
     button_link: model.text().translatable().default(""),
-  })
-  .indexes([{ on: ["entry_id"] }])
-  .skipDeletedAtIndex()
+  }
+).indexes([{ on: ["entry_id"] }])

@@ -1,6 +1,6 @@
 /** The list of what visitors wrote, and one message over it. */
 import type { Page } from "@playwright/test"
-import { tapHeight } from "./editor"
+import { closeX, tapHeight } from "./editor"
 import { expect, openAdmin, PHONE, setLocales, test as base } from "./test"
 
 const PATH = "/storefront/messages"
@@ -282,7 +282,7 @@ test("a message is read by its address, with where it came from", async ({
     }
 
     // By its address, there is still a list to go back to.
-    await ilze.getByRole("button", { name: "Close" }).click()
+    await closeX(ilze).click()
     await expect(page).toHaveURL(`/app${PATH}`)
     await expect(link(page, "Ilze Kalniņa")).toBeFocused()
 

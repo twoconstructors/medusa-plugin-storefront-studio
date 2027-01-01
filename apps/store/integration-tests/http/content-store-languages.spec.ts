@@ -253,9 +253,11 @@ medusaIntegrationTestRunner({
         expect((await get(PAGES, header)).data.entries).toMatchObject([
           { locale: "de-DE" },
         ])
-        // As on Medusa's own routes.
-        const twice = await get(`${PAGES}/about-us${german}&locale=fr-FR`)
-        expect(twice.status).toBe(400)
+        // As on Medusa's own routes, which answer with a 500 before 2.25.
+        const twice = `${german}&locale=fr-FR`
+        const { status } = await get(`/store/regions${twice}`)
+        expect(status).toBeGreaterThanOrEqual(400)
+        expect((await get(`${PAGES}/about-us${twice}`)).status).toBe(status)
       })
 
       it("is the original for one that the store does not have, and its own", async () => {

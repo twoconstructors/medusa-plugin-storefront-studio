@@ -4,6 +4,7 @@ import {
   addUser,
   answerOf,
   changesDialog,
+  closeX,
   ENTRIES,
   prompt,
   publishSummary,
@@ -330,7 +331,7 @@ test("a value that is not saved is told in the form, and nothing is restored", a
       .filter({ hasText: /^Social link \(Instagram\)\s*Removed$/ })
   ).toHaveCount(1)
   // Not with Escape, which closes the reason first.
-  await history(page).getByRole("button", { name: "Close" }).click()
+  await closeX(history(page)).click()
   await expect(address(page, "Instagram")).toHaveValue("instagram.example.com")
 })
 

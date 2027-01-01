@@ -12,6 +12,7 @@ What is new:
 
 - **The products of a Product grid are in a join table,** `storefront_studio_product_in_entry`. The migration moves those of the live pages. The Store API, the admin API and the editor stay as they are (D28).
 - **A product that is deleted in Medusa goes from the live pages that show it.** Before, the Store API kept returning its id. The draft keeps it until an editor takes it out, and the next publish asks for that, as before. The workflow `storefrontStudioRemoveProductWorkflow` does it again for what an error left over.
+- **Medusa 2.23 and 2.24 are supported.** The plugin needs Medusa 2.23.0 or later, where it needed 2.25.1. Before Medusa 2.24.2, the message after a publish looks a little simpler, and has the link to the page in its text. **Before Medusa 2.25, build the store with `NODE_ENV=production`** ([why](docs/guides/developers.md#1-install-the-plugin)). Nothing changes in a store on Medusa 2.25 (D24).
 
 ## 0.2.0 (2027-01-01)
 
