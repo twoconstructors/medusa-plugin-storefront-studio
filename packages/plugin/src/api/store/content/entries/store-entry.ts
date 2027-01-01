@@ -27,6 +27,7 @@ import {
   isLiveIn,
   isShownIn,
   ownRow,
+  productsIn,
   toAddresses,
   type LiveEntry,
   type LiveRow,
@@ -260,13 +261,16 @@ export function ownFields({
   rows,
 }: Pick<LiveEntry, "type" | "rows">): DefinedRow {
   const definition = contentTypeOf(type)
+  const withProducts = productsIn(rows)
   return {
     definition,
-    row: ownRow(definition, rows),
+    row: withProducts(definition, ownRow(definition, rows)),
     lists: Object.fromEntries(
-      listsOf(definition).map(([name, { model }]) => [
+      listsOf(definition).map(([name, list]) => [
         name,
-        [...(rows[model] ?? [])].sort(byRank),
+        [...(rows[list.model] ?? [])]
+          .sort(byRank)
+          .map((row) => withProducts(list, row)),
       ])
     ),
   }
@@ -282,16 +286,21 @@ function shownBlocks({
   locale,
   rows,
 }: Pick<LiveEntry, "type" | "locale" | "rows">): DefinedRow[] {
+  const withProducts = productsIn(rows)
   return [...blockTypesOf(type).values()]
     .flatMap((definition) => {
       const lists = listsOf(definition).map(
-        ([name, { model }]) => [name, itemsByBlock(rows[model])] as const
+        ([name, list]) =>
+          [
+            name,
+            itemsByBlock(rows[list.model]?.map((row) => withProducts(list, row))),
+          ] as const
       )
       return (rows[definition.model] ?? [])
         .filter((row) => isShownIn(row, locale))
         .map((row) => ({
           definition,
-          row,
+          row: withProducts(definition, row),
           lists: Object.fromEntries(
             lists.map(([name, items]) => [name, items.get(row.id) ?? []])
           ),

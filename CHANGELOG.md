@@ -4,8 +4,14 @@ Each version has what a store notices, and **what an update asks of it** in bold
 
 ## Unreleased
 
-**To update,** run `npx medusa db:migrate` once.
+**To update from 0.2.0,** run `npx medusa db:migrate` once. If a block or a content type of your store has a `field.products()`, change its model first:
 
+- **Breaking: a `field.products()` has no column any more.** The plugin keeps the products of live content in a table of its own, also those of your store's blocks, lists and content types. A `model.array()` that is still there for such a field stops the server with a message. Take it out of the model, make a migration for your module with `npx medusa db:generate <module>`, run `npx medusa db:migrate`, and publish the pages with that field again: until then, visitors see none of its products. Drafts keep them, so there is nothing to choose again. The editor offers a publish only after a change, so change something and save, or send the draft's `revision` to `POST /admin/content/entries/:id/publish`.
+
+What is new:
+
+- **The products of a Product grid are in a join table,** `storefront_studio_product_in_entry`. The migration moves those of the live pages. The Store API, the admin API and the editor stay as they are (D28).
+- **A product that is deleted in Medusa goes from the live pages that show it.** Before, the Store API kept returning its id. The draft keeps it until an editor takes it out, and the next publish asks for that, as before. The workflow `storefrontStudioRemoveProductWorkflow` does it again for what an error left over.
 - **Redirects from any old address,** such as `/shop/towel.html?id=12` of an earlier shop, to content, a product, a collection, a category or a typed address, for all sales channels or one. For now they are written through the new admin routes at [`/admin/content/redirects`](packages/plugin/README.md#redirects) or the workflows `storefrontStudioCreateRedirectsWorkflow`, `storefrontStudioUpdateRedirectsWorkflow` and `storefrontStudioDeleteRedirectsWorkflow`. The new events `storefront_studio.redirect.created`, `.updated` and `.deleted`, which are `RedirectEvents`, tell of each change (D26).
 - **One store route for every redirect:** [`GET /store/content/redirects?path=…`](packages/plugin/README.md#get-storecontentredirects) takes the whole address that a visitor opened, and answers for typed redirects and for the addresses that an entry had before. **To use typed redirects, change your storefront to ask it** before it shows a `404`, and refresh what it caches after the new events. The route `GET /store/content/redirects/:type/:slug` stays as it is. `apps/storefront` asks the new one, now also for products, collections and categories (D26).
 

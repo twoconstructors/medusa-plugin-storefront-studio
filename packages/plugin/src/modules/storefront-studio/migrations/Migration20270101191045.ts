@@ -1,6 +1,6 @@
 import { Migration } from "@medusajs/framework/mikro-orm/migrations";
 
-export class Migration20270101182701 extends Migration {
+export class Migration20270101191045 extends Migration {
 
   override async up(): Promise<void> {
     this.addSql(`alter table if exists "storefront_studio_redirect" drop constraint if exists "storefront_studio_redirect_channel_unique";`);

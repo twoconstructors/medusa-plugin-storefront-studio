@@ -118,6 +118,8 @@ import {
 import {
   addressIn,
   liveModels,
+  productFilter,
+  productModel,
   localeAddresses,
   localeModel,
   NOT_LIVE,
@@ -1510,7 +1512,10 @@ export default class StorefrontStudioService extends MedusaService({
     const rows: LiveRows = {}
     for (const [model, table] of this.live_) {
       const found = await table.list(
-        { entry_id: entry.id },
+        {
+          entry_id: entry.id,
+          ...(model === productModel && productFilter()),
+        },
         {},
         sharedContext
       )
@@ -2534,6 +2539,7 @@ export default class StorefrontStudioService extends MedusaService({
       definition.model,
       ...listsOf(definition).map(([, list]) => list.model),
       ...joinsOf(definition).map(([, join]) => join.model),
+      productModel,
       localeModel,
     ]
     const rowsByEntry = new Map<unknown, LiveRows>(
@@ -2545,7 +2551,14 @@ export default class StorefrontStudioService extends MedusaService({
     for (const model of shown) {
       const rows = await this.live_
         .get(model)
-        ?.list({ entry_id: ids }, {}, sharedContext)
+        ?.list(
+          {
+            entry_id: ids,
+            ...(model === productModel && productFilter(definition)),
+          },
+          {},
+          sharedContext
+        )
       rows?.forEach((row) => rowsByEntry.get(row.entry_id)?.[model].push(row))
     }
     const homepageId = await findHomepageId(channelIds, sharedContext)
@@ -2559,6 +2572,70 @@ export default class StorefrontStudioService extends MedusaService({
         return live ?? []
       }),
     }
+  }
+
+  /**
+   * Takes a product that is deleted in Medusa out of everything that is live, unless
+   * `isThere` finds it again. Drafts and versions keep it. Returns the ids of the
+   * entries that had it. One entry at a time, as a publish of each could wait for it.
+   */
+  @InjectManager()
+  async removeProduct(
+    productId: string,
+    isThere: () => Promise<boolean>,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string[]> {
+    const found = await read<{ entry_id: string }>(
+      `select distinct entry_id from storefront_studio_product_in_entry
+       where product_id = ? and deleted_at is null order by entry_id`,
+      [productId],
+      sharedContext
+    )
+    const removed: string[] = []
+    for (const { entry_id } of found) {
+      const isRemoved = await inTurn([entry_id], () =>
+        this.removeProductFrom(entry_id, productId, isThere)
+      )
+      if (isRemoved) {
+        removed.push(entry_id)
+      }
+    }
+    return removed
+  }
+
+  /** The same for one entry. `false` when it is there again. */
+  @InjectManager()
+  @EmitEvents()
+  async removeProductFrom(
+    entryId: string,
+    productId: string,
+    isThere: () => Promise<boolean>,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<boolean> {
+    return await this.removeProductFrom_(
+      entryId,
+      productId,
+      isThere,
+      sharedContext
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async removeProductFrom_(
+    entryId: string,
+    productId: string,
+    isThere: () => Promise<boolean>,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<boolean> {
+    await this.lockEntry_(entryId, sharedContext)
+    if (await isThere()) {
+      return false
+    }
+    await this.ownTable_(productModel).delete(
+      { entry_id: entryId, product_id: productId },
+      sharedContext
+    )
+    return true
   }
 
   /**
