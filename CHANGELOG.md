@@ -12,6 +12,7 @@ What is new:
 
 - **The products of a Product grid are in a join table,** `storefront_studio_product_in_entry`. The migration moves those of the live pages. The Store API, the admin API and the editor stay as they are (D28).
 - **A product that is deleted in Medusa goes from the live pages that show it.** Before, the Store API kept returning its id. The draft keeps it until an editor takes it out, and the next publish asks for that, as before. The workflow `storefrontStudioRemoveProductWorkflow` does it again for what an error left over.
+- **Site settings says which version of the plugin is installed,** whether npm has a newer one, and links to this changelog. **Your server asks `registry.npmjs.org` for that** when someone opens the screen, at most once a day, and sends nothing but the package's name. The new option [`updateCheck: false`](packages/plugin/README.md#newer-versions) switches it off. The new admin route is `GET /admin/content/version` (D27).
 
 ## 0.2.0 (2027-01-01)
 

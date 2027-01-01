@@ -471,7 +471,17 @@ test("media", async ({ page, request }) => {
 
 test("site settings", async ({ page, post, makeChannel }) => {
   const channel = await makeChannel("Outlet")
+  await page.route("**/admin/content/version", (route) =>
+    route.fulfill({
+      json: {
+        version: "0.3.0",
+        newer_version: "0.4.0",
+        checked_at: new Date().toISOString(),
+      },
+    })
+  )
   await openAdmin(page, "/storefront/settings")
+  await expect(page.getByText("0.4.0 is available")).toBeVisible()
   await press(page, "Add link")
   await check("site settings", page.getByRole("textbox", { name: "Site name" }))
   await press(page, "Add for a channel")

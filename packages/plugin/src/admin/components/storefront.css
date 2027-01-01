@@ -171,6 +171,40 @@ div.sfs-sheet[data-state] {
   min-height: 320px;
 }
 
+/* Which version of the plugin there is, below the settings. */
+.sfs-plugin-version {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+
+.sfs-plugin-version-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.sfs-plugin-version-row > div {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sfs-plugin-version-row p {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.sfs-plugin-version-row > a {
+  flex-shrink: 0;
+}
+
+.sfs-plugin-version-number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+
 /* During a publish. */
 .sfs-settings > [inert] {
   opacity: 0.6;
@@ -3127,6 +3161,7 @@ label.sfs-summary-language {
   .sfs-publish-summary > :last-child button,
   .sfs-settings-history > :last-child button,
   .sfs-settings-bar button,
+  .sfs-plugin-version-row > a,
   .sfs-menu-row > button,
   .sfs-add-settings form button:not([role="radio"]) {
     min-width: 44px;

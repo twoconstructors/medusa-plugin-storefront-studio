@@ -68,6 +68,20 @@ export const useSince = () => {
       : t("storefrontStudio.date.changesSince", { day: dayOf(date) })
 }
 
+/** "Checked today, 14:20", or "Checked 31 December, 14:20". */
+export const useCheckedAt = () => {
+  const { t } = useTranslation()
+  const format = useDateFormat()
+  const dayOf = useLongDay()
+
+  return (date: Date): string => {
+    const time = format(date, TIME)
+    return isToday(date)
+      ? t("storefrontStudio.date.checkedToday", { time })
+      : t("storefrontStudio.date.checked", { day: dayOf(date), time })
+  }
+}
+
 /** When a version was published, or the draft beside it was edited. */
 export const useVersionDate = () => {
   const { t } = useTranslation()

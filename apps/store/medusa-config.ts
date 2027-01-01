@@ -29,6 +29,8 @@ module.exports = defineConfig({
       resolve: "medusa-plugin-storefront-studio",
       options: {
         defaultLocale: "en-US",
+        // The browser tests do not ask npm.
+        updateCheck: process.env.UPDATE_CHECK !== "false",
         // Not in Medusa's list of languages, and its admin cannot add one.
         extraLocales: [{ code: "lv-LV", name: "Latvian (Latvia)" }],
         storefronts: [

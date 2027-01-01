@@ -1798,6 +1798,16 @@
       "number_one": "{{count}} sales channel",
       "number_other": "{{count}} sales channels"
     },
+    "version": {
+      "title": "Storefront Studio",
+      "text": "The plugin that adds Storefront to Medusa.",
+      "installed": "Version {{version}}",
+      "current": "Up to date",
+      "newer": "{{version}} is available",
+      "install": "Your developer can install the newer version.",
+      "changelog": "Changelog",
+      "whatsNew": "What’s new"
+    },
     "languages": {
       "error": "The languages could not be loaded"
     },
@@ -1807,7 +1817,9 @@
       "todayInLine": "today {{time}}",
       "dayAndTime": "{{day}}, {{time}}",
       "changesSince": "Changes since {{day}}",
-      "changesSinceToday": "Changes since today, {{time}}"
+      "changesSinceToday": "Changes since today, {{time}}",
+      "checked": "Checked {{day}}, {{time}}",
+      "checkedToday": "Checked today, {{time}}"
     },
     "list": {
       "search": "Search",

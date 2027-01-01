@@ -58,6 +58,8 @@ export type PluginOptions = {
   menus: MenuPlace[]
   /** `null` when nobody gets an email. */
   formNotifications: FormNotifications | null
+  /** Whether npm is asked for a newer version of the plugin. */
+  updateCheck: boolean
 }
 
 const DEFAULT_PATHS: Paths = {
@@ -127,7 +129,16 @@ export function parseOptions(
     paths,
     menus: parseMenus(options.menus ?? DEFAULT_MENUS),
     formNotifications: parseFormNotifications(options.formNotifications ?? null),
+    updateCheck: parseUpdateCheck(options.updateCheck ?? true),
   }
+}
+
+/** A text such as "false", from a variable of the environment, would count as true. */
+function parseUpdateCheck(value: unknown): boolean {
+  if (typeof value !== "boolean") {
+    throw malformed("updateCheck", "true or false")
+  }
+  return value
 }
 
 function parseFormNotifications(value: unknown): FormNotifications | null {
