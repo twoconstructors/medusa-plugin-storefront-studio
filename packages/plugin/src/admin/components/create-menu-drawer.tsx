@@ -80,7 +80,7 @@ export const CreateMenuDrawer = ({
           <Drawer.Body className="sfs-drawer-body">
             {error ? (
               <ListFailure
-                text="storefrontStudio.menus.error"
+                text={t("storefrontStudio.menus.error")}
                 failed={known}
               />
             ) : (

@@ -45,6 +45,8 @@ export type ListedEntry = RecordIds & {
   placements: { id: string; role: string; sales_channel_id: string | null }[]
   /** Of a category of posts, in a list: how many drafts are in it. */
   post_count?: number | null
+  /** In a list: of the image that stands for it, such as the cover of a post. */
+  image_url?: string | null
   draft: {
     title: string
     slug: string

@@ -22,6 +22,7 @@ export const ImageField = ({
   label,
   value,
   same,
+  isPlain = false,
   hint,
   locale,
   onChange,
@@ -32,6 +33,8 @@ export const ImageField = ({
   value: string
   /** Says that it is the original's. Missing for one of its own. */
   same?: string
+  /** With `same`: one line that says so, in place of the card with the picture. */
+  isPlain?: boolean
   /** What it is for, in place of its alt text. */
   hint?: string
   /** The language that the form is in. Missing for the original. */
@@ -116,8 +119,15 @@ export const ImageField = ({
           {t("storefrontStudio.editor.image.add")}
         </button>
       ) : (
-        <div className="sfs-image-card" data-invalid={isInvalid}>
-          <ImagePicture url={image?.url} isLoading={!name} />
+        <div
+          className={
+            isPlain && same !== undefined ? "sfs-plain-image" : "sfs-image-card"
+          }
+          data-invalid={isInvalid}
+        >
+          {!(isPlain && same !== undefined) && (
+            <ImagePicture url={image?.url} isLoading={!name} />
+          )}
           <div id={textId} className="sfs-image-text">
             {name ? (
               <>

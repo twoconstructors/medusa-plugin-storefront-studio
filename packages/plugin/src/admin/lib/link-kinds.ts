@@ -1,9 +1,11 @@
 import {
   DocumentText,
+  ArrowUpRightOnBox,
+  CubeSolid,
   Folder,
   FolderOpen,
+  Minus,
   Newspaper,
-  ShoppingBag,
   SquaresPlus,
   Tag,
 } from "@medusajs/icons"
@@ -16,10 +18,10 @@ import { useDefinitions } from "./entries"
 const ICONS: Record<string, ComponentType> = {
   page: DocumentText,
   post: Newspaper,
-  post_category: Folder,
-  product: ShoppingBag,
+  post_category: FolderOpen,
+  product: CubeSolid,
   collection: Tag,
-  category: FolderOpen,
+  category: Folder,
 }
 
 /** What a link can lead to in any store. A content type that the store adds is one more. */
@@ -27,6 +29,14 @@ export const OWN_KINDS: TargetKind[] = Object.keys(ICONS)
 
 export const iconOf = (kind: TargetKind): ComponentType =>
   ICONS[kind] ?? SquaresPlus
+
+/** The same for all that an item of a menu can be. */
+export const linkIconOf = (kind: string): ComponentType =>
+  kind === "address"
+    ? ArrowUpRightOnBox
+    : kind === "heading"
+      ? Minus
+      : iconOf(kind)
 
 /** Where our texts about the kind are. They know no type of the store. */
 export const kindKey = (kind: TargetKind): string =>

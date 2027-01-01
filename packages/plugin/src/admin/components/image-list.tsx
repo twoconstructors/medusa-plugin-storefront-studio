@@ -75,11 +75,14 @@ export const ImageList = ({
   /** What each image is in: a link, or a button. */
   children: (image: ListedImage) => ReactNode
 }) => {
+  const { t } = useTranslation()
   const { data, isError, isFetching, isPlaceholderData } = images
   const { lastPage, isPastEnd } = useLastPage(list, images)
 
   if (!data && isError) {
-    return <ListFailure text="storefrontStudio.media.error" failed={images} />
+    return (
+      <ListFailure text={t("storefrontStudio.media.error")} failed={images} />
+    )
   }
   // An empty list from before says nothing about the one that is on its way.
   const isUnknown = data?.count === 0 && isPlaceholderData

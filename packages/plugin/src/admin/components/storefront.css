@@ -416,13 +416,90 @@ div.sfs-sheet[data-state] {
   min-width: 930px;
 }
 
-/* The categories of posts have a column more. */
-.sfs-category-table {
-  min-width: 860px;
+/* With something below the title. */
+.sfs-table:is(.sfs-post-table, .sfs-category-table, .sfs-entry-table) td {
+  height: 66px;
 }
 
-.sfs-category-table.sfs-with-languages {
-  min-width: 1050px;
+.sfs-table.sfs-post-table td {
+  height: 69px;
+}
+
+.sfs-post-table .sfs-title-column {
+  width: 34%;
+}
+
+.sfs-categories-column {
+  width: 16%;
+}
+
+.sfs-category-table .sfs-title-column {
+  width: 24%;
+}
+
+.sfs-entry-table .sfs-title-column {
+  width: 31%;
+}
+
+.sfs-date-column {
+  width: 12%;
+}
+
+:is(.sfs-post-table, .sfs-category-table, .sfs-entry-table)
+  .sfs-translations-column {
+  width: 15%;
+}
+
+.sfs-entry-table :is(.sfs-channels-column, .sfs-edited-column) {
+  width: 15%;
+}
+
+/* All of them, in as many lines as that takes. */
+.sfs-whole {
+  display: block;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.sfs-posts-link {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.sfs-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sfs-entry-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sfs-entry-picture {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.sfs-entry-picture > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sfs-below-phone {
+  display: none;
 }
 
 .sfs-table th {
@@ -556,13 +633,12 @@ div.sfs-sheet[data-state] {
   width: 18.1%;
 }
 
-/* Beside an address. The title and the translations give way to it. */
 .sfs-description-column {
-  width: 16%;
+  width: 27%;
 }
 
 .sfs-posts-column {
-  width: 7%;
+  width: 10%;
 }
 
 /* A date with a year needs a second line in it. */
@@ -1446,6 +1522,7 @@ textarea.sfs-input {
     [data-first="select"],
     [data-first="number"],
     [data-first="date"],
+    [data-even],
     :has(:where(input[type="date"]))
   ) {
   grid-template-columns: 1fr 1fr;
@@ -1614,18 +1691,75 @@ div.sfs-block-languages {
 }
 
 /* A list in a block, such as the questions of an FAQ. */
-.sfs-list,
-.sfs-list-items {
+.sfs-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* One card, with a line between its rows. The focus of a row can go around it. */
+.sfs-item-card {
+  background: var(--bg-base);
+}
+
+.sfs-item-card :is(.sfs-item, .sfs-add-row) {
+  border-radius: inherit;
+}
+
+.sfs-list-items {
+  border-radius: inherit;
+}
+
+.sfs-item + .sfs-item,
+.sfs-add-row {
+  border-top: 1px solid var(--border-base);
+}
+
+.sfs-item + .sfs-item,
+.sfs-item:not(:last-child),
+.sfs-item-card > ol:not(:last-child) > .sfs-item {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.sfs-item + .sfs-item,
+.sfs-item-card > .sfs-add-row {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 
 .sfs-item-bar {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px;
+  min-height: 40px;
+  padding: 4px 6px 4px 8px;
+}
+
+.sfs-item-name {
+  min-width: 0;
+}
+
+.sfs-item-value {
+  flex: 0 1 auto;
+  max-width: 50%;
+  margin-left: auto;
+}
+
+/* All of the row opens it. This only shows that it does. */
+.sfs-item-chevron {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 28px;
+  cursor: pointer;
+}
+
+.sfs-add-row > .sfs-add-item {
+  width: 100%;
+  min-height: 36px;
 }
 
 .sfs-item-title {
@@ -1636,11 +1770,6 @@ div.sfs-block-languages {
   min-height: 28px;
 }
 
-/* The dots are drawn a bit further from the edge than those of a block. */
-.sfs-item-bar > .sfs-handle {
-  padding-inline: 4px;
-}
-
 /* In a language, it has no button at its sides. */
 .sfs-item-title:first-child {
   padding-left: 6px;
@@ -1648,7 +1777,10 @@ div.sfs-block-languages {
 
 /* All of the row between its buttons. */
 .sfs-item-title > button {
+  display: flex;
   flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -1656,8 +1788,14 @@ div.sfs-block-languages {
 .sfs-item-fields {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 4px 10px 12px;
+  gap: 12px;
+  border-radius: inherit;
+  padding: 4px 12px 12px;
+}
+
+/* Open, it is on a ground of its own. */
+.sfs-item[data-open] {
+  background: var(--bg-subtle);
 }
 
 /* The drawer with the blocks, as wide as four of them. */
@@ -2111,6 +2249,79 @@ button.sfs-drop:focus-visible {
   gap: 8px;
 }
 
+/* Looks like a field, with what was chosen and the button inside. */
+.sfs-chosen-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 32px;
+  border-radius: 6px;
+  padding: 2px 2px 2px 6px;
+  background: var(--bg-field);
+  box-shadow: var(--borders-base);
+}
+
+.sfs-chosen-box[data-invalid="true"] {
+  box-shadow: var(--borders-error);
+}
+
+.sfs-chosen-box > :is(.sfs-chosen-products, .sfs-chosen-none) {
+  flex: 1 1 0;
+  align-self: center;
+  padding-block: 4px;
+}
+
+.sfs-chosen-none {
+  padding-left: 2px;
+}
+
+/* In the list of all: one more. */
+.sfs-create-category {
+  margin: 4px -4px -4px;
+  padding: 4px;
+}
+
+.sfs-create-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  text-align: left;
+}
+
+/* Where the library could have another image, and has the one of the original. */
+.sfs-plain-image {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* The addresses that lead to this one. */
+.sfs-old-addresses > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 8px 12px;
+}
+
+.sfs-old-addresses > li + li {
+  border-top: 1px solid var(--border-base);
+}
+
+.sfs-old-addresses > li > svg {
+  flex-shrink: 0;
+}
+
+.sfs-old-address {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .sfs-chosen-products {
   display: flex;
   flex: 1 1 0;
@@ -2181,6 +2392,67 @@ button.sfs-drop:focus-visible {
 
 .sfs-chosen-product:is(:hover, [data-state="open"]) > * {
   border-color: var(--border-strong);
+}
+
+/* What a link can lead to, in the form itself. */
+.sfs-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sfs-targets > .sfs-hint:empty {
+  display: none;
+}
+
+.sfs-target-list {
+  max-height: 313px;
+  overflow-y: auto;
+}
+
+.sfs-target-list > li + li {
+  border-top: 1px solid var(--border-base);
+}
+
+.sfs-target {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.sfs-target:hover {
+  background: var(--bg-base-hover);
+}
+
+.sfs-target[aria-pressed="true"] {
+  background: var(--bg-highlight);
+}
+
+/* Inside, because the list cuts off what is around it. */
+.sfs-target:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--border-interactive);
+}
+
+.sfs-target-name {
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.sfs-target-mark {
+  display: flex;
+  flex-shrink: 0;
+  width: 15px;
+}
+
+/* The icon of a kind, and its name. */
+.sfs-kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* As wide as the field that it opens from. */
@@ -2296,9 +2568,98 @@ button.sfs-drop:focus-visible {
   background: var(--tag-neutral-icon);
 }
 
-.sfs-described-record > :is(a, button) {
+/* Below a field. */
+.sfs-input + .sfs-tip {
+  margin-top: 6px;
+}
+
+/* Before something that visitors will notice. */
+.sfs-warning-bar {
+  background: var(--tag-orange-icon);
+}
+
+.sfs-described-record {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* What is somewhere else, with the way there. */
+.sfs-info-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.sfs-info-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sfs-info-card > :is(a, button) {
   flex-shrink: 0;
-  align-self: center;
+}
+
+/* What a language has from the original, and why it is not in the form. */
+.sfs-same-for-all {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  line-height: 20px;
+}
+
+.sfs-same-for-all > svg {
+  margin-top: 2px;
+}
+
+/* A value that can be saved, and that is likely not what was meant. */
+.sfs-input[data-warning] {
+  box-shadow:
+    0 0 0 1px var(--tag-orange-icon),
+    0 0 0 3px var(--tag-orange-bg);
+}
+
+/* A day in words, until someone types in its field. */
+.sfs-date {
+  position: relative;
+}
+
+.sfs-date > :is(.sfs-date-text, .sfs-date-icon) {
+  display: none;
+}
+
+/* Only where the button of the field can be told from its text. */
+@supports selector(::-webkit-calendar-picker-indicator) {
+  .sfs-date > .sfs-date-icon {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    display: block;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .sfs-date input::-webkit-calendar-picker-indicator {
+    opacity: 0;
+  }
+
+  .sfs-date[data-shown]:not(:focus-within) input::-webkit-datetime-edit {
+    opacity: 0;
+  }
+
+  .sfs-date[data-shown]:not(:focus-within) > .sfs-date-text {
+    position: absolute;
+    inset: 0 32px 0 8px;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+    pointer-events: none;
+  }
 }
 
 /* Looks like one of Medusa's text areas, with the buttons inside. */
@@ -2670,7 +3031,8 @@ label.sfs-summary-language {
   .sfs-edits-notice button,
   .sfs-edit button,
   .sfs-kept button,
-  .sfs-described-record > :is(a, button) {
+  .sfs-described-record button,
+  .sfs-info-card > :is(a, button) {
     min-height: 44px;
   }
 
@@ -2723,6 +3085,10 @@ label.sfs-summary-language {
     height: 44px;
   }
 
+  .sfs-date > .sfs-date-text {
+    font-size: 16px;
+  }
+
   textarea.sfs-input {
     height: auto;
     min-height: 78px;
@@ -2744,6 +3110,7 @@ label.sfs-summary-language {
 
   .sfs-item-bar > button,
   .sfs-item-title > button,
+  .sfs-add-row > .sfs-add-item,
   .sfs-add-item,
   .sfs-chosen-product,
   .sfs-choose,
@@ -2754,6 +3121,7 @@ label.sfs-summary-language {
   .sfs-link-drawer > form > :last-child button,
   .sfs-link-drawer > :last-child button,
   .sfs-collections button,
+  .sfs-item-chevron,
   .sfs-product-picker > :last-child button,
   .sfs-publish-summary section > div > button,
   .sfs-publish-summary > :last-child button,
@@ -2983,7 +3351,6 @@ label.sfs-summary-language {
   }
 
   .sfs-table,
-  .sfs-category-table.sfs-with-languages,
   .sfs-message-table {
     min-width: 0;
   }
@@ -3006,6 +3373,23 @@ label.sfs-summary-language {
   .sfs-narrow {
     display: block;
     padding-top: 6px;
+  }
+
+  .sfs-entry {
+    align-items: flex-start;
+  }
+
+  .sfs-entry-picture {
+    width: 48px;
+    height: 48px;
+  }
+
+  .sfs-below {
+    display: none;
+  }
+
+  .sfs-below-phone {
+    display: block;
   }
 
   .sfs-title {

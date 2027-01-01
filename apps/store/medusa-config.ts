@@ -49,12 +49,12 @@ module.exports = defineConfig({
               // Beside the address of its page, which the editor calls "Address".
               address: field.textarea({ label: "Street address", required: true }),
               phone: field.text(),
+              opened_on: field.date({ label: "Open since" }),
               photo: field.image(),
               summary: field.textarea(),
-              opened_on: field.date({ label: "Open since" }),
               hours: field.list({
                 label: "Opening hours",
-                itemLabel: "Opening time",
+                itemLabel: "Days",
                 model: OpeningHours,
                 fields: {
                   days: field.text({ required: true }),

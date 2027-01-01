@@ -1,5 +1,4 @@
 import { createContext, useContext } from "react"
-import { useTranslation } from "react-i18next"
 import { isRecordKind } from "../../definitions/records"
 import type { DefinitionGroup } from "./definitions"
 
@@ -38,20 +37,20 @@ const FOR_SEARCH = /^(seo_(title|description|image)|hide_from_search)$/
 /** Whether a field that the entry itself has is for search engines, and not for visitors. */
 export const isForSearch = (name: string): boolean => FOR_SEARCH.test(name)
 
+/**
+ * Whether the address is under Settings from the start. A post has more to fill in, and
+ * its address follows the title.
+ */
+export const hasAddressInSettings = (type: EditedType): boolean => type === POST
+
 /** What the editor has open. */
 export const EditedTypeContext = createContext<EditedType>("page")
 
 /**
  * For `t`, as its `context`: the texts of the editor are about a page, and those
  * that do not fit another type have one of their own for it. Any other type has
- * those for an "entry".
- */
-export const useTextContext = (): string | undefined =>
-  textContextOf(useContext(EditedTypeContext))
-
-/**
- * The same outside of it, for what is about an entry of the type. What a collection and
- * a category have is called their content, in the same texts.
+ * those for an "entry", which say what the type calls one. What a collection and a
+ * category have is called their content, in the same texts. See `useTypeTexts`.
  */
 export const textContextOf = (type: EditedType): string | undefined => {
   if (type === "page") {
@@ -61,22 +60,6 @@ export const textContextOf = (type: EditedType): string | undefined => {
     return "entry"
   }
   return isRecordKind(type) && type !== "product" ? "record" : type
-}
-
-/**
- * What an empty title and an empty address show as an example. Nothing for a type that
- * the store adds, because we don't know what its entries are.
- */
-export const useExamples = (): { title?: string; address?: string } => {
-  const { t } = useTranslation()
-  const type = useContext(EditedTypeContext)
-  if (type !== "page" && type !== POST && type !== POST_CATEGORY) {
-    return {}
-  }
-  return {
-    title: t("storefrontStudio.editor.titleExample", { context: type }),
-    address: t("storefrontStudio.editor.address.example", { context: type }),
-  }
 }
 
 /**

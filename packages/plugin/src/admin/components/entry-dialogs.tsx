@@ -1,6 +1,6 @@
 import { toast } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
-import { textContextOf } from "../lib/edited-type"
+import { useTextsOf } from "../lib/type-texts"
 import { deleteEntry, unpublishEntry, type ListedEntry } from "../lib/entries"
 import { useAddressOf } from "../lib/use-address-of"
 import { usePageTitle } from "../lib/use-page-title"
@@ -15,7 +15,7 @@ type EntryDialogProps = DialogProps & { entry: ListedEntry }
 export const UnpublishDialog = ({ entry, ...props }: EntryDialogProps) => {
   const { t } = useTranslation()
   const addressOf = useAddressOf(entry.type)
-  const context = textContextOf(entry.type)
+  const about = useTextsOf()(entry.type)
   const title = usePageTitle()(entry.draft.title)
 
   return (
@@ -30,7 +30,7 @@ export const UnpublishDialog = ({ entry, ...props }: EntryDialogProps) => {
               address: addressOf(entry.live?.slug ?? ""),
             })}
           </p>
-          <p>{t("storefrontStudio.pages.unpublish.stays", { context })}</p>
+          <p>{t("storefrontStudio.pages.unpublish.stays", about)}</p>
           <PostsOfCategory entry={entry} />
         </>
       }
@@ -53,7 +53,7 @@ const PostsOfCategory = ({ entry: { post_count } }: { entry: ListedEntry }) => {
 
 export const DeleteDialog = ({ entry, ...props }: EntryDialogProps) => {
   const { t } = useTranslation()
-  const context = textContextOf(entry.type)
+  const about = useTextsOf()(entry.type)
   const title = usePageTitle()(entry.draft.title)
 
   return (
@@ -63,15 +63,20 @@ export const DeleteDialog = ({ entry, ...props }: EntryDialogProps) => {
       title={t("storefrontStudio.pages.delete.title", { title })}
       description={
         <>
-          <p>
-            {t(
-              entry.live
-                ? "storefrontStudio.pages.delete.textLive"
-                : "storefrontStudio.pages.delete.text",
-              { context }
-            )}
-          </p>
+          {/* What happens to the posts is the first that one wants to know. */}
           <PostsOfCategory entry={entry} />
+          <p>
+            {entry.post_count
+              ? t(
+                  `storefrontStudio.categories.${entry.live ? "deleteTextLive" : "deleteText"}`
+                )
+              : t(
+                  entry.live
+                    ? "storefrontStudio.pages.delete.textLive"
+                    : "storefrontStudio.pages.delete.text",
+                  about
+                )}
+          </p>
         </>
       }
       action={t("storefrontStudio.pages.actions.delete")}

@@ -32,7 +32,7 @@ test("a shop is written, previewed, translated and published, and a menu leads t
   await pickerButton(page, "Use image").click()
   await expect(picker(page)).toBeHidden()
   await editor(page).getByLabel(/^Open since/).fill("2020-03-15")
-  await button(page, "Add opening time").click()
+  await button(page, "Add days").click()
   await field(page, "Days").fill("Mon to Fri")
   await field(page, "Hours").fill("10 to 18")
   await expect(progress(page)).toHaveText("Saved")

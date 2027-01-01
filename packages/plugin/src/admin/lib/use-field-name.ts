@@ -7,8 +7,9 @@ import {
   useDefinitionTexts,
 } from "./definitions"
 import type { EditedContent } from "./draft-parts"
-import { isForSearch, isStoreType, useTextContext } from "./edited-type"
+import { isForSearch, isStoreType } from "./edited-type"
 import { useItemName, useShortBlockName } from "./use-block-name"
+import { useTypeTexts } from "./type-texts"
 
 type Named = {
   /** Missing for what is the entry's own. */
@@ -38,14 +39,14 @@ export const useFieldName = (
   content: Pick<EditedContent, "fields" | "blocks">
 ) => {
   const { t } = useTranslation()
-  const context = useTextContext()
+  const about = useTypeTexts()
   const ofEntry = useDefinitionTexts("content_types")
   const ofBlock = useDefinitionTexts("block_types")
   const blockName = useShortBlockName(blockTypes, content.blocks)
   const nameInBlock = useItemName("block_types")
   const nameInEntry = useItemName("content_types")
   const ownLabels: Record<string, string> = {
-    title: t("storefrontStudio.editor.titleField", { context }),
+    title: t("storefrontStudio.editor.titleField", about),
     slug: t("storefrontStudio.editor.address.title"),
     sales_channel_ids: t("storefrontStudio.editor.channels.title"),
   }

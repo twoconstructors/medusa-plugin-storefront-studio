@@ -3,7 +3,7 @@ import { Button, toast } from "@medusajs/ui"
 import { useEffect, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { recordTexts, type EditedRecord } from "../lib/described-records"
-import { textContextOf } from "../lib/edited-type"
+import { useTextsOf } from "../lib/type-texts"
 import type { Entry } from "../lib/entries"
 import type { Storefront } from "../lib/storefronts"
 import { useLivePage, useLiveRecord } from "../lib/use-storefronts"
@@ -36,14 +36,12 @@ export const LivePageMessage = ({
 }) => {
   const { t } = useTranslation()
   const { address, reason } = useLivePage(entry, storefront)
-  const context = textContextOf(entry.type)
+  const about = useTextsOf()(entry.type)
   return (
     <LiveMessage
       {...props}
-      text={
-        reason && t(`storefrontStudio.livePage.reasons.${reason}`, { context })
-      }
-      open={t("storefrontStudio.livePage.open", { context })}
+      text={reason && t(`storefrontStudio.livePage.reasons.${reason}`, about)}
+      open={t("storefrontStudio.livePage.open", about)}
       address={address}
     />
   )

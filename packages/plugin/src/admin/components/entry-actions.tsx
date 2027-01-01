@@ -9,7 +9,7 @@ import {
 import { DropdownMenu, toast } from "@medusajs/ui"
 import { useMutation } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { textContextOf } from "../lib/edited-type"
+import { useTextsOf } from "../lib/type-texts"
 import { duplicateEntry, useRefresh, type ListedEntry } from "../lib/entries"
 import { useErrorText } from "../lib/use-error-text"
 import { usePageTitle } from "../lib/use-page-title"
@@ -34,12 +34,12 @@ export const EntryActions = ({
   const title = usePageTitle()(entry.draft.title)
   const duplicate = useDuplicate(title)
 
-  const context = textContextOf(entry.type)
+  const about = useTextsOf()(entry.type)
 
   const notLive = !entry.live
   const inUse =
     entry.placements.length > 0
-      ? t("storefrontStudio.errors.codes.entry_in_use", { context })
+      ? t("storefrontStudio.errors.codes.entry_in_use", about)
       : undefined
 
   return (
@@ -82,7 +82,7 @@ export const EntryActions = ({
             label={t("storefrontStudio.pages.actions.unpublish")}
             reason={
               notLive
-                ? t("storefrontStudio.pages.unpublish.notLive", { context })
+                ? t("storefrontStudio.pages.unpublish.notLive", about)
                 : inUse
             }
             onSelect={afterwards(() => onOpen("unpublish"))}
@@ -105,15 +105,13 @@ export const EntryActions = ({
 const OpenLiveAction = ({ entry }: { entry: ListedEntry }) => {
   const { t } = useTranslation()
   const { address, reason } = useLivePage(entry)
-  const context = textContextOf(entry.type)
+  const about = useTextsOf()(entry.type)
 
   return (
     <MenuAction
       icon={<ArrowUpRightOnBox />}
-      label={t("storefrontStudio.pages.actions.openLive", { context })}
-      reason={
-        reason && t(`storefrontStudio.livePage.reasons.${reason}`, { context })
-      }
+      label={t("storefrontStudio.pages.actions.openLive", about)}
+      reason={reason && t(`storefrontStudio.livePage.reasons.${reason}`, about)}
       href={address}
     />
   )

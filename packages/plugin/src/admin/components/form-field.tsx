@@ -5,12 +5,16 @@ import { useTranslation } from "react-i18next"
 import type { ContentError, FieldKind } from "../../definitions"
 import { localeOf } from "../lib/draft-parts"
 import { DRAFT_DRAWER, DRAFT_FORM } from "../lib/edited-type"
+import { useTypeTexts } from "../lib/type-texts"
 import { useContentErrorText } from "../lib/use-content-error-text"
+
+import { Tip, TipTitle } from "./tip"
 
 /** What ties a control to its label and to what is below it. */
 export type ControlProps = {
   id: string
   "aria-invalid"?: true
+  "data-warning"?: true
   "aria-describedby"?: string
 }
 
@@ -132,6 +136,7 @@ export const FormField = ({
 }) => {
   const { t } = useTranslation()
   const errorText = useContentErrorText([error])
+  const about = useTypeTexts()
   const id = useId()
   const hintId = `${id}-hint`
   const markId = `${id}-mark`
@@ -144,9 +149,12 @@ export const FormField = ({
     .filter(Boolean)
     .join(" ")
 
+  /** It can be published all the same. */
+  const isWarning = error?.code === "hidden_address"
   const control = children({
     id,
-    ...(error && { "aria-invalid": true }),
+    ...(isWarning && { "data-warning": true }),
+    ...(error && !isWarning && { "aria-invalid": true }),
     ...(describedBy && { "aria-describedby": describedBy }),
   })
   const labelElement = (
@@ -205,7 +213,14 @@ export const FormField = ({
           {control}
         </>
       )}
-      {error ? (
+      {isWarning ? (
+        <Tip isWarning id={hintId}>
+          <TipTitle>
+            {t("storefrontStudio.errors.hiddenAddress.title", about)}
+          </TipTitle>{" "}
+          {t("storefrontStudio.errors.hiddenAddress.text")}
+        </Tip>
+      ) : error ? (
         <ErrorHint id={hintId}>
           {errorText(error, { label: name, kind })}
         </ErrorHint>

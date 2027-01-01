@@ -2,14 +2,14 @@ import { DocumentText } from "@medusajs/icons"
 import { Button, clx, Container, Heading, Table, Text } from "@medusajs/ui"
 import { use, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom"
-import { useEntries, type EntryInList, type ListedEntry } from "../lib/entries"
 import {
-  EditedTypeContext,
-  POST,
-  POST_CATEGORY,
-  useTextContext,
-} from "../lib/edited-type"
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom"
+import { useEntries, type EntryInList, type ListedEntry } from "../lib/entries"
+import { EditedTypeContext, POST, POST_CATEGORY } from "../lib/edited-type"
 import { useLanguages, type Language } from "../lib/languages"
 import {
   useCategoryNames,
@@ -18,8 +18,9 @@ import {
 } from "../lib/post-categories"
 import { idsIn } from "../lib/references"
 import { useSalesChannels, type SalesChannel } from "../lib/sales-channels"
-import { editorPath, listPath, NEW_ENTRY, POSTS_PATH } from "../lib/sections"
+import { editorPath, listPath, NEW_ENTRY, POSTS_BY_CATEGORY, postsOf } from "../lib/sections"
 import { translationStates } from "../lib/translation-status"
+import { useTypeTexts } from "../lib/type-texts"
 import { useAddressOf } from "../lib/use-address-of"
 import { useEditedAt, useShortDay } from "../lib/use-edited-at"
 import {
@@ -33,6 +34,7 @@ import { CREATE_BUTTON_ID } from "./entry-editor"
 import { EntryActions, type EntryDialog } from "./entry-actions"
 import { DeleteDialog, UnpublishDialog } from "./entry-dialogs"
 import { HomepageDialog } from "./homepage-dialog"
+import { EntryPicture } from "./entry-picture"
 import { HomepageMark } from "./homepage-mark"
 import { ListBar } from "./list-bar"
 import {
@@ -64,12 +66,11 @@ const OWN_TEXTS: Record<string, string> = {
 
 /** Our texts for a list: about pages, posts, or the entries of any other type. */
 const useListTexts = () => {
+  const { t } = useTranslation()
   const own = OWN_TEXTS[use(EditedTypeContext)]
-  const context = useTextContext()
-  return (key: string) =>
-    own
-      ? `storefrontStudio.${own}.${key}`
-      : `storefrontStudio.pages.${key}${context === undefined ? "" : `_${context}`}`
+  const about = useTypeTexts()
+  return (key: string): string =>
+    t(`storefrontStudio.${own ?? "pages"}.${key}`, own ? {} : about)
 }
 
 type ListProps = {
@@ -116,7 +117,11 @@ const List = ({ type, title, subtitle }: ListProps) => {
     { key: "created_at", label: t("storefrontStudio.pages.filters.created") },
     { key: "updated_at", label: t("storefrontStudio.pages.columns.edited") },
   ]
-  const list = useListQuery({ filters, orders, defaultOrder: DEFAULT_ORDERS[type] ?? "-updated_at" })
+  const list = useListQuery({
+    filters,
+    orders,
+    defaultOrder: DEFAULT_ORDERS[type] ?? "-updated_at",
+  })
   const entries = useEntries(
     { type, ...list.request },
     { enabled: list.isReady }
@@ -196,7 +201,6 @@ const CreateButton = ({ children }: { children: ReactNode }) => {
 }
 
 const NoEntries = () => {
-  const { t } = useTranslation()
   const textOf = useListTexts()
   useLayoutEffect(
     () => () => {
@@ -213,17 +217,17 @@ const NoEntries = () => {
   return (
     <EmptyList
       icon={DocumentText}
-      title={t(textOf("empty.title"))}
-      text={t(textOf("empty.text"))}
+      title={textOf("empty.title")}
+      text={textOf("empty.text")}
     >
-      <CreateButton>{t(textOf("empty.create"))}</CreateButton>
+      <CreateButton>{textOf("empty.create")}</CreateButton>
     </EmptyList>
   )
 }
 
 const TRANSLATIONS = "translations"
 const SALES_CHANNEL = "sales_channel_id"
-const CATEGORY = "category_id"
+const CATEGORY = POSTS_BY_CATEGORY
 
 const useEntryFilters = (
   channels: ReturnType<typeof useSalesChannels>,
@@ -250,16 +254,19 @@ const useEntryFilters = (
   const isKnown =
     !categories?.isFetching && !categories?.isError
       ? categories?.data !== undefined
-      : params
+      : (params
           .get(CATEGORY)
           ?.split(",")
           .every((id) => categories.data?.some((one) => one.id === id)) ??
-        categories.data !== undefined
+        categories.data !== undefined)
   if (categories && (!isKnown || categories.data?.length)) {
     filters.push({
       key: CATEGORY,
       label: t("storefrontStudio.posts.columns.categories"),
       type: "select",
+      search: t(
+        "storefrontStudio.editor.linkTarget.lists.post_category.search"
+      ),
       options: isKnown
         ? categories.data?.map(({ id, title }) => ({
             value: id,
@@ -325,6 +332,7 @@ const Entries = ({
   categories: PostCategories
   onOpen: OpenDialog
 }) => {
+  const { t } = useTranslation()
   const textOf = useListTexts()
   const { isNarrowed, waitsFor } = list
   const { data, isFetching, isPlaceholderData } = entries
@@ -333,7 +341,7 @@ const Entries = ({
   // Without the channels, a filter by one cannot be shown or trusted, and the
   // same goes for the languages.
   let failed: Failable | undefined
-  let failedText = textOf("error")
+  let failedText: string | undefined
   if (waitsFor.includes(SALES_CHANNEL) && channels.isError) {
     failed = channels
     failedText = "storefrontStudio.channels.error"
@@ -347,7 +355,12 @@ const Entries = ({
     failed = entries
   }
   if (failed) {
-    return <ListFailure text={failedText} failed={failed} />
+    return (
+      <ListFailure
+        text={failedText === undefined ? textOf("error") : t(failedText)}
+        failed={failed}
+      />
+    )
   }
   // An empty list from before says nothing about the one that is on its way.
   const isUnknown = data?.count === 0 && isPlaceholderData
@@ -381,70 +394,96 @@ const Entries = ({
 type OwnColumn = {
   key: string
   label: string
-  className: string
-  cell: (entry: EntryInList) => {
-    content: ReactNode
-    /** The whole text, where it can be cut. */
-    title?: string
-  }
+  cell: (entry: EntryInList) => ReactNode
 }
 
-/** The columns after the title, and those after the status, as they are drawn. */
-const useOwnColumns = (
-  type: string,
-  categories: PostCategories
-): { first: OwnColumn[]; last: OwnColumn[] } => {
+/** What the list of a type has beside what all of them have. */
+type OwnParts = {
+  /** Of the table, which has the widths of its columns. */
+  className?: string
+  /** After the title. */
+  first: OwnColumn[]
+  /** After the status, the translations and the channels. */
+  last: OwnColumn[]
+  /** In front of the title. */
+  picture?: (entry: EntryInList) => ReactNode
+  /** Below the title. */
+  below?: (entry: EntryInList) => string
+  /** In place of it on a phone, where there are no columns. */
+  belowOnPhone?: (entry: EntryInList) => string
+}
+
+const useOwnParts = (type: string, categories: PostCategories): OwnParts => {
   const { t } = useTranslation()
   const editedAt = useEditedAt()
   const shortDay = useShortDay()
   const pageTitle = usePageTitle()
   const addressOf = useAddressOf(type)
   const names = useCategoryNames(categories)
-  const categoriesOf = (value: unknown): string => {
+  const categoriesOf = (value: unknown): string | undefined => {
     const ids = idsIn(value)
     return ids.length === 0
-      ? t("storefrontStudio.posts.noCategories")
+      ? undefined
       : // Without their names, one of them says no more than how many there are.
         names.error && !categories.data
         ? t("storefrontStudio.posts.inCategories", { count: ids.length })
         : ids.map(names.textOf).join(", ")
   }
-
-  const text = (title: string) => ({ content: title, title })
-  const address: OwnColumn = {
-    key: "address",
-    label: t("storefrontStudio.pages.columns.address"),
-    className: "sfs-address-column",
-    cell: ({ draft }) => text(draft.slug === "" ? "-" : addressOf(draft.slug)),
+  const none = (key: string) => (
+    <span className="text-ui-fg-muted">{t(`storefrontStudio.${key}`)}</span>
+  )
+  const address = ({ draft }: EntryInList) =>
+    draft.slug === "" ? "-" : addressOf(draft.slug)
+  const edited: OwnColumn = {
+    key: "edited",
+    label: t("storefrontStudio.pages.columns.edited"),
+    cell: ({ draft }) => (
+      <time dateTime={draft.saved_at}>
+        {editedAt(new Date(draft.saved_at))}
+      </time>
+    ),
   }
 
   if (type === POST) {
+    const dateOf = ({ draft }: EntryInList) => String(draft.fields.date ?? "")
     return {
+      className: "sfs-post-table",
+      picture: ({ image_url }) => <EntryPicture url={image_url} />,
+      below: ({ draft }) =>
+        asShown(String(draft.fields.author ?? "")) ||
+        t("storefrontStudio.posts.noAuthor"),
+      belowOnPhone: (entry) => {
+        const date = dateOf(entry)
+        return [
+          date === "" ? t("storefrontStudio.posts.noDateYet") : shortDay(date),
+          categoriesOf(entry.draft.fields.categories),
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      },
       first: [
         {
           key: "categories",
           label: t("storefrontStudio.posts.columns.categories"),
-          className: "sfs-address-column",
-          cell: ({ draft }) => text(categoriesOf(draft.fields.categories)),
+          cell: ({ draft }) => (
+            <span className="sfs-whole">
+              {categoriesOf(draft.fields.categories) ??
+                none("posts.noCategories")}
+            </span>
+          ),
         },
       ],
       last: [
         {
           key: "date",
           label: t("storefrontStudio.posts.columns.date"),
-          className: "sfs-edited-column",
-          cell: ({ draft }) => {
-            const date = String(draft.fields.date ?? "")
-            return {
-              content:
-                date === "" ? (
-                  <span className="text-ui-fg-muted">
-                    {t("storefrontStudio.posts.noDate")}
-                  </span>
-                ) : (
-                  <time dateTime={date}>{shortDay(date)}</time>
-                ),
-            }
+          cell: (entry) => {
+            const date = dateOf(entry)
+            return date === "" ? (
+              none("posts.noDate")
+            ) : (
+              <time dateTime={date}>{shortDay(date)}</time>
+            )
           },
         },
       ],
@@ -452,57 +491,68 @@ const useOwnColumns = (
   }
   if (type === POST_CATEGORY) {
     return {
+      className: "sfs-category-table",
+      below: address,
       first: [
-        // Without the path, which is the same in all rows and would hide the rest.
-        { ...address, cell: ({ draft }) => text(draft.slug === "" ? "-" : `/${draft.slug}`) },
         {
           key: "description",
           label: t("storefrontStudio.categories.columns.description"),
-          className: "sfs-description-column",
-          cell: ({ draft }) => text(String(draft.fields.description ?? "")),
+          cell: ({ draft }) => {
+            const text = asShown(String(draft.fields.description ?? ""))
+            return text === "" ? (
+              none("categories.noDescription")
+            ) : (
+              <span className="sfs-image-line" title={text}>
+                {text}
+              </span>
+            )
+          },
         },
       ],
       last: [
         {
           key: "posts",
           label: t("storefrontStudio.categories.columns.posts"),
-          className: "sfs-posts-column",
-          cell: ({ id, draft, post_count }) => ({
-            content: post_count ? (
+          cell: ({ id, draft, post_count }) =>
+            post_count ? (
               <Link
-                to={{ pathname: POSTS_PATH, search: `?${CATEGORY}=${id}` }}
+                to={postsOf(id)}
                 aria-label={t("storefrontStudio.categories.postsIn", {
                   count: post_count,
                   title: pageTitle(draft.title),
                 })}
-                className="rounded-md outline-hidden focus-visible:shadow-borders-focus"
+                className="sfs-posts-link text-ui-fg-base rounded-md font-medium outline-hidden focus-visible:shadow-borders-focus"
               >
-                {post_count}
+                {t("storefrontStudio.categories.count", { count: post_count })}
               </Link>
             ) : (
-              "0"
+              none("categories.noPosts")
             ),
-          }),
         },
       ],
     }
   }
-  return {
-    first: [address],
-    last: [
-      {
-        key: "edited",
-        label: t("storefrontStudio.pages.columns.edited"),
-        className: "sfs-edited-column",
-        cell: ({ draft }) => ({
-          content: (
-            <time dateTime={draft.saved_at}>
-              {editedAt(new Date(draft.saved_at))}
-            </time>
+  if (type === "page") {
+    return {
+      first: [
+        {
+          key: "address",
+          label: t("storefrontStudio.pages.columns.address"),
+          cell: (entry) => (
+            <span className="sfs-cut block" title={address(entry)}>
+              {address(entry)}
+            </span>
           ),
-        }),
-      },
-    ],
+        },
+      ],
+      last: [edited],
+    }
+  }
+  return {
+    className: "sfs-entry-table",
+    below: address,
+    first: [],
+    last: [edited],
   }
 }
 
@@ -523,7 +573,10 @@ const EntryTable = ({
   const { t } = useTranslation()
   const pageTitle = usePageTitle()
   const type = use(EditedTypeContext)
-  const { first, last } = useOwnColumns(type, categories)
+  const { className, first, last, picture, below, belowOnPhone } = useOwnParts(
+    type,
+    categories
+  )
   const navigate = useNavigate()
   const { search } = useLocation()
   // With one sales channel, there is nothing to tell apart.
@@ -534,31 +587,24 @@ const EntryTable = ({
   )
 
   const headersOf = (columns: OwnColumn[]) =>
-    columns.map(({ key, label, className }) => (
-      <Table.HeaderCell key={key} className={className}>
+    columns.map(({ key, label }) => (
+      <Table.HeaderCell key={key} className={`sfs-${key}-column`}>
         {label}
       </Table.HeaderCell>
     ))
   const cellsOf = (columns: OwnColumn[], entry: EntryInList) =>
-    columns.map(({ key, cell }) => {
-      const { content, title } = cell(entry)
-      return (
-        <Table.Cell
-          key={key}
-          className={clx("sfs-wide", title !== undefined && "sfs-cut")}
-          title={title}
-        >
-          {content}
-        </Table.Cell>
-      )
-    })
+    columns.map(({ key, cell }) => (
+      <Table.Cell key={key} className="sfs-wide">
+        {cell(entry)}
+      </Table.Cell>
+    ))
 
   return (
     <Table
       className={clx(
         "sfs-table border-t",
         hasLanguages && "sfs-with-languages",
-        type === POST_CATEGORY && "sfs-category-table"
+        className
       )}
     >
       <Table.Header className="sfs-wide">
@@ -598,29 +644,53 @@ const EntryTable = ({
           return (
             <Table.Row key={id}>
               <Table.Cell>
-                <div className="sfs-title">
-                  <Link
-                    to={editor}
-                    title={title}
-                    className={clx(
-                      "sfs-cut rounded-md outline-hidden focus-visible:shadow-borders-focus",
-                      asShown(draft.title) === ""
-                        ? "text-ui-fg-muted"
-                        : "text-ui-fg-base font-medium"
+                <div className="sfs-entry">
+                  {picture?.(entry)}
+                  <div className="sfs-entry-text">
+                    <div className="sfs-title">
+                      <Link
+                        to={editor}
+                        title={title}
+                        className={clx(
+                          "sfs-cut rounded-md outline-hidden focus-visible:shadow-borders-focus",
+                          asShown(draft.title) === ""
+                            ? "text-ui-fg-muted"
+                            : "text-ui-fg-base font-medium"
+                        )}
+                      >
+                        {title}
+                      </Link>
+                      <HomepageMark
+                        placements={placements}
+                        channels={channels}
+                      />
+                    </div>
+                    {below && (
+                      <span
+                        className={clx(
+                          "sfs-hint sfs-cut text-ui-fg-muted",
+                          belowOnPhone && "sfs-below"
+                        )}
+                        title={below(entry)}
+                      >
+                        {below(entry)}
+                      </span>
                     )}
-                  >
-                    {title}
-                  </Link>
-                  <HomepageMark placements={placements} channels={channels} />
-                </div>
-                <div className="sfs-narrow">
-                  <div className="sfs-marks">
-                    {badge}
-                    <TranslationsMark
-                      status={translation_status}
-                      languages={languages}
-                      isInColumn={false}
-                    />
+                    {belowOnPhone && (
+                      <span className="sfs-below-phone sfs-hint text-ui-fg-muted">
+                        {belowOnPhone(entry)}
+                      </span>
+                    )}
+                    <div className="sfs-narrow">
+                      <div className="sfs-marks">
+                        {badge}
+                        <TranslationsMark
+                          status={translation_status}
+                          languages={languages}
+                          isInColumn={false}
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
               </Table.Cell>

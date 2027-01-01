@@ -80,7 +80,7 @@ test.describe("with other languages", () => {
     await expect(editor(page)).toHaveAccessibleName("Linen shirt")
     await expect(editor(page).getByRole("tab")).toHaveText(["Content", "History"])
     await expect(box(page)).toHaveText(
-      "Linen shirt keeps its name, price and photos from Medusa.Open product"
+      "Linen shirtName, price and photos come from MedusaOpen product"
     )
     await expect(
       box(page).getByRole("link", { name: "Open product" })
@@ -125,7 +125,7 @@ test.describe("with other languages", () => {
       /^This description goes live\s*In place of Medusa’s plain one$/,
     ])
     await expect(part(page, "Languages")).toContainText(
-      "A language that is off shows Medusa’s plain description."
+      "A language you turn off shows Medusa’s plain description."
     )
     await expect(summary(page)).toContainText(
       "Goes live in Default Sales Channel at once."
@@ -401,7 +401,7 @@ test("a product that is not published says so, and its description can be", asyn
   })
   await open(page, id)
   await expect(box(page)).toContainText(
-    "It isn’t published in Medusa yet, so visitors don’t see it. You can publish its description already. The preview shows only that."
+    "It isn’t published in Medusa. You can publish its description already. Only the preview shows it."
   )
   await expect(frame(page).getByText("Woven")).toBeVisible()
   await expect(
@@ -484,7 +484,7 @@ test("a product that is deleted meanwhile leaves its texts to copy", async ({
 }) => {
   const { id, productId } = await describe(describedAs("Woven"))
   await open(page, id)
-  await expect(box(page)).toContainText("keeps its name")
+  await expect(box(page)).toContainText("come from Medusa")
   await remove(`/admin/products/${productId}`)
   // The subscriber that deletes it comes a moment later.
   await expect

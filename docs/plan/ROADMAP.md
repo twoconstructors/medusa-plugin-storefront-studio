@@ -4,7 +4,7 @@ What comes next, in which order, and what can be built at the same time. What is
 
 ## Second release
 
-D19 to D22 are built and [done](SHIPPED.md): redirects and nested pages, custom content types, content on collections and categories, and the blog. They are together on the branch `development`, where the owner tries them out. What is left is the merge into `main` and the release: 0.2.0 was planned after D21, and 0.3.0 for the blog. Before the release, `pnpm test:hosting` runs on the owner's computer.
+D19 to D23 are built and [done](SHIPPED.md): redirects and nested pages, custom content types, content on collections and categories, the blog, and the looks that were drawn for them. They are together on the branch `development`, where the owner tries them out. What is left is the merge into `main` and the release: 0.2.0 was planned after D21, and 0.3.0 for the blog. Before the release, `pnpm test:hosting` runs on the owner's computer.
 
 ## Candidates for a third release
 

@@ -31,7 +31,7 @@ import {
   withTranslatedTexts,
 } from "../lib/draft-parts"
 import type { DraftStore } from "../lib/draft-store"
-import { useTextContext } from "../lib/edited-type"
+import { useTypeTexts } from "../lib/type-texts"
 import { countBlock, isShownIn } from "../lib/places"
 import { idsIn } from "../lib/references"
 import { useBlockName } from "../lib/use-block-name"
@@ -124,7 +124,7 @@ export const BlockList = ({
   store: BlocksStore
 }) => {
   const { t } = useTranslation()
-  const context = useTextContext()
+  const about = useTypeTexts()
   const nameOf = useBlockName(blockTypes)
   const [isAdding, setAdding] = useState(false)
   const [removingKey, setRemovingKey] = useState<string>()
@@ -231,7 +231,7 @@ export const BlockList = ({
   }
 
   // As drawn: closer together where they only follow something else.
-  const isOptional = context === "product" || context === "record"
+  const isOptional = about.context === "product" || about.context === "record"
   const list = isOptional ? "flex flex-col gap-y-2" : "flex flex-col gap-y-3"
 
   return (
@@ -245,7 +245,7 @@ export const BlockList = ({
           hasTitle ? "sfs-blocks-title txt-compact-small-plus" : "sr-only"
         }
       >
-        {t("storefrontStudio.editor.blocks.title", { context })}
+        {t("storefrontStudio.editor.blocks.title", about)}
         {isOptional && !translating && (
           <span className="font-normal text-ui-fg-muted">
             {" "}
@@ -325,8 +325,9 @@ export const BlockList = ({
           title={t("storefrontStudio.editor.blocks.remove.title")}
           text={t("storefrontStudio.editor.blocks.remove.text", {
             name: nameOf(removing).name,
+            ...about,
             context: [
-              context,
+              about.context,
               store.willBeForGood(without(removing.key)) && "forGood",
             ]
               .filter(Boolean)
@@ -382,7 +383,7 @@ const Block = ({
   onMove: (by: number, focusId: string) => void
 }) => {
   const { t } = useTranslation()
-  const context = useTextContext()
+  const about = useTypeTexts()
   const { fieldLabelOf } = useDefinitionTexts("block_types")
   const { key, type, fields } = block
   const shownText = useShownText()
@@ -460,7 +461,7 @@ const Block = ({
       Array.isArray(fields[name]) ? idsIn(fields[name]) : []
     ).length
   const summaryText = !definition
-    ? t("storefrontStudio.editor.blocks.gone", { context })
+    ? t("storefrontStudio.editor.blocks.gone", about)
     : neededLabel === undefined
       ? [
           summary,
@@ -559,7 +560,7 @@ const Block = ({
             canRemove
             whyNotDuplicate={
               !definition
-                ? t("storefrontStudio.editor.blocks.actions.isGone", { context })
+                ? t("storefrontStudio.editor.blocks.actions.isGone", about)
                 : definition.is_enabled
                   ? undefined
                   : t("storefrontStudio.editor.blocks.actions.isOff")

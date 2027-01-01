@@ -22,7 +22,7 @@ Pages, product descriptions, site settings and menus are types of the plugin its
 
 **A `date` is a day without a time and a time zone.** It is stored as the text `2027-01-31`, or `""`, in a `model.text()` that is not translatable. The Store API returns the text or `null`. Such a text sorts by itself, and no server and no browser can move it to the day before.
 
-**The admin has one list and one editor for entries of any type with an address.** They ask the definition what there is: fields, lists, blocks. Only the homepage is a page's alone. The store's types are under "Your content" in the section's menu, at `/app/storefront/content/<type>`. The texts say "entry" in place of "page", and the name of the type stands where no grammar depends on it.
+**The admin has one list and one editor for entries of any type with an address.** They ask the definition what there is: fields, lists, blocks. Only the homepage is a page's alone. The store's types are under "Your content" in the section's menu, at `/app/storefront/content/<type>`. The texts say "entry" in place of "page", and the name of the type stands where no grammar depends on it. Amended 2027-01-01 ([D23](../plan/D23.md)): they say the name of the type itself, such as "No shop locations yet", in sentences that need no "a" or "an".
 
 **The fields `seo_title`, `seo_description`, `seo_image` and `hide_from_search`** are under Settings in the editor when a type has them, by their names, as those of a page are. All others are under Content, above the blocks.
 

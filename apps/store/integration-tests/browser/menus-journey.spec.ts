@@ -1,6 +1,6 @@
 /** A header menu, from an empty list to the storefront in two languages. */
 import type { Page } from "@playwright/test"
-import { ENTRIES, liveMessage, publishSummary } from "./editor"
+import { ENTRIES, liveMessage, publishSummary, startingWith } from "./editor"
 import { DE, FIRST_CHANNEL, PATH, test } from "./menus"
 import { expect, openAdmin } from "./test"
 
@@ -19,11 +19,7 @@ async function addItem(page: Page, label: string, link: string, levels: number) 
     await drawer.getByLabel("Web address").fill(link)
   } else {
     await page.getByRole("option", { name: "Page", exact: true }).click()
-    await drawer.getByRole("button", { name: /^Page: / }).click()
-    await page
-      .getByRole("dialog", { name: "Page", exact: true })
-      .getByRole("button", { name: link, exact: true })
-      .click()
+    await drawer.getByRole("button", { name: startingWith(link) }).click()
   }
   if (label !== "") {
     await drawer.getByLabel("Label").fill(label)

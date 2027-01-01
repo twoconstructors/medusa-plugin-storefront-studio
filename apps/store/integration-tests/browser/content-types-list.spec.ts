@@ -28,8 +28,8 @@ test("the menu leads to the store's own type, which begins with no entries", asy
   await expect(
     page.getByRole("listitem").filter({ hasText: "Shop locations" })
   ).toBeVisible()
-  await expect(page.getByText("No entries yet")).toBeVisible()
-  await page.getByRole("link", { name: "Create entry" }).click()
+  await expect(page.getByText("No shop locations yet")).toBeVisible()
+  await page.getByRole("link", { name: "Create shop location" }).click()
   await expect(page).toHaveURL(`/app${SHOPS}/create`)
 })
 
@@ -79,12 +79,12 @@ test("an entry has the actions of a page, except the homepage", async ({
   await actions(page, "Riga").click()
   await expect(page.getByRole("menuitem")).toHaveText([
     "Edit",
-    "Open live entry",
+    "Open live shop location",
     "Duplicate",
     "Unpublish",
     "Delete",
   ])
-  await expect(item(page, "Open live entry")).toHaveAttribute(
+  await expect(item(page, "Open live shop location")).toHaveAttribute(
     "href",
     `${process.env.BROWSER_TEST_STOREFRONT_URL}/locations/riga`
   )
@@ -93,11 +93,11 @@ test("an entry has the actions of a page, except the homepage", async ({
 
   await actions(page, "Riga (copy)").click()
   await expect(item(page, "Unpublish")).toContainText(
-    "This entry isn’t published."
+    "This shop location isn’t published."
   )
   await item(page, "Delete").click()
   const dialog = page.getByRole("alertdialog")
-  await expect(dialog).toContainText("The entry is deleted with its")
+  await expect(dialog).toContainText("The shop location is deleted with its")
   await dialog.getByRole("textbox").fill("Riga (copy)")
   await dialog.getByRole("button", { name: "Delete" }).click()
   await expect(titles(page)).toHaveText(["Riga"])

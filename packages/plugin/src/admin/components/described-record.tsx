@@ -1,5 +1,4 @@
 import { Button, Skeleton } from "@medusajs/ui"
-import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { useHref } from "react-router-dom"
 import {
@@ -7,7 +6,10 @@ import {
   type DescribedRecord,
   type EditedRecord,
 } from "../lib/described-records"
+import { iconOf } from "../lib/link-kinds"
 import { medusaRecordPath } from "../lib/sections"
+import { InfoCard } from "./info-card"
+import { Tip, TipTitle } from "./tip"
 
 /**
  * Above an entry for a record of Medusa: whose it is, what Medusa has of it and not
@@ -27,9 +29,10 @@ export const DescribedRecordNotice = ({
   }
   if (!record) {
     return (
-      <Notice
-        action={
-          state === "failed" && (
+      <div className="sfs-described-record">
+        <Tip>{text(state)}</Tip>
+        {state === "failed" && (
+          <div className="flex">
             <Button
               type="button"
               size="small"
@@ -39,23 +42,26 @@ export const DescribedRecordNotice = ({
             >
               {t("storefrontStudio.list.tryAgain")}
             </Button>
-          )
-        }
-      >
-        <p>{text(state)}</p>
-      </Notice>
+          </div>
+        )}
+      </div>
     )
   }
+  const Icon = iconOf(kind)
   return (
-    <Notice action={<OpenRecord record={record} />}>
-      <p>
-        <strong className="txt-compact-small-plus text-ui-fg-base">
-          {name}
-        </strong>{" "}
-        {text("keeps")}
-      </p>
-      {record.hidden && <p>{text(record.hidden)}</p>}
-    </Notice>
+    <div className="sfs-described-record">
+      {record.hidden && (
+        <Tip isWarning>
+          <TipTitle>{text("notSeen")}</TipTitle> {text(record.hidden)}
+        </Tip>
+      )}
+      <InfoCard
+        icon={<Icon />}
+        title={name ?? ""}
+        text={text("keeps")}
+        action={<OpenRecord record={record} />}
+      />
+    </div>
   )
 }
 
@@ -71,17 +77,3 @@ const OpenRecord = ({ record }: { record: DescribedRecord }) => {
     </Button>
   )
 }
-
-const Notice = ({
-  action,
-  children,
-}: {
-  action: ReactNode
-  children: ReactNode
-}) => (
-  <div className="sfs-tip sfs-described-record bg-ui-bg-subtle txt-compact-small text-ui-fg-subtle rounded-lg border">
-    <span aria-hidden className="sfs-tip-bar" />
-    <div className="sfs-notice-text flex flex-col gap-y-1">{children}</div>
-    {action}
-  </div>
-)

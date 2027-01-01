@@ -200,6 +200,7 @@ medusaIntegrationTestRunner({
                   block_types: ["hero", "rich_text", "hero"],
                 },
                 post_count: null,
+                image_url: null,
                 translation_status: [
                   {
                     locale: DE,

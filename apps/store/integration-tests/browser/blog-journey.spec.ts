@@ -1,15 +1,6 @@
 /** A blog, from the editor to a visitor in two languages. */
 import { CATEGORIES, makeCategory, makePost, POSTS } from "./blog"
-import {
-  button,
-  editor,
-  ENTRIES,
-  expectLive,
-  field,
-  progress,
-  publishPage,
-  tab,
-} from "./editor"
+import { button, editor, ENTRIES, expectLive, field, progress, publishPage, startingWith, tab } from "./editor"
 import { picker, pickerButton, storeImage, tile } from "./images"
 import { expect, openAdmin, setLocales, test } from "./test"
 
@@ -45,8 +36,8 @@ test("a category and a post are written, previewed, translated and read", async 
   await expect(picker(page)).toBeHidden()
   await field(page, "Author").fill("Marta")
   await editor(page).getByLabel(/^Date/).fill("2026-12-12")
-  await button(page, "Choose categories").click()
-  await page.getByRole("button", { name: "Workshop", exact: true }).click()
+  await button(page, "Choose: Categories").click()
+  await page.getByRole("button", { name: startingWith("Workshop") }).click()
   await page.keyboard.press("Escape")
   await button(page, "Add block").click()
   await page
@@ -64,7 +55,7 @@ test("a category and a post are written, previewed, translated and read", async 
   await editor(page).getByRole("combobox", { name: "Language" }).click()
   await page.getByRole("option", { name: /^German/ }).click()
   await expect(
-    editor(page).getByText(/^Missing texts show in .*such as a date/)
+    editor(page).getByText(/^Date and categories are the same|^Categories and date are the same/)
   ).toBeVisible()
   await field(page, "Title").fill("Leinen waschen")
   await field(page, "Excerpt").fill("Neuer Stoff läuft ein.")

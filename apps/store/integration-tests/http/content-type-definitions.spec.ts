@@ -48,12 +48,12 @@ const SHOP_LOCATION = {
   fields: [
     text("address", "Street address", { kind: "textarea", required: true, ...translatable }),
     text("phone", "Phone"),
+    text("opened_on", "Open since", { kind: "date" }),
     text("photo", "Photo", { kind: "image", ...translatable }),
     text("summary", "Summary", { kind: "textarea", ...translatable }),
-    text("opened_on", "Open since", { kind: "date" }),
     text("hours", "Opening hours", {
       kind: "list",
-      item_label: "Opening time",
+      item_label: "Days",
       fields: [
         text("days", "Days", { required: true, ...translatable }),
         text("hours", "Hours", translatable),
@@ -393,7 +393,7 @@ describe("the option contentTypes", () => {
 
     // Its module has the one and not the other.
     const hours = field.list({
-      itemLabel: "Opening time",
+      itemLabel: "Days",
       model: OpeningHours,
       fields: { days: field.text(), hours: field.text() },
     })

@@ -8,7 +8,7 @@ const ContentEditorPage = () => {
 
 export const handle = {
   // The window's title.
-  label: "storefrontStudio.editor.title_entry",
+  label: "storefrontStudio.content.editorTitle",
   translationNs: "translation",
 }
 

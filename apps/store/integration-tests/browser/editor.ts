@@ -66,6 +66,9 @@ export const questionTitles = (page: Page) =>
   questionList(page).getByRole("heading", { level: 4 }).getByRole("button")
 export const questionTitle = (page: Page, name: string) =>
   questionTitles(page).and(page.getByRole("button", { name, exact: true }))
+/** The name of something to choose, which can have more about it after that. */
+export const startingWith = (name: string) =>
+  new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( |$)`)
 /** What opens after a conflict. */
 export const changesDialog = (
   page: Page,

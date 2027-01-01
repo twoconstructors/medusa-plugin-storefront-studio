@@ -51,9 +51,12 @@ export const ContentTypeList = ({
           text={t("storefrontStudio.content.unknownType.text", { type })}
         />
       ) : query.isError ? (
-        <ListFailure text="storefrontStudio.content.error" failed={query} />
+        <ListFailure
+          text={t("storefrontStudio.content.error")}
+          failed={query}
+        />
       ) : (
-        <ListLoading text="storefrontStudio.pages.loading_entry" />
+        <ListLoading text={t("storefrontStudio.content.loading")} />
       )}
     </Container>
   )

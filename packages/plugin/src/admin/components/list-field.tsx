@@ -1,5 +1,10 @@
-import { EllipsisVertical, Trash } from "@medusajs/icons"
-import { Badge, IconButton } from "@medusajs/ui"
+import {
+  ChevronDown,
+  ChevronRight,
+  EllipsisHorizontal,
+  Trash,
+} from "@medusajs/icons"
+import { Badge, clx, IconButton } from "@medusajs/ui"
 import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type {
@@ -23,6 +28,7 @@ import { isUnshowable } from "../lib/misfits"
 import { countItem, isShownIn } from "../lib/places"
 import { useItemName } from "../lib/use-block-name"
 import { inSentence, useContentErrorText } from "../lib/use-content-error-text"
+import { asShown } from "../lib/use-page-title"
 import { DefinitionFields } from "./definition-fields"
 import { CONTROL, ErrorHint } from "./form-field"
 import { Leftovers, MisfitValue } from "./kept-value"
@@ -174,89 +180,98 @@ export const ListField = ({
           onTakeOut={() => change(() => [])}
         />
       )}
-      {items.length > 0 && (
-        <Sortable
-          keys={items.map(({ key }) => key)}
-          isOff={translating !== undefined}
-          nameOf={(key) => {
-            const item = withKey(key)
-            return item ? nameOf(definition, item, owner).name : ""
-          }}
-          onAnnounce={setAnnouncement}
-          onMove={(key, by, focusId) => {
-            const item = withKey(key)
-            if (item) {
-              move(item, by, focusId)
-            }
-          }}
-        >
-          <ol className="sfs-list-items">
-            {items.map((item, index) => {
-              const { name, text, numbered } = nameOf(
-                definition,
-                shownItems[index],
-                shownOwner
-              )
-              return (
-                <Item
-                  key={item.key}
-                  group={group}
-                  item={item}
-                  definition={definition}
-                  name={name}
-                  title={text}
-                  numbered={numbered}
-                  path={path}
-                  refused={refused}
-                  problems={problems}
-                  translating={translating}
-                  status={
-                    locale === undefined
-                      ? undefined
-                      : countItem(owner, field.name, item, ownerType, locale)
-                  }
-                  isCounted={
-                    locale === undefined ||
-                    isShownIn({ locales: owner.locales ?? null }, locale)
-                  }
-                  isOpen={openKeys.has(item.key)}
-                  isFirst={index === 0}
-                  isLast={index === items.length - 1}
-                  onToggle={() =>
-                    onOpenChange(item.key, !openKeys.has(item.key))
-                  }
-                  onChange={(field, value, isTyped) =>
-                    store.change(
-                      { [itemFieldPath(path, item.key, field)]: value },
-                      isTyped
-                    )
-                  }
-                  onTakeOut={(parts) => store.change(parts)}
-                  onMove={(by, focusId) => move(item, by, focusId)}
-                  onRemove={() => remove(item)}
-                />
-              )
+      <div
+        className={clx(
+          items.length > 0 &&
+            "sfs-item-card shadow-elevation-card-rest rounded-lg"
+        )}
+      >
+        {items.length > 0 && (
+          <Sortable
+            keys={items.map(({ key }) => key)}
+            isOff={translating !== undefined}
+            nameOf={(key) => {
+              const item = withKey(key)
+              return item ? nameOf(definition, item, owner).name : ""
+            }}
+            onAnnounce={setAnnouncement}
+            onMove={(key, by, focusId) => {
+              const item = withKey(key)
+              if (item) {
+                move(item, by, focusId)
+              }
+            }}
+          >
+            <ol className="sfs-list-items">
+              {items.map((item, index) => {
+                const { name, text, numbered } = nameOf(
+                  definition,
+                  shownItems[index],
+                  shownOwner
+                )
+                return (
+                  <Item
+                    key={item.key}
+                    group={group}
+                    item={item}
+                    definition={definition}
+                    name={name}
+                    title={text}
+                    numbered={numbered}
+                    value={valueOf(definition, shownItems[index], text)}
+                    path={path}
+                    refused={refused}
+                    problems={problems}
+                    translating={translating}
+                    status={
+                      locale === undefined
+                        ? undefined
+                        : countItem(owner, field.name, item, ownerType, locale)
+                    }
+                    isCounted={
+                      locale === undefined ||
+                      isShownIn({ locales: owner.locales ?? null }, locale)
+                    }
+                    isOpen={openKeys.has(item.key)}
+                    isFirst={index === 0}
+                    isLast={index === items.length - 1}
+                    onToggle={() =>
+                      onOpenChange(item.key, !openKeys.has(item.key))
+                    }
+                    onChange={(field, value, isTyped) =>
+                      store.change(
+                        { [itemFieldPath(path, item.key, field)]: value },
+                        isTyped
+                      )
+                    }
+                    onTakeOut={(parts) => store.change(parts)}
+                    onMove={(by, focusId) => move(item, by, focusId)}
+                    onRemove={() => remove(item)}
+                  />
+                )
+              })}
+            </ol>
+          </Sortable>
+        )}
+        {!translating && (
+          <AddItemButton
+            id={addId}
+            count={items.length}
+            isRow={items.length > 0}
+            onClick={() => onOpenChange(add(), true)}
+          >
+            {t("storefrontStudio.editor.items.add", {
+              item: inSentence(itemLabel),
+              // For a language that keeps it as it is.
+              label: itemLabel,
             })}
-          </ol>
-        </Sortable>
-      )}
+          </AddItemButton>
+        )}
+      </div>
       {error && (
         <ErrorHint id={`${id}-error`}>
           {errorText(error, { label: itemLabel, kind: field.kind })}
         </ErrorHint>
-      )}
-      {!translating && (
-        <AddItemButton
-          id={addId}
-          count={items.length}
-          onClick={() => onOpenChange(add(), true)}
-        >
-          {t("storefrontStudio.editor.items.add", {
-            item: inSentence(itemLabel),
-            // For a language that keeps it as it is.
-            label: itemLabel,
-          })}
-        </AddItemButton>
       )}
       <div aria-live="polite" className="sr-only">
         {announcement}
@@ -266,6 +281,20 @@ export const ListField = ({
   )
 }
 
+/** What stands beside the text of an item: the next short one, such as the hours of a day. */
+const valueOf = (
+  { fields }: DefinitionDescription,
+  item: EditedItem,
+  title: string
+): string => {
+  const texts = fields
+    .filter(({ kind }) => kind === "text")
+    .map(({ name }) => item.fields[name])
+    .filter((text) => typeof text === "string")
+  const value = asShown(texts[1] ?? "")
+  return value === title ? "" : value
+}
+
 const Item = ({
   group,
   item,
@@ -273,6 +302,7 @@ const Item = ({
   name,
   title,
   numbered,
+  value,
   path,
   refused,
   problems,
@@ -298,6 +328,8 @@ const Item = ({
   title: string
   /** What it is called without one, such as "Question 2". */
   numbered: string
+  /** The short text beside its own, or `""`. */
+  value: string
   /** Of the list. */
   path: string
   refused: Record<string, ContentError>
@@ -340,12 +372,10 @@ const Item = ({
         .filter(Boolean)
         .join(", ")
   const errorId = `${toggleId(key)}-error`
+  const hasValue = !isOpen && value !== ""
 
   return (
-    <li
-      {...row}
-      className="sfs-item bg-ui-bg-base shadow-borders-base rounded-md"
-    >
+    <li {...row} className="sfs-item" data-open={isOpen || undefined}>
       <div
         className="sfs-item-bar"
         onKeyDownCapture={
@@ -354,21 +384,6 @@ const Item = ({
       >
         {!translating && (
           <DragHandle id={handleId(key)} name={name} button={button} />
-        )}
-        {!translating && (
-          <PlaceMenu
-            id={menuId(key)}
-            name={name}
-            icon={<EllipsisVertical />}
-            whyNotUp={
-              isFirst ? t("storefrontStudio.editor.items.isFirst") : undefined
-            }
-            whyNotDown={
-              isLast ? t("storefrontStudio.editor.items.isLast") : undefined
-            }
-            side="bottom"
-            onAction={(action) => onMove(action === "up" ? -1 : 1, menuId(key))}
-          />
         )}
         <h4 className="sfs-item-title">
           <button
@@ -381,7 +396,12 @@ const Item = ({
             aria-keyshortcuts={translating ? undefined : MOVE_KEYS}
             onClick={onToggle}
           >
-            {title || numbered}
+            <span className="sfs-item-name">{title || numbered}</span>
+            {hasValue && (
+              <span className="sfs-item-value sfs-cut font-normal text-ui-fg-muted">
+                {value}
+              </span>
+            )}
           </button>
         </h4>
         {hiddenErrors && (
@@ -397,7 +417,22 @@ const Item = ({
         {translating && status && !isOpen && (
           <LeftToDo translating={translating} ownerKey={key} status={status} />
         )}
-        {!translating && (
+        {!translating && isOpen && (
+          <PlaceMenu
+            id={menuId(key)}
+            name={name}
+            icon={<EllipsisHorizontal />}
+            whyNotUp={
+              isFirst ? t("storefrontStudio.editor.items.isFirst") : undefined
+            }
+            whyNotDown={
+              isLast ? t("storefrontStudio.editor.items.isLast") : undefined
+            }
+            side="bottom"
+            onAction={(action) => onMove(action === "up" ? -1 : 1, menuId(key))}
+          />
+        )}
+        {!translating && isOpen && (
           <IconButton
             type="button"
             id={binId(key)}
@@ -413,6 +448,14 @@ const Item = ({
             <Trash />
           </IconButton>
         )}
+        {/* The title says it, and does it for a keyboard. */}
+        <span
+          aria-hidden
+          className="sfs-item-chevron text-ui-fg-muted"
+          onClick={onToggle}
+        >
+          {isOpen ? <ChevronDown /> : <ChevronRight />}
+        </span>
       </div>
       {isOpen && (
         <div

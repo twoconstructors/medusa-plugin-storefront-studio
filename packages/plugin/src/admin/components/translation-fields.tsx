@@ -128,6 +128,7 @@ export const TranslationFields = ({
           originalPath={pathOf(field.name)}
           translating={translating}
           hint={hints[field.name]}
+          isPlain={group === "content_types"}
           isCounted={isCounted}
           hasTargets={hasTargets}
         />
@@ -159,6 +160,7 @@ export const TranslationField = ({
   hint,
   isCounted = true,
   hasTargets,
+  isPlain = false,
 }: {
   label: string
   kind: FieldKind
@@ -171,6 +173,8 @@ export const TranslationField = ({
   isCounted?: boolean
   /** For a `link`, whether a page or a product can be chosen for it. */
   hasTargets?: boolean
+  /** Whether an image that is the original's has one line, as a link has. */
+  isPlain?: boolean
 }) => {
   const { t } = useTranslation()
   const originalText = useOriginalText(originalName)
@@ -246,6 +250,7 @@ export const TranslationField = ({
             label={label}
             value={shown}
             same={isSame ? originalText("sameImage") : undefined}
+            isPlain={isPlain}
             hint={hint}
             locale={language.code}
             onPicking={setPicking}
@@ -349,6 +354,10 @@ export const TranslationField = ({
             rows={rows}
             error={errors[path]}
             hasTargets={hasTargets}
+            // What shows in its place as long as it is empty.
+            placeholder={
+              kind === "text" || kind === "textarea" ? shownOriginal : undefined
+            }
             onPicking={setPicking}
             value={isBroken ? undefined : translation?.value}
             onChange={(value, isTyped) => {

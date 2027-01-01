@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
 import { changesOf } from "../lib/changes"
 import type { DraftState } from "../lib/draft-store"
-import { DRAFT_FORM, useTextContext } from "../lib/edited-type"
+import { DRAFT_FORM } from "../lib/edited-type"
 import {
   loadEntry,
   toFailure,
@@ -17,6 +17,7 @@ import { useErrorText } from "../lib/use-error-text"
 import { useFailureText } from "../lib/use-failure-text"
 import { useNamedChanges } from "../lib/use-named-changes"
 import { Failure } from "./failure"
+import { useTypeTexts } from "../lib/type-texts"
 
 /**
  * Lists the changes that are not saved, so that their texts can be copied. When
@@ -39,7 +40,7 @@ export const ChangesDialog = ({
   onClose: () => void
 }) => {
   const { t } = useTranslation()
-  const context = useTextContext()
+  const about = useTypeTexts()
   const errorText = useErrorText()
   const failureText = useFailureText()
   const [focused] = useState(() => document.activeElement)
@@ -61,8 +62,8 @@ export const ChangesDialog = ({
   /** With the name of whoever saved, if there is one. */
   const conflictText = (key: string) =>
     name
-      ? t(`storefrontStudio.editor.conflict.${key}`, { name, context })
-      : t(`storefrontStudio.editor.conflict.${key}NoName`, { context })
+      ? t(`storefrontStudio.editor.conflict.${key}`, { name, ...about })
+      : t(`storefrontStudio.editor.conflict.${key}NoName`, about)
   const text = !conflict
     ? t("storefrontStudio.editor.changes.text")
     : changes.length > 0
@@ -70,7 +71,7 @@ export const ChangesDialog = ({
           count: changes.length,
         })} ${conflictText("copy")}`
       : // After a publish or a restore, there is nothing that has to be copied first.
-        `${t(`storefrontStudio.editor.failed.${failed}`, { context })} ${conflictText(failed === "restore" ? "restore" : "publish")}`
+        `${t(`storefrontStudio.editor.failed.${failed}`, about)} ${conflictText(failed === "restore" ? "restore" : "publish")}`
 
   const load = useMutation({
     mutationFn: (id: string) => loadEntry(id),

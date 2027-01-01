@@ -18,6 +18,15 @@ export const PRODUCTS_PATH = "/storefront/products"
 
 export const POSTS_PATH = "/storefront/posts"
 
+/** The filter of that list by a category. */
+export const POSTS_BY_CATEGORY = "category_id"
+
+/** The posts of a category, in their list. */
+export const postsOf = (categoryId: string) => ({
+  pathname: POSTS_PATH,
+  search: `?${POSTS_BY_CATEGORY}=${categoryId}`,
+})
+
 /** Of posts. Those of products are Medusa's. */
 export const CATEGORIES_PATH = "/storefront/categories"
 

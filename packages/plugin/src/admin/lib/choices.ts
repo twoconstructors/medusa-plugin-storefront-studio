@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useEffect, useState } from "react"
 import type { TargetKind } from "../../definitions/links"
 import type { RecordKind } from "../../definitions/records"
 import { ENTRIES, QUERY_KEY, type EntryList } from "./entries"
@@ -10,7 +11,9 @@ import { sdk } from "./sdk"
 /** How many are shown at once. A search finds the others. */
 const SHOWN = 20
 
-type Choices = { choices: Listed[]; count: number }
+/** With its picture, such as the cover of a post. */
+type Choice = Listed & { image?: string | null }
+type Choices = { choices: Choice[]; count: number }
 
 const load = <Answer>(path: string, query: Record<string, unknown>) =>
   sdk.client.fetch<Answer & { count: number }>(path, {
@@ -28,18 +31,28 @@ async function loadEntries(
     type,
     order: "title",
   })
-  const choices = entries.map(({ id, draft }) => ({ id, title: draft.title }))
+  const choices = entries.map(({ id, draft, image_url }) => ({
+    id,
+    title: draft.title,
+    image: image_url,
+  }))
   return { choices, count }
 }
 
 /** What a link can lead to beside entries, which Medusa has. */
 const LOAD: Record<RecordKind, (q: string | undefined) => Promise<Choices>> = {
   product: async (q) => {
-    const { products, count } = await load<{ products: Listed[] }>(
-      "/admin/products",
-      { q, fields: "id,title", order: "title" }
-    )
-    return { choices: products, count }
+    const { products, count } = await load<{
+      products: (Listed & { thumbnail: string | null })[]
+    }>("/admin/products", { q, fields: "id,title,thumbnail", order: "title" })
+    return {
+      choices: products.map(({ id, title, thumbnail }) => ({
+        id,
+        title,
+        image: thumbnail,
+      })),
+      count,
+    }
   },
   collection: async (q) => {
     const { collections, count } = await load<{ collections: Listed[] }>(
@@ -57,6 +70,20 @@ const LOAD: Record<RecordKind, (q: string | undefined) => Promise<Choices>> = {
       count,
     }
   },
+}
+
+/** How long a pause in typing starts the search, in milliseconds. */
+const SEARCH_DELAY = 300
+
+/** What is typed, and what is searched for once the typing pauses. */
+export function useSearchText() {
+  const [text, setText] = useState("")
+  const [search, setSearch] = useState("")
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(text), SEARCH_DELAY)
+    return () => clearTimeout(timer)
+  }, [text])
+  return { text, search, setText }
 }
 
 /** The first of what can be chosen, by name. */

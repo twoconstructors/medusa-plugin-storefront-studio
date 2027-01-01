@@ -1,21 +1,6 @@
 /** The editor of a content type that the store adds, and links to its entries. */
 import type { Page } from "@playwright/test"
-import {
-  alert,
-  button,
-  close,
-  editor,
-  ENTRIES,
-  expectExamples,
-  expectLive,
-  field,
-  liveMessage,
-  PATH,
-  progress,
-  publishPage,
-  summary,
-  tab,
-} from "./editor"
+import { alert, button, close, editor, ENTRIES, expectExamples, expectLive, field, liveMessage, PATH, progress, publishPage, startingWith, summary, tab } from "./editor"
 import { item, PATH as MENUS, test } from "./menus"
 import { changeShopType, makeShop, SHOP, SHOPS, SHOP_ADDRESS } from "./shops"
 import { expect, openAdmin, setLocales, signIn, titles } from "./test"
@@ -44,8 +29,8 @@ test("an entry is made with its own fields, a list and a block, and published", 
 }) => {
   await openAdmin(page, `${SHOPS}/create`)
   await expect(field(page, "Title")).toBeFocused()
-  // We don’t know what a store’s own type is about.
-  await expectExamples(page, null, null)
+  // We don’t know what the addresses of a store’s own type are like.
+  await expectExamples(page, "Give the shop location a title", null)
   await field(page, "Title").fill("Riga")
   await expect(field(page, "Address")).toHaveValue("/riga")
   // What visitors see is under Content, above the blocks.
@@ -58,9 +43,9 @@ test("an entry is made with its own fields, a list and a block, and published", 
     "Address",
     "Street address",
     "Phone",
+    "Open since",
     "Photo",
     "Summary",
-    "Open since",
     "Opening hours",
     "Blocks",
   ])
@@ -76,12 +61,16 @@ test("an entry is made with its own fields, a list and a block, and published", 
   await expect(field(page, "Street address")).toBeFocused()
   await page.keyboard.type("Brīvības iela 1")
 
-  await button(page, "Add opening time").click()
+  await button(page, "Add days").click()
   await field(page, "Days").fill("Mon to Fri")
   await field(page, "Hours").fill("10 to 18")
-  await button(page, "Add opening time").click()
+  await button(page, "Add days").click()
   await field(page, "Days").last().fill("Sat")
   await expect(rows(page)).toHaveText(["Mon to Fri", "Sat"])
+  // Closed, it also has the hours beside the days, and is called by the days.
+  await rows(page).first().click()
+  await expect(rows(page)).toHaveText(["Mon to Fri10 to 18", "Sat"])
+  await expect(rows(page).first()).toHaveAccessibleName("Mon to Fri 10 to 18")
   await button(page, "Add block").click()
   await page
     .getByRole("dialog", { name: "Add a block" })
@@ -97,14 +86,14 @@ test("an entry is made with its own fields, a list and a block, and published", 
   ).toBeVisible()
   await field(page, "Title").fill("Our shop in Riga")
   await button(page, "Publish").click()
-  await expect(summary(page)).toContainText("This entry goes live")
+  await expect(summary(page)).toContainText("This shop location goes live")
   await expect(summary(page)).toContainText(
-    "Visitors find it at /locations/riga"
+    "/locations/rigaWhere visitors find it"
   )
   await summary(page).getByRole("button", { name: "Publish" }).click()
   await expectLive(page, "Riga")
   await expect(
-    liveMessage(page, "Riga").getByRole("link", { name: "Open entry" })
+    liveMessage(page, "Riga").getByRole("link", { name: "Open shop location" })
   ).toHaveAttribute(
     "href",
     `${process.env.BROWSER_TEST_STOREFRONT_URL}/locations/riga`
@@ -141,7 +130,10 @@ test("its own list is moved, emptied and undone", async ({ page, post, get }) =>
   await rows(page).first().focus()
   await page.keyboard.press("Alt+ArrowDown")
   await expect(rows(page)).toHaveText(["Tue", "Mon"])
-  await button(page, "Remove Opening time: Mon").click()
+  // An item has its menu and its bin while it is open.
+  await expect(button(page, "Remove Days: Mon")).toHaveCount(0)
+  await rows(page).last().click()
+  await button(page, "Remove Days: Mon").click()
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click()
   await expect(rows(page)).toHaveText(["Tue"])
 
@@ -262,11 +254,12 @@ test("links and menus lead to an entry, by the name of its type", async ({
   await page.getByRole("option", { name: "Shop location" }).click()
   await expect(
     drawer.getByRole("button", { name: "Save" })
-  ).toHaveAccessibleDescription("Choose an entry.")
-  await drawer.getByRole("button", { name: /^Shop location/ }).click()
-  await page.getByRole("searchbox", { name: "Search entries" }).fill("rig")
-  await page.getByRole("button", { name: "Riga", exact: true }).click()
-  await expect(drawer).toContainText("Hidden: the entry is not published")
+  ).toHaveAccessibleDescription("Choose one of the shop locations.")
+  const search = drawer.getByRole("searchbox", { name: "Shop location" })
+  await expect(search).toHaveAttribute("placeholder", "Search shop locations")
+  await search.fill("rig")
+  await drawer.getByRole("button", { name: startingWith("Riga") }).click()
+  await expect(drawer).toContainText("Not published, so visitors don’t see it yet")
   await drawer.getByRole("button", { name: "Save" }).click()
 
   const card = editor(page).locator(".sfs-link-card")
@@ -293,8 +286,8 @@ test("links and menus lead to an entry, by the name of its type", async ({
   })
   await page.reload()
   await button(page, "Open Hero: Visit").click()
-  await expect(card).toContainText("Deleted entry")
-  await expect(editor(page)).toContainText("This entry doesn’t exist any more")
+  await expect(card).toContainText("Deleted shop location")
+  await expect(editor(page)).toContainText("This shop location doesn’t exist any more")
 })
 
 test("a type without blocks has only its fields, and keeps what its definition lost", async ({
@@ -352,8 +345,8 @@ test("an entry that is gone, and one of another type, are not opened", async ({
 }) => {
   const { entry } = await post(ENTRIES, { type: "page", title: "About" })
   await openAdmin(page, `${SHOPS}/${entry.id}`)
-  await expect(alert(page)).toContainText("This entry doesn’t exist")
-  await button(page, "Show all entries").click()
+  await expect(alert(page)).toContainText("This shop location doesn’t exist")
+  await button(page, "Show all shop locations").click()
   await expect(page).toHaveURL(`/app${SHOPS}`)
-  await expect(page.getByText("No entries yet")).toBeVisible()
+  await expect(page.getByText("No shop locations yet")).toBeVisible()
 })

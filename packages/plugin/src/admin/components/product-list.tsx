@@ -144,7 +144,7 @@ const Products = ({
     const isForbidden = isRefusal(error) && error.status === 403
     return (
       <ListFailure
-        text="storefrontStudio.products.error"
+        text={t("storefrontStudio.products.error")}
         reason={
           isForbidden ? t("storefrontStudio.products.forbidden") : undefined
         }
@@ -155,7 +155,7 @@ const Products = ({
   // An empty list from before says nothing about the one that is on its way.
   const isUnknown = data?.count === 0 && isPlaceholderData
   if (!data || isUnknown || isPastEnd || languages.isPending) {
-    return <ListLoading text="storefrontStudio.products.loading" />
+    return <ListLoading text={t("storefrontStudio.products.loading")} />
   }
   if (data.count === 0) {
     return list.isNarrowed ? (
