@@ -31,6 +31,7 @@ import {
 } from "./draft-parts"
 import { isSame } from "./is-same"
 import type { MedusaEdit } from "./medusa-edits"
+import type { ScheduledTimes } from "./schedule"
 import { isSameDraft } from "./same-draft"
 import { UndoList } from "./undo"
 
@@ -57,6 +58,12 @@ type StoredEntry = {
   draft: StoredDraft
   /** `null` when it is not known what was edited in Medusa. */
   medusa_edits: MedusaEdit[] | null
+  /** What goes live later, if anything. */
+  scheduled?: {
+    revision: number
+    starts_at: string
+    ends_at: string | null
+  } | null
 }
 
 /** Why a draft is not saved or not published, or a version is not restored. */
@@ -102,6 +109,12 @@ export type PublishDraft<Entry> = (
   { entry: Entry } | { errors: ContentError[] } | { failure: SaveFailure }
 >
 
+/** Makes the entry's draft go live later, with answers like those to a publish. */
+export type ScheduleDraft<Entry> = (
+  entry: Entry,
+  times: ScheduledTimes
+) => ReturnType<PublishDraft<Entry>>
+
 /** Makes a published version the entry's draft, with answers like those to a save. */
 export type RestoreVersion<Entry> = (
   entry: Entry,
@@ -145,6 +158,7 @@ export type DraftState<Entry> = {
     | "incomplete"
     | "failed"
     | "publishing"
+    | "scheduling"
     | "restoring"
     | "live"
   /**
@@ -158,7 +172,13 @@ export type DraftState<Entry> = {
    * lost, so that the entry can be live or not, and `maybe_restore` when that to a
    * restore was, so that the draft can be another one.
    */
-  failed: "save" | "publish" | "maybe_publish" | "restore" | "maybe_restore"
+  failed:
+    | "save"
+    | "publish"
+    | "maybe_publish"
+    | "schedule"
+    | "restore"
+    | "maybe_restore"
   /** Whether another draft may take the place of this one. Do not change it then. */
   isRestoring: boolean
   /** The last version that became the draft. Another object each time. */
@@ -210,6 +230,7 @@ export class DraftStore<Entry extends StoredEntry> {
   private readonly create: CreateEntry<Entry> | undefined
   private readonly send: SendDraft<Entry>
   private readonly publishDraft: PublishDraft<Entry>
+  private readonly scheduleDraft: ScheduleDraft<Entry> | undefined
   private readonly restoreVersion: RestoreVersion<Entry>
   private readonly read: ReadEntry<Entry>
   private readonly readVersion: ReadVersion<Entry>
@@ -257,7 +278,10 @@ export class DraftStore<Entry extends StoredEntry> {
   private running: Promise<void> | undefined
   /** The publish or the restore that is running, with the saves before it. */
   private task:
-    | { progress: "publishing" | "restoring"; done: Promise<void> }
+    | {
+        progress: "publishing" | "scheduling" | "restoring"
+        done: Promise<void>
+      }
     | undefined
 
   private state: DraftState<Entry>
@@ -274,6 +298,8 @@ export class DraftStore<Entry extends StoredEntry> {
     create?: CreateEntry<Entry>
     send: SendDraft<Entry>
     publish: PublishDraft<Entry>
+    /** By default, nothing can be scheduled. */
+    schedule?: ScheduleDraft<Entry>
     restore: RestoreVersion<Entry>
     read: ReadEntry<Entry>
     readVersion: ReadVersion<Entry>
@@ -292,6 +318,7 @@ export class DraftStore<Entry extends StoredEntry> {
     this.create = options.create
     this.send = options.send
     this.publishDraft = options.publish
+    this.scheduleDraft = options.schedule
     this.restoreVersion = options.restore
     this.read = options.read
     this.readVersion = options.readVersion
@@ -619,6 +646,41 @@ export class DraftStore<Entry extends StoredEntry> {
     return this.start("publishing", () => this.publishAll())
   }
 
+  /** The same for later, and tells whether it is scheduled. */
+  async schedule(times: ScheduledTimes): Promise<boolean> {
+    await this.start("scheduling", () => this.scheduleAll(times))
+    return this.didSucceed()
+  }
+
+  /**
+   * Takes over how far the entry is, which a change beside its draft has answered, or
+   * the time that has come. What is typed and not saved stays.
+   */
+  takeNews(entry: Entry): void {
+    if (!this.entry || this.task) {
+      return
+    }
+    if (
+      entry.draft.revision === this.entry.draft.revision &&
+      this.running === undefined &&
+      !this.mustRead
+    ) {
+      // The draft too, because a publish fills in what is missing.
+      const { warnings } = this
+      this.accept(entry, this.stored)
+      this.warnings = warnings
+    } else {
+      // Another draft is for the next save to find. What was read before our last save
+      // does not know that one yet.
+      const { draft, medusa_edits } = this.entry
+      const isOlder = entry.draft.revision < draft.revision
+      const status =
+        isOlder && entry.status === "published" ? "changed" : entry.status
+      this.entry = { ...entry, status, draft, medusa_edits }
+    }
+    this.update()
+  }
+
   /**
    * Saves what the screen shows and puts a published version in its place, unless
    * it cannot be saved. The state then tells what came of it.
@@ -629,7 +691,7 @@ export class DraftStore<Entry extends StoredEntry> {
 
   /** One at a time: what is running is not started again. */
   private start(
-    progress: "publishing" | "restoring",
+    progress: "publishing" | "scheduling" | "restoring",
     doAll: () => Promise<void>
   ): Promise<void> {
     if (!this.task) {
@@ -832,6 +894,58 @@ export class DraftStore<Entry extends StoredEntry> {
       this.mustRead = true
       await this.readAgain(entry)
     }
+    return true
+  }
+
+  private async scheduleAll(times: ScheduledTimes): Promise<void> {
+    this.untold = undefined
+    let isDone = false
+    while (!isDone && (await this.saveAll()) && this.isSettled() && this.entry) {
+      isDone = await this.scheduleOnce(this.entry, times)
+    }
+  }
+
+  /** Not done when the same draft has a new revision, which is then scheduled. */
+  private async scheduleOnce(
+    entry: Entry,
+    times: ScheduledTimes
+  ): Promise<boolean> {
+    const { content } = this
+    const result = await this.scheduleDraft?.(entry, times)
+    if (!result) {
+      return true
+    }
+    if ("errors" in result) {
+      this.unpublished = { errors: result.errors, content }
+      if (result.errors.some(({ code }) => code === "changed_in_medusa")) {
+        await this.readEdits()
+      }
+      return true
+    }
+    if ("failure" in result) {
+      const { failure } = result
+      if (failure.reason === "conflict" && (await this.takeOverOwn(entry))) {
+        return false
+      }
+      // Sent again, it would only take the place of itself. So it is looked for once.
+      const found =
+        failure.reason === "no_answer" && failure.mayBeStored
+          ? await this.read(entry)
+          : undefined
+      if (!found || "failure" in found || !isScheduledAs(found.entry, entry, times)) {
+        this.failure = failure
+        this.failed = "schedule"
+        if (failure.reason === "deleted") {
+          this.forgetStored()
+        }
+        return true
+      }
+      this.accept(found.entry, content)
+    } else {
+      this.accept(result.entry, content)
+    }
+    this.unpublished = undefined
+    this.hasSucceeded = true
     return true
   }
 
@@ -1278,6 +1392,20 @@ export class DraftStore<Entry extends StoredEntry> {
     }
   }
 }
+
+/** The server can write a time in another way. */
+const isSameTime = (a: string | null, b: string | null): boolean =>
+  a === null || b === null ? a === b : Date.parse(a) === Date.parse(b)
+
+/** Whether the draft that was sent is scheduled, for the times that were sent. */
+const isScheduledAs = (
+  { scheduled }: StoredEntry,
+  { draft }: StoredEntry,
+  { starts_at, ends_at = null }: ScheduledTimes
+): boolean =>
+  scheduled?.revision === draft.revision &&
+  isSameTime(scheduled.starts_at, starts_at) &&
+  isSameTime(scheduled.ends_at, ends_at)
 
 /**
  * A stored block, or the entry itself, with the items that are on the screen now, in

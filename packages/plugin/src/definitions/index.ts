@@ -70,7 +70,7 @@ export {
   isAddressed,
   isTranslatable,
 } from "./registry"
-export { withoutReplaces } from "./replaces"
+export { withoutReplaces, withoutUsedReplaces } from "./replaces"
 export { toRichText, type RichTextDocument } from "./rich-text"
 export { copySlug, suggestSlug } from "./slug"
 export { countByLanguage, type LanguageCounts } from "./translation-counts"

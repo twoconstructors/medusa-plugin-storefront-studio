@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next"
 import type { DraftState } from "../lib/draft-store"
 import type { Entry } from "../lib/entries"
 import { ActionButton } from "./action-button"
+import { markOf } from "../lib/schedule"
 import { StatusMark } from "./status-mark"
 
 export const PUBLISH_BUTTON_ID = "sfs-publish"
@@ -67,7 +68,16 @@ export const EditorState = ({
   const { entry, progress } = state
   const { text, isError } = useProgress(state)
   const isSaved = entry && (progress === "saved" || progress === "live")
+  const mark = entry ? markOf(entry) : "draft"
   const visibility = entry?.status === "published" ? "published" : "notPublished"
+  const line =
+    mark === "schedule_failed"
+      ? t("storefrontStudio.status.schedule_failed")
+      : mark === "scheduled"
+        ? t(
+            `storefrontStudio.schedule.${entry?.scheduled?.revision === entry?.draft.revision ? "line.scheduled" : "line.older"}`
+          )
+        : `${text}, ${t(`storefrontStudio.editor.progress.${visibility}`)}`
 
   return (
     <>
@@ -75,15 +85,13 @@ export const EditorState = ({
         <FocusModal.Title asChild>
           <h1 className="txt-compact-medium-plus sfs-cut">{title}</h1>
         </FocusModal.Title>
-        <StatusMark status={entry?.status ?? "draft"} />
+        <StatusMark mark={mark} />
         {/* On a phone, in place of the mark and of what is beside the button. */}
         <span
           role="status"
           className={`sfs-editor-line sfs-cut ${isError ? "sfs-error" : "text-ui-fg-muted"}`}
         >
-          {isSaved
-            ? `${text}, ${t(`storefrontStudio.editor.progress.${visibility}`)}`
-            : text}
+          {isSaved ? line : text}
         </span>
       </div>
       <SaveProgress state={state} className="sfs-editor-progress" />
@@ -140,7 +148,9 @@ export const PublishButton = ({
       <ActionButton
         id={PUBLISH_BUTTON_ID}
         className="sfs-publish"
-        isBusy={isPreparing || progress === "publishing"}
+        isBusy={
+          isPreparing || progress === "publishing" || progress === "scheduling"
+        }
         reason={reason && t(`storefrontStudio.editor.publish.reasons.${reason}`)}
         onClick={onPublish}
       >

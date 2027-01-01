@@ -34,7 +34,7 @@ import { Notice } from "./notice"
 import { RecordActions, type RecordDialog } from "./record-actions"
 import { recordDialogs } from "./record-dialogs"
 import { focusRowMenu } from "./row-menu"
-import { StatusMark } from "./status-mark"
+import { EntryStatus } from "./status-mark"
 import { StudioStyles } from "./studio-styles"
 import { TranslationsMark } from "./translations-mark"
 
@@ -119,7 +119,7 @@ export const RecordSection = ({ record }: { record: PageRecord }) => {
               <div className="sfs-record-section-actions">
                 {entry ? (
                   <>
-                    <StatusMark status={entry.status} />
+                    <EntryStatus entry={entry} />
                     <EditLink ref={actionRef} texts={texts} entry={entry} />
                     {!isProduct && (
                       <RecordActions

@@ -218,7 +218,7 @@ Old addresses that no page of ours ever had, such as those of an earlier shop, l
 A post is a page with an excerpt, a cover, an author, a date and any number of categories. Lists show the newest date first, with paging and a category filter. Record [0022](adr/0022-the-blog.md) has the decisions.
 
 - **Post categories** are separate from Medusa’s product categories, and form a flat list with no levels.
-- **Date** is filled in on the first publish, with the editor’s own day, and can be changed. A future date does not delay publishing; that comes with scheduled publishing.
+- **Date** is filled in on the first publish, with the editor’s own day, and can be changed. A future date does not delay publishing; for that, [schedule the publish](plan/D25.md).
 - **Deleting a category** removes it from its posts at once. A draft that still names it publishes without it.
 - **Unpublishing a category** hides it on posts and as a filter, but the posts stay live.
 - **Category form:** the drawn drawer shows only a name, address and description. A category also has languages, sales channels, SEO fields and history, so it is edited in the page editor without blocks.

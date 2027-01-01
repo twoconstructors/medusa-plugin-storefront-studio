@@ -550,7 +550,7 @@ test("the dialogs are as wide as drawn, and fit a phone", async ({
   const desktop = page.viewportSize()!
 
   for (const [action, drawnHeight] of [
-    ["Unpublish", 228],
+    ["Unpublish", 400],
     ["Delete", 264],
   ] as const) {
     for (const { size, width } of [
