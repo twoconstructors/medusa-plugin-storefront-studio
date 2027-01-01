@@ -54,6 +54,8 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **The `q` of a list** goes into a pattern as it is, so `%`, `_` and `\` in it mean something else unless they are escaped. Its words are looked for one by one, and each has to be somewhere: for a product in the title, subtitle or description, or in a variant's title, SKU, barcode, EAN or UPC, but not in the handle.
 - **A filter with many ids** in a module's `list…` methods is slow, because MikroORM writes each value into the query: 10,000 take a quarter of a second. `$in` and `$nin` also take a list with one `raw("select jsonb_array_elements_text(?::jsonb)", [JSON.stringify(ids)])`, which takes a tenth of that. `content-product-list.spec.ts` tests it.
 - **`jwtSecret`** can be a text, a `Buffer`, a `KeyObject` or an object with a private key, so code that uses it has to take them all.
+- **A workflow that waits** for `setStepSuccess` goes on before that call is done, so a route that awaits it can answer with the result, or with the error of a later step. For a transaction that is over or unknown, it throws a `not_found`.
+- **A module's own events** are sent after its transaction. When the event bus fails then, the step around it fails with its change stored and nothing to undo it with. This is so in Medusa's steps too.
 
 ## Admin
 

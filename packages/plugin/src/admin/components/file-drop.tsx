@@ -14,10 +14,17 @@ import { imageTypes } from "../../images/formats"
 import type { ChosenFile } from "../lib/upload-queue"
 
 /**
- * Takes image files, chosen by a click or dropped on what gets `target`. What
- * the files really are is for the server to say. Render `input` next to it.
+ * Takes files, chosen by a click or dropped on what gets `target`, and images unless
+ * `accept` says otherwise. What the files really are is for the server to say. Render
+ * `input` next to it.
  */
-export function useFileDrop(onFiles: (files: ChosenFile[]) => void): {
+export function useFileDrop(
+  onFiles: (files: ChosenFile[]) => void,
+  {
+    accept = imageTypes.join(","),
+    isSingle = false,
+  }: { accept?: string; isSingle?: boolean } = {}
+): {
   /** Whether files are held over it. */
   isOver: boolean
   target: Pick<
@@ -79,8 +86,8 @@ export function useFileDrop(onFiles: (files: ChosenFile[]) => void): {
         ref={input}
         hidden
         type="file"
-        multiple
-        accept={imageTypes.join(",")}
+        multiple={!isSingle}
+        accept={accept}
         onChange={({ target }) => {
           onFiles([...(target.files ?? [])].map((file) => ({ file })))
           // Or the same file could not be chosen again.
@@ -113,13 +120,23 @@ const droppedFiles = ({ items }: DataTransfer): ChosenFile[] =>
 /** The place for files above a list of uploads. */
 export const FileDrop = ({
   ref,
+  texts = "storefrontStudio.uploads",
+  accept,
+  isSingle,
   onFiles,
 }: {
   ref?: Ref<HTMLButtonElement>
+  /** The key above `title`, `drop` and `accepted`. */
+  texts?: string
+  accept?: string
+  isSingle?: boolean
   onFiles: (files: ChosenFile[]) => void
 }) => {
   const { t } = useTranslation()
-  const { isOver, target, input, choose } = useFileDrop(onFiles)
+  const { isOver, target, input, choose } = useFileDrop(onFiles, {
+    accept,
+    isSingle,
+  })
   const acceptedId = useId()
   return (
     <div {...target} className="flex flex-col gap-y-2">
@@ -133,14 +150,14 @@ export const FileDrop = ({
       >
         <span className="txt-compact-small-plus flex items-center gap-x-2 text-ui-fg-base">
           <ArrowDownTray aria-hidden className="text-ui-fg-subtle" />
-          {t("storefrontStudio.uploads.title")}
+          {t(`${texts}.title`)}
         </span>
         <span className="txt-compact-small text-ui-fg-muted">
-          {t("storefrontStudio.uploads.drop")}
+          {t(`${texts}.drop`)}
         </span>
       </button>
       <p id={acceptedId} className="sfs-hint text-ui-fg-muted">
-        {t("storefrontStudio.uploads.accepted")}
+        {t(`${texts}.accepted`)}
       </p>
       {input}
     </div>

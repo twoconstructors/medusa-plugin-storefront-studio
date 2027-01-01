@@ -718,6 +718,159 @@
         }
       }
     },
+    "redirects": {
+      "title": "Redirects",
+      "text": "Visitors who open an old address are sent on. Pages you move in Storefront do this by themselves.",
+      "loading": "Loading redirects",
+      "error": "The redirects could not be loaded",
+      "import": "Import",
+      "create": "Create",
+      "columns": {
+        "address": "Old address",
+        "target": "Leads to",
+        "channels": "Channels",
+        "status": "Status"
+      },
+      "kindAndAddress": "{{kind}} · {{address}}",
+      "nameAndKind": "{{name}} · {{kind}}",
+      "webAddress": "Web address",
+      "status": {
+        "active": "Active",
+        "live": "{{kind}} is live here",
+        "offline": "Target is offline",
+        "unknown": "Unknown"
+      },
+      "empty": {
+        "title": "No redirects yet",
+        "text": "Moving from another shop? Add its old addresses, one by one or from a file.",
+        "import": "Import from a file",
+        "create": "Create redirect"
+      },
+      "form": {
+        "create": "Create redirect",
+        "edit": "Edit redirect",
+        "loading": "Loading the redirect",
+        "error": "The redirect could not be loaded",
+        "missing": {
+          "title": "This redirect doesn’t exist",
+          "text": "It may have been deleted, on its own or with its sales channel.",
+          "back": "Show all redirects"
+        },
+        "address": "Old address",
+        "addressHint": "Paste the whole old link if you like. The part after your domain is kept.",
+        "addressExample": "/old-page.html",
+        "needsAddress": "Type the old address.",
+        "target": "Leads to",
+        "channel": "Sales channel",
+        "allChannels": "All sales channels",
+        "channelHint": "Choose one to redirect only its visitors.",
+        "visitors": "What visitors get",
+        "open": "They open",
+        "see": "They see",
+        "notFound": "A “not found” page, for now",
+        "save": "Save",
+        "created": "The redirect was created",
+        "saved": "The redirect was saved",
+        "delete": "Delete redirect",
+        "live": {
+          "title": "Something else is live at this address.",
+          "title_page": "A page is live at this address.",
+          "title_post": "A post is live at this address.",
+          "title_post_category": "A category is live at this address.",
+          "title_product": "A product is live at this address.",
+          "title_collection": "A collection is live at this address.",
+          "title_category": "A category is live at this address.",
+          "text_page": "Visitors see the page “{{title}}”, not this redirect. It starts to work when that page is unpublished or gets another address.",
+          "text_post": "Visitors see the post “{{title}}”, not this redirect. It starts to work when that post is unpublished or gets another address.",
+          "text_post_category": "Visitors see the category “{{title}}”, not this redirect. It starts to work when that category is unpublished or gets another address.",
+          "text_product": "Visitors see the product “{{title}}”, not this redirect. It starts to work when that product is unpublished or gets another address.",
+          "text_collection": "Visitors see the collection “{{title}}”, not this redirect. It starts to work when that collection is deleted or gets another address.",
+          "text_category": "Visitors see the category “{{title}}”, not this redirect. It starts to work when that category is no longer active or gets another address.",
+          "text_entry": "Visitors see the {{entry}} “{{title}}”, not this redirect. It starts to work when that {{entry}} is unpublished or gets another address.",
+          "see_page": "The page “{{title}}”, for now",
+          "see_post": "The post “{{title}}”, for now",
+          "see_post_category": "The category “{{title}}”, for now",
+          "see_product": "The product “{{title}}”, for now",
+          "see_collection": "The collection “{{title}}”, for now",
+          "see_category": "The category “{{title}}”, for now",
+          "see_entry": "The {{entry}} “{{title}}”, for now"
+        },
+        "permanent": {
+          "address": "The redirect is permanent. Browsers and search engines remember it.",
+          "page": "The redirect is permanent. If the page gets another address, the redirect follows it.",
+          "post": "The redirect is permanent. If the post gets another address, the redirect follows it.",
+          "post_category": "The redirect is permanent. If the category gets another address, the redirect follows it.",
+          "product": "The redirect is permanent. If the product gets another address, the redirect follows it.",
+          "collection": "The redirect is permanent. If the collection gets another address, the redirect follows it.",
+          "category": "The redirect is permanent. If the category gets another address, the redirect follows it.",
+          "entry": "The redirect is permanent. If the {{entry}} gets another address, the redirect follows it."
+        }
+      },
+      "refused": {
+        "invalid_address": "Start the address with a single /, and leave out spaces and what follows a #.",
+        "homepage_address": "This is the address of your homepage, which visitors always see.",
+        "address_too_long": "This address is too long.",
+        "address_in_use": "There is a redirect from this address already.",
+        "circle": "This would send visitors in a circle, because that address leads back here.",
+        "invalid_link": "Start the address with https://, http:// or a single /.",
+        "unknown_target": "This doesn’t exist any more. Choose something else.",
+        "unknown_channel": "This sales channel doesn’t exist any more. Choose another one."
+      },
+      "confirmDelete": {
+        "title": "Delete this redirect?",
+        "text": "Visitors who open {{address}} are no longer sent on.",
+        "confirm": "Delete",
+        "done": "The redirect was deleted"
+      },
+      "file": {
+        "title": "Import redirects",
+        "upload": "Upload a CSV file",
+        "text": "You see what will happen first. Nothing changes before you press Import.",
+        "drop": {
+          "title": "Choose a file",
+          "drop": "Drag and drop a CSV file here or click to choose it.",
+          "accepted": "Up to 10,000 lines and 5 MB."
+        },
+        "checking": "Checking {{name}}…",
+        "remove": "Remove {{name}}",
+        "lines_one": "{{count}} line",
+        "lines_other": "{{count}} lines",
+        "created": "Will be added",
+        "updated": "Will change",
+        "leftOut": "Left out",
+        "unchanged_one": "{{count}} redirect of this file is there already, and stays as it is.",
+        "unchanged_other": "{{count}} redirects of this file are there already, and stay as they are.",
+        "line": "Line {{line}}",
+        "noAddress": "No old address",
+        "more_one": "{{count}} more line is left out.",
+        "more_other": "{{count}} more lines are left out.",
+        "again": "You can correct these lines in the file and import it again. Nothing is added twice.",
+        "reasons": {
+          "invalid_address": "The old address has to start with a single /, without spaces or a #",
+          "homepage_address": "This is the address of your homepage, which visitors always see",
+          "address_too_long": "The old address is too long",
+          "required": "There is no address to lead to",
+          "invalid_link": "The address to lead to has to start with https://, http:// or a single /",
+          "unknown_channel": "There is no sales channel with this name",
+          "ambiguous_channel": "Several sales channels have this name. Use the id of one",
+          "leads_to_itself": "It leads to itself",
+          "circle": "With redirects that are there already, it would send visitors in a circle",
+          "circle_line": "With line {{line}}, it would send visitors in a circle",
+          "repeated": "Line {{line}} has the same old address"
+        },
+        "help": "Not sure how to arrange the file?",
+        "helpText": "It has three columns: the old address, where it leads, and the sales channel if it is for only one.",
+        "template": "redirects-template.csv",
+        "templateText": "Opens in Excel, Numbers and Google Sheets",
+        "download": "Download {{name}}",
+        "import": "Import",
+        "needsFile": "Choose a file first.",
+        "nothing": "There is nothing in this file to add or change.",
+        "expired": "Nothing was imported, because this was open for too long. Look at the numbers again, then press Import.",
+        "failed": "The import did not finish. The numbers show what is left to do. Press Import to try again.",
+        "done": "{{created}} added, {{updated}} changed"
+      }
+    },
     "media": {
       "title": "Media",
       "text": "Images for your storefront. Product photos stay with their products.",
@@ -1418,7 +1571,8 @@
             "noneInStore": "There are no {{entries}} yet."
           }
         },
-        "notLive": "Not published, so visitors don’t see it yet"
+        "notLive": "Not published, so visitors don’t see it yet",
+        "nothing": "Nothing chosen yet"
       },
       "collection": {
         "choose": "Choose a collection",
@@ -1750,7 +1904,11 @@
         "unknown_block": "This store no longer has this kind of block. Remove it.",
         "unknown_block_entry": "This kind of block is no longer possible here. Remove it.",
         "disabled_block": "This kind of block is switched off in this store. Remove it.",
-        "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens, with single slashes between the parts, and at most 255 characters."
+        "invalid_slug": "Use only lower-case letters a–z, digits and single hyphens, with single slashes between the parts, and at most 255 characters.",
+        "redirect_file_too_large": "This file is too large. It can be up to 5 MB.",
+        "redirect_file_not_utf8": "This is not a CSV file in UTF-8. In Excel, save it as “CSV UTF-8”.",
+        "redirect_file_empty": "This file has no redirects.",
+        "redirect_file_too_long": "This file has too many lines. Split it into files of up to 10,000 lines."
       },
       "images": {
         "changed_in_medusa": "This image was changed in Medusa, under Settings → Translations. Choose which one to keep."

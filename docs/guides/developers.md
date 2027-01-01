@@ -101,7 +101,7 @@ Things that are easy to miss:
 - **Products are not in the answers.** A Product grid has only their ids, because prices and stock come from Medusa's own Store API, for the visitor's region.
 - **A `404` is an ordinary answer.** It means that there is nothing to show: no homepage yet, no menu for the place, no rich description. Render the page without it.
 - **An address can have slashes,** such as `about/team`. Use a route that takes several parts, such as `[...slug]` in Next.js, and encode the whole address as one part of the request: `about%2Fteam`.
-- **When there is nothing at an address,** also of a product or an old shop, ask for the redirect before you show your `404`, and send the visitor there. Nothing else does it for links on other websites.
+- **When there is nothing at an address,** also of a product or an old shop, ask for the redirect before you show your `404`, and send the visitor there. This is what makes the section **Redirects** in the admin work. Nothing else does it for links on other websites.
 - **Send the language** as `?locale=` or `x-medusa-locale` with each request. What is not translated comes in the original.
 - **Tell the plugin your addresses** if they differ from `/:slug`, `/blog/:slug`, `/blog/categories/:slug`, `/products/:handle`, `/collections/:handle` and `/categories/:handle`, with the option [`paths`](../../packages/plugin/README.md#paths). Links and menus lead there.
 - **Name your menus** with the option [`menus`](../../packages/plugin/README.md#menus) if your storefront has other places than a header and a footer.

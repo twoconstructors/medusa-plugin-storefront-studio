@@ -14,6 +14,11 @@ export const MEDIA_PATH = "/storefront/media"
 
 export const MESSAGES_PATH = "/storefront/messages"
 
+export const REDIRECTS_PATH = "/storefront/redirects"
+
+/** Stands where the id would be in the address of the import. */
+export const IMPORT = "import"
+
 export const PRODUCTS_PATH = "/storefront/products"
 
 export const POSTS_PATH = "/storefront/posts"
@@ -131,6 +136,7 @@ export const sectionGroups: SectionGroup[] = [
     sections: [
       { label: "storefrontStudio.pages.title", path: PAGES_PATH },
       { label: "storefrontStudio.menus.title", path: MENUS_PATH },
+      { label: "storefrontStudio.redirects.title", path: REDIRECTS_PATH },
       { label: "storefrontStudio.media.title", path: MEDIA_PATH },
       { label: "storefrontStudio.messages.title", path: MESSAGES_PATH },
     ],

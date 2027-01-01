@@ -202,6 +202,15 @@ The storefront asks for a menu by its role, such as `header` or `footer`, and ge
 - **A new menu** starts empty or as a copy of another. It is for one sales channel, or for all channels without their own, and takes over when it is first published.
 - **The page of a menu** shows its place, who uses it, and its items as rows that are dragged up, down and sideways, by mouse, finger or keyboard, with everything under them. An item is changed in a drawer. In another language, that drawer has its label and its link beside the original, and what visitors see in each language, while adding, moving and removing stay in the original. The history is a drawer too, as for the site settings.
 
+### Redirects
+
+Old addresses that no page of ours ever had, such as those of an earlier shop, lead to content, a product, a collection, a category or a typed address. Record [0025](adr/0025-typed-redirects.md) has the decisions.
+
+- **The list** shows each old address, where it leads, its sales channels and whether it works: "Active", "Page is live here", when visitors see what is live at the address and not the redirect, or "Target is offline". It can be searched, and filtered by kind of target and by sales channel.
+- **The drawer** takes a whole old link and keeps the part after the domain. It warns of something live at the address before it is saved, and shows what visitors open and what they see.
+- **An import** of a CSV file says first what it would add and change and which lines it leaves out, and why. Nothing changes until it is confirmed. Importing the same file again adds nothing twice.
+- A redirect counts at once. It has no draft and no history.
+
 ### Blog posts and categories
 
 A post is a page with an excerpt, a cover, an author, a date and any number of categories. Lists show the newest date first, with paging and a category filter. Record [0022](adr/0022-the-blog.md) has the decisions.
@@ -387,7 +396,7 @@ Medusa’s left menu gets one item, Storefront. Opening it shows the plugin’s 
 
 | Group | Items |
 | --- | --- |
-| Website | Pages, Menus, Media, Form messages |
+| Website | Pages, Menus, Redirects, Media, Form messages |
 | Blog | Posts, Categories |
 | Store | Product descriptions |
 | Your content | Content types added by the store’s developer; hidden if there are none |

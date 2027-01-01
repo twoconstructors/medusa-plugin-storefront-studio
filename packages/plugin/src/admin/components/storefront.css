@@ -93,6 +93,14 @@ div.sfs-sheet[data-state] {
   padding: 16px 24px;
 }
 
+.sfs-list-buttons {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
 /* The site settings: a form in groups, each with what it is for at its side. */
 .sfs-settings-header {
   display: flex;
@@ -591,6 +599,85 @@ div.sfs-sheet[data-state] {
   width: 4px;
   border-radius: 2px;
   background: var(--fg-muted);
+}
+
+/* Old addresses, and where they lead: a row has room for two lines. */
+.sfs-redirect-table td {
+  height: 67px;
+}
+
+.sfs-redirect-address {
+  width: 23.8%;
+}
+
+.sfs-redirect-channel {
+  width: 14.1%;
+}
+
+.sfs-redirect-status {
+  width: 20%;
+}
+
+.sfs-redirect-target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sfs-redirect-leads {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* An address without a space has to break somewhere. */
+.sfs-long {
+  overflow-wrap: anywhere;
+}
+
+/* The import of redirects: a heading, what it is about, and what is there. */
+.sfs-import-part {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sfs-import-numbers {
+  display: flex;
+  padding: 10px 0;
+}
+
+.sfs-import-numbers > div {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding: 2px 12px;
+}
+
+.sfs-import-numbers > div + div {
+  border-left: 1px solid var(--border-base);
+}
+
+.sfs-import-numbers dd {
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.sfs-left-out > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+}
+
+.sfs-left-out > li + li {
+  border-top: 1px solid var(--border-base);
+}
+
+.sfs-left-out > li > :first-child {
+  flex: 0 0 auto;
+  min-width: 54px;
 }
 
 /* A store without pages. Medusa's own has a fixed height and less room. */
@@ -3334,17 +3421,17 @@ label.sfs-summary-language {
   }
 
   /* Drawn smaller than a finger needs, so it also takes the room around it. */
-  .sfs-list-header > :is(a, button) {
+  :is(.sfs-list-header, .sfs-list-buttons) > :is(a, button) {
     position: relative;
     overflow: visible;
     padding: 8px 14px;
   }
 
-  .sfs-list-header > :is(a, button)::after {
+  :is(.sfs-list-header, .sfs-list-buttons) > :is(a, button)::after {
     border-radius: inherit;
   }
 
-  .sfs-list-header > :is(a, button)::before {
+  :is(.sfs-list-header, .sfs-list-buttons) > :is(a, button)::before {
     position: absolute;
     inset: -4px 0;
     content: "";
@@ -3373,6 +3460,13 @@ label.sfs-summary-language {
   .sfs-narrow {
     display: block;
     padding-top: 6px;
+  }
+
+  .sfs-redirect-table .sfs-narrow {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 2px;
   }
 
   .sfs-entry {
@@ -3450,6 +3544,11 @@ label.sfs-summary-language {
 
   .sfs-search {
     width: 150px;
+  }
+
+  /* As drawn, where two buttons are beside it. */
+  .sfs-redirects-text {
+    display: none;
   }
 
   /* Two beside each other. */
