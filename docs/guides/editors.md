@@ -162,7 +162,7 @@ When a page here gets another address, its old one leads there by itself. **Stor
 
 1. Click **Create**.
 2. Paste the old link. Only the part after your domain is kept, such as `/shop/towel.html?id=12`.
-3. Choose what it leads to, such as a product, and then which one. The redirect follows it when its address changes.
+3. Choose what it leads to, such as a product, and then which one. The redirect follows it when its address changes. You can choose a draft too, and prepare the redirect before the page goes live.
 4. Look at **What visitors get**, and click **Save**. It works at once.
 
 **For many addresses at once,** click **Import** and choose a CSV file, which Excel, Numbers and Google Sheets can save. **redirects-template.csv** in the same place shows how to arrange it. You see first how many redirects are added and changed, and which lines are left out and why. Nothing changes until you click **Import** below. You can correct the lines in the file and import it again.

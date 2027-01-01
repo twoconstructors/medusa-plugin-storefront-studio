@@ -23,7 +23,7 @@ import {
   type ListOrder,
   type ListQuery,
 } from "../lib/use-list-query"
-import { asShown } from "../lib/use-page-title"
+import { asShown, usePageTitle } from "../lib/use-page-title"
 import { focusField } from "./form-field"
 import { ListBar } from "./list-bar"
 import {
@@ -252,6 +252,7 @@ const Product = ({
   onTick: (isTicked: boolean) => void
 }) => {
   const { t } = useTranslation()
+  const pageTitle = usePageTitle()
   const id = useId()
   const isAvailable = status === "published"
   const describedBy = [
@@ -287,7 +288,7 @@ const Product = ({
             id={`${id}-title`}
             className="sfs-wrap txt-compact-small-plus text-ui-fg-base"
           >
-            {asShown(title)}
+            {pageTitle(title)}
           </span>
           {collection && (
             <span

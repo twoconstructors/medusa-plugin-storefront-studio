@@ -13,7 +13,7 @@ import { kindKey } from "./link-kinds"
 import { NAMED_FOR, REQUEST, REQUEST_TIMEOUT, type Listed } from "./products"
 import { sdk } from "./sdk"
 import { useTextsOf } from "./type-texts"
-import { asShown } from "./use-page-title"
+import { asShown, usePageTitle } from "./use-page-title"
 
 /** What the content API tells of the target of a link. */
 export type DescribedLink = {
@@ -131,6 +131,7 @@ export function useLinkTargets(
   const find = (link: string) =>
     data?.find((one) => one.link === link.trim())
   const textsOf = useTextsOf()
+  const pageTitle = usePageTitle()
   const text = (key: string, values = {}) =>
     t(`storefrontStudio.editor.linkTarget.${key}`, values)
 
@@ -151,7 +152,7 @@ export function useLinkTargets(
       const title =
         described?.name ??
         client.getQueryData<string>(nameKey(toLink(target.kind, target.id)))
-      const name = title === undefined ? undefined : asShown(title)
+      const name = title === undefined ? undefined : pageTitle(title)
       if (described?.status === "unknown") {
         return name === undefined
           ? text(`gone.${kindKey(target.kind)}`, textsOf(target.kind))

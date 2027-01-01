@@ -12,7 +12,7 @@ import { QUERY_KEY } from "./entries"
 import type { ReferenceKind } from "./references"
 import { sdk } from "./sdk"
 import { isRefusal } from "./use-error-text"
-import { asShown } from "./use-page-title"
+import { usePageTitle } from "./use-page-title"
 
 /** Of a product in Medusa. A storefront only gets one that is published. */
 export const PRODUCT_STATUSES = [
@@ -177,6 +177,7 @@ export function useReferenceNames(
     data?.find((one) => one.id === id) ?? lastNamed(client, kind, id)
   const failure = known.length === 0 ? null : isPending ? lastError : error
   const isGone = (id: string) => find(id)?.isGone ?? false
+  const pageTitle = usePageTitle()
   const texts = `storefrontStudio.editor.${kind}`
   return {
     /** Why they could not be loaded, also while that is tried again. */
@@ -187,7 +188,7 @@ export function useReferenceNames(
     /** For a place that always needs a text. */
     textOf: (id: string): string => {
       const title = find(id)?.title
-      const name = title === undefined ? undefined : asShown(title)
+      const name = title === undefined ? undefined : pageTitle(title)
       if (isGone(id)) {
         return name === undefined
           ? t(`${texts}.gone`)

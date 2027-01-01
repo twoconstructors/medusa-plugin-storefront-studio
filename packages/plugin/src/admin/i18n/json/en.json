@@ -762,6 +762,11 @@
         "addressExample": "/old-page.html",
         "needsAddress": "Type the old address.",
         "target": "Leads to",
+        "offline": {
+          "title": "{{problem}}.",
+          "channel": "Hidden: not in this sales channel",
+          "text": "You can save the redirect now. Until that changes, visitors who are sent here get a “not found” page."
+        },
         "channel": "Sales channel",
         "allChannels": "All sales channels",
         "channelHint": "Choose one to redirect only its visitors.",
@@ -1587,6 +1592,12 @@
             "noResults": "No {{entry}} matches your search.",
             "noneInStore": "There are no {{entries}} yet."
           }
+        },
+        "notes": {
+          "draft": "Draft",
+          "notPublished": "Not published",
+          "noChannel": "No sales channel",
+          "inactive": "Hidden"
         },
         "notLive": "Not published, so visitors don’t see it yet",
         "nothing": "Nothing chosen yet"

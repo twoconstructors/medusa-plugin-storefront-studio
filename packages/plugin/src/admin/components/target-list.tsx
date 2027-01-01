@@ -6,7 +6,7 @@ import { choiceTexts, useChoices, useSearchText } from "../lib/choices"
 import { toLink, useLinkTargets, type LinkTargets } from "../lib/link-targets"
 import { useTextsOf } from "../lib/type-texts"
 import { useErrorText } from "../lib/use-error-text"
-import { asShown } from "../lib/use-page-title"
+import { usePageTitle } from "../lib/use-page-title"
 import { EntryPicture } from "./entry-picture"
 import type { ControlProps } from "./form-field"
 import { moveWithArrows } from "./list-filters"
@@ -38,6 +38,7 @@ export const TargetList = ({
 }) => {
   const { t } = useTranslation()
   const errorText = useErrorText()
+  const pageTitle = usePageTitle()
   const about = useTextsOf()(kind)
   const { text, search, setText } = useSearchText()
   const { data, error, isFetching, isPlaceholderData, refetch } = useChoices(
@@ -101,7 +102,7 @@ export const TargetList = ({
             <Target
               key={id}
               link={toLink(kind, id)}
-              title={asShown(title)}
+              title={pageTitle(title)}
               names={id === value ? names : described}
               isChosen={id === value}
               picture={image}
