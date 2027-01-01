@@ -2,13 +2,16 @@ import { Component } from "@medusajs/icons"
 import { isBuiltIn, PICTURES, type Bar as BarOf } from "../lib/block-pictures"
 
 /** The icon of a block, which is the same for all that a store adds. */
-export const BlockIcon = ({ type }: { type: string }) => {
+export const BlockIcon = ({ type }: { type: string }) => (
+  <span aria-hidden className="sfs-block-icon text-ui-fg-subtle rounded-md">
+    <TypeIcon type={type} />
+  </span>
+)
+
+/** The same without a box around it, such as in a line of text. */
+export const TypeIcon = ({ type }: { type: string }) => {
   const Icon = isBuiltIn(type) ? PICTURES[type].icon : Component
-  return (
-    <span aria-hidden className="sfs-block-icon text-ui-fg-subtle rounded-md">
-      <Icon />
-    </span>
-  )
+  return <Icon />
 }
 
 /** A small drawing of what a block looks like in a page. */

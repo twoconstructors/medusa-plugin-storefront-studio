@@ -27,12 +27,11 @@ import type { Undone } from "../lib/draft-store"
 import { isDragging } from "../lib/dragging"
 import {
   EditedTypeContext,
+  hasAddressInSettings,
   isForSearch,
   isStoreType,
   POST,
-  textContextOf,
-  useExamples,
-  useTextContext,
+  POST_CATEGORY,
   type EditedType,
 } from "../lib/edited-type"
 import {
@@ -56,6 +55,7 @@ import {
 } from "../lib/sections"
 import { useEditorLanguages } from "../lib/use-editor-languages"
 import { isMissing } from "../lib/use-error-text"
+import { useExamples, useTextsOf, useTypeTexts } from "../lib/type-texts"
 import { useAddressOf } from "../lib/use-address-of"
 import { asShown } from "../lib/use-page-title"
 import { LanguagesContext } from "../lib/use-readable"
@@ -64,6 +64,8 @@ import { AddressField, AddressSettings } from "./address-field"
 import { BlockList, blockButton, blockMenuButton } from "./block-list"
 import { ChannelsField } from "./channels-field"
 import { DefinitionFields } from "./definition-fields"
+import { PostsInCategory } from "./posts-in-category"
+import { SameForAll } from "./same-for-all"
 import { DescribedRecordNotice } from "./described-record"
 import {
   EditorDialogs,
@@ -137,7 +139,7 @@ export const EntryEditor = ({
   const refreshLists = useRefreshLists()
   const [opener] = useState(() => document.activeElement)
   const texts = textsOf(type)
-  const context = textContextOf(type)
+  const about = useTextsOf()(type)
   const described = opened.data?.entry && recordIn(opened.data.entry)
   /** Missing for anything else, which has a title, an address and channels of its own. */
   const record = useEditedRecord(described)
@@ -231,20 +233,20 @@ export const EntryEditor = ({
           <>
             <EditorHeader>
               <FocusModal.Title asChild>
-                <h1 className="sr-only">{t(`${texts}.title`, { context })}</h1>
+                <h1 className="sr-only">{t(`${texts}.title`, about)}</h1>
               </FocusModal.Title>
             </EditorHeader>
             {opened.isError ? (
               <LoadFailure
                 texts={texts}
-                context={context}
+                about={about}
                 error={opened.error}
                 isFetching={opened.isFetching}
                 onRetry={() => opened.refetch()}
                 onClose={showList}
               />
             ) : (
-              <Loading text={t(`${texts}.loading`, { context })} />
+              <Loading text={t(`${texts}.loading`, about)} />
             )}
           </>
         )}
@@ -266,7 +268,7 @@ const Editor = ({
   onCreated: ((entryId: string) => void) | undefined
 }) => {
   const { t } = useTranslation()
-  const context = useTextContext()
+  const about = useTypeTexts()
   const examples = useExamples()
   const addressOf = useAddressOf(type)
   /** A page, or an entry of the store's: with a title, an address and Settings. */
@@ -342,6 +344,7 @@ const Editor = ({
   const isHome = entry?.placements.some(isHomepage) ?? false
   /** Live now, or ever. The address is in Settings then, and before in Content. */
   const isPublished = everPublished || isLive
+  const isAddressInSettings = isPublished || hasAddressInSettings(type)
   useEffect(() => {
     // It stays so when someone takes the page offline.
     if (isLive) {
@@ -389,7 +392,7 @@ const Editor = ({
       (field !== undefined &&
         (item !== undefined || !isForSearch(field.name))) ||
       originalPath(path) === "title" ||
-      (path === "slug" && !isPublished)
+      (path === "slug" && !isAddressInSettings)
     // The addresses and the channels in Settings are there in every language.
     if (isInContent || field) {
       setLocale(locale)
@@ -489,7 +492,7 @@ const Editor = ({
   }
   const reasonNotToStep =
     progress === "publishing"
-      ? t("storefrontStudio.editor.undo.publishing", { context })
+      ? t("storefrontStudio.editor.undo.publishing", about)
       : isRestoring
         ? t("storefrontStudio.editor.publish.reasons.restoring")
         : chosen && t("storefrontStudio.editor.undo.viewing")
@@ -501,6 +504,14 @@ const Editor = ({
         translationPath(ownFieldPath("seo_title"), translating.language.code)
       )?.value
     : content.fields.seo_title
+  /** A post has more above its blocks than a page, and so less room for each text. */
+  const rows = isStoreType(type) ? 2 : undefined
+  // It keeps the date of the publish before, which the hint says.
+  const contentPlaceholders =
+    type === POST && isPublished
+      ? { date: t("storefrontStudio.editor.chooseDate") }
+      : undefined
+  const searchPlaceholders = { seo_title: asShown(content.title) }
   const searchHints = {
     seo_title: t("storefrontStudio.editor.search.length", {
       used: [...String(searchTitle ?? "")].length,
@@ -508,18 +519,26 @@ const Editor = ({
     }),
     seo_image: t("storefrontStudio.editor.search.image"),
   }
-  const postHints =
-    type === POST
-      ? {
-          excerpt: t("storefrontStudio.editor.post.excerpt"),
-          ...(!content.fields.date && {
-            date: t(
-              `storefrontStudio.editor.post.${isPublished ? "sameDate" : "date"}`
-            ),
-          }),
-        }
-      : undefined
+  const contentHints = useContentHints(type, {
+    isPublished,
+    hasDate: Boolean(content.fields.date),
+  })
+  const addressHint =
+    type === "page"
+      ? t("storefrontStudio.editor.address.nested")
+      : content.slug === ""
+        ? undefined
+        : t("storefrontStudio.editor.publish.summary.goesLiveAt", {
+            address: addressOf(content.slug),
+          })
   const searchTitleId = useId()
+  /** One that the store adds, whose title visitors may see elsewhere than they expect. */
+  const isOwnType = isStoreType(type) && type !== POST && type !== POST_CATEGORY
+  const titleHint =
+    isOwnType || (!isPublished && type !== POST)
+      ? t("storefrontStudio.editor.titleHint")
+      : undefined
+  const hasLineBelowTitle = isOwnType || !isAddressInSettings
   const listOf = (field: FieldDescription) => (
     <ListField
       group="content_types"
@@ -545,7 +564,8 @@ const Editor = ({
   /** The form of some fields of the type. */
   const ownFields = (
     fields: FieldDescription[],
-    hints?: Record<string, string>
+    hints?: Record<string, string>,
+    placeholders?: Record<string, string>
   ) =>
     translating ? (
       <TranslationFields
@@ -556,6 +576,7 @@ const Editor = ({
         pathOf={ownFieldPath}
         translating={translating}
         hints={hints}
+        rows={rows}
         listOf={listOf}
       />
     ) : (
@@ -566,6 +587,8 @@ const Editor = ({
         pathOf={ownFieldPath}
         errors={errors}
         hints={hints}
+        rows={rows}
+        placeholders={placeholders}
         listOf={listOf}
         onChange={(name, value, isTyped) =>
           store.change({ [ownFieldPath(name)]: value }, isTyped)
@@ -668,7 +691,11 @@ const Editor = ({
                 {record ? (
                   <>
                     <DescribedRecordNotice record={record} />
-                    {ownFields(contentFields)}
+                    {ownFields(
+                      contentFields,
+                      contentHints,
+                      contentPlaceholders
+                    )}
                   </>
                 ) : translating ? (
                   <TranslationField
@@ -685,11 +712,7 @@ const Editor = ({
                       label={t("storefrontStudio.editor.titleField")}
                       path="title"
                       error={errors.title}
-                      hint={
-                        isPublished
-                          ? undefined
-                          : t("storefrontStudio.editor.titleHint")
-                      }
+                      hint={titleHint}
                     >
                       {(control) => (
                         <Input
@@ -703,34 +726,38 @@ const Editor = ({
                         />
                       )}
                     </FormField>
-                    {!isPublished && (
-                      <>
-                        <AddressField
-                          label={t("storefrontStudio.editor.address.title")}
-                          slug={content.slug}
-                          placeholder={examples.address}
-                          error={errors.slug}
-                          onChange={(slug) => {
-                            followsTitle.current = false
-                            store.change({ slug }, true)
-                          }}
-                          hint={
-                            followsTitle.current
+                    {!isAddressInSettings && (
+                      <AddressField
+                        label={t("storefrontStudio.editor.address.title")}
+                        slug={content.slug}
+                        placeholder={examples.address}
+                        error={errors.slug}
+                        onChange={(slug) => {
+                          followsTitle.current = false
+                          store.change({ slug }, true)
+                        }}
+                        hint={
+                          type !== "page" && addressHint !== undefined
+                            ? addressHint
+                            : followsTitle.current
                               ? t("storefrontStudio.editor.address.hint")
-                              : isStoreType(type) && content.slug !== ""
-                                ? t(
-                                    "storefrontStudio.editor.publish.summary.goesLiveAt",
-                                    { address: addressOf(content.slug) }
-                                  )
-                                : undefined
-                          }
-                        />
-                        <div className="sfs-editor-line-between border-b" />
-                      </>
+                              : undefined
+                        }
+                      />
+                    )}
+                    {hasLineBelowTitle && (
+                      <div className="sfs-editor-line-between border-b" />
                     )}
                   </>
                 )}
-                {isPage && ownFields(contentFields, postHints)}
+                {isPage &&
+                  ownFields(contentFields, contentHints, contentPlaceholders)}
+                {isPage && translating && (
+                  <SameForAll definition={definition} fields={contentFields} />
+                )}
+                {type === POST_CATEGORY && !translating && entry && (
+                  <PostsInCategory id={entry.id} />
+                )}
                 {isStoreType(type) && !translating && (
                   <Leftovers
                     group="content_types"
@@ -775,11 +802,15 @@ const Editor = ({
                     languageName={languageName}
                     oldAddresses={entry ? entry.old_addresses : []}
                     isLive={isLive}
-                    isPublished={isPublished}
+                    hasOriginal={isAddressInSettings}
+                    hint={addressHint}
                     errors={errors}
-                    onChange={(path, slug) =>
+                    onChange={(path, slug) => {
+                      if (path === "slug") {
+                        followsTitle.current = false
+                      }
                       store.change({ [path]: slug }, true)
-                    }
+                    }}
                   />
                   <LanguageSwitches
                     languages={languages?.languages ?? []}
@@ -805,7 +836,7 @@ const Editor = ({
                       id={searchTitleId}
                       title={t("storefrontStudio.editor.search.title")}
                     >
-                      {ownFields(searchFields, searchHints)}
+                      {ownFields(searchFields, searchHints, searchPlaceholders)}
                     </SettingsSection>
                   )}
                 </Tabs.Content>
@@ -856,6 +887,7 @@ const Editor = ({
               status={edited.statuses}
               languageName={languageName}
               isHomepage={isHome}
+              wasPublished={isPublished}
               onPublish={editor.publish}
               onClose={() => editor.setReviewing(false)}
             />
@@ -867,13 +899,37 @@ const Editor = ({
   )
 }
 
+/** What the fields are for of which we know it. */
+function useContentHints(
+  type: EditedType,
+  { isPublished, hasDate }: { isPublished: boolean; hasDate: boolean }
+): Record<string, string> | undefined {
+  const { t } = useTranslation()
+  if (type === POST) {
+    return {
+      excerpt: t("storefrontStudio.editor.post.excerpt"),
+      ...(isPublished &&
+        !hasDate && { date: t("storefrontStudio.editor.post.sameDate") }),
+    }
+  }
+  if (type === POST_CATEGORY) {
+    return {
+      description: t("storefrontStudio.editor.postCategory.description"),
+    }
+  }
+  if (type === "category") {
+    return { description: t("storefrontStudio.editor.record.description") }
+  }
+  return undefined
+}
+
 /** What is edited, by its name, and that name in the texts about its publish. */
 function useTitles(pageTitle: string, edited: EditedRecord | undefined) {
   const { t } = useTranslation()
-  const context = useTextContext()
+  const about = useTypeTexts()
   if (!edited) {
     const title =
-      asShown(pageTitle) || t("storefrontStudio.editor.untitled", { context })
+      asShown(pageTitle) || t("storefrontStudio.editor.untitled", about)
     return {
       title,
       summaryTitle: t("storefrontStudio.editor.publish.summary.title", {

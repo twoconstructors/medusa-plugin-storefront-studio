@@ -1,13 +1,6 @@
 /** A menu in the store's other languages, Medusa's edits of it, and its history. */
 import type { Page } from "@playwright/test"
-import {
-  ENTRIES,
-  liveMessage,
-  prompt,
-  publishSummary,
-  summary,
-  tapHeight,
-} from "./editor"
+import { ENTRIES, liveMessage, prompt, publishSummary, startingWith, summary, tapHeight } from "./editor"
 import { DE, item, PATH, test } from "./menus"
 import { tooWide } from "./settings"
 import { expect, openAdmin, PHONE } from "./test"
@@ -119,11 +112,7 @@ test("labels and links are translated, beside their originals", async ({
   const choice = page.getByRole("dialog", { name: "Choose a link" })
   await choice.getByRole("combobox", { name: "Links to" }).click()
   await page.getByRole("option", { name: "Collection", exact: true }).click()
-  await choice.getByRole("button", { name: /^Collection: / }).click()
-  await page
-    .getByRole("dialog", { name: "Collection", exact: true })
-    .getByRole("button", { name: "Linen", exact: true })
-    .click()
+  await choice.getByRole("button", { name: startingWith("Linen") }).click()
   await choice.getByRole("button", { name: "Save", exact: true }).click()
   await expect(choice).toBeHidden()
   await expect(visitors(page)).toHaveText(["EnglishAbout", "GermanLinen", "LatvianAbout"])
@@ -173,7 +162,7 @@ test("labels and links are translated, beside their originals", async ({
   await button(page, "Publish").click()
   await expect(summary(page)).toContainText("All 2 texts translated")
   await expect(summary(page)).toContainText(
-    "A language that is off shows the original menu."
+    "A language you turn off shows the original menu."
   )
   await summary(page).getByRole("switch", { name: "German" }).click()
   await publishSummary(page)

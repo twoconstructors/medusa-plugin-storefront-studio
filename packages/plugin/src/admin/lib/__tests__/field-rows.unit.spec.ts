@@ -28,8 +28,8 @@ describe("fieldRows", () => {
     ).toEqual([
       ["excerpt"],
       ["cover"],
-      ["author", "date"],
       ["categories"],
+      ["author", "date"],
       ["seo_title"],
       ["seo_description"],
       ["seo_image"],

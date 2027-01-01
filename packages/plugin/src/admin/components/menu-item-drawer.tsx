@@ -6,6 +6,7 @@ import { parseTarget } from "../../definitions/links"
 import type { EditedItem } from "../lib/blocks"
 import { itemFieldPath, translationPath } from "../lib/draft-parts"
 import type { Languages } from "../lib/languages"
+import { kindKey } from "../lib/link-kinds"
 import { useLinkTargets, type LinkTargets } from "../lib/link-targets"
 import {
   LABEL,
@@ -15,17 +16,18 @@ import {
   nameIn,
   type NamedItem,
 } from "../lib/menu-names"
+import { useTextsOf } from "../lib/type-texts"
 import { asShown } from "../lib/use-page-title"
 import { ActionButton } from "./action-button"
 import { CONTROL, focusField, FormField } from "./form-field"
 import {
+  Follows,
   LinkChoiceFields,
   linkOf,
   missingKey,
   toChoice,
   type LinkChoice,
 } from "./link-drawer"
-import { Tip } from "./publish-summary"
 import { TranslationField, type Translating } from "./translation-fields"
 
 export type ItemValues = { label: string; link: string }
@@ -63,6 +65,7 @@ export const MenuItemDrawer = ({
 }) => {
   const { t } = useTranslation()
   const text = (key: string) => t(`storefrontStudio.menus.editor.item.${key}`)
+  const textsOf = useTextsOf()
   const stored = item ? namedItem(item) : { label: "", link: "" }
   const translations = item?.translations ?? {}
   const [choice, setChoice] = useState(
@@ -92,7 +95,7 @@ export const MenuItemDrawer = ({
     item && isSame ? errors[itemFieldPath(listPath, item.key, name)] : undefined
 
   const reason = isEmpty
-    ? t(missingKey(choice.kind))
+    ? t(missingKey(choice.kind), textsOf(choice.kind))
     : needsLabel && asShown(label) === ""
       ? text("needsLabel")
       : undefined
@@ -160,10 +163,13 @@ export const MenuItemDrawer = ({
               hint={
                 needsLabel
                   ? undefined
-                  : text(
-                      languages?.languages.length
-                        ? "labelHint"
-                        : "labelHintAlone"
+                  : t(
+                      `storefrontStudio.menus.editor.item.${
+                        languages?.languages.length
+                          ? "labelHint"
+                          : "labelHintAlone"
+                      }.${kindKey(choice.kind)}`,
+                      textsOf(choice.kind)
                     )
               }
             >
@@ -188,7 +194,9 @@ export const MenuItemDrawer = ({
                 languages={languages}
               />
             )}
-            {target && <Tip>{text("hidden")}</Tip>}
+            {isTarget(choice.kind) && (
+              <Follows kind={choice.kind}>{text("hidden")}</Follows>
+            )}
           </Drawer.Body>
           <Drawer.Footer>
             {onRemove && (

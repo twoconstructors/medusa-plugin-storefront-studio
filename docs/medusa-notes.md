@@ -58,7 +58,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 ## Admin
 
 - **Widget zones** must be a plain string literal. With `as any`, the build drops the widget.
-- **`product.details`** renders at the bottom of the product page's main column, below Medusa's own metadata and JSON, and so do its `.before` and `.after`: Medusa 2.25 puts every widget behind its own sections. Only a user can move one. Medusa keeps that under the `id` in `defineWidgetConfig`, or else under the path of the file.
+- **`product.details`** renders at the bottom of the product page's main column, below Medusa's own metadata and JSON, and so do its `.before` and `.after`: Medusa 2.25 puts every widget behind its own sections. Only a user can move one. Medusa keeps that under the `id` in `defineWidgetConfig`, or else under the path of the file. The page of a category has a second column, with the zone `product_category.details.side.after`, and the page of a collection has none.
 - **A screen of Medusa** is loaded anew when an editor at another address leads back to it, so the element that had the focus is gone. What opened the editor has to take the focus itself once it is there again, as `return-focus.ts` does.
 - **Tailwind:** the store's admin build can skip classes that only the plugin uses. Use inline styles or our own stylesheet for layout.
 - **A stylesheet of the plugin** is built to a file that the store never loads. Import it with `?inline`, which gives its text, and put that in a `<style href precedence>`, as `studio-styles.tsx` does.

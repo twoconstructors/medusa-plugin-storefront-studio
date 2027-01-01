@@ -661,6 +661,7 @@ medusaIntegrationTestRunner({
             saved_by: { id: expect.any(String), name: "Ben" },
           },
           post_count: null,
+          image_url: null,
           // The store has no languages.
           translation_status: [],
         })

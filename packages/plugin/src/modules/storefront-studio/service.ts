@@ -1886,12 +1886,12 @@ export default class StorefrontStudioService extends MedusaService({
       listed ? [type] : []
     )
     const rows = await read<
-      { id: string; fields: DraftContent["fields"] | null } & Pick<
+      { id: string; type: string; fields: DraftContent["fields"] | null } & Pick<
         ListedDraft,
         "sales_channel_ids" | "item_count"
       >
     >(
-      `select e.id, v.content->'sales_channel_ids' as sales_channel_ids,
+      `select e.id, e.type, v.content->'sales_channel_ids' as sales_channel_ids,
          (
            select sum(jsonb_array_length(value))::int
            from jsonb_each(v.content->'fields')
@@ -1914,6 +1914,13 @@ export default class StorefrontStudioService extends MedusaService({
       entries.flatMap(({ id, type }) => (type === POST_CATEGORY ? [id] : [])),
       sharedContext
     )
+    const imageIds = new Map(
+      rows.flatMap(({ id, type, fields }): [string, string][] => {
+        const imageId = listedImageOf(type, fields)
+        return imageId ? [[id, imageId]] : []
+      })
+    )
+    const imageUrls = await urlsOfImages([...imageIds.values()], sharedContext)
     const drafts = await this.listStorefrontStudioEntryVersions(
       { entry_id: ids, status: "draft" },
       {
@@ -1964,6 +1971,7 @@ export default class StorefrontStudioService extends MedusaService({
                 translation_status: statuses.get(id) ?? [],
                 post_count:
                   entry.type === POST_CATEGORY ? (postCounts.get(id) ?? 0) : null,
+                image_url: imageUrls.get(imageIds.get(id) ?? "") ?? null,
               },
             ]
           : []
@@ -4512,6 +4520,36 @@ async function countPosts(
     sharedContext
   )
   return new Map(counts.map(({ id, count }) => [id, Number(count)]))
+}
+
+/** The id of the image that the list of a type shows of a draft, if it has one. */
+function listedImageOf(
+  type: string,
+  fields: DraftContent["fields"] | null
+): string | undefined {
+  const definition = contentTypes.get(type)
+  const name = definition?.listed?.find(
+    (listed) => definition.fields[listed]?.kind === "image"
+  )
+  const value = name === undefined ? undefined : fields?.[name]
+  return typeof value === "string" && value !== "" ? value : undefined
+}
+
+/** Without those that do not exist any more. */
+async function urlsOfImages(
+  ids: string[],
+  sharedContext: Context
+): Promise<Map<string, string>> {
+  if (ids.length === 0) {
+    return new Map()
+  }
+  const images = await read<{ id: string; url: string }>(
+    `select id, url from storefront_studio_image
+     where id = any(${textArray(ids)}) and deleted_at is null`,
+    ids,
+    sharedContext
+  )
+  return new Map(images.map(({ id, url }) => [id, url]))
 }
 
 /** The newest version in an entry's history. */

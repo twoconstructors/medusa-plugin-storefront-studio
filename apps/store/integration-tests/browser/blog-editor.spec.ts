@@ -1,20 +1,7 @@
 /** The editors of a post and of a category, and links to both. */
 import type { Page } from "@playwright/test"
 import { CATEGORIES, makeCategory, makePost, POSTS } from "./blog"
-import {
-  button,
-  changesDialog,
-  close,
-  editor,
-  ENTRIES,
-  expectExamples,
-  expectLive,
-  field,
-  progress,
-  publishSummary,
-  summary,
-  tab,
-} from "./editor"
+import { button, changesDialog, close, editor, ENTRIES, expectExamples, expectLive, field, progress, publishSummary, startingWith, summary, tab } from "./editor"
 import { item, PATH as MENUS, test } from "./menus"
 import { expect, openAdmin, PHONE, setLocales, signIn, titles } from "./test"
 
@@ -31,7 +18,7 @@ const chosen = (page: Page) =>
 const choices = (page: Page) =>
   page.getByRole("dialog", { name: "Categories", exact: true })
 const choice = (page: Page, name: string) =>
-  choices(page).getByRole("button", { name, exact: true })
+  choices(page).getByRole("button", { name: startingWith(name) })
 const draftOf = async (
   get: (path: string) => Promise<any>,
   id: string
@@ -53,7 +40,10 @@ test.describe("far from the server's day", () => {
     const care = await makeCategory(post, "Care")
     await makeCategory(post, "Materials")
     await openAdmin(page, `${POSTS}/create`)
-    await expectExamples(page, "How to care for linen", "/how-to-care-for-linen")
+    await expect(field(page, "Title")).toHaveAttribute(
+      "placeholder",
+      "Give the post a title"
+    )
     await field(page, "Title").fill("Washing linen")
     const labels = await editor(page)
       .getByRole("tabpanel")
@@ -61,12 +51,11 @@ test.describe("far from the server's day", () => {
       .allInnerTexts()
     expect(labels.map((text) => text.replace(/\s*\(optional\)/, ""))).toEqual([
       "Title",
-      "Address",
       "Excerpt",
       "Cover image",
+      "Categories",
       "Author",
       "Date",
-      "Categories",
       "Blocks",
     ])
     await expect(field(page, "Excerpt")).toHaveAccessibleDescription(
@@ -75,15 +64,25 @@ test.describe("far from the server's day", () => {
     await field(page, "Excerpt").fill("New cloth shrinks.")
     await field(page, "Author").fill("Marta")
     await expect(date(page)).toHaveAccessibleDescription(
-      "Set to the day when you publish, unless you choose one"
+      "Set on publish"
     )
+    // Its address follows the title, and is under Settings from the start.
+    await tab(page, "Settings").click()
+    await expect(field(page, "Address")).toHaveValue("/washing-linen")
+    await expect(field(page, "Address")).toHaveAccessibleDescription(
+      "Visitors find it at /blog/washing-linen"
+    )
+    await tab(page, "Content").click()
 
-    await button(page, "Choose categories").click()
+    await button(page, "Choose: Categories").click()
     await choice(page, "Workshop").click()
     await choice(page, "Care").click()
     await expect(choice(page, "Care")).toHaveAttribute("aria-pressed", "true")
     await choices(page).getByRole("searchbox").fill("mat")
-    await expect(choices(page).getByRole("button")).toHaveText(["Materials"])
+    await expect(choices(page).getByRole("button")).toHaveText([
+      "MaterialsDraft",
+      "Create a category",
+    ])
     await choices(page).getByRole("searchbox").fill("zzz")
     await expect(choices(page)).toContainText("No category matches your search")
     await page.keyboard.press("Escape")
@@ -94,9 +93,11 @@ test.describe("far from the server's day", () => {
     const id = page.url().split("/").pop()!
 
     await button(page, "Publish").click()
-    await expect(summary(page)).toContainText(
-      "Visitors find it at /blog/washing-linen"
-    )
+    await expect(
+      summary(page).getByRole("region", { name: "This post goes live" })
+    ).toContainText("/blog/washing-linenWhere visitors find it")
+    await expect(summary(page)).toContainText("so it gets today’s")
+    await expect(summary(page)).toContainText("Workshop and Care")
     await publishSummary(page)
     await expectLive(page, "Washing linen")
     // The day is there without a reload, and is no change of its own.
@@ -144,13 +145,13 @@ test("categories are taken out, undone, and named in the summary", async ({
   for (const title of ["Workshop", "Materials", "Care"]) {
     await button(page, `Remove ${title}`).click()
   }
-  await expect(button(page, "Choose categories")).toBeFocused()
+  await expect(button(page, "Choose: Categories")).toBeFocused()
   await page.keyboard.press("Enter")
   await choice(page, "Materials").click()
   await page.keyboard.press("Escape")
   await date(page).fill("")
   await expect(date(page)).toHaveAccessibleDescription(
-    "Left empty, it goes back to the date that was published last"
+    "Left empty, it goes back to the date that was published last Choose a date"
   )
   await date(page).fill("2027-01-31")
   await button(page, "Publish").click()
@@ -172,10 +173,10 @@ test("what was not saved is named, also the categories", async ({
   const care = await makeCategory(post, "Care")
   const id = await makePost(post, "Washing linen")
   await openAdmin(page, `${POSTS}/${id}`)
-  await button(page, "Choose categories").waitFor()
+  await button(page, "Choose: Categories").waitFor()
   const { revision } = await draftOf(get, id)
   await post(`${ENTRIES}/${id}`, { revision, title: "Theirs" })
-  await button(page, "Choose categories").click()
+  await button(page, "Choose: Categories").click()
   await choice(page, "Care").click()
   await expect(changesDialog(page).getByRole("listitem")).toHaveText([
     /^Categories.*Care/,
@@ -211,13 +212,90 @@ test("a category that was made in another window can be chosen at once", async (
 }) => {
   const id = await makePost(post, "Washing linen")
   await openAdmin(page, `${POSTS}/${id}`)
-  await button(page, "Choose categories").click()
-  await expect(choices(page)).toContainText("There are no categories yet")
+  await button(page, "Choose: Categories").click()
+  await expect(choices(page)).toContainText("No categories yet")
   await page.keyboard.press("Escape")
   await makeCategory(post, "Care")
-  await button(page, "Choose categories").click()
+  await button(page, "Choose: Categories").click()
   await choice(page, "Care").click()
   await expect(chosen(page)).toHaveText(["Care"])
+})
+
+test("a category is made while a post is written, and is chosen at once", async ({
+  page,
+  post,
+  get,
+}) => {
+  await makeCategory(post, "Care", { isLive: true })
+  const id = await makePost(post, "Washing linen")
+  await openAdmin(page, `${POSTS}/${id}`)
+  await button(page, "Choose: Categories").click()
+  await expect(choice(page, "Care")).toHaveAccessibleName("Care 0 posts")
+  // What was looked for and is not there is what it is called.
+  await choices(page).getByRole("searchbox").fill("Recipes")
+  await button(page, "Create a category").click()
+  const name = page.getByRole("textbox", { name: "Name of the new category" })
+  await expect(name).toHaveValue("Recipes")
+  await name.fill("  ")
+  await name.press("Enter")
+  await expect(name).toBeVisible()
+  await name.fill("Recipes for the table")
+  await name.press("Enter")
+  await expect(chosen(page)).toHaveText(["Recipes for the table"])
+  await expect(choices(page).getByRole("searchbox")).toBeFocused()
+  await expect(choice(page, "Recipes for the table")).toHaveAccessibleName(
+    "Recipes for the table Draft"
+  )
+  const { entries } = await get(`${ENTRIES}?type=post_category&q=recipes`)
+  expect(entries).toMatchObject([
+    { status: "draft", draft: { slug: "recipes-for-the-table" } },
+  ])
+  await expect
+    .poll(async () => (await draftOf(get, id)).fields.categories)
+    .toEqual([entries[0].id])
+
+  // One with this name exists already, and is not made twice.
+  await button(page, "Create a category").click()
+  await name.fill("care")
+  await name.press("Enter")
+  await expect(chosen(page)).toHaveText(["Recipes for the table", "Care"])
+  await expect(choice(page, "Care")).toHaveCount(1)
+
+  // Nor is one whose answer was lost, and what was chosen meanwhile stays.
+  let answer = () => {}
+  const answered = new Promise<void>((resolve) => (answer = resolve))
+  await page.route(/\/admin\/content\/entries$/, async (route) => {
+    if (route.request().method() !== "POST") {
+      return route.fallback()
+    }
+    await route.fetch()
+    await answered
+    await route.abort()
+  })
+  await button(page, "Create a category").click()
+  await name.fill("Guides")
+  await name.press("Enter")
+  await page.keyboard.press("Escape")
+  await button(page, "Remove Care").click()
+  answer()
+  await expect(chosen(page)).toHaveText(["Recipes for the table", "Guides"])
+  const made = await get(`${ENTRIES}?type=post_category&q=guides`)
+  expect(made.entries).toHaveLength(1)
+})
+
+test("a category says how many posts it has, and leads to them", async ({
+  page,
+  post,
+}) => {
+  const care = await makeCategory(post, "Care")
+  await openAdmin(page, `${CATEGORIES}/${care}`)
+  await expect(editor(page)).toContainText("No posts yet")
+  await makePost(post, "Washing linen", { fields: { categories: [care] } })
+  await makePost(post, "Something else")
+  await page.reload()
+  await expect(editor(page)).toContainText("1 post")
+  await editor(page).getByRole("link", { name: "Show posts" }).click()
+  await expect(titles(page)).toHaveText(["Washing linen"])
 })
 
 test("without the names of the categories, they stay and can be asked for again", async ({
@@ -266,7 +344,7 @@ test("a category has its description, its languages and no blocks", async ({
   await setLocales(get, post, "de-DE")
   try {
     await openAdmin(page, `${CATEGORIES}/create`)
-    await expectExamples(page, "Guides", "/guides")
+    await expectExamples(page, "Give the category a title", "/guides")
     await field(page, "Title").fill("Workshop")
     await field(page, "Description").fill("How things are made")
     await expect(
@@ -281,7 +359,7 @@ test("a category has its description, its languages and no blocks", async ({
     await expect(progress(page)).toHaveText("Saved")
     await button(page, "Publish").click()
     await expect(summary(page)).toContainText(
-      "Visitors find it at /blog/categories/workshop"
+      "/blog/categories/workshopWhere visitors find it"
     )
     await publishSummary(page)
     await expectLive(page, "Workshop")
@@ -318,12 +396,13 @@ test("a block and a menu lead to a post and to a category", async ({
   const pick = async (kind: string, search: string, title: string) => {
     await drawer.getByRole("combobox", { name: "Links to" }).click()
     await page.getByRole("option", { name: kind, exact: true }).click()
-    await drawer.getByRole("button", { name: new RegExp(`^${kind}:`) }).click()
-    await page.getByRole("searchbox", { name: search }).fill(title.slice(0, 3))
-    await page.getByRole("button", { name: title, exact: true }).click()
+    const found = drawer.getByRole("searchbox", { name: kind, exact: true })
+    await expect(found).toHaveAttribute("placeholder", search)
+    await found.fill(title.slice(0, 3))
+    await drawer.getByRole("button", { name: startingWith(title) }).click()
   }
   await pick("Post category", "Search categories", "Care")
-  await expect(drawer).toContainText("Hidden: the category is not published")
+  await expect(drawer).toContainText("Not published, so visitors don’t see it yet")
   await pick("Post", "Search posts", "Washing linen")
   await expect(drawer).toContainText("/blog/washing-linen")
   await drawer.getByRole("button", { name: "Save" }).click()

@@ -70,6 +70,7 @@ import {
 import { shownPath, type Place } from "../lib/places"
 import { takeReturnedFocus } from "../lib/return-focus"
 import { MENUS_PATH } from "../lib/sections"
+import { useTextsOf } from "../lib/type-texts"
 import { useContentErrorText } from "../lib/use-content-error-text"
 import { useEditedAt, useWordList } from "../lib/use-edited-at"
 import { useEditorLanguages } from "../lib/use-editor-languages"
@@ -804,6 +805,7 @@ function useHiddenReason(
 ) {
   const { t } = useTranslation()
   const listOf = useWordList()
+  const textsOf = useTextsOf()
   const text = (key: string, values: Record<string, unknown> = {}) =>
     t(`storefrontStudio.menus.editor.items.hidden.${key}`, values)
   /** Those that get this menu, once it is live. */
@@ -826,7 +828,10 @@ function useHiddenReason(
             ? text("above", { name })
             : described.status === "available"
               ? text("off", { language: language?.name })
-              : text(described.status, { context: kindKey(described.kind) }),
+              : text(described.status, {
+                  ...textsOf(described.kind),
+                  context: kindKey(described.kind),
+                }),
         isForAll: true,
       }
     }

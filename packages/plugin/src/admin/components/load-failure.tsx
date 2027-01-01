@@ -1,6 +1,7 @@
 import { ExclamationCircle } from "@medusajs/icons"
 import { Button, Text } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
+import type { TypeTexts } from "../lib/type-texts"
 import { isMissing, useErrorText } from "../lib/use-error-text"
 
 /**
@@ -9,7 +10,7 @@ import { isMissing, useErrorText } from "../lib/use-error-text"
  */
 export const LoadFailure = ({
   texts,
-  context,
+  about = {},
   error,
   reason,
   isFetching,
@@ -18,7 +19,7 @@ export const LoadFailure = ({
 }: {
   texts: string
   /** Of these texts, where they are not about a page. */
-  context?: string
+  about?: TypeTexts
   error: unknown
   /** In place of the words of the error. */
   reason?: string
@@ -40,7 +41,7 @@ export const LoadFailure = ({
       <div className="flex flex-col items-center gap-y-1">
         <ExclamationCircle className="text-ui-fg-subtle" />
         <Text size="small" leading="compact" weight="plus">
-          {t(isGone ? `${texts}.missing.title` : `${texts}.error`, { context })}
+          {t(isGone ? `${texts}.missing.title` : `${texts}.error`, about)}
         </Text>
         <Text size="small" className="text-ui-fg-muted">
           {isGone ? t(`${texts}.missing.text`) : (reason ?? errorText(error))}
@@ -53,7 +54,7 @@ export const LoadFailure = ({
           variant="secondary"
           onClick={onClose}
         >
-          {t(`${texts}.missing.back`, { context })}
+          {t(`${texts}.missing.back`, about)}
         </Button>
       ) : (
         <Button

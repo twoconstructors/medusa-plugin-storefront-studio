@@ -1,5 +1,13 @@
 import { CheckMini, EllipseMiniSolid, XMarkMini } from "@medusajs/icons"
-import { Button, clx, DatePicker, DropdownMenu, Popover, Text } from "@medusajs/ui"
+import {
+  Button,
+  clx,
+  DatePicker,
+  DropdownMenu,
+  Input,
+  Popover,
+  Text,
+} from "@medusajs/ui"
 import {
   useEffect,
   useRef,
@@ -40,7 +48,8 @@ export const ListFilters = ({
 
   // A filter that was just added has no value yet.
   const added = filters.find(
-    ({ key }) => key === open && !active.some(({ filter }) => filter.key === key)
+    ({ key }) =>
+      key === open && !active.some(({ filter }) => filter.key === key)
   )
   const shown = added ? [...active, { filter: added, value: "" }] : active
   const available = filters.filter(
@@ -226,6 +235,7 @@ const FilterChip = ({
           <SelectOptions
             options={filter.options ?? []}
             isSingle={filter.isSingle}
+            search={filter.search}
             value={value}
             onChange={onChange}
           />
@@ -271,36 +281,72 @@ const useValueText = () => {
 const SelectOptions = ({
   options,
   isSingle = false,
+  search,
   value,
   onChange,
 }: {
   options: { value: string; label: string }[]
   isSingle?: boolean
+  search?: string
   value: string
   onChange: (edit: Edit) => void
-}) => (
-  <div onKeyDown={moveWithArrows}>
-    {options.map((option) => (
-      <Option
-        key={option.value}
-        isOn={readChosen(value).includes(option.value)}
-        icon={isSingle ? <EllipseMiniSolid /> : <CheckMini />}
-        onClick={() =>
-          onChange((value) => {
-            const chosen = readChosen(value)
-            return (
-              chosen.includes(option.value)
-                ? chosen.filter((one) => one !== option.value)
-                : [...(isSingle ? [] : chosen), option.value]
-            ).join(",")
-          })
-        }
-      >
-        {option.label}
-      </Option>
-    ))}
-  </div>
-)
+}) => {
+  const { t } = useTranslation()
+  const [text, setText] = useState("")
+  const found = options.filter(({ label }) => isFoundBy(text, label))
+  return (
+    <div onKeyDown={moveWithArrows}>
+      {search !== undefined && (
+        <div style={{ paddingBottom: 4 }}>
+          <Input
+            type="search"
+            size="small"
+            className="sfs-input"
+            autoComplete="off"
+            aria-label={search}
+            placeholder={search}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+        </div>
+      )}
+      {search !== undefined && (
+        <p
+          role="status"
+          className={clx(
+            found.length === 0 &&
+              "txt-compact-small px-2 py-1.5 text-ui-fg-muted"
+          )}
+        >
+          {found.length === 0 && t("storefrontStudio.list.noOption")}
+        </p>
+      )}
+      {found.map((option) => (
+        <Option
+          key={option.value}
+          isOn={readChosen(value).includes(option.value)}
+          icon={isSingle ? <EllipseMiniSolid /> : <CheckMini />}
+          onClick={() =>
+            onChange((value) => {
+              const chosen = readChosen(value)
+              return (
+                chosen.includes(option.value)
+                  ? chosen.filter((one) => one !== option.value)
+                  : [...(isSingle ? [] : chosen), option.value]
+              ).join(",")
+            })
+          }
+        >
+          {option.label}
+        </Option>
+      ))}
+    </div>
+  )
+}
+
+/** Whether a name has what was typed in it, in any case and with any spaces around it. */
+export const isFoundBy = (text: string, name: string): boolean =>
+  name.toLocaleLowerCase().includes(text.trim().toLocaleLowerCase())
 
 const readChosen = (value: string) =>
   value.split(",").filter((one) => one !== "")
@@ -401,11 +447,14 @@ const DayInput = ({
 export const Option = ({
   isOn,
   icon,
+  note,
   onClick,
   children,
 }: {
   isOn: boolean
   icon: ReactNode
+  /** What to know of it, on the other side. */
+  note?: string
   onClick: () => void
   children: ReactNode
 }) => (
@@ -423,7 +472,10 @@ export const Option = ({
     >
       {icon}
     </span>
-    <span className="sfs-cut">{children}</span>
+    <span className="sfs-cut flex-1">{children}</span>
+    {note !== undefined && (
+      <span className="sfs-hint shrink-0 text-ui-fg-muted">{note}</span>
+    )}
   </button>
 )
 

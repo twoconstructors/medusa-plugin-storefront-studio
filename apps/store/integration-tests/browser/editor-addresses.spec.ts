@@ -32,8 +32,8 @@ const test = base.extend<{
   },
 })
 
-const HIDDEN = /^Your storefront has something else at addresses like this/
-const LEADS = /^Visitors who open one of these are sent to the address of now/
+const HIDDEN = /^Visitors may not find this page. Your storefront has something else/
+const LEADS = /^They still work: visitors who open one are sent to the address above/
 
 const oldAddresses = (page: Page) =>
   editor(page)
@@ -63,7 +63,9 @@ test("an address with slashes is published, and a warning does not stop it", asy
   await expect(editor(page).getByText(LEADS)).toBeVisible()
 
   await address.fill("/about/team")
-  await expect(address).toHaveAccessibleDescription("")
+  await expect(address).toHaveAccessibleDescription(
+    "Use slashes to group pages, such as /about/team"
+  )
   await expect(progress(page)).toHaveText("Saved")
   await publishPage(page)
   await expect(oldAddresses(page)).toHaveText(["/products/care", "/about"])
@@ -101,7 +103,7 @@ test("old addresses say their language, and that they lead nowhere offline", asy
     await tab(page, "Settings").click()
     await expect(
       editor(page).getByText(
-        "These lead to the address of now once this is published again."
+        "They lead to the address above once this is published again."
       )
     ).toBeVisible()
 

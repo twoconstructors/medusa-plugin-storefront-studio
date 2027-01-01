@@ -15,6 +15,10 @@ export type SummaryLine = {
   name: string
   /** Such as "Heading and button label changed". */
   text: string
+  /** The type of the block that it is about. */
+  block?: string
+  /** What the field of the entry itself has, if it is about one. */
+  field?: "text" | "image"
 }
 
 /** What is told apart in a block. Anything else in it is just changed. */
@@ -30,6 +34,21 @@ const isSearch = (change: Change): boolean =>
   "field" in change &&
   change.field !== undefined &&
   isForSearch(change.field.name)
+
+/** Which icon stands for a change outside of a block. */
+const partOf = (change: Change): SummaryLine["field"] => {
+  const kind =
+    change.kind === "title"
+      ? "text"
+      : "field" in change
+        ? change.field?.kind
+        : undefined
+  return kind === "image"
+    ? "image"
+    : kind && ["text", "textarea", "rich_text"].includes(kind)
+      ? "text"
+      : undefined
+}
 
 /**
  * One line for each block and each setting that is different, and for their texts in
@@ -135,6 +154,7 @@ export function useSummaryLines(
       return {
         kind: isSearch(first) ? "search" : "changed",
         name: setting?.label ?? "",
+        field: partOf(first),
         // The text itself can be long, and is in the form.
         text: setting?.text ? text("changes.changed") : (setting?.note ?? ""),
       }
@@ -148,6 +168,7 @@ export function useSummaryLines(
           : "changed",
       name: inLanguage(name, locale),
       text: textOfBlock(group),
+      block: block.type,
     }
   })
   // As drawn: what is for search engines comes after the blocks of the page.

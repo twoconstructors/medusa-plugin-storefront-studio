@@ -12,6 +12,7 @@ import { QUERY_KEY } from "./entries"
 import { kindKey } from "./link-kinds"
 import { NAMED_FOR, REQUEST, REQUEST_TIMEOUT, type Listed } from "./products"
 import { sdk } from "./sdk"
+import { useTextsOf } from "./type-texts"
 import { asShown } from "./use-page-title"
 
 /** What the content API tells of the target of a link. */
@@ -129,6 +130,7 @@ export function useLinkTargets(
   const failure = known.length === 0 ? null : isPending ? lastError : error
   const find = (link: string) =>
     data?.find((one) => one.link === link.trim())
+  const textsOf = useTextsOf()
   const text = (key: string, values = {}) =>
     t(`storefrontStudio.editor.linkTarget.${key}`, values)
 
@@ -152,13 +154,13 @@ export function useLinkTargets(
       const name = title === undefined ? undefined : asShown(title)
       if (described?.status === "unknown") {
         return name === undefined
-          ? text(`gone.${kindKey(target.kind)}`)
+          ? text(`gone.${kindKey(target.kind)}`, textsOf(target.kind))
           : text("goneNamed", { name })
       }
       return (
         name ??
         (failure || described
-          ? text(`unnamed.${kindKey(target.kind)}`)
+          ? text(`unnamed.${kindKey(target.kind)}`, textsOf(target.kind))
           : // It is there in a moment.
             "…")
       )
@@ -169,6 +171,7 @@ export function useLinkTargets(
       return !described || described.status === "available"
         ? undefined
         : text(`statuses.${described.status}`, {
+            ...textsOf(described.kind),
             context: kindKey(described.kind),
           })
     },

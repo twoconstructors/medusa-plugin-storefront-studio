@@ -4,7 +4,7 @@ const PostEditorPage = () => <EntryEditorRoute type="post" />
 
 export const handle = {
   // The window's title.
-  label: "storefrontStudio.editor.title_entry",
+  label: "storefrontStudio.posts.editorTitle",
   translationNs: "translation",
 }
 

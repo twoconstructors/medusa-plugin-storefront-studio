@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { DRAFT_FORM, useTextContext } from "../lib/edited-type"
+import { DRAFT_FORM } from "../lib/edited-type"
 import type { Entry } from "../lib/entries"
 import { useVersionDate } from "../lib/use-edited-at"
 import { ActionButton } from "./action-button"
 import { AskPrompt } from "./ask-prompt"
 import type { DraftEditor } from "./draft-editor"
 import type { ChosenVersion } from "./history"
+import { useTypeTexts } from "../lib/type-texts"
 
 const RESTORE_BUTTON_ID = "sfs-restore"
 
@@ -28,7 +29,7 @@ export function useRestore(
   }
 ) {
   const { t } = useTranslation()
-  const context = useTextContext()
+  const about = useTypeTexts()
   const { store, state, reason } = editor
   /** The version that was last asked for, also when another one is shown since. */
   const [version, setVersion] = useState<ChosenVersion>()
@@ -70,7 +71,7 @@ export function useRestore(
   if (reason !== undefined && reason !== "unchanged") {
     whyNot = t(`storefrontStudio.editor.publish.reasons.${reason}`)
   } else if (state.progress === "publishing") {
-    whyNot = t("storefrontStudio.editor.undo.publishing", { context })
+    whyNot = t("storefrontStudio.editor.undo.publishing", about)
   }
   const isRestoring = state.progress === "restoring"
 
@@ -146,7 +147,7 @@ export const RestoreQuestion = ({
   restore: Restore
 }) => {
   const { t } = useTranslation()
-  const context = useTextContext()
+  const about = useTypeTexts()
   const dayOf = useDayOf()
   if (!isAsking || !version) {
     return null
@@ -158,7 +159,7 @@ export const RestoreQuestion = ({
       text={
         <>
           <p>{t("storefrontStudio.editor.history.confirm.text", { date })}</p>
-          <p>{t("storefrontStudio.editor.history.confirm.live", { context })}</p>
+          <p>{t("storefrontStudio.editor.history.confirm.live", about)}</p>
         </>
       }
       cancel={t("storefrontStudio.dialog.cancel")}

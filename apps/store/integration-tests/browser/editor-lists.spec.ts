@@ -188,6 +188,13 @@ test("questions move with the menu and with the keyboard, and keep their ids", a
   await openAdmin(page, `${PATH}/${entry.id}`)
   await toggle(page, "FAQ: Help").click()
 
+  // Only an open one has a menu and a bin.
+  await expect(menu(page, "Question: A")).toHaveCount(0)
+  await expect(bin(page, "Question: A")).toHaveCount(0)
+  for (const name of ["A", "C"]) {
+    await title(page, name).click()
+  }
+
   // At both ends, the menu says why not. It has nothing but the two moves.
   await menu(page, "Question: A").click()
   await expect(page.getByRole("menuitem")).toHaveCount(2)
@@ -211,7 +218,8 @@ test("questions move with the menu and with the keyboard, and keep their ids", a
   expect(await stored()).toEqual([b, a, c])
 
   // From its title and from its menu, and an open one stays open.
-  await title(page, "A").click()
+  await title(page, "C").click()
+  await title(page, "A").focus()
   await expect(title(page, "A")).toBeFocused()
   await page.keyboard.press("Alt+ArrowDown")
   await expect(titles(page)).toHaveText(["B", "C", "A"])
@@ -278,6 +286,7 @@ test("removing a question asks first when it has content", async ({
   await expect(titles(page)).toHaveText(["A", "Question 2", "Question 3"])
 
   // Nothing is lost with an empty one. The next one gets the focus.
+  await title(page, "Question 2").click()
   await bin(page, "Question 2").click()
   await expect(titles(page)).toHaveText(["A", "Question 2"])
   await expect(prompt(page)).toBeHidden()
@@ -285,6 +294,7 @@ test("removing a question asks first when it has content", async ({
   await expect(progress(page)).toHaveText("Saved")
   expect(await stored()).toEqual([a, translated])
 
+  await title(page, "Question 2").click()
   await bin(page, "Question 2").click()
   await expect(prompt(page)).toContainText("Remove this question?")
   await prompt(page).getByRole("button", { name: "Cancel" }).click()
@@ -297,6 +307,7 @@ test("removing a question asks first when it has content", async ({
   await expect(titles(page)).toHaveText(["A"])
   await expect(title(page, "A")).toBeFocused()
 
+  await title(page, "A").click()
   await bin(page, "Question: A").click()
   await expect(prompt(page)).toContainText(
     "Question: A is removed, with its translations."
@@ -437,6 +448,7 @@ test("after a conflict, the questions that are not saved can be copied", async (
   await title(page, "B").focus()
   await page.keyboard.press("Alt+ArrowUp")
   await title(page, "B").click()
+  await title(page, "C").click()
   await bin(page, "Question: C").click()
   await prompt(page).getByRole("button", { name: "Remove" }).click()
   await addQuestion(page).click()
@@ -491,6 +503,7 @@ test("a full list says why nothing can be added", async ({ page, post }) => {
   await addQuestion(page).focus()
   await page.keyboard.press("Enter")
   await expect(titles(page)).toHaveCount(100)
+  await title(page, "Q100").click()
   await bin(page, "Question: Q100").click()
   await prompt(page).getByRole("button", { name: "Remove" }).click()
   await expect(titles(page)).toHaveCount(99)
@@ -519,6 +532,9 @@ test("on a phone, a question fits and is large enough for a finger", async ({
     }
   }
 
+  // Both are open, which is when they have a menu and a bin.
+  await title(page, long).click()
+  await title(page, "B").click()
   const name = `Question: ${long}`
   await fits(
     menu(page, name),
@@ -529,8 +545,7 @@ test("on a phone, a question fits and is large enough for a finger", async ({
     bin(page, "Question: B"),
     addQuestion(page)
   )
-  await title(page, long).click()
-  await fits(field(page, "Question"), field(page, "Answer"))
+  await fits(field(page, "Question").first(), field(page, "Answer").first())
   await menu(page, "Question: B").click()
   await action(page, "Move up").click()
   await expect(titles(page)).toHaveText(["B", long])

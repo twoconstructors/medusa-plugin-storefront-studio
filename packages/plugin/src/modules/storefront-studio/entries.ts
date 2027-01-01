@@ -105,6 +105,11 @@ export type ListedEntry = EntryWith<ListedDraft> & {
   translation_status: TranslationStatus[]
   /** Of a category of posts: how many drafts are in it. `null` for other types. */
   post_count: number | null
+  /**
+   * The address of the first image among the fields that the list of the type shows, such
+   * as the cover of a post. `null` without one.
+   */
+  image_url: string | null
 }
 
 /**

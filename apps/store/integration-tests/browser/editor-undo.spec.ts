@@ -300,8 +300,11 @@ test("the items of a list and the products of a grid go back", async ({
   })
   const before = (await stored(id)).blocks
   await toggle(page, "FAQ: Help").click()
+  await questionTitle(page, "Why?").click()
   await choose(page, "Question: Why?", "Move down")
   await expect(questionTitles(page)).toHaveText(["How?", "Why?"])
+  await questionTitle(page, "Why?").click()
+  await questionTitle(page, "How?").click()
   await button(page, "Remove Question: How?").click()
   await prompt(page).getByRole("button", { name: "Remove" }).click()
   await expect(questionTitles(page)).toHaveText(["Why?"])
@@ -322,6 +325,8 @@ test("the items of a list and the products of a grid go back", async ({
   await pressUndo(page)
   await expect(questionTitles(page)).toHaveText(["How?", "Why?"])
   await expect(questionTitle(page, "How?")).toBeFocused()
+  // It is as open as it was.
+  await questionTitle(page, "How?").click()
   await pressUndo(page)
   await expect(questionTitles(page)).toHaveText(["Why?", "How?"])
   await expect(questionTitle(page, "Why?")).toBeFocused()

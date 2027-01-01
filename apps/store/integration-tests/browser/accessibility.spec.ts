@@ -5,21 +5,7 @@
  */
 import AxeBuilder from "@axe-core/playwright"
 import type { Locator, Page } from "@playwright/test"
-import {
-  addUser,
-  answerOf,
-  button,
-  changesDialog,
-  editor,
-  ENTRIES,
-  field,
-  progress,
-  prompt,
-  richText,
-  summary,
-  tab,
-  toggle,
-} from "./editor"
+import { addUser, answerOf, button, changesDialog, editor, ENTRIES, field, progress, prompt, richText, startingWith, summary, tab, toggle } from "./editor"
 import { CATEGORIES, makeCategory, makePost, POSTS } from "./blog"
 import { fileOf, picker, storeImage } from "./images"
 import { item, test } from "./menus"
@@ -197,7 +183,7 @@ test("the list of pages and its dialogs", async ({ page, post, makeChannel }) =>
 
 test("a content type of the store", async ({ page, post, makeMenu }) => {
   await openAdmin(page, SHOPS)
-  await check("no entries", page.getByRole("heading", { name: "No entries yet" }))
+  await check("no entries", page.getByRole("heading", { name: "No shop locations yet" }))
   const id = await makeShop(post, "Riga", {
     fields: { opened_on: "2020-03-15", hours: [{ fields: { days: "Mon" } }] },
     isLive: true,
@@ -235,7 +221,15 @@ test("the lists of the blog", async ({ page, post }) => {
   await page.getByRole("link", { name: "Washing linen" }).click()
   await check("a post", button(page, "Remove Care"))
   await button(page, "Edit: Categories").click()
-  await check("the choice of categories", page.getByRole("searchbox", { name: "Search categories" }))
+  // What is under the list is checked above, and here only half of it is to be seen.
+  const open = { only: "[data-radix-popper-content-wrapper]" }
+  await check(
+    "the choice of categories",
+    page.getByRole("searchbox", { name: "Search categories" }),
+    open
+  )
+  await button(page, "Create a category").click()
+  await check("a new category", page.getByRole("textbox", { name: "Name of the new category" }), open)
 })
 
 test("the editor", async ({ page, request, post, makeProducts }) => {
@@ -332,6 +326,11 @@ test("what opens over the editor's form", async ({
   await button(page, "Choose what it leads to: Button link").click()
   const link = dialog(page, /^(Choose a|Edit) link$/)
   await check("the drawer of a link", link.getByRole("combobox", { name: "Links to" }))
+  await makePost(post, "Washing linen")
+  await link.getByRole("combobox", { name: "Links to" }).click()
+  await page.getByRole("option", { name: "Post", exact: true }).click()
+  await link.getByRole("button", { name: startingWith("Washing linen") }).click()
+  await check("a post in the drawer of a link", link.getByRole("button", { name: startingWith("Washing linen"), pressed: true }))
   await link.getByRole("button", { name: "Cancel" }).click()
 
   await field(page, "Title").fill("About our linen")

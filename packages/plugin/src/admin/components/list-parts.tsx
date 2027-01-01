@@ -15,12 +15,11 @@ export type Failable = Pick<UseQueryResult, "error" | "isFetching"> & {
   refetch: () => unknown
 }
 
-/** The first time, before there is anything to show. `text` is a key. */
+/** The first time, before there is anything to show. */
 export const ListLoading = ({ text }: { text: string }) => {
-  const { t } = useTranslation()
   return (
     <div role="status" className="flex flex-col gap-y-2 px-6 py-4">
-      <span className="sr-only">{t(text)}</span>
+      <span className="sr-only">{text}</span>
       {Array.from({ length: 6 }, (_, index) => (
         <Skeleton key={index} style={{ height: 32 }} />
       ))}
@@ -56,7 +55,7 @@ export const EmptyList = ({
   </div>
 )
 
-/** In place of a list that could not be loaded. `text` is a key. */
+/** In place of a list that could not be loaded. */
 export const ListFailure = ({
   text,
   reason,
@@ -78,7 +77,7 @@ export const ListFailure = ({
       <div className="flex flex-col items-center gap-y-1">
         <ExclamationCircle className="text-ui-fg-subtle" />
         <Text size="small" leading="compact" weight="plus">
-          {t(text)}
+          {text}
         </Text>
         <Text size="small" className="text-ui-fg-muted">
           {reason ?? errorText(error)}

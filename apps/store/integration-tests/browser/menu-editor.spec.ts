@@ -1,15 +1,6 @@
 /** The page of one menu: its items as a tree, saved, undone and published. */
 import type { Page } from "@playwright/test"
-import {
-  changesDialog,
-  ENTRIES,
-  liveMessage,
-  prompt,
-  publishSummary,
-  putFinger,
-  summary,
-  tapHeight,
-} from "./editor"
+import { changesDialog, ENTRIES, liveMessage, prompt, publishSummary, putFinger, startingWith, summary, tapHeight } from "./editor"
 import { DE, item, PATH, test, toast } from "./menus"
 import { tooWide } from "./settings"
 import { expect, openAdmin, PHONE } from "./test"
@@ -29,9 +20,9 @@ const drawer = (page: Page, name = "Edit item") =>
   page.getByRole("dialog", { name })
 const choice = (page: Page, name: string, title?: string) =>
   drawer(page, title).getByRole("combobox", { name })
-/** The button of a field whose list is searched. */
+/** The search of a field whose list is below it. */
 const found = (page: Page, field: string, title?: string) =>
-  drawer(page, title).getByRole("button", { name: new RegExp(`^${field}: `) })
+  drawer(page, title).getByRole("searchbox", { name: field, exact: true })
 const labelField = (page: Page, title?: string) =>
   drawer(page, title).getByLabel("Label")
 const save = (page: Page, title?: string) =>
@@ -62,10 +53,9 @@ async function choose(page: Page, field: string, value: string, title?: string) 
 
 /** Chooses from a list that is searched. */
 async function pick(page: Page, field: string, value: string, title?: string) {
-  await found(page, field, title).click()
-  await page
-    .getByRole("dialog", { name: field, exact: true })
-    .getByRole("button", { name: value, exact: true })
+  await found(page, field, title).fill(value)
+  await drawer(page, title)
+    .getByRole("button", { name: startingWith(value) })
     .click()
 }
 
@@ -119,7 +109,6 @@ test("a new menu gets its items, and goes live", async ({
   const ADD = "Add item"
   await button(page, "Add item").click()
   await expect(choice(page, "Links to", ADD)).toBeFocused()
-  await expect(drawer(page, ADD)).toContainText("Something in your store, a web address")
   await choose(page, "Links to", "Heading with no link", ADD)
   await expect(save(page, ADD)).toBeDisabled()
   await labelField(page, ADD).fill("Shop")

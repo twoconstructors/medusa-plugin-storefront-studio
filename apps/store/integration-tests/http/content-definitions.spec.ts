@@ -296,6 +296,14 @@ medusaIntegrationTestRunner({
                 translatable: true,
               },
               {
+                name: "categories",
+                kind: "entries",
+                label: "Categories",
+                required: false,
+                translatable: false,
+                entry_type: "post_category",
+              },
+              {
                 name: "author",
                 kind: "text",
                 label: "Author",
@@ -309,14 +317,6 @@ medusaIntegrationTestRunner({
                 required: false,
                 translatable: false,
                 publish_day: true,
-              },
-              {
-                name: "categories",
-                kind: "entries",
-                label: "Categories",
-                required: false,
-                translatable: false,
-                entry_type: "post_category",
               },
               {
                 name: "seo_title",

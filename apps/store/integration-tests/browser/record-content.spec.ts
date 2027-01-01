@@ -36,7 +36,7 @@ const TEXTS = {
     several: "categories",
     // The categories of the blog have `/storefront/categories`.
     editors: "/storefront/product-categories",
-    none: "None yet. Your storefront shows the plain description above. The first draft starts from it.",
+    none: "None yet. Your storefront shows the plain description. The first draft starts from it.",
     first: "For warm days",
     summary: "Goes live at once in all sales channels, because Medusa has none for a category.",
     unknown: "Visitors see it as soon as they can see the category.",
@@ -71,7 +71,7 @@ for (const kind of ["collection", "category"] as const) {
     const id = await makeSummer(kind)
     await openAdmin(page, pathOf(kind, id))
     await expect(section(page)).toHaveText(
-      `Storefront contentAdd content${none}`
+      `Storefront content${none}Add content`
     )
 
     await addButton(page).click()
@@ -81,7 +81,7 @@ for (const kind of ["collection", "category"] as const) {
     await expect(editor(page)).toHaveAccessibleName("Summer")
     await expect(editor(page).getByRole("tab")).toHaveText(["Content", "History"])
     await expect(box(page)).toHaveText(
-      `Summer keeps its name and products from Medusa.Open ${kind}`
+      `SummerName and products come from MedusaOpen ${kind}`
     )
     await expect(box(page).getByRole("link")).toHaveAttribute(
       "href",
@@ -103,11 +103,11 @@ for (const kind of ["collection", "category"] as const) {
 
     await button(page, "Publish").click()
     await expect(summary(page)).toHaveAccessibleName(
-      "Publish the content of Summer"
+      "Publish Summer"
     )
     await expect(summary(page)).toContainText("This content goes live")
     await expect(summary(page)).toContainText(
-      "A language that is off shows none of it, only what Medusa has."
+      "A language you turn off shows only what Medusa has."
     )
     await expect(summary(page)).toContainText(visibility)
     await publishSummary(page)

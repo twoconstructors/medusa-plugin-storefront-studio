@@ -64,13 +64,17 @@ export const RecordSection = ({ record }: { record: PageRecord }) => {
   }>()
   const Dialog = open && recordDialogs[open.dialog]
 
+  const isProduct = record.kind === "product"
+  const writeButton = (
+    <WriteButton ref={actionRef} record={record} onWrite={focusAction} />
+  )
   const isForbidden = isRefusal(known.error) && known.error.status === 403
   const content = () => {
     if (known.record) {
       return entry ? (
         <Description entry={entry} />
       ) : (
-        <Quiet>
+        <Quiet action={!isProduct && writeButton}>
           {t(
             `${texts}.section.${
               record.description?.trim() ? "none" : "noneAtAll"
@@ -111,13 +115,13 @@ export const RecordSection = ({ record }: { record: PageRecord }) => {
             <Heading id={headingId} level="h2">
               {t(`${texts}.section.title`)}
             </Heading>
-            {known.record && (
+            {known.record && (entry || isProduct) && (
               <div className="sfs-record-section-actions">
                 {entry ? (
                   <>
                     <StatusMark status={entry.status} />
                     <EditLink ref={actionRef} texts={texts} entry={entry} />
-                    {record.kind !== "product" && (
+                    {!isProduct && (
                       <RecordActions
                         record={record}
                         entry={entry}
@@ -126,11 +130,7 @@ export const RecordSection = ({ record }: { record: PageRecord }) => {
                     )}
                   </>
                 ) : (
-                  <WriteButton
-                    ref={actionRef}
-                    record={record}
-                    onWrite={focusAction}
-                  />
+                  isProduct && writeButton
                 )}
               </div>
             )}
@@ -343,8 +343,18 @@ const Edited = ({
       })
 }
 
-const Quiet = ({ children }: { children: ReactNode }) => (
-  <p className="sfs-record-section-text">{children}</p>
+const Quiet = ({
+  action,
+  children,
+}: {
+  /** What can be done about it, where the column is too narrow to have it above. */
+  action?: ReactNode
+  children: ReactNode
+}) => (
+  <div className="sfs-record-section-text">
+    <p>{children}</p>
+    {action && <div className="flex pt-2">{action}</div>}
+  </div>
 )
 
 const Loading = ({ texts }: { texts: string }) => {

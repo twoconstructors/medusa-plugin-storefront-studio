@@ -14,6 +14,10 @@ import {
   createUserAccountWorkflow,
   linkSalesChannelsToApiKeyWorkflow,
 } from "@medusajs/medusa/core-flows"
+import {
+  STOREFRONT_STUDIO_MODULE,
+  type StorefrontStudioService,
+} from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import { storefrontStudioPublishEntryWorkflow } from "medusa-plugin-storefront-studio/workflows"
 
 jest.setTimeout(120 * 1000)
@@ -773,29 +777,58 @@ medusaIntegrationTestRunner({
       const titles = async (query: string) =>
         (await list(query)).entries.map(({ draft }: Row) => draft.title)
 
-      it("has the categories and the date of each post, and orders by it", async () => {
+      it("has what it shows of each post, and orders by the date", async () => {
         const care = await category("Care")
         await livePost("middle", { date: "2026-05-01", categories: [care.id] })
-        await createPost("undated", { excerpt: "Not in the list" })
+        const service: StorefrontStudioService = getContainer().resolve(
+          STOREFRONT_STUDIO_MODULE
+        )
+        const cover = await service.addImage({
+          id: "sfimage_cover",
+          file_id: "file_cover",
+          url: "https://files.example.com/cover.png",
+          name: "cover.png",
+          type: "image/png",
+          size: 70,
+          width: 1,
+          height: 1,
+          created_by: null,
+        })
+        await createPost("undated", {
+          excerpt: "Not in the list",
+          author: "Marta",
+          cover: cover.id,
+        })
         await livePost("newest", { date: "2026-06-01" })
 
         const { entries } = await list("type=post&order=-date")
         expect(
-          entries.map(({ draft, post_count }: Row) => ({
+          entries.map(({ draft, post_count, image_url }: Row) => ({
             title: draft.title,
             fields: draft.fields,
             item_count: draft.item_count,
             post_count,
+            image_url,
           }))
         ).toEqual(
           [
-            { title: "undated", fields: { date: "", categories: [] } },
-            { title: "newest", fields: { date: "2026-06-01", categories: [] } },
+            {
+              title: "undated",
+              fields: { cover: cover.id, author: "Marta" },
+              image_url: cover.url,
+            },
+            { title: "newest", fields: { date: "2026-06-01" } },
             {
               title: "middle",
               fields: { date: "2026-05-01", categories: [care.id] },
             },
-          ].map((row) => ({ ...row, item_count: null, post_count: null }))
+          ].map(({ fields, ...row }) => ({
+            image_url: null,
+            ...row,
+            fields: { cover: "", author: "", date: "", categories: [], ...fields },
+            item_count: null,
+            post_count: null,
+          }))
         )
         expect(await titles("type=post&order=date")).toEqual([
           "middle",

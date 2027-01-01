@@ -19,7 +19,8 @@ const CategoryContentWidget = ({
 )
 
 export const config = defineWidgetConfig({
-  zone: "product_category.details",
+  // Beside the products and not below them, where a long list would hide it.
+  zone: "product_category.details.side.after",
   // Medusa keeps where a user has put it on the page under this name.
   id: "storefront-studio-category-content",
 })

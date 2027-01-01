@@ -20,7 +20,7 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 import { isRecordKind } from "../../definitions/records"
-import { useTextContext } from "../lib/edited-type"
+import { useTypeTexts } from "../lib/type-texts"
 import { createLimit } from "../lib/create-limit"
 import {
   recordTexts,
@@ -81,11 +81,11 @@ type Shown = {
  */
 function useNotShown(edited: EditedRecord | undefined, isVersion: boolean) {
   const { t } = useTranslation()
-  const ofType = useTextContext()
+  const about = useTypeTexts()
   if (!edited) {
-    const context = isVersion ? "version" : ofType
+    const texts = isVersion ? { context: "version" } : about
     const text = (key: string) =>
-      t(`storefrontStudio.editor.preview.notShown.${key}`, { context })
+      t(`storefrontStudio.editor.preview.notShown.${key}`, texts)
     return { title: text("title"), text: text("text") }
   }
   const reason =
@@ -276,13 +276,15 @@ const EmptySheet = ({
   isVersion?: boolean
 }) => {
   const { t } = useTranslation()
+  const about = useTypeTexts()
   return (
     <div
       className="sfs-preview-page sfs-preview-sheet bg-ui-bg-base shadow-elevation-card-rest text-ui-fg-muted"
       data-width={width}
     >
       {t("storefrontStudio.editor.preview.noBlocks", {
-        context: isVersion ? "version" : undefined,
+        ...about,
+        context: isVersion ? "version" : about.context,
       })}
     </div>
   )
@@ -383,7 +385,7 @@ const PreviewBar = ({
 }) => {
   const { t } = useTranslation()
   const openTab = useOpenTab()
-  const context = useTextContext()
+  const about = useTypeTexts()
   const notShown = storefront || isLoading ? undefined : textNotShown
   const reason =
     notShown ??
@@ -391,7 +393,7 @@ const PreviewBar = ({
       ? undefined
       : t(
           `storefrontStudio.editor.preview.${isLoading ? "versionNotLoaded" : "notStored"}`,
-          { context }
+          about
         ))
 
   return (
