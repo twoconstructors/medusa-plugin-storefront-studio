@@ -8,6 +8,7 @@ import {
   translationPath,
   type EditedContent,
 } from "../lib/draft-parts"
+import { useExamples } from "../lib/edited-type"
 import type { OldAddress } from "../lib/entries"
 import type { Language, Languages } from "../lib/languages"
 import { useOriginalText } from "../lib/use-original-text"
@@ -28,7 +29,7 @@ export const AddressField = ({
   /** As `DraftStore` has it. */
   path?: string
   slug: string
-  placeholder: string
+  placeholder: string | undefined
   error: ContentError | undefined
   hint?: string
   isLabelHidden?: boolean
@@ -95,6 +96,7 @@ export const AddressSettings = ({
 }) => {
   const { t } = useTranslation()
   const originalText = useOriginalText(languages?.original?.name)
+  const examples = useExamples()
   const id = useId()
   const others = languages?.languages ?? []
   if (!isPublished && others.length === 0) {
@@ -121,7 +123,7 @@ export const AddressSettings = ({
               : (languages?.original?.name ?? originalText("original"))
           }
           slug={content.slug}
-          placeholder={t("storefrontStudio.editor.address.example")}
+          placeholder={examples.address}
           error={errors.slug}
           onChange={(slug) => onChange("slug", slug)}
         />

@@ -119,7 +119,7 @@ test("a new menu gets its items, and goes live", async ({
   const ADD = "Add item"
   await button(page, "Add item").click()
   await expect(choice(page, "Links to", ADD)).toBeFocused()
-  await expect(drawer(page, ADD)).toContainText("Page, post, post category, product")
+  await expect(drawer(page, ADD)).toContainText("Something in your store, a web address")
   await choose(page, "Links to", "Heading with no link", ADD)
   await expect(save(page, ADD)).toBeDisabled()
   await labelField(page, ADD).fill("Shop")

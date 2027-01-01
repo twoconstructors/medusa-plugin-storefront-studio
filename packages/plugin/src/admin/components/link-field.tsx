@@ -116,7 +116,10 @@ export const LinkField = ({
             autoCapitalize="none"
             spellCheck={false}
             inputMode="url"
-            placeholder={t("storefrontStudio.editor.link")}
+            placeholder={t("storefrontStudio.editor.link", {
+              // An account elsewhere is no page of the storefront.
+              context: hasTargets ? undefined : "address",
+            })}
             value={value}
             onChange={(event) => {
               setTyped(event.target.value)

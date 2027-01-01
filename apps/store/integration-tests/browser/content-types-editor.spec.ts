@@ -6,6 +6,7 @@ import {
   close,
   editor,
   ENTRIES,
+  expectExamples,
   expectLive,
   field,
   liveMessage,
@@ -43,6 +44,8 @@ test("an entry is made with its own fields, a list and a block, and published", 
 }) => {
   await openAdmin(page, `${SHOPS}/create`)
   await expect(field(page, "Title")).toBeFocused()
+  // We don’t know what a store’s own type is about.
+  await expectExamples(page, null, null)
   await field(page, "Title").fill("Riga")
   await expect(field(page, "Address")).toHaveValue("/riga")
   // What visitors see is under Content, above the blocks.
@@ -73,10 +76,10 @@ test("an entry is made with its own fields, a list and a block, and published", 
   await expect(field(page, "Street address")).toBeFocused()
   await page.keyboard.type("Brīvības iela 1")
 
-  await button(page, "Add days").click()
+  await button(page, "Add opening time").click()
   await field(page, "Days").fill("Mon to Fri")
   await field(page, "Hours").fill("10 to 18")
-  await button(page, "Add days").click()
+  await button(page, "Add opening time").click()
   await field(page, "Days").last().fill("Sat")
   await expect(rows(page)).toHaveText(["Mon to Fri", "Sat"])
   await button(page, "Add block").click()
@@ -138,7 +141,7 @@ test("its own list is moved, emptied and undone", async ({ page, post, get }) =>
   await rows(page).first().focus()
   await page.keyboard.press("Alt+ArrowDown")
   await expect(rows(page)).toHaveText(["Tue", "Mon"])
-  await button(page, "Remove Days: Mon").click()
+  await button(page, "Remove Opening time: Mon").click()
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click()
   await expect(rows(page)).toHaveText(["Tue"])
 

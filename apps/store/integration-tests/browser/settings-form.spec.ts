@@ -264,6 +264,10 @@ test("social links are added, corrected and removed", async ({
   await expect(network(page)).toHaveText("Instagram")
   await page.keyboard.press("Tab")
   await expect(address(page, "Instagram")).toBeFocused()
+  await expect(address(page, "Instagram")).toHaveAttribute(
+    "placeholder",
+    "https://…"
+  )
   await page.keyboard.type("instagram.example.com/linen")
   await expect(address(page, "Instagram")).toHaveAccessibleDescription(
     /^Start the link with https/

@@ -54,7 +54,7 @@ module.exports = defineConfig({
               opened_on: field.date({ label: "Open since" }),
               hours: field.list({
                 label: "Opening hours",
-                itemLabel: "Days",
+                itemLabel: "Opening time",
                 model: OpeningHours,
                 fields: {
                   days: field.text({ required: true }),

@@ -146,6 +146,7 @@
         "label": "Actions for {{title}}",
         "edit": "Edit",
         "openLive": "Open live page",
+        "openLive_entry": "Open live entry",
         "duplicate": "Duplicate",
         "homepage": "Set as homepage",
         "unpublish": "Unpublish",
@@ -691,7 +692,7 @@
     },
     "media": {
       "title": "Media",
-      "text": "Images for your pages. Product photos stay with their products.",
+      "text": "Images for your storefront. Product photos stay with their products.",
       "images": "Images",
       "loading": "Loading images",
       "error": "The images could not be loaded",
@@ -880,7 +881,7 @@
       },
       "preview": {
         "storefront": "Storefront to preview",
-        "address": "Address of the page:",
+        "address": "Address:",
         "width": "Width of the preview",
         "widths": {
           "desktop": "Desktop",
@@ -1160,10 +1161,12 @@
       },
       "titleField": "Title",
       "titleField_menu": "Name",
-      "titleHint": "Shown in this admin, and as the page’s name in menus and search results",
-      "titleHint_entry": "Shown in this admin, and as the entry’s name in menus and search results",
+      "titleHint": "Shown in this admin, and as its name in menus and search results",
       "titleExample": "About us",
+      "titleExample_post": "How to care for linen",
+      "titleExample_post_category": "Guides",
       "link": "https://… or /page",
+      "link_address": "https://…",
       "select": "Choose an option",
       "unfinishedDate": "This isn’t a whole date, so it isn’t saved. Enter a day that exists, with a year from 1000.",
       "kept": {
@@ -1240,7 +1243,7 @@
         "edit": "Edit link",
         "editLabel": "Edit: {{label}}",
         "kind": "Links to",
-        "kindHint": "Page, post, post category, product, collection, product category, web address, or a heading with no link",
+        "kindHint": "Something in your store, a web address, or a heading with no link",
         "remove": "Remove link",
         "save": "Save",
         "follows": "The link follows what it leads to, also when its address changes.",
@@ -1481,6 +1484,8 @@
         "text": "Changes go live when you publish.",
         "hint": "Filled in from the title. You can change it.",
         "example": "/about-us",
+        "example_post": "/how-to-care-for-linen",
+        "example_post_category": "/guides",
         "old": {
           "title": "Old addresses",
           "text": "Visitors who open one of these are sent to the address of now, unless something else is there.",
@@ -1504,8 +1509,7 @@
         "all": "All sales channels",
         "allText": "Including any you add later",
         "some": "Only some",
-        "someText": "Choose which storefronts show this page",
-        "someText_entry": "Choose which storefronts show this entry",
+        "someText": "Choose which storefronts show it",
         "deletedText": "It no longer exists in Medusa. Untick it to take it out."
       },
       "search": {

@@ -318,7 +318,7 @@ test("the items of a list and the products of a grid go back", async ({
 
   await pressUndo(page)
   await expect(chosenProducts(page)).toHaveCount(1)
-  await expect(message(page)).toHaveText("Undone. Product grid, Chosen")
+  await expect(message(page)).toHaveText("Undone. Product grid, Chosen products")
   await pressUndo(page)
   await expect(questionTitles(page)).toHaveText(["How?", "Why?"])
   await expect(questionTitle(page, "How?")).toBeFocused()

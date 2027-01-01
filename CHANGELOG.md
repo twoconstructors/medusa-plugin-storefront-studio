@@ -14,6 +14,7 @@ Each version has what a store notices, and **what an update asks of it** in bold
 - **"Your content" in the Storefront section:** each content type of the store has a list and an editor there, as pages have, with its own fields above the blocks, the live preview, translations and history. The drawer that chooses a link offers the entries of each type, and so does a menu. `apps/store` and `apps/storefront` have shop locations as an example ([the guide](packages/plugin/README.md#your-own-content-types)).
 - **A field for a date,** `field.date()`, in blocks, lists and content types. The Store API returns a day as the text `2027-01-31`, or `null`.
 - **Lists in the fields of an entry** are now also in the answer of `GET /store/content/entries/:type`, not only in that of a single entry. None of the plugin's own types with such an answer has a list.
+- **Clearer fields in the admin:** the address of a social link no longer suggests a page of your storefront, and the block Product grid calls its list "Chosen products" instead of "Chosen", and explains its limit better.
 
 ## 0.1.0 (2026-12-31)
 

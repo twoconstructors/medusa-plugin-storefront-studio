@@ -53,7 +53,7 @@ const SHOP_LOCATION = {
     text("opened_on", "Open since", { kind: "date" }),
     text("hours", "Opening hours", {
       kind: "list",
-      item_label: "Days",
+      item_label: "Opening time",
       fields: [
         text("days", "Days", { required: true, ...translatable }),
         text("hours", "Hours", translatable),
@@ -393,7 +393,7 @@ describe("the option contentTypes", () => {
 
     // Its module has the one and not the other.
     const hours = field.list({
-      itemLabel: "Days",
+      itemLabel: "Opening time",
       model: OpeningHours,
       fields: { days: field.text(), hours: field.text() },
     })

@@ -77,11 +77,11 @@ export const productSearch = (page: Page) =>
 
 /** The chosen products in the form, in their order. */
 export const chosenProducts = (page: Page) =>
-  editor(page).getByRole("list", { name: "Chosen" }).getByRole("button")
+  editor(page).getByRole("list", { name: "Chosen products" }).getByRole("button")
 export const chosenProduct = (page: Page, title: string) =>
   button(page, `${title} actions`)
 /** Opens the drawer, when some are chosen already and when none is. */
-export const editProducts = (page: Page) => button(page, "Edit: Chosen")
+export const editProducts = (page: Page) => button(page, "Edit: Chosen products")
 export const chooseProducts = (page: Page) => button(page, "Choose products")
 
 /** One of the two cards. */

@@ -2,6 +2,7 @@ import {
   close,
   editor,
   ENTRIES,
+  expectExamples,
   field,
   holdChanges,
   OWN_ADDRESS,
@@ -22,6 +23,7 @@ test("opening and closing a new page leaves none", async ({ page, get }) => {
   await expect(page).toHaveTitle("Page editor - Medusa")
   await expect(field(page, "Title")).toBeFocused()
   await expect(progress(page)).toHaveText("Nothing to save yet")
+  await expectExamples(page, "About us", "/about-us")
   await close(page)
   await expect(editor(page)).toBeHidden()
   await expect(page).toHaveURL(`/app${PATH}`)
