@@ -300,8 +300,26 @@ medusaIntegrationTestRunner({
         })
       })
 
-      it("leaves nothing live when a later step of the publish fails", async () => {
-        const { id, draft } = await createPost("undone")
+      it("is a day, also for code of the store", async () => {
+        const { id, draft } = await createPost("odd")
+        await expect(
+          storefrontStudioPublishEntryWorkflow(getContainer()).run({
+            input: {
+              id,
+              revision: draft.revision,
+              user_id: null,
+              today: "2026-12-12T10:00:00Z",
+            },
+          })
+        ).rejects.toThrow("`today` must be a day")
+      })
+
+      it("is empty again when a later step of the publish fails", async () => {
+        const care = await createCategory("Care")
+        await remove(care)
+        const { id, draft } = await createPost("undone", {
+          categories: [care.id],
+        })
         await expect(
           failingPublishWorkflow(getContainer()).run({
             input: { id, revision: draft.revision, user_id: null },
@@ -312,6 +330,10 @@ medusaIntegrationTestRunner({
           "select * from storefront_studio_post"
         )
         expect(rows).toEqual([])
+        const { entry } = (
+          await answer(api.get(`${ENTRIES}/${id}`, admin))
+        ).data
+        expect(entry.draft).toEqual({ ...draft, saved_at: expect.any(String) })
         // The same revision can still be published.
         await change(`/${id}/publish`, { revision: draft.revision })
         expect((await visit("/post/undone")).status).toBe(200)
@@ -530,8 +552,35 @@ medusaIntegrationTestRunner({
         { url: "/blog/one" },
         { url: "/blog/categories/pflege" },
       ])
+      const menu = await change("", { type: "menu", role: "header" })
+      await publish(
+        await save(menu, {
+          title: "Header",
+          fields: {
+            items: [`post:${one.id}`, `post_category:${care.id}`].map(
+              (link) => ({ fields: { label: "", link, depth: 0 } })
+            ),
+          },
+        })
+      )
+      const items = async () =>
+        (
+          await answer(
+            api.get("/store/content/menus/header", {
+              headers: {
+                "x-publishable-api-key": webshopKey,
+                "x-medusa-locale": DE,
+              },
+            })
+          )
+        ).data.menu.items.map(({ label, link }: Row) => [label, link.url])
+      expect(await items()).toEqual([
+        ["one", "/blog/one"],
+        ["Pflege", "/blog/categories/pflege"],
+      ])
       await change(`/${one.id}/unpublish`)
       expect((await links())[0]).toBeNull()
+      expect(await items()).toHaveLength(1)
     })
 
     it("shows the draft of a post in a preview, with its live categories", async () => {

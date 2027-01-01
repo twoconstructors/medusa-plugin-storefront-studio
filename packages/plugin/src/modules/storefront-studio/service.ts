@@ -818,7 +818,7 @@ export default class StorefrontStudioService extends MedusaService({
    * Makes the draft live and adds it to the history, if `revision` is still its
    * revision. `content` must be the draft's, checked for publishing. What a publish
    * has added to it goes into the draft as well, which keeps its revision: nobody
-   * typed it, and an undo of the publish leaves it there.
+   * typed it.
    */
   @InjectManager()
   @EmitEvents()
@@ -832,7 +832,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive }> {
     const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
-    const { row, draft, version, live, placements } = await inTurn(
+    const { row, draft, version, live, placements, completed } = await inTurn(
       [input.id, ...imageIds],
       () => this.publishEntry_(input, imageIds, sharedContext)
     )
@@ -850,6 +850,7 @@ export default class StorefrontStudioService extends MedusaService({
         changed_at: row.updated_at,
         version_id: version.id,
         live,
+        completed,
       },
     }
   }
@@ -870,6 +871,7 @@ export default class StorefrontStudioService extends MedusaService({
     version: VersionRow
     live: LiveState
     placements: PlacementSummary[]
+    completed: PreviousLive["completed"]
   }> {
     const { id, revision, content, user_id } = input
     const images = await lockImages(imageIds, sharedContext)
@@ -916,12 +918,9 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     await this.writeImageUse_(id, version.id, images, sharedContext)
-    const completed = withCompleted(type, draft.content, content)
-    if (completed !== draft.content) {
-      draft = await this.versions_.upsert(
-        { id: draft.id, content: completed },
-        sharedContext
-      )
+    const completed = completedFields(type, draft.content, content)
+    if (completed) {
+      draft = await this.writeDraftFields_(draft, completed.after, sharedContext)
     }
     const row = await this.writeLive_(
       id,
@@ -938,7 +937,33 @@ export default class StorefrontStudioService extends MedusaService({
       },
       sharedContext
     )
-    return { row, draft, version, live, placements }
+    return {
+      row,
+      draft,
+      version,
+      live,
+      placements,
+      completed: completed && { ...completed, revision },
+    }
+  }
+
+  /**
+   * Only what a publish adds, which is no save, so the revision stays. Medusa moves the
+   * time of the last save all the same.
+   */
+  @InjectTransactionManager()
+  protected async writeDraftFields_(
+    { id, content }: VersionRow,
+    fields: DraftContent["fields"],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<VersionRow> {
+    return await this.versions_.upsert(
+      {
+        id,
+        content: { ...content, fields: { ...content.fields, ...fields } },
+      },
+      sharedContext
+    )
   }
 
   /**
@@ -1029,7 +1054,7 @@ export default class StorefrontStudioService extends MedusaService({
 
   @InjectTransactionManager()
   protected async undoLiveChange_(
-    { entry_id: id, changed_at, version_id, live }: PreviousLive,
+    { entry_id: id, changed_at, version_id, live, completed }: PreviousLive,
     changeTexts: ChangeTexts | undefined,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
@@ -1090,6 +1115,11 @@ export default class StorefrontStudioService extends MedusaService({
     if (version_id !== null) {
       await this.versions_.delete(version_id, sharedContext)
       await this.imageUsage_.delete({ version_id }, sharedContext)
+    }
+    // Otherwise a post would keep the day of a publish that never was.
+    const draft = completed && (await this.lockDraft_(id, sharedContext))
+    if (draft?.revision === completed?.revision && draft && completed) {
+      await this.writeDraftFields_(draft, completed.before, sharedContext)
     }
     await this.changeTexts_(
       entry,
@@ -1674,10 +1704,13 @@ export default class StorefrontStudioService extends MedusaService({
     )
 
     const ids = rows.map(({ id }) => id)
-    const postCounts = await countPosts(ids, sharedContext)
     const entries = await this.listStorefrontStudioEntries(
       { id: ids },
       {},
+      sharedContext
+    )
+    const postCounts = await countPosts(
+      entries.flatMap(({ id, type }) => (type === POST_CATEGORY ? [id] : [])),
       sharedContext
     )
     const drafts = await this.listStorefrontStudioEntryVersions(
@@ -3293,31 +3326,27 @@ const withoutPublishDay = (
   )
 
 /**
- * The draft with what a publish added to its own fields: an empty day is filled in,
- * and the entries that are gone are left out. The same object when nothing was.
+ * The type's own fields in which a publish has changed the draft, before and after:
+ * an empty day is filled in, and the entries that are gone are left out.
  */
-function withCompleted(
+function completedFields(
   type: string,
   draft: StoredContent,
   published: DraftContent
-): StoredContent {
-  const added = Object.entries(contentTypes.get(type)?.fields ?? {}).filter(
+): Pick<NonNullable<PreviousLive["completed"]>, "before" | "after"> | undefined {
+  const names = Object.entries(contentTypes.get(type)?.fields ?? {}).flatMap(
     ([name, field]) =>
       field.kind !== "list" &&
       (field.kind === "entries" || field.isPublishDay) &&
-      !isSame(draft.fields[name], published.fields[name])
+      !isSame(draft.fields[name] ?? field.empty, published.fields[name])
+        ? [name]
+        : []
   )
-  return added.length === 0
-    ? draft
-    : {
-        ...draft,
-        fields: {
-          ...draft.fields,
-          ...Object.fromEntries(
-            added.map(([name]) => [name, published.fields[name]])
-          ),
-        },
-      }
+  const pick = (fields: DraftContent["fields"]) =>
+    Object.fromEntries(names.map((name) => [name, fields[name]]))
+  return names.length === 0
+    ? undefined
+    : { before: pick(draft.fields), after: pick(published.fields) }
 }
 
 /** The path to each block and each item of a list that has an id. */
@@ -4159,28 +4188,31 @@ async function findImage(
   return row
 }
 
-/** The newest version in an entry's history. */
 /** How many drafts of posts are in each of these entries, without those with none. */
 async function countPosts(
   ids: string[],
   sharedContext: Context
 ): Promise<Map<string, number>> {
+  if (ids.length === 0) {
+    return new Map()
+  }
   const counts = await read<{ id: string; count: string }>(
-    `select c.id, count(*) as count
+    `select category.id, count(*) as count
      from storefront_studio_entry_version v
      join storefront_studio_entry e
        on e.id = v.entry_id and e.type = ? and e.deleted_at is null
-     join storefront_studio_entry c
-       on c.id = any(${textArray(ids)}) and c.type = ?
-         and v.content->'fields'->'categories' @> to_jsonb(c.id)
+     cross join lateral
+       jsonb_array_elements_text(v.content->'fields'->'categories') category(id)
      where v.status = 'draft' and v.deleted_at is null
-     group by c.id`,
-    [POST, ...ids, POST_CATEGORY],
+       and category.id = any(${textArray(ids)})
+     group by category.id`,
+    [POST, ...ids],
     sharedContext
   )
   return new Map(counts.map(({ id, count }) => [id, Number(count)]))
 }
 
+/** The newest version in an entry's history. */
 async function lastVersion(
   entryId: string,
   sharedContext: Context

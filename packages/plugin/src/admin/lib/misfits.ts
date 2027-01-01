@@ -96,7 +96,7 @@ export function isUnshowable(
   }
   return kind === "list"
     ? !isListOfItems(value)
-    : kind === "products"
+    : kind === "products" || kind === "entries"
       ? !(Array.isArray(value) && value.every((id) => typeof id === "string"))
       : true
 }

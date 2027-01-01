@@ -22,6 +22,7 @@ export function emptyValue(field: FieldDescription): FieldValue {
     case "number":
       return field.default ?? 0
     case "products":
+    case "entries":
       return []
     default:
       return field.options?.[0]?.value ?? ""

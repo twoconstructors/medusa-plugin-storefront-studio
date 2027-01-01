@@ -1,4 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
+import { MedusaError } from "@medusajs/framework/utils"
 import {
   contentTypes,
   type DraftContent,
@@ -33,7 +34,7 @@ export async function completeContent(
     }
     if (field.isPublishDay && fields[name] === "") {
       const before = (await service.lastPublishedFields(id))?.[name]
-      fields[name] = validDay(field, before) ?? today
+      fields[name] = validDay(field, before) ?? dayOf(field, today)
     }
     const chosen = fields[name]
     if (field.kind === "entries" && Array.isArray(chosen) && chosen.length > 0) {
@@ -47,6 +48,18 @@ export async function completeContent(
     }
   }
   return { ...content, fields }
+}
+
+/** Code of the store can give anything as the day. */
+function dayOf(field: FieldDefinition, today: string): FieldValue {
+  const day = validDay(field, today)
+  if (day === undefined) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      '`today` must be a day such as "2027-01-31".'
+    )
+  }
+  return day
 }
 
 /** `undefined` for one that is empty or broken. */

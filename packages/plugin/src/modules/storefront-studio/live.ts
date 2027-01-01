@@ -98,6 +98,13 @@ export type PreviousLive = {
   /** The version that a publish added. */
   version_id: string | null
   live: LiveState
+  /** What a publish changed in the own fields of the draft, if anything. */
+  completed?: {
+    /** Of the draft, which keeps it. */
+    revision: number
+    before: DraftContent["fields"]
+    after: DraftContent["fields"]
+  }
 }
 
 /**
