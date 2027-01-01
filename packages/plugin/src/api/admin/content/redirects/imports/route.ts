@@ -24,7 +24,7 @@ export async function POST(
   })
   res
     .status(202)
-    .json({ transaction_id: transaction.transactionId, summary: result })
+    .json({ transaction_id: transaction.transactionId, summary: result.preview })
 }
 
 /** An old encoding would make other addresses of those with letters such as "ū". */

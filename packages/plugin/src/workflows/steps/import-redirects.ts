@@ -3,7 +3,9 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
+import { wholeAddress } from "../../modules/storefront-studio/redirects"
 import type { RedirectFile } from "./read-redirect-file"
+import { channelsNotThere } from "./unknown-channels"
 
 export const previewRedirectImportStep = createStep(
   "preview-redirect-import",
@@ -19,9 +21,28 @@ export const previewRedirectImportStep = createStep(
 export const importRedirectsStep = createStep(
   "import-redirects",
   async ({ redirects, left_out }: RedirectFile, { container }) => {
+    const channelIds = redirects.flatMap(
+      ({ sales_channel_id }) => sales_channel_id ?? []
+    )
+    const gone = new Set<string | null>(
+      await channelsNotThere(container, [...new Set(channelIds)])
+    )
     const { previous, ...done } = await container
       .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-      .importRedirects(redirects, left_out)
+      .importRedirects(
+        redirects.filter(({ sales_channel_id }) => !gone.has(sales_channel_id)),
+        [
+          ...left_out,
+          ...redirects
+            .filter(({ sales_channel_id }) => gone.has(sales_channel_id))
+            .map((redirect) => ({
+              line: redirect.line,
+              path: wholeAddress(redirect),
+              code: "unknown_channel" as const,
+              with_line: null,
+            })),
+        ]
+      )
     return new StepResponse(done, {
       left: [...done.created, ...done.updated],
       previous,

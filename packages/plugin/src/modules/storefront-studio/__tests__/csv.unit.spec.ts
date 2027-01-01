@@ -1,6 +1,6 @@
 import { parseCsv } from "../csv"
 
-const cells = (text: string) => parseCsv(text).map(({ cells }) => cells)
+const cells = (text: string) => parseCsv(text)!.map(({ cells }) => cells)
 
 describe("parseCsv", () => {
   it.each([
@@ -25,5 +25,15 @@ describe("parseCsv", () => {
       { line: 6, cells: ["/e", "/f"] },
     ])
     expect(parseCsv("")).toEqual([])
+  })
+
+  it("takes the separator that gives addresses, and not one inside them", () => {
+    expect(parseCsv("/search?q=a,b;/c")).toEqual([
+      { line: 1, cells: ["/search?q=a,b", "/c"] },
+    ])
+  })
+
+  it("gives nothing when a quote is never closed", () => {
+    expect(parseCsv('/a,/b\n"/c,/d\n/e,/f')).toBeNull()
   })
 })

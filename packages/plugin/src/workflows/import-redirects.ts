@@ -72,7 +72,13 @@ export const storefrontStudioImportRedirectsWorkflow = createWorkflow(
       ])
       // The redirects are there, also in a store without a place for notifications.
     ).config({ continueOnPermanentFailure: true })
-    return new WorkflowResponse(preview)
+    return new WorkflowResponse(
+      // Without the second until it is done.
+      transform({ preview, done }, ({ preview, done }) => ({
+        preview,
+        done: done?.summary,
+      }))
+    )
   }
 )
 

@@ -155,6 +155,7 @@ When a page here gets another address, its old one leads there by itself. **Stor
 | --- | --- |
 | **Active** | Visitors are sent on |
 | **Page is live here** | You have a page at the old address, and visitors see that one. The redirect works when the page is unpublished or gets another address |
+| **Page is live in some channels** | The same, but only for visitors of some sales channels |
 | **Target is offline** | What it leads to is not published, or was deleted. Visitors see "page not found" until you publish it or choose something else |
 
 ## Describe a product

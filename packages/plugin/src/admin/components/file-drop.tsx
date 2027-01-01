@@ -120,33 +120,49 @@ const droppedFiles = ({ items }: DataTransfer): ChosenFile[] =>
 /** The place for files above a list of uploads. */
 export const FileDrop = ({
   ref,
-  texts = "storefrontStudio.uploads",
-  accept,
-  isSingle,
   onFiles,
 }: {
   ref?: Ref<HTMLButtonElement>
-  /** The key above `title`, `drop` and `accepted`. */
-  texts?: string
-  accept?: string
-  isSingle?: boolean
   onFiles: (files: ChosenFile[]) => void
 }) => {
+  const { isOver, target, input, choose } = useFileDrop(onFiles)
+  return (
+    <div {...target}>
+      <DropButton
+        ref={ref}
+        texts="storefrontStudio.uploads"
+        isOver={isOver}
+        onClick={choose}
+      />
+      {input}
+    </div>
+  )
+}
+
+/** What shows that files can be dropped, and opens the browser's dialog for them. */
+export const DropButton = ({
+  ref,
+  texts,
+  isOver,
+  onClick,
+}: {
+  ref?: Ref<HTMLButtonElement>
+  /** The key above `title`, `drop` and `accepted`. */
+  texts: string
+  isOver: boolean
+  onClick: () => void
+}) => {
   const { t } = useTranslation()
-  const { isOver, target, input, choose } = useFileDrop(onFiles, {
-    accept,
-    isSingle,
-  })
   const acceptedId = useId()
   return (
-    <div {...target} className="flex flex-col gap-y-2">
+    <div className="flex flex-col gap-y-2">
       <button
         ref={ref}
         type="button"
         aria-describedby={acceptedId}
         data-over={isOver}
         className="sfs-drop flex w-full flex-col items-center bg-ui-bg-component transition-fg outline-hidden focus-visible:shadow-borders-focus"
-        onClick={choose}
+        onClick={onClick}
       >
         <span className="txt-compact-small-plus flex items-center gap-x-2 text-ui-fg-base">
           <ArrowDownTray aria-hidden className="text-ui-fg-subtle" />
@@ -159,7 +175,6 @@ export const FileDrop = ({
       <p id={acceptedId} className="sfs-hint text-ui-fg-muted">
         {t(`${texts}.accepted`)}
       </p>
-      {input}
     </div>
   )
 }

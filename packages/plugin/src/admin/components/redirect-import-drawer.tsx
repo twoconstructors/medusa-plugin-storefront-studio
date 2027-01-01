@@ -22,7 +22,7 @@ import { IMPORT } from "../lib/sections"
 import { isMissing, isRefusal, useErrorText } from "../lib/use-error-text"
 import { ActionButton } from "./action-button"
 import { Failure } from "./failure"
-import { FileDrop } from "./file-drop"
+import { DropButton, useFileDrop } from "./file-drop"
 import { useBackToRedirects } from "./redirect-drawer"
 import { focusRedirectList } from "./redirect-list"
 
@@ -38,7 +38,12 @@ export const RedirectImportDrawer = () => {
   const { file, checked, step, failure, choose, remove, start } =
     useImport(close)
   const isImporting = step === "importing"
-  const drop = useRef<HTMLButtonElement>(null)
+  const dropButton = useRef<HTMLButtonElement>(null)
+  // Anywhere in the drawer, also in the place of a file that was corrected.
+  const drop = useFileDrop(
+    ([chosen]) => chosen && !isImporting && choose(chosen.file),
+    { accept: ".csv,text/csv", isSingle: true }
+  )
 
   const nothingToDo =
     checked && checked.summary.created + checked.summary.updated === 0
@@ -63,7 +68,8 @@ export const RedirectImportDrawer = () => {
             <Heading level="h2">{t(`${text}.title`)}</Heading>
           </Drawer.Title>
         </Drawer.Header>
-        <Drawer.Body className="sfs-drawer-body">
+        <Drawer.Body className="sfs-drawer-body" {...drop.target}>
+          {drop.input}
           {failure && <Failure key={failure.at}>{failure.text}</Failure>}
           <Part title={t(`${text}.upload`)} text={t(`${text}.text`)}>
             {file ? (
@@ -85,19 +91,18 @@ export const RedirectImportDrawer = () => {
                   onClick={() => {
                     remove()
                     // The place for a file is back only after this.
-                    requestAnimationFrame(() => drop.current?.focus())
+                    requestAnimationFrame(() => dropButton.current?.focus())
                   }}
                 >
                   <Trash />
                 </IconButton>
               </FileCard>
             ) : (
-              <FileDrop
-                ref={drop}
+              <DropButton
+                ref={dropButton}
                 texts={`${text}.drop`}
-                accept=".csv,text/csv"
-                isSingle
-                onFiles={([chosen]) => chosen && choose(chosen.file)}
+                isOver={drop.isOver}
+                onClick={drop.choose}
               />
             )}
           </Part>
@@ -151,7 +156,14 @@ function useImport(onDone: () => void) {
   const [step, setStep] = useState<"checking" | "importing">()
   const [failure, setFailure] = useState<{ text: string; at: number }>()
   const running = useRef<AbortController>(undefined)
-  useEffect(() => () => running.current?.abort(), [])
+  const isHere = useRef(true)
+  useEffect(() => {
+    isHere.current = true
+    return () => {
+      isHere.current = false
+      running.current?.abort()
+    }
+  }, [])
 
   const fail = (text: string) => setFailure({ text, at: Date.now() })
   const check = (file: File) => {
@@ -186,22 +198,37 @@ function useImport(onDone: () => void) {
     if (!file || !checked) {
       return
     }
-    const done = ({ created, updated }: ImportSummary) => {
-      toast.success(t(`${text}.done`, { created, updated }))
-      onDone()
+    const done = ({ created, updated, left_out }: ImportSummary) => {
+      toast.success(t(`${text}.done`, { created, updated }), {
+        // Something can have changed since the numbers were shown.
+        description:
+          left_out.length > checked.summary.left_out.length
+            ? t(`${text}.leftOutSince`, {
+                count: left_out.length - checked.summary.left_out.length,
+              })
+            : undefined,
+      })
+      // Someone can have gone back while it went on.
+      if (isHere.current) {
+        onDone()
+      }
     }
     setFailure(undefined)
     setStep("importing")
     try {
-      await importRedirects(checked)
-      done(checked.summary)
+      done(await importRedirects(checked))
     } catch (error) {
+      if (!isHere.current) {
+        toast.error(t(`${text}.title`), { description: errorText(error) })
+        return
+      }
       // Nobody knows what was done. The file says it, and a new import needs it anyway.
       const { answer } = check(file)
       const next = await answer.catch(() => undefined)
       const isDone =
         next && next.summary.created + next.summary.updated === 0
-      if (isDone && !isRefusal(error)) {
+      // It is missing once it was done, such as when its answer and the one after were lost.
+      if (isDone && (isMissing(error) || !isRefusal(error))) {
         done(checked.summary)
         return
       }

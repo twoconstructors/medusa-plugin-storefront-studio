@@ -737,6 +737,7 @@
       "status": {
         "active": "Active",
         "live": "{{kind}} is live here",
+        "liveInSome": "{{kind}} is live in some channels",
         "offline": "Target is offline",
         "unknown": "Unknown"
       },
@@ -793,7 +794,8 @@
           "see_product": "The product “{{title}}”, for now",
           "see_collection": "The collection “{{title}}”, for now",
           "see_category": "The category “{{title}}”, for now",
-          "see_entry": "The {{entry}} “{{title}}”, for now"
+          "see_entry": "The {{entry}} “{{title}}”, for now",
+          "inSome": "Visitors of {{channels}} see “{{title}}”, not this redirect. Visitors of the other sales channels are sent on."
         },
         "permanent": {
           "address": "The redirect is permanent. Browsers and search engines remember it.",
@@ -807,7 +809,7 @@
         }
       },
       "refused": {
-        "invalid_address": "Start the address with a single /, and leave out spaces and what follows a #.",
+        "invalid_address": "Start the address with a single /, and leave out what follows a #.",
         "homepage_address": "This is the address of your homepage, which visitors always see.",
         "address_too_long": "This address is too long.",
         "address_in_use": "There is a redirect from this address already.",
@@ -846,7 +848,7 @@
         "more_other": "{{count}} more lines are left out.",
         "again": "You can correct these lines in the file and import it again. Nothing is added twice.",
         "reasons": {
-          "invalid_address": "The old address has to start with a single /, without spaces or a #",
+          "invalid_address": "The old address has to start with a single /, and can’t have a #",
           "homepage_address": "This is the address of your homepage, which visitors always see",
           "address_too_long": "The old address is too long",
           "required": "There is no address to lead to",
@@ -868,7 +870,9 @@
         "nothing": "There is nothing in this file to add or change.",
         "expired": "Nothing was imported, because this was open for too long. Look at the numbers again, then press Import.",
         "failed": "The import did not finish. The numbers show what is left to do. Press Import to try again.",
-        "done": "{{created}} added, {{updated}} changed"
+        "done": "{{created}} added, {{updated}} changed",
+        "leftOutSince_one": "{{count}} more line was left out, because something changed meanwhile.",
+        "leftOutSince_other": "{{count}} more lines were left out, because something changed meanwhile."
       }
     },
     "media": {
@@ -1908,7 +1912,8 @@
         "redirect_file_too_large": "This file is too large. It can be up to 5 MB.",
         "redirect_file_not_utf8": "This is not a CSV file in UTF-8. In Excel, save it as “CSV UTF-8”.",
         "redirect_file_empty": "This file has no redirects.",
-        "redirect_file_too_long": "This file has too many lines. Split it into files of up to 10,000 lines."
+        "redirect_file_too_long": "This file has too many lines. Split it into files of up to 10,000 lines.",
+        "redirect_file_open_quote": "A cell of this file begins with a quote that is never closed. Add the other quote, or take it out."
       },
       "images": {
         "changed_in_medusa": "This image was changed in Medusa, under Settings → Translations. Choose which one to keep."

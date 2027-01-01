@@ -202,6 +202,7 @@ export const LinkChoiceFields = ({
   choice,
   hasHeading = false,
   isCompact = false,
+  isDisabled = false,
   isRefused,
   error,
   onChange,
@@ -211,6 +212,7 @@ export const LinkChoiceFields = ({
   choice: LinkChoice
   /** Whether what it can be stays out of sight until it is asked for. */
   isCompact?: boolean
+  isDisabled?: boolean
   /** Whether a heading with no link can be chosen too. */
   hasHeading?: boolean
   /** Whether it was saved with an address that cannot be stored. */
@@ -250,6 +252,7 @@ export const LinkChoiceFields = ({
         {(control) => (
           <Select
             value={kind}
+            disabled={isDisabled}
             onValueChange={(kind) =>
               onChange({ kind: kind as LinkKind, values })
             }
@@ -307,6 +310,7 @@ export const LinkChoiceFields = ({
                 autoCapitalize="none"
                 spellCheck={false}
                 inputMode="url"
+                disabled={isDisabled}
                 placeholder={t("storefrontStudio.editor.link")}
                 value={value}
                 onChange={(event) => setValue(event.target.value)}
@@ -318,6 +322,7 @@ export const LinkChoiceFields = ({
                 kind={kind}
                 value={value}
                 name={value === "" ? text("nothing") : names.textOf(link)}
+                isDisabled={isDisabled}
                 isGone={names.find(link)?.status === "unknown"}
                 onChange={setValue}
               />

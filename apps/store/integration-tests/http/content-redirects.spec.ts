@@ -1,4 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { MedusaModule } from "@medusajs/framework/modules-sdk"
 import { MedusaError, Modules, ProductStatus } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -14,6 +15,7 @@ import {
   deleteSalesChannelsWorkflow,
   linkSalesChannelsToApiKeyWorkflow,
 } from "@medusajs/medusa/core-flows"
+import { GET as checkAddress } from "medusa-plugin-storefront-studio/api/admin/content/redirects/address/route"
 import {
   RedirectEvents,
   storefrontStudioCreateRedirectsWorkflow,
@@ -267,7 +269,10 @@ medusaIntegrationTestRunner({
         })
         expect(await all()).toEqual(["/changed /a", "/kept /a"])
 
-        expect((await confirm(data.transaction_id)).status).toBe(202)
+        expect(await confirm(data.transaction_id)).toMatchObject({
+          status: 202,
+          data: { summary },
+        })
         expect(await all()).toEqual([
           "/changed /b",
           "/kept /a",
@@ -319,6 +324,20 @@ medusaIntegrationTestRunner({
         ])
       })
 
+      it("leaves out the redirects of a channel that is deleted meanwhile", async () => {
+        const { data } = await upload("/a,/b,Outlet\n/a,/b,Webshop")
+        expect(data.summary.created).toBe(2)
+        await deleteSalesChannelsWorkflow(getContainer()).run({
+          input: { ids: [outlet] },
+        })
+        const done = await confirm(data.transaction_id)
+        expect(done.data.summary).toMatchObject({
+          created: 1,
+          left_out: [{ line: 1, path: "/a", code: "unknown_channel" }],
+        })
+        expect(await all()).toHaveLength(1)
+      })
+
       it("undoes everything and says so when a later step fails", async () => {
         await add("/a", "/b")
         const { data } = await upload("/a,/c\n/d,/e")
@@ -361,6 +380,14 @@ medusaIntegrationTestRunner({
         )
         expect(await code("")).toBe("400 redirect_file_empty")
         expect(await code("Old,New")).toBe("400 redirect_file_empty")
+        expect(await code('/a,/b\n"/c,/d\n/e,/f')).toBe(
+          "400 redirect_file_open_quote"
+        )
+        // Not taken for the names of the columns.
+        const { data } = await upload("shop/a.html,shop/b.html\n/a,/b")
+        expect(data.summary.left_out).toHaveLength(1)
+        // The runner waits for it.
+        await confirm(data.transaction_id)
         expect(await code("/a,/b\n".repeat(10_001))).toBe(
           "400 redirect_file_too_long"
         )
@@ -488,10 +515,18 @@ medusaIntegrationTestRunner({
             "de-DE": { is_enabled: true, slug: "fragen", fields: {} },
           },
         })
-        const page = { type: "page", id: faq, title: "Page" }
+        const page = {
+          type: "page",
+          id: faq,
+          title: "Page",
+          sales_channel_ids: [webshop],
+        }
         expect(await hiddenBy("/faq/")).toEqual(page)
         expect(await hiddenBy("/fragen")).toEqual(page)
-        expect(await hiddenBy("/faq", webshop)).toEqual(page)
+        expect(await hiddenBy("/faq", webshop)).toEqual({
+          ...page,
+          sales_channel_ids: null,
+        })
         expect(await hiddenBy("/faq", outlet)).toBeNull()
         expect(await hiddenBy("no address")).toBeNull()
 
@@ -501,8 +536,17 @@ medusaIntegrationTestRunner({
           type: "product",
           id: towel,
           title: "towel",
+          sales_channel_ids: expect.any(Array),
         })
         expect(await hiddenBy("/products/draft")).toBeNull()
+
+        expect(
+          (await get(`${REDIRECTS}/address?path=%2F%C3%BCber%2F%3Fb%3D1%26a%3D2`))
+            .data.path
+        ).toBe((await add("/über?a=2&b=1", "/a")).path)
+        await remove(
+          `${REDIRECTS}/${(await get(`${REDIRECTS}?q=ber`)).data.redirects[0].id}`
+        )
 
         await add("/free", "/a")
         const { data } = await get(`${REDIRECTS}?order=path`)
@@ -510,6 +554,40 @@ medusaIntegrationTestRunner({
           page,
           null,
         ])
+      })
+
+      it("tell nothing of a product to a role that may not read it", async () => {
+        const towel = await createProduct("towel", ProductStatus.PUBLISHED)
+        await add("/products/towel", "/a")
+        const isInstalled = MedusaModule.isInstalled.bind(MedusaModule)
+        const installed = jest
+          .spyOn(MedusaModule, "isInstalled")
+          .mockImplementation(
+            (...args) => args[0] === Modules.RBAC || isInstalled(...args)
+          )
+        const answerFor = async (
+          permissions: string[],
+          sales_channel_id?: string
+        ) => {
+          let answer: Row = {}
+          await checkAddress(
+            {
+              scope: getContainer(),
+              validatedQuery: { path: "/products/towel", sales_channel_id },
+              rbac_context: { permissions },
+            } as any,
+            { json: (body: Row) => (answer = body) } as any
+          )
+          return answer.hidden_by
+        }
+        try {
+          expect(await answerFor([])).toBeNull()
+          expect(await answerFor(["product:read"])).toMatchObject({ id: towel })
+          // It may be in another channel, which this role is not told.
+          expect(await answerFor(["product:read"], outlet)).toBeNull()
+        } finally {
+          installed.mockRestore()
+        }
       })
 
       it("answer 404 for one that is not there", async () => {

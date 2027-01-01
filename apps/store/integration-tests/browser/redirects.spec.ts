@@ -234,6 +234,8 @@ test("a redirect is made from a whole old link", async ({
   await setStorefronts(page, {
     name: "Shop",
     url: "https://balticlinen.example",
+    sales_channel_ids: null,
+    preview_path: "/preview",
   })
   await openAdmin(page, `${PATH}/create`)
   const save = button(page, "Save")
@@ -298,6 +300,51 @@ test("a page that is live at the address is said before it is saved", async ({
   expect(await stored()).toEqual(["/faq > page"])
 })
 
+test("a page that is live in one channel hides the redirect only there", async ({
+  page,
+  add,
+  addChannel,
+  post,
+}) => {
+  const wholesale = await addChannel("Wholesale")
+  const { entry } = await post(ENTRIES, {
+    type: "page",
+    title: "FAQ",
+    slug: "faq",
+    blocks: [hero("FAQ")],
+    sales_channel_ids: [wholesale],
+  })
+  await post(`${ENTRIES}/${entry.id}/publish`, { revision: 1 })
+  await add("/faq", "/help")
+  await openAdmin(page, PATH)
+  await expect(row(page, "/faq")).toContainText("Page is live in some channels")
+
+  await page.getByRole("link", { name: "/faq" }).click()
+  await expect(input(page, "Old address")).toHaveAccessibleDescription(
+    "A page is live at this address. Visitors of Wholesale see “FAQ”, not this redirect. Visitors of the other sales channels are sent on."
+  )
+  await expect(visitors(page).last()).toHaveText(/\/help$/)
+  await choose(page, "Sales channel", "Wholesale")
+  await expect(visitors(page).last()).toHaveText("The page “FAQ”, for now")
+})
+
+test("a redirect that is deleted meanwhile can be closed", async ({
+  page,
+  add,
+  sql,
+}) => {
+  const id = await add("/a", "/b")
+  await openAdmin(page, `${PATH}/${id}`)
+  await input(page, "Web address").fill("/c")
+  await sql("delete from storefront_studio_redirect")
+  await button(page, "Save").click()
+  await expect(page.getByRole("dialog")).toContainText(
+    "This redirect doesn’t exist"
+  )
+  await page.keyboard.press("Escape")
+  await expect(page).toHaveURL(`/app${PATH}`)
+})
+
 test("what leads nowhere yet is said too", async ({ page, makePage }) => {
   await makePage("Winter sale", { slug: "winter", isDraft: true })
   await openAdmin(page, `${PATH}/create`)
@@ -332,7 +379,7 @@ test("a refusal is beside its field, until it is changed", async ({
   await expect(target).toHaveAccessibleDescription("")
   await save.click()
   await expect(address).toHaveAccessibleDescription(
-    "Start the address with a single /, and leave out spaces and what follows a #."
+    "Start the address with a single /, and leave out what follows a #."
   )
   await address.fill("/a")
   await save.click()
@@ -358,7 +405,8 @@ test("a save that fails says so, and one whose answer is lost is done", async ({
   stored,
 }) => {
   await openAdmin(page, `${PATH}/create`)
-  await input(page, "Old address").fill("/a")
+  // Stored in another form than it is typed.
+  await input(page, "Old address").fill("/%C3%BCber/?b=1&a=2")
   await choose(page, "Leads to", "Web address")
   await input(page, "Web address").fill("/b")
   const loseChanges = (isReceived: boolean) =>
@@ -381,9 +429,9 @@ test("a save that fails says so, and one whose answer is lost is done", async ({
   await page.unroute(`**${REDIRECTS}`)
 
   await loseChanges(true)
-  await button(page, "Save").click()
+  await input(page, "Web address").press("Enter")
   await expect(page.getByText("The redirect was created")).toBeVisible()
-  expect(await stored()).toEqual(["/a > /b"])
+  expect(await stored()).toEqual(["/über?a=2&b=1 > /b"])
 })
 
 test("a redirect is deleted from the list and from its drawer", async ({
@@ -495,6 +543,16 @@ test("a file that cannot be read says why, and another one can be chosen", async
   await pickFile(page, "/a,/b")
   await expect(numbers(page)).toHaveText(["1", "0", "0"])
   await expect(alert).toHaveCount(0)
+  // One that was corrected can be dropped in its place.
+  const files = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer()
+    transfer.items.add(new File(["/a,/b\n/c,/d"], "old-shop.csv"))
+    return transfer
+  })
+  await page
+    .getByText("old-shop.csv")
+    .dispatchEvent("drop", { dataTransfer: files })
+  await expect(numbers(page)).toHaveText(["2", "0", "0"])
   await button(page, "Remove old-shop.csv").click()
   await expect(
     page.getByRole("dialog").getByRole("button", { name: /^Choose a file/ })
@@ -549,6 +607,33 @@ test("an import whose answer is lost is done, and one that failed can go on", as
   await button(page, "Import").click()
   await expect(page.getByText("1 added, 0 changed").first()).toBeVisible()
   expect(await stored()).toEqual(["/a > /b"])
+})
+
+test("an import is done also when nothing was heard of it for a while", async ({
+  page,
+  stored,
+}) => {
+  await openAdmin(page, `${PATH}/import`)
+  await pickFile(page, "/a,/b")
+  await expect(numbers(page)).toHaveText(["1", "0", "0"])
+  const imports = `**${REDIRECTS}/imports**`
+  await page.route(imports, (route) => route.abort("connectionreset"))
+  const confirm = `**${REDIRECTS}/imports/*/confirm`
+  await page.route(confirm, async (route) => {
+    await route.fetch()
+    await route.abort("connectionreset")
+  })
+  await button(page, "Import").click()
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+    "Check your connection"
+  )
+  expect(await stored()).toEqual(["/a > /b"])
+  await page.unroute(confirm)
+  await page.unroute(imports)
+
+  await button(page, "Import").click()
+  await expect(page.getByText("1 added, 0 changed").first()).toBeVisible()
+  await expect(page).toHaveURL(`/app${PATH}`)
 })
 
 test.describe("on a phone", () => {

@@ -22,11 +22,18 @@ export type RedirectFile = {
 export const readRedirectFileStep = createStep(
   "read-redirect-file",
   async (content: string, { container }) => {
-    const rows = parseCsv(content).map(({ line, cells }) => {
+    const parsed = parseCsv(content)
+    if (parsed === null) {
+      throw refused(
+        "redirect_file_open_quote",
+        "A cell of this file begins with a quote that is never closed."
+      )
+    }
+    const rows = parsed.map(({ line, cells }) => {
       const [path = "", url = "", channel = ""] = cells.map((cell) => cell.trim())
       return { line, path, url, channel }
     })
-    if (rows[0] && !isAddress(rows[0].path) && !isAddress(rows[0].url)) {
+    if (rows[0] && !/[/.]/.test(rows[0].path + rows[0].url)) {
       // What the columns are called.
       rows.shift()
     }
@@ -60,7 +67,7 @@ export const readRedirectFileStep = createStep(
       if (!address || !target || code !== undefined) {
         file.left_out.push({
           line,
-          path,
+          path: path.slice(0, MAX_SHOWN_PATH),
           // None of these has looked at the other redirects yet.
           code: code as LeftOut["code"],
           with_line: null,
@@ -78,7 +85,8 @@ export const readRedirectFileStep = createStep(
   }
 )
 
-const isAddress = (text: string) => /^(\/|https?:)/i.test(text)
+/** How much is told of a text that is no address, and can be as long as the file. */
+const MAX_SHOWN_PATH = 300
 
 const refused = (code: string, message: string) =>
   new MedusaError(MedusaError.Types.INVALID_DATA, message, code)

@@ -338,6 +338,7 @@ const RedirectTable = ({
             <RedirectMark
               redirect={redirect}
               targets={targets}
+              channels={channels}
               nameOf={nameOf}
             />
           )
@@ -442,6 +443,7 @@ const leadsTo = (
 const COLORS: Record<RedirectStatus, "green" | "orange" | "grey"> = {
   active: "green",
   live: "orange",
+  liveInSome: "orange",
   offline: "orange",
   unknown: "grey",
 }
@@ -449,15 +451,17 @@ const COLORS: Record<RedirectStatus, "green" | "orange" | "grey"> = {
 const RedirectMark = ({
   redirect,
   targets,
+  channels,
   nameOf,
 }: {
   redirect: Redirect
   targets: LinkTargets
+  channels: ReturnType<typeof useSalesChannels>["data"]
   nameOf: (kind: string) => string
 }) => {
   const { t } = useTranslation()
   const target = targets.find(linkOfRedirect(redirect))
-  const status = statusOf(redirect, target)
+  const status = statusOf(redirect, target, channels)
   if (status === "unknown" && !target && !targets.error) {
     // It is there in a moment.
     return null

@@ -18,6 +18,7 @@ import { useRefresh } from "../lib/entries"
 import { kindKey } from "../lib/link-kinds"
 import { useLinkTargets } from "../lib/link-targets"
 import {
+  isInAll,
   isReached,
   linkOfRedirect,
   saveRedirect,
@@ -29,7 +30,7 @@ import {
   type Redirect,
   type RedirectValues,
 } from "../lib/redirects"
-import { useSalesChannels } from "../lib/sales-channels"
+import { useSalesChannels, type SalesChannel } from "../lib/sales-channels"
 import { NEW_ENTRY, REDIRECTS_PATH } from "../lib/sections"
 import { showsChannels } from "../lib/storefronts"
 import { useTextsOf } from "../lib/type-texts"
@@ -199,13 +200,18 @@ const RedirectForm = ({
 
   const address = withoutDomain(path).trim()
   const hiddenBy = useHiddenBy(useSettled(address, CHECK_DELAY), channelId)
+  const isHidden = hiddenBy !== null && isInAll(hiddenBy, channels.data)
   const { kind } = choice
   const value = (choice.values[kind] ?? "").trim()
 
   const save = useMutation({
     mutationFn: (values: RedirectValues) => saveRedirect(redirect?.id, values),
-    // Also after an error, which can mean that the list is out of date.
-    onSettled: refresh,
+    // Also after an error, which can mean that the list is out of date. The form can be
+    // gone after that.
+    onSettled: () => {
+      onBusy(false)
+      return refresh()
+    },
     networkMode: "always",
   })
   const { isPending } = save
@@ -240,7 +246,6 @@ const RedirectForm = ({
           onClose()
         },
         onError: (error) => setRefused(refusedFields(error)),
-        onSettled: () => onBusy(false),
       }
     )
   }
@@ -263,7 +268,11 @@ const RedirectForm = ({
         <FormField
           label={t(`${text}.address`)}
           error={refused.address}
-          warning={hiddenBy && <LiveHere hiddenBy={hiddenBy} />}
+          warning={
+            hiddenBy && (
+              <LiveHere hiddenBy={hiddenBy} channels={channels.data} />
+            )
+          }
           hint={t(`${text}.addressHint`)}
         >
           {(control) => (
@@ -289,6 +298,7 @@ const RedirectForm = ({
         <LinkChoiceFields
           label={t(`${text}.target`)}
           isCompact
+          isDisabled={isPending}
           choice={choice}
           isRefused={false}
           error={refused.target}
@@ -312,14 +322,16 @@ const RedirectForm = ({
           address={address}
           link={linkOf(choice) ?? ""}
           channelId={channelId}
-          hiddenBy={hiddenBy}
+          hiddenBy={isHidden ? hiddenBy : null}
         />
-        {!hiddenBy && (
+        {!isHidden && (
           <Tip>{t(`${text}.permanent.${permanentKey(kind)}`, textsOf(kind))}</Tip>
         )}
       </Drawer.Body>
       <Drawer.Footer>
         {deleteButton}
+        {/* For the Enter key, which needs one in a form with two fields. */}
+        <button type="submit" hidden />
         <Button
           type="button"
           size="small"
@@ -367,12 +379,31 @@ function useLiveText() {
     })
 }
 
-const LiveHere = ({ hiddenBy }: { hiddenBy: HiddenBy }) => {
+const LiveHere = ({
+  hiddenBy,
+  channels,
+}: {
+  hiddenBy: HiddenBy
+  channels: SalesChannel[] | undefined
+}) => {
+  const { t } = useTranslation()
   const liveText = useLiveText()
+  const isInSome = !isInAll(hiddenBy, channels)
   return (
     <>
       <TipTitle>{liveText("title", hiddenBy)}</TipTitle>{" "}
-      {liveText("text", hiddenBy)}
+      {isInSome
+        ? t(`${text}.live.inSome`, {
+            title: hiddenBy.title,
+            channels: hiddenBy.sales_channel_ids
+              ?.map(
+                (id) =>
+                  channels?.find((channel) => channel.id === id)?.name ??
+                  t("storefrontStudio.menus.usedBy.unknown")
+              )
+              .join(", "),
+          })
+        : liveText("text", hiddenBy)}
     </>
   )
 }

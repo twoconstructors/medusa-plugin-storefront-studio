@@ -12,10 +12,17 @@ import {
   postWithDetails,
   sdk,
 } from "./sdk"
+import type { SalesChannel } from "./sales-channels"
 import { isMissing, isRefusal } from "./use-error-text"
 
 /** What visitors see at an old address, so that nobody is sent on from there. */
-export type HiddenBy = { type: string; id: string; title: string }
+export type HiddenBy = {
+  type: string
+  id: string
+  title: string
+  /** Those in which visitors see it, or `null` for all that the redirect is for. */
+  sales_channel_ids: string[] | null
+}
 
 export type Redirect = {
   id: string
@@ -88,22 +95,26 @@ export const useRedirect = (id: string | undefined) =>
     gcTime: 0,
   })
 
+const readAddress = (path: string, salesChannelId: string | null) =>
+  sdk.client.fetch<{
+    /** As a redirect has it. An address can be written in several ways. */
+    path: string | null
+    hidden_by: HiddenBy | null
+  }>(`${REDIRECTS}/address`, {
+    query: {
+      path,
+      ...(salesChannelId !== null && { sales_channel_id: salesChannelId }),
+    },
+    signal: timeout(),
+  })
+
 /** What visitors would see at an address that is typed, or does not say so yet. */
 export const useHiddenBy = (path: string, salesChannelId: string | null) =>
   useQuery({
     ...REQUEST,
     queryKey: [QUERY_KEY, "redirect-address", path, salesChannelId],
     queryFn: async () => {
-      const { hidden_by } = await sdk.client.fetch<{
-        hidden_by: HiddenBy | null
-      }>(`${REDIRECTS}/address`, {
-        query: {
-          path,
-          ...(salesChannelId !== null && { sales_channel_id: salesChannelId }),
-        },
-        signal: timeout(),
-      })
-      return hidden_by
+      return (await readAddress(path, salesChannelId)).hidden_by
     },
     enabled: path.startsWith("/"),
     staleTime: 0,
@@ -147,8 +158,13 @@ export async function saveRedirect(
 
 async function isStored(
   id: string | undefined,
-  values: RedirectValues
+  typed: RedirectValues
 ): Promise<boolean> {
+  const { path } = await readAddress(typed.path, null)
+  if (path === null) {
+    return false
+  }
+  const values = { ...typed, path }
   if (id !== undefined) {
     return isSame(await readRedirect(id), values)
   }
@@ -209,7 +225,20 @@ export function useRefusedFields() {
   }
 }
 
-export type RedirectStatus = "active" | "live" | "offline" | "unknown"
+/** Whether no visitor at all is sent on. */
+export const isInAll = (
+  { sales_channel_ids }: HiddenBy,
+  channels: SalesChannel[] | undefined
+): boolean =>
+  sales_channel_ids === null ||
+  (channels?.every(({ id }) => sales_channel_ids.includes(id)) ?? false)
+
+export type RedirectStatus =
+  | "active"
+  | "live"
+  | "liveInSome"
+  | "offline"
+  | "unknown"
 
 /**
  * Whether visitors are sent on. `target` is what the redirect leads to, and missing when
@@ -217,10 +246,12 @@ export type RedirectStatus = "active" | "live" | "offline" | "unknown"
  */
 export function statusOf(
   redirect: Redirect,
-  target: DescribedLink | undefined
+  target: DescribedLink | undefined,
+  channels: SalesChannel[] | undefined
 ): RedirectStatus {
-  if (redirect.hidden_by) {
-    return "live"
+  const { hidden_by } = redirect
+  if (hidden_by) {
+    return isInAll(hidden_by, channels) ? "live" : "liveInSome"
   }
   if (redirect.reference === null) {
     return "active"
@@ -274,10 +305,14 @@ export const checkRedirectFile = (
 /** An import of a file with as many lines as it can have takes some seconds. */
 const IMPORT_TIMEOUT = 5 * 60_000
 
-/** Does what was told of the file, by now. It is done once this has an answer. */
-export const importRedirects = ({ transaction_id }: CheckedFile) =>
-  postWithDetails(
+/** Does what was told of the file, by now, and gives back what was done. */
+export const importRedirects = async ({
+  transaction_id,
+}: CheckedFile): Promise<ImportSummary> => {
+  const { summary } = await postWithDetails<{ summary: ImportSummary }>(
     `${IMPORTS}/${encodeURIComponent(transaction_id)}/confirm`,
     {},
     AbortSignal.timeout(IMPORT_TIMEOUT)
   )
+  return summary
+}

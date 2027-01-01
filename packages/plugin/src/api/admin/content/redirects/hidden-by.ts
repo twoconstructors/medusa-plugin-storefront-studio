@@ -11,9 +11,16 @@ import {
 } from "../../../../modules/storefront-studio/redirects"
 import { describeLinks } from "../../../utils/described-links"
 import { entriesAt, type EntryAddress } from "../../../utils/entries-at"
+import { mayRead } from "../../../utils/may-read"
 
 /** What visitors see at an old address, so that nobody is sent on from there. */
-export type HiddenBy = { type: string; id: string; title: string }
+export type HiddenBy = {
+  type: string
+  id: string
+  title: string
+  /** Those of the redirect in which visitors see it, or `null` for all of them. */
+  sales_channel_ids: string[] | null
+}
 
 type Asked = Pick<Redirect, "path" | "sales_channel_id">
 
@@ -56,13 +63,21 @@ export async function findHiddenBy(
         continue
       }
       const target = described.get(entryLink(type, id))
+      if (target?.status !== "available") {
+        continue
+      }
+      const { sales_channel_ids, name } = target
+      const found = { type, id, title: name ?? "" }
+      if (sales_channel_id === null) {
+        return { ...found, sales_channel_ids }
+      }
       const isShown =
-        target?.status === "available" &&
-        (sales_channel_id === null ||
-          target.sales_channel_ids === null ||
-          target.sales_channel_ids.includes(sales_channel_id))
+        sales_channel_ids === null
+          ? // A role that may not read channels is not told those of a product.
+            type !== "product" || mayRead(req, "sales_channel")
+          : sales_channel_ids.includes(sales_channel_id)
       if (isShown) {
-        return { type, id, title: target.name ?? "" }
+        return { ...found, sales_channel_ids: null }
       }
     }
     return null

@@ -9,12 +9,12 @@ import {
   WAIT_FOR_REDIRECT_IMPORT,
 } from "../../../../../../../workflows/import-redirects"
 
-/** Imports the file that was sent before. It is done when the answer is there. */
+/** Imports the file that was sent before, and says what was done. */
 export async function POST(
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse
 ): Promise<void> {
-  await req.scope.resolve(Modules.WORKFLOW_ENGINE).setStepSuccess({
+  const { result } = await req.scope.resolve(Modules.WORKFLOW_ENGINE).setStepSuccess({
     idempotencyKey: {
       action: TransactionHandlerType.INVOKE,
       transactionId: req.params.transaction_id,
@@ -23,5 +23,5 @@ export async function POST(
     },
     stepResponse: new StepResponse(true),
   })
-  res.status(202).json({})
+  res.status(202).json({ summary: result.done })
 }
