@@ -1,5 +1,4 @@
 /** "Open page" after a publish, and "Open live page" in the list's menu. */
-import { toast } from "@medusajs/ui"
 import type { Page } from "@playwright/test"
 import {
   button,
@@ -8,6 +7,7 @@ import {
   ENTRIES,
   expectLive,
   field,
+  hasOwnLooks,
   liveMessage,
   PATH,
   progress,
@@ -15,9 +15,6 @@ import {
 } from "./editor"
 import { setStorefronts, type Storefront } from "./preview"
 import { expect, openAdmin, PHONE, test as base } from "./test"
-
-/** Before Medusa 2.24.2, the message is Medusa's own, which has no disabled button. */
-const hasOwnLooks = "custom" in toast
 
 const site = (
   name: string,

@@ -1,4 +1,5 @@
 /** What the tests of the editor share. */
+import { toast } from "@medusajs/ui"
 import type {
   APIRequestContext,
   Locator,
@@ -76,6 +77,9 @@ export const changesDialog = (
 ) => page.getByRole("alertdialog", { name })
 /** The X of Medusa's drawer. Before 2.23.2, it has no name. */
 export const closeX = (drawer: Locator) => drawer.locator("kbd + button")
+/** Before Medusa 2.24.2, the one below is Medusa's own, which has no disabled button. */
+export const hasOwnLooks = "custom" in toast
+
 /** The message that a page is live. It is outside the editor. */
 export const liveMessage = (page: Page, title: string) =>
   page.locator("[data-sonner-toast]", { hasText: `${title} is live` })
