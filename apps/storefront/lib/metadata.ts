@@ -1,6 +1,10 @@
-import type { Image, SettingsEntry } from "medusa-storefront-studio-react"
+import type {
+  Entry,
+  Image,
+  PageFields,
+  SettingsEntry,
+} from "medusa-storefront-studio-react"
 import type { Metadata } from "next"
-import type { Page } from "./content"
 
 /** What a page has of its own for the browser's tab and for a shared link. */
 type OwnTexts = {
@@ -39,8 +43,9 @@ export function metadataOf(
   }
 }
 
+/** Also of an entry of another type that has the same fields for search engines. */
 export function pageMetadata(
-  page: Page | null,
+  page: Pick<Entry<PageFields>, "title" | "fields"> | null,
   settings: SettingsEntry | null
 ): Metadata {
   if (!page) {

@@ -6,7 +6,7 @@ From a Medusa store to one whose pages, menus, site settings and product descrip
 2. [Choose languages](#2-choose-languages)
 3. [Show the content in your storefront](#3-show-the-content-in-your-storefront)
 4. [Set up the live preview](#4-set-up-the-live-preview)
-5. [Add blocks of your own](#5-add-blocks-of-your-own)
+5. [Add blocks and content types of your own](#5-add-blocks-and-content-types-of-your-own)
 6. [Go live](#6-go-live)
 7. [Update](#7-update)
 8. [When something does not work](#8-when-something-does-not-work)
@@ -115,11 +115,13 @@ Beside the form, the editor shows the draft on your real storefront. That needs 
 
 Open a page with at least one block in the editor. When the place of the preview says that the storefront does not answer, look at [the last section](#8-when-something-does-not-work).
 
-## 5. Add blocks of your own
+## 5. Add blocks and content types of your own
 
 The plugin has seven blocks: Hero, Image with text, Product grid, Rich text, FAQ, Contact form and Call to action. For anything else, write a model and a definition, and the editor gets a form for it without any admin code. [The README](../../packages/plugin/README.md#your-own-blocks) makes a Testimonial step by step, and says how to change or retire a block that pages have already.
 
 Mark the texts, images and links of a new model `translatable()` from the start, also in a store with one language: doing it later takes a script.
+
+**Content that is not a page,** such as shop locations, events or recipes, can have a type of its own, with its own fields, list and address. It takes the same: a model, a migration and a definition. [The README](../../packages/plugin/README.md#your-own-content-types) makes shop locations, and the example store and storefront have them.
 
 Blocks that your editors should not use are switched off with [`disabledBlocks`](../../packages/plugin/README.md#switch-off-change-or-remove-a-block).
 

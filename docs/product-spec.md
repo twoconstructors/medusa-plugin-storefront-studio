@@ -226,28 +226,32 @@ Two other ways were rejected. Separate product pages, where an editor picks the 
 
 ### Custom content types
 
-The plugin ships no other types, but a developer can add one, such as shop locations. It takes the same steps as a custom block: a model, a migration and a definition. The type then gets blocks, drafts, translations, sales channels and Store API routes without further code.
+The plugin ships no other types, but a developer can add one, such as shop locations. It takes the same steps as a custom block: a model, a migration and a definition. The type then gets a list and an editor under "Your content", drafts, translations, sales channels, a preview, links to its entries and Store API routes without further code. Its decisions are in [record 0020](adr/0020-custom-content-types.md).
 
 ```ts
-// src/modules/locations/models/location.ts
-export const ShopLocation = model.define("shop_location", {
-  ...entryColumns("sloc"),
-  opening_hours: model.text().translatable(),
-  street: model.text().nullable(),
-  photo: model.text().nullable(),
-})
+// src/modules/locations/models/shop-location.ts
+export const ShopLocation = model
+  .define("shop_location", {
+    ...entryColumns("shoploc"),
+    address: model.text().translatable(),
+    photo: model.text().translatable().default(""),
+    opened_on: model.text().default(""),
+  })
+  .indexes([{ on: ["entry_id"], unique: true }])
 
 // medusa-config.ts, in the plugin's options
 contentTypes: [
   defineContentType({
     type: "shop_location",
-    label: "Shop locations",
+    label: "Shop location",
+    plural: "Shop locations",
+    path: "/locations/:slug",
     module: "locations",
     model: ShopLocation,
     fields: {
-      opening_hours: field.textarea({ required: true }),
-      street: field.plain(),
+      address: field.textarea({ label: "Street address", required: true }),
       photo: field.image(),
+      opened_on: field.date({ label: "Open since" }),
     },
   }),
 ],

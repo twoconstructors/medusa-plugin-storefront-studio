@@ -1,0 +1,62 @@
+import { notFound } from "next/navigation"
+import { decodedPart } from "../lib/address"
+import { getSettings } from "../lib/content"
+import { linksIn } from "../lib/languages"
+import { metadataOf, pageMetadata } from "../lib/metadata"
+import { getShop, getShops } from "../lib/shops"
+import { ShopContent } from "./shop-content"
+import { SiteFrame } from "./site-frame"
+
+type Props = {
+  /** As it is in the address. */
+  slug: string
+  /** The language, or `""` for the original. `null` for one that there is not. */
+  locale: string | null
+}
+
+export const shopMetadata = async (props: Props) =>
+  pageMetadata(await find(props), await getSettings(props.locale ?? ""))
+
+export async function ShopPage(props: Props) {
+  const shop = await find(props)
+  if (!shop) {
+    notFound()
+  }
+  return <ShopContent shop={shop} locale={props.locale ?? ""} />
+}
+
+async function find({ slug: encoded, locale }: Props) {
+  const slug = decodedPart(encoded)
+  return slug === null || locale === null ? null : await getShop(slug, locale)
+}
+
+const TITLE = "Our shops"
+
+export const shopsMetadata = async (locale: string | null) =>
+  metadataOf(
+    { title: TITLE, description: "", image: null },
+    await getSettings(locale ?? "")
+  )
+
+/** All shops that are live, each with a link to its page. */
+export async function ShopsPage({ locale }: Pick<Props, "locale">) {
+  if (locale === null) {
+    notFound()
+  }
+  const [shops, linkTo] = await Promise.all([getShops(locale), linksIn(locale)])
+  return (
+    <SiteFrame locale={locale}>
+      <main>
+        <h1>{TITLE}</h1>
+        <ul className="shops">
+          {shops.map(({ id, title, slug, fields }) => (
+            <li key={id}>
+              <a href={linkTo(`/locations/${slug}`)}>{title}</a>
+              <address className="lines">{fields.address}</address>
+            </li>
+          ))}
+        </ul>
+      </main>
+    </SiteFrame>
+  )
+}
