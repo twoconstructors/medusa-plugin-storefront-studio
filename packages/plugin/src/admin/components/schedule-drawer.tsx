@@ -14,6 +14,7 @@ import { problemWithEnd, problemWithTimes } from "../lib/schedule"
 import { useTypeTexts } from "../lib/type-texts"
 import { useScheduledAt } from "../lib/use-edited-at"
 import { useErrorText } from "../lib/use-error-text"
+import { useScheduleErrorText } from "../lib/use-schedule-error-text"
 import { ActionButton } from "./action-button"
 import { Failure } from "./failure"
 import { TimeField, ZoneHint } from "./schedule-times"
@@ -23,8 +24,8 @@ const toDate = (time: string | null | undefined) =>
   time ? new Date(time) : null
 
 /**
- * Changes when the scheduled version goes live and offline, or else when what is live
- * goes offline. The content stays as it was scheduled.
+ * Changes when the scheduled version goes live and offline, and when what is live now
+ * goes offline, if it does. The content stays as it was scheduled.
  */
 export const ScheduleDrawer = ({
   entry,
@@ -48,39 +49,54 @@ export const ScheduleDrawer = ({
   const about = useTypeTexts()
   const errorText = useErrorText()
   const at = useScheduledAt()
-  // What it was opened for, also when that is gone a moment before it closes.
-  const [{ scheduled, ends_at }] = useState(entry)
+  // As it was opened, also when its time comes meanwhile.
+  const [{ scheduled, ends_at, live }] = useState(entry)
   const text = (key: string, values = {}) =>
     t(`storefrontStudio.schedule.${key}`, { ...about, ...values })
   const [start, setStart] = useState(() => toDate(scheduled?.starts_at))
-  const [end, setEnd] = useState(() =>
-    toDate(scheduled ? scheduled.ends_at : ends_at)
-  )
+  const [end, setEnd] = useState(() => toDate(scheduled?.ends_at))
+  /** Of what is live now, which has an end of its own. */
+  const [liveEnd, setLiveEnd] = useState(() => toDate(ends_at))
+  const isLiveEndChanged = !isSame(liveEnd, toDate(ends_at))
+  const isScheduleChanged =
+    scheduled !== null &&
+    !(
+      isSame(start, toDate(scheduled.starts_at)) &&
+      isSame(end, toDate(scheduled.ends_at))
+    )
 
   const change = useMutation({
-    mutationFn: (isRemoved: boolean) =>
-      !scheduled
-        ? changeEnd(entry.id, isRemoved ? null : toTime(end))
-        : isRemoved
-          ? cancelSchedule(entry.id)
-          : changeSchedule(entry.id, {
-              starts_at: toTime(start) ?? "",
-              day: toDay(start ?? new Date()),
-              ...(canEnd && { ends_at: toTime(end) }),
-            }),
-    networkMode: "always",
-    onSuccess: (entry, isRemoved) => {
-      onChanged(entry)
-      onDone(
-        text(
-          isRemoved || (!scheduled && !end)
-            ? "removed"
-            : scheduled
-              ? "done"
-              : "endDone",
-          { time: at.withWeekday((scheduled ? start : end) ?? new Date()) }
+    mutationFn: async (isRemoved: boolean) => {
+      if (isRemoved) {
+        onChanged(await cancelSchedule(entry.id))
+        return
+      }
+      if (isLiveEndChanged) {
+        onChanged(await changeEnd(entry.id, toTime(liveEnd)))
+      }
+      if (isScheduleChanged && start) {
+        onChanged(
+          await changeSchedule(entry.id, {
+            starts_at: start.toISOString(),
+            day: toDay(start),
+            ...(canEnd && { ends_at: toTime(end) }),
+          })
         )
-      )
+      }
+    },
+    networkMode: "always",
+    onSuccess: (_, isRemoved) => {
+      if (isRemoved) {
+        onDone(text("removed"))
+      } else if (isScheduleChanged && start) {
+        onDone(text("done", { time: at.withWeekday(start) }))
+      } else if (isLiveEndChanged) {
+        onDone(
+          liveEnd
+            ? text("endDone", { time: at.withWeekday(liveEnd) })
+            : text("endRemoved")
+        )
+      }
       onClose()
     },
     onError: () => {
@@ -91,10 +107,14 @@ export const ScheduleDrawer = ({
       )
     },
   })
-  const { isPending } = change
-  const problem = scheduled ? problemWithTimes(start, end) : problemWithEnd(end)
-  const reason = problem && text(`problems.${problem}`)
-  const isOfEnd = problem === "endFirst" || problem === "endPassed"
+  const { isPending, error } = change
+  const reasons = useScheduleErrorText(error)
+  const problem = isScheduleChanged ? problemWithTimes(start, end) : undefined
+  const liveProblem = isLiveEndChanged ? problemWithEnd(liveEnd) : undefined
+  const isUnchanged = !isScheduleChanged && !isLiveEndChanged
+  const reason = isUnchanged
+    ? text("problems.unchanged")
+    : (problem ?? liveProblem) && text(`problems.${problem ?? liveProblem}`)
 
   return (
     <Drawer open onOpenChange={() => !isPending && onClose()}>
@@ -110,41 +130,57 @@ export const ScheduleDrawer = ({
         </Drawer.Header>
         <Drawer.Body className="sfs-drawer-body">
           {change.isError && (
-            <Failure key={change.submittedAt}>{errorText(change.error)}</Failure>
+            <Failure key={change.submittedAt}>
+              {reasons ?? errorText(error)}
+              {/* A time that has passed meanwhile is told at its field. */}
+              {reasons && scheduled && !problem && ` ${text("asScheduled")}`}
+            </Failure>
+          )}
+          {ends_at !== null && (
+            <TimeField
+              label={text(scheduled ? "liveEnds" : "goesOffline")}
+              isOptional
+              value={liveEnd}
+              error={liveProblem && text(`problems.${liveProblem}`)}
+              hint={text("leaveEmpty")}
+              onChange={setLiveEnd}
+            />
           )}
           {scheduled && (
             <TimeField
               label={text("goesLive")}
               value={start}
-              error={problem === "startPassed" ? reason : undefined}
+              error={
+                problem === "startPassed"
+                  ? text("problems.startPassed")
+                  : undefined
+              }
               onChange={setStart}
             />
           )}
-          {canEnd && (
+          {scheduled && canEnd && (
             <TimeField
               label={text("goesOffline")}
               isOptional
               value={end}
-              error={isOfEnd ? reason : undefined}
+              error={
+                problem === "endFirst" ? text("problems.endFirst") : undefined
+              }
               hint={text("leaveEmpty")}
               onChange={setEnd}
             />
           )}
-          <ZoneHint date={start ?? end} />
+          <ZoneHint date={start ?? liveEnd} />
           {scheduled && (
             <>
-              <Tip>
-                {text("onlyTime", {
-                  time: at.inLine(new Date(scheduled.scheduled_at)),
-                })}
-              </Tip>
+              <Tip>{text("onlyTime")}</Tip>
               <div className="sfs-remove-schedule border-t">
                 <div className="sfs-change">
                   <span className="txt-compact-small-plus">
                     {text("remove.title")}
                   </span>
                   <span className="txt-compact-small text-ui-fg-subtle">
-                    {text(entry.live ? "remove.textLive" : "remove.text")}
+                    {text(live ? "remove.textLive" : "remove.text")}
                   </span>
                 </div>
                 <Button
@@ -184,5 +220,7 @@ export const ScheduleDrawer = ({
     </Drawer>
   )
 }
+
+const isSame = (a: Date | null, b: Date | null) => a?.getTime() === b?.getTime()
 
 const toTime = (date: Date | null) => date?.toISOString() ?? null

@@ -96,5 +96,22 @@ test("a page goes offline at a chosen time", async ({ page, post, get }) => {
   expect((await get(`${ENTRIES}/${entry.id}`)).entry).toMatchObject({
     status: "published",
     ends_at: END.toISOString(),
+    scheduled: { ends_at: null },
+  })
+
+  // After what is scheduled has gone live, it is that which ends.
+  const late = inDays(25)
+  await page.getByRole("button", { name: "Actions for Sale" }).click()
+  await page.getByRole("menuitem", { name: "Unpublish" }).click()
+  await prompt(page).getByRole("radio", { name: /^At a chosen time/ }).click()
+  await fillTime(prompt(page), "Goes offline", late)
+  await schedule.click()
+  await expect(prompt(page)).toHaveCount(0)
+  expect((await get(`${ENTRIES}/${entry.id}`)).entry).toMatchObject({
+    ends_at: late.toISOString(),
+    scheduled: {
+      starts_at: START.toISOString(),
+      ends_at: late.toISOString(),
+    },
   })
 })

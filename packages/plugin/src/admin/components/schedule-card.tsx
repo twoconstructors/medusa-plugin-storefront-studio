@@ -1,9 +1,9 @@
 import { Clock, ExclamationCircle } from "@medusajs/icons"
 import { Button, clx } from "@medusajs/ui"
-import { useEffect, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { useHref } from "react-router-dom"
-import { loadEntry, type Entry } from "../lib/entries"
+import type { Entry } from "../lib/entries"
 import { nextChangeOf, type Refusal } from "../lib/schedule"
 import { editorPath } from "../lib/sections"
 import { useTypeTexts } from "../lib/type-texts"
@@ -20,14 +20,10 @@ const TITLE_ID = "sfs-schedule-title"
 /** How many of the reasons it says. The summary has all of them. */
 const MAX_REASONS = 3
 
-/** How often it is asked whether what is due is done. */
-const ASK_AGAIN = 20_000
-
 /** Above the form: what goes live or offline by itself, and when, or why it did not. */
 export const ScheduleCard = ({ editor }: { editor: DraftEditor }) => {
   const { entry } = editor.state
   const next = entry && nextChangeOf(entry)
-  useNews(editor, next?.refusal ? undefined : next?.at.getTime())
   if (!entry || !next) {
     return null
   }
@@ -221,23 +217,3 @@ const Card = ({
     </div>
   </section>
 )
-
-/** Once the time has come, asks what came of it until that is known. */
-function useNews({ store, state: { entry } }: DraftEditor, due?: number): void {
-  const id = entry?.id
-  useEffect(() => {
-    if (id === undefined || due === undefined) {
-      return
-    }
-    const timer = setInterval(() => {
-      if (Date.now() > due && !store.isBusy()) {
-        loadEntry(id).then(
-          (loaded) => store.takeNews(loaded.entry),
-          // Without a connection, it is asked again.
-          () => undefined
-        )
-      }
-    }, ASK_AGAIN)
-    return () => clearInterval(timer)
-  }, [id, due])
-}

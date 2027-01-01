@@ -176,7 +176,7 @@ async function refuse(
       data: {
         title: `“${name}” ${kind === "start" ? "was not published" : "is still live"}`,
         // Without the time, because nobody knows in which zone it is read.
-        description: `It was scheduled, and could not go ${kind === "start" ? "live" : "offline"} at its time. ${reasons.join(" ")} Open it to change that, then choose a new time.`,
+        description: `It was scheduled, and could not go ${kind === "start" ? "live" : "offline"} at its time. ${reasons.join(" ")} Open it to change that, then ${kind === "start" ? "schedule it again" : "choose a new time"}.`,
       },
       resource_type: "storefront_studio_entry",
       resource_id: due.entry_id,

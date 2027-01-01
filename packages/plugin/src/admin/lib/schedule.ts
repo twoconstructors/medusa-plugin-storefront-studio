@@ -80,6 +80,19 @@ export function nextChangeOf({
   return end?.refusal && !start?.refusal ? end : (start ?? end)
 }
 
+/** The next time at which the server is to do something, in milliseconds. */
+export function nextDueOf({
+  ends_at,
+  end_refusal,
+  scheduled,
+}: Omit<Scheduled, "status">): number | undefined {
+  const times = [
+    !end_refusal && ends_at,
+    !scheduled?.refusal && scheduled?.starts_at,
+  ].flatMap((time) => (time ? [Date.parse(time)] : []))
+  return times.length > 0 ? Math.min(...times) : undefined
+}
+
 /** Whether the time is still to come. */
 export const isToCome = (time: string | null | undefined): time is string =>
   time != null && Date.parse(time) > Date.now()

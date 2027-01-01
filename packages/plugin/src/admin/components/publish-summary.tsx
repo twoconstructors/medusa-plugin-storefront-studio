@@ -125,8 +125,20 @@ export const PublishSummary = ({
 
   const [when, setWhen] = useState<When>(times ? "later" : "now")
   const isLater = when === "later"
-  const [start, setStart] = useState(() => toTime(times?.starts_at))
-  const [end, setEnd] = useState(() => toTime(times?.ends_at))
+  /** Opened to publish, and what is there already is to be seen and kept. */
+  const known = times ?? entry.scheduled
+  const [start, setStart] = useState(() => toTime(known?.starts_at))
+  const [chosenEnd, setEnd] = useState<Date | null>()
+  const endOfLive = toTime(entry.ends_at)
+  const end =
+    chosenEnd !== undefined
+      ? chosenEnd
+      : known
+        ? toTime(known.ends_at)
+        : // What is live ends before this begins, and it is another matter.
+          endOfLive && start && endOfLive <= start
+          ? null
+          : endOfLive
   const problem = isLater ? problemWithTimes(start, end) : undefined
   const at = useScheduledAt()
   const about = useTypeTexts()
@@ -307,9 +319,9 @@ export const PublishSummary = ({
               isLive &&
               ` ${text("keepsEnd", { time: at.inLine(new Date(entry.ends_at)) })}`}
           </Tip>
-          {!isLater && entry.scheduled && !entry.scheduled.refusal && (
+          {!times && entry.scheduled && !entry.scheduled.refusal && (
             <Tip isWarning>
-              {text("replaces", {
+              {text(isLater ? "replacesLater" : "replaces", {
                 time: at.withWeekday(new Date(entry.scheduled.starts_at)),
               })}
             </Tip>

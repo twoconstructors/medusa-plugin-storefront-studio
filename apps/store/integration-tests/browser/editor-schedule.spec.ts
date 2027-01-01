@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test"
 import {
+  alert,
   button,
   editor,
   ENTRIES,
@@ -221,6 +222,104 @@ test("a schedule whose answer is lost is looked up, and not sent again", async (
   expect(sent).toHaveLength(1)
 })
 
+test("one that the server did not get can be sent again", async ({
+  page,
+  post,
+}) => {
+  const id = await makePage(post)
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(progress(page)).toHaveText("Saved")
+  await page.route("**/schedule", (route) => route.abort("connectionreset"))
+  await button(page, "Publish").click()
+  await later(page).click()
+  await fillTime(summary(page), "Goes live", START)
+  await scheduleButton(page).click()
+  await expect(alert(page)).toContainText(
+    "The page was not scheduled. The connection was lost, or the server has a problem, so it may be scheduled already."
+  )
+  await page.unroute("**/schedule")
+  await alert(page).getByRole("button", { name: "Try again" }).click()
+  // With the time that was chosen.
+  await scheduleButton(page).click()
+  await expect(note(page, `Goes live ${weekdayTime(START)}`)).toBeVisible()
+  await expect(alert(page)).toHaveCount(0)
+})
+
+test("the end of what is live stays, and can be changed beside a schedule", async ({
+  page,
+  post,
+  get,
+  sql,
+}) => {
+  const id = await makePage(post)
+  const read = async () => (await get(`${ENTRIES}/${id}`)).entry
+  await post(`${ENTRIES}/${id}/publish`, { revision: 1, ends_at: END })
+  await openAdmin(page, `${PATH}/${id}`)
+  await expect(note(page, `Goes offline ${weekdayTime(END)}`)).toBeVisible()
+  await field(page, "Title").fill("Big sale")
+  await button(page, "Publish").click()
+  await later(page).click()
+  await fillTime(summary(page), "Goes live", START)
+  await scheduleButton(page).click()
+  await expect(
+    note(page, `Your changes go live ${weekdayTime(START)}`)
+  ).toContainText(`Goes offline ${longTime(END)}.`)
+  expect((await read()).scheduled.ends_at).toBe(END.toISOString())
+
+  // Each has its own, and the one that was refused is the one to solve.
+  await sql(
+    `update storefront_studio_entry_version
+     set ends_at = date_trunc('minute', now()), refusal = $1
+     where entry_id = $2 and status = 'published'`,
+    [
+      JSON.stringify({
+        refused_at: new Date().toISOString(),
+        code: "entry_in_use",
+        message: "It is in use.",
+        errors: [],
+      }),
+      id,
+    ]
+  )
+  await page.reload()
+  await expect(note(page, /^Not taken offline today at/)).toBeVisible()
+  await button(page, "Change time").click()
+  const sooner = inDays(3)
+  await fillTime(drawer(page), "What is live now goes offline", sooner)
+  await drawer(page).getByRole("button", { name: "Save" }).click()
+  await expect(note(page, /^Your changes go live/)).toContainText(
+    `What is live now goes offline ${longTime(sooner)}.`
+  )
+  expect(await read()).toMatchObject({
+    ends_at: sooner.toISOString(),
+    end_refusal: null,
+    scheduled: {
+      starts_at: START.toISOString(),
+      ends_at: END.toISOString(),
+    },
+  })
+})
+
+test("another time for content that is refused says why", async ({
+  page,
+  post,
+}) => {
+  const id = await makePage(post, "Team", "team")
+  await schedule(post, id)
+  const other = await makePage(post, "Our people", "team")
+  await post(`${ENTRIES}/${other}/publish`, { revision: 1 })
+  await openAdmin(page, `${PATH}/${id}`)
+  await button(page, "Change time").click()
+  await expect(
+    drawer(page).getByRole("button", { name: "Save" })
+  ).toHaveAccessibleDescription("Nothing has changed.")
+  await fillTime(drawer(page), "Goes live", inDays(18))
+  await drawer(page).getByRole("button", { name: "Save" }).click()
+  await expect(drawer(page).getByRole("alert")).toContainText(
+    "“Our people” already uses this address. Only the time can be changed here."
+  )
+})
+
 test("an open page learns that its time has come", async ({
   page,
   post,
@@ -230,17 +329,19 @@ test("an open page learns that its time has come", async ({
   test.setTimeout(150_000)
   const id = await makePage(post)
   await schedule(post, id)
-  await openAdmin(page, `${PATH}/${id}`)
-  await expect(note(page, /^Goes live/)).toBeVisible()
   await sql(
-    `update storefront_studio_entry_version set starts_at = now()
+    `update storefront_studio_entry_version
+     set starts_at = now() + interval '25 seconds'
      where entry_id = $1 and status = 'scheduled'`,
     [id]
   )
-  await page.reload()
+  await openAdmin(page, `${PATH}/${id}`)
   await field(page, "Title").fill("Sale now")
+  await expect(progress(page)).toHaveText("Saved")
+  // No answer to a save can tell it from here on.
+  await expect(note(page, /^Goes live/)).toBeVisible()
   await expect(mark(page, "Unpublished changes")).toBeVisible({
-    timeout: 100_000,
+    timeout: 110_000,
   })
   await expect(note(page, /^Goes live/)).toHaveCount(0)
   await expect(field(page, "Title")).toHaveValue("Sale now")

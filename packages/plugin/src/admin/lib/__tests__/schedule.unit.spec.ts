@@ -2,6 +2,7 @@
 import {
   markOf,
   nextChangeOf,
+  nextDueOf,
   problemWithEnd,
   problemWithTimes,
   type Refusal,
@@ -62,6 +63,17 @@ it("tells what happens next", () => {
   expect(
     nextChangeOf({ ...plain, ends_at, scheduled, end_refusal: refusal })
   ).toMatchObject({ kind: "end", refusal })
+})
+
+it("knows when to look again", () => {
+  const start = Date.parse(scheduled.starts_at)
+  expect(nextDueOf(plain)).toBeUndefined()
+  expect(nextDueOf({ ...plain, scheduled })).toBe(start)
+  expect(nextDueOf({ ...plain, scheduled, ends_at })).toBe(Date.parse(ends_at))
+  // What was refused is not tried again.
+  expect(
+    nextDueOf({ ...plain, scheduled, ends_at, end_refusal: refusal })
+  ).toBe(start)
 })
 
 it("knows which times cannot be used", () => {

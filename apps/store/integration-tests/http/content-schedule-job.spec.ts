@@ -438,7 +438,7 @@ medusaIntegrationTestRunner({
             data: {
               title: "“Sale” was not published",
               description:
-                'It was scheduled, and could not go live at its time. The address "sale" is already in use. Open it to change that, then choose a new time.',
+                'It was scheduled, and could not go live at its time. The address "sale" is already in use. Open it to change that, then schedule it again.',
             },
           },
         ])

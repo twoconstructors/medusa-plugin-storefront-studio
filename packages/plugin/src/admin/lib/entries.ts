@@ -455,6 +455,22 @@ export const changeEnd = (id: string, ends_at: string | null) =>
     ({ entry }) => entry
   )
 
+/**
+ * Takes an entry offline at a time. What is scheduled to go live before that has an end
+ * of its own, and gets this one too.
+ */
+export async function endAt(
+  { id, scheduled }: Pick<Entry, "id" | "scheduled">,
+  end: Date
+): Promise<void> {
+  const ends_at = end.toISOString()
+  await changeEnd(id, ends_at)
+  if (scheduled && !scheduled.refusal && new Date(scheduled.starts_at) < end) {
+    const { starts_at } = scheduled
+    await changeSchedule(id, { starts_at, ends_at, day: toDay(new Date(starts_at)) })
+  }
+}
+
 export const restoreVersion: RestoreVersion<Entry> = ({ id, draft }, number) =>
   sendChange<{ entry: Entry; warnings: ContentError[] }>(
     `${pathOf(id)}/versions/${number}/restore`,

@@ -59,7 +59,11 @@ type StoredEntry = {
   /** `null` when it is not known what was edited in Medusa. */
   medusa_edits: MedusaEdit[] | null
   /** What goes live later, if anything. */
-  scheduled?: { revision: number; starts_at: string } | null
+  scheduled?: {
+    revision: number
+    starts_at: string
+    ends_at: string | null
+  } | null
 }
 
 /** Why a draft is not saved or not published, or a version is not restored. */
@@ -666,9 +670,13 @@ export class DraftStore<Entry extends StoredEntry> {
       this.accept(entry, this.stored)
       this.warnings = warnings
     } else {
-      // Another draft is for the next save to find.
+      // Another draft is for the next save to find. What was read before our last save
+      // does not know that one yet.
       const { draft, medusa_edits } = this.entry
-      this.entry = { ...entry, draft, medusa_edits }
+      const isOlder = entry.draft.revision < draft.revision
+      const status =
+        isOlder && entry.status === "published" ? "changed" : entry.status
+      this.entry = { ...entry, status, draft, medusa_edits }
     }
     this.update()
   }
@@ -1385,14 +1393,19 @@ export class DraftStore<Entry extends StoredEntry> {
   }
 }
 
-/** Whether the draft that was sent is scheduled, for the time that was sent. */
+/** The server can write a time in another way. */
+const isSameTime = (a: string | null, b: string | null): boolean =>
+  a === null || b === null ? a === b : Date.parse(a) === Date.parse(b)
+
+/** Whether the draft that was sent is scheduled, for the times that were sent. */
 const isScheduledAs = (
   { scheduled }: StoredEntry,
   { draft }: StoredEntry,
-  { starts_at }: ScheduledTimes
+  { starts_at, ends_at = null }: ScheduledTimes
 ): boolean =>
   scheduled?.revision === draft.revision &&
-  Date.parse(scheduled.starts_at) === Date.parse(starts_at)
+  isSameTime(scheduled.starts_at, starts_at) &&
+  isSameTime(scheduled.ends_at, ends_at)
 
 /**
  * A stored block, or the entry itself, with the items that are on the screen now, in

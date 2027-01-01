@@ -52,6 +52,7 @@ import { listPath } from "../lib/sections"
 import { useScheduledAt } from "../lib/use-edited-at"
 import { useFailureText } from "../lib/use-failure-text"
 import { useLeaveGuard } from "../lib/use-leave-guard"
+import { useScheduleNews } from "../lib/use-schedule-news"
 import { useUndoKeys } from "../lib/use-undo-keys"
 import { AskPrompt } from "./ask-prompt"
 import { ChangesDialog } from "./changes-dialog"
@@ -140,6 +141,7 @@ export function useDraftEditor({
   }, [store])
   const state = useSyncExternalStore(store.subscribe, store.getState)
   const { entry, content, stored, refused, failure, progress } = state
+  useScheduleNews(store, entry)
 
   const edits = editsOf(
     // `null` when Medusa's texts could not be read.
@@ -249,6 +251,7 @@ export function useDraftEditor({
   const [scheduleNews, setScheduleNews] = useState("")
   /** Once on the screen, and in the editor, because nothing outside of it is read. */
   const tellSchedule = (text: string) => {
+    setAttempt(undefined)
     toast.success(text)
     setScheduleNews(text)
   }
@@ -266,7 +269,6 @@ export function useDraftEditor({
     if (!times) {
       void store.publish()
     } else if (await store.schedule(times)) {
-      setAttempt(undefined)
       tellSchedule(
         t("storefrontStudio.schedule.done", {
           time: scheduledAt.withWeekday(new Date(times.starts_at)),

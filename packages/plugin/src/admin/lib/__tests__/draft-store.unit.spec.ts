@@ -38,7 +38,11 @@ type Entry = {
   status: Status
   draft: StoredDraft
   medusa_edits: MedusaEdit[] | null
-  scheduled?: { revision: number; starts_at: string } | null
+  scheduled?: {
+    revision: number
+    starts_at: string
+    ends_at: string | null
+  } | null
 }
 type Answer =
   | { entry: Entry; warnings?: ContentError[] }
@@ -191,7 +195,11 @@ function open(
         answer ?? {
           entry: {
             ...entry,
-            scheduled: { ...TIMES, revision: entry.draft.revision },
+            scheduled: {
+              ...TIMES,
+              ends_at: null,
+              revision: entry.draft.revision,
+            },
           },
         }
       )
@@ -880,6 +888,7 @@ describe("DraftStore while scheduling", () => {
     await find(1, { title: "A" }, undefined, "draft", [], {
       revision: 1,
       starts_at,
+      ends_at: null,
     })
     expect(await scheduled).toBe(true)
     expect(schedules).toHaveLength(1)
@@ -892,7 +901,8 @@ describe("DraftStore while scheduling", () => {
     await answerSchedule(0, { failure: LOST })
     await find(1, { title: "A" }, undefined, "draft", [], {
       revision: 1,
-      starts_at: "2027-01-19T07:00:00.000Z",
+      starts_at: TIMES.starts_at,
+      ends_at: "2027-01-19T07:00:00.000Z",
     })
     expect(await scheduled).toBe(false)
     expect(store.getState()).toMatchObject({
@@ -916,6 +926,23 @@ describe("DraftStore while scheduling", () => {
       content: { title: "Ab" },
     })
     expect(schedules).toHaveLength(0)
+  })
+
+  it("does not take a newer draft for live because of older news", async () => {
+    const { store, accept } = open({ title: "A" })
+    store.change({ title: "Ab" })
+    void store.save()
+    await accept(0)
+    store.takeNews({
+      id: "e1",
+      status: "published",
+      draft: { ...EMPTY, title: "A", revision: 1, saved_by: null },
+      medusa_edits: [],
+    })
+    expect(store.getState()).toMatchObject({
+      entry: { status: "changed", draft: { revision: 2 } },
+      content: { title: "Ab" },
+    })
   })
 })
 
