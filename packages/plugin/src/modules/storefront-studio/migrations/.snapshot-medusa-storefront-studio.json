@@ -4897,7 +4897,7 @@
           "constraint": false,
           "primary": false,
           "unique": false,
-          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_storefront_studio_product_in_entry_unique\" ON \"storefront_studio_product_in_entry\" (\"reference_id\", \"field\", \"product_id\") WHERE deleted_at IS NULL"
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_storefront_studio_product_in_entry_unique\" ON \"storefront_studio_product_in_entry\" (\"reference\", \"reference_id\", \"field\", \"product_id\") WHERE deleted_at IS NULL"
         },
         {
           "keyName": "IDX_storefront_studio_product_in_entry_entry_id",

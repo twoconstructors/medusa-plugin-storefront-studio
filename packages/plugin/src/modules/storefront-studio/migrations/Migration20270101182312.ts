@@ -5,7 +5,7 @@ export class Migration20270101182312 extends Migration {
   override async up(): Promise<void> {
     this.addSql(`alter table if exists "storefront_studio_product_in_entry" drop constraint if exists "storefront_studio_product_in_entry_unique";`);
     this.addSql(`create table if not exists "storefront_studio_product_in_entry" ("id" text not null, "entry_id" text not null, "reference" text not null, "reference_id" text not null, "field" text not null, "product_id" text not null, "rank" integer not null, "created_at" timestamptz not null default now(), "updated_at" timestamptz not null default now(), "deleted_at" timestamptz null, constraint "storefront_studio_product_in_entry_pkey" primary key ("id"));`);
-    this.addSql(`CREATE UNIQUE INDEX IF NOT EXISTS "IDX_storefront_studio_product_in_entry_unique" ON "storefront_studio_product_in_entry" ("reference_id", "field", "product_id") WHERE deleted_at IS NULL;`);
+    this.addSql(`CREATE UNIQUE INDEX IF NOT EXISTS "IDX_storefront_studio_product_in_entry_unique" ON "storefront_studio_product_in_entry" ("reference", "reference_id", "field", "product_id") WHERE deleted_at IS NULL;`);
     this.addSql(`CREATE INDEX IF NOT EXISTS "IDX_storefront_studio_product_in_entry_entry_id" ON "storefront_studio_product_in_entry" ("entry_id") WHERE deleted_at IS NULL;`);
     this.addSql(`CREATE INDEX IF NOT EXISTS "IDX_storefront_studio_product_in_entry_product_id" ON "storefront_studio_product_in_entry" ("product_id") WHERE deleted_at IS NULL;`);
 

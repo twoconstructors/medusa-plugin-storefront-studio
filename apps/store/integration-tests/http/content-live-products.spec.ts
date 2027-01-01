@@ -404,6 +404,21 @@ medusaIntegrationTestRunner({
         expect(await rows()).toEqual([])
       })
 
+      // The store's module has no table for a new model here, so a block of the store
+      // has the table of another one.
+      it("do not stop a publish when the block has another model", async () => {
+        const entry = await live("shop", quote({ products: [cap] }))
+        start({ ...quoteBlock(field.products()), model: Team, fields: { products: field.products() } })
+        const [block] = entry.draft.blocks
+        const saved = await save(entry, { ...block, fields: { products: [cap] } })
+        await publish(saved)
+        expect(await shown("shop")).toEqual([[cap]])
+        expect((await rows()).map(({ reference }) => reference)).toEqual([
+          "team",
+          "testimonial",
+        ])
+      })
+
       it("stay while the field is gone, and go with its block", async () => {
         const entry = await live("shop", quote({ products: [cap], more: [belt] }))
         start(quoteBlock(), teamBlock)

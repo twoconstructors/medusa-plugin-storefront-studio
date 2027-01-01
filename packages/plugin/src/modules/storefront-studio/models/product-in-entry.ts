@@ -26,7 +26,9 @@ export const StorefrontStudioProductInEntry = model
     {
       // PostgreSQL cuts the generated name at 63 characters.
       name: "IDX_storefront_studio_product_in_entry_unique",
-      on: ["reference_id", "field", "product_id"],
+      // With `reference`: a store can give a block another model, and the rows of the
+      // old one stay, as its own table does.
+      on: ["reference", "reference_id", "field", "product_id"],
       unique: true,
     },
     { on: ["entry_id"] },
