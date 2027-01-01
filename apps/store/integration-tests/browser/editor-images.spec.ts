@@ -374,6 +374,80 @@ test("going back without the alt text still asks about the page", async ({
   await expect(page).toHaveURL(own)
   await expect(field(page, "Address")).toHaveValue("/About us!")
 
+  // With nothing to lose in the picker, only the page is asked about.
+  const pageQuestion = async () => {
+    await expect(prompt(page)).toContainText(
+      "A value with an error is not saved and will be lost."
+    )
+    await prompt(page).getByRole("button", { name: "Keep editing" }).click()
+    await expect(prompt(page)).toBeHidden()
+    await expect(page).toHaveURL(own)
+  }
+  await replace(page).click()
+  await expect(altField(page)).toHaveValue("Shirt")
+  await page.goBack()
+  await pageQuestion()
+  // Medusa's own shortcut to the orders is another way out.
+  await picker(page).getByRole("button", { name: /shirt/ }).first().focus()
+  await page.keyboard.press("g")
+  await page.keyboard.press("o")
+  await pageQuestion()
+
+  // A save is waited for, and then the page has its question.
+  let answer = () => {}
+  const answered = new Promise<void>((resolve) => (answer = resolve))
+  const address = `**${IMAGES}/${image}`
+  await page.route(address, async (route) => {
+    if (route.request().method() === "POST") {
+      await answered
+    }
+    await route.fallback()
+  })
+  await altField(page).fill("Blue shirt")
+  const isSent = page.waitForRequest(
+    (request) => request.method() === "POST" && request.url().endsWith(image)
+  )
+  await pickerButton(page, "Use image").click()
+  await isSent
+  await page.goBack()
+  await expect(page).toHaveURL(own)
+  await expect(prompt(page)).toHaveCount(0)
+  answer()
+  await pageQuestion()
+  await expect(picker(page)).toBeHidden()
+  await page.unroute(address)
+  expect((await get(`${IMAGES}/${image}`)).image.alt).toBe("Blue shirt")
+
+  // An alt text that is typed while the page is being saved has its question too.
+  let saved = () => {}
+  const isSaved = new Promise<void>((resolve) => (saved = resolve))
+  const draft = `**${ENTRIES}/${id}`
+  await page.route(draft, async (route) => {
+    if (route.request().method() === "POST") {
+      await isSaved
+    }
+    await route.fallback()
+  })
+  const isSaving = page.waitForRequest(
+    (request) => request.method() === "POST" && request.url().endsWith(id)
+  )
+  await field(page, "Address").fill("/about")
+  await replace(page).click()
+  await isSaving
+  await page.goBack()
+  await altField(page).fill("Linen")
+  saved()
+  await expect(prompt(page)).toContainText(
+    "The alt text is not saved and will be lost."
+  )
+  await prompt(page).getByRole("button", { name: "Keep editing" }).click()
+  await expect(altField(page)).toHaveValue("Linen")
+  await expect(page).toHaveURL(own)
+  await page.unroute(draft)
+  await altField(page).fill("Blue shirt")
+  await page.keyboard.press("Escape")
+  await expect(picker(page)).toBeHidden()
+
   // With nothing else to lose, there is no second question.
   await field(page, "Address").fill("/about")
   await expect(progress(page)).toHaveText("Saved")
@@ -382,7 +456,7 @@ test("going back without the alt text still asks about the page", async ({
   await expect(prompt(page)).toHaveCount(0)
   await expect(page).toHaveURL(`/app${PATH}`)
   expect((await draftOf(id)).slug).toBe("about")
-  expect((await get(`${IMAGES}/${image}`)).image.alt).toBe("Shirt")
+  expect((await get(`${IMAGES}/${image}`)).image.alt).toBe("Blue shirt")
 })
 
 test("an image that could not be loaded is loaded again with the keyboard", async ({

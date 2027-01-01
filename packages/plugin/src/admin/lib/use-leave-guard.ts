@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useBlocker } from "react-router-dom"
 import type { DraftStore } from "./draft-store"
+import { firstQuestion } from "./first-question"
 
 /**
  * Saves before the editor is left, by whatever way, and asks only when that
@@ -25,12 +26,22 @@ export function useLeaveGuard(
       !isOver.current &&
       nextLocation.pathname !== currentLocation.pathname &&
       nextLocation.pathname !== ownPath &&
-      store.isUnsaved()
+      (firstQuestion.current?.isHeld() || store.isUnsaved())
     )
   })
+  /** Changes when what lies over the editor was answered. */
+  const [answered, setAnswered] = useState(0)
 
   useEffect(() => {
     if (blocker.state !== "blocked") {
+      return
+    }
+    const first = firstQuestion.current
+    if (first?.isHeld()) {
+      first.ask({
+        stay: blocker.reset,
+        goOn: () => setAnswered((answered) => answered + 1),
+      })
       return
     }
     const isRefused = () => wasBusy.current && !store.didSucceed()
@@ -46,6 +57,9 @@ export function useLeaveGuard(
       }
       if (isRefused()) {
         blocker.reset()
+      } else if (firstQuestion.current?.isHeld()) {
+        // Typed while this was saved.
+        setAnswered((answered) => answered + 1)
       } else if (isSaved) {
         blocker.proceed()
       } else {
@@ -55,7 +69,7 @@ export function useLeaveGuard(
     return () => {
       isCurrent = false
     }
-  }, [blocker.state])
+  }, [blocker.state, answered])
 
   // A tab cannot wait for a save. The browser asks while the save runs, so that
   // one who stays or hesitates has it.

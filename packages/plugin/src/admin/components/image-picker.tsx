@@ -7,9 +7,8 @@ import {
   useState,
   type ComponentProps,
 } from "react"
-import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
-import { useBlocker } from "react-router-dom"
+import { useFirstQuestion } from "../lib/first-question"
 import { ImageSavedContext } from "../lib/image-saved"
 import {
   mediaUploads,
@@ -88,6 +87,8 @@ export const ImagePicker = ({
   const isUnsaved =
     !isGone &&
     (save.isUnknown || (typed !== undefined && typed !== chosen?.alt))
+
+  const { leaving, stay, goOn } = useFirstQuestion(isUnsaved, save.isPending)
 
   /** What waits for an answer, because it would drop the alt text. */
   const [asked, setAsked] = useState<{
@@ -349,11 +350,16 @@ export const ImagePicker = ({
             onConfirm={asked.goOn}
           />
         )}
-        {(isUnsaved || save.isPending) && (
-          <BackGuard
-            isSaving={save.isPending}
+        {leaving && isUnsaved && !save.isPending && (
+          <UnsavedPrompt
+            kind="leave"
             text={unsaved}
-            onLeave={leave}
+            onCancel={stay}
+            onConfirm={() => {
+              // Closes the picker, and then the editor has its turn.
+              leave()
+              goOn()
+            }}
           />
         )}
       </Drawer.Content>
@@ -384,48 +390,5 @@ const UnsavedPrompt = ({
       {...texts}
       cancel={t("storefrontStudio.editor.leave.stay")}
     />
-  )
-}
-
-/**
- * Asks before the browser's own ways out drop what is not saved. Every other way
- * is under the drawer, and a new page only gets its address. Render it only while
- * there is something to lose: it takes the place of the editor's own guard, as
- * React Router asks only the one that came last.
- */
-const BackGuard = ({
-  isSaving,
-  text,
-  onLeave,
-}: {
-  isSaving: boolean
-  text: string
-  /** Has to close the picker, for the editor's guard to have its turn. */
-  onLeave: () => void
-}) => {
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation, historyAction }) =>
-      historyAction === "POP" &&
-      nextLocation.pathname !== currentLocation.pathname
-  )
-  useEffect(() => {
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener("beforeunload", ask)
-    return () => window.removeEventListener("beforeunload", ask)
-  }, [])
-  return (
-    blocker.state === "blocked" &&
-    !isSaving && (
-      <UnsavedPrompt
-        kind="leave"
-        text={text}
-        onCancel={blocker.reset}
-        onConfirm={() => {
-          // The browser goes only after this, and then the page is asked about.
-          blocker.proceed()
-          flushSync(onLeave)
-        }}
-      />
-    )
   )
 }
