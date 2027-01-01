@@ -1244,7 +1244,8 @@
       },
       "post": {
         "excerpt": "Shown in the post list and under the title",
-        "date": "Set to the day when you publish, unless you choose one"
+        "date": "Set to the day when you publish, unless you choose one",
+        "sameDate": "Left empty, it goes back to the date that was published last"
       },
       "blocks": {
         "title": "Blocks",
@@ -1376,6 +1377,8 @@
         "noneMissing": "No text is missing.",
         "fallback": "Missing texts show in {{language}}. Blocks are the same in every language, so add, move or set them up in the original.",
         "fallback_unnamed": "Missing texts show in the original language. Blocks are the same in every language, so add, move or set them up in the original.",
+        "fallbackBoth": "Missing texts show in {{language}}. Blocks, and fields without a text of their own such as a date, are the same in every language, so change them in the original.",
+        "fallbackBoth_unnamed": "Missing texts show in the original language. Blocks, and fields without a text of their own such as a date, are the same in every language, so change them in the original.",
         "fallbackFields": "Missing texts show in {{language}}. Lists, dates and numbers are the same in every language, so change them in the original.",
         "fallbackFields_unnamed": "Missing texts show in the original language. Lists, dates and numbers are the same in every language, so change them in the original.",
         "fallbackMenu": "Missing texts show in {{language}}. The items are the same in every language, so add, move or remove them in the original.",

@@ -78,7 +78,14 @@ export const CategoriesField = ({
             ))}
           </ul>
         )}
-        <Popover>
+        <Popover
+          onOpenChange={(isOpen) => {
+            // One can have been made in another window meanwhile.
+            if (isOpen) {
+              void categories.refetch()
+            }
+          }}
+        >
           <Popover.Trigger asChild>
             <Button
               id={id}

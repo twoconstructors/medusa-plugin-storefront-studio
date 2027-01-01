@@ -864,6 +864,45 @@ describe("DraftStore while publishing", () => {
     expect(store.getState().progress).toBe("saving")
   })
 
+  it("takes over what the publish adds, beside what is typed meanwhile", async () => {
+    const { store, answerPublish, publishes } = open({ title: "A" })
+    void store.publish()
+    await jest.advanceTimersByTimeAsync(0)
+    store.change({ title: "Ab" }, true)
+    const { entry } = publishes[0]
+    await answerPublish(0, {
+      entry: {
+        ...entry,
+        status: "published",
+        draft: {
+          ...entry.draft,
+          fields: { ...entry.draft.fields, seo_title: "Added" },
+        },
+      },
+    })
+    expect(store.getState().content).toMatchObject({
+      title: "Ab",
+      fields: { seo_title: "Added" },
+    })
+    expect(store.getState().stored).toMatchObject({
+      title: "A",
+      fields: { seo_title: "Added" },
+    })
+  })
+
+  it("has what a publish added also when its answer was lost", async () => {
+    const { store, answerPublish, find } = open({ title: "A" })
+    void store.publish()
+    await answerPublish(0, { failure: LOST })
+    const fields = { seo_title: "Added", hide_from_search: false }
+    await find(1, { title: "A", fields }, undefined, "published")
+    expect(store.getState()).toMatchObject({
+      progress: "live",
+      content: { title: "A", fields },
+      stored: { title: "A", fields },
+    })
+  })
+
   it("creates a new entry first, and publishes once", async () => {
     const { store, requests, accept, publishes, answerPublish } = open()
     store.change({ title: "A" })

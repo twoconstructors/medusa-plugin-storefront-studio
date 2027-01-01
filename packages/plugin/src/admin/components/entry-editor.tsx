@@ -489,7 +489,9 @@ const Editor = ({
       ? {
           excerpt: t("storefrontStudio.editor.post.excerpt"),
           ...(!content.fields.date && {
-            date: t("storefrontStudio.editor.post.date"),
+            date: t(
+              `storefrontStudio.editor.post.${isPublished ? "sameDate" : "date"}`
+            ),
           }),
         }
       : undefined

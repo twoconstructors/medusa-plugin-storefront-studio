@@ -1,5 +1,6 @@
 import { phoneLink } from "../lib/contact"
-import { dayText, type PreviewShop, type Shop } from "../lib/shops"
+import { dayText } from "../lib/day"
+import type { PreviewShop, Shop } from "../lib/shops"
 import { Blocks } from "./blocks"
 import { SiteFrame } from "./site-frame"
 

@@ -37,10 +37,10 @@ const draftOf = async (
 ): Promise<any> => (await get(`${ENTRIES}/${id}`)).entry.draft
 
 test.describe("far from the server's day", () => {
-  // Fourteen hours before UTC or after it: the day is another one than the server's.
+  // Fourteen hours after UTC or eleven before it: the day is another one than there.
   test.use({
     timezoneId:
-      new Date().getUTCHours() >= 12 ? "Pacific/Kiritimati" : "Pacific/Pago_Pago",
+      new Date().getUTCHours() >= 11 ? "Pacific/Kiritimati" : "Pacific/Pago_Pago",
   })
 
   test("a post is written, gets its categories and its date, and goes live", async ({
@@ -146,6 +146,10 @@ test("categories are taken out, undone, and named in the summary", async ({
   await page.keyboard.press("Enter")
   await choice(page, "Materials").click()
   await page.keyboard.press("Escape")
+  await date(page).fill("")
+  await expect(date(page)).toHaveAccessibleDescription(
+    "Left empty, it goes back to the date that was published last"
+  )
   await date(page).fill("2027-01-31")
   await button(page, "Publish").click()
   await expect(summary(page)).toContainText("DateChanged")
@@ -197,6 +201,21 @@ test("a category that is gone is shown as deleted, and stops no publish", async 
   await expectLive(page, "Washing linen")
   await expect(chosen(page)).toHaveText(["Care"])
   expect((await draftOf(get, id)).fields.categories).toEqual([care])
+})
+
+test("a category that was made in another window can be chosen at once", async ({
+  page,
+  post,
+}) => {
+  const id = await makePost(post, "Washing linen")
+  await openAdmin(page, `${POSTS}/${id}`)
+  await button(page, "Choose categories").click()
+  await expect(choices(page)).toContainText("There are no categories yet")
+  await page.keyboard.press("Escape")
+  await makeCategory(post, "Care")
+  await button(page, "Choose categories").click()
+  await choice(page, "Care").click()
+  await expect(chosen(page)).toHaveText(["Care"])
 })
 
 test("without the names of the categories, they stay and can be asked for again", async ({

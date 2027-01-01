@@ -1,18 +1,19 @@
 import type { Metadata } from "next"
 import { EditorConnection } from "../../components/editor-connection"
+import { CategoryContent } from "../../components/category-content"
 import { PageContent } from "../../components/page-content"
+import { PostContent } from "../../components/post-content"
 import { ProductContent } from "../../components/product-content"
 import { ShopContent } from "../../components/shop-content"
 import { textOf } from "../../lib/address"
 import {
   getPreview,
-  type PreviewPage as PreviewedPage,
+  type Preview as Previewed,
   type PreviewProblem,
-  type PreviewProduct,
 } from "../../lib/content"
 import { getPreviewProduct } from "../../lib/products"
 import { adminUrl } from "../../lib/settings"
-import { SHOP, type PreviewShop } from "../../lib/shops"
+import { SHOP } from "../../lib/shops"
 
 export const metadata: Metadata = { title: "Preview" }
 
@@ -45,15 +46,17 @@ export default async function PreviewPage({
   )
 }
 
-async function Preview({
-  entry,
-}: {
-  entry: PreviewedPage | PreviewProduct | PreviewShop
-}) {
+async function Preview({ entry }: { entry: Previewed }) {
   // The language of the answer, which can be another than the one asked for.
   const locale = entry.locale ?? ""
   if (entry.type === "page") {
     return <PageContent page={entry} locale={locale} isPreview />
+  }
+  if (entry.type === "post") {
+    return <PostContent post={entry} locale={locale} isPreview />
+  }
+  if (entry.type === "post_category") {
+    return <CategoryContent category={entry} locale={locale} />
   }
   if (entry.type === SHOP) {
     return <ShopContent shop={entry} locale={locale} isPreview />
