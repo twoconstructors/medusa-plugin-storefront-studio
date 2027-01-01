@@ -19,7 +19,7 @@ All four can be built side by side, and go into `development` in the order D24, 
 
 ### D24. Medusa 2.23 and 2.24
 
-Seen in a trial on 2027-01-01: `pnpm check` passes unchanged on 2.24.3. Missing in older versions are `skipDeletedAtIndex()` of a model and `toast.custom` (both from 2.24.2), and the `code` of an error in the JS SDK (from 2.24.0).
+Seen in a trial on 2027-01-01: `pnpm check` passes unchanged on 2.24.3. Missing in older versions are `skipDeletedAtIndex()` of a model and `toast.custom` (both from 2.24.2), and the `code` of an error in the JS SDK (from 2.24.0). Without the index setting, 933 of 937 API tests pass on 2.23.0. Of the other four, two (`content-blog`) expect an `Error` where 2.23 rejects with a plain object; one each in `content-store-languages` (a `500` for two `locale` parameters) and `custom-block-definitions` (another text in the log) is still to be looked at. The browser tests were not run there.
 
 1. **Do without the three:** a helper for the models that calls the method where there is one, a message without our own component where `toast.custom` is missing, and the `code` from `postWithDetails`. No change for stores on 2.25.
 2. **A command that runs all tests on a chosen version of Medusa,** in a copy of the workspace. Then the peer ranges begin at 2.23.0, after an install of the packed plugin in a new 2.23.0 store. The guides and the spec say which versions are tested.
