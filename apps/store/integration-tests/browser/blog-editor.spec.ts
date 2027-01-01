@@ -15,7 +15,7 @@ import {
   tab,
 } from "./editor"
 import { item, PATH as MENUS, test } from "./menus"
-import { expect, openAdmin, setLocales, signIn, titles } from "./test"
+import { expect, openAdmin, PHONE, setLocales, signIn, titles } from "./test"
 
 /** As a browser in the time zone of the tests writes its day. */
 const today = (page: Page) =>
@@ -235,6 +235,25 @@ test("without the names of the categories, they stay and can be asked for again"
   await page.unroute(all)
   await button(page, "Try again").click()
   await expect(chosen(page)).toHaveText(["Care"])
+})
+
+test("the author and the date are side by side, and below each other on a phone", async ({
+  page,
+  post,
+}) => {
+  const id = await makePost(post, "Washing linen")
+  await openAdmin(page, `${POSTS}/${id}`)
+  const left = async () =>
+    Promise.all(
+      [field(page, "Author"), date(page)].map(
+        async (part) => (await part.boundingBox())?.x
+      )
+    )
+  await expect(date(page)).toBeVisible()
+  const [author, day] = await left()
+  expect(day).toBeGreaterThan(author!)
+  await page.setViewportSize(PHONE)
+  await expect.poll(async () => new Set(await left()).size).toBe(1)
 })
 
 test("a category has its description, its languages and no blocks", async ({

@@ -1441,11 +1441,12 @@ textarea.sfs-input {
   gap: 12px;
 }
 
+/* `:where`, so that it counts no more than the others, and a phone can undo it. */
 .sfs-field-pair:is(
     [data-first="select"],
     [data-first="number"],
     [data-first="date"],
-    :has(input[type="date"])
+    :has(:where(input[type="date"]))
   ) {
   grid-template-columns: 1fr 1fr;
 }
