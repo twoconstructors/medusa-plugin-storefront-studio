@@ -18,6 +18,7 @@ import {
 } from "@medusajs/framework/utils"
 import {
   blockTypes,
+  blockTypesOf,
   contentTypes,
   copySlug,
   countByLanguage,
@@ -587,7 +588,7 @@ export default class StorefrontStudioService extends MedusaService({
     const definition = contentTypes.get(type)
     const rows = countByLanguage(content, {
       type: definition && describeContentType(definition),
-      blockTypes: [...blockTypes.values()].map(describeDefinition),
+      blockTypes: [...blockTypesOf(type).values()].map(describeDefinition),
     }).map((counts) => ({ ...counts, id: ids.get(counts.locale), entry_id }))
     const kept = new Set(rows.map(({ id }) => id))
     await this.translations_.delete(
@@ -3179,7 +3180,7 @@ function copyOf(type: string, draft: Draft): DraftContent {
     fields: withoutItemIds(withDefinedLists(own, contentTypes.get(type)))
       .fields,
     blocks: own.blocks.flatMap((block) => {
-      const blockType = blockTypes.get(block.type)
+      const blockType = blockTypesOf(type).get(block.type)
       return blockType ? [withoutIds(withDefinedLists(block, blockType))] : []
     }),
   }

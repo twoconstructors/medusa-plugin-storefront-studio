@@ -724,6 +724,9 @@ const Editor = ({
                     openKeys={openBlocks}
                     onOpenChange={openBlock}
                     canAdd={definition.has_blocks !== false}
+                    onEmptied={() =>
+                      setTarget({ focus: () => contentTab.current?.focus() })
+                    }
                     store={store}
                   />
                 )}

@@ -568,6 +568,48 @@ medusaIntegrationTestRunner({
       expect((await visit()).data.entry.blocks).toEqual([])
     })
 
+    it("keeps the blocks from before the type had none, until they are taken out", async () => {
+      const { id } = await create()
+      const { entry } = (await api.get(`${ENTRIES}/${id}`, admin)).data
+      const { revision, title, slug, fields, translations, blocks } =
+        entry.draft
+      expect(blocks.length).toBeGreaterThan(0)
+      startWith(changed({ hasBlocks: false }))
+
+      const draft = { title, slug, fields, translations }
+      const saved = await post(`/${id}`, { revision, ...draft, blocks })
+      expect(saved.status).toBe(200)
+      expect(saved.data.entry.draft.blocks).toEqual(blocks)
+      expect(saved.data.warnings).toMatchObject(
+        blocks.map(({ id }: Row) => ({
+          path: `blocks.${id}.type`,
+          code: "unknown_block",
+        }))
+      )
+      const refused = await post(`/${id}/publish`, {
+        revision: saved.data.entry.draft.revision,
+      })
+      expect(refused.data.errors[0].code).toBe("unknown_block")
+      const more = await post(`/${id}`, {
+        revision: saved.data.entry.draft.revision,
+        ...draft,
+        blocks: [...blocks, { type: "testimonial", fields: {} }],
+      })
+      expect(more.data.errors).toMatchObject([
+        { path: "blocks", code: "not_in_type" },
+      ])
+      // A copy has only what it can be published with.
+      const copy = await post(`/${id}/duplicate`)
+      expect(copy.data.entry.draft.blocks).toEqual([])
+
+      const without = await post(`/${id}`, {
+        revision: saved.data.entry.draft.revision,
+        ...draft,
+      })
+      expect(without.data.warnings).toEqual([])
+      await publish(id, without.data.entry.draft.revision)
+    })
+
     describe("whose definition is gone", () => {
       it("is not there for visitors, and comes back with it", async () => {
         const { id } = await create()

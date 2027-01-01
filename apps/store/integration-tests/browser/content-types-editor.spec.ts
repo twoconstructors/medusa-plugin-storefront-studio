@@ -243,7 +243,7 @@ test("links and menus lead to an entry, by the name of its type", async ({
   })
   await openAdmin(page, `${PATH}/${entry.id}`)
   await button(page, "Open Hero: Visit").click()
-  await button(page, "Choose a page or product: Button link").click()
+  await button(page, "Choose what it leads to: Button link").click()
   const drawer = page.getByRole("dialog", { name: "Choose a link" })
   await drawer.getByRole("combobox", { name: "Links to" }).click()
   await expect(page.getByRole("option")).toHaveText([
@@ -297,7 +297,9 @@ test("a type without blocks has only its fields, and keeps what its definition l
   post,
   sql,
 }) => {
-  const id = await makeShop(post, "Riga")
+  const id = await makeShop(post, "Riga", {
+    blocks: [{ type: "testimonial", fields: { quote: "Lovely" } }],
+  })
   await sql(
     `update storefront_studio_entry_version
      set content = jsonb_set(content, '{fields,fax}', '"+371 1"')
@@ -312,6 +314,15 @@ test("a type without blocks has only its fields, and keeps what its definition l
   })
   await openAdmin(page, `${SHOPS}/${id}`)
   await expect(field(page, "Phone")).toBeVisible()
+  // One from when the type had blocks can only go.
+  await expect(editor(page)).toContainText("TestimonialNo longer in this store")
+  await button(page, "Testimonial actions").click()
+  await expect(
+    page.getByRole("menuitem", { name: "Duplicate" })
+  ).toBeDisabled()
+  await page.getByRole("menuitem", { name: "Remove" }).click()
+  await page.getByRole("alertdialog").getByRole("button").last().click()
+  await expect(tab(page, "Content")).toBeFocused()
   await expect(
     editor(page).getByRole("heading", { name: "Blocks" })
   ).toHaveCount(0)

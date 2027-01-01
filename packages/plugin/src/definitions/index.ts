@@ -49,6 +49,7 @@ export { isLocaleCode, ORIGINAL } from "./locales"
 export { productReferences, type ProductReference } from "./products"
 export {
   blockTypes,
+  blockTypesOf,
   contentTypes,
   idPrefixOf,
   isAddressed,

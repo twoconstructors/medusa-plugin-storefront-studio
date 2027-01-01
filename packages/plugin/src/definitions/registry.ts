@@ -62,6 +62,15 @@ export const contentTypes: ReadonlyMap<string, ContentTypeDefinition> = types
 /** The plugin's own blocks and then the store's. Read it late too. */
 export const blockTypes: ReadonlyMap<string, Definition> = blocks
 
+const NO_BLOCKS: ReadonlyMap<string, Definition> = new Map()
+
+/**
+ * The blocks that an entry of the type can have. Those of a type that has none any
+ * more are, in its entries, like blocks whose definition is gone.
+ */
+export const blockTypesOf = (type: string): ReadonlyMap<string, Definition> =>
+  types.get(type)?.hasBlocks === false ? NO_BLOCKS : blocks
+
 /** The store's own blocks, with their models. Read it late too. */
 export const storeBlocksNow = (): readonly StoreBlock[] => blocksOfStore
 

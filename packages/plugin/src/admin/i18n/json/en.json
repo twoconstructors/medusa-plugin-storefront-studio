@@ -476,6 +476,7 @@
           "putBack": "{{name}} stays where it was.",
           "hidden": {
             "not_live": "Hidden: page isn’t published",
+            "not_live_entry": "Hidden: entry isn’t published",
             "not_published": "Hidden: product is a draft",
             "no_channel": "Hidden: product is in no sales channel",
             "inactive": "Hidden: category isn’t active",
@@ -1051,14 +1052,14 @@
       },
       "linkTarget": {
         "choose": "Choose a link",
-        "chooseLabel": "Choose a page or product: {{label}}",
+        "chooseLabel": "Choose what it leads to: {{label}}",
         "edit": "Edit link",
         "editLabel": "Edit: {{label}}",
         "kind": "Links to",
         "kindHint": "Page, product, collection, product category, web address, or a heading with no link",
         "remove": "Remove link",
         "save": "Save",
-        "follows": "The link follows the page or product, also when its address changes.",
+        "follows": "The link follows what it leads to, also when its address changes.",
         "namesFailed": "The names of what the links lead to could not be loaded.",
         "kinds": {
           "page": "Page",
@@ -1290,6 +1291,8 @@
         "noneMissing": "No text is missing.",
         "fallback": "Missing texts show in {{language}}. Blocks are the same in every language, so add, move or set them up in the original.",
         "fallback_unnamed": "Missing texts show in the original language. Blocks are the same in every language, so add, move or set them up in the original.",
+        "fallbackFields": "Missing texts show in {{language}}. Lists, dates and numbers are the same in every language, so change them in the original.",
+        "fallbackFields_unnamed": "Missing texts show in the original language. Lists, dates and numbers are the same in every language, so change them in the original.",
         "fallbackMenu": "Missing texts show in {{language}}. The items are the same in every language, so add, move or remove them in the original.",
         "fallbackMenu_unnamed": "Missing texts show in the original language. The items are the same in every language, so add, move or remove them in the original.",
         "fallbackSettings": "Missing texts show in {{language}}. Social links are the same in every language, so add or remove them, or choose their network, in the original.",

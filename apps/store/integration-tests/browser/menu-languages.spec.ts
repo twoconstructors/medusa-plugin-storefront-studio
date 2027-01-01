@@ -115,7 +115,7 @@ test("labels and links are translated, beside their originals", async ({
   await button(page, "Edit Über uns").click()
   await expect(drawer(page)).toContainText("Leave empty to use its own name")
   await drawer(page).getByRole("button", { name: "Change Link" }).click()
-  await drawer(page).getByRole("button", { name: "Choose a page or product: Link" }).click()
+  await drawer(page).getByRole("button", { name: "Choose what it leads to: Link" }).click()
   const choice = page.getByRole("dialog", { name: "Choose a link" })
   await choice.getByRole("combobox", { name: "Links to" }).click()
   await page.getByRole("option", { name: "Collection", exact: true }).click()

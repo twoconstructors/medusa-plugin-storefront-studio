@@ -545,3 +545,18 @@ describe("isSameDraft", () => {
     }
   })
 })
+
+describe("the own fields of a store's type", () => {
+  const SHOP = define("shop_location", { phone: "text", open: "boolean" })
+
+  it("have a change for what is gone, and for a value that does not fit", () => {
+    const stored = { ...CONTENT, fields: { phone: "1", open: true, fax: "2" } }
+    const content = { ...CONTENT, fields: { phone: "1", open: "yes" } }
+    expect(changesOf({ content, stored }, SHOP, [])).toMatchObject([
+      { kind: "leftover", name: "open", value: "yes" },
+      { kind: "leftover", name: "fax", field: undefined },
+    ])
+    // Not of ours, whose forms do not show it.
+    expect(changesOf({ content: stored, stored: CONTENT }, PAGE, [])).toEqual([])
+  })
+})

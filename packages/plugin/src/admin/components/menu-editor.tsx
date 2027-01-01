@@ -57,7 +57,7 @@ import {
   rowsOf,
   type Row,
 } from "../lib/menu-tree"
-import { iconOf, useLinkKinds } from "../lib/link-kinds"
+import { iconOf, kindKey, useLinkKinds } from "../lib/link-kinds"
 import {
   LABEL,
   hiddenBy,
@@ -826,7 +826,7 @@ function useHiddenReason(
             ? text("above", { name })
             : described.status === "available"
               ? text("off", { language: language?.name })
-              : text(described.status),
+              : text(described.status, { context: kindKey(described.kind) }),
         isForAll: true,
       }
     }

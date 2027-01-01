@@ -7,7 +7,7 @@ import {
   useDefinitionTexts,
 } from "./definitions"
 import type { EditedContent } from "./draft-parts"
-import { isForSearch, useTextContext } from "./edited-type"
+import { isForSearch, isStoreType, useTextContext } from "./edited-type"
 import { useItemName, useShortBlockName } from "./use-block-name"
 
 type Named = {
@@ -21,8 +21,8 @@ type Named = {
   definition?: DefinitionDescription
   field?: FieldDescription
   /**
-   * What is in no definition: `title`, `slug` or `sales_channel_ids`, or a field of
-   * a block that is gone from its own.
+   * What is in no definition: `title`, `slug` or `sales_channel_ids`, or a field that is
+   * gone from the definition of a block, or of a type of the store.
    */
   name?: string
 }
@@ -56,8 +56,10 @@ export const useFieldName = (
       definition && field
         ? texts.fieldLabelOf(definition.type, field)
         : (ownLabels[name] ??
-          // In a block, one that its definition does not have any more.
-          (block && name !== "" ? labelFromName(name) : undefined))
+          // One that the definition does not have any more.
+          ((block || (definition && isStoreType(definition.type))) && name !== ""
+            ? labelFromName(name)
+            : undefined))
     const ownItem =
       item &&
       definition &&

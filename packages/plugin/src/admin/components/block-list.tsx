@@ -96,6 +96,7 @@ export const BlockList = ({
   problems,
   hasTitle,
   canAdd = true,
+  onEmptied,
   translating,
   openKeys,
   onOpenChange,
@@ -113,6 +114,8 @@ export const BlockList = ({
   hasTitle: boolean
   /** Not when the type has no blocks any more, where those left can only go. */
   canAdd?: boolean
+  /** After the last of those is gone, and this list with it. */
+  onEmptied?: () => void
   /** Missing for the original. */
   translating?: Translating
   /** Of the blocks, and of the items in them. */
@@ -190,7 +193,14 @@ export const BlockList = ({
     const neighbour = blocks[index + 1] ?? blocks[index - 1]
     store.changeBlocks(without(key), blockPath(key))
     setRemovingKey(undefined)
-    focusNext(neighbour ? toggleId(neighbour.key) : ADD_BUTTON_ID)
+    if (neighbour) {
+      focusNext(toggleId(neighbour.key))
+    } else if (canAdd) {
+      focusNext(ADD_BUTTON_ID)
+    } else {
+      // There is no list any more.
+      onEmptied?.()
+    }
   }
 
   const act = (block: EditedBlock, action: PlaceAction) => {
