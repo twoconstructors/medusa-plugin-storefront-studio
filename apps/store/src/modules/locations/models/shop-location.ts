@@ -5,9 +5,10 @@ import { entryColumns } from "medusa-plugin-storefront-studio/content-types"
 export const ShopLocation = model
   .define("shop_location", {
     ...entryColumns("shoploc"),
-    address: model.text(),
+    address: model.text().translatable(),
+    // The same in every language, as the day is.
     phone: model.text().default(""),
-    photo: model.text().default(""),
+    photo: model.text().translatable().default(""),
     summary: model.text().translatable().default(""),
     opened_on: model.text().default(""),
     seo_title: model.text().translatable().default(""),

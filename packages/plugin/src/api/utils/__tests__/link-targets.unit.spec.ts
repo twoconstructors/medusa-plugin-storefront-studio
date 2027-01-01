@@ -18,9 +18,9 @@ const services: Record<string, object> = {
       collection: "/c/:handle",
       category: "/k/:handle",
     }),
-    findReachablePages: async () => [
-      { id: "sfentry_1", title: "About", slug: "about", is_homepage: false, locale: null },
-      { id: "sfentry_2", title: "Home", slug: "home", is_homepage: true, locale: null },
+    findReachableEntries: async () => [
+      { id: "sfentry_1", type: "page", title: "About", slug: "about", is_homepage: false, locale: null },
+      { id: "sfentry_2", type: "page", title: "Home", slug: "home", is_homepage: true, locale: null },
     ],
   },
   query: { graph: async () => ({ data: [product] }) },

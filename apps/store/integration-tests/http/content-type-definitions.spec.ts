@@ -45,9 +45,9 @@ const SHOP_LOCATION = {
   plural: "Shop locations",
   description: null,
   fields: [
-    text("address", "Address", { kind: "textarea", required: true }),
+    text("address", "Address", { kind: "textarea", required: true, ...translatable }),
     text("phone", "Phone"),
-    text("photo", "Photo", { kind: "image" }),
+    text("photo", "Photo", { kind: "image", ...translatable }),
     text("summary", "Summary", { kind: "textarea", ...translatable }),
     text("opened_on", "Open since", { kind: "date" }),
     text("hours", "Opening hours", {
@@ -313,6 +313,7 @@ describe("the option contentTypes", () => {
     ["contentTypes[0].path", '":slug" as its only placeholder', [event({ path: "/events/:handle" })]],
     ["contentTypes[0].path", 'is that of "page"', [event({ path: "/:slug" })]],
     ["contentTypes[0].path", 'is that of "page"', [event({ path: "/info/:slug/" })], { paths: { page: "/info/:slug" } }],
+    ["contentTypes[0].path", 'is that of "product"', [event({ path: "/products/:slug" })]],
     ["contentTypes[1].path", 'is that of "event"', [event(), other({ path: "/events/:slug" })]],
 
     ["contentTypes[0].module", 'has no "gone"', [event({ module: "gone" })]],

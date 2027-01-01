@@ -68,6 +68,10 @@ export const storeBlocksNow = (): readonly StoreBlock[] => blocksOfStore
 /** The store's own content types, with their models. Read it late too. */
 export const storeTypesNow = (): readonly StoreType[] => typesOfStore
 
+/** Whether there is such a type, and its entries have addresses to link to. */
+export const isAddressed = (type: string): boolean =>
+  types.get(type)?.isAddressed ?? false
+
 /** Whether no new block of the type can be added. Those on pages stay. */
 export const isDisabled = (type: string): boolean => disabled.has(type)
 

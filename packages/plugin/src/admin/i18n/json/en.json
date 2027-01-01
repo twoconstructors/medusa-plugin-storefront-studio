@@ -949,6 +949,7 @@
       "titleExample": "About us",
       "link": "https://… or /page",
       "select": "Choose an option",
+      "unfinishedDate": "This isn’t a whole date, so it isn’t saved. Enter a day that exists, with a year from 1000.",
       "kept": {
         "now": "What it has now",
         "original": "Original",

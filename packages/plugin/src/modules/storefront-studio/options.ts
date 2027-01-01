@@ -1,6 +1,6 @@
 import { MedusaError, normalizeLocale } from "@medusajs/framework/utils"
 import { PLUGIN_NAME } from "../../constants"
-import { isLocaleCode, type TargetKind } from "../../definitions"
+import { isLocaleCode, type RecordKind } from "../../definitions"
 import { isRecord } from "../../definitions/is-record"
 import { isStorableText } from "../../definitions/storable-text"
 import { isEmail } from "./form-messages"
@@ -26,7 +26,7 @@ export type Storefront = {
  * Where a storefront has the pages of a kind, below its own address, with `:slug`
  * for a page's address and `:handle` for the handle of the others.
  */
-export type Paths = Record<TargetKind, string>
+export type Paths = Record<"page" | RecordKind, string>
 
 /** A place of a storefront that has a menu, such as its header. */
 export type MenuPlace = {
@@ -195,7 +195,7 @@ export function parsePaths(paths: unknown): Paths {
       `left out: there are only ${kinds.join(", ")}`
     )
   }
-  const parse = (kind: TargetKind) =>
+  const parse = (kind: keyof Paths) =>
     parsePattern(
       paths[kind] ?? DEFAULT_PATHS[kind],
       `paths.${kind}`,

@@ -15,6 +15,7 @@ import {
   parseName,
   parsePaths,
   parsePattern,
+  type Paths,
 } from "../modules/storefront-studio/options"
 import type { ContentTypeDefinition, Definition } from "./define"
 import type { FieldDefinition, FieldKind, ListDefinition } from "./fields"
@@ -134,7 +135,7 @@ export function registerStoreDefinitions(
     options?.contentTypes ?? [],
     modules,
     parseModel,
-    parsePaths(options?.paths ?? {}).page
+    parsePaths(options?.paths ?? {})
   )
   const blocks = parseStoreBlocks(options?.blocks ?? [], modules, parseModel)
   const disabled = parseDisabledBlocks(options?.disabledBlocks ?? [], blocks)
@@ -297,12 +298,12 @@ function parseStoreBlocks(
   })
 }
 
-/** `pagePath` is where the store has its pages, which no type can have too. */
+/** `paths` are those of the other content, which no type can have too. */
 function parseStoreTypes(
   option: unknown,
   modules: Record<string, unknown>,
   parseModel: ParseModel,
-  pagePath: string
+  paths: Paths
 ): StoreType[] {
   if (!Array.isArray(option)) {
     throw malformed(
@@ -311,7 +312,9 @@ function parseStoreTypes(
     )
   }
   const types = new Set<string>()
-  const owners = new Map([[withoutLastSlash(pagePath), "page"]])
+  const owners = new Map(
+    Object.entries(paths).map(([kind, path]) => [addressesOf(path), kind])
+  )
   return option.map((given: unknown, index): StoreType => {
     const at = `contentTypes[${index}]`
     if (!isRecord(given)) {
@@ -342,14 +345,14 @@ function parseStoreTypes(
       ":slug",
       "/locations/:slug"
     )
-    const owner = owners.get(withoutLastSlash(path))
+    const owner = owners.get(addressesOf(path))
     if (owner !== undefined) {
       throw malformed(
         `${at}.path`,
         `a path that no other content has, but "${path}" is that of "${owner}"`
       )
     }
-    owners.set(withoutLastSlash(path), type)
+    owners.set(addressesOf(path), type)
     const { hasBlocks = true } = given
     if (typeof hasBlocks !== "boolean") {
       throw malformed(`${at}.hasBlocks`, "true or false, or left out for true")
@@ -379,7 +382,9 @@ function parseStoreTypes(
   })
 }
 
-const withoutLastSlash = (path: string) => path.replace(/\/$/, "")
+/** The same for two paths that have the same addresses. */
+const addressesOf = (path: string) =>
+  path.replace(":handle", ":slug").replace(/\/$/, "")
 
 /** A misspelt `together` would let a half-filled group go live. */
 function refuseOtherKeys(

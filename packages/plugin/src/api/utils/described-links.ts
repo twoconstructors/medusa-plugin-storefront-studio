@@ -1,6 +1,12 @@
 import type { AuthenticatedMedusaRequest } from "@medusajs/framework/http"
 import { Modules } from "@medusajs/framework/utils"
-import { parseTarget, toStoreText, type TargetKind } from "../../definitions"
+import {
+  isAddressed,
+  parseTarget,
+  toStoreText,
+  type RecordKind,
+  type TargetKind,
+} from "../../definitions"
 import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
@@ -24,7 +30,7 @@ type ScopedRequest = Pick<AuthenticatedMedusaRequest, "scope" | "rbac_context">
  */
 export type LinkStatus =
   | "available"
-  /** A page that is not published. */
+  /** An entry that is not published. */
   | "not_live"
   /** A product that is not published. */
   | "not_published"
@@ -57,6 +63,8 @@ export type DescribedLink = { link: string; kind: TargetKind } & Described
 
 /** A target that exists, before Medusa's translations are read. */
 type Found = Omit<Described, "locales" | "name" | "url"> & {
+  /** A kind of Medusa's records, or the entry's type. */
+  kind: TargetKind
   id: string
   name: string
   url: string | null
@@ -68,7 +76,7 @@ type Found = Omit<Described, "locales" | "name" | "url"> & {
 
 /**
  * What the admin's screens tell of the targets of these links: how they are called,
- * where they are, and whether visitors can reach them. A page that is not live is
+ * where they are, and whether visitors can reach them. An entry that is not live is
  * described as its draft is.
  */
 export async function describeLinks(
@@ -80,35 +88,35 @@ export async function describeLinks(
     const target = parseTarget(link)
     return target ? [{ link, ...target }] : []
   })
-  const idsOf = (kind: TargetKind) =>
+  const idsOf = (kind: RecordKind) =>
     targets.flatMap((target) => (target.kind === kind ? target.id : []))
+  const entryIds = targets.flatMap(({ kind, id }) =>
+    isAddressed(kind) ? id : []
+  )
   const paths = await scope
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
     .getPaths()
   const { others } = await storeLanguages(scope)
   const mayReadProducts = mayRead(req, "product")
 
-  const found: Record<TargetKind, Found[]> = {
-    page: await findPages(scope, idsOf("page"), paths),
+  const found = [
+    ...(await findEntries(scope, entryIds, paths)),
     ...(mayReadProducts
-      ? {
-          product: await findProducts(req, idsOf("product"), paths),
-          collection: await findCollections(scope, idsOf("collection"), paths),
-          category: await findCategories(scope, idsOf("category"), paths),
-        }
-      : { product: [], collection: [], category: [] }),
-  }
-  const textOf = await translationsOf(
-    scope,
-    others,
-    Object.values(found).flat()
-  )
+      ? [
+          ...(await findProducts(req, idsOf("product"), paths)),
+          ...(await findCollections(scope, idsOf("collection"), paths)),
+          ...(await findCategories(scope, idsOf("category"), paths)),
+        ]
+      : []),
+  ]
+  const textOf = await translationsOf(scope, others, found)
 
   return targets.map(({ link, kind, id }) => {
-    const target = found[kind].find((target) => target.id === id)
+    const target = found.find((one) => one.kind === kind && one.id === id)
     if (!target) {
+      const isOfMedusa = RECORD_KINDS.includes(kind)
       const status =
-        kind === "page" || mayReadProducts ? "unknown" : "not_allowed"
+        isOfMedusa && !mayReadProducts ? "not_allowed" : "unknown"
       return { link, kind, status, ...NOTHING }
     }
     const { status, name, url, sales_channel_ids, own = {} } = target
@@ -126,6 +134,12 @@ export async function describeLinks(
   })
 }
 
+const RECORD_KINDS: readonly string[] = [
+  "product",
+  "collection",
+  "category",
+] satisfies RecordKind[]
+
 const NOTHING = {
   name: null,
   url: null,
@@ -135,34 +149,39 @@ const NOTHING = {
 
 type Scope = ScopedRequest["scope"]
 
-async function findPages(
+async function findEntries(
   scope: Scope,
   ids: string[],
-  paths: Paths
+  paths: Record<string, string>
 ): Promise<Found[]> {
   if (ids.length === 0) {
     return []
   }
-  const pages = await scope
+  const entries = await scope
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    .findLinkedPages(ids)
-  return pages.map((page) => {
+    .findLinkedEntries(ids)
+  return entries.filter(({ type }) => isAddressed(type)).map((entry) => {
     const urlOf = (slug: string) =>
-      page.is_homepage ? "/" : slug === "" ? null : withSlug(paths.page, slug)
+      entry.is_homepage
+        ? "/"
+        : slug === ""
+          ? null
+          : withSlug(paths[entry.type], slug)
     return {
-      id: page.id,
-      status: page.is_live ? "available" : "not_live",
-      name: page.title,
+      kind: entry.type,
+      id: entry.id,
+      status: entry.is_live ? "available" : "not_live",
+      name: entry.title,
       nameField: "title",
-      url: urlOf(page.slug),
-      sales_channel_ids: page.sales_channel_ids,
+      url: urlOf(entry.slug),
+      sales_channel_ids: entry.sales_channel_ids,
       own: Object.fromEntries(
-        page.locales.map(({ locale, is_enabled, slug, title }) => [
+        entry.locales.map(({ locale, is_enabled, slug, title }) => [
           locale,
           {
             // A homepage is there in every language, if need be in the original.
-            is_enabled: is_enabled || page.is_homepage,
-            url: urlOf(slug || page.slug),
+            is_enabled: is_enabled || entry.is_homepage,
+            url: urlOf(slug || entry.slug),
             ...(title.trim() !== "" && { name: title }),
           },
         ])
@@ -179,6 +198,7 @@ async function findProducts(
   const products = await describeProducts(req.scope, ids)
   const mayReadChannels = mayRead(req, "sales_channel")
   return products.map(({ id, title, handle, isPublished, channelIds }) => ({
+    kind: "product",
     id,
     status: !isPublished
       ? "not_published"
@@ -199,6 +219,7 @@ async function findCollections(
 ): Promise<Found[]> {
   const collections = await listCollections(scope, ids)
   return collections.map(({ id, title, handle }) => ({
+    kind: "collection",
     id,
     status: "available",
     name: title,
@@ -215,6 +236,7 @@ async function findCategories(
 ): Promise<Found[]> {
   const categories = await describeCategories(scope, ids)
   return categories.map(({ id, name, handle, isShown, isInShown }) => ({
+    kind: "category",
     id,
     status: !isShown ? "inactive" : isInShown ? "available" : "inactive_above",
     name,

@@ -4,6 +4,10 @@ Each version has what a store notices, and **what an update asks of it** in bold
 
 ## Unreleased
 
+- **Content types of a store's own:** a model in a module of the store and a definition in the plugin's new option `contentTypes` give a store shop locations, events or recipes beside its pages. The helpers `defineContentType`, `entryColumns`, `entryItemColumns` and `field` come from `medusa-plugin-storefront-studio/content-types`. A wrong definition stops the server with a message that names it. In `GET /admin/content/definitions`, a content type has the new keys `has_blocks` and `plural`. Entries of such a type have all that a page has through the API: drafts, versions, translations, sales channels, a preview, and the Store API at `/store/content/entries/:type`. The `path` of the definition says where a storefront has them, and links in blocks and menus lead there as `<type>:<entry id>`. A new code is `unknown_entry`, and `GET /admin/content/storefronts` has the new key `paths`.
+- **A field for a date,** `field.date()`, in blocks, lists and content types. The Store API returns a day as the text `2027-01-31`, or `null`.
+- **Lists in the fields of an entry** are now also in the answer of `GET /store/content/entries/:type`, not only in that of a single entry. None of the plugin's own types with such an answer has a list.
+
 ## 0.1.0 (2026-12-31)
 
 The first release, for Medusa 2.25.1 or later. Begin with the [guide for developers](docs/guides/developers.md) or the [guide for editors](docs/guides/editors.md).
