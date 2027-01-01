@@ -19,6 +19,8 @@ import {
   type ReactNode,
 } from "react"
 import { useTranslation } from "react-i18next"
+import { isRecordKind } from "../../definitions/records"
+import { useTextContext } from "../lib/edited-type"
 import { createLimit } from "../lib/create-limit"
 import {
   recordTexts,
@@ -66,7 +68,10 @@ type Shown = {
   /** Missing for the draft. */
   number?: number
   slug: string
-  /** The page of a record always has something, whatever describes it has. */
+  /**
+   * The page of a record always has something, whatever describes it has. So has an
+   * entry with fields of its own beside its blocks.
+   */
   hasContent: boolean
 }
 
@@ -76,8 +81,9 @@ type Shown = {
  */
 function useNotShown(edited: EditedRecord | undefined, isVersion: boolean) {
   const { t } = useTranslation()
+  const ofType = useTextContext()
   if (!edited) {
-    const context = isVersion ? "version" : undefined
+    const context = isVersion ? "version" : ofType
     const text = (key: string) =>
       t(`storefrontStudio.editor.preview.notShown.${key}`, { context })
     return { title: text("title"), text: text("text") }
@@ -138,7 +144,7 @@ export const Preview = ({
       entry,
       number: version?.data?.number,
       slug: content.slug,
-      hasContent: edited !== undefined || content.blocks.length > 0,
+      hasContent: type !== "page" || content.blocks.length > 0,
     }
   const notShown = useNotShown(edited, version !== undefined)
 
@@ -377,13 +383,15 @@ const PreviewBar = ({
 }) => {
   const { t } = useTranslation()
   const openTab = useOpenTab()
+  const context = useTextContext()
   const notShown = storefront || isLoading ? undefined : textNotShown
   const reason =
     notShown ??
     (page
       ? undefined
       : t(
-          `storefrontStudio.editor.preview.${isLoading ? "versionNotLoaded" : "notStored"}`
+          `storefrontStudio.editor.preview.${isLoading ? "versionNotLoaded" : "notStored"}`,
+          { context }
         ))
 
   return (
@@ -397,7 +405,7 @@ const PreviewBar = ({
           ) : (
             // Nothing for a record that is not known.
             page &&
-            type === "page" && (
+            !isRecordKind(type) && (
               <PageAddress storefront={storefront} page={page} />
             )
           ))}
@@ -455,7 +463,7 @@ const PageAddress = ({
   page: Shown
 }) => {
   const isHomepage = useIsHomepageOf(storefront, entry)
-  return <Address address={pageAddress(storefront, { slug, isHomepage })} />
+  return <Address address={pageAddress(storefront, { type: entry.type, slug, isHomepage })} />
 }
 
 const Address = ({ address }: { address: string }) => {

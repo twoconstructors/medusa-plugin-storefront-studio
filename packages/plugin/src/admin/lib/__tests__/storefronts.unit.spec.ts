@@ -242,6 +242,20 @@ describe("the addresses", () => {
     )
   })
 
+  it("has an entry of another type at the path of its type", () => {
+    const at = (paths?: Record<string, string>) =>
+      pageAddress(storefront({ paths }), {
+        type: "shop",
+        slug: "riga",
+        isHomepage: false,
+      })
+    expect(at({ page: "/:slug", shop: "/shops/:slug" })).toBe(
+      "https://shop.example/lv/shops/riga"
+    )
+    // Such as one whose definition is gone.
+    expect(at({})).toBe("https://shop.example/lv/riga")
+  })
+
   it("has the preview page below it too, with what it needs", () => {
     expect(
       previewAddress(storefront({ preview_path: "/a/b" }), {

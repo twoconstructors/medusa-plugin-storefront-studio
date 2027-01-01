@@ -59,6 +59,9 @@ const TYPE_KEYS = [
 
 /** Names of types that the plugin will have, or that links and answers use. */
 const RESERVED_TYPES = [
+  // The admin's names for what a link can lead to beside entries.
+  "address",
+  "heading",
   "post",
   "post_category",
   "http",

@@ -3,8 +3,9 @@ import { clx, Drawer, Select, Text } from "@medusajs/ui"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { NavLink, useLocation, useNavigate } from "react-router-dom"
-import { sectionGroups } from "../lib/sections"
+import type { SectionGroup } from "../lib/sections"
 import { useEscapeOnTop } from "../lib/use-escape-on-top"
+import { useSectionGroups } from "../lib/use-section-groups"
 import { StudioStyles } from "./studio-styles"
 
 /** Around the screen of every section: our own menu, and the section beside it. */
@@ -25,6 +26,7 @@ export const StorefrontLayout = ({ children }: { children: ReactNode }) => {
 
 const SectionMenu = () => {
   const { t } = useTranslation()
+  const sectionGroups = useSectionGroups()
   return (
     <nav className="sfs-menu" aria-label={t("storefrontStudio.menu.title")}>
       {sectionGroups.map((group) => (
@@ -35,7 +37,7 @@ const SectionMenu = () => {
             leading="compact"
             className="text-ui-fg-muted px-2 py-1"
           >
-            {t(group.label)}
+            {group.label}
           </Text>
           {group.sections.map(({ label, path }) => (
             <NavLink
@@ -50,7 +52,7 @@ const SectionMenu = () => {
               }
             >
               <Text size="small" weight="plus" leading="compact">
-                {t(label)}
+                {label}
               </Text>
             </NavLink>
           ))}
@@ -60,7 +62,7 @@ const SectionMenu = () => {
   )
 }
 
-const useCurrentSection = () => {
+const useCurrentSection = (sectionGroups: SectionGroup[]) => {
   const { pathname } = useLocation()
   return sectionGroups
     .flatMap(({ sections }) => sections)
@@ -71,7 +73,8 @@ const useCurrentSection = () => {
 const SectionSelector = () => {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const current = useCurrentSection()
+  const sectionGroups = useSectionGroups()
+  const current = useCurrentSection(sectionGroups)
 
   return (
     <div className="sfs-selector">
@@ -82,10 +85,10 @@ const SectionSelector = () => {
         <Select.Content>
           {sectionGroups.map((group) => (
             <Select.Group key={group.label}>
-              <Select.Label>{t(group.label)}</Select.Label>
+              <Select.Label>{group.label}</Select.Label>
               {group.sections.map(({ label, path }) => (
                 <Select.Item key={path} value={path}>
-                  {t(label)}
+                  {label}
                 </Select.Item>
               ))}
             </Select.Group>
@@ -105,8 +108,9 @@ const SectionSheet = () => {
   const [isOpen, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
-  const current = useCurrentSection()
-  const name = current ? t(current.label) : ""
+  const sectionGroups = useSectionGroups()
+  const current = useCurrentSection(sectionGroups)
+  const name = current?.label ?? ""
 
   // It does not outlast what it was opened on: when someone goes back, or when
   // there is room for another menu, such as on a phone that is turned.
@@ -173,7 +177,7 @@ const SectionSheet = () => {
               leading="compact"
               className="sfs-sheet-label text-ui-fg-muted"
             >
-              {t(group.label)}
+              {group.label}
             </Text>
             {group.sections.map(({ label, path }) => (
               <NavLink
@@ -184,7 +188,7 @@ const SectionSheet = () => {
               >
                 {({ isActive }) => (
                   <>
-                    {t(label)}
+                    {label}
                     {isActive && <CheckMini aria-hidden />}
                   </>
                 )}

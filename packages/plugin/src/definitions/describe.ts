@@ -64,6 +64,11 @@ export type DefinitionDescription = {
    * plugin's own types, for which its screens have words.
    */
   plural?: string | null
+  /**
+   * Only of a content type: where visitors find an entry, with `:slug` for its
+   * address. `null` for the plugin's own types.
+   */
+  path?: string | null
 }
 
 export type BlockDescription = DefinitionDescription & {
@@ -86,6 +91,7 @@ export const describeContentType = (
   is_named: definition.isNamed ?? false,
   has_blocks: definition.hasBlocks,
   plural: definition.ofStore?.plural ?? null,
+  path: definition.ofStore?.path ?? null,
 })
 
 /** What both have. */

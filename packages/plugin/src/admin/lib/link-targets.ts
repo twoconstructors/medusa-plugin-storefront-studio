@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
 import { parseTarget, type TargetKind } from "../../definitions/links"
 import { QUERY_KEY } from "./entries"
+import { kindKey } from "./link-kinds"
 import { NAMED_FOR, REQUEST, REQUEST_TIMEOUT, type Listed } from "./products"
 import { sdk } from "./sdk"
 import { asShown } from "./use-page-title"
@@ -151,13 +152,13 @@ export function useLinkTargets(
       const name = title === undefined ? undefined : asShown(title)
       if (described?.status === "unknown") {
         return name === undefined
-          ? text(`gone.${target.kind}`)
+          ? text(`gone.${kindKey(target.kind)}`)
           : text("goneNamed", { name })
       }
       return (
         name ??
         (failure || described
-          ? text(`unnamed.${target.kind}`)
+          ? text(`unnamed.${kindKey(target.kind)}`)
           : // It is there in a moment.
             "…")
       )
@@ -167,9 +168,9 @@ export function useLinkTargets(
       const described = find(link)
       return !described || described.status === "available"
         ? undefined
-        : text(
-            `statuses.${described.status}${described.status === "unknown" ? `_${described.kind}` : ""}`
-          )
+        : text(`statuses.${described.status}`, {
+            context: kindKey(described.kind),
+          })
     },
   }
 }

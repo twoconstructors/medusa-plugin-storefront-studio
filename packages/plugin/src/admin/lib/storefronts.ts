@@ -14,7 +14,10 @@ export type Storefront = {
   page_path: string
   /** Where a product's page is, below `url`, with `:handle` for its handle. */
   product_path: string
-  /** The same for the other kinds, by the kind. */
+  /**
+   * The same for an entry of any type, and for a collection and a category, by the
+   * name of the type.
+   */
   paths: Record<string, string>
 }
 
@@ -58,12 +61,22 @@ export function isHomepageOf(
   return homepage?.entry_id === entryId
 }
 
-/** Where visitors find a page. */
+/** A path of the plugin's options, with what an entry has in place of `:slug`. */
+export const pathAt = (pattern: string, slug: string): string =>
+  pattern.split(":slug").join(slug)
+
+/** Where visitors find a page, or an entry of another type with an address. */
 export const pageAddress = (
-  { url, page_path }: Storefront,
-  { slug, isHomepage }: { slug: string; isHomepage: boolean }
+  { url, page_path, paths }: Storefront,
+  {
+    type = "page",
+    slug,
+    isHomepage,
+  }: { type?: string; slug: string; isHomepage: boolean }
 ): string =>
-  isHomepage ? url : url + page_path.split(":slug").join(slug)
+  isHomepage
+    ? url
+    : url + pathAt((type === "page" ? undefined : paths[type]) ?? page_path, slug)
 
 /** Where visitors see an entry, or why nobody can be sent there. */
 export type LivePage =
@@ -78,7 +91,7 @@ export type LivePage =
  * that shows its live channels. Its draft can have others of both already.
  */
 export function livePageOf(
-  entry: { id: string; live: { slug: string } | null },
+  entry: { id: string; type?: string; live: { slug: string } | null },
   {
     storefronts,
     channelIds,
@@ -108,6 +121,7 @@ export function livePageOf(
   }
   return {
     address: pageAddress(storefront, {
+      type: entry.type,
       slug: entry.live.slug,
       isHomepage: isHomepageOf(storefront, entry.id, homepages),
     }),

@@ -95,6 +95,7 @@ export const BlockList = ({
   refused,
   problems,
   hasTitle,
+  canAdd = true,
   translating,
   openKeys,
   onOpenChange,
@@ -110,6 +111,8 @@ export const BlockList = ({
   problems: Record<string, ContentError>
   /** Whether "Blocks" stands above them, and not only for a screen reader. */
   hasTitle: boolean
+  /** Not when the type has no blocks any more, where those left can only go. */
+  canAdd?: boolean
   /** Missing for the original. */
   translating?: Translating
   /** Of the blocks, and of the items in them. */
@@ -282,7 +285,7 @@ export const BlockList = ({
           </ol>
         </Sortable>
       )}
-      {!translating && (
+      {!translating && canAdd && (
         <Button
           id={ADD_BUTTON_ID}
           type="button"
@@ -380,9 +383,11 @@ const Block = ({
   const listOf = (field: FieldDescription) =>
     definition && (
       <ListField
-        blockType={definition}
+        group="block_types"
+        ownerType={definition}
         field={field}
-        block={block}
+        owner={block}
+        path={blockFieldPath(key, field.name)}
         refused={refused}
         problems={problems}
         translating={translating}
@@ -624,6 +629,7 @@ const Block = ({
                 }
               />
               <Leftovers
+                group="block_types"
                 owner={block}
                 definition={definition}
                 pathOf={pathOf}

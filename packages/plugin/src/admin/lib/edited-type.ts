@@ -1,8 +1,19 @@
 import { createContext, useContext } from "react"
-import type { RecordKind } from "../../definitions/records"
+import { isRecordKind } from "../../definitions/records"
+import type { DefinitionGroup } from "./definitions"
 
-/** The content types that have an editor. Those of the settings and of a menu are pages of their own. */
-export type EditedType = "page" | RecordKind | "settings" | "menu"
+/**
+ * A content type with an editor: one of the plugin's own, such as `page`, or one that
+ * the store adds.
+ */
+export type EditedType = string
+
+/** Those of the plugin itself. What describes a record of Medusa is one of them too. */
+const OWN_TYPES = ["page", "settings", "menu"]
+
+/** Whether the store has added the type, so that our texts can only say "entry". */
+export const isStoreType = (type: string): boolean =>
+  !OWN_TYPES.includes(type) && !isRecordKind(type)
 
 /** Around every form of a draft, in the page editor and on the page of the settings. */
 export const DRAFT_FORM = ".sfs-draft"
@@ -24,17 +35,31 @@ export const EditedTypeContext = createContext<EditedType>("page")
 
 /**
  * For `t`, as its `context`: the texts of the editor are about a page, and those
- * that do not fit another type have one of their own for it.
+ * that do not fit another type have one of their own for it. Any type of the store
+ * has those for an "entry".
  */
-export const useTextContext = () =>
+export const useTextContext = (): string | undefined =>
   textContextOf(useContext(EditedTypeContext))
 
-/** What a collection and a category have is called their content, in the same texts. */
-export const textContextOf = (
-  type: EditedType
-): "product" | "record" | "settings" | "menu" | undefined =>
-  type === "page"
-    ? undefined
-    : type === "collection" || type === "category"
-      ? "record"
-      : type
+/**
+ * The same outside of it, for what is about an entry of the type. What a collection and
+ * a category have is called their content, in the same texts.
+ */
+export const textContextOf = (type: EditedType): string | undefined => {
+  if (type === "page") {
+    return undefined
+  }
+  if (isStoreType(type)) {
+    return "entry"
+  }
+  return isRecordKind(type) && type !== "product" ? "record" : type
+}
+
+/**
+ * Whether a page or a product can be chosen for the links of a form. Not in our own
+ * types' fields, where only an address makes sense, such as that of an Instagram page.
+ */
+export const useHasTargets = (group: DefinitionGroup): boolean => {
+  const type = useContext(EditedTypeContext)
+  return group === "block_types" || isStoreType(type)
+}

@@ -2,8 +2,8 @@ import type { AuthenticatedMedusaRequest } from "@medusajs/framework/http"
 import { Modules } from "@medusajs/framework/utils"
 import {
   isAddressed,
+  isRecordKind,
   parseTarget,
-  recordKinds,
   toStoreText,
   type RecordKind,
   type TargetKind,
@@ -132,9 +132,6 @@ export async function describeLinks(
     return { link, kind, status, name, url, sales_channel_ids, locales }
   })
 }
-
-const isRecordKind = (kind: TargetKind): kind is RecordKind =>
-  (recordKinds as string[]).includes(kind)
 
 const NOTHING = {
   name: null,

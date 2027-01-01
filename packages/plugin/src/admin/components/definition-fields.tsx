@@ -17,6 +17,7 @@ import {
   useDefinitionTexts,
   type DefinitionGroup,
 } from "../lib/definitions"
+import { useHasTargets } from "../lib/edited-type"
 import { fieldRows } from "../lib/field-rows"
 import { isUnshowable, misfitOf } from "../lib/misfits"
 import { idsIn } from "../lib/references"
@@ -148,6 +149,7 @@ const DefinitionField = ({
   onChange: (value: FieldValue, isTyped: boolean) => void
 }) => {
   const { kind, required, options } = field
+  const hasTargets = useHasTargets(group)
   const {
     fieldLabelOf,
     fieldDescriptionOf,
@@ -203,7 +205,7 @@ const DefinitionField = ({
               description: optionDescriptionOf(type, field, option),
             }))}
             hint={hint}
-            hasTargets={group === "block_types"}
+            hasTargets={hasTargets}
             value={isBroken ? undefined : value}
             onChange={onChange}
           />

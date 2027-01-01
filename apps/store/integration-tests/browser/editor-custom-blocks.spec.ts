@@ -839,15 +839,15 @@ test("a block that is switched off is not offered, and works where it is", async
   post,
 }) => {
   const off = new Set(["testimonial"])
+  let types: string[] = []
   await page.route("**/admin/content/definitions", async (route) => {
     const answer = await route.fetch()
     const definitions = await answer.json()
     for (const block of definitions.block_types) {
       block.is_enabled = !off.has(block.type)
     }
+    types = definitions.block_types.map(({ type }) => type)
     await route.fulfill({ response: answer, json: definitions })
-    // The next time, all of them.
-    definitions.block_types.forEach(({ type }) => off.add(type))
   })
   const { entry } = await post(
     ENTRIES,
@@ -878,6 +878,7 @@ test("a block that is switched off is not offered, and works where it is", async
   await publishPage(page)
   await expectLive(page, "About")
 
+  types.forEach((type) => off.add(type))
   await page.reload()
   await addButton(page).click()
   await expect(drawer(page)).toContainText("There are no blocks to add.")

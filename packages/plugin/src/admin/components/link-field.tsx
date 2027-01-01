@@ -1,27 +1,14 @@
-import {
-  DocumentText,
-  FolderOpen,
-  Link,
-  PencilSquare,
-  ShoppingBag,
-  Tag,
-} from "@medusajs/icons"
+import { Link, PencilSquare } from "@medusajs/icons"
 import { Badge, clx, IconButton, Input } from "@medusajs/ui"
-import { useState, type ComponentType } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
-import { parseTarget, type TargetKind } from "../../definitions/links"
+import { parseTarget } from "../../definitions/links"
+import { iconOf, useLinkKinds } from "../lib/link-kinds"
 import { useLinkTargets } from "../lib/link-targets"
 import type { ControlProps } from "./form-field"
 import { LinkDrawer } from "./link-drawer"
 import { NamesAgain } from "./names-failure"
-
-export const TARGET_ICONS: Record<TargetKind, ComponentType> = {
-  page: DocumentText,
-  product: ShoppingBag,
-  collection: Tag,
-  category: FolderOpen,
-}
 
 /**
  * A link: an address that is typed, or the name of what was chosen in the drawer
@@ -61,9 +48,10 @@ export const LinkField = ({
   // Not while it is typed, and never where only an address makes sense.
   const target = hasTargets && typed !== value ? parseTarget(value) : undefined
   const names = useLinkTargets([value], error)
+  const kinds = useLinkKinds()
   const problem = names.problemOf(value)
   const isGone = names.find(value)?.status === "unknown"
-  const Icon = target && TARGET_ICONS[target.kind]
+  const Icon = target && iconOf(target.kind)
   const targetId = `${id}-target`
 
   return (
@@ -88,7 +76,7 @@ export const LinkField = ({
                 {names.textOf(value)}
               </span>
               <Badge size="2xsmall" className="shrink-0">
-                {text(`kinds.${target.kind}`)}
+                {kinds.nameOf(target.kind)}
               </Badge>
             </span>
             <IconButton

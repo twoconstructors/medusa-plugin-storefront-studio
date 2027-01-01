@@ -47,6 +47,7 @@ export {
 export { isLocaleCode, ORIGINAL } from "./locales"
 export { productReferences, type ProductReference } from "./products"
 export {
+  isRecordKind,
   pickRecordIds,
   RECORD_KEYS,
   recordIn,

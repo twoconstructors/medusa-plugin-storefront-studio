@@ -424,6 +424,13 @@ export const withTranslatedTexts = (
 ): EditedBlock =>
   mapItems(withOwnTexts(block, locale), (item) => withOwnTexts(item, locale))
 
+/** The items of a block or of the entry itself as visitors see them in a language. */
+export const withTranslatedItems = <Owner extends ListOwner>(
+  owner: Owner,
+  locale: string
+): Owner =>
+  mapItems<Owner, EditedItem>(owner, (item) => withOwnTexts(item, locale))
+
 const withOwnTexts = <Owner extends DraftBlock | DraftItem>(
   owner: Owner,
   locale: string

@@ -4,12 +4,11 @@ import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
 import { parseLink, parseTarget, type TargetKind } from "../../definitions/links"
 import { choiceTexts } from "../lib/choices"
+import { kindKey, useLinkKinds } from "../lib/link-kinds"
 import { toLink, useLinkTargets } from "../lib/link-targets"
 import { ActionButton } from "./action-button"
 import { FormField } from "./form-field"
 import { SearchedChoice } from "./searched-choice"
-
-const TARGET_KINDS = ["page", "product", "collection", "category"] as const
 
 /** A `heading` leads nowhere. Only an item of a menu can be one. */
 export type LinkKind = TargetKind | "address" | "heading"
@@ -42,7 +41,11 @@ export function linkOf({ kind, values }: LinkChoice): string | null {
   return kind === "address" ? parseLink(value) : toLink(kind, value)
 }
 
-/** A page, a product, a collection, a category or a web address for a link. */
+/** The key of what to say when nothing is chosen yet. */
+export const missingKey = (kind: LinkKind): string =>
+  `storefrontStudio.editor.linkTarget.missing.${kind === "address" ? kind : kindKey(kind)}`
+
+/** A page, an entry, a product, a collection, a category or a web address for a link. */
 export const LinkDrawer = ({
   fieldId,
   current,
@@ -144,7 +147,9 @@ export const LinkDrawer = ({
               {t("storefrontStudio.dialog.cancel")}
             </Button>
             <ActionButton
-              reason={isEmpty ? text(`missing.${choice.kind}`) : undefined}
+              reason={
+                isEmpty ? t(missingKey(choice.kind)) : undefined
+              }
               onClick={submit}
             >
               {text("save")}
@@ -181,7 +186,8 @@ export const LinkChoiceFields = ({
     kind === "address" || kind === "heading" || value === ""
       ? ""
       : toLink(kind, value)
-  const kinds: LinkKind[] = [...TARGET_KINDS, "address"]
+  const { kinds: targets, nameOf } = useLinkKinds()
+  const kinds: LinkKind[] = [...targets, "address"]
   if (hasHeading) {
     kinds.push("heading")
   }
@@ -214,7 +220,7 @@ export const LinkChoiceFields = ({
             <Select.Content className="sfs-options">
               {kinds.map((kind) => (
                 <Select.Item key={kind} value={kind}>
-                  {text(`kinds.${kind}`)}
+                  {nameOf(kind)}
                 </Select.Item>
               ))}
             </Select.Content>
@@ -225,7 +231,7 @@ export const LinkChoiceFields = ({
         <FormField
           // Another control for each kind, so that none keeps an open list.
           key={kind}
-          label={text(`kinds.${kind}`)}
+          label={nameOf(kind)}
           kind={kind === "address" ? undefined : "collection"}
           error={
             isRefused
@@ -250,7 +256,7 @@ export const LinkChoiceFields = ({
             ) : (
               <SearchedChoice
                 {...control}
-                label={text(`kinds.${kind}`)}
+                label={nameOf(kind)}
                 kind={kind}
                 value={value}
                 name={

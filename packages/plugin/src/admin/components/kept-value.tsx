@@ -2,10 +2,18 @@ import { Button } from "@medusajs/ui"
 import { use, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError, DefinitionDescription } from "../../definitions"
-import type { EditedBlock, EditedItem } from "../lib/blocks"
-import { labelFromName, useDefinitionTexts } from "../lib/definitions"
+import type { EditedBlock } from "../lib/blocks"
+import {
+  labelFromName,
+  useDefinitionTexts,
+  type DefinitionGroup,
+} from "../lib/definitions"
 import { leftoverPath, type DraftParts } from "../lib/draft-parts"
-import { leftoversOf, withoutLeftover } from "../lib/leftovers"
+import {
+  leftoversOf,
+  withoutLeftover,
+  type LeftoverOwner,
+} from "../lib/leftovers"
 import { useContentErrorText } from "../lib/use-content-error-text"
 import { useCopy } from "../lib/use-copy"
 import {
@@ -17,8 +25,11 @@ import {
 import { AskPrompt } from "./ask-prompt"
 import { controlAt, ErrorHint } from "./form-field"
 
-/** The form of a block or of an item. Its button names it in `aria-controls`. */
-const FORM = ".sfs-block-fields, .sfs-item-fields"
+/**
+ * The form of a block or of an item, or the one around them with the entry's own
+ * fields. Its button or its tab names it in `aria-controls`.
+ */
+const FORM = ".sfs-block-fields, .sfs-item-fields, .sfs-editor-form"
 
 const takeOutsIn = (form: Element | null | undefined): HTMLElement[] => [
   ...(form?.querySelectorAll<HTMLElement>("[data-take-out]") ?? []),
@@ -171,17 +182,20 @@ export const MisfitValue = ({
 }
 
 /**
- * Below the fields of a block or an item: what it has in fields that are gone, and
+ * Below the fields of a block, an item or the entry itself: what it has in fields that are gone, and
  * the translations that no language shows.
  */
 export const Leftovers = ({
+  group,
   owner,
   definition,
   pathOf,
   errors,
   onChange,
 }: {
-  owner: EditedBlock | EditedItem
+  /** Of what the definition is of, or is in. */
+  group: DefinitionGroup
+  owner: LeftoverOwner
   definition: DefinitionDescription
   pathOf: (name: string) => string
   /** By path, why they stop a publish. A field that is gone does not. */
@@ -189,7 +203,7 @@ export const Leftovers = ({
   onChange: (parts: DraftParts) => void
 }) => {
   const { t } = useTranslation()
-  const { fieldLabelOf } = useDefinitionTexts("block_types")
+  const { fieldLabelOf } = useDefinitionTexts(group)
   const { locales, nameOf } = use(LanguagesContext)
   const errorText = useContentErrorText([])
   const leftovers = leftoversOf(owner, definition, locales)

@@ -9,6 +9,7 @@ import { isMissing, useErrorText } from "../lib/use-error-text"
  */
 export const LoadFailure = ({
   texts,
+  context,
   error,
   reason,
   isFetching,
@@ -16,6 +17,8 @@ export const LoadFailure = ({
   onClose,
 }: {
   texts: string
+  /** Of these texts, where they are not about a page. */
+  context?: string
   error: unknown
   /** In place of the words of the error. */
   reason?: string
@@ -37,7 +40,7 @@ export const LoadFailure = ({
       <div className="flex flex-col items-center gap-y-1">
         <ExclamationCircle className="text-ui-fg-subtle" />
         <Text size="small" leading="compact" weight="plus">
-          {t(isGone ? `${texts}.missing.title` : `${texts}.error`)}
+          {t(isGone ? `${texts}.missing.title` : `${texts}.error`, { context })}
         </Text>
         <Text size="small" className="text-ui-fg-muted">
           {isGone ? t(`${texts}.missing.text`) : (reason ?? errorText(error))}
@@ -50,7 +53,7 @@ export const LoadFailure = ({
           variant="secondary"
           onClick={onClose}
         >
-          {t(`${texts}.missing.back`)}
+          {t(`${texts}.missing.back`, { context })}
         </Button>
       ) : (
         <Button

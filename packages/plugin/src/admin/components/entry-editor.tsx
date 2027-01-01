@@ -2,7 +2,8 @@ import { FocusModal, Input, Skeleton, Tabs } from "@medusajs/ui"
 import { useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useHref, useLocation, useNavigate } from "react-router-dom"
-import { recordIn, recordKinds } from "../../definitions/records"
+import type { FieldDescription } from "../../definitions"
+import { isRecordKind, recordIn, recordKinds } from "../../definitions/records"
 import { suggestSlug } from "../../definitions/slug"
 import { itemsOf, keyNear } from "../lib/blocks"
 import {
@@ -26,7 +27,10 @@ import type { Undone } from "../lib/draft-store"
 import { isDragging } from "../lib/dragging"
 import {
   EditedTypeContext,
+  isForSearch,
+  isStoreType,
   textContextOf,
+  useTextContext,
   type EditedType,
 } from "../lib/edited-type"
 import {
@@ -39,6 +43,7 @@ import {
 } from "../lib/entries"
 import { isHomepage } from "../lib/homepages"
 import { ImageSavedContext } from "../lib/image-saved"
+import { asOwner } from "../lib/leftovers"
 import { placesOf, shownPath, type Place } from "../lib/places"
 import { returnFocusTo } from "../lib/return-focus"
 import {
@@ -49,6 +54,7 @@ import {
 } from "../lib/sections"
 import { useEditorLanguages } from "../lib/use-editor-languages"
 import { isMissing } from "../lib/use-error-text"
+import { useAddressOf } from "../lib/use-address-of"
 import { asShown } from "../lib/use-page-title"
 import { LanguagesContext } from "../lib/use-readable"
 import { useShownStorefronts } from "../lib/use-storefronts"
@@ -73,7 +79,8 @@ import { EditorViews } from "./editor-views"
 import { focusField, focusOn, focusUndone, FormField } from "./form-field"
 import { History, type ChosenVersion } from "./history"
 import { LanguageSwitches } from "./language-switches"
-import { itemButton } from "./list-field"
+import { Leftovers } from "./kept-value"
+import { itemButton, ListField } from "./list-field"
 import { LivePageMessage, LiveRecordMessage } from "./live-message"
 import { LoadFailure } from "./load-failure"
 import { Preview } from "./preview"
@@ -89,7 +96,7 @@ import { VersionBar } from "./version-bar"
 /** The tab that has no form. */
 const HISTORY = "history"
 
-/** The button that opens a new page. The list has one, and never two. */
+/** The button that opens a new entry. A list has one, and never two. */
 export const CREATE_BUTTON_ID = "sfs-create-page"
 
 /** Above the list of the products, which has no button for a new one. */
@@ -105,9 +112,10 @@ const textsOf = (type: EditedType) => {
 }
 
 /**
- * The full-screen editor of a page, or of what describes a record of Medusa, over the
- * list that it was opened from. That list's search and filters stay in the address. One
- * that was opened from Medusa's page of the record leads back there.
+ * The full-screen editor of a page, of an entry of a type that the store adds, or of
+ * what describes a record of Medusa, over the list that it was opened from. That list's
+ * search and filters stay in the address. One that was opened from Medusa's page of the
+ * record leads back there.
  */
 export const EntryEditor = ({
   type,
@@ -115,7 +123,7 @@ export const EntryEditor = ({
   onCreated,
 }: {
   type: EditedType
-  /** Missing for a new page. A description is created before it is opened. */
+  /** Missing for a new entry. A description is created before it is opened. */
   entryId: string | undefined
   onCreated?: (entryId: string) => void
 }) => {
@@ -127,8 +135,9 @@ export const EntryEditor = ({
   const refreshLists = useRefreshLists()
   const [opener] = useState(() => document.activeElement)
   const texts = textsOf(type)
+  const context = textContextOf(type)
   const described = opened.data?.entry && recordIn(opened.data.entry)
-  /** Missing for a page. It has a title, an address and channels of its own. */
+  /** Missing for anything else, which has a title, an address and channels of its own. */
   const record = useEditedRecord(described)
 
   const showList = () =>
@@ -182,7 +191,7 @@ export const EntryEditor = ({
             opener.isConnected
           ) {
             opener.focus()
-          } else if (type === "page") {
+          } else if (!isRecordKind(type)) {
             document.getElementById(CREATE_BUTTON_ID)?.focus()
           } else if (!described || !focusRowMenu(described.id)) {
             document.getElementById(PRODUCTS_HEADING_ID)?.focus()
@@ -218,19 +227,20 @@ export const EntryEditor = ({
           <>
             <EditorHeader>
               <FocusModal.Title asChild>
-                <h1 className="sr-only">{t(`${texts}.title`)}</h1>
+                <h1 className="sr-only">{t(`${texts}.title`, { context })}</h1>
               </FocusModal.Title>
             </EditorHeader>
             {opened.isError ? (
               <LoadFailure
                 texts={texts}
+                context={context}
                 error={opened.error}
                 isFetching={opened.isFetching}
                 onRetry={() => opened.refetch()}
                 onClose={showList}
               />
             ) : (
-              <Loading text={t(`${texts}.loading`)} />
+              <Loading text={t(`${texts}.loading`, { context })} />
             )}
           </>
         )}
@@ -252,6 +262,9 @@ const Editor = ({
   onCreated: ((entryId: string) => void) | undefined
 }) => {
   const { t } = useTranslation()
+  const context = useTextContext()
+  const addressOf = useAddressOf(type)
+  /** A page, or an entry of the store's: with a title, an address and Settings. */
   const isPage = record === undefined
   const { definition, blockTypes, entry: openedEntry, wasPublished } = opened
   const known = useEditorLanguages()
@@ -366,6 +379,10 @@ const Editor = ({
     const isInContent =
       !isPage ||
       block !== undefined ||
+      // What is left over is there, whatever its field is for.
+      place.shownAt !== undefined ||
+      (field !== undefined &&
+        (item !== undefined || !isForSearch(field.name))) ||
       originalPath(path) === "title" ||
       (path === "slug" && !isPublished)
     // The addresses and the channels in Settings are there in every language.
@@ -391,6 +408,8 @@ const Editor = ({
     setChosen(undefined)
   }
 
+  /** Blocks from when the type had them stop every save until they are taken out. */
+  const hasBlocks = definition.has_blocks !== false || content.blocks.length > 0
   const contentTab = useRef<HTMLButtonElement>(null)
   const restore = useRestore(editor, {
     onRestored: () => {
@@ -422,17 +441,21 @@ const Editor = ({
       setLocale(undefined)
       openTab("content")
     }
-    // Only blocks have lists here.
-    if (whole?.block !== undefined && whole.item) {
+    if (whole?.item) {
       const { block } = whole
       const { list, key } = whole.item
-      const listPath = blockFieldPath(block, list)
+      const listPath =
+        block === undefined ? ownFieldPath(list) : blockFieldPath(block, list)
       const itemsIn = (content: EditedContent) =>
         itemsOf(
-          content.blocks.find(({ key }) => key === block),
+          block === undefined
+            ? content
+            : content.blocks.find(({ key }) => key === block),
           list
         )
-      openBlock(block, true)
+      if (block !== undefined) {
+        openBlock(block, true)
+      }
       const next = keyNear(key, itemsIn(before), itemsIn(after))
       setTarget({
         focus: () =>
@@ -461,9 +484,7 @@ const Editor = ({
   }
   const reasonNotToStep =
     progress === "publishing"
-      ? t("storefrontStudio.editor.undo.publishing", {
-          context: textContextOf(type),
-        })
+      ? t("storefrontStudio.editor.undo.publishing", { context })
       : isRestoring
         ? t("storefrontStudio.editor.publish.reasons.restoring")
         : chosen && t("storefrontStudio.editor.undo.viewing")
@@ -483,26 +504,53 @@ const Editor = ({
     seo_image: t("storefrontStudio.editor.search.image"),
   }
   const searchTitleId = useId()
-  /** The fields of the type: of a page those for search engines. */
-  const ownFields = (hints?: Record<string, string>) =>
+  const listOf = (field: FieldDescription) => (
+    <ListField
+      group="content_types"
+      ownerType={definition}
+      field={field}
+      owner={{ fields: content.fields }}
+      path={ownFieldPath(field.name)}
+      refused={refused}
+      problems={problemByPath}
+      translating={translating}
+      openKeys={openBlocks}
+      onOpenChange={openBlock}
+      store={store}
+    />
+  )
+  const searchFields = isPage
+    ? definition.fields.filter(({ name }) => isForSearch(name))
+    : []
+  /** What visitors see: none of a page, which has only blocks. */
+  const contentFields = definition.fields.filter(
+    (field) => !searchFields.includes(field)
+  )
+  /** The form of some fields of the type. */
+  const ownFields = (
+    fields: FieldDescription[],
+    hints?: Record<string, string>
+  ) =>
     translating ? (
       <TranslationFields
         // Each language has its own, and what is done there stays there.
         key={`own-${translating.language.code}`}
         group="content_types"
-        definition={definition}
+        definition={{ ...definition, fields }}
         pathOf={ownFieldPath}
         translating={translating}
         hints={hints}
+        listOf={listOf}
       />
     ) : (
       <DefinitionFields
         group="content_types"
-        definition={definition}
+        definition={{ ...definition, fields }}
         values={content.fields}
         pathOf={ownFieldPath}
         errors={errors}
         hints={hints}
+        listOf={listOf}
         onChange={(name, value, isTyped) =>
           store.change({ [ownFieldPath(name)]: value }, isTyped)
         }
@@ -604,7 +652,7 @@ const Editor = ({
                 {record ? (
                   <>
                     <DescribedRecordNotice record={record} />
-                    {ownFields()}
+                    {ownFields(contentFields)}
                   </>
                 ) : translating ? (
                   <TranslationField
@@ -624,7 +672,7 @@ const Editor = ({
                       hint={
                         isPublished
                           ? undefined
-                          : t("storefrontStudio.editor.titleHint")
+                          : t("storefrontStudio.editor.titleHint", { context })
                       }
                     >
                       {(control) => (
@@ -633,7 +681,9 @@ const Editor = ({
                           ref={titleInput}
                           className="sfs-input"
                           autoComplete="off"
-                          placeholder={t("storefrontStudio.editor.titleExample")}
+                          placeholder={t(
+                            "storefrontStudio.editor.titleExample"
+                          )}
                           value={content.title}
                           onChange={(event) => changeTitle(event.target.value)}
                         />
@@ -655,7 +705,12 @@ const Editor = ({
                           hint={
                             followsTitle.current
                               ? t("storefrontStudio.editor.address.hint")
-                              : undefined
+                              : isStoreType(type) && content.slug !== ""
+                                ? t(
+                                    "storefrontStudio.editor.publish.summary.goesLiveAt",
+                                    { address: addressOf(content.slug) }
+                                  )
+                                : undefined
                           }
                         />
                         <div className="sfs-editor-line-between border-b" />
@@ -663,19 +718,35 @@ const Editor = ({
                     )}
                   </>
                 )}
-                <BlockList
-                  key={`blocks-${language?.code}`}
-                  blockTypes={blockTypes}
-                  blocks={content.blocks}
-                  stored={stored.blocks}
-                  refused={refused}
-                  problems={problemByPath}
-                  hasTitle={!isPage || !isPublished}
-                  translating={translating}
-                  openKeys={openBlocks}
-                  onOpenChange={openBlock}
-                  store={store}
-                />
+                {isPage && ownFields(contentFields)}
+                {isStoreType(type) && !translating && (
+                  <Leftovers
+                    group="content_types"
+                    owner={asOwner(content)}
+                    definition={definition}
+                    pathOf={ownFieldPath}
+                    errors={problemByPath}
+                    onChange={(parts) => store.change(parts)}
+                  />
+                )}
+                {hasBlocks && (
+                  <BlockList
+                    key={`blocks-${language?.code}`}
+                    blockTypes={blockTypes}
+                    blocks={content.blocks}
+                    stored={stored.blocks}
+                    refused={refused}
+                    problems={problemByPath}
+                    hasTitle={
+                      !isPage || !isPublished || contentFields.length > 0
+                    }
+                    translating={translating}
+                    openKeys={openBlocks}
+                    onOpenChange={openBlock}
+                    canAdd={definition.has_blocks !== false}
+                    store={store}
+                  />
+                )}
               </Tabs.Content>
               {isPage && (
                 <Tabs.Content
@@ -710,13 +781,15 @@ const Editor = ({
                     }
                   />
                   {/* Only these follow the language that is chosen. */}
-                  <SettingsSection
-                    key={`search-${language?.code}`}
-                    id={searchTitleId}
-                    title={t("storefrontStudio.editor.search.title")}
-                  >
-                    {ownFields(searchHints)}
-                  </SettingsSection>
+                  {searchFields.length > 0 && (
+                    <SettingsSection
+                      key={`search-${language?.code}`}
+                      id={searchTitleId}
+                      title={t("storefrontStudio.editor.search.title")}
+                    >
+                      {ownFields(searchFields, searchHints)}
+                    </SettingsSection>
+                  )}
                 </Tabs.Content>
               )}
               <Tabs.Content
@@ -779,11 +852,15 @@ const Editor = ({
 /** What is edited, by its name, and that name in the texts about its publish. */
 function useTitles(pageTitle: string, edited: EditedRecord | undefined) {
   const { t } = useTranslation()
+  const context = useTextContext()
   if (!edited) {
-    const title = asShown(pageTitle) || t("storefrontStudio.editor.untitled")
+    const title =
+      asShown(pageTitle) || t("storefrontStudio.editor.untitled", { context })
     return {
       title,
-      summaryTitle: t("storefrontStudio.editor.publish.summary.title", { title }),
+      summaryTitle: t("storefrontStudio.editor.publish.summary.title", {
+        title,
+      }),
       doneText: t("storefrontStudio.editor.publish.done", { title }),
     }
   }

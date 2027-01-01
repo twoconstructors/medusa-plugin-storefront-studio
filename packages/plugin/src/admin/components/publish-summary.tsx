@@ -32,6 +32,7 @@ import { isSame } from "../lib/is-same"
 import type { Languages } from "../lib/languages"
 import { useSalesChannels } from "../lib/sales-channels"
 import type { LanguageStatus } from "../lib/translation-status"
+import { useAddressOf } from "../lib/use-address-of"
 import { useSince, useWordList } from "../lib/use-edited-at"
 import { useErrorText } from "../lib/use-error-text"
 import { useSummaryLines, type SummaryLine } from "../lib/use-summary-lines"
@@ -161,6 +162,7 @@ export const PublishSummary = ({
             </Changes>
           ) : (
             <GoesLive
+              type={definition.type}
               // Without an address, the publish says that it is missing.
               slug={
                 definition.is_addressed === false ? undefined : content.slug
@@ -244,16 +246,19 @@ const Section = ({
 
 /** In place of the list for an entry that nobody sees yet, or not any more. */
 const GoesLive = ({
+  type,
   slug,
 }: {
+  type: string
   /** Missing for a type without an address of its own. */
   slug: string | undefined
 }) => {
   const { t } = useTranslation()
   const context = useTextContext()
+  const addressOf = useAddressOf(type)
   const text = (key: string) =>
     t(`storefrontStudio.editor.publish.summary.${key}`, {
-      address: slug === undefined ? undefined : `/${slug}`,
+      address: slug === undefined ? undefined : addressOf(slug),
       context,
     })
   return (

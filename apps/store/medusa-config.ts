@@ -46,7 +46,8 @@ module.exports = defineConfig({
             module: "locations",
             model: ShopLocation,
             fields: {
-              address: field.textarea({ required: true }),
+              // Beside the address of its page, which the editor calls "Address".
+              address: field.textarea({ label: "Street address", required: true }),
               phone: field.text(),
               photo: field.image(),
               summary: field.textarea(),

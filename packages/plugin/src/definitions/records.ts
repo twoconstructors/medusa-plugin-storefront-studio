@@ -11,6 +11,9 @@ export type RecordKey = (typeof RECORD_KEYS)[RecordKind]
 
 export const recordKinds = Object.keys(RECORD_KEYS) as RecordKind[]
 
+export const isRecordKind = (type: string): type is RecordKind =>
+  (recordKinds as string[]).includes(type)
+
 /** The record that an entry describes. All are `null` for one that describes none. */
 export type RecordIds = Record<RecordKey, string | null>
 
