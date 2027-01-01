@@ -1,8 +1,9 @@
 /**
  * What a store can subscribe to. Each has
- * `{ id, type, product_id, slug, locales }`. `product_id` is `null` for an entry
- * that describes no product. One that does has no address, so its `slug` is always
- * `null`. A publish that changed the address adds `previous_slug`, and the `slug`
+ * `{ id, type, product_id, collection_id, category_id, slug, locales }`. Of the
+ * three ids of Medusa's records, one is there for an entry that describes such a
+ * record, and the others are `null`. It has no address, so its `slug` is always
+ * `null` too. A publish that changed the address adds `previous_slug`, and the `slug`
  * of a deleted entry is `null` when it was not live. `locales` is a list of
  * `{ locale, slug }`, with `previous_slug` as well, for the languages that have an
  * address of their own or had one before the publish.
@@ -17,7 +18,7 @@ export const EntryEvents = {
  * Sent when an alt text of an image was changed, in the original or in another
  * language, but not in Medusa's own screen. Has `{ id, entries }`. `entries` are
  * those that are live with the image, each as an entry's own event has it:
- * `{ id, type, product_id, slug, locales }`. One that got the image in Medusa's
+ * `{ id, type, product_id, collection_id, category_id, slug, locales }`. One that got the image in Medusa's
  * screen is not among them.
  */
 export const ImageEvents = {

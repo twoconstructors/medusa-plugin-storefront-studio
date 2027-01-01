@@ -268,6 +268,8 @@ medusaIntegrationTestRunner({
             id: expect.stringMatching(/^sfentry_/),
             type: "settings",
             product_id: null,
+            collection_id: null,
+            category_id: null,
             status: "draft",
             created_at: expect.any(String),
             published_at: null,
@@ -703,7 +705,7 @@ medusaIntegrationTestRunner({
 
         const event = {
           name: EntryEvents.PUBLISHED,
-          data: { id, type: "settings", product_id: null, slug: null },
+          data: { id, type: "settings", product_id: null, collection_id: null, category_id: null, slug: null },
         }
         expect(await eventsSoFar()).toMatchObject([event, event])
       })

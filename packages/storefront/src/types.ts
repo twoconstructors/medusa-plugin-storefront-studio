@@ -73,16 +73,20 @@ export type EntrySummary<Fields = FieldValues> = {
   type: string
   /** The product that a description is for. `null` for every other type. */
   product_id: string | null
+  /** The collection that it is the content of. `null` for every other type. */
+  collection_id: string | null
+  /** The product category that it is the content of. `null` for every other type. */
+  category_id: string | null
   /** The language of the answer. `null` for the original. */
   locale: string | null
   /**
-   * `""` for the description of a product, whose title Medusa has, and for site
-   * settings.
+   * `""` for what describes a product, a collection or a category, whose name
+   * Medusa has, and for site settings.
    */
   title: string
   /**
-   * The whole address. Do not take it for one part of a path. `""` for the
-   * description of a product, which is where the product is, and for site settings.
+   * The whole address. Do not take it for one part of a path. `""` for what
+   * describes a product, a collection or a category, and for site settings.
    */
   slug: string
   /** Where the entry is live: the original first, then the other languages. */
@@ -110,6 +114,30 @@ export type PreviewEntry<Fields = FieldValues> = Omit<
 export type ProductEntry = Entry<ProductFields> & {
   type: "product"
   product_id: string
+  collection_id: null
+  category_id: null
+}
+
+/**
+ * The content of a collection, the `entry` in the answer of
+ * `GET /store/content/collections/:collection_id`.
+ */
+export type CollectionEntry = Entry<CollectionFields> & {
+  type: "collection"
+  product_id: null
+  collection_id: string
+  category_id: null
+}
+
+/**
+ * The content of a product category, the `entry` in the answer of
+ * `GET /store/content/categories/:category_id`.
+ */
+export type CategoryEntry = Entry<CategoryFields> & {
+  type: "category"
+  product_id: null
+  collection_id: null
+  category_id: string
 }
 
 /**
@@ -119,6 +147,8 @@ export type ProductEntry = Entry<ProductFields> & {
 export type SettingsEntry = Entry<SettingsFields> & {
   type: "settings"
   product_id: null
+  collection_id: null
+  category_id: null
 }
 
 /** An item of a menu, with those below it: at most two levels more. */
@@ -161,6 +191,12 @@ export type PageFields = {
 
 /** The `fields` of an entry of type `product`, the description of a product. */
 export type ProductFields = { description: RichTextDocument | null }
+
+/** The `fields` of an entry of type `collection`. */
+export type CollectionFields = { description: RichTextDocument | null }
+
+/** The `fields` of an entry of type `category`, for a product category. */
+export type CategoryFields = { description: RichTextDocument | null }
 
 /** The `fields` of an entry of type `settings`, the site settings. */
 export type SettingsFields = {

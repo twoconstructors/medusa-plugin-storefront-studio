@@ -4,8 +4,12 @@ import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import {
   isLocaleCode,
   refuseUnknownKeys,
+  RECORD_KEYS,
+  recordKinds,
   toRichText,
   type ContentError,
+  type DescribedRecord,
+  type RecordIds,
 } from "../../definitions"
 import { isRecord } from "../../definitions/is-record"
 import { isStorableText } from "../../definitions/storable-text"
@@ -14,13 +18,12 @@ import {
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
 import { InvalidContentError } from "../../modules/storefront-studio/errors"
-import { productNotFound } from "./check-product"
+import { recordNotFound } from "./check-record"
 import { contentTypeOf } from "./content-type-of"
 import { supportedLocales } from "./locale-warnings"
 
-type FirstContentInput = {
+type FirstContentInput = Partial<RecordIds> & {
   type: string
-  product_id?: string | null
   sales_channel_id?: string | null
   copy_default?: boolean
   role?: string | null
@@ -36,25 +39,28 @@ type FirstContentInput = {
  */
 export const firstContentStep = createStep(
   "first-content",
-  async (
-    {
+  async (input: FirstContentInput, { container }) => {
+    const {
       type,
-      product_id = null,
       sales_channel_id,
       copy_default,
       role: place,
       copy_from,
       content = {},
-    }: FirstContentInput,
-    { container }
-  ) => {
+    } = input
     const { record, role, hasPlaces, isNamed } = contentTypeOf(type)
     // Each of these keys is known only to a type that describes records, or to one
     // with a role.
     const sent = isRecord(content)
       ? {
           ...content,
-          ...(record === undefined && product_id !== null && { product_id }),
+          ...Object.fromEntries(
+            recordKinds.flatMap((kind) => {
+              const key = RECORD_KEYS[kind]
+              const id = input[key] ?? null
+              return kind === record || id === null ? [] : [[key, id]]
+            })
+          ),
           ...(role === undefined &&
             sales_channel_id !== undefined && { sales_channel_id }),
           ...((role === undefined || hasPlaces) &&
@@ -68,11 +74,12 @@ export const firstContentStep = createStep(
       return new StepResponse(sent)
     }
     const errors: ContentError[] = []
-    if (record !== undefined && product_id === null) {
+    const recordId = record && (input[RECORD_KEYS[record]] ?? null)
+    if (record !== undefined && recordId === null) {
       errors.push({
-        path: "product_id",
+        path: RECORD_KEYS[record],
         code: "required",
-        message: "A product is required.",
+        message: `A ${record} is required.`,
       })
     }
     if (hasPlaces) {
@@ -107,35 +114,34 @@ export const firstContentStep = createStep(
       throw new InvalidContentError(errors)
     }
     return new StepResponse(
-      product_id === null
-        ? isNamed && isRecord(sent)
+      record !== undefined && recordId
+        ? await firstDescription(container, { kind: record, id: recordId })
+        : isNamed && isRecord(sent)
           ? { title: sent.title }
           : {}
-        : await firstDescription(container, product_id)
     )
   }
 )
 
+/** What Medusa's translations call each kind of record that has a description. */
+const REFERENCES = { product: "product", category: "product_category" } as const
+
 /**
- * Medusa's plain description of a product, and its translations in the languages
+ * Medusa's plain description of a record, and its translations in the languages
  * that the store has now. Medusa keeps those of a language that was removed, and
- * accepts any text as a code, also one that a draft cannot have.
+ * accepts any text as a code, also one that a draft cannot have. A collection has no
+ * description in Medusa, so its first draft is empty.
  */
 async function firstDescription(
   container: MedusaContainer,
-  productId: string
+  record: DescribedRecord
 ): Promise<object> {
-  // PostgreSQL would fail on it, and no product can have it.
-  const [product] = isStorableText(productId)
-    ? await container
-        .resolve(Modules.PRODUCT)
-        .listProducts(
-          { id: productId },
-          { select: ["id", "description"], take: 1 }
-        )
-    : []
-  if (!product) {
-    throw productNotFound(productId)
+  const found = await findDescribed(container, record)
+  if (!found) {
+    throw recordNotFound(record)
+  }
+  if (record.kind === "collection") {
+    return {}
   }
 
   const original = await container
@@ -147,13 +153,13 @@ async function firstDescription(
   const translated =
     locales.length > 0
       ? await container.resolve(Modules.TRANSLATION).listTranslations({
-          reference: "product",
-          reference_id: productId,
+          reference: REFERENCES[record.kind],
+          reference_id: record.id,
           locale_code: locales,
         })
       : []
   return {
-    fields: { description: toRichText(product.description ?? "") },
+    fields: { description: toRichText(found.description ?? "") },
     translations: Object.fromEntries(
       translated.flatMap(({ locale_code, translations }) => {
         const { description } = translations
@@ -165,4 +171,28 @@ async function firstDescription(
       })
     ),
   }
+}
+
+async function findDescribed(
+  container: MedusaContainer,
+  { kind, id }: DescribedRecord
+): Promise<{ description?: string | null } | undefined> {
+  // PostgreSQL would fail on it, and no record can have it.
+  if (!isStorableText(id)) {
+    return undefined
+  }
+  const service = container.resolve(Modules.PRODUCT)
+  if (kind === "collection") {
+    const [collection] = await service.listProductCollections(
+      { id },
+      { select: ["id"], take: 1 }
+    )
+    return collection && {}
+  }
+  const config = { select: ["id" as const, "description" as const], take: 1 }
+  const [found] =
+    kind === "product"
+      ? await service.listProducts({ id }, config)
+      : await service.listProductCategories({ id }, config)
+  return found
 }

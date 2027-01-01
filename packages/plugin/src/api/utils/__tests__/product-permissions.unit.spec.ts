@@ -78,8 +78,16 @@ describe("the permission of creating an entry", () => {
     ({ method, matcher }) =>
       matcher === "/admin/content/entries" && method?.includes("POST")
   )
-  const ask = async (type: string, permissions: string[]) =>
-    await answerOf(route?.middlewares?.at(-1), permissions, { type })
+  /** The first refusal of the checks that come after that of the body. */
+  const ask = async (type: string, permissions: string[]) => {
+    for (const check of route?.middlewares?.slice(1) ?? []) {
+      const answer = await answerOf(check, permissions, { type })
+      if (answer !== "allowed") {
+        return answer
+      }
+    }
+    return "allowed"
+  }
 
   it("is Medusa's own on products, for a description", async () => {
     hasRoles(true)
@@ -88,6 +96,17 @@ describe("the permission of creating an entry", () => {
     expect(await ask("product", ["file:read", "product:create"])).toBe(
       "Insufficient permissions. Required policies: product:read"
     )
+  })
+
+  it("is the one on collections or on categories, for theirs", async () => {
+    hasRoles(true)
+
+    for (const type of ["collection", "category"]) {
+      expect(await ask(type, [`product_${type}:read`])).toBe("allowed")
+      expect(await ask(type, ["product:read"])).toBe(
+        `Insufficient permissions. Required policies: product_${type}:read`
+      )
+    }
   })
 
   it("is not asked for with another type", async () => {

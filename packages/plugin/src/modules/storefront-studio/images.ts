@@ -1,5 +1,6 @@
 import type { InferTypeOf } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
+import type { RecordIds } from "../../definitions"
 import type { ImageType } from "../../images/formats"
 import type { DateFilter } from "./entries"
 import type { LocaleAddress } from "./live"
@@ -66,24 +67,22 @@ export type Image = {
 
 /**
  * An entry that names an image, with the title of its draft. One that describes a
- * product has `""` there, and `product_id`, with which the admin routes look up the
- * product's title. A set of site settings has no title either, and its placement
+ * record of Medusa has `""` there, and the record's id, with which the admin routes
+ * look up its name. A set of site settings has no title either, and its placement
  * says which sales channel it is for.
  */
-export type ImageEntry = {
+export type ImageEntry = RecordIds & {
   id: string
   type: string
-  product_id: string | null
   title: string
   placements: PlacementSummary[]
 }
 
 /** An entry that is live with an image, with its addresses as an event has them. */
-export type LiveImageEntry = {
+export type LiveImageEntry = RecordIds & {
   id: string
   type: string
-  product_id: string | null
-  /** `null` for one that describes a product. */
+  /** `null` for one that describes a record of Medusa. */
   slug: string | null
   locales: LocaleAddress[]
 }

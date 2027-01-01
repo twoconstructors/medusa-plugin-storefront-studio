@@ -43,6 +43,16 @@ export { parseTarget, type LinkTarget, type TargetKind } from "./links"
 export { isLocaleCode, ORIGINAL } from "./locales"
 export { productReferences, type ProductReference } from "./products"
 export {
+  pickRecordIds,
+  RECORD_KEYS,
+  recordIn,
+  recordKinds,
+  toRecordIds,
+  type DescribedRecord,
+  type RecordIds,
+  type RecordKind,
+} from "./records"
+export {
   blockTypes,
   contentTypes,
   idPrefixOf,

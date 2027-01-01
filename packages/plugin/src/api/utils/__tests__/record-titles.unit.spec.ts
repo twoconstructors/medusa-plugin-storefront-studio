@@ -1,13 +1,15 @@
 import { MedusaModule } from "@medusajs/framework/modules-sdk"
-import { withEntryTitles, withProductTitles } from "../product-titles"
+import { withEntryTitles, withRecordTitles } from "../record-titles"
 
 // Medusa's roles and permissions are a licensed feature, so the API tests run
 // without them. `permissions` are what Medusa's check leaves on the request.
-describe("the title of an entry that describes a product", () => {
+describe("the title of an entry that describes a record", () => {
   const entry = {
     id: "sfentry_1",
     type: "product",
     product_id: "prod_1",
+    collection_id: null,
+    category_id: null,
     title: "",
     placements: [],
   }
@@ -15,16 +17,45 @@ describe("the title of an entry that describes a product", () => {
     id: "sfentry_2",
     type: "page",
     product_id: null,
+    collection_id: null,
+    category_id: null,
     title: "About",
     placements: [],
   }
   const listProducts = jest.fn(async () => [{ id: "prod_1", title: "Shirt" }])
+  const listProductCollections = jest.fn(async () => [
+    { id: "pcol_1", title: "Summer" },
+  ])
+  const listProductCategories = jest.fn(async () => [
+    { id: "pcat_1", name: "Caps" },
+  ])
   const logError = jest.fn()
+  const collection = {
+    ...entry,
+    id: "sfentry_4",
+    type: "collection",
+    product_id: null,
+    collection_id: "pcol_1",
+  }
+  const category = {
+    ...entry,
+    id: "sfentry_5",
+    type: "category",
+    product_id: null,
+    category_id: "pcat_1",
+  }
   const request = (permissions?: string[]) =>
     ({
-      scope: { resolve: () => ({ listProducts, error: logError }) },
+      scope: {
+        resolve: () => ({
+          listProducts,
+          listProductCollections,
+          listProductCategories,
+          error: logError,
+        }),
+      },
       rbac_context: permissions && { permissions },
-    }) as unknown as Parameters<typeof withProductTitles>[0]
+    }) as unknown as Parameters<typeof withRecordTitles>[0]
 
   const hasRoles = (isInstalled: boolean) =>
     jest.spyOn(MedusaModule, "isInstalled").mockReturnValue(isInstalled)
@@ -32,12 +63,13 @@ describe("the title of an entry that describes a product", () => {
   afterEach(() => {
     jest.restoreAllMocks()
     listProducts.mockClear()
+    logError.mockClear()
   })
 
   it("is the product's, sorted among the others", async () => {
     hasRoles(false)
 
-    expect(await withProductTitles(request(), [entry, page])).toEqual([
+    expect(await withRecordTitles(request(), [entry, page])).toEqual([
       page,
       { ...entry, title: "Shirt" },
     ])
@@ -49,12 +81,12 @@ describe("the title of an entry that describes a product", () => {
 
     for (const allowed of ["product:read", "product:*", "*:*"]) {
       expect(
-        await withProductTitles(request(["file:read", allowed]), entries)
+        await withRecordTitles(request(["file:read", allowed]), entries)
       ).toEqual([page, { ...entry, title: "Shirt" }])
     }
     listProducts.mockClear()
     for (const permissions of [undefined, [], ["file:read"]]) {
-      expect(await withProductTitles(request(permissions), entries)).toEqual(
+      expect(await withRecordTitles(request(permissions), entries)).toEqual(
         entries
       )
     }
@@ -65,7 +97,7 @@ describe("the title of an entry that describes a product", () => {
     hasRoles(false)
     listProducts.mockRejectedValueOnce(new Error("Medusa is down"))
 
-    expect(await withProductTitles(request(), [entry, page])).toEqual([
+    expect(await withRecordTitles(request(), [entry, page])).toEqual([
       entry,
       page,
     ])
@@ -73,6 +105,46 @@ describe("the title of an entry that describes a product", () => {
     expect(logError).toHaveBeenCalledWith(
       expect.stringContaining("Medusa is down")
     )
+  })
+
+  it("is that of each kind, as far as the role may read it", async () => {
+    hasRoles(true)
+    const entries = [collection, entry, category]
+
+    expect(
+      await withRecordTitles(
+        request([
+          "product:read",
+          "product_collection:read",
+          "product_category:read",
+        ]),
+        entries
+      )
+    ).toMatchObject([
+      { title: "Caps" },
+      { title: "Shirt" },
+      { title: "Summer" },
+    ])
+    expect(
+      await withRecordTitles(request(["product_category:read"]), entries)
+    ).toMatchObject([
+      { id: collection.id, title: "" },
+      { id: entry.id, title: "" },
+      { id: category.id, title: "Caps" },
+    ])
+  })
+
+  it("is there for one kind when another cannot be read", async () => {
+    hasRoles(false)
+    listProductCollections.mockRejectedValueOnce(new Error("Medusa is down"))
+
+    expect(
+      await withRecordTitles(request(), [category, collection])
+    ).toMatchObject([
+      { id: collection.id, title: "" },
+      { id: category.id, title: "Caps" },
+    ])
+    expect(logError).toHaveBeenCalledTimes(1)
   })
 
   it("asks Medusa once for both lists, and not without a product", async () => {

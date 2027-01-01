@@ -1,5 +1,6 @@
 import {
   createWorkflow,
+  transform,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import { emitEventStep } from "@medusajs/medusa/core-flows"
@@ -17,11 +18,12 @@ export type DeleteEntryWorkflowInput = {
 export const storefrontStudioDeleteEntryWorkflow = createWorkflow(
   "storefront-studio-delete-entry",
   function (input: DeleteEntryWorkflowInput) {
-    const { type, product_id, slug, locales } = deleteEntryStep(input.id)
-    emitEventStep({
-      eventName: EntryEvents.DELETED,
-      data: { id: input.id, type, product_id, slug, locales },
-    })
+    const deleted = deleteEntryStep(input.id)
+    const data = transform({ input, deleted }, ({ input, deleted }) => ({
+      id: input.id,
+      ...deleted,
+    }))
+    emitEventStep({ eventName: EntryEvents.DELETED, data })
     return new WorkflowResponse({ id: input.id })
   }
 )

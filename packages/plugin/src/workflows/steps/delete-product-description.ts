@@ -4,7 +4,7 @@ import {
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
 import { deleteEntryOfGone } from "./delete-entry-of-gone"
-import { existingProducts } from "./unknown-products"
+import { isThere } from "./existing-records"
 
 /**
  * Deletes the description of a product that is gone, and returns what an event has
@@ -21,7 +21,7 @@ export const deleteProductDescriptionStep = createStep(
       await deleteEntryOfGone(container, {
         find: async () => await service.findRecordEntryId("product", productId),
         isThere: async () =>
-          (await existingProducts(container, [productId])).has(productId),
+          await isThere(container, { kind: "product", id: productId }),
       })
     )
   }

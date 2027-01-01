@@ -22,6 +22,8 @@ import { toStoreFields } from "medusa-plugin-storefront-studio/definitions/conte
 import type { BuiltInBlockComponents } from "../content-blocks.js"
 import type {
   CallToActionFields,
+  CategoryFields,
+  CollectionFields,
   ContactFormFields,
   Entry,
   EntryList,
@@ -83,6 +85,7 @@ const page: PageFields = {
   hide_from_search: true,
 }
 const product: ProductFields = { description: document }
+const described: CollectionFields & CategoryFields = { description: document }
 const settings: SettingsFields = {
   site_name: "a",
   logo: image,
@@ -148,6 +151,7 @@ const emptyPage: PageFields = {
   hide_from_search: false,
 }
 const emptyProduct: ProductFields = { description: null }
+const emptyDescribed: CollectionFields & CategoryFields = { description: null }
 const emptySettings: SettingsFields = {
   site_name: "",
   logo: null,
@@ -236,6 +240,8 @@ describe("the types of the answers", () => {
     expect([...contentTypes.keys()]).toEqual([
       "page",
       "product",
+      "collection",
+      "category",
       "settings",
       "menu",
     ])
@@ -245,6 +251,11 @@ describe("the types of the answers", () => {
     const productType = contentTypes.get("product")
     expect(fieldsOf(productType, { description: stored })).toEqual(product)
     expect(fieldsOf(productType, {})).toEqual(emptyProduct)
+    for (const name of ["collection", "category"]) {
+      const type = contentTypes.get(name)
+      expect(fieldsOf(type, { description: stored })).toEqual(described)
+      expect(fieldsOf(type, {})).toEqual(emptyDescribed)
+    }
     const settingsType = contentTypes.get("settings")
     const inRow = { logo: "image_1", seo_image: "image_1" }
     const links = (row: object) => ({

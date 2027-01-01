@@ -193,6 +193,8 @@ medusaIntegrationTestRunner({
           id,
           type: "product",
           product_id: shirt,
+          collection_id: null,
+          category_id: null,
           locale: null,
           title: "",
           slug: "",

@@ -5,6 +5,7 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import { emitEventStep } from "@medusajs/medusa/core-flows"
+import { pickRecordIds } from "../definitions"
 import { EntryEvents } from "./events"
 import { checkPublishStep } from "./steps/check-publish"
 import { getEntryStep } from "./steps/get-entry"
@@ -45,12 +46,12 @@ export const storefrontStudioPublishEntryWorkflow = createWorkflow(
     })
     publishTranslationsStep(published.previous)
     const data = transform(published, ({ entry, previous_slug, locales }) => {
-      const { id, type, product_id, draft } = entry
+      const { id, type, draft } = entry
       return {
         id,
         type,
-        product_id,
-        // As the live entry has it: one that describes a product has none.
+        ...pickRecordIds(entry),
+        // As the live entry has it: one that describes a record has none.
         slug: draft.slug === "" ? null : draft.slug,
         ...(previous_slug !== null &&
           previous_slug !== draft.slug && { previous_slug }),

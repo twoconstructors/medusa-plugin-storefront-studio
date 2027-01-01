@@ -13,7 +13,7 @@ import {
   type InvalidContentError,
   type RevisionConflictError,
 } from "../../modules/storefront-studio/errors"
-import { withProductTitles } from "./product-titles"
+import { withRecordTitles } from "./record-titles"
 import { findSavers } from "./saved-by"
 
 /**
@@ -43,7 +43,7 @@ export async function sendOwnErrors(
       res.status(400).json({ type, code, message, placements })
     } else if (isImageInUse(error)) {
       const { type, code, message } = error
-      const used_in = await withProductTitles(req, error.used_in)
+      const used_in = await withRecordTitles(req, error.used_in)
       res.status(400).json({ type, code, message, used_in })
     } else {
       throw error
