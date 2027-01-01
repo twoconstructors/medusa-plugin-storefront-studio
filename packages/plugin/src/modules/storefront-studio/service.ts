@@ -192,6 +192,14 @@ import {
   type StoredRedirect,
 } from "./redirects"
 import {
+  planImport,
+  summaryOf,
+  type ImportedRedirect,
+  type ImportPlan,
+  type ImportSummary,
+  type LeftOut,
+} from "./redirect-import"
+import {
   reportMissingTables,
   storeTables,
   type LiveTable,
@@ -3256,6 +3264,84 @@ export default class StorefrontStudioService extends MedusaService({
     return { rows, previous }
   }
 
+  /** What an import of these redirects would do now. It changes nothing. */
+  @InjectManager()
+  async previewRedirectImport(
+    redirects: ImportedRedirect[],
+    others: LeftOut[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<ImportSummary> {
+    const before = await readRedirects(sharedContext)
+    return summaryOf(this.planImport_(redirects, before), others)
+  }
+
+  /**
+   * Adds the redirects of a file, and changes those that are there with the same
+   * address and channel. What does not go together is left out.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async importRedirects(
+    redirects: ImportedRedirect[],
+    others: LeftOut[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{
+    summary: ImportSummary
+    created: Redirect[]
+    updated: Redirect[]
+    previous: PreviousRedirect[]
+  }> {
+    const { plan, created, updated, previous } = await this.importRedirects_(
+      redirects,
+      sharedContext
+    )
+    return {
+      summary: summaryOf(plan, others),
+      created: created.map(toRedirect),
+      updated: updated.map(toRedirect),
+      previous,
+    }
+  }
+
+  @InjectTransactionManager()
+  protected async importRedirects_(
+    redirects: ImportedRedirect[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{
+    plan: ImportPlan
+    created: RedirectRow[]
+    updated: RedirectRow[]
+    previous: PreviousRedirect[]
+  }> {
+    const before = await lockRedirects(sharedContext)
+    const plan = this.planImport_(redirects, before)
+    const changedIds = new Set(plan.updated.map(({ id }) => id))
+    return {
+      plan,
+      created:
+        plan.created.length > 0
+          ? await this.redirects_.create(plan.created, sharedContext)
+          : [],
+      updated:
+        plan.updated.length > 0
+          ? await this.redirects_.update(
+              plan.updated.map((row) => ({ ...row, updated_at: new Date() })),
+              sharedContext
+            )
+          : [],
+      previous: before.filter(({ id }) => changedIds.has(id)),
+    }
+  }
+
+  protected planImport_(
+    redirects: ImportedRedirect[],
+    before: StoredRedirect[]
+  ): ImportPlan {
+    return planImport(redirects, before, this.options_.storefronts, () =>
+      generateEntityId(undefined, REDIRECT_ID_PREFIX)
+    )
+  }
+
   /** Deletes redirects for good, and returns them. */
   @InjectManager()
   @EmitEvents()
@@ -5177,6 +5263,12 @@ async function lockRedirects(
   sharedContext: Context
 ): Promise<PreviousRedirect[]> {
   await lockKeys(["storefront_studio_redirects"], sharedContext)
+  return await readRedirects(sharedContext)
+}
+
+async function readRedirects(
+  sharedContext: Context
+): Promise<PreviousRedirect[]> {
   return await read<PreviousRedirect>(
     `select ${redirectColumns} from storefront_studio_redirect
      where deleted_at is null`,

@@ -76,32 +76,34 @@ export const checkRedirectChangesStep = createStep(
   }
 )
 
-function addressOf(
+export function addressOf(
   path: string,
   index: number,
   errors: RedirectError[]
 ): Address | undefined {
-  const refuse = (message: string) => {
-    errors.push({ index, path: "path", code: "invalid_address", message })
+  const refuse = (code: RedirectError["code"], message: string) => {
+    errors.push({ index, path: "path", code, message })
     return undefined
   }
   const address = parseAddress(path)
   if (address === null) {
     return refuse(
+      "invalid_address",
       'An old address starts with one "/", such as "/shop/towel.html?id=12", and has no "#".'
     )
   }
   if (address.path === "/") {
     return refuse(
+      "homepage_address",
       "The storefront always has its homepage there, so nobody would be sent on."
     )
   }
   return Buffer.byteLength(wholeAddress(address)) > MAX_ADDRESS_BYTES
-    ? refuse("This address is too long.")
+    ? refuse("address_too_long", "This address is too long.")
     : address
 }
 
-function targetOf(
+export function targetOf(
   { url, reference, reference_id }: Partial<RedirectInput>,
   index: number,
   errors: RedirectError[]

@@ -236,6 +236,88 @@ export function ownAddress(
     : parseAddress((pathname.slice(start.length) || "/") + search)
 }
 
+/** Where redirects lead one after the other, for visitors of each channel. */
+export class Ways {
+  private readonly byPath = new Map<string, StoredRedirect[]>()
+  private readonly channels = new Set<string | null>([null])
+  /** By channel and typed address, because reading one takes time. */
+  private readonly own = new Map<string, Address | null>()
+
+  constructor(
+    redirects: StoredRedirect[],
+    private readonly sites: Site[]
+  ) {
+    redirects.forEach((row) => this.put(row))
+    for (const { sales_channel_ids } of sites) {
+      sales_channel_ids?.forEach((id) => this.channels.add(id))
+    }
+  }
+
+  /** Adds a redirect, or puts it in the place of the one with its id and address. */
+  put(row: StoredRedirect): void {
+    this.channels.add(row.sales_channel_id)
+    const others = this.byPath.get(row.path) ?? []
+    const index = others.findIndex(({ id }) => id === row.id)
+    index < 0 ? others.push(row) : others.splice(index, 1, row)
+    this.byPath.set(row.path, others)
+  }
+
+  remove({ id, path }: StoredRedirect): void {
+    const others = this.byPath.get(path) ?? []
+    this.byPath.set(
+      path,
+      others.filter((row) => row.id !== id)
+    )
+  }
+
+  /**
+   * The redirects on the way from this one, itself first, when a visitor of any of its
+   * channels would go around in a circle.
+   */
+  circleFrom(row: StoredRedirect): StoredRedirect[] | undefined {
+    const channels =
+      row.sales_channel_id === null ? this.channels : [row.sales_channel_id]
+    for (const channelId of channels) {
+      const way = this.wayFrom(row, channelId)
+      if (way) {
+        return way
+      }
+    }
+    return undefined
+  }
+
+  private wayFrom(
+    start: StoredRedirect,
+    channelId: string | null
+  ): StoredRedirect[] | undefined {
+    const seen = new Map<string, StoredRedirect>()
+    let row: StoredRedirect | undefined = start
+    while (row) {
+      if (seen.has(row.id)) {
+        return [...seen.values()]
+      }
+      seen.set(row.id, row)
+      const next = this.addressOf(row.url, channelId)
+      row =
+        next === null
+          ? undefined
+          : pickRedirect(this.byPath.get(next.path) ?? [], next.query, channelId)
+    }
+    return undefined
+  }
+
+  private addressOf(url: string | null, channelId: string | null) {
+    const key = JSON.stringify([channelId, url])
+    const known = this.own.get(key)
+    if (known !== undefined) {
+      return known
+    }
+    const address = ownAddress(url, this.sites, channelId)
+    this.own.set(key, address)
+    return address
+  }
+}
+
 /** One of the store's own storefronts. */
 export type Site = Pick<Storefront, "url" | "sales_channel_ids">
 
@@ -257,32 +339,7 @@ export function findConflicts(
     const key = slotOf(row)
     slots.set(key, (slots.get(key) ?? new Set()).add(row.id))
   }
-  const byPath = new Map<string, StoredRedirect[]>()
-  for (const row of after) {
-    const same = byPath.get(row.path)
-    same ? same.push(row) : byPath.set(row.path, [row])
-  }
-  const channels = [
-    ...after.map((row) => row.sales_channel_id),
-    ...sites.flatMap(({ sales_channel_ids }) => sales_channel_ids ?? []),
-  ]
-
-  const isCircle = (start: StoredRedirect, channelId: string | null) => {
-    const seen = new Set<string>()
-    let row: StoredRedirect | undefined = start
-    while (row) {
-      if (seen.has(row.id)) {
-        return true
-      }
-      seen.add(row.id)
-      const next = ownAddress(row.url, sites, channelId)
-      row =
-        next === null
-          ? undefined
-          : pickRedirect(byPath.get(next.path) ?? [], next.query, channelId)
-    }
-    return false
-  }
+  const ways = new Ways(after, sites)
 
   return changed.flatMap((row, index): RedirectError[] => {
     if ((slots.get(slotOf(row))?.size ?? 0) > 1) {
@@ -295,11 +352,7 @@ export function findConflicts(
         },
       ]
     }
-    const itsChannels =
-      row.sales_channel_id === null
-        ? [...new Set([null, ...channels])]
-        : [row.sales_channel_id]
-    return itsChannels.some((channelId) => isCircle(row, channelId))
+    return ways.circleFrom(row)
       ? [
           {
             index,
@@ -312,5 +365,10 @@ export function findConflicts(
   })
 }
 
-const slotOf = ({ path, query, sales_channel_id }: StoredRedirect): string =>
+/** The address and the channel, which only one redirect can have. */
+export const slotOf = ({
+  path,
+  query,
+  sales_channel_id,
+}: Pick<StoredRedirect, "path" | "query" | "sales_channel_id">): string =>
   JSON.stringify([path, query, sales_channel_id])

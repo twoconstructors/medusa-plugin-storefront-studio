@@ -204,6 +204,185 @@ medusaIntegrationTestRunner({
       events = []
     })
 
+    describe("the import of a file", () => {
+      const IMPORTS = `${REDIRECTS}/imports`
+      const upload = async (content: string | Buffer, name = "old.csv") => {
+        const body = new FormData()
+        body.append("file", new Blob([content as BlobPart]), name)
+        return await api
+          .post(IMPORTS, body, admin)
+          .catch(({ response }: Row) => response)
+      }
+      const confirm = async (id: string) =>
+        await post(`${IMPORTS}/${id}/confirm`)
+      const notifications = async () =>
+        (
+          await getContainer()
+            .resolve(Modules.NOTIFICATION)
+            .listNotifications({ channel: "feed" })
+        ).map(({ data }) => data)
+
+      it("says what it would do, and does it once it is confirmed", async () => {
+        const kept = await add("/kept", "/a")
+        const changed = await add("/changed", "/a")
+        events = []
+        const { status, data } = await upload(
+          [
+            "Old address;Leads to;Sales channel",
+            "https://old.example/shop/towel.html?id=12#top;/products/towel;",
+            "/kept;/a;",
+            "/changed/;/b;",
+            "/trade;/wholesale;Outlet",
+            `/trade;/shop;${webshop}`,
+            "/self;/self;",
+            "/nowhere;;",
+            "/there;/here;",
+            "/here;/there;",
+            "/channel;/a;Nobody",
+            "/;/a;",
+            "/there;/c;",
+          ].join("\r\n")
+        )
+        const summary = {
+          created: 4,
+          updated: 1,
+          unchanged: 1,
+          left_out: [
+            [7, "/self", "leads_to_itself", null],
+            [8, "/nowhere", "required", null],
+            [10, "/here", "circle", 9],
+            [11, "/channel", "unknown_channel", null],
+            [12, "/", "homepage_address", null],
+            [13, "/there", "repeated", 9],
+          ].map(([line, path, code, with_line]) => ({
+            line,
+            path,
+            code,
+            with_line,
+          })),
+        }
+        expect({ status, data }).toEqual({
+          status: 202,
+          data: { transaction_id: expect.any(String), summary },
+        })
+        expect(await all()).toEqual(["/changed /a", "/kept /a"])
+
+        expect((await confirm(data.transaction_id)).status).toBe(202)
+        expect(await all()).toEqual([
+          "/changed /b",
+          "/kept /a",
+          "/shop/towel.html?id=12 /products/towel",
+          "/there /here",
+          expect.stringMatching(/^\/trade /),
+          expect.stringMatching(/^\/trade /),
+        ])
+        expect((await get(`${REDIRECTS}/${changed.id}`)).data.redirect.url).toBe(
+          "/b"
+        )
+        expect((await get(`${REDIRECTS}/${kept.id}`)).data).toEqual({
+          redirect: kept,
+        })
+        const kinds = events.map((event) => event.split(" ")[0]).sort()
+        expect(kinds).toEqual([...Array(4).fill("created"), "updated"])
+        expect(await notifications()).toEqual([
+          {
+            title: "Redirect import",
+            description: "old.csv: 4 added, 1 changed, 6 left out.",
+          },
+        ])
+
+        // A file that is sent again changes nothing more.
+        const again = await upload("/kept,/a\n/changed,/b")
+        expect(again.data.summary).toEqual({
+          created: 0,
+          updated: 0,
+          unchanged: 2,
+          left_out: [],
+        })
+        // Each has to end, because the runner waits for it.
+        expect((await confirm(again.data.transaction_id)).status).toBe(202)
+        expect((await confirm(data.transaction_id)).status).toBe(404)
+        expect(await all()).toHaveLength(6)
+      })
+
+      it("looks again at what there is when it is confirmed", async () => {
+        const { data } = await upload("/a,/b\n/c,/d")
+        await add("/b", "/a")
+        await add("/c", "/other")
+        await confirm(data.transaction_id)
+
+        expect(await all()).toEqual(["/b /a", "/c /d"])
+        expect(await notifications()).toEqual([
+          expect.objectContaining({
+            description: "old.csv: 0 added, 1 changed, 1 left out.",
+          }),
+        ])
+      })
+
+      it("undoes everything and says so when a later step fails", async () => {
+        await add("/a", "/b")
+        const { data } = await upload("/a,/c\n/d,/e")
+        const bus = getContainer().resolve(Modules.EVENT_BUS)
+        const send = bus.emit.bind(bus)
+        // The workflow's own event, in the step after the import.
+        const emit = jest
+          .spyOn(bus, "emit")
+          .mockImplementation(async (...args: Parameters<typeof send>) => {
+            if (JSON.stringify(args[0]).includes(RedirectEvents.CREATED)) {
+              throw new Error("No events today")
+            }
+            await send(...args)
+          })
+        try {
+          expect(
+            (await confirm(data.transaction_id)).status
+          ).toBeGreaterThanOrEqual(400)
+        } finally {
+          emit.mockRestore()
+        }
+
+        expect(await all()).toEqual(["/a /b"])
+        expect(await notifications()).toEqual([
+          {
+            title: "Redirect import",
+            description:
+              "The file old.csv could not be imported. Nothing was changed.",
+          },
+        ])
+      })
+
+      it("refuses a file that it cannot read", async () => {
+        const code = async (content: string | Buffer) => {
+          const { status, data } = await upload(content)
+          return `${status} ${data.code}`
+        }
+        expect(await code(Buffer.from("/\xe4,/b", "latin1"))).toBe(
+          "400 redirect_file_not_utf8"
+        )
+        expect(await code("")).toBe("400 redirect_file_empty")
+        expect(await code("Old,New")).toBe("400 redirect_file_empty")
+        expect(await code("/a,/b\n".repeat(10_001))).toBe(
+          "400 redirect_file_too_long"
+        )
+        expect(await code(Buffer.alloc(5 * 1024 * 1024 + 1, "a"))).toBe(
+          "400 redirect_file_too_large"
+        )
+        expect((await post(IMPORTS, {})).status).toBe(400)
+        expect((await confirm("nothing")).status).toBe(404)
+      })
+
+      it("takes as many as a file can have", async () => {
+        const lines = Array.from(
+          { length: 10_000 },
+          (_, index) => `/old/${index}.html,/new/${index}`
+        )
+        const { data } = await upload(lines.join("\n"))
+        expect(data.summary.created).toBe(10_000)
+        expect((await confirm(data.transaction_id)).status).toBe(202)
+        expect((await get(`${REDIRECTS}?limit=1`)).data.count).toBe(10_000)
+      })
+    })
+
     describe("the admin routes", () => {
       it("add, change, return and delete a redirect", async () => {
         const redirect = await add(" /shop/towel.html/?id=12 ", "/towels")
@@ -214,6 +393,7 @@ medusaIntegrationTestRunner({
           reference_id: null,
           url: "/towels",
           sales_channel_id: null,
+          hidden_by: null,
           created_at: expect.any(String),
           updated_at: expect.any(String),
         })
@@ -275,12 +455,61 @@ medusaIntegrationTestRunner({
         expect(await paths("q=_")).toEqual(["/c_1"])
         expect(await paths(`q=${encodeURIComponent("Über")}`)).toEqual(["/b"])
         expect(await paths(`sales_channel_id=${webshop}`)).toEqual(["/c_1"])
+        const reference_id = await createProduct("towel", ProductStatus.DRAFT)
+        await add("/p", { reference: "product", reference_id })
+        expect(await paths("reference=product")).toEqual(["/p"])
+        expect(await paths("reference=address&q=two")).toEqual(["/a?x=1"])
+        expect(await paths("reference=product&reference=address")).toHaveLength(4)
         expect((await get(`${REDIRECTS}?limit=1`)).data).toMatchObject({
-          count: 3,
+          count: 4,
           offset: 0,
           limit: 1,
         })
         expect((await get(`${REDIRECTS}?order=url`)).status).toBe(400)
+      })
+
+      it("tell what visitors see at the old address", async () => {
+        const hiddenBy = async (path: string, channel?: string) => {
+          const query = new URLSearchParams({
+            path,
+            ...(channel && { sales_channel_id: channel }),
+          })
+          const { status, data } = await get(`${REDIRECTS}/address?${query}`)
+          expect(status).toBe(200)
+          return data.hidden_by
+        }
+        const faq = await createPage("faq", { sales_channel_ids: [webshop] })
+        await add("/faq?x=1", "/a")
+        expect(await hiddenBy("/faq")).toBeNull()
+        await publish(faq, {
+          slug: "faq",
+          sales_channel_ids: [webshop],
+          translations: {
+            "de-DE": { is_enabled: true, slug: "fragen", fields: {} },
+          },
+        })
+        const page = { type: "page", id: faq, title: "Page" }
+        expect(await hiddenBy("/faq/")).toEqual(page)
+        expect(await hiddenBy("/fragen")).toEqual(page)
+        expect(await hiddenBy("/faq", webshop)).toEqual(page)
+        expect(await hiddenBy("/faq", outlet)).toBeNull()
+        expect(await hiddenBy("no address")).toBeNull()
+
+        const towel = await createProduct("towel", ProductStatus.PUBLISHED)
+        await createProduct("draft", ProductStatus.DRAFT)
+        expect(await hiddenBy("/products/towel")).toEqual({
+          type: "product",
+          id: towel,
+          title: "towel",
+        })
+        expect(await hiddenBy("/products/draft")).toBeNull()
+
+        await add("/free", "/a")
+        const { data } = await get(`${REDIRECTS}?order=path`)
+        expect(data.redirects.map(({ hidden_by }: Row) => hidden_by)).toEqual([
+          page,
+          null,
+        ])
       })
 
       it("answer 404 for one that is not there", async () => {
@@ -302,10 +531,14 @@ medusaIntegrationTestRunner({
           "url required",
           "sales_channel_id unknown_channel",
         ])
-        for (const path of ["/", "/?p=1", "//a", "/a#b", `/${"ä".repeat(1000)}`]) {
-          expect(await refused({ path, url: "/x" })).toEqual([
-            "path invalid_address",
-          ])
+        for (const [path, code] of [
+          ["/", "homepage_address"],
+          ["/?p=1", "homepage_address"],
+          ["//a", "invalid_address"],
+          ["/a#b", "invalid_address"],
+          [`/${"ä".repeat(1000)}`, "address_too_long"],
+        ]) {
+          expect(await refused({ path, url: "/x" })).toEqual([`path ${code}`])
         }
         for (const url of ["about", "mailto:a@example.com", "//evil.com", "/\0"]) {
           expect(await refused({ path: "/a", url })).toEqual(["url invalid_link"])

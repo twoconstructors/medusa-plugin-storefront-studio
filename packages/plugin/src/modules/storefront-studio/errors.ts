@@ -70,7 +70,9 @@ export type RedirectError = {
   path: "path" | "url" | "reference" | "reference_id" | "sales_channel_id"
   code:
     | "address_in_use"
+    | "address_too_long"
     | "circle"
+    | "homepage_address"
     | "invalid_address"
     | "required"
     | Extract<
