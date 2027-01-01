@@ -1,3 +1,4 @@
+import { ArrowUturnLeft } from "@medusajs/icons"
 import { Input } from "@medusajs/ui"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
@@ -8,7 +9,9 @@ import {
   translationPath,
   type EditedContent,
 } from "../lib/draft-parts"
-import type { Languages } from "../lib/languages"
+import type { OldAddress } from "../lib/entries"
+import type { Language, Languages } from "../lib/languages"
+import { useExamples } from "../lib/type-texts"
 import { useOriginalText } from "../lib/use-original-text"
 import { FormField } from "./form-field"
 import { SettingsSection } from "./settings-section"
@@ -27,7 +30,7 @@ export const AddressField = ({
   /** As `DraftStore` has it. */
   path?: string
   slug: string
-  placeholder: string
+  placeholder: string | undefined
   error: ContentError | undefined
   hint?: string
   isLabelHidden?: boolean
@@ -72,24 +75,35 @@ export const AddressField = ({
 export const AddressSettings = ({
   content,
   languages,
-  isPublished,
+  languageName,
+  oldAddresses,
+  isLive,
+  hasOriginal,
+  hint,
   errors,
   onChange,
 }: {
   content: EditedContent
   /** Missing while they are not known. */
   languages: Languages | undefined
-  /** Now, or ever. The original's address is in Content before. */
-  isPublished: boolean
+  languageName: (code: string) => string
+  /** `null` when they could not be loaded. */
+  oldAddresses: OldAddress[] | null
+  isLive: boolean
+  /** Whether the original's is here. If not, it is in Content. */
+  hasOriginal: boolean
+  /** Below the original's. */
+  hint: string | undefined
   /** By path, why an address is refused or could not be published. */
   errors: Record<string, ContentError>
   onChange: (path: string, slug: string) => void
 }) => {
   const { t } = useTranslation()
   const originalText = useOriginalText(languages?.original?.name)
+  const examples = useExamples()
   const id = useId()
   const others = languages?.languages ?? []
-  if (!isPublished && others.length === 0) {
+  if (!hasOriginal && others.length === 0) {
     return null
   }
 
@@ -98,12 +112,12 @@ export const AddressSettings = ({
       id={id}
       title={t("storefrontStudio.editor.address.title")}
       text={
-        isPublished
+        hasOriginal
           ? t("storefrontStudio.editor.address.text")
           : originalText("addressInContent")
       }
     >
-      {isPublished && (
+      {hasOriginal && (
         <AddressField
           // The heading says it when there is no other.
           isLabelHidden={others.length === 0}
@@ -113,8 +127,9 @@ export const AddressSettings = ({
               : (languages?.original?.name ?? originalText("original"))
           }
           slug={content.slug}
-          placeholder={t("storefrontStudio.editor.address.example")}
+          placeholder={examples.address}
           error={errors.slug}
+          hint={hint}
           onChange={(slug) => onChange("slug", slug)}
         />
       )}
@@ -135,6 +150,80 @@ export const AddressSettings = ({
           />
         )
       })}
+      <OldAddresses
+        addresses={oldAddresses}
+        isLive={isLive}
+        languages={languages?.languages}
+        languageName={languageName}
+      />
     </SettingsSection>
+  )
+}
+
+/** The addresses that the page had, to read only. */
+const OldAddresses = ({
+  addresses,
+  isLive,
+  languages,
+  languageName,
+}: {
+  addresses: OldAddress[] | null
+  isLive: boolean
+  /** Missing while they are not known. */
+  languages: Language[] | undefined
+  languageName: (code: string) => string
+}) => {
+  const { t } = useTranslation()
+  const id = useId()
+  const shown = addresses?.filter(
+    ({ locale, slug }) =>
+      locale === null ||
+      // One of a language that the store does not have any more leads nowhere,
+      // and one of the original counts in every language.
+      ((!languages || languages.some(({ code }) => code === locale)) &&
+        !addresses.some(
+          (other) => other.locale === null && other.slug === slug
+        ))
+  )
+  if (shown?.length === 0) {
+    return null
+  }
+  return (
+    <div className="flex flex-col gap-y-1">
+      <h3 id={id} className="txt-compact-small-plus">
+        {t("storefrontStudio.editor.address.old.title")}
+      </h3>
+      {shown && (
+        <ul
+          aria-labelledby={id}
+          className="sfs-old-addresses txt-compact-small shadow-elevation-card-rest rounded-lg"
+        >
+          {shown.map(({ locale, slug }) => (
+            <li
+              key={`${locale}/${slug}`}
+            >
+              <ArrowUturnLeft aria-hidden className="text-ui-fg-muted" />
+              <span className="sfs-old-address">
+                {asAddress(slug)}
+              </span>
+              {(locale !== null || Boolean(languages?.length)) && (
+                <span className="sfs-hint text-ui-fg-muted">
+                  {locale === null
+                    ? t("storefrontStudio.editor.address.old.everywhere")
+                    : languageName(locale)}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <span className="sfs-hint text-ui-fg-muted">
+        {t(
+          `storefrontStudio.editor.address.old.${shown ? "text" : "failed"}`,
+          // Without one, no page is there to be sent to.
+          { context: shown && !isLive ? "offline" : undefined }
+        )}
+      </span>
+    </div>
   )
 }

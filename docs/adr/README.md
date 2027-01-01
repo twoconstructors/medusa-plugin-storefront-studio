@@ -22,3 +22,7 @@ Decisions that would be expensive to reverse, one file each, named `<number>-<sl
 | [0016](0016-form-messages.md) | Form messages | accepted |
 | [0017](0017-releases.md) | Releases | accepted |
 | [0018](0018-a-lighter-process.md) | A lighter process | accepted |
+| [0019](0019-old-addresses.md) | Old addresses | accepted |
+| [0020](0020-custom-content-types.md) | Custom content types | accepted |
+| [0021](0021-content-of-collections-and-categories.md) | Content of collections and categories | accepted |
+| [0022](0022-the-blog.md) | The blog | accepted |

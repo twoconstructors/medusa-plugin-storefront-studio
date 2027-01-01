@@ -5,25 +5,13 @@
  */
 import AxeBuilder from "@axe-core/playwright"
 import type { Locator, Page } from "@playwright/test"
-import {
-  addUser,
-  answerOf,
-  button,
-  changesDialog,
-  editor,
-  ENTRIES,
-  field,
-  progress,
-  prompt,
-  richText,
-  summary,
-  tab,
-  toggle,
-} from "./editor"
+import { addUser, answerOf, button, changesDialog, editor, ENTRIES, field, progress, prompt, richText, startingWith, summary, tab, toggle } from "./editor"
+import { CATEGORIES, makeCategory, makePost, POSTS } from "./blog"
 import { fileOf, picker, storeImage } from "./images"
 import { item, test } from "./menus"
 import { setStorefronts } from "./preview"
 import { collectionField, collections, productPicker, source } from "./products"
+import { makeShop, SHOP, SHOPS } from "./shops"
 import { expect, openAdmin, PHONE, setLocales } from "./test"
 
 const DE = "de-DE"
@@ -37,7 +25,7 @@ const MEDUSAS_OWN = [
   "[data-aria-hidden=true]",
 ]
 /** The rest of a product's page is Medusa's. */
-const OUR_SECTION = { only: "section:has(> .sfs-product-section-header)" }
+const OUR_SECTION = { only: "section:has(> .sfs-record-section-header)" }
 
 /** What is wrong on the screen now, in both themes, one line for each element. */
 async function problemsIn(
@@ -193,6 +181,57 @@ test("the list of pages and its dialogs", async ({ page, post, makeChannel }) =>
   await check("the sections on a phone", dialog(page, "Storefront"))
 })
 
+test("a content type of the store", async ({ page, post, makeMenu }) => {
+  await openAdmin(page, SHOPS)
+  await check("no entries", page.getByRole("heading", { name: "No shop locations yet" }))
+  const id = await makeShop(post, "Riga", {
+    fields: { opened_on: "2020-03-15", hours: [{ fields: { days: "Mon" } }] },
+    isLive: true,
+  })
+  await page.reload()
+  await check("the entries", page.getByRole("link", { name: "Riga" }))
+  await page.goto("/app/storefront/content/event")
+  await check("no such type", page.getByRole("heading", { name: /^There is no such/ }))
+
+  await page.goto(`/app${SHOPS}/${id}`)
+  await editor(page).getByRole("group", { name: /^Opening hours/ })
+    .getByRole("button", { name: "Mon", exact: true }).click()
+  await check("an entry", field(page, "Days"))
+  await tab(page, "Settings").click()
+  await check("its settings", editor(page).getByRole("tabpanel", { name: "Settings" }))
+
+  const menu = await makeMenu("Main", { items: [item("", `${SHOP}:${id}`)] })
+  await page.goto(`/app/storefront/menus/${menu}`)
+  await check("a link to an entry", page.getByText("Shop location", { exact: true }))
+})
+
+test("the lists of the blog", async ({ page, post }) => {
+  await openAdmin(page, CATEGORIES)
+  await check("no categories", page.getByRole("heading", { name: "No categories yet" }))
+  const care = await makeCategory(post, "Care", {
+    isLive: true,
+    fields: { description: "Washing and mending" },
+  })
+  await makePost(post, "Washing linen", { fields: { categories: [care] } })
+  await page.reload()
+  await check("the categories", page.getByRole("link", { name: "1 post in Care" }))
+  await page.goto(`/app${POSTS}?category_id=${care}`)
+  await check("the posts", page.getByRole("link", { name: "Washing linen" }))
+
+  await page.getByRole("link", { name: "Washing linen" }).click()
+  await check("a post", button(page, "Remove Care"))
+  await button(page, "Edit: Categories").click()
+  // What is under the list is checked above, and here only half of it is to be seen.
+  const open = { only: "[data-radix-popper-content-wrapper]" }
+  await check(
+    "the choice of categories",
+    page.getByRole("searchbox", { name: "Search categories" }),
+    open
+  )
+  await button(page, "Create a category").click()
+  await check("a new category", page.getByRole("textbox", { name: "Name of the new category" }), open)
+})
+
 test("the editor", async ({ page, request, post, makeProducts }) => {
   const image = await storeImage(request, "loom.png", { alt: "A loom" })
   const [product] = await makeProducts("Linen shirt")
@@ -284,9 +323,14 @@ test("what opens over the editor's form", async ({
   await toggle(page, "Product grid: New").click()
 
   await toggle(page, "Call to action: Visit us").click()
-  await button(page, "Choose a page or product: Button link").click()
+  await button(page, "Choose what it leads to: Button link").click()
   const link = dialog(page, /^(Choose a|Edit) link$/)
   await check("the drawer of a link", link.getByRole("combobox", { name: "Links to" }))
+  await makePost(post, "Washing linen")
+  await link.getByRole("combobox", { name: "Links to" }).click()
+  await page.getByRole("option", { name: "Post", exact: true }).click()
+  await link.getByRole("button", { name: startingWith("Washing linen") }).click()
+  await check("a post in the drawer of a link", link.getByRole("button", { name: startingWith("Washing linen"), pressed: true }))
   await link.getByRole("button", { name: "Cancel" }).click()
 
   await field(page, "Title").fill("About our linen")
@@ -366,6 +410,39 @@ test("products in the editor, and descriptions", async ({ page, post, get, makeP
   await press(page, "Actions for Linen shirt")
   await menuItem(page, "Delete").click()
   await check("the question before a description is deleted", prompt(page))
+})
+
+test("the content of a collection and of a category", async ({ page, post, remove }) => {
+  const { collection } = await post("/admin/collections", { title: "Summer" })
+  const { product_category } = await post("/admin/product-categories", { name: "Light shirts" })
+  await openAdmin(page, `/collections/${collection.id}`)
+  await expect(page.getByRole("heading", { name: "Summer" })).toBeVisible()
+  for (const [path, name] of [
+    [`collections/${collection.id}`, "a collection"],
+    [`categories/${product_category.id}`, "a category"],
+  ]) {
+    await page.goto(`/app/${path}`)
+    const section = page.getByRole("region", { name: "Storefront content", exact: true })
+    const add = section.getByRole("button", { name: "Add content" })
+    await check(`${name} without content`, add, OUR_SECTION)
+    await add.click()
+    await check(
+      `the content of ${name}`,
+      editor(page).getByRole("textbox", { name: "Description", exact: true })
+    )
+    await page.goto(`/app/${path}`)
+    await check(
+      `${name} with content`,
+      section.getByRole("link", { name: "Edit storefront content" }),
+      OUR_SECTION
+    )
+    await section.getByRole("button", { name: /^Actions for/ }).click()
+    await menuItem(page, "Delete").click()
+    await check(`the question before ${name} loses its content`, prompt(page))
+    await page.keyboard.press("Escape")
+  }
+  await remove(`/admin/collections/${collection.id}`)
+  await remove(`/admin/product-categories/${product_category.id}`)
 })
 
 test("media", async ({ page, request }) => {

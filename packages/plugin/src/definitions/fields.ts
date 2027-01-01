@@ -1,4 +1,4 @@
-import { parseFieldLink, parseTarget } from "./links"
+import { entryLink, parseFieldLink, parseTarget } from "./links"
 import { parseRichText, type RichTextDocument } from "./rich-text"
 import { isStorableText } from "./storable-text"
 
@@ -12,8 +12,10 @@ export type ValueKind =
   | "link"
   | "select"
   | "number"
+  | "date"
   | "products"
   | "collection"
+  | "entries"
 
 export type FieldKind = ValueKind | "list"
 
@@ -31,6 +33,9 @@ export type FieldCondition = { field: string; value: string | boolean }
 /** In one field. */
 export const MAX_PRODUCTS = 100
 
+/** In one field too. */
+export const MAX_ENTRIES = 100
+
 /**
  * Of a block, an item, a product and a collection. Medusa's ids are about 30 long.
  * Each error repeats the block's id in its path, and can have another in its message.
@@ -39,7 +44,7 @@ export const MAX_ID_LENGTH = 100
 
 /**
  * A value as a draft and a column hold it. An empty text is `""`. Chosen products
- * are their ids, in order.
+ * and entries are their ids, in order.
  */
 export type FieldValue = string | boolean | number | string[]
 
@@ -57,7 +62,12 @@ export type StoreImage = {
 export type StoreImages = ReadonlyMap<string, StoreImage>
 
 /** Where the target of a link is now, and its name. */
-export type StoreTarget = { url: string; name: string }
+export type StoreTarget = {
+  url: string
+  name: string
+  /** Only of an entry: its address in the language. */
+  slug?: string
+}
 
 /**
  * By the stored link, such as `page:sfentry_01…`. Has only targets to which a
@@ -71,6 +81,15 @@ export type StoreSources = { images: StoreImages; targets: StoreTargets }
 /** A product or a collection of Medusa, which a storefront loads itself. */
 export type StoreReference = { id: string }
 
+/** An entry that another one names, in the language of the answer. */
+export type StoreEntryReference = {
+  id: string
+  title: string
+  slug: string
+  /** Where its page is, as for a link. */
+  url: string
+}
+
 /** The value of a field that is not a list, as the Store API returns it. */
 export type StoreValue =
   | string
@@ -81,6 +100,7 @@ export type StoreValue =
   | StoreImage
   | StoreReference
   | StoreReference[]
+  | StoreEntryReference[]
   | null
 
 /** An item of a list as the Store API returns it. */
@@ -97,11 +117,15 @@ export type FieldProblem = {
     | "invalid_rich_text"
     | "invalid_option"
     | "invalid_number"
+    | "invalid_date"
     | "invalid_id"
     | "duplicate_id"
     | "too_many_items"
   message: string
 }
+
+/** The model of a join table, and its column with the ids. */
+export type EntriesTable = { model: string; column: string }
 
 /** A field with one value. */
 export type FieldDefinition = {
@@ -117,6 +141,18 @@ export type FieldDefinition = {
   options?: readonly SelectOption[]
   /** Only of a `number`: the smallest and the largest that it can be. */
   range?: { min: number; max: number }
+  /** Only of an `entries`: the content type of all of them. */
+  entryType?: string
+  /**
+   * Only of an `entries`: where the live ones are, with a row for each. It has the
+   * columns `entry_id`, `rank` and this one for the id.
+   */
+  table?: EntriesTable
+  /**
+   * Only of a `date`: a publish that finds it empty fills in the day. No helper takes
+   * it, as with `entryType`.
+   */
+  isPublishDay?: true
   /** Without its condition, a field is not required, checked in Medusa or returned. */
   onlyWhen?: FieldCondition
   /** Checks a value that is not `null` and returns it as it is stored. */
@@ -199,41 +235,57 @@ const ID_TOO_LONG: { problem: FieldProblem } = {
   },
 }
 
-function parseProducts(value: unknown): ReturnType<FieldDefinition["parse"]> {
-  if (
-    !Array.isArray(value) ||
-    !value.every(
-      (id): id is string =>
-        typeof id === "string" && id.trim() !== "" && isStorableText(id)
-    )
-  ) {
-    return {
-      problem: {
-        code: "invalid_type",
-        message: "This must be a list of product ids.",
-      },
-    }
-  }
-  if (value.length > MAX_PRODUCTS) {
-    return {
-      problem: {
-        code: "too_many_items",
-        message: `There can be at most ${MAX_PRODUCTS} products here.`,
-      },
-    }
-  }
-  if (value.some((id) => id.length > MAX_ID_LENGTH)) {
-    return ID_TOO_LONG
-  }
-  const twice = value.find((id, index) => value.indexOf(id) !== index)
-  return twice === undefined
-    ? { value: [...value] }
-    : {
+/** `what` is what an error calls one of them. */
+const parseIds =
+  (what: string, several: string, max: number) =>
+  (value: unknown): ReturnType<FieldDefinition["parse"]> => {
+    if (
+      !Array.isArray(value) ||
+      !value.every(
+        (id): id is string =>
+          typeof id === "string" && id.trim() !== "" && isStorableText(id)
+      )
+    ) {
+      return {
         problem: {
-          code: "duplicate_id",
-          message: `The product "${twice}" is there twice.`,
+          code: "invalid_type",
+          message: `This must be a list of ${what} ids.`,
         },
       }
+    }
+    if (value.length > max) {
+      return {
+        problem: {
+          code: "too_many_items",
+          message: `There can be at most ${max} ${several} here.`,
+        },
+      }
+    }
+    if (value.some((id) => id.length > MAX_ID_LENGTH)) {
+      return ID_TOO_LONG
+    }
+    const twice = value.find((id, index) => value.indexOf(id) !== index)
+    return twice === undefined
+      ? { value: [...value] }
+      : {
+          problem: {
+            code: "duplicate_id",
+            message: `The ${what} "${twice}" is there twice.`,
+          },
+        }
+  }
+
+/** Of a day such as `2027-01-31`, with the years that every browser can show. */
+const DAY = /^[1-9]\d{3}-\d{2}-\d{2}$/
+
+/** `Date` takes the 31st of June for the 1st of July. */
+export function isDay(text: string): boolean {
+  const date = new Date(`${text}T00:00:00Z`)
+  return (
+    DAY.test(text) &&
+    !Number.isNaN(date.getTime()) &&
+    date.toISOString().startsWith(text)
+  )
 }
 
 /** The helpers that describe a field in a definition. */
@@ -375,6 +427,26 @@ export const field = {
     toStore: Number,
   }),
 
+  /** A day without a time, as the text `2027-01-31`, which sorts by itself. */
+  date: (options: TextOptions = {}) =>
+    textField(
+      "date",
+      options,
+      (text) => {
+        const day = text.trim()
+        return day === "" || isDay(day)
+          ? { value: day }
+          : {
+              problem: {
+                code: "invalid_date",
+                message:
+                  'This must be a day in the form "2027-01-31", from the year 1000.',
+              },
+            }
+      },
+      (value) => (value === "" ? null : String(value))
+    ),
+
   /** Products of Medusa in an order, by their ids. */
   products: ({
     label,
@@ -386,7 +458,7 @@ export const field = {
     required,
     empty: [],
     onlyWhen,
-    parse: parseProducts,
+    parse: parseIds("product", "products", MAX_PRODUCTS),
     toStore: (ids) => (ids as string[]).map((id) => ({ id })),
   }),
 
@@ -421,6 +493,43 @@ export const field = {
     fields,
   }),
 }
+
+/**
+ * The ids of entries of one content type, in order. A draft has the list, and what is
+ * live is in a join table. Only the plugin's own content types can have it, so it is no
+ * helper for a store.
+ */
+export const entriesField = ({
+  label,
+  entryType,
+  table,
+}: {
+  label?: string
+  entryType: string
+  /** Every content type needs it. The admin does not know it. */
+  table?: EntriesTable
+}): FieldDefinition => ({
+  kind: "entries",
+  label,
+  required: false,
+  empty: [],
+  entryType,
+  table,
+  parse: parseIds("entry", "entries", MAX_ENTRIES),
+  /** Without those that a visitor cannot reach. */
+  toStore: (ids, { targets }) =>
+    (ids as string[]).flatMap((id): StoreEntryReference[] => {
+      const target = targets.get(entryLink(entryType, id))
+      return target?.slug === undefined
+        ? []
+        : [{ id, title: target.name, slug: target.slug, url: target.url }]
+    }),
+})
+
+/** The day of the first publish, until another one is chosen. */
+export const publishDayField = (
+  options: { label?: string } = {}
+): FieldDefinition => ({ ...field.date(options), isPublishDay: true })
 
 /** Without those that only their definition describes, such as a `select`. */
 const HELPERS: Partial<Record<FieldKind, () => FieldDefinition>> = {

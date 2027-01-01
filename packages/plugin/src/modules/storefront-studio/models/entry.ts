@@ -10,9 +10,9 @@ export const StorefrontStudioEntry = model
     id: model.id({ prefix: "sfentry" }).primaryKey(),
     type: model.text(),
     title: model.text().translatable().default(""),
-    /** The whole address, without the leading slash. */
+    /** The whole address, without the leading slash, such as `about/team`. */
     slug: model.text().nullable(),
-    /** The id of the record of Medusa that the entry describes: a product's. */
+    /** The id of the record of Medusa that the entry describes, such as a product's. */
     record_id: model.text().nullable(),
     /** `false` for an entry that is only in the channels of its rows for them. */
     all_channels: model.boolean().default(true),

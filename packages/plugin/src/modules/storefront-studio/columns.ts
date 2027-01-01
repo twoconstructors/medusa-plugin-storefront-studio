@@ -19,7 +19,7 @@ export const blockColumns = (idPrefix: string) => ({
 })
 
 /** The columns every table for the items of a content type's list has. */
-export const typeItemColumns = (idPrefix: string) => ({
+export const entryItemColumns = (idPrefix: string) => ({
   ...entryColumns(idPrefix),
   /** The item's place in its list. */
   rank: model.number(),

@@ -55,7 +55,24 @@ describe("a link to a target", () => {
     }
   )
 
+  it("names an entry of any type by what its id starts with", () => {
+    const link = "shop_location:sfentry_01ABC"
+    expect(parseFieldLink(` ${link}`)).toBe(link)
+    expect(parseTarget(link)).toEqual({
+      kind: "shop_location",
+      id: "sfentry_01ABC",
+    })
+    // An address, although its name begins like an id.
+    expect(parseTarget("mailto:sfentry_a@example.com")).toBeUndefined()
+    expect(parseFieldLink("mailto:sfentry_a@example.com")).not.toBeNull()
+    expect(parseLink(link)).toBeNull()
+  })
+
   it.each([
+    "shop_location:prod_1",
+    "Shop:sfentry_1",
+    "shop-location:sfentry_1",
+    `shop_location:sfentry_${"a".repeat(93)}`,
     "page:",
     "page: id",
     "Page:id",

@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-12-28
 - Supersedes: none
+- Amended 2027-01-01 (D21): collections and categories have content by these rules too, see [0021](0021-content-of-collections-and-categories.md)
 
 ## Context
 

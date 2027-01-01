@@ -22,6 +22,7 @@ export function emptyValue(field: FieldDescription): FieldValue {
     case "number":
       return field.default ?? 0
     case "products":
+    case "entries":
       return []
     default:
       return field.options?.[0]?.value ?? ""
@@ -170,6 +171,13 @@ export const useDefinitionTexts = (group: DefinitionGroup) => {
   return {
     labelOf: ({ type, label }: Pick<DefinitionDescription, "type" | "label">) =>
       text(`${type}.label`, label),
+    /** What to call several entries of a content type that the store adds. */
+    pluralOf: ({
+      type,
+      label,
+      plural,
+    }: Pick<DefinitionDescription, "type" | "label" | "plural">) =>
+      text(`${type}.plural`, plural ?? label),
     descriptionOf: ({ type, description }: DefinitionDescription) =>
       text(`${type}.description`, description ?? ""),
     fieldLabelOf: (type: string, { name, label }: FieldDescription) =>

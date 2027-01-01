@@ -4,22 +4,7 @@
  * the store's configuration.
  */
 import type { Locator, Page } from "@playwright/test"
-import {
-  addUser,
-  answerOf,
-  button,
-  changesDialog,
-  editor,
-  ENTRIES,
-  expectLive,
-  field,
-  holdChanges,
-  PATH,
-  prompt,
-  publishPage,
-  tapHeight,
-  toggle,
-} from "./editor"
+import { addUser, answerOf, button, changesDialog, editor, ENTRIES, expectLive, field, holdChanges, PATH, prompt, publishPage, startingWith, tapHeight, toggle } from "./editor"
 import { picker, pickerButton, storeImage, tile } from "./images"
 import { expect, openAdmin, PHONE, setLocales, test } from "./test"
 
@@ -43,7 +28,9 @@ const members = (page: Page) =>
     .getByRole("heading", { level: 4 })
     .getByRole("button")
 const member = (page: Page, name: string) =>
-  members(page).and(page.getByRole("button", { name, exact: true }))
+  members(page).and(
+    page.getByRole("button", { name: startingWith(name) })
+  )
 const problems = (page: Page) =>
   editor(page).getByRole("region", { name: /^Fix \d+ things? to publish$/ })
 /** What is there and has no control, by the name of its field. */
@@ -163,9 +150,9 @@ test("a Testimonial and a Team are built with the mouse", async ({
   await member(page, "Grace").click()
   await button(page, "Add member").click()
   await field(page, "Name").fill("Linus")
-  await expect(members(page)).toHaveText(["Grace", "Linus"])
+  await expect(members(page)).toHaveText(["GraceWeaver", "Linus"])
   await choose(page, "Member: Linus", "Move up")
-  await expect(members(page)).toHaveText(["Linus", "Grace"])
+  await expect(members(page)).toHaveText(["Linus", "GraceWeaver"])
   await expect(menu(page, "Member: Linus")).toBeFocused()
   await toggle(page, "Team: Who we are").click()
 
@@ -277,6 +264,7 @@ test("a Testimonial and a Team are built with the keyboard", async ({
   await expect(members(page)).toHaveText(["Linus", "Grace"])
   await expect(member(page, "Linus")).toBeFocused()
   // It has a name, so it is asked for first.
+  // It is open, as it was made, so it has its bin.
   await button(page, "Remove Member: Linus").focus()
   await press("Enter")
   await isAsked(page, "Remove this member?")
@@ -839,15 +827,15 @@ test("a block that is switched off is not offered, and works where it is", async
   post,
 }) => {
   const off = new Set(["testimonial"])
+  let types: string[] = []
   await page.route("**/admin/content/definitions", async (route) => {
     const answer = await route.fetch()
     const definitions = await answer.json()
     for (const block of definitions.block_types) {
       block.is_enabled = !off.has(block.type)
     }
+    types = definitions.block_types.map(({ type }) => type)
     await route.fulfill({ response: answer, json: definitions })
-    // The next time, all of them.
-    definitions.block_types.forEach(({ type }) => off.add(type))
   })
   const { entry } = await post(
     ENTRIES,
@@ -878,6 +866,7 @@ test("a block that is switched off is not offered, and works where it is", async
   await publishPage(page)
   await expectLive(page, "About")
 
+  types.forEach((type) => off.add(type))
   await page.reload()
   await addButton(page).click()
   await expect(drawer(page)).toContainText("There are no blocks to add.")

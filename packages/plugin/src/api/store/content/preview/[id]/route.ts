@@ -3,13 +3,14 @@ import type {
   MedusaStoreRequest,
 } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
+import { recordIn } from "../../../../../definitions"
 import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../../../../modules/storefront-studio"
 import { INVALID_PREVIEW_TOKEN } from "../../../../../modules/storefront-studio/errors"
 import { previewKeyOf, readPreviewToken } from "../../../../utils/preview-token"
-import { isInChannels } from "../../../../utils/product-visibility"
+import { isRecordPreviewable } from "../../../../utils/record-visibility"
 import { channelsOf } from "../../../../utils/store-channels"
 import { languagesOf } from "../../../../utils/store-languages"
 import { notLive } from "../../entries/store-entry"
@@ -37,11 +38,10 @@ export async function GET(
   if (!version) {
     throw notLive()
   }
-  // A description is written before its product is published.
-  const { product_id } = version
+  const record = recordIn(version)
   if (
-    product_id !== null &&
-    !(await isInChannels(req.scope, product_id, channelIds))
+    record !== null &&
+    !(await isRecordPreviewable(req.scope, record, channelIds))
   ) {
     throw notLive()
   }

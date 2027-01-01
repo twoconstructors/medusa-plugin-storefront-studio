@@ -101,7 +101,12 @@ medusaIntegrationTestRunner({
         ])
         // The answer with one entry has the same but the status, and more.
         const { data: one } = await api.get(`${URL}/${id}`, admin)
-        const { medusa_edits: _edits, draft, ...rest } = one.entry
+        const {
+          medusa_edits: _edits,
+          old_addresses: _addresses,
+          draft,
+          ...rest
+        } = one.entry
         const {
           fields: _fields,
           translations: _translations,
@@ -110,8 +115,10 @@ medusaIntegrationTestRunner({
         } = draft
         expect(data.entries[1]).toEqual({
           ...rest,
-          draft: { ...summary, item_count: null },
+          draft: { ...summary, item_count: null, fields: {} },
           translation_status: expect.any(Array),
+          post_count: null,
+          image_url: null,
         })
       })
 

@@ -38,11 +38,11 @@ The items of a list in a block ([0004](0004-block-and-field-definitions.md)) hav
 
 **A record of Medusa has at most one entry of a type.** `record_id` names it, and a partial unique index on `type` and `record_id` holds that ([0013](0013-product-descriptions.md)). Amended 2026-12-28 (D12.1).
 
-**Slugs.** `slug` is the whole address of the page, without the leading slash. In this version the server's check allows one part: lower-case a–z, digits and single hyphens between them. The database stores plain text and does not enforce that, so addresses such as `about/team` can be allowed later without a migration.
+**Slugs.** `slug` is the whole address of the page, without the leading slash. In this version the server's check allows one part: lower-case a–z, digits and single hyphens between them. The database stores plain text and does not enforce that, so addresses such as `about/team` can be allowed later without a migration. They are allowed now, with the same rule for each part between two slashes, and an address that an entry stops using is kept ([0019](0019-old-addresses.md)). Amended 2027-01-01 (D19).
 
 **Empty texts.** Optional translatable columns are `""`, not `null`, because Medusa never translates a `null` original. Every field that a visitor reads as text, and every image and link, is marked `translatable()` from the first migration, because Medusa saves that list once.
 
-**Deleting is permanent.** It removes the entry and every row that carries its `entry_id`; nothing is soft-deleted. `entry_id` has no foreign key, so the code clears every table itself. Amended 2026-12-22 (D1.2). It does not reach the table of a block or a list whose definition is gone, and leaves the entry's rows there ([0012](0012-custom-blocks.md)). Amended 2026-12-26 (D10.4). The messages that visitors sent from the entry carry its `entry_id` too, and stay ([0016](0016-form-messages.md)). Amended 2026-12-29 (D15.1).
+**Deleting is permanent.** It removes the entry and every row that carries its `entry_id`; nothing is soft-deleted. `entry_id` has no foreign key, so the code clears every table itself. Amended 2026-12-22 (D1.2). It does not reach the table of a block or a list whose definition is gone, and leaves the entry's rows there ([0012](0012-custom-blocks.md)). Amended 2026-12-26 (D10.4). The messages that visitors sent from the entry carry its `entry_id` too, and stay ([0016](0016-form-messages.md)). Amended 2026-12-29 (D15.1). The table with the categories of posts is the exception: it refers to the entries of both in the database, which takes its rows away with either ([0022](0022-the-blog.md)). Amended 2027-01-01 (D22).
 
 ## Consequences
 

@@ -1,7 +1,13 @@
-import { notFound, permanentRedirect, redirect } from "next/navigation"
-import { getHomepage, getPage, getSettings, type Page } from "../lib/content"
+import { permanentRedirect, redirect } from "next/navigation"
+import {
+  getHomepage,
+  getPage,
+  getSettings,
+  type Page,
+} from "../lib/content"
 import { languageAt, prefixOf } from "../lib/languages"
 import { pageMetadata } from "../lib/metadata"
+import { movedOrMissing } from "../lib/moved"
 import { PageContent } from "./page-content"
 
 /** What an address leads to: `["lv", "par-mums"]`, or `[]` for the homepage. */
@@ -24,7 +30,7 @@ export async function livePageMetadata(parts: string[]) {
 export async function LivePage({ parts }: { parts: string[] }) {
   const { page, slug, locale } = await find(parts)
   if (!page) {
-    notFound()
+    return await movedOrMissing("page", slug, locale)
   }
   // The originals are written in it, and have no language before their address.
   if (locale !== "" && originalOf(page) === locale) {

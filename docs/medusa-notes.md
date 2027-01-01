@@ -47,6 +47,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **An error thrown in a workflow step** reaches the caller as a plain object with the same properties. `instanceof` fails, so compare its `code`.
 - **`validateAndTransformBody`** makes an object schema strict, also a `looseObject`. Behind a `.transform()` it stays loose.
 - **`product.deleted`** is sent once for each product, and only when the outermost workflow has succeeded. The Product Module's own methods, such as `softDeleteProducts`, do not send it. A subscriber that fails is not called again unless the event bus is set up to retry, and the log does not say for which product.
+- **`restoreProductCategories`** fails with "ProductCategory not found" in 2.25.9, because it looks for the category without the deleted ones. So a `deleteProductCategoriesWorkflow` that fails later leaves the category deleted. Collections and products come back.
 - **Request bodies** are limited to 100 KB. A route that takes a whole draft sets `bodyParser: { sizeLimit }` in `middlewares.ts`. The body is read before the login is checked, also under `/admin`, and Medusa does not export its parser for use after it.
 - **A middleware of a plugin** runs after Medusa's own checks: the login under `/admin`, and the publishable key and `locale` under `/store`. A header that it sets, such as `Cache-Control`, is on every later error too, but not on the errors of those checks.
 - **`GET /store/products`** returns 50 products unless `limit` is sent, also when `id[]` names more, and says nothing of the rest but the `count`. Send as many as there are ids.
@@ -57,7 +58,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 ## Admin
 
 - **Widget zones** must be a plain string literal. With `as any`, the build drops the widget.
-- **`product.details`** renders at the bottom of the product page's main column, below Medusa's own metadata and JSON, and so do its `.before` and `.after`: Medusa 2.25 puts every widget behind its own sections. Only a user can move one. Medusa keeps that under the `id` in `defineWidgetConfig`, or else under the path of the file.
+- **`product.details`** renders at the bottom of the product page's main column, below Medusa's own metadata and JSON, and so do its `.before` and `.after`: Medusa 2.25 puts every widget behind its own sections. Only a user can move one. Medusa keeps that under the `id` in `defineWidgetConfig`, or else under the path of the file. The page of a category has a second column, with the zone `product_category.details.side.after`, and the page of a collection has none.
 - **A screen of Medusa** is loaded anew when an editor at another address leads back to it, so the element that had the focus is gone. What opened the editor has to take the focus itself once it is there again, as `return-focus.ts` does.
 - **Tailwind:** the store's admin build can skip classes that only the plugin uses. Use inline styles or our own stylesheet for layout.
 - **A stylesheet of the plugin** is built to a file that the store never loads. Import it with `?inline`, which gives its text, and put that in a `<style href precedence>`, as `studio-styles.tsx` does.

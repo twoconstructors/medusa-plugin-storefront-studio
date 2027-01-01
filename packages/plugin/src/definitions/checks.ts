@@ -1,6 +1,7 @@
 import type { ContentTypeDefinition } from "./define"
 import type { FieldProblem } from "./fields"
 import { isSame, ownValue } from "./is-same"
+import type { RecordKind } from "./records"
 import { isValidSlug, MAX_SLUG_LENGTH } from "./slug"
 
 export type ContentError = {
@@ -8,11 +9,12 @@ export type ContentError = {
   path: string
   code:
     | FieldProblem["code"]
-    | "belongs_to_product"
+    | `belongs_to_${RecordKind}`
     | "changed_in_medusa"
     | "disabled_block"
     | "duplicate_locale"
     | "entry_in_use"
+    | "hidden_address"
     | "incomplete_group"
     | "invalid_depth"
     | "invalid_locale"
@@ -29,6 +31,7 @@ export type ContentError = {
     | "unknown_category"
     | "unknown_channel"
     | "unknown_collection"
+    | "unknown_entry"
     | "unknown_field"
     | "unknown_image"
     | "unknown_locale"
@@ -120,7 +123,7 @@ export function checkSlug(
     errors.push({
       path,
       code: "invalid_slug",
-      message: `The address can have only lower-case letters a–z, digits and single hyphens between them, and at most ${MAX_SLUG_LENGTH} characters.`,
+      message: `The address can have only lower-case letters a–z, digits and single hyphens between them, with single slashes between its parts, and at most ${MAX_SLUG_LENGTH} characters.`,
     })
   }
   return slug
@@ -146,8 +149,8 @@ export function refuseNotInType(
               message: "Content of this type cannot have this.",
             }
           : {
-              code: "belongs_to_product",
-              message: "This belongs to the product. Change it there.",
+              code: `belongs_to_${record}` as const,
+              message: `This belongs to the ${record}. Change it there.`,
             }),
       })
     }

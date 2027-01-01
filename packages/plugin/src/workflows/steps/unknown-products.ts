@@ -1,11 +1,11 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { Modules } from "@medusajs/framework/utils"
 import {
   productReferences,
   type ContentError,
   type ProductReference,
   type StoredContent,
 } from "../../definitions"
+import { existingRecords } from "./existing-records"
 
 type Kind = ProductReference["kind"]
 
@@ -37,8 +37,12 @@ export async function unknownProducts(
     ),
   ]
   const known: Record<Kind, Set<string>> = {
-    products: await existingProducts(container, idsOf("products")),
-    collection: await existingCollections(container, idsOf("collection")),
+    products: await existingRecords(container, "product", idsOf("products")),
+    collection: await existingRecords(
+      container,
+      "collection",
+      idsOf("collection")
+    ),
   }
   return named
     .flatMap(({ kind, ids, path }) =>
@@ -50,35 +54,4 @@ export async function unknownProducts(
       code: CODES[kind].code,
       message: `There is no ${CODES[kind].name} with the id "${id}".`,
     }))
-}
-
-/** The ones of these products that exist, whatever their status. */
-export async function existingProducts(
-  container: MedusaContainer,
-  ids: string[]
-): Promise<Set<string>> {
-  const products =
-    ids.length === 0
-      ? []
-      : await container
-          .resolve(Modules.PRODUCT)
-          .listProducts({ id: ids }, { select: ["id"], take: ids.length })
-  return new Set(products.map(({ id }) => id))
-}
-
-/** The ones of these collections that exist. */
-export async function existingCollections(
-  container: MedusaContainer,
-  ids: string[]
-): Promise<Set<string>> {
-  const collections =
-    ids.length === 0
-      ? []
-      : await container
-          .resolve(Modules.PRODUCT)
-          .listProductCollections(
-            { id: ids },
-            { select: ["id"], take: ids.length }
-          )
-  return new Set(collections.map(({ id }) => id))
 }

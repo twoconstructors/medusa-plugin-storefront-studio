@@ -21,7 +21,7 @@ const Text = ({ fields }) => <RichText content={fields.content} />
 - **`ContentBlocks`** renders each block with your component for its type, which gets the block's `id`, `type` and `fields`. A block of a type that has no component is left out.
 - **`BuiltInBlockComponents`** is the type of a map with a component for every block of the plugin. Give yours that type, and TypeScript names the blocks that it lacks, also after an update that adds one. `BlockComponents` is the one that `ContentBlocks` takes, where each can be missing and your store's own blocks can be added.
 - **`RichText`** renders the document in a rich text field, as plain HTML elements without classes. It never renders HTML from the content, and shows a link that is not safe as its text.
-- **Types** for the answers of the Store API, such as `Entry<PageFields>`, `ProductEntry`, `SettingsEntry`, `Menu`, `PreviewEntry`, `Block<HeroFields>` and `Image`. Each block of the plugin has a type for its `fields`: `HeroFields`, `ProductGridFields`, `ImageWithTextFields`, `RichTextFields`, `FaqFields`, `ContactFormFields` and `CallToActionFields`. `FormMessage` is what a contact form sends, and `FormError` one of the `errors` in the answer when a field is wrong. A list in a block, such as the `questions` of an FAQ, is an array of `Item`, each with an `id` for React's `key` and its own `fields`. An image has its `width` and `height`, or `null` for both: give them to your `<img>`, so that the page does not jump while it loads.
+- **Types** for the answers of the Store API, such as `Entry<PageFields>`, `Entry<PostFields>`, `ProductEntry`, `CollectionEntry`, `CategoryEntry`, `SettingsEntry`, `Menu`, `PreviewEntry`, `Block<HeroFields>` and `Image`. Each block of the plugin has a type for its `fields`: `HeroFields`, `ProductGridFields`, `ImageWithTextFields`, `RichTextFields`, `FaqFields`, `ContactFormFields` and `CallToActionFields`. `FormMessage` is what a contact form sends, and `FormError` one of the `errors` in the answer when a field is wrong. A list in a block, such as the `questions` of an FAQ, is an array of `Item`, each with an `id` for React's `key` and its own `fields`. An image has its `width` and `height`, or `null` for both: give them to your `<img>`, so that the page does not jump while it loads.
 
 A `ProductGridFields` has only the ids of products and of a collection, because prices and stock belong to Medusa's own Store API. Load the products there, keep the chosen order, leave out what it does not return, and only then cut at `limit`. The grid of [`apps/storefront`](../../apps/storefront/components/product-grid.tsx) does all of that.
 
@@ -45,6 +45,10 @@ A `404` means that there is none to show, so show Medusa's plain one. The previe
 Keep the page in one language. The plugin answers in the original when the store does not have the language that you ask for, and for its `defaultLocale`, but Medusa goes on serving the translations of a language that was removed. So check the language with `GET /store/locales` first, ask for the product and the description in it, and when the description's `locale` is another, `null` for the original, load the product in that one. Do the same in the preview, and load the products of a grid in the entry's `locale`.
 
 `apps/storefront` does all of that: [`product-page.ts`](../../apps/storefront/lib/product-page.ts) loads what the page shows, and [`product-content.tsx`](../../apps/storefront/components/product-content.tsx) shows it.
+
+### Collection and category pages
+
+The page that lists the products of a collection or a category can have a text and blocks above them: a `CollectionEntry` from [`GET /store/content/collections/:collection_id`](../plugin/README.md#get-storecontentcollectionscollection_id-and-categoriescategory_id), or a `CategoryEntry` from `GET /store/content/categories/:category_id`. Render them as on a product page, and keep the page in one language in the same way. The `description` can be `null` when there are blocks alone: show Medusa's plain one of the category then. In `apps/storefront`, [`listings.ts`](../../apps/storefront/lib/listings.ts) loads what both pages show, and [`listing-content.tsx`](../../apps/storefront/components/listing-content.tsx) shows it.
 
 ### Site settings
 
@@ -103,7 +107,7 @@ The plugin gives an address in the visitor's language, such as `/par-mums`, but 
 <RichText content={content} linkTo={(url) => (url.startsWith("/") ? `/lv${url}` : url)} />
 ```
 
-`apps/storefront` has the language as the first part of an address, as in `/lv/par-mums`, and nothing for the original. A page whose own address is the same as a language, such as `it`, cannot be opened there. [`languages.ts`](../../apps/storefront/lib/languages.ts) finds the language of an address and gives the links of a page theirs, and [`blocks.tsx`](../../apps/storefront/components/blocks.tsx) hands that to each block.
+`apps/storefront` has the language as the first part of an address, as in `/lv/par-mums`, and nothing for the original. A page whose own address is the same as a language, such as `it`, or starts with one, such as `it/support`, cannot be opened there. [`languages.ts`](../../apps/storefront/lib/languages.ts) finds the language of an address and gives the links of a page theirs, and [`blocks.tsx`](../../apps/storefront/components/blocks.tsx) hands that to each block.
 
 ### Your store's own blocks
 
@@ -126,6 +130,7 @@ type TeamFields = { heading: string; members: Item<MemberFields>[] }
 | Field in the definition | Type |
 | --- | --- |
 | `text`, `textarea` | `string`, and `""` when it is empty |
+| `date` | `string \| null`, a day such as `"2027-01-31"` |
 | `richText` | `RichTextDocument \| null` |
 | `image` | `Image \| null` |
 | `link` | `Link \| null` |
@@ -136,6 +141,69 @@ type TeamFields = { heading: string; members: Item<MemberFields>[] }
 | `list` | `Item<…>[]` |
 
 Then add the component under the block's type, as `components={{ testimonial: Testimonial }}`. Keep it until no live page has the block: one that is [switched off](../plugin/README.md#switch-off-change-or-remove-a-block) is still on the pages that had it. The [Testimonial](../../apps/storefront/components/testimonial.tsx) and the [Team](../../apps/storefront/components/team.tsx) of `apps/storefront` are complete examples.
+
+### A blog
+
+A post is an `Entry<PostFields>` and a category an `Entry<PostCategoryFields>`. The list of posts is an `EntryList<PostFields>`, without blocks and with the newest `date` first:
+
+```tsx
+import type { EntryList, PostFields } from "medusa-storefront-studio-react"
+
+// Of GET /store/content/entries/post?limit=10&offset=0
+const Posts = ({ posts }: { posts: EntryList<PostFields> }) => (
+  <ul>
+    {posts.entries.map(({ id, slug, title, fields }) => (
+      <li key={id}>
+        <a href={`/blog/${slug}`}>{title}</a>
+        <p>{fields.excerpt}</p>
+        {fields.categories.map((category) => (
+          <a key={category.id} href={category.url}>
+            {category.title}
+          </a>
+        ))}
+      </li>
+    ))}
+  </ul>
+)
+```
+
+- **A category's posts** come from the same route with `&category=` and the category's `slug`, in the same language.
+- **Show `date` in one time zone,** such as UTC, or some visitors read the day before.
+- **The `url` of a category** has no language before it: [put yours there](#languages-in-addresses), as with every link.
+
+`apps/storefront` has a blog at `/blog`, with pages of ten posts: [`blog.ts`](../../apps/storefront/lib/blog.ts) asks for the posts, and [`blog-page.tsx`](../../apps/storefront/components/blog-page.tsx) has the pages at `/blog`, `/blog/harvest` and `/blog/categories/news`. A content page with the address `blog` cannot be opened there, because the list is at it.
+
+### Your store's own content types
+
+An entry of a type that your store [defines itself](../plugin/README.md#your-own-content-types) is an `Entry` with your fields, whose types are those of the table above. In the list of a type it is an `EntrySummary`, which has no blocks, and in the preview a `PreviewEntry`:
+
+```tsx
+import {
+  ContentBlocks,
+  type Entry,
+  type Image,
+  type PageFields,
+} from "medusa-storefront-studio-react"
+// The map of your components, as for a page.
+import { components } from "./blocks"
+
+// With the fields of a page for search engines, when your type has them too.
+type ShopFields = PageFields & {
+  address: string
+  photo: Image | null
+  opened_on: string | null
+}
+
+const Shop = ({ shop }: { shop: Entry<ShopFields> }) => (
+  <article>
+    <h1>{shop.title}</h1>
+    <address>{shop.fields.address}</address>
+    <ContentBlocks blocks={shop.blocks} components={components} />
+  </article>
+)
+```
+
+`apps/storefront` has shop locations as an example: [`shops.ts`](../../apps/storefront/lib/shops.ts) loads them, [`shop-content.tsx`](../../apps/storefront/components/shop-content.tsx) shows one, live and in the preview, and [`shop-page.tsx`](../../apps/storefront/components/shop-page.tsx) has the pages at `/locations` and `/locations/riga`.
 
 ## Cached pages
 
@@ -149,7 +217,7 @@ A storefront that asks Medusa for the same menu on every visit does work for not
 Set `REVALIDATE_SECRET` to the same long random text in the store and in the storefront. Without it, the storefront caches nothing.
 
 - **One tag for everything,** because the title and the address of one page can be in the menu, or in a link, on every other. Each page is made of new answers on its next visit, and not before.
-- **What is not cached:** the preview, whose drafts are not public; products and prices, which belong to Medusa; and the store's languages, whose changes send no event.
+- **What is not cached:** the preview, whose drafts are not public; products, prices, collections and categories, which belong to Medusa; and the store's languages, whose changes send no event.
 - **When the store cannot reach the storefront,** Medusa logs an error, and a visitor gets the old content for an hour at most. The same goes for a change that sends no event, such as one that is made in the database.
 - **Several servers:** Next.js keeps its cache on each server, and the call reaches only one of them. Give them [a shared cache](https://nextjs.org/docs/app/guides/self-hosting#shared-cache), or leave the secret out.
 
@@ -186,18 +254,20 @@ Load no analytics or other third-party scripts on the preview page, because its 
 | What it does | Files to copy |
 | --- | --- |
 | Asks Medusa for content, and needs the settings in [`.env.template`](../../apps/storefront/.env.template) | `lib/settings.ts`, `lib/medusa.ts`, `lib/content.ts`, `lib/languages.ts` |
-| Shows the blocks, one component for each | `components/blocks.tsx` and the components that it imports, `lib/products.ts` for the product grid, `lib/contact-form.ts` for the form, and `serverFunctions: false` of `next.config.ts`, so that `next dev` does not print what a visitor wrote |
-| Shows pages and the homepage | `app/page.tsx`, `app/[...slug]/page.tsx`, `app/not-found.tsx`, `components/live-page.tsx`, `components/page-content.tsx`, `lib/metadata.ts` |
+| Shows the blocks, one component for each | `components/blocks.tsx` and the components that it imports, `lib/products.ts` and `components/product-cards.tsx` for the product grid, `lib/contact-form.ts` for the form, and `serverFunctions: false` of `next.config.ts`, so that `next dev` does not print what a visitor wrote |
+| Shows pages and the homepage, and redirects from the addresses that a page had | `app/page.tsx`, `app/[...slug]/page.tsx`, `app/not-found.tsx`, `components/live-page.tsx`, `components/page-content.tsx`, `lib/metadata.ts`, `lib/moved.ts` |
 | Puts the site settings and the menus around a page | `components/site-frame.tsx` with the header, the footer and the menu, `lib/contact.ts` |
-| Shows a product with its rich description | `components/product-page.tsx`, `components/product-content.tsx`, `lib/product-page.ts`, `lib/address.ts` and the two routes under `products/[handle]` |
-| Shows the editor's preview | `app/preview/page.tsx`, `components/editor-connection.tsx`, `proxy.ts`, `incomingRequests` of `next.config.ts`, which keeps the token out of the log of `next dev`, and the files for pages and for products. Without the latter, take the products out of `app/preview/page.tsx` |
+| Shows a product with its rich description | `components/product-page.tsx`, `components/product-content.tsx`, `lib/product-page.ts`, `lib/one-language.ts`, `lib/address.ts` and the two routes under `products/[handle]`. The one with a language also shows a page at an address such as `/about/products/care`, with the files for pages, and so do those of the next rows |
+| Shows a collection or a category with its content and its products | `components/listing-page.tsx`, `components/listing-content.tsx`, `components/product-cards.tsx`, `lib/listings.ts`, `lib/one-language.ts`, `lib/address.ts` and the four routes under `collections/[handle]` and `categories/[handle]` |
+| Has a blog | `lib/blog.ts`, `lib/day.ts`, `lib/address.ts`, `components/blog-page.tsx`, `components/post-list.tsx`, `components/post-facts.tsx`, `components/post-content.tsx`, `components/category-content.tsx`, `lib/moved.ts` and the routes under `blog` |
+| Shows the editor's preview | `app/preview/page.tsx`, `components/editor-connection.tsx`, `proxy.ts`, `incomingRequests` of `next.config.ts`, which keeps the token out of the log of `next dev`, and the files for pages, products, collections, categories and the blog. Take out of `app/preview/page.tsx` what you leave out, and the blog out of `lib/content.ts` too |
 | Drops [the cache](#cached-pages) after a change | `app/api/revalidate/route.ts`, the setting `isrFlushToDisk` of `next.config.ts`, and the subscriber in the store |
 
-`team.tsx` and `testimonial.tsx` are for the test store's own blocks: leave them out, and take them out of `blocks.tsx`. The styles in `app/globals.css` are only enough to see each block.
+`team.tsx` and `testimonial.tsx` are for the test store's own blocks: leave them out, and take them out of `blocks.tsx`. `lib/shops.ts`, the two components that begin with `shop-` and the routes under `locations` are for its own content type: leave them out too, and take the shops out of `app/preview/page.tsx` and `lib/content.ts`, or change them to a type of yours. The styles in `app/globals.css` are only enough to see each block.
 
 What a storefront that is there already changes:
 
-- **Its addresses.** The example has a page at `/about` and a language before it, as in `/de/ueber-uns`. When yours start with something else, such as the country code of Medusa's starter, put the routes below that part. In the plugin's options, that part belongs in the `url` of [`storefronts`](../plugin/README.md#storefronts), and [`paths`](../plugin/README.md#paths) have only what comes after it. In the code, put it before every link in `linksIn` of `lib/languages.ts`, which now leaves those of the original as they are, and before the two redirects in `components/live-page.tsx`.
+- **Its addresses.** The example has a page at `/about` and a language before it, as in `/de/ueber-uns`. When yours start with something else, such as the country code of Medusa's starter, put the routes below that part. In the plugin's options, that part belongs in the `url` of [`storefronts`](../plugin/README.md#storefronts), and [`paths`](../plugin/README.md#paths) have only what comes after it. In the code, put it before every link in `linksIn` of `lib/languages.ts`, which now leaves those of the original as they are, and before the last two redirects in `components/live-page.tsx`; the first one, from an address that a page had, has it from `linksIn`. That one drops what is after a `?` in the address.
 - **Its products.** `lib/products.ts` shows prices of the store's first region. Use your own way to load products, with the visitor's region.
 - **Its `proxy.ts`.** Next.js takes only one. Add the preview's headers to yours, and change its `matcher`, which is exactly `/preview`, and the one in `next.config.ts` to where your preview page is. Without the headers, other sites can show the page in a frame, and its address with the token can leak. See also that it does not redirect the preview page or `/api/revalidate`.
 - **Its headers.** A `Content-Security-Policy` or an `X-Frame-Options` of your own on the preview page can stop the editor from showing it.

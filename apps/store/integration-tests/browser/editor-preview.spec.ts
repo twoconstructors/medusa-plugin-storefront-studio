@@ -135,7 +135,7 @@ test("what is typed appears in the preview, which stays where it is", async ({
   await openAdmin(page, `${PATH}/${id}`)
   await expect(headings(page)).toHaveText("Before")
   await expect(addressBar(page)).toHaveText(
-    `Address of the page: ${storefront.replace("http://", "")}/about-us`
+    `Address: ${storefront.replace("http://", "")}/about-us`
   )
   // There is only one storefront, so there is nothing to choose.
   await expect(selector(page)).toHaveCount(0)
@@ -295,7 +295,7 @@ test("the homepage is at the storefront's own address", async ({
   await openAdmin(page, `${PATH}/${id}`)
 
   await expect(addressBar(page)).toHaveText(
-    `Address of the page: ${storefront.replace("http://", "")}`
+    `Address: ${storefront.replace("http://", "")}`
   )
 })
 

@@ -13,6 +13,7 @@ import {
   RevisionConflictError,
 } from "../../modules/storefront-studio/errors"
 import { checkPlacements } from "../../modules/storefront-studio/placements"
+import { completeContent } from "./complete-content"
 import { contentTypeOf } from "./content-type-of"
 import { findUnsettledEdits } from "./medusa-texts"
 import { unknownChannels } from "./unknown-channels"
@@ -27,12 +28,16 @@ import { unknownTargetsToPublish } from "./unknown-targets"
  * again, under locks, and the step that writes the translations looks again for
  * edits made in Medusa. The images are not checked again: nobody can delete one
  * while the draft names it. Neither are products, collections and the targets of links: they can
- * be deleted at any time after the publish too.
+ * be deleted at any time after the publish too. Returns the content that goes live.
  */
 export const checkPublishStep = createStep(
   "check-publish",
   async (
-    { entry, revision }: { entry: EntryWith<Draft>; revision: number },
+    {
+      entry,
+      revision,
+      today,
+    }: { entry: EntryWith<Draft>; revision: number; today?: string },
     { container }
   ) => {
     const { id, type, draft } = entry
@@ -63,6 +68,13 @@ export const checkPublishStep = createStep(
     if (!content || storeErrors.length > 0) {
       throw new InvalidContentError([...storeErrors, ...errors])
     }
-    return new StepResponse(content)
+    return new StepResponse(
+      await completeContent(
+        container,
+        entry,
+        content,
+        today ?? new Date().toISOString().slice(0, 10)
+      )
+    )
   }
 )

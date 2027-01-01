@@ -2,8 +2,10 @@ import type { MedusaStoreRequest } from "@medusajs/framework/http"
 import { Modules, toSnakeCase } from "@medusajs/framework/utils"
 import {
   blockTypes,
+  blockTypesOf,
   itemsIn,
   listNamed,
+  pickRecordIds,
   type Definition,
   type DraftContent,
   type TranslatedFields,
@@ -30,14 +32,17 @@ const TYPE_ROW_ID = "type_row"
  */
 export async function toPreviewEntry(
   scope: MedusaStoreRequest["scope"],
-  { id, type, product_id, published_at, is_homepage, content }: PreviewVersion,
+  version: PreviewVersion,
   languages: StoreLanguages,
   channelIds: string[]
 ): Promise<WholeStoreEntry<string | null>> {
+  const { id, type, published_at, is_homepage, content } = version
   const { locale } = languages
   const { title, slug, translations } = content
   // An old version can have a block of a type that is gone.
-  const blocks = content.blocks.filter((block) => blockTypes.has(block.type))
+  const blocks = content.blocks.filter((block) =>
+    blockTypesOf(type).has(block.type)
+  )
   const definition = contentTypeOf(type)
   const typeModel = definition.model
   const rows = toLiveRows(
@@ -84,7 +89,7 @@ export async function toPreviewEntry(
     {
       id,
       type,
-      product_id,
+      ...pickRecordIds(version),
       title,
       slug,
       published_at,

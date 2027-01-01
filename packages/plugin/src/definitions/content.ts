@@ -27,9 +27,9 @@ import {
 import { isRecord } from "./is-record"
 import { ownValue } from "./is-same"
 import { isItems, listsIn, MAX_ITEMS } from "./items"
-import { parseTarget } from "./links"
+import { entryLink, parseTarget } from "./links"
 import { isLocaleCode, ORIGINAL } from "./locales"
-import { blockTypes, isDisabled, isTranslatable } from "./registry"
+import { blockTypesOf, isDisabled, isTranslatable } from "./registry"
 import { isStorableText } from "./storable-text"
 import {
   checkBlockTranslations,
@@ -194,9 +194,27 @@ export function toStoreFields(
 export const storeImageIds = (...content: StoreContent): string[] =>
   storeTexts("image", ...content)
 
-/** The links with a target that `toStoreFields` needs, also to one that is gone. */
+/**
+ * The links with a target that `toStoreFields` needs, also to one that is gone, and
+ * one for each entry that a field names.
+ */
 export const storeLinks = (...content: StoreContent): string[] =>
-  usableLinks(...content).filter((link) => parseTarget(link))
+  [
+    ...usableLinks(...content).filter((link) => parseTarget(link)),
+    ...entryLinks(...content),
+  ]
+
+/** Not in lists, whose items have no such fields. */
+const entryLinks = (...[{ fields }, row]: StoreContent): string[] =>
+  Object.entries(fields).flatMap(([name, field]) => {
+    if (field.kind !== "entries" || field.entryType === undefined) {
+      return []
+    }
+    const { entryType } = field
+    return [usableValue(field, row[name]) ?? []]
+      .flat()
+      .map((id) => entryLink(entryType, String(id)))
+  })
 
 /** Every link that they can show: a translation comes before its original. */
 export const usableLinks = (...content: StoreContent): string[] =>
@@ -389,10 +407,7 @@ function checkContent(
     stored?.translations,
     check
   )
-  const blocks = checkBlocks(input.blocks, stored?.blocks, ids, check)
-  if (!type.hasBlocks) {
-    refuseNotInType(type, { blocks: blocks.length > 0 }, "", errors)
-  }
+  const blocks = checkBlocks(type, input.blocks, stored?.blocks, ids, check)
   const content: DraftContent = {
     title,
     slug,
@@ -735,6 +750,7 @@ function checkId(
 }
 
 function checkBlocks(
+  type: ContentTypeDefinition,
   input: unknown,
   stored: StoredBlock[] = [],
   ids: Set<string>,
@@ -750,8 +766,21 @@ function checkBlocks(
     return []
   }
   const before = new Map(stored.map((block) => [block.id, block]))
+  if (!type.hasBlocks && !check.isPublish) {
+    // Those from when the type had blocks stay until they are taken out. A publish
+    // refuses each of them below.
+    const isStored = (block: unknown) =>
+      isRecord(block) &&
+      typeof block.id === "string" &&
+      before.get(block.id)?.type === block.type
+    if (!blocks.every(isStored)) {
+      refuseNotInType(type, { blocks: true }, "", check.errors)
+      return []
+    }
+  }
+  const definitions = blockTypesOf(type.type)
   return blocks.flatMap((block: unknown, index) => {
-    const checked = checkBlock(block, index, before, ids, check)
+    const checked = checkBlock(block, index, definitions, before, ids, check)
     return checked ? [checked] : []
   })
 }
@@ -760,6 +789,8 @@ function checkBlocks(
 function checkBlock(
   block: unknown,
   index: number,
+  /** Those that the entry can have. */
+  definitions: ReadonlyMap<string, Definition>,
   before: Map<string | undefined, StoredBlock>,
   ids: Set<string>,
   check: Check
@@ -795,7 +826,7 @@ function checkBlock(
   const sameId = id === undefined ? undefined : before.get(id)
   // Under another type, it is a new block.
   const stored = sameId?.type === block.type ? sameId : undefined
-  const definition = blockTypes.get(block.type)
+  const definition = definitions.get(block.type)
   if (!definition) {
     return keepBlock(block, stored, path, ids, check)
   }

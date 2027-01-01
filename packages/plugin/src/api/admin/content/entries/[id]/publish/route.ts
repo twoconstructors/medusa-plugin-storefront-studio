@@ -6,10 +6,10 @@ import { storefrontStudioPublishEntryWorkflow } from "../../../../../../workflow
 import { toAdminEntry } from "../../../../../utils/admin-entry"
 import { sendOwnErrors } from "../../../../../utils/own-errors"
 import { userIdOf } from "../../../../../utils/saved-by"
-import type { AdminChangeRevision } from "../../validators"
+import type { AdminPublishEntry } from "../../validators"
 
 export async function POST(
-  req: AuthenticatedMedusaRequest<AdminChangeRevision>,
+  req: AuthenticatedMedusaRequest<AdminPublishEntry>,
   res: MedusaResponse
 ): Promise<void> {
   await sendOwnErrors(req, res, async () => {
@@ -20,6 +20,7 @@ export async function POST(
         id: req.params.id,
         revision: req.validatedBody.revision,
         user_id: userIdOf(req),
+        today: req.validatedBody.today,
       },
     })
     const entry = await toAdminEntry(req.scope, result.entry)

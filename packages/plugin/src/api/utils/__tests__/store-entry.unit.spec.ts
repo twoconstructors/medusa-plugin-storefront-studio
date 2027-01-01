@@ -9,6 +9,8 @@ describe("the title in a language", () => {
       id: "sfentry_1",
       type,
       product_id: null,
+    collection_id: null,
+    category_id: null,
       title,
       slug: "",
       published_at: "2026-12-28T00:00:00.000Z",

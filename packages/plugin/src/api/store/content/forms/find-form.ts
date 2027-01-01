@@ -1,5 +1,9 @@
 import type { MedusaStoreRequest } from "@medusajs/framework/http"
-import { Modules } from "@medusajs/framework/utils"
+import {
+  blockTypesOf,
+  contentTypes,
+  recordIn,
+} from "../../../../definitions"
 import { contactFormBlock } from "../../../../definitions/blocks/contact-form"
 import {
   STOREFRONT_STUDIO_MODULE,
@@ -10,10 +14,11 @@ import {
   isShownIn,
   liveChannelIds,
 } from "../../../../modules/storefront-studio/live"
+import { namesOf } from "../../../utils/record-titles"
 import {
-  channelsOfProducts,
-  isVisible,
-} from "../../../utils/product-visibility"
+  channelsOfRecord,
+  isRecordVisible,
+} from "../../../utils/record-visibility"
 
 /**
  * The form that a visitor of these channels sees now, in this language of the store
@@ -31,38 +36,39 @@ export async function findForm(
   const block = entry?.rows[contactFormBlock.model]?.find(
     ({ id }) => id === block_id
   )
-  if (!entry || !block || !isShownIn(block, entry.locale)) {
+  if (
+    !entry ||
+    // Without its definition, the entry itself is not shown any more.
+    !contentTypes.has(entry.type) ||
+    // So are its blocks, when the type has none any more.
+    !blockTypesOf(entry.type).has(contactFormBlock.type) ||
+    !block ||
+    !isShownIn(block, entry.locale)
+  ) {
     return undefined
   }
-  const { product_id } = entry
-  if (product_id !== null && !(await isVisible(scope, product_id, channelIds))) {
+  const record = recordIn(entry)
+  if (record !== null && !(await isRecordVisible(scope, record, channelIds))) {
     return undefined
   }
   return {
     entry_id,
     entry_type: entry.type,
+    // An entry that describes a record has no title of its own.
     entry_title:
-      product_id === null ? entry.title : await titleOf(scope, product_id),
+      record === null
+        ? entry.title
+        : ((await namesOf(scope, record.kind, [record.id])).get(record.id) ??
+          ""),
     block_id,
     locale: entry.locale,
     sales_channel_id: onlyOne(
       channelIds,
-      product_id === null
+      record === null
         ? liveChannelIds(entry)
-        : (await channelsOfProducts(scope, [product_id])).get(product_id)
+        : await channelsOfRecord(scope, record)
     ),
   }
-}
-
-/** An entry that describes a product has no title of its own. */
-async function titleOf(
-  scope: MedusaStoreRequest["scope"],
-  productId: string
-): Promise<string> {
-  const [product] = await scope
-    .resolve(Modules.PRODUCT)
-    .listProducts({ id: [productId] }, { select: ["id", "title"] })
-  return product?.title ?? ""
 }
 
 /**
@@ -72,7 +78,7 @@ async function titleOf(
  */
 function onlyOne(
   ofRequest: string[],
-  ofForm: string[] | null | undefined
+  ofForm: string[] | null
 ): string | null {
   const possible = ofRequest.filter((id) => !ofForm || ofForm.includes(id))
   return possible.length === 1 ? possible[0] : null

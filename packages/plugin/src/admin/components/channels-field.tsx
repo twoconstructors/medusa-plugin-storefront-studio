@@ -10,6 +10,7 @@ import { useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
 import { useSalesChannels } from "../lib/sales-channels"
+import { useTypeTexts } from "../lib/type-texts"
 import { useContentErrorText } from "../lib/use-content-error-text"
 import { useErrorText } from "../lib/use-error-text"
 import { ErrorHint } from "./form-field"
@@ -34,6 +35,7 @@ export const ChannelsField = ({
   const requestErrorText = useErrorText()
   const errorText = useContentErrorText([error])
   const channels = useSalesChannels()
+  const about = useTypeTexts()
   const id = useId()
   /** What was ticked, for when "all" was only tried out. */
   const lastIds = useRef<string[]>([])
@@ -82,7 +84,10 @@ export const ChannelsField = ({
               className="sfs-choice"
               value={"some" satisfies Place}
               label={t("storefrontStudio.editor.channels.some")}
-              description={t("storefrontStudio.editor.channels.someText")}
+              description={t(
+                "storefrontStudio.editor.channels.someText",
+                about
+              )}
             />
           </RadioGroup>
           {ids && (
@@ -113,9 +118,7 @@ export const ChannelsField = ({
           <Skeleton style={{ height: 128 }} />
         </div>
       )}
-      {error && (
-        <ErrorHint id={`${id}-error`}>{errorText(error)}</ErrorHint>
-      )}
+      {error && <ErrorHint id={`${id}-error`}>{errorText(error)}</ErrorHint>}
     </SettingsSection>
   )
 }

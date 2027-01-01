@@ -219,6 +219,7 @@ const Rows = ({
   empty: ReactNode
   onDelete: (menu: KnownMenu) => void
 }) => {
+  const { t } = useTranslation()
   const { isNarrowed, waitsFor } = list
   const { data, isFetching, isPlaceholderData } = entries
   const { lastPage, isPastEnd } = useLastPage(list, entries)
@@ -237,12 +238,14 @@ const Rows = ({
     }
   }
   if (failed) {
-    return <ListFailure text="storefrontStudio.menus.error" failed={failed} />
+    return (
+      <ListFailure text={t("storefrontStudio.menus.error")} failed={failed} />
+    )
   }
   // An empty list from before says nothing about the one that is on its way.
   const isUnknown = data?.count === 0 && isPlaceholderData
   if (!data || isUnknown || isPastEnd || known.channels.isPending) {
-    return <ListLoading text="storefrontStudio.menus.loading" />
+    return <ListLoading text={t("storefrontStudio.menus.loading")} />
   }
   if (data.count === 0) {
     return isNarrowed ? <NoMatches /> : empty

@@ -294,6 +294,20 @@ medusaIntegrationTestRunner({
         status: "available",
         sales_channel_ids: null,
       })
+      // Each kind has a permission of its own, as on Medusa's routes.
+      const mayKnow = async (permission: string) =>
+        (await answerFor(permission)).flatMap(({ kind, status }) =>
+          status === "not_allowed" ? [] : [kind]
+        )
+      expect(await mayKnow("product:read")).toEqual([
+        "page",
+        "product",
+        "product",
+        "product",
+      ])
+      for (const kind of ["collection", "category"]) {
+        expect(await mayKnow(`product_${kind}:read`)).toEqual(["page", kind])
+      }
       // That it is in no channel is about channels too.
       expect(ofAlone).toMatchObject({
         status: "available",

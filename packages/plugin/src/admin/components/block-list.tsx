@@ -31,7 +31,7 @@ import {
   withTranslatedTexts,
 } from "../lib/draft-parts"
 import type { DraftStore } from "../lib/draft-store"
-import { useTextContext } from "../lib/edited-type"
+import { useTypeTexts } from "../lib/type-texts"
 import { countBlock, isShownIn } from "../lib/places"
 import { idsIn } from "../lib/references"
 import { useBlockName } from "../lib/use-block-name"
@@ -95,6 +95,8 @@ export const BlockList = ({
   refused,
   problems,
   hasTitle,
+  canAdd = true,
+  onEmptied,
   translating,
   openKeys,
   onOpenChange,
@@ -110,6 +112,10 @@ export const BlockList = ({
   problems: Record<string, ContentError>
   /** Whether "Blocks" stands above them, and not only for a screen reader. */
   hasTitle: boolean
+  /** Not when the type has no blocks any more, where those left can only go. */
+  canAdd?: boolean
+  /** After the last of those is gone, and this list with it. */
+  onEmptied?: () => void
   /** Missing for the original. */
   translating?: Translating
   /** Of the blocks, and of the items in them. */
@@ -118,7 +124,7 @@ export const BlockList = ({
   store: BlocksStore
 }) => {
   const { t } = useTranslation()
-  const context = useTextContext()
+  const about = useTypeTexts()
   const nameOf = useBlockName(blockTypes)
   const [isAdding, setAdding] = useState(false)
   const [removingKey, setRemovingKey] = useState<string>()
@@ -187,7 +193,14 @@ export const BlockList = ({
     const neighbour = blocks[index + 1] ?? blocks[index - 1]
     store.changeBlocks(without(key), blockPath(key))
     setRemovingKey(undefined)
-    focusNext(neighbour ? toggleId(neighbour.key) : ADD_BUTTON_ID)
+    if (neighbour) {
+      focusNext(toggleId(neighbour.key))
+    } else if (canAdd) {
+      focusNext(ADD_BUTTON_ID)
+    } else {
+      // There is no list any more.
+      onEmptied?.()
+    }
   }
 
   const act = (block: EditedBlock, action: PlaceAction) => {
@@ -218,7 +231,7 @@ export const BlockList = ({
   }
 
   // As drawn: closer together where they only follow something else.
-  const isOptional = context === "product"
+  const isOptional = about.context === "product" || about.context === "record"
   const list = isOptional ? "flex flex-col gap-y-2" : "flex flex-col gap-y-3"
 
   return (
@@ -232,7 +245,7 @@ export const BlockList = ({
           hasTitle ? "sfs-blocks-title txt-compact-small-plus" : "sr-only"
         }
       >
-        {t("storefrontStudio.editor.blocks.title", { context })}
+        {t("storefrontStudio.editor.blocks.title", about)}
         {isOptional && !translating && (
           <span className="font-normal text-ui-fg-muted">
             {" "}
@@ -282,7 +295,7 @@ export const BlockList = ({
           </ol>
         </Sortable>
       )}
-      {!translating && (
+      {!translating && canAdd && (
         <Button
           id={ADD_BUTTON_ID}
           type="button"
@@ -312,8 +325,9 @@ export const BlockList = ({
           title={t("storefrontStudio.editor.blocks.remove.title")}
           text={t("storefrontStudio.editor.blocks.remove.text", {
             name: nameOf(removing).name,
+            ...about,
             context: [
-              context,
+              about.context,
               store.willBeForGood(without(removing.key)) && "forGood",
             ]
               .filter(Boolean)
@@ -369,6 +383,7 @@ const Block = ({
   onMove: (by: number, focusId: string) => void
 }) => {
   const { t } = useTranslation()
+  const about = useTypeTexts()
   const { fieldLabelOf } = useDefinitionTexts("block_types")
   const { key, type, fields } = block
   const shownText = useShownText()
@@ -380,9 +395,11 @@ const Block = ({
   const listOf = (field: FieldDescription) =>
     definition && (
       <ListField
-        blockType={definition}
+        group="block_types"
+        ownerType={definition}
         field={field}
-        block={block}
+        owner={block}
+        path={blockFieldPath(key, field.name)}
         refused={refused}
         problems={problems}
         translating={translating}
@@ -444,7 +461,7 @@ const Block = ({
       Array.isArray(fields[name]) ? idsIn(fields[name]) : []
     ).length
   const summaryText = !definition
-    ? t("storefrontStudio.editor.blocks.gone")
+    ? t("storefrontStudio.editor.blocks.gone", about)
     : neededLabel === undefined
       ? [
           summary,
@@ -543,7 +560,7 @@ const Block = ({
             canRemove
             whyNotDuplicate={
               !definition
-                ? t("storefrontStudio.editor.blocks.actions.isGone")
+                ? t("storefrontStudio.editor.blocks.actions.isGone", about)
                 : definition.is_enabled
                   ? undefined
                   : t("storefrontStudio.editor.blocks.actions.isOff")
@@ -624,6 +641,7 @@ const Block = ({
                 }
               />
               <Leftovers
+                group="block_types"
                 owner={block}
                 definition={definition}
                 pathOf={pathOf}

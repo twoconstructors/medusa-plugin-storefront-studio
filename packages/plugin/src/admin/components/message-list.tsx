@@ -105,13 +105,13 @@ const Messages = ({
   // Without the channels, a filter by one cannot be shown or trusted.
   if (list.waitsFor.includes(SALES_CHANNEL) && channels.isError) {
     return (
-      <ListFailure text="storefrontStudio.channels.error" failed={channels} />
+      <ListFailure text={t("storefrontStudio.channels.error")} failed={channels} />
     )
   }
   if (!data && isError) {
     return (
       <ListFailure
-        text="storefrontStudio.messages.error"
+        text={t("storefrontStudio.messages.error")}
         reason={forbidden(error)}
         failed={messages}
       />
@@ -120,7 +120,7 @@ const Messages = ({
   // An empty list from before says nothing about the one that is on its way.
   const isUnknown = data?.count === 0 && isPlaceholderData
   if (!data || isUnknown || isPastEnd || channels.isPending) {
-    return <ListLoading text="storefrontStudio.messages.loading" />
+    return <ListLoading text={t("storefrontStudio.messages.loading")} />
   }
   if (data.count === 0) {
     return list.isNarrowed ? (

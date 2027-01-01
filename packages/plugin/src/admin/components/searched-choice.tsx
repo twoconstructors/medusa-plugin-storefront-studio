@@ -1,21 +1,18 @@
 import { EllipseMiniSolid, TrianglesMini } from "@medusajs/icons"
 import { clx, Input, Popover, Text } from "@medusajs/ui"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { TargetKind } from "../../definitions/links"
-import { choiceTexts, useChoices } from "../lib/choices"
+import { choiceTexts, useChoices, useSearchText } from "../lib/choices"
 import { useErrorText } from "../lib/use-error-text"
 import { asShown } from "../lib/use-page-title"
 import type { ControlProps } from "./form-field"
 import { moveWithArrows, Option } from "./list-filters"
 
-/** How long a pause in typing starts the search, in milliseconds. */
-const SEARCH_DELAY = 300
-
 /**
- * One page, or one product, collection or category of Medusa, found by its name. It
- * looks as a choice from a list, but a store can have more than such a list has
- * room for.
+ * A collection of Medusa, or another thing that is chosen by its name alone. It looks
+ * as a choice from a list, but a store can have more than such a list has room for.
+ * For what a link leads to, see `TargetList`.
  */
 export const SearchedChoice = ({
   id,
@@ -91,12 +88,7 @@ const Choices = ({
 }) => {
   const { t } = useTranslation()
   const errorText = useErrorText()
-  const [text, setText] = useState("")
-  const [search, setSearch] = useState("")
-  useEffect(() => {
-    const timer = setTimeout(() => setSearch(text), SEARCH_DELAY)
-    return () => clearTimeout(timer)
-  }, [text])
+  const { text, search, setText } = useSearchText()
   const { data, error, isFetching, isPlaceholderData, refetch } =
     useChoices(kind, search)
   const more = data ? data.count - data.choices.length : 0

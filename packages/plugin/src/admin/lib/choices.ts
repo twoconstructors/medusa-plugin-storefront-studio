@@ -1,6 +1,9 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useEffect, useState } from "react"
 import type { TargetKind } from "../../definitions/links"
+import type { RecordKind } from "../../definitions/records"
 import { ENTRIES, QUERY_KEY, type EntryList } from "./entries"
+import { kindKey } from "./link-kinds"
 import { rememberTargets } from "./link-targets"
 import { remember, REQUEST, REQUEST_TIMEOUT, type Listed } from "./products"
 import { sdk } from "./sdk"
@@ -8,7 +11,9 @@ import { sdk } from "./sdk"
 /** How many are shown at once. A search finds the others. */
 const SHOWN = 20
 
-type Choices = { choices: Listed[]; count: number }
+/** With its picture, such as the cover of a post. */
+type Choice = Listed & { image?: string | null }
+type Choices = { choices: Choice[]; count: number }
 
 const load = <Answer>(path: string, query: Record<string, unknown>) =>
   sdk.client.fetch<Answer & { count: number }>(path, {
@@ -16,22 +21,38 @@ const load = <Answer>(path: string, query: Record<string, unknown>) =>
     signal: AbortSignal.timeout(REQUEST_TIMEOUT),
   })
 
-const LOAD: Record<TargetKind, (q: string | undefined) => Promise<Choices>> = {
-  page: async (q) => {
-    const { entries, count } = await load<EntryList>(ENTRIES, {
-      q,
-      type: "page",
-      order: "title",
-    })
-    const choices = entries.map(({ id, draft }) => ({ id, title: draft.title }))
-    return { choices, count }
-  },
+/** The pages, or the entries of another type that have addresses. */
+async function loadEntries(
+  type: string,
+  q: string | undefined
+): Promise<Choices> {
+  const { entries, count } = await load<EntryList>(ENTRIES, {
+    q,
+    type,
+    order: "title",
+  })
+  const choices = entries.map(({ id, draft, image_url }) => ({
+    id,
+    title: draft.title,
+    image: image_url,
+  }))
+  return { choices, count }
+}
+
+/** What a link can lead to beside entries, which Medusa has. */
+const LOAD: Record<RecordKind, (q: string | undefined) => Promise<Choices>> = {
   product: async (q) => {
-    const { products, count } = await load<{ products: Listed[] }>(
-      "/admin/products",
-      { q, fields: "id,title", order: "title" }
-    )
-    return { choices: products, count }
+    const { products, count } = await load<{
+      products: (Listed & { thumbnail: string | null })[]
+    }>("/admin/products", { q, fields: "id,title,thumbnail", order: "title" })
+    return {
+      choices: products.map(({ id, title, thumbnail }) => ({
+        id,
+        title,
+        image: thumbnail,
+      })),
+      count,
+    }
   },
   collection: async (q) => {
     const { collections, count } = await load<{ collections: Listed[] }>(
@@ -51,6 +72,20 @@ const LOAD: Record<TargetKind, (q: string | undefined) => Promise<Choices>> = {
   },
 }
 
+/** How long a pause in typing starts the search, in milliseconds. */
+const SEARCH_DELAY = 300
+
+/** What is typed, and what is searched for once the typing pauses. */
+export function useSearchText() {
+  const [text, setText] = useState("")
+  const [search, setSearch] = useState("")
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(text), SEARCH_DELAY)
+    return () => clearTimeout(timer)
+  }, [text])
+  return { text, search, setText }
+}
+
 /** The first of what can be chosen, by name. */
 export function useChoices(kind: TargetKind, search: string) {
   const client = useQueryClient()
@@ -59,7 +94,9 @@ export function useChoices(kind: TargetKind, search: string) {
     ...REQUEST,
     queryKey: [QUERY_KEY, "choices", kind, q],
     queryFn: async () => {
-      const answer = await LOAD[kind](q)
+      const answer = await (kind in LOAD
+        ? LOAD[kind as RecordKind](q)
+        : loadEntries(kind, q))
       if (kind === "collection") {
         remember(client, kind, answer.choices)
       }
@@ -75,4 +112,4 @@ export function useChoices(kind: TargetKind, search: string) {
 export const choiceTexts = (kind: TargetKind) =>
   kind === "collection"
     ? "storefrontStudio.editor.collection"
-    : `storefrontStudio.editor.linkTarget.lists.${kind}`
+    : `storefrontStudio.editor.linkTarget.lists.${kindKey(kind)}`

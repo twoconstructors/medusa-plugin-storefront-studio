@@ -28,8 +28,8 @@ export type TextState = {
         id: string
         type: string
         version_id: string
-        /** The id of the row with the type's own fields. */
-        type_row_id: string
+        /** The id of the row with the type's own fields, if it has a definition. */
+        type_row_id: string | undefined
       })
     | null
   /**
@@ -152,9 +152,14 @@ export function compareTexts(
   })
 }
 
+type LiveIds = Pick<
+  NonNullable<TextState["live"]>,
+  "id" | "type" | "type_row_id"
+>
+
 /** The ids of the rows whose texts belong to this content. */
 export function textRowIds(
-  live: { id: string; type: string; type_row_id: string },
+  live: LiveIds,
   ...contents: (StoredContent | undefined)[]
 ): string[] {
   return [
@@ -189,7 +194,7 @@ function isDraftLocale(code: string): boolean {
 }
 
 function rowsById(
-  { id, type, type_row_id }: { id: string; type: string; type_row_id: string },
+  { id, type, type_row_id }: LiveIds,
   content: StoredContent | undefined
 ): Map<string, TextRow> {
   if (!content) {
@@ -242,7 +247,7 @@ function rowsById(
       }
     }
   }
-  if (typeDefinition) {
+  if (typeDefinition && type_row_id !== undefined) {
     rows.push({
       ...describe(typeDefinition),
       id: type_row_id,

@@ -132,6 +132,7 @@ test("an answer that was on its way during a change does not stay", async ({
 })
 
 test("a page that moves or goes offline is gone at once", async ({
+  page,
   visit,
   post,
   publish,
@@ -144,11 +145,15 @@ test("a page that moves or goes offline is gone at once", async ({
     ...about("About", { slug: "about-us" }),
   })
   await post(`${ENTRIES}/${id}/publish`, { revision: 3 })
-  await expect.poll(() => visit("/about")).toBe(404)
-  expect(await visit("/about-us")).toBe(200)
+  await expect(async () => {
+    expect(await visit("/about")).toBe(200)
+    await expect(page).toHaveURL(/\/about-us$/, { timeout: 1 })
+  }).toPass()
 
   await post(`${ENTRIES}/${id}/unpublish`, {})
   await expect.poll(() => visit("/about-us")).toBe(404)
+  // Where it led is not kept longer than the page.
+  await expect.poll(() => visit("/about")).toBe(404)
 })
 
 test("another homepage is there at once", async ({

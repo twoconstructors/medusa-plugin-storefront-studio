@@ -165,12 +165,15 @@ medusaIntegrationTestRunner({
             id: expect.stringMatching(/^sfentry_/),
             type: "page",
             product_id: null,
+            collection_id: null,
+            category_id: null,
             status: "draft",
             created_at: expect.stringMatching(/^\d{4}-.*Z$/),
             published_at: null,
             live: null,
             placements: [],
             medusa_edits: [],
+            old_addresses: [],
             draft: {
               revision: 1,
               title: "About us",
@@ -599,6 +602,8 @@ medusaIntegrationTestRunner({
         expect(entry).toMatchObject({
           type: "page",
           product_id: null,
+          collection_id: null,
+          category_id: null,
           status: "draft",
           published_at: null,
           draft: {
@@ -637,6 +642,8 @@ medusaIntegrationTestRunner({
           id: first.id,
           type: "page",
           product_id: null,
+          collection_id: null,
+          category_id: null,
           status: "draft",
           created_at: first.created_at,
           published_at: null,
@@ -649,9 +656,12 @@ medusaIntegrationTestRunner({
             sales_channel_ids: null,
             // Only a menu has items to count.
             item_count: null,
+            fields: {},
             saved_at: expect.any(String),
             saved_by: { id: expect.any(String), name: "Ben" },
           },
+          post_count: null,
+          image_url: null,
           // The store has no languages.
           translation_status: [],
         })
@@ -742,11 +752,20 @@ medusaIntegrationTestRunner({
             entry_id,
             description: "",
           })
+          await service().createStorefrontStudioCollectionContents({ entry_id })
+          await service().createStorefrontStudioCategoryContents({ entry_id })
           await service().createStorefrontStudioSettings({
             entry_id,
             site_name: "",
           })
           await service().createStorefrontStudioMenus({ entry_id })
+          await service().createStorefrontStudioPosts({ entry_id })
+          await service().createStorefrontStudioPostInCategories({
+            entry_id,
+            category_id: entry_id,
+            rank: 0,
+          })
+          await service().createStorefrontStudioPostCategories({ entry_id })
           await service().createStorefrontStudioRichTexts({
             entry_id,
             rank: 0,
@@ -759,6 +778,12 @@ medusaIntegrationTestRunner({
           await service().createStorefrontStudioEntryChannels({
             entry_id,
             sales_channel_id: "sc_1",
+          })
+          await service().createStorefrontStudioOldAddresses({
+            entry_id,
+            locale: null,
+            slug: `old-${entry_id}`,
+            stopped_at: new Date(),
           })
           await service().createStorefrontStudioImageUsages({
             entry_id,
@@ -806,7 +831,7 @@ medusaIntegrationTestRunner({
              -- What visitors sent stays: see content-forms.spec.ts.
              and table_name <> 'storefront_studio_form_submission'`
         )
-        expect(tables).toHaveLength(20)
+        expect(tables).toHaveLength(26)
         for (const { name } of tables) {
           const { rows } = await dbConnection.raw(
             "select entry_id from ??",

@@ -189,7 +189,7 @@ const ProductList = ({
   if (!data && isError) {
     return (
       <ListFailure
-        text="storefrontStudio.editor.products.failed"
+        text={t("storefrontStudio.editor.products.failed")}
         failed={products}
       />
     )

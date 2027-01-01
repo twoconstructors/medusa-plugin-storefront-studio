@@ -1,7 +1,7 @@
 import { ArrowDown } from "@medusajs/icons"
 import { Text } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
-import { useTextContext } from "../lib/edited-type"
+import { useTypeTexts } from "../lib/type-texts"
 import type { Language } from "../lib/languages"
 import type { LanguageStatus } from "../lib/translation-status"
 import { useOriginalText } from "../lib/use-original-text"
@@ -13,6 +13,7 @@ export const TranslationSummary = ({
   originalName,
   status: { is_enabled, total, missing, outdated },
   isHomepage,
+  hasBlocks,
   inert,
   onNext,
 }: {
@@ -21,11 +22,12 @@ export const TranslationSummary = ({
   status: LanguageStatus
   /** A homepage is there in every language, if need be in the original. */
   isHomepage: boolean
+  hasBlocks: boolean
   inert: boolean
   onNext: () => void
 }) => {
   const { t } = useTranslation()
-  const context = useTextContext()
+  const about = useTypeTexts()
   const originalText = useOriginalText(originalName)
   const done = total - missing
 
@@ -69,15 +71,20 @@ export const TranslationSummary = ({
         {!is_enabled &&
           `${t("storefrontStudio.editor.translate.isOff", {
             language: language.name,
-            context: isHomepage ? "homepage" : context,
+            ...about,
+            context: isHomepage ? "homepage" : about.context,
           })} `}
         {/* It names what is only in the original, which are no blocks in the settings and in a menu. */}
         {originalText(
-          context === "settings"
+          about.context === "settings"
             ? "fallbackSettings"
-            : context === "menu"
+            : about.context === "menu"
               ? "fallbackMenu"
-              : "fallback"
+              : hasBlocks
+                ? about.context === "entry"
+                  ? "fallbackBoth"
+                  : "fallback"
+                : "fallbackFields"
         )}
       </span>
     </section>

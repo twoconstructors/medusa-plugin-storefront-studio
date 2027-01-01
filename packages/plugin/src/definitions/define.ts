@@ -1,4 +1,5 @@
-import type { FieldDefinition, ListDefinition } from "./fields"
+import type { EntriesTable, FieldDefinition, ListDefinition } from "./fields"
+import type { RecordKind } from "./records"
 
 export type Definition<Field = FieldDefinition | ListDefinition> = {
   type: string
@@ -21,7 +22,7 @@ export type ContentTypeDefinition = Definition & {
   isAddressed: boolean
   hasBlocks: boolean
   /** The kind of Medusa's record that each entry of the type describes. */
-  record?: "product"
+  record?: RecordKind
   /**
    * The role of the placement that is made with each entry and stays as long as
    * it. There is one such entry for each sales channel, and one for all others.
@@ -39,6 +40,15 @@ export type ContentTypeDefinition = Definition & {
    * same in every language and which no store route returns.
    */
   isNamed?: true
+  /** The fields that the admin's list has of each draft. None for most types. */
+  listed?: string[]
+  /** Only of a type that a store defines. The plugin has words for its own. */
+  ofStore?: {
+    /** What editors call several of its entries. */
+    plural: string
+    /** Where a storefront has their pages, with `:slug` for the address. */
+    path: string
+  }
 }
 
 type DefinitionOf<Fields extends Definition["fields"]> = Definition<
@@ -65,6 +75,21 @@ export function listsOf({
   return Object.entries(fields).flatMap(
     ([name, field]): [string, ListDefinition][] =>
       field.kind === "list" ? [[name, field]] : []
+  )
+}
+
+/** The fields of a content type whose live entries are in a join table, by name. */
+export function joinsOf({
+  fields,
+}: Pick<Definition, "fields">): [
+  name: string,
+  join: EntriesTable & { entryType: string },
+][] {
+  return Object.entries(fields).flatMap(
+    ([name, field]): ReturnType<typeof joinsOf> =>
+      field.kind !== "list" && field.table && field.entryType !== undefined
+        ? [[name, { ...field.table, entryType: field.entryType }]]
+        : []
   )
 }
 

@@ -10,6 +10,8 @@ export type ListFilter = { key: string; label: string } & (
       options?: { value: string; label: string }[]
       /** Whether only one option can be on, as with yes and no. */
       isSingle?: boolean
+      /** What the field says that looks for one of them. Without it, there is none. */
+      search?: string
     }
   | { type: "date" }
 )

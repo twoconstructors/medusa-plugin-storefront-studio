@@ -212,7 +212,7 @@ test.describe("with other languages", () => {
     await button(page, "Publish").click()
     await expect(languages(page)).toContainText("All 3 texts translated")
     await expect(languages(page)).toContainText(
-      "3 texts missing, which show in English"
+      "Not started, so every text shows in English"
     )
     await publishSummary(page)
     await expectLive(page)
@@ -290,7 +290,7 @@ test.describe("with other languages", () => {
     })
     await expect(publish).toBeDisabled()
     await expect(languages(page)).toContainText(
-      "A language that is off shows the original settings."
+      "A language you turn off shows the original settings."
     )
     await expect(languageSwitch(page, "German")).toBeChecked()
     await languageSwitch(page, "German").click()

@@ -11,6 +11,12 @@ import type {
   DefinitionDescription,
   DraftContent,
 } from "../../definitions"
+import {
+  RECORD_KEYS,
+  type RecordIds,
+  type RecordKind,
+} from "../../definitions/records"
+import { toDay } from "./date-filter"
 import { emptyContent } from "./definitions"
 import type {
   CreateEntry,
@@ -29,16 +35,18 @@ import type { LanguageStatus } from "./translation-status"
 import { isMissing, isRefusal } from "./use-error-text"
 
 /** The parts of a listed entry that the screens use. */
-export type ListedEntry = {
+export type ListedEntry = RecordIds & {
   id: string
   type: string
-  /** The product that it describes. `null` for any other type. */
-  product_id: string | null
   status: "draft" | "published" | "changed"
   /** What visitors see. `null` when the entry is not live. */
   live: { title: string; slug: string } | null
   /** Where the entry is in use. A `null` channel is the default. */
   placements: { id: string; role: string; sales_channel_id: string | null }[]
+  /** Of a category of posts, in a list: how many drafts are in it. */
+  post_count?: number | null
+  /** In a list: of the image that stands for it, such as the cover of a post. */
+  image_url?: string | null
   draft: {
     title: string
     slug: string
@@ -50,8 +58,11 @@ export type ListedEntry = {
 
 /** Only a list has the status of the translations, for each language of the store. */
 export type EntryInList = Omit<ListedEntry, "draft"> & {
-  /** And the number of items in the lists that the entry itself has. */
-  draft: ListedEntry["draft"] & { item_count: number | null }
+  /**
+   * And the number of items in the lists that the entry itself has, with those of its
+   * own fields that the list of its type shows.
+   */
+  draft: ListedEntry["draft"] & { item_count: number | null; fields: Record<string, unknown> }
   translation_status: LanguageStatus[]
 }
 
@@ -114,6 +125,15 @@ export type Entry = Omit<ListedEntry, "draft"> & {
   published_at: string | null
   draft: ListedEntry["draft"] & StoredDraft
   medusa_edits: MedusaEdit[] | null
+  /** The last one first. `null` when they could not be read. */
+  old_addresses: OldAddress[] | null
+}
+
+/** One that a visitor is sent on from. The original's `locale` is `null`. */
+export type OldAddress = {
+  locale: string | null
+  slug: string
+  stopped_at: string
 }
 
 /** What an editor starts from. */
@@ -150,7 +170,9 @@ async function openEntry(
   }
   return {
     definition,
-    blockTypes: block_types,
+    // Those from when the type had blocks are like blocks that are gone: they can
+    // only be taken out.
+    blockTypes: definition.has_blocks === false ? [] : block_types,
     empty: emptyContent(definition),
     entry: opened?.entry,
     wasPublished: opened?.wasPublished ?? false,
@@ -391,7 +413,15 @@ export const createDefaultSettings: CreateEntry<Entry> = async () => {
 export const sendSettings = sendDraft(SETTINGS)
 
 export const publishDraft: PublishDraft<Entry> = ({ id, draft }) =>
-  sendChange(`${pathOf(id)}/publish`, { revision: draft.revision }, true)
+  sendChange(
+    `${pathOf(id)}/publish`,
+    {
+      revision: draft.revision,
+      // A post without a date gets the day where its editor is, not the server's.
+      today: toDay(new Date()),
+    },
+    true
+  )
 
 export const restoreVersion: RestoreVersion<Entry> = ({ id, draft }, number) =>
   sendChange<{ entry: Entry; warnings: ContentError[] }>(
@@ -499,13 +529,14 @@ export const useRefreshLists = () => {
 }
 
 /**
- * Creates the description of a product, with a first draft made from Medusa's text.
- * It gives back the one that is there when there is one, so it can be repeated.
+ * Creates the entry that describes a record of Medusa, with a first draft made from
+ * Medusa's text. It gives back the one that is there when there is one, so it can be
+ * repeated.
  */
-export const createDescription = (product_id: string) =>
+export const createEntryFor = (kind: RecordKind, id: string) =>
   sdk.client.fetch<{ entry: Entry }>(ENTRIES, {
     method: "POST",
-    body: { type: "product", product_id },
+    body: { type: kind, [RECORD_KEYS[kind]]: id },
   })
 
 /** Loads again what the screen shows, and is done when that is there. */

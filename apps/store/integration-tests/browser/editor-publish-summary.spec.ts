@@ -75,7 +75,7 @@ const action = (page: Page, name: string) =>
   summary(page).getByRole("button", { name, exact: true })
 const part = (page: Page, name: string | RegExp) =>
   summary(page).getByRole("region", { name })
-const lines = (page: Page) => part(page, /^Changes/).getByRole("listitem")
+const lines = (page: Page) => part(page, /^(Changes|This page goes live)/).getByRole("listitem")
 const languageSwitch = (page: Page, name: string) =>
   part(page, "Languages").getByRole("switch", { name, exact: true })
 const problems = (page: Page) =>
@@ -104,7 +104,7 @@ test("a first publish says that the page goes live, and waits for a click", asyn
   await expect(summary(page)).toHaveAccessibleName("Publish Contact")
   await expect(page).toHaveURL(OWN_ADDRESS)
   await expect(lines(page)).toHaveText([
-    /^This page goes live\s*Visitors find it at \/contact$/,
+    /^\/contact\s*Where visitors find it$/,
   ])
   // The store has no other languages, and there is no version yet to go back to.
   await expect(part(page, "Languages")).toHaveCount(0)
@@ -264,10 +264,10 @@ test.describe("with other languages", () => {
     await expect(rows).toHaveText([
       /^English\s*Original\s*Always live$/,
       /^German\s*1 text translated$/,
-      /^Latvian\s*1 text missing, which shows in English$/,
+      /^Latvian\s*Not started, so every text shows in English$/,
     ])
     await expect(part(page, "Languages")).toContainText(
-      "A language that is off gets “page not found”."
+      "A language you turn off gets “page not found”. You can turn it on later."
     )
     await expect(languageSwitch(page, "German")).toBeChecked()
     await expect(languageSwitch(page, "German")).toHaveAccessibleDescription(
@@ -283,7 +283,7 @@ test.describe("with other languages", () => {
       /^German\s*1 text translated\. Switched off\.$/
     )
     await expect(rows.nth(2)).toHaveText(
-      /^Latvian\s*1 text missing\. Switched off\.$/
+      /^Latvian\s*Not started, so every text would show in English\. Switched off\.$/
     )
     // They are not in the list as well.
     await expect(lines(page)).toHaveText([/^Address\s*Changed$/])

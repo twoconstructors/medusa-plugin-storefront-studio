@@ -6,6 +6,7 @@ import { parseTarget } from "../../definitions/links"
 import type { EditedItem } from "../lib/blocks"
 import { itemFieldPath, translationPath } from "../lib/draft-parts"
 import type { Languages } from "../lib/languages"
+import { kindKey } from "../lib/link-kinds"
 import { useLinkTargets, type LinkTargets } from "../lib/link-targets"
 import {
   LABEL,
@@ -15,11 +16,18 @@ import {
   nameIn,
   type NamedItem,
 } from "../lib/menu-names"
+import { useTextsOf } from "../lib/type-texts"
 import { asShown } from "../lib/use-page-title"
 import { ActionButton } from "./action-button"
 import { CONTROL, focusField, FormField } from "./form-field"
-import { LinkChoiceFields, linkOf, toChoice, type LinkChoice } from "./link-drawer"
-import { Tip } from "./publish-summary"
+import {
+  Follows,
+  LinkChoiceFields,
+  linkOf,
+  missingKey,
+  toChoice,
+  type LinkChoice,
+} from "./link-drawer"
 import { TranslationField, type Translating } from "./translation-fields"
 
 export type ItemValues = { label: string; link: string }
@@ -57,13 +65,15 @@ export const MenuItemDrawer = ({
 }) => {
   const { t } = useTranslation()
   const text = (key: string) => t(`storefrontStudio.menus.editor.item.${key}`)
+  const textsOf = useTextsOf()
   const stored = item ? namedItem(item) : { label: "", link: "" }
   const translations = item?.translations ?? {}
-  const [choice, setChoice] = useState(() =>
-    unsaved.current.choice ??
-    (item && stored.link === ""
-      ? { kind: "heading" as const, values: {} }
-      : toChoice(stored.link))
+  const [choice, setChoice] = useState(
+    () =>
+      unsaved.current.choice ??
+      (item && stored.link === ""
+        ? { kind: "heading" as const, values: {} }
+        : toChoice(stored.link))
   )
   const [label, setLabel] = useState(unsaved.current.label ?? stored.label)
   const [isRefused, setRefused] = useState(false)
@@ -85,7 +95,7 @@ export const MenuItemDrawer = ({
     item && isSame ? errors[itemFieldPath(listPath, item.key, name)] : undefined
 
   const reason = isEmpty
-    ? t(`storefrontStudio.editor.linkTarget.missing.${choice.kind}`)
+    ? t(missingKey(choice.kind), textsOf(choice.kind))
     : needsLabel && asShown(label) === ""
       ? text("needsLabel")
       : undefined
@@ -112,7 +122,9 @@ export const MenuItemDrawer = ({
             const wrong = currentTarget.querySelector<HTMLElement>(
               '[aria-invalid="true"]'
             )
-            ;(wrong ?? currentTarget.querySelector<HTMLElement>(CONTROL))?.focus()
+            ;(
+              wrong ?? currentTarget.querySelector<HTMLElement>(CONTROL)
+            )?.focus()
           }
         }}
         onCloseAutoFocus={onCloseAutoFocus}
@@ -151,10 +163,13 @@ export const MenuItemDrawer = ({
               hint={
                 needsLabel
                   ? undefined
-                  : text(
-                      languages?.languages.length
-                        ? "labelHint"
-                        : "labelHintAlone"
+                  : t(
+                      `storefrontStudio.menus.editor.item.${
+                        languages?.languages.length
+                          ? "labelHint"
+                          : "labelHintAlone"
+                      }.${kindKey(choice.kind)}`,
+                      textsOf(choice.kind)
                     )
               }
             >
@@ -179,7 +194,9 @@ export const MenuItemDrawer = ({
                 languages={languages}
               />
             )}
-            {target && <Tip>{text("hidden")}</Tip>}
+            {isTarget(choice.kind) && (
+              <Follows kind={choice.kind}>{text("hidden")}</Follows>
+            )}
           </Drawer.Body>
           <Drawer.Footer>
             {onRemove && (

@@ -57,6 +57,7 @@ import {
   rowsOf,
   type Row,
 } from "../lib/menu-tree"
+import { iconOf, kindKey, useLinkKinds } from "../lib/link-kinds"
 import {
   LABEL,
   hiddenBy,
@@ -69,6 +70,7 @@ import {
 import { shownPath, type Place } from "../lib/places"
 import { takeReturnedFocus } from "../lib/return-focus"
 import { MENUS_PATH } from "../lib/sections"
+import { useTextsOf } from "../lib/type-texts"
 import { useContentErrorText } from "../lib/use-content-error-text"
 import { useEditedAt, useWordList } from "../lib/use-edited-at"
 import { useEditorLanguages } from "../lib/use-editor-languages"
@@ -90,7 +92,6 @@ import {
 } from "./edited-language"
 import { PublishButton, SaveProgress } from "./editor-header"
 import { ErrorHint, focusOn, focusUndone } from "./form-field"
-import { TARGET_ICONS } from "./link-field"
 import { LiveMessage } from "./live-message"
 import { LoadFailure } from "./load-failure"
 import { MenuAction } from "./menu-action"
@@ -667,6 +668,7 @@ const Items = ({
   const text = (key: string) => t(`storefrontStudio.menus.editor.items.${key}`)
   const language = translating?.language
   const whyHidden = useHiddenReason(menu, known, names, language)
+  const kinds = useLinkKinds()
   const errorText = useContentErrorText([])
   const itemOf = (key: string) => rows.find(({ item }) => item.key === key)?.item
   const nameAt = (key: string) => {
@@ -723,7 +725,7 @@ const Items = ({
           )?.text
           const target = parseTarget(link)
           const Icon = target
-            ? TARGET_ICONS[target.kind]
+            ? iconOf(target.kind)
             : link === ""
               ? Text
               : LinkIcon
@@ -764,9 +766,7 @@ const Items = ({
                   <Icon aria-hidden />
                   {link === ""
                     ? text("headingBadge")
-                    : t(
-                        `storefrontStudio.editor.linkTarget.kinds.${target?.kind ?? "address"}`
-                      )}
+                    : kinds.nameOf(target?.kind ?? "address")}
                 </Badge>
               </div>
             </div>
@@ -805,6 +805,7 @@ function useHiddenReason(
 ) {
   const { t } = useTranslation()
   const listOf = useWordList()
+  const textsOf = useTextsOf()
   const text = (key: string, values: Record<string, unknown> = {}) =>
     t(`storefrontStudio.menus.editor.items.hidden.${key}`, values)
   /** Those that get this menu, once it is live. */
@@ -827,7 +828,10 @@ function useHiddenReason(
             ? text("above", { name })
             : described.status === "available"
               ? text("off", { language: language?.name })
-              : text(described.status),
+              : text(described.status, {
+                  ...textsOf(described.kind),
+                  context: kindKey(described.kind),
+                }),
         isForAll: true,
       }
     }

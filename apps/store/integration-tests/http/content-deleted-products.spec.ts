@@ -218,7 +218,15 @@ medusaIntegrationTestRunner({
       await until(() => events.length > 0)
       expect(await everything()).toEqual(NOTHING)
       expect(events).toEqual([
-        { id, type: "product", product_id: shirt, slug: null, locales: [] },
+        {
+          id,
+          type: "product",
+          product_id: shirt,
+          collection_id: null,
+          category_id: null,
+          slug: null,
+          locales: [],
+        },
       ])
       // Nothing uses the image any more.
       const { data } = await api.delete(

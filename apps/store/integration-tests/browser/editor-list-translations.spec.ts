@@ -340,6 +340,7 @@ test("a question that is moved keeps its translations, and one that is removed t
   await toggle(page, "FAQ: Help").click()
   await title(page, "Can I wash it?").focus()
   await page.keyboard.press("Alt+ArrowUp")
+  await title(page, "Do you ship?").click()
   await button(page, "Remove Question: Do you ship?").click()
   await prompt(page).getByRole("button", { name: "Remove" }).click()
   await expect(titles(page)).toHaveText(["Can I wash it?", "Is it linen?"])

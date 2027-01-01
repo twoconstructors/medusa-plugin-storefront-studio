@@ -3,9 +3,10 @@ import {
   transform,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
+import { contentTypes, RECORD_KEYS, recordIn } from "../definitions"
 import { checkChannelStep } from "./steps/check-channel"
 import { checkDraftStep } from "./steps/check-draft"
-import { checkProductStep } from "./steps/check-product"
+import { checkRecordStep } from "./steps/check-record"
 import { copyStep } from "./steps/copy"
 import { createEntryStep } from "./steps/create-entry"
 import { findWarningsStep } from "./steps/find-warnings"
@@ -16,6 +17,10 @@ export type CreateEntryWorkflowInput = {
   type: string
   /** For the type `product` only, which needs it: the product to describe. */
   product_id?: string | null
+  /** The same for the type `collection`. */
+  collection_id?: string | null
+  /** The same for the type `category`. */
+  category_id?: string | null
   /**
    * For the types `settings` and `menu` only: the sales channel whose own it is.
    * Without it, or with `null`, it is the default.
@@ -36,18 +41,20 @@ export type CreateEntryWorkflowInput = {
   /**
    * `{ title, slug, sales_channel_ids, fields, translations, blocks }`. What is
    * left out is stored empty, and without `sales_channel_ids` it is for all
-   * channels. Not for the type `product`, whose first draft is made from Medusa's
-   * texts, nor for the type `settings`. One of the type `menu` can have a `title`.
+   * channels. Not for a type that describes a record of Medusa, whose first draft is
+   * made from Medusa's texts, nor for the type `settings`. One of the type `menu`
+   * can have a `title`.
    */
   content?: unknown
   user_id: string | null
 }
 
 /**
- * Creates an entry with a draft. It is not live until it is published. A product
- * has at most one, and there is one default set of `settings` and at most one for
- * each sales channel, and the same goes for the menus of each place. When there is
- * one already, it is returned as it is, and stays when a later step fails.
+ * Creates an entry with a draft. It is not live until it is published. A product,
+ * a collection or a category has at most one, and there is one default set of
+ * `settings` and at most one for each sales channel, and the same goes for the
+ * menus of each place. When there is one already, it is returned as it is, and
+ * stays when a later step fails.
  */
 export const storefrontStudioCreateEntryWorkflow = createWorkflow(
   "storefront-studio-create-entry",
@@ -55,6 +62,8 @@ export const storefrontStudioCreateEntryWorkflow = createWorkflow(
     const first = firstContentStep({
       type: input.type,
       product_id: input.product_id,
+      collection_id: input.collection_id,
+      category_id: input.category_id,
       sales_channel_id: input.sales_channel_id,
       copy_default: input.copy_default,
       role: input.role,
@@ -83,15 +92,19 @@ export const storefrontStudioCreateEntryWorkflow = createWorkflow(
           ? copy && { ...copy, title: checked.title }
           : checked
     )
+    const recordId = transform(input, (input) => {
+      const kind = contentTypes.get(input.type)?.record
+      return kind === undefined ? null : input[RECORD_KEYS[kind]]
+    })
     const entry = createEntryStep({
       type: input.type,
-      record_id: input.product_id,
+      record_id: recordId,
       sales_channel_id: place.sales_channel_id,
       place: input.role,
       content,
       user_id: input.user_id,
     })
-    checkProductStep(transform(entry, ({ product_id }) => product_id))
+    checkRecordStep(transform(entry, recordIn))
     // Again, because the channel can have been deleted meanwhile: whoever deletes
     // the entry of a deleted channel may have looked for this one before it was
     // stored, and would not look again.

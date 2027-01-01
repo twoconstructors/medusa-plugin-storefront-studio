@@ -173,6 +173,7 @@ export const LanguageNotices = ({
           originalName={languages?.original?.name}
           status={status}
           isHomepage={isHomepage}
+          hasBlocks={editor.definition.has_blocks !== false}
           inert={isInert}
           onNext={() => goTo(edited.missingPlace())}
         />

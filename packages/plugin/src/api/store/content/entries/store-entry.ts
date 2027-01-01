@@ -1,9 +1,10 @@
 import type { MedusaStoreRequest } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 import {
-  blockTypes,
+  blockTypesOf,
   contentTypes,
   listsOf,
+  pickRecordIds,
   storeImageIds,
   storeLinks,
   toStoreFields,
@@ -11,6 +12,7 @@ import {
   type ContentTypeDefinition,
   type Definition,
   type ListRows,
+  type RecordIds,
   type StoreFieldValue,
   type StoreImages,
   type StoreSources,
@@ -21,8 +23,10 @@ import {
 } from "../../../../modules/storefront-studio"
 import {
   addressIn,
+  byRank,
   isLiveIn,
   isShownIn,
+  ownRow,
   toAddresses,
   type LiveEntry,
   type LiveRow,
@@ -46,11 +50,9 @@ export type StoreBlock = { id: string; type: string; fields: StoreFields }
 export type Alternate = { locale: string | null; slug: string }
 
 /** An entry as a list has it. A single one has its `blocks` as well. */
-export type StoreEntry<PublishedAt = string> = {
+export type StoreEntry<PublishedAt = string> = RecordIds & {
   id: string
   type: string
-  /** The product that it describes. `null` for every other type. */
-  product_id: string | null
   /** The language of the answer. `null` for the original. */
   locale: string | null
   title: string
@@ -200,15 +202,14 @@ function toStoreEntry<PublishedAt>(
   texts: LiveTexts,
   sources: StoreSources
 ): StoreEntry<PublishedAt> {
-  const { id, product_id, title, published_at, is_homepage, locale, rows } =
-    entry
+  const { id, title, published_at, is_homepage, locale, rows } = entry
   const { definition: type, row, lists } = ownFields(entry)
   const addresses = toAddresses(entry)
   const slugIn = (code: string) => addressIn(addresses, code) ?? entry.slug
   return {
     id,
     type: type.type,
-    product_id,
+    ...pickRecordIds(entry),
     locale,
     // Without one of its own, also not what someone gives it in Medusa.
     title: contentTypeOf(type.type).isAddressed
@@ -261,7 +262,7 @@ export function ownFields({
   const definition = contentTypeOf(type)
   return {
     definition,
-    row: rows[definition.model]?.[0] ?? {},
+    row: ownRow(definition, rows),
     lists: Object.fromEntries(
       listsOf(definition).map(([name, { model }]) => [
         name,
@@ -273,13 +274,15 @@ export function ownFields({
 
 /**
  * The blocks in their order on the page, without those that are limited to other
- * languages, each with its items. None for an entry of a list.
+ * languages, each with its items. None for an entry of a list, and for one of a type
+ * that has no blocks any more.
  */
 function shownBlocks({
+  type,
   locale,
   rows,
-}: Pick<LiveEntry, "locale" | "rows">): DefinedRow[] {
-  return [...blockTypes.values()]
+}: Pick<LiveEntry, "type" | "locale" | "rows">): DefinedRow[] {
+  return [...blockTypesOf(type).values()]
     .flatMap((definition) => {
       const lists = listsOf(definition).map(
         ([name, { model }]) => [name, itemsByBlock(rows[model])] as const
@@ -304,10 +307,6 @@ function itemsByBlock(rows: LiveRow[] = []): Map<unknown, LiveRow[]> {
     items.set(row.block_id, [...(items.get(row.block_id) ?? []), row])
   }
   return items
-}
-
-function byRank(a: LiveRow, b: LiveRow): number {
-  return Number(a.rank) - Number(b.rank)
 }
 
 /**

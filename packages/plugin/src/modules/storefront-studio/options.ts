@@ -1,6 +1,6 @@
 import { MedusaError, normalizeLocale } from "@medusajs/framework/utils"
 import { PLUGIN_NAME } from "../../constants"
-import { isLocaleCode, type TargetKind } from "../../definitions"
+import { isLocaleCode, type RecordKind } from "../../definitions"
 import { isRecord } from "../../definitions/is-record"
 import { isStorableText } from "../../definitions/storable-text"
 import { isEmail } from "./form-messages"
@@ -22,11 +22,15 @@ export type Storefront = {
   product_path: string
 }
 
+/** The plugin's own content types whose entries have addresses. */
+const ADDRESSED = ["page", "post", "post_category"] as const
+type Addressed = (typeof ADDRESSED)[number]
+
 /**
  * Where a storefront has the pages of a kind, below its own address, with `:slug`
- * for a page's address and `:handle` for the handle of the others.
+ * for the address of an entry and `:handle` for the handle of a record of Medusa.
  */
-export type Paths = Record<TargetKind, string>
+export type Paths = Record<Addressed | RecordKind, string>
 
 /** A place of a storefront that has a menu, such as its header. */
 export type MenuPlace = {
@@ -58,6 +62,8 @@ export type PluginOptions = {
 
 const DEFAULT_PATHS: Paths = {
   page: "/:slug",
+  post: "/blog/:slug",
+  post_category: "/blog/categories/:slug",
   product: "/products/:handle",
   collection: "/collections/:handle",
   category: "/categories/:handle",
@@ -85,8 +91,8 @@ const PATH = /^(\/(?!\.{1,2}(\/|$))[^/?#\\\s]+)+\/?$/
 /**
  * Checks the plugin's options from the store's Medusa config, and names the one
  * that is wrong. Medusa adds keys of its own to them, so others are ignored.
- * `registerStoreBlocks` checks `blocks`, which takes the store's modules too, and
- * `disabledBlocks`.
+ * `registerStoreDefinitions` checks `blocks`, `contentTypes` and `disabledBlocks`,
+ * which takes the store's modules too.
  */
 export function parseOptions(
   options: Record<string, unknown> = {}
@@ -183,7 +189,7 @@ function parseMenus(menus: unknown): MenuPlace[] {
   })
 }
 
-function parsePaths(paths: unknown): Paths {
+export function parsePaths(paths: unknown): Paths {
   if (!isRecord(paths)) {
     throw malformed("paths", "an object with a path for each kind of content")
   }
@@ -195,15 +201,17 @@ function parsePaths(paths: unknown): Paths {
       `left out: there are only ${kinds.join(", ")}`
     )
   }
-  const parse = (kind: TargetKind) =>
+  const parse = (kind: keyof Paths) =>
     parsePattern(
       paths[kind] ?? DEFAULT_PATHS[kind],
       `paths.${kind}`,
-      kind === "page" ? ":slug" : ":handle",
+      ADDRESSED.some((type) => type === kind) ? ":slug" : ":handle",
       DEFAULT_PATHS[kind]
     )
   return {
     page: parse("page"),
+    post: parse("post"),
+    post_category: parse("post_category"),
     product: parse("product"),
     collection: parse("collection"),
     category: parse("category"),
@@ -315,7 +323,7 @@ function parsePath(value: unknown, path: string): string {
  * Nothing but its one placeholder is filled in, so a link would have any other placeholder
  * in it as it is, also one in the form of a router: `[country]`, `{locale}`, `*`.
  */
-function parsePattern(
+export function parsePattern(
   value: unknown,
   path: string,
   placeholder: string,

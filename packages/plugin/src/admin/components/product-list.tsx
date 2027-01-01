@@ -18,6 +18,7 @@ import {
   type ListFilter,
   type ListQuery,
 } from "../lib/use-list-query"
+import { visibilityOfProduct } from "../lib/storefronts"
 import { usePageTitle } from "../lib/use-page-title"
 import { useStorefronts } from "../lib/use-storefronts"
 import { PRODUCTS_HEADING_ID } from "./entry-editor"
@@ -30,25 +31,18 @@ import {
   NoMatches,
   useLastPage,
 } from "./list-parts"
-import { ProductActions, type ProductDialog } from "./product-actions"
-import {
-  DeleteDescriptionDialog,
-  UnpublishDescriptionDialog,
-} from "./product-dialogs"
+import { ProductActions } from "./product-actions"
+import type { RecordDialog } from "./record-actions"
+import { recordDialogs } from "./record-dialogs"
 import { focusRowMenu } from "./row-menu"
 import { StatusMark } from "./status-mark"
 import { TranslationsMark } from "./translations-mark"
-
-const dialogs = {
-  unpublish: UnpublishDescriptionDialog,
-  delete: DeleteDescriptionDialog,
-}
 
 /** What a dialog is about, as the list had it when it was opened. */
 type OpenDialog = {
   product: DescribedProduct
   entry: EntryInList
-  dialog: ProductDialog
+  dialog: RecordDialog
 }
 
 /** All of Medusa's products, with how far the rich description of each is. */
@@ -85,7 +79,7 @@ export const ProductList = () => {
 
   // Not in the row, which can leave the list while its dialog is open.
   const [open, setOpen] = useState<OpenDialog>()
-  const Dialog = open && dialogs[open.dialog]
+  const Dialog = open && recordDialogs[open.dialog]
   const heading = useRef<HTMLDivElement>(null)
 
   return (
@@ -111,7 +105,11 @@ export const ProductList = () => {
       <Products list={list} products={products} onOpen={setOpen} />
       {Dialog && (
         <Dialog
-          product={open.product}
+          record={{
+            ...open.product,
+            kind: "product",
+            hidden: visibilityOfProduct(open.product).hidden,
+          }}
           entry={open.entry}
           onClose={() => setOpen(undefined)}
           onCloseAutoFocus={(event) => {
@@ -146,7 +144,7 @@ const Products = ({
     const isForbidden = isRefusal(error) && error.status === 403
     return (
       <ListFailure
-        text="storefrontStudio.products.error"
+        text={t("storefrontStudio.products.error")}
         reason={
           isForbidden ? t("storefrontStudio.products.forbidden") : undefined
         }
@@ -157,7 +155,7 @@ const Products = ({
   // An empty list from before says nothing about the one that is on its way.
   const isUnknown = data?.count === 0 && isPlaceholderData
   if (!data || isUnknown || isPastEnd || languages.isPending) {
-    return <ListLoading text="storefrontStudio.products.loading" />
+    return <ListLoading text={t("storefrontStudio.products.loading")} />
   }
   if (data.count === 0) {
     return list.isNarrowed ? (

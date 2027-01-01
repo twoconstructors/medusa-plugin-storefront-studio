@@ -19,6 +19,7 @@ import {
   translationPath,
   type EditedContent,
 } from "../lib/draft-parts"
+import { useHasTargets } from "../lib/edited-type"
 import { useImageNames } from "../lib/images"
 import type { Language } from "../lib/languages"
 import { useLinkTargets } from "../lib/link-targets"
@@ -112,6 +113,7 @@ export const TranslationFields = ({
   listOf?: (field: FieldDescription) => ReactNode
 }) => {
   const { fieldLabelOf } = useDefinitionTexts(group)
+  const hasTargets = useHasTargets(group)
   return definition.fields.map((field) => {
     if (field.kind === "list") {
       return <Fragment key={field.name}>{listOf?.(field)}</Fragment>
@@ -126,8 +128,9 @@ export const TranslationFields = ({
           originalPath={pathOf(field.name)}
           translating={translating}
           hint={hints[field.name]}
+          isPlain={group === "content_types"}
           isCounted={isCounted}
-          hasTargets={group === "block_types"}
+          hasTargets={hasTargets}
         />
       )
     )
@@ -157,6 +160,7 @@ export const TranslationField = ({
   hint,
   isCounted = true,
   hasTargets,
+  isPlain = false,
 }: {
   label: string
   kind: FieldKind
@@ -169,6 +173,8 @@ export const TranslationField = ({
   isCounted?: boolean
   /** For a `link`, whether a page or a product can be chosen for it. */
   hasTargets?: boolean
+  /** Whether an image that is the original's has one line, as a link has. */
+  isPlain?: boolean
 }) => {
   const { t } = useTranslation()
   const originalText = useOriginalText(originalName)
@@ -244,6 +250,7 @@ export const TranslationField = ({
             label={label}
             value={shown}
             same={isSame ? originalText("sameImage") : undefined}
+            isPlain={isPlain}
             hint={hint}
             locale={language.code}
             onPicking={setPicking}
@@ -347,6 +354,10 @@ export const TranslationField = ({
             rows={rows}
             error={errors[path]}
             hasTargets={hasTargets}
+            // What shows in its place as long as it is empty.
+            placeholder={
+              kind === "text" || kind === "textarea" ? shownOriginal : undefined
+            }
             onPicking={setPicking}
             value={isBroken ? undefined : translation?.value}
             onChange={(value, isTyped) => {

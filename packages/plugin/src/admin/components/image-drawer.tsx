@@ -1,4 +1,4 @@
-import { ChevronRight } from "@medusajs/icons"
+import { ChevronRight, CogSixTooth } from "@medusajs/icons"
 import {
   Button,
   clx,
@@ -21,6 +21,7 @@ import {
   type OpenedImage,
 } from "../lib/images"
 import { useLanguages } from "../lib/languages"
+import { iconOf } from "../lib/link-kinds"
 import { editorPath, MEDIA_PATH } from "../lib/sections"
 import { withShortNames } from "../lib/short-names"
 import { useDiscardGuard } from "../lib/use-discard-guard"
@@ -459,9 +460,18 @@ const UsedIn = ({
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-y-2">
-      <h3 id={titleId} className="txt-compact-small-plus text-ui-fg-base">
-        {t("storefrontStudio.media.image.usedIn")}
-      </h3>
+      <div className="flex items-center justify-between gap-x-2">
+        <h3 id={titleId} className="txt-compact-small-plus text-ui-fg-base">
+          {t("storefrontStudio.media.image.usedIn")}
+        </h3>
+        {entries.length > 0 && (
+          <span className="sfs-hint text-ui-fg-muted">
+            {t("storefrontStudio.media.image.places", {
+              count: entries.length,
+            })}
+          </span>
+        )}
+      </div>
       {entries.length === 0 ? (
         <p className="txt-compact-small text-ui-fg-muted">
           {t("storefrontStudio.media.image.notUsed")}
@@ -470,12 +480,17 @@ const UsedIn = ({
         <ul className="sfs-image-uses shadow-elevation-card-rest rounded-lg">
           {entries.map((entry, index) => {
             const { name, kind } = names[index]
+            const Icon =
+              entry.type === "settings" ? CogSixTooth : iconOf(entry.type)
             return (
               <li key={entry.id}>
                 <Link
                   to={editorPath(entry)}
                   className="txt-compact-small outline-hidden"
                 >
+                  <span aria-hidden className="shrink-0 text-ui-fg-muted">
+                    <Icon />
+                  </span>
                   <span className="sfs-cut font-medium text-ui-fg-base">
                     {name}
                   </span>{" "}

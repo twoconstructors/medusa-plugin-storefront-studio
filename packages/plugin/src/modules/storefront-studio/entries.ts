@@ -1,8 +1,10 @@
 import type { InferTypeOf } from "@medusajs/framework/types"
 import {
   contentTypes,
+  toRecordIds,
   type DraftContent,
   type LanguageCounts,
+  type RecordIds,
   type StoredContent,
 } from "../../definitions"
 import type {
@@ -23,6 +25,9 @@ export const entryOrders = [
   "-created_at",
   "updated_at",
   "-updated_at",
+  // Of a post, with those without a date as the newest.
+  "date",
+  "-date",
 ] as const
 export type EntryOrder = (typeof entryOrders)[number]
 
@@ -49,6 +54,8 @@ export type EntryFilters = {
   status?: EntryStatus[]
   /** Finds the drafts that include one of the channels, or are in all. */
   sales_channel_id?: string[]
+  /** Finds the posts whose draft is in one of the categories. */
+  category_id?: string[]
   translations?: TranslationState[]
   created_at?: DateFilter
   /** When the draft was last saved. */
@@ -71,6 +78,8 @@ export type ListedDraft = DraftSummary &
   Pick<DraftContent, "sales_channel_ids"> & {
     /** Of the lists that the entry itself has. `null` for a type without one. */
     item_count: number | null
+    /** Only those of the type's own fields that its list shows. */
+    fields: Partial<DraftContent["fields"]>
   }
 
 type DraftDetails = Pick<
@@ -78,11 +87,9 @@ type DraftDetails = Pick<
   "sales_channel_ids" | "fields" | "translations" | "blocks"
 >
 
-export type EntryWith<DraftForm> = {
+export type EntryWith<DraftForm> = RecordIds & {
   id: string
   type: string
-  /** The product that the entry describes. `null` for every other type. */
-  product_id: string | null
   status: EntryStatus
   created_at: string
   published_at: string | null
@@ -96,6 +103,13 @@ export type EntryWith<DraftForm> = {
 export type ListedEntry = EntryWith<ListedDraft> & {
   /** For each language that the store has now, besides the original's. */
   translation_status: TranslationStatus[]
+  /** Of a category of posts: how many drafts are in it. `null` for other types. */
+  post_count: number | null
+  /**
+   * The address of the first image among the fields that the list of the type shows, such
+   * as the cover of a post. `null` without one.
+   */
+  image_url: string | null
 }
 
 /**
@@ -103,7 +117,7 @@ export type ListedEntry = EntryWith<ListedDraft> & {
  * summary of it shows: the original of its own fields, and which blocks it has.
  */
 export type RecordEntry = Omit<ListedEntry, "draft"> & {
-  draft: ListedDraft &
+  draft: Omit<ListedDraft, "fields"> &
     Pick<DraftContent, "fields"> & {
       /** The type of each block, in order. */
       block_types: string[]
@@ -128,12 +142,10 @@ export type VersionSummary = {
 export type Version = VersionSummary & DraftDetails
 
 /** A draft or a published version, for its preview. */
-export type PreviewVersion = {
+export type PreviewVersion = RecordIds & {
   /** The entry's. */
   id: string
   type: string
-  /** The product that it describes. `null` for every other type. */
-  product_id: string | null
   /** When this version was published. For a draft, when the live one was. */
   published_at: string | null
   /** Of the channel that the answer is for, or the default one for several. */
@@ -196,13 +208,11 @@ export function toVersion(version: VersionRow): Version {
 }
 
 /** Of an entry's row, in which it is missing when it was only just created. */
-export function productIdOf({
+export function recordIdsOf({
   type,
   record_id,
-}: Pick<EntryRow, "type"> & { record_id?: string | null }): string | null {
-  return contentTypes.get(type)?.record === "product"
-    ? (record_id ?? null)
-    : null
+}: Pick<EntryRow, "type"> & { record_id?: string | null }): RecordIds {
+  return toRecordIds(contentTypes.get(type)?.record, record_id ?? null)
 }
 
 /** `publishedRevision` is the draft revision that the live version came from. */
@@ -217,7 +227,7 @@ export function toEntry<DraftForm extends DraftSummary>(
   return {
     id: entry.id,
     type: entry.type,
-    product_id: productIdOf(entry),
+    ...recordIdsOf(entry),
     status:
       publishedAt === null
         ? "draft"
@@ -229,7 +239,7 @@ export function toEntry<DraftForm extends DraftSummary>(
     live:
       publishedAt === null
         ? null
-        : // Both are empty for one that describes a product.
+        : // Both are empty for one that describes a record.
           { title: entry.title, slug: entry.slug ?? "" },
     placements,
     draft,

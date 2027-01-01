@@ -17,10 +17,13 @@ import {
   useDefinitionTexts,
   type DefinitionGroup,
 } from "../lib/definitions"
+import { useHasTargets } from "../lib/edited-type"
 import { fieldRows } from "../lib/field-rows"
 import { isUnshowable, misfitOf } from "../lib/misfits"
 import { idsIn } from "../lib/references"
+import { CategoriesField } from "./categories-field"
 import { CollectionField } from "./collection-field"
+import { DateField } from "./date-field"
 import { FormField, type ControlProps } from "./form-field"
 import { ImageField } from "./image-field"
 import { LinkField } from "./link-field"
@@ -42,6 +45,7 @@ export const DefinitionFields = ({
   errors,
   labels = {},
   hints = {},
+  placeholders = {},
   rows = rowsIn(group),
   listOf,
   onChange,
@@ -57,6 +61,8 @@ export const DefinitionFields = ({
   labels?: Record<string, string>
   /** By the field's name. */
   hints?: Record<string, string>
+  /** By the field's name, what stands in an empty one. */
+  placeholders?: Record<string, string>
   /** How high a longer text is when it is empty. */
   rows?: number
   /** The form of a list, which an item never has. */
@@ -90,15 +96,21 @@ export const DefinitionFields = ({
         error={errorAt(errors, pathOf(field.name), field)}
         ownLabel={labels[field.name]}
         hint={hints[field.name]}
+        placeholder={placeholders[field.name]}
         onChange={(value, isTyped) => onChange(field.name, value, isTyped)}
       />
     ))
     const [{ name, kind }] = row
-    // A number is short, so that it has half a row also when it is alone.
-    return row.length === 1 && kind !== "number" ? (
+    // These are short, so that they have half a row also when they are alone.
+    return row.length === 1 && kind !== "number" && kind !== "date" ? (
       elements
     ) : (
-      <div key={name} className="sfs-field-pair" data-first={kind}>
+      <div
+        key={name}
+        className="sfs-field-pair"
+        data-first={kind}
+        data-even={row[1]?.kind === kind || undefined}
+      >
         {elements}
       </div>
     )
@@ -128,6 +140,7 @@ const DefinitionField = ({
   error,
   ownLabel,
   hint,
+  placeholder,
   onChange,
 }: {
   group: DefinitionGroup
@@ -144,9 +157,12 @@ const DefinitionField = ({
   /** In place of the one that its definition gives. */
   ownLabel: string | undefined
   hint: string | undefined
+  placeholder: string | undefined
   onChange: (value: FieldValue, isTyped: boolean) => void
 }) => {
+  const { t } = useTranslation()
   const { kind, required, options } = field
+  const hasTargets = useHasTargets(group)
   const {
     fieldLabelOf,
     fieldDescriptionOf,
@@ -168,7 +184,7 @@ const DefinitionField = ({
           ? undefined
           : (hint ?? (fieldDescriptionOf(type, field) || undefined))
       }
-      isOptional={!required && kind !== "boolean"}
+      isOptional={!required && kind !== "boolean" && !field.publish_day}
       isInline={kind === "boolean"}
       kept={
         isBroken && (
@@ -202,7 +218,13 @@ const DefinitionField = ({
               description: optionDescriptionOf(type, field, option),
             }))}
             hint={hint}
-            hasTargets={group === "block_types"}
+            placeholder={
+              placeholder ??
+              (field.publish_day
+                ? t("storefrontStudio.posts.noDate")
+                : undefined)
+            }
+            hasTargets={hasTargets}
             value={isBroken ? undefined : value}
             onChange={onChange}
           />
@@ -230,6 +252,7 @@ export const FieldControl = ({
   options = [],
   hasCards = false,
   hint,
+  placeholder,
   hasTargets,
   value,
   onChange,
@@ -250,6 +273,8 @@ export const FieldControl = ({
   hasCards?: boolean
   /** For an `image`, what it is for. */
   hint?: string
+  /** For a text and a day: what an empty one means, or an example. */
+  placeholder?: string
   /** For a `link`, whether a page or a product can be chosen for it. */
   hasTargets?: boolean
   value: FieldValue | undefined
@@ -270,6 +295,7 @@ export const FieldControl = ({
           {...control}
           className="sfs-input"
           autoComplete="off"
+          placeholder={placeholder}
           value={text}
           onChange={(event) => type(event.target.value)}
         />
@@ -282,6 +308,7 @@ export const FieldControl = ({
           // It grows with its text from there, because it has no handle.
           style={{ "--sfs-rows": rows } as CSSProperties}
           autoComplete="off"
+          placeholder={placeholder}
           value={text}
           onChange={(event) => type(event.target.value)}
         />
@@ -326,6 +353,15 @@ export const FieldControl = ({
           onChange={(event) => type(typedNumber(event.target.value))}
         />
       )
+    case "date":
+      return (
+        <DateField
+          {...control}
+          value={text}
+          placeholder={placeholder ?? t("storefrontStudio.editor.chooseDate")}
+          onChange={onChange}
+        />
+      )
     case "products":
       return (
         <ProductsField
@@ -333,6 +369,15 @@ export const FieldControl = ({
           label={label}
           path={path}
           error={error}
+          value={idsIn(value)}
+          onChange={choose}
+        />
+      )
+    case "entries":
+      return (
+        <CategoriesField
+          {...control}
+          label={label}
           value={idsIn(value)}
           onChange={choose}
         />

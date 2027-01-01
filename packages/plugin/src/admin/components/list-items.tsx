@@ -1,4 +1,5 @@
 import { Plus } from "@medusajs/icons"
+import { clx } from "@medusajs/ui"
 import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
@@ -108,21 +109,24 @@ export function useListItems({
 export const AddItemButton = ({
   id,
   count,
+  isRow = false,
   onClick,
   children,
 }: {
   id: string
   /** Of the items that there are. */
   count: number
+  /** Whether it is the last row of the card with the items. */
+  isRow?: boolean
   onClick: () => void
   children: ReactNode
 }) => {
   const { t } = useTranslation()
   return (
-    <div className="flex">
+    <div className={clx("flex", isRow && "sfs-add-row")}>
       <ActionButton
         id={id}
-        variant="secondary"
+        variant={isRow ? "transparent" : "secondary"}
         className="sfs-add-item"
         reason={
           count >= MAX_ITEMS

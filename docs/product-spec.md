@@ -65,13 +65,13 @@ Everything an editor creates is an entry. One shared table holds what all entrie
 | Table | Main columns | Purpose |
 | --- | --- | --- |
 | `storefront_studio_entry` | `type`, `title`, `slug`, `record_id`, an “all channels” switch, `published_at` | The published entry; `record_id` is the Medusa product it describes, if any |
-| One per content type, such as `storefront_studio_page` | `entry_id` and the type’s own fields | Fields of pages, posts, categories, settings, menus and product descriptions |
+| One per content type, such as `storefront_studio_page` | `entry_id` and the type’s own fields | Fields of pages, posts, post categories, settings, menus and product descriptions |
+| `storefront_studio_post_in_category` | `entry_id`, `category_id`, `rank` | The categories of a live post, in order |
 | One per block type, such as `storefront_studio_hero` | `entry_id`, `rank`, `locales`, and the block’s own fields | The published blocks |
 | One per list, such as `storefront_studio_faq_item` or `storefront_studio_menu_item` | `entry_id`, the parent’s id, `rank`, and the item’s fields | Items inside a block or a content type |
 | `storefront_studio_entry_locale` | `entry_id`, `locale`, `slug`, `is_enabled` | The address in each translated language, and whether that language is live |
 | `storefront_studio_entry_channel` | `entry_id`, `sales_channel_id` | The sales channels of an entry that is not in all channels |
 | `storefront_studio_placement` | `role`, `sales_channel_id`, `entry_id` | Which entry a channel uses as its homepage, its settings, or a menu such as `menu:header` |
-| `storefront_studio_post_category` | `entry_id`, `category_id` | The categories of a post |
 | `storefront_studio_entry_version` | `entry_id`, `number`, `status`, `content`, `created_by` | The current draft and every published version, with the title, the address and who last edited it, so lists can search and sort |
 | `storefront_studio_form_submission` | `entry_id`, `entry_type`, `entry_title`, `block_id`, `locale`, `sales_channel_id`, `name`, `email`, `message` | Messages sent through a contact form, with the page’s title, so a message still makes sense after the page is deleted |
 | `storefront_studio_entry_translation` | `entry_id`, `locale`, how many texts are missing or out of date, and whether the language is on in the draft | The Translations column and filter in the lists, updated on every save |
@@ -82,7 +82,7 @@ Drafts, publishing, version history, languages and sales channels are therefore 
 
 - **Publishing** is one workflow that writes the snapshot to the page and block tables, and its translations to Medusa’s Translation Module. If a step fails, the earlier steps are undone.
 - **Database rules:** within a language, two entries of the same type that share a sales channel cannot have the same slug. A page and a post can. Each channel has at most one homepage, one set of settings and one menu per role.
-- **Slugs** change on publish, like everything else on the page. The editor warns that the old address of a published page will stop working.
+- **Slugs** change on publish, like everything else on the page. The old address then leads to the new one, in every language: the Store API says where the page is now, and the storefront redirects (record 0019). An address can have slashes, such as `about/team`.
 - **Sales channels** of a page also change on publish.
 - **Unpublishing** takes a page offline in every language and channel, but keeps its draft, translations and version history. Its slug becomes free for other pages, so publishing it again repeats the slug check.
 - **The homepage** changes at once, without a publish step, and only to a published page that is available in that channel. A page that is a homepage cannot be unpublished or deleted until another is chosen.
@@ -173,7 +173,7 @@ The plugin ships six content types. The split between releases was decided on 22
 | Menu | A tree of items | None | No | First |
 | Product description | Rich description | The product’s own | Yes | First |
 | Post | Excerpt, cover image, author, date, categories, SEO fields | Slug | Yes | Second |
-| Post category | Description | Slug | No | Second |
+| Post category | Description, SEO fields | Slug | No | Second |
 
 The shared tables are designed for all six from the start, so the second release only adds tables.
 
@@ -202,10 +202,10 @@ The storefront asks for a menu by its role, such as `header` or `footer`, and ge
 
 ### Blog posts and categories
 
-A post is a page with an excerpt, a cover, an author, a date and any number of categories. Lists show the newest date first, with paging and a category filter.
+A post is a page with an excerpt, a cover, an author, a date and any number of categories. Lists show the newest date first, with paging and a category filter. Record [0022](adr/0022-the-blog.md) has the decisions.
 
 - **Post categories** are separate from Medusa’s product categories, and form a flat list with no levels.
-- **Date** is filled in on the first publish and can be changed. A future date does not delay publishing; that comes with scheduled publishing.
+- **Date** is filled in on the first publish, with the editor’s own day, and can be changed. A future date does not delay publishing; that comes with scheduled publishing.
 - **Deleting a category** removes it from its posts at once. A draft that still names it publishes without it.
 - **Unpublishing a category** hides it on posts and as a filter, but the posts stay live.
 - **Category form:** the drawn drawer shows only a name, address and description. A category also has languages, sales channels, SEO fields and history, so it is edited in the page editor without blocks.
@@ -226,28 +226,32 @@ Two other ways were rejected. Separate product pages, where an editor picks the 
 
 ### Custom content types
 
-The plugin ships no other types, but a developer can add one, such as shop locations. It takes the same steps as a custom block: a model, a migration and a definition. The type then gets blocks, drafts, translations, sales channels and Store API routes without further code.
+The plugin ships no other types, but a developer can add one, such as shop locations. It takes the same steps as a custom block: a model, a migration and a definition. The type then gets a list and an editor under "Your content", drafts, translations, sales channels, a preview, links to its entries and Store API routes without further code. Its decisions are in [record 0020](adr/0020-custom-content-types.md).
 
 ```ts
-// src/modules/locations/models/location.ts
-export const ShopLocation = model.define("shop_location", {
-  ...entryColumns("sloc"),
-  opening_hours: model.text().translatable(),
-  street: model.text().nullable(),
-  photo: model.text().nullable(),
-})
+// src/modules/locations/models/shop-location.ts
+export const ShopLocation = model
+  .define("shop_location", {
+    ...entryColumns("shoploc"),
+    address: model.text().translatable(),
+    photo: model.text().translatable().default(""),
+    opened_on: model.text().default(""),
+  })
+  .indexes([{ on: ["entry_id"], unique: true }])
 
 // medusa-config.ts, in the plugin's options
 contentTypes: [
   defineContentType({
     type: "shop_location",
-    label: "Shop locations",
+    label: "Shop location",
+    plural: "Shop locations",
+    path: "/locations/:slug",
     module: "locations",
     model: ShopLocation,
     fields: {
-      opening_hours: field.textarea({ required: true }),
-      street: field.plain(),
+      address: field.textarea({ label: "Street address", required: true }),
       photo: field.image(),
+      opened_on: field.date({ label: "Open since" }),
     },
   }),
 ],
@@ -349,7 +353,7 @@ The editor sends the frame a new token before the old one expires, and keeps try
 - **When a storefront does not answer** within 10 seconds, its place says so, with what to check, and the page can still be edited and published.
 - **Earlier versions:** History shows them in the same preview, so a token can name a version as well as the draft. A version is shown on the storefronts of its own channels, and that of a product’s description on those of the product’s channels now. Without a storefront, it can still be restored.
 - **In a new tab,** the preview works until its token runs out, because the editor cannot renew it there.
-- **Address patterns:** the option `paths` holds a path for pages, products, collections and categories, such as `/products/:handle`. The defaults follow Medusa’s starter storefront. “Open live page”, the menu editor and the menu API all use them.
+- **Address patterns:** the option `paths` holds a path for pages, posts, post categories, products, collections and categories, such as `/products/:handle`. The defaults follow Medusa’s starter storefront. “Open live page”, the menu editor and the menu API all use them.
 
 ### The editor
 
@@ -357,7 +361,7 @@ Pages, posts, product descriptions and custom types share one full-screen editor
 
 - **For a product,** Content starts with a box that names it, says that its name, price and photos stay in Medusa, and opens it there in a new tab. Below are the description and the optional blocks. Languages are switched in the summary before a publish, which therefore also opens for a live description without changes: one that is off shows Medusa’s plain description. A product that is not published in Medusa says so, and its description can be published already.
 - **Content** of a page starts with the title, which menus and search results also use, and then the blocks. Until a page is published for the first time, its address is here, below the title.
-- **Settings** holds the address in each language, the languages that are on, the sales channels and the SEO fields. The original’s address moves here from Content with the first publish, and stays here when the page is unpublished, so it is never in both.
+- **Settings** holds the address in each language, the languages that are on, the sales channels and the SEO fields. The original’s address moves here from Content with the first publish, and stays here when the page is unpublished, so it is never in both. Below it are the addresses that the page had before.
 - **Adding a block** always opens the same drawer on the right, also on an empty page.
 - **The link of a button** is an address that is typed, or a page, a product, a collection or a product category that is chosen in a drawer. The field then shows its name and its kind, and says when visitors cannot see it, and why. In another language, the link is the original’s until it is changed there.
 - **Undo and Redo** sit above the preview. They cover changes made since the page was opened, in Content, Settings and every language, and each one saves the draft again, also after a publish. Ctrl or Cmd with Z undoes, and with Shift and Z, or Ctrl with Y, redoes. Typing in one field without a long pause is one change. An undo opens the place where the change was. What the store no longer allows, such as a block that is switched off, cannot come back: the editor asks before it is taken out, and the list of changes starts again. So does it with someone else’s version, and with one that is restored. History covers older versions. The phone editor leaves the buttons out.
@@ -421,8 +425,11 @@ The storefront reads content through the public routes below. Admin routes cover
 | `GET /store/content/settings` | The channel’s site settings |
 | `GET /store/content/menus/:role` | A menu as a tree, with labels and addresses filled in |
 | `GET /store/content/products/:product_id` | The rich description and blocks of one product |
+| `GET /store/content/collections/:collection_id` | The rich text and blocks of one collection |
+| `GET /store/content/categories/:category_id` | The rich text and blocks of one product category |
 | `GET /store/content/entries/:type` | A list without blocks, for sitemaps, static builds and the blog; posts can be filtered by category |
 | `GET /store/content/entries/:type/:slug` | One published page, post, category or custom entry |
+| `GET /store/content/redirects/:type/:slug` | Where the entry is now that had this address before |
 | `GET /store/content/preview/:id` | A draft or an earlier version, only with a valid preview token and never cached |
 | `POST /store/content/forms/:entry_id/:block_id` | Accepts a contact form submission |
 

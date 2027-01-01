@@ -20,7 +20,7 @@ export const isCollectionId = isIdOf("pcol")
 
 /** The same for a link that names what it leads to. */
 export const isTargetLink = (text: string): boolean =>
-  /^(page:sfentry|product:prod|collection:pcol|category:pcat)_\w+$/.test(text)
+  /^([a-z][a-z0-9_]*:sfentry|product:prod|collection:pcol|category:pcat)_\w+$/.test(text)
 
 /** The ids that such a field has, in their order. */
 export const idsIn = (value: unknown): string[] =>

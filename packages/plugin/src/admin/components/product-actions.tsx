@@ -9,15 +9,13 @@ import { useTranslation } from "react-i18next"
 import { useLocation, useNavigate } from "react-router-dom"
 import type { DescribedProduct } from "../lib/product-descriptions"
 import { editorPath, PRODUCTS_PATH } from "../lib/sections"
-import { liveProductOf } from "../lib/storefronts"
+import { liveRecordOf, visibilityOfProduct } from "../lib/storefronts"
 import { usePageTitle } from "../lib/use-page-title"
 import { useStorefronts } from "../lib/use-storefronts"
-import { useWriteDescription } from "../lib/use-write-description"
+import { useWriteFor } from "../lib/use-write-for"
 import { MenuAction } from "./menu-action"
+import type { RecordDialog } from "./record-actions"
 import { focusRowMenu, RowMenu } from "./row-menu"
-
-/** The actions that ask something first. */
-export type ProductDialog = "unpublish" | "delete"
 
 /**
  * Opens the editor over the list. A product without a description gets its first
@@ -30,7 +28,7 @@ const useEdit = ({ id, entry }: DescribedProduct, title: string) => {
     entry: { type: string; id: string },
     { search }: { search: string }
   ) => navigate({ pathname: editorPath(entry), search })
-  const { write } = useWriteDescription({ id, title }, PRODUCTS_PATH, open)
+  const { write } = useWriteFor("product", { id, title }, PRODUCTS_PATH, open)
 
   return () => (entry ? open(entry, location) : write())
 }
@@ -40,11 +38,14 @@ export const ProductActions = ({
   onOpen,
 }: {
   product: DescribedProduct
-  onOpen: (dialog: ProductDialog) => void
+  onOpen: (dialog: RecordDialog) => void
 }) => {
   const { t } = useTranslation()
   const title = usePageTitle()(product.title)
-  const { address, reason } = liveProductOf(product, useStorefronts().data)
+  const { address, reason } = liveRecordOf(
+    { ...product, kind: "product", ...visibilityOfProduct(product) },
+    useStorefronts().data
+  )
   const edit = useEdit(product, title)
 
   const none = product.entry

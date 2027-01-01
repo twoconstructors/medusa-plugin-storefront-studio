@@ -181,6 +181,8 @@ medusaIntegrationTestRunner({
                 id,
                 type: "product",
                 product_id: shirt,
+                collection_id: null,
+                category_id: null,
                 status: "changed",
                 created_at,
                 published_at,
@@ -197,6 +199,8 @@ medusaIntegrationTestRunner({
                   fields: { description: rich("Soft linen") },
                   block_types: ["hero", "rich_text", "hero"],
                 },
+                post_count: null,
+                image_url: null,
                 translation_status: [
                   {
                     locale: DE,

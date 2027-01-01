@@ -7,6 +7,14 @@ import {
 } from "@medusajs/framework/http"
 import { MedusaModule } from "@medusajs/framework/modules-sdk"
 import { Modules, PolicyOperation } from "@medusajs/framework/utils"
+import type { RecordKind } from "../../definitions"
+
+/** What Medusa's permissions call the records that entries describe. */
+export const RECORD_RESOURCES = {
+  product: "product",
+  collection: "product_collection",
+  category: "product_category",
+} as const satisfies Record<RecordKind, string>
 
 /**
  * Whether the role may read these records of Medusa, as Medusa's own routes ask,
@@ -16,7 +24,7 @@ import { Modules, PolicyOperation } from "@medusajs/framework/utils"
  */
 export function mayRead(
   { rbac_context }: Pick<AuthenticatedMedusaRequest, "rbac_context">,
-  resource: "product" | "sales_channel"
+  resource: (typeof RECORD_RESOURCES)[RecordKind] | "sales_channel"
 ): boolean {
   return (
     !MedusaModule.isInstalled(Modules.RBAC) ||

@@ -4,6 +4,7 @@ import type {
   SelectOption,
 } from "../../definitions"
 import {
+  entriesField,
   field,
   type FieldDefinition,
   type FieldProblem,
@@ -23,6 +24,8 @@ const DEFINITIONS: Record<
   link: () => field.link(),
   image: () => field.image(),
   boolean: () => field.boolean(),
+  date: () => field.date(),
+  entries: ({ entry_type = "" }) => entriesField({ entryType: entry_type }),
   products: () => field.products(),
   collection: () => field.collection(),
   select: ({ options = [] }) =>
@@ -59,6 +62,15 @@ export function misfitOf(
     : undefined
 }
 
+/** The same for a kind that needs no more of its definition. */
+export const misfitOfKind = (
+  kind: "date",
+  value: unknown
+): FieldProblem | undefined => {
+  const parsed = field[kind]().parse(value)
+  return "problem" in parsed ? parsed.problem : undefined
+}
+
 const isListOfItems = (value: unknown): value is unknown[] =>
   Array.isArray(value) && value.every(isRecord)
 
@@ -84,7 +96,7 @@ export function isUnshowable(
   }
   return kind === "list"
     ? !isListOfItems(value)
-    : kind === "products"
+    : kind === "products" || kind === "entries"
       ? !(Array.isArray(value) && value.every((id) => typeof id === "string"))
       : true
 }

@@ -16,8 +16,9 @@ import {
   translationPath,
 } from "./draft-parts"
 import type { DraftState } from "./draft-store"
+import { isStoreType } from "./edited-type"
 import { isSame } from "./is-same"
-import { isEmptyValue } from "./leftovers"
+import { asOwner, isEmptyValue, type LeftoverOwner } from "./leftovers"
 import { isUnshowable } from "./misfits"
 import { placesOf, translatedPlaces } from "./places"
 import { plainTextOf } from "./plain-rich-text"
@@ -130,7 +131,16 @@ export function changesOf(
   }
   changes.push(
     ...fieldChanges(definition, content.fields, stored.fields),
-    ...listsChanges(definition, content, stored)
+    ...listsChanges(definition, content, stored),
+    // The forms of our own types do not show what is left over.
+    ...(isStoreType(definition.type)
+      ? leftoverChanges(
+          definition,
+          asOwner(content),
+          asOwner(stored),
+          undefined
+        )
+      : [])
   )
 
   const before = new Map(stored.blocks.map((block) => [block.key, block]))
@@ -313,9 +323,9 @@ function listChanges(
 function leftoverChanges(
   /** Missing for a type that there is no longer. All of it is left over then. */
   definition: DefinitionDescription | undefined,
-  { fields, translations }: EditedBlock | EditedItem,
+  { fields, translations }: LeftoverOwner,
   /** Missing for one that is not stored. */
-  known: EditedBlock | EditedItem | undefined,
+  known: LeftoverOwner | undefined,
   block: EditedBlock | undefined,
   item?: EditedItem
 ): Change[] {
@@ -448,7 +458,10 @@ function fieldChanges(
     if (isSame(value, was)) {
       return []
     }
-    if ((block || item) && isUnshowable(field, value)) {
+    if (
+      (block || item || isStoreType(definition.type)) &&
+      isUnshowable(field, value)
+    ) {
       return [{ kind: "leftover", definition, field, name, block, item, value }]
     }
     if (kind === "boolean") {
@@ -464,7 +477,7 @@ function fieldChanges(
         block,
         item,
         text: kind === "rich_text" ? plainTextOf(text) : text,
-        ...(isReference(kind) && { ids: idsIn(value) }),
+        ...((isReference(kind) || kind === "entries") && { ids: idsIn(value) }),
       },
     ]
   })

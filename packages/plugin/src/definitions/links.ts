@@ -4,12 +4,16 @@ import { isStorableText } from "./storable-text"
 // "/\host" and "/<tab>/host" would leave the site.
 const UNSAFE_CHARACTERS = /[\u0000-\u001f\u007f\\]/
 
-export type TargetKind = "page" | "product" | "collection" | "category"
+/**
+ * One of the kinds of Medusa's records, or a content type whose entries have addresses, such as `page`. A
+ * stored link can have the name of a type that is gone.
+ */
+export type TargetKind = string
 
 /** What a link can name instead of an address. */
 export type LinkTarget = {
   kind: TargetKind
-  /** Of the entry for a page, and of Medusa's record for the others. */
+  /** Of Medusa's record for the kinds that it has, and of the entry for a type. */
   id: string
 }
 
@@ -17,16 +21,23 @@ export type LinkTarget = {
 const TARGET = /^(page|product|collection|category):(\S{1,100})$/
 
 /**
+ * An entry of any type. What is after the colon tells it from an address, so that
+ * nobody needs the store's types to read a link. `mailto:` can have such a text too.
+ */
+const ENTRY = /^(?!(?:https?|mailto|tel):)([a-z][a-z0-9_]*):(sfentry_\S{1,92})$/
+
+/**
  * What a stored link names, such as `page:sfentry_01…`. `undefined` for one with
  * an address of its own.
  */
 export function parseTarget(link: unknown): LinkTarget | undefined {
-  const [, kind, id] =
-    typeof link === "string" ? (TARGET.exec(link.trim()) ?? []) : []
-  return kind && id && isStorableText(id)
-    ? { kind: kind as TargetKind, id }
-    : undefined
+  const text = typeof link === "string" ? link.trim() : ""
+  const [, kind, id] = TARGET.exec(text) ?? ENTRY.exec(text) ?? []
+  return kind && id && isStorableText(id) ? { kind, id } : undefined
 }
+
+/** The link to an entry of a content type, as `parseTarget` reads it. */
+export const entryLink = (type: string, id: string): string => `${type}:${id}`
 
 /** The link of a field: to a target, or one with an address. */
 export function parseFieldLink(input: string): string | null {

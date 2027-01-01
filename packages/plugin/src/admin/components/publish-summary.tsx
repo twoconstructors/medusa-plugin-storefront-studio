@@ -1,4 +1,13 @@
-import { MagnifyingGlass, PencilSquare, Plus, Trash } from "@medusajs/icons"
+import {
+  CalendarMini,
+  Link as LinkIcon,
+  MagnifyingGlass,
+  PencilSquare,
+  Photo,
+  Plus,
+  Tag,
+  Text as TextIcon,
+} from "@medusajs/icons"
 import {
   Badge,
   Button,
@@ -21,22 +30,28 @@ import {
   type EditedContent,
 } from "../lib/draft-parts"
 import { contentBeside } from "../lib/draft-store"
-import { useTextContext } from "../lib/edited-type"
+import { recordTexts, type EditedRecord } from "../lib/described-records"
+import { useTypeTexts } from "../lib/type-texts"
 import {
   useLiveVersion,
   type Entry,
   type PublishedVersion,
 } from "../lib/entries"
+import { POST } from "../lib/edited-type"
 import { isSame } from "../lib/is-same"
 import type { Languages } from "../lib/languages"
-import type { DescribedProduct, EditedProduct } from "../lib/product-descriptions"
+import { useCategoryNames, usePostCategories } from "../lib/post-categories"
 import { useSalesChannels } from "../lib/sales-channels"
 import type { LanguageStatus } from "../lib/translation-status"
-import { useSince, useWordList } from "../lib/use-edited-at"
+import { useAddressOf } from "../lib/use-address-of"
+import { toDay } from "../lib/date-filter"
+import { useDayText, useSince, useWordList } from "../lib/use-edited-at"
 import { useErrorText } from "../lib/use-error-text"
 import { useSummaryLines, type SummaryLine } from "../lib/use-summary-lines"
 import { ActionButton } from "./action-button"
+import { TypeIcon } from "./block-picture"
 import { PUBLISH_BUTTON_ID } from "./editor-header"
+import { Tip } from "./tip"
 import { hideLiveMessage } from "./live-message"
 
 /**
@@ -45,7 +60,7 @@ import { hideLiveMessage } from "./live-message"
  */
 export const PublishSummary = ({
   title,
-  product,
+  record,
   entry,
   content,
   definition,
@@ -54,14 +69,15 @@ export const PublishSummary = ({
   status,
   languageName,
   isHomepage = false,
+  wasPublished = false,
   visibility,
   onPublish,
   onClose,
 }: {
   /** Of the summary, with the name of what it is about. */
   title: string
-  /** Whose description it is. Missing for anything else. */
-  product?: EditedProduct
+  /** The record of Medusa that it describes. Missing for anything else. */
+  record?: EditedRecord
   entry: Entry
   content: EditedContent
   definition: DefinitionDescription
@@ -74,6 +90,8 @@ export const PublishSummary = ({
   languageName: (code: string) => string
   /** A homepage is there in every language, if need be in the original. */
   isHomepage?: boolean
+  /** Whether it was ever live. */
+  wasPublished?: boolean
   /** Who will see it, for an entry without sales channels of its own. */
   visibility?: string
   /** With the languages that were switched, as parts of the draft. */
@@ -161,10 +179,13 @@ export const PublishSummary = ({
             </Changes>
           ) : (
             <GoesLive
+              type={definition.type}
               // Without an address, the publish says that it is missing.
               slug={
                 definition.is_addressed === false ? undefined : content.slug
               }
+              fields={content.fields}
+              wasPublished={wasPublished}
             />
           )}
           {languages && languages.languages.length > 0 && (
@@ -190,8 +211,8 @@ export const PublishSummary = ({
           <Tip>
             {visibility !== undefined ? (
               visibility
-            ) : product ? (
-              <ProductVisibility product={product.product} />
+            ) : record ? (
+              <RecordVisibility record={record} />
             ) : (
               <Channels ids={content.sales_channel_ids} />
             )}
@@ -244,28 +265,101 @@ const Section = ({
 
 /** In place of the list for an entry that nobody sees yet, or not any more. */
 const GoesLive = ({
+  type,
   slug,
+  fields,
+  wasPublished,
 }: {
+  type: string
   /** Missing for a type without an address of its own. */
   slug: string | undefined
+  fields: EditedContent["fields"]
+  wasPublished: boolean
 }) => {
   const { t } = useTranslation()
-  const context = useTextContext()
+  const about = useTypeTexts()
+  const addressOf = useAddressOf(type)
   const text = (key: string) =>
     t(`storefrontStudio.editor.publish.summary.${key}`, {
-      address: slug === undefined ? undefined : `/${slug}`,
-      context,
+      address: slug === undefined ? undefined : addressOf(slug),
+      ...about,
     })
   return (
-    <Section title={text("changes")}>
+    <Section title={text(slug ? "goesLive" : "changes")}>
       <ul className="sfs-summary-list shadow-elevation-card-rest rounded-lg">
-        <Line
-          kind="added"
-          name={text("goesLive")}
-          text={slug === "" ? "" : text("goesLiveAt")}
-        />
+        {slug ? (
+          <Line
+            icon={<LinkIcon />}
+            name={addressOf(slug)}
+            text={text("atAddress")}
+          />
+        ) : (
+          <Line
+            icon={<Plus />}
+            name={text("goesLive")}
+            text={slug === "" ? "" : text("goesLiveAt")}
+          />
+        )}
+        {type === POST && <PostLines fields={fields} wasPublished={wasPublished} />}
       </ul>
     </Section>
+  )
+}
+
+/** With which date a post is listed, and where. */
+const PostLines = ({
+  fields,
+  wasPublished,
+}: {
+  fields: EditedContent["fields"]
+  wasPublished: boolean
+}) => {
+  const { t } = useTranslation()
+  const dayText = useDayText()
+  const listOf = useWordList()
+  const all = usePostCategories()
+  const names = useCategoryNames(all)
+  const text = (key: string, values = {}) =>
+    t(`storefrontStudio.editor.publish.summary.${key}`, values)
+  const date = typeof fields.date === "string" ? fields.date : ""
+  const categories = Array.isArray(fields.categories)
+    ? fields.categories
+        .filter((id) => typeof id === "string")
+        // The publish leaves them out.
+        .filter((id) => !names.isGone(id))
+    : []
+  const drafts = categories.filter(
+    (id) => all.data?.find((category) => category.id === id)?.isLive === false
+  )
+  return (
+    <>
+      <Line
+        icon={<CalendarMini />}
+        name={
+          !date && wasPublished
+            ? text("sameDate")
+            : dayText(date || toDay(new Date()))
+        }
+        text={text(date ? "date" : wasPublished ? "sameDateText" : "today")}
+      />
+      <Line
+        icon={<Tag />}
+        name={
+          categories.length > 0
+            ? listOf(categories.map(names.textOf))
+            : text("noCategories")
+        }
+        text={
+          categories.length === 0
+            ? text("noCategoriesText")
+            : drafts.length === 0
+              ? text("categories")
+              : text("draftCategories", {
+                  names: listOf(drafts.map(names.textOf)),
+                })
+        }
+      />
+    </>
   )
 }
 
@@ -341,7 +435,12 @@ const ChangeList = ({
   return lines.length > 0 ? (
     <ul className="sfs-summary-list shadow-elevation-card-rest rounded-lg">
       {lines.map((line, index) => (
-        <Line key={index} {...line} />
+        <Line
+          key={index}
+          icon={<LineIcon {...line} />}
+          name={line.name}
+          text={line.text}
+        />
       ))}
     </ul>
   ) : (
@@ -353,18 +452,37 @@ const ChangeList = ({
   )
 }
 
-const ICONS = {
-  changed: PencilSquare,
-  added: Plus,
-  removed: Trash,
-  search: MagnifyingGlass,
+/** Of what it is, such as a text or a kind of block. */
+const LineIcon = ({ kind, block, field }: SummaryLine) => {
+  if (kind === "search") {
+    return <MagnifyingGlass />
+  }
+  if (block) {
+    return <TypeIcon type={block} />
+  }
+  return field === "image" ? (
+    <Photo />
+  ) : field === "text" ? (
+    <TextIcon />
+  ) : (
+    <PencilSquare />
+  )
 }
 
-const Line = ({ kind, name, text }: SummaryLine) => {
-  const Icon = ICONS[kind]
+const Line = ({
+  icon,
+  name,
+  text,
+}: {
+  icon: ReactNode
+  name: string
+  text: string
+}) => {
   return (
     <li>
-      <Icon aria-hidden className="text-ui-fg-muted" />
+      <span aria-hidden className="flex shrink-0 text-ui-fg-muted">
+        {icon}
+      </span>
       <div className="sfs-change">
         <span className="txt-compact-small-plus">{name}</span>
         <span className="sfs-hint text-ui-fg-muted">{text}</span>
@@ -388,7 +506,7 @@ const LanguageList = ({
   onSwitch: (code: string, isOn: boolean) => void
 }) => {
   const { t } = useTranslation()
-  const context = useTextContext()
+  const about = useTypeTexts()
   const id = useId()
   const stateText = useStateText(original?.name)
   const originalText = t("storefrontStudio.editor.translate.original", {
@@ -454,7 +572,7 @@ const LanguageList = ({
               language: original?.name,
               context: original ? undefined : "unnamed",
             })
-          : t("storefrontStudio.editor.languages.text", { context })}
+          : t("storefrontStudio.editor.publish.summary.languagesText", about)}
       </span>
     </Section>
   )
@@ -474,6 +592,14 @@ const useStateText = (originalName: string | undefined) => {
           ? t("storefrontStudio.editor.publish.summary.translated", {
               count: total,
             })
+          : missing === total
+            ? t("storefrontStudio.editor.publish.summary.notStarted", {
+                language: originalName,
+                context:
+                  [!is_enabled && "off", originalName === undefined && "unnamed"]
+                    .filter(Boolean)
+                    .join("_") || undefined,
+              })
           : t("storefrontStudio.editor.publish.summary.missing", {
               count: missing,
               language: originalName,
@@ -497,40 +623,52 @@ const useStateText = (originalName: string | undefined) => {
   }
 }
 
-/** What to know beside what is done. */
-export const Tip = ({ children }: { children: ReactNode }) => (
-  <div className="sfs-tip bg-ui-bg-subtle txt-compact-small text-ui-fg-subtle rounded-lg border">
-    <span aria-hidden className="sfs-tip-bar" />
-    <p className="sfs-notice-text">{children}</p>
-  </div>
-)
-
-/** Who will see a description, which depends on its product in Medusa. */
-const ProductVisibility = ({
-  product,
+/** Who will see it, which depends on the record in Medusa. */
+const RecordVisibility = ({
+  record: { kind, record },
 }: {
-  /** Missing when it is not known. */
-  product: DescribedProduct | undefined
+  record: EditedRecord
 }) => {
   const { t } = useTranslation()
-  const text = (key: string) => t(`storefrontStudio.products.editor.${key}`)
-  if (product && product.status !== "published") {
+  const text = (key: string) => t(`${recordTexts(kind)}.editor.${key}`)
+  if (record?.hidden) {
     return text("liveLater")
   }
-  const channelIds = product?.sales_channel_ids
-  return channelIds ? (
+  const channelIds = record?.channels
+  if (!record && kind === "category") {
+    // It can be hidden, and nobody knows.
+    return text("onceSeen")
+  }
+  return Array.isArray(channelIds) ? (
     channelIds.length > 0 ? (
       <Channels ids={channelIds} />
     ) : (
       text("noChannels")
     )
   ) : (
-    text("itsChannels")
+    <InAllChannels sentence={`${recordTexts(kind)}.editor.itsChannels`} />
   )
 }
 
 /** Stands for the channels in their sentence, to set them apart in it. */
 const PLACE = "\u0000"
+
+/** A sentence that says so, and why. */
+const InAllChannels = ({ sentence }: { sentence: string }) => {
+  const { t } = useTranslation()
+  const [before, after = ""] = t(sentence, { channels: PLACE }).split(PLACE)
+  return (
+    <>
+      {before}
+      {after !== "" && (
+        <strong className="txt-compact-small-plus text-ui-fg-base">
+          {t("storefrontStudio.editor.publish.summary.allChannels")}
+        </strong>
+      )}
+      {after}
+    </>
+  )
+}
 
 const Channels = ({ ids }: { ids: string[] | null }) => {
   const { t } = useTranslation()

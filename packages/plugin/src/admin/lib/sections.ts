@@ -1,10 +1,14 @@
 import type { Location } from "react-router-dom"
+import type { RecordKind } from "../../definitions/records"
 import { isRecord } from "../../definitions/is-record"
 
 export const PAGES_PATH = "/storefront/pages"
 
-/** Stands where the id would be in the address of a page that is not stored. */
-export const NEW_PAGE = "create"
+/** Above the address of every content type that the store adds. */
+export const CONTENT_PATH = "/storefront/content"
+
+/** Stands where the id would be in the address of an entry that is not stored. */
+export const NEW_ENTRY = "create"
 
 export const MEDIA_PATH = "/storefront/media"
 
@@ -12,18 +16,38 @@ export const MESSAGES_PATH = "/storefront/messages"
 
 export const PRODUCTS_PATH = "/storefront/products"
 
+export const POSTS_PATH = "/storefront/posts"
+
+/** The filter of that list by a category. */
+export const POSTS_BY_CATEGORY = "category_id"
+
+/** The posts of a category, in their list. */
+export const postsOf = (categoryId: string) => ({
+  pathname: POSTS_PATH,
+  search: `?${POSTS_BY_CATEGORY}=${categoryId}`,
+})
+
+/** Of posts. Those of products are Medusa's. */
+export const CATEGORIES_PATH = "/storefront/categories"
+
 export const MENUS_PATH = "/storefront/menus"
 
 export const SETTINGS_PATH = "/storefront/settings"
 
 /**
  * The screen that has the entries of a type: the list that their editor opens over, or
- * of the settings the form of the default ones.
+ * of the settings the form of the default ones. Of collections and categories it is
+ * Medusa's own list.
  */
-export const listPath = (type: string): string => LIST_PATHS[type] ?? PAGES_PATH
+export const listPath = (type: string): string => LIST_PATHS[type] ?? `${CONTENT_PATH}/${type}`
 
 const LIST_PATHS: Record<string, string> = {
+  page: PAGES_PATH,
+  post: POSTS_PATH,
+  post_category: CATEGORIES_PATH,
   product: PRODUCTS_PATH,
+  collection: "/collections",
+  category: "/categories",
   menu: MENUS_PATH,
   settings: SETTINGS_PATH,
 }
@@ -47,10 +71,29 @@ export const editorPath = (entry: {
 }) =>
   entry.type === "settings" && settingsChannelOf(entry) === null
     ? SETTINGS_PATH
-    : `${listPath(entry.type)}/${entry.id}`
+    : `${EDITOR_PATHS[entry.type] ?? listPath(entry.type)}/${entry.id}`
 
-/** Medusa's own page of a product. */
-export const medusaProductPath = (id: string) => `/products/${id}`
+/** Of those that have no list of ours. */
+const EDITOR_PATHS: Record<string, string> = {
+  collection: "/storefront/collections",
+  // Those of the blog are at `CATEGORIES_PATH`.
+  category: "/storefront/product-categories",
+}
+
+/** Medusa's own page of a record. */
+export const medusaRecordPath = ({
+  kind,
+  id,
+}: {
+  kind: RecordKind
+  id: string
+}): string => `/${MEDUSA_LISTS[kind]}/${id}`
+
+const MEDUSA_LISTS: Record<RecordKind, string> = {
+  product: "products",
+  collection: "collections",
+  category: "categories",
+}
 
 /** A screen outside our section that an editor was opened from, and leads back to. */
 export type OpenedFrom = Pick<Location, "pathname" | "search">
@@ -73,8 +116,16 @@ export function openedFromIn(state: unknown): OpenedFrom | undefined {
     : undefined
 }
 
-/** The plugin's own menu. A section is added here when its screen exists. */
-export const sectionGroups = [
+export type SectionGroup = {
+  label: string
+  sections: { label: string; path: string }[]
+}
+
+/**
+ * The plugin's own sections, by the keys of their texts. One is added here when its
+ * screen exists. `useSectionGroups` adds those of the store's content types.
+ */
+export const sectionGroups: SectionGroup[] = [
   {
     label: "storefrontStudio.menu.website",
     sections: [
@@ -82,6 +133,13 @@ export const sectionGroups = [
       { label: "storefrontStudio.menus.title", path: MENUS_PATH },
       { label: "storefrontStudio.media.title", path: MEDIA_PATH },
       { label: "storefrontStudio.messages.title", path: MESSAGES_PATH },
+    ],
+  },
+  {
+    label: "storefrontStudio.menu.blog",
+    sections: [
+      { label: "storefrontStudio.posts.title", path: POSTS_PATH },
+      { label: "storefrontStudio.categories.title", path: CATEGORIES_PATH },
     ],
   },
   {

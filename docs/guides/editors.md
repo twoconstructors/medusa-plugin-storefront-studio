@@ -1,13 +1,13 @@
 # Guide for editors
 
-How to write what visitors see around your products: pages, menus, product descriptions and the details that every page shares. You need a login to your store's Medusa admin and nothing else.
+How to write what visitors see around your products: pages, a blog, menus, product descriptions and the details that every page shares. You need a login to your store's Medusa admin and nothing else.
 
-Everything is under **Storefront** in the admin's menu. Two things to know first:
+Nearly everything is under **Storefront** in the admin's menu. Two things to know first:
 
-- **What you write is a draft.** Pages, product descriptions, menus and site settings are saved by themselves while you type, and visitors see nothing of it until you click **Publish**.
+- **What you write is a draft.** Pages, posts, product descriptions, menus and site settings are saved by themselves while you type, and visitors see nothing of it until you click **Publish**.
 - **What you publish can be taken back.** Earlier versions are kept, and you can restore one.
 
-Three things are live at once: the alt text of an image, the choice of the homepage, and whatever you unpublish or delete. **Deleting is for good,** with the translations and all earlier versions. To take a page or a product description offline and keep it, use **Unpublish**.
+Three things are live at once: the alt text of an image, the choice of the homepage, and whatever you unpublish or delete. **Deleting is for good,** with the translations and all earlier versions. To take a page, a product description or the content of a collection or a category offline and keep it, use **Unpublish**.
 
 - [Make a page](#make-a-page)
 - [Publish it](#publish-it)
@@ -15,8 +15,11 @@ Three things are live at once: the alt text of an image, the choice of the homep
 - [Change a page that is live](#change-a-page-that-is-live)
 - [Translate a page](#translate-a-page)
 - [Use images](#use-images)
+- [Write a blog](#write-a-blog)
+- [Write other content of your store](#write-other-content-of-your-store)
 - [Build a menu](#build-a-menu)
 - [Describe a product](#describe-a-product)
+- [Add content to a collection or a category](#add-content-to-a-collection-or-a-category)
 - [Fill in the site settings](#fill-in-the-site-settings)
 - [Read messages from visitors](#read-messages-from-visitors)
 - [When something is in the way](#when-something-is-in-the-way)
@@ -26,7 +29,7 @@ Three things are live at once: the alt text of an image, the choice of the homep
 ![The list of pages, with a search, filters, and the status and translations of each page](images/pages.png)
 
 1. Open **Storefront → Pages** and click **Create**.
-2. Type a title. The address below it follows the title, such as `/about-us` for "About us". You can change it.
+2. Type a title. The address below it follows the title, such as `/about-us` for "About us". You can change it, also to one with slashes, such as `/about/team`.
 3. Click **Add block** and choose what the page begins with.
 4. Fill in the block's fields. The preview on the right shows the page on your real storefront.
 5. Add more blocks. Drag one by the handle at its left to move it.
@@ -45,7 +48,7 @@ Three things are live at once: the alt text of an image, the choice of the homep
 
 Your developer can switch blocks off, and add others under **Your blocks**.
 
-**For a link,** use the button beside the field and choose the page, product, collection or category by its name. The link then still works when its address changes. Type an address only for other websites, and begin it with `https://`.
+**For a link,** use the button beside the field, say what it leads to, and choose the page, post, product, collection, category or [other content](#write-other-content-of-your-store) from the list. Each has its address below its name, or says that visitors don’t see it yet. The link then still works when its address changes. Type an address only for other websites, and begin it with `https://`.
 
 **Made a mistake?** Press <kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>Z</kbd>.
 
@@ -102,6 +105,28 @@ Your store needs more than one language for this. Otherwise the admin shows noth
 - **Translate the alt text** in Media: open the image and choose the language above it.
 - **An image that a page uses cannot be deleted.** The image says which pages those are.
 
+## Write a blog
+
+A post is made as a page is, with blocks, a preview and translations. **Storefront → Posts** has all of them, the newest first.
+
+1. Open **Storefront → Categories** if you want to sort your posts, and create and publish one for each subject, such as News. These are not the categories of your products.
+2. Open **Storefront → Posts** and click **Create**.
+3. Write the title and the excerpt, which is the short text in the list of posts. Choose a cover image, and type who wrote it.
+4. Click **Choose** beside **Categories** and pick any number of them. **Create a category** makes one right there. It starts as a draft, so publish it under **Categories** when it is ready. One that has this name already is chosen instead.
+5. Add blocks for the post itself, and click **Publish**.
+
+**The date** is filled in when you publish for the first time. Change it under the fields of the post if it should say another day. The newest date is first on your storefront. A post with a date in the future is not held back: visitors see it as soon as you publish.
+
+**Changing a category** changes it on all its posts at once when you publish it. If you unpublish or delete one, its posts stay live and only lose the category. The list of categories says how many posts each has, and a click on the number shows them. So does **Show posts** in the category itself.
+
+## Write other content of your store
+
+Your developer can add other kinds of content than pages and posts, such as shop locations or events. Each has its own list under **Your content** in the menu on the left, and works as a page does: a draft that is saved by itself, a preview, translations, **Publish** and a history.
+
+What is different is that such an entry has fields of its own, such as a street address or opening hours. They are between the title and the blocks. Opening hours and the like are a list: click a row to change it, to move it or to take it out, and **Add** below the last one. A kind of content can also have no blocks at all.
+
+Links and menus can lead to these entries too: choose the kind of content, and then the entry by its name.
+
 ## Build a menu
 
 ![The page of a menu, with items below each other and a heading that has two items under it](images/menu.png)
@@ -124,6 +149,16 @@ Medusa's own description of a product is plain text. Here you can write one with
 
 The product's name, price and photos stay in Medusa. **When you delete a product, its description is deleted for good.**
 
+## Add content to a collection or a category
+
+The page of a collection or a product category can have a text and blocks beside its products, such as a banner.
+
+1. Open the collection or the category in Medusa, and click **Add content** in the section **Storefront content**. A category has it on the right, and a collection at the bottom.
+2. Write a text, add blocks, or both.
+3. Click **Publish**.
+
+To take it offline, choose **Unpublish** in the menu beside **Edit**. Its name and products stay in Medusa. **When you delete a collection or a category, its content is deleted for good.**
+
 ## Fill in the site settings
 
 **Site settings** has what every page shares: the name and logo, the footer, your contact details, an announcement, your social links, and the texts that search engines get for a page without its own. Fill in what you have, and click **Publish**. Only the name is required.
@@ -142,6 +177,7 @@ A message is personal data. Delete it when you no longer need it. Nothing else d
 | --- | --- |
 | **Publish** is grey | Point at it to read why. Often nothing has changed since the last time |
 | "Not saved" | The connection is lost. Leave the page open: it tries again by itself |
+| "Visitors may not find this page" below an address | The shop has something else at such addresses, such as a product at `/products/towel` or a post at `/blog/linen`. You can publish, but choose another address unless your developer says that it works |
 | An address is in use | Another published page has it. The message names that page |
 | "Missing image" | The image was deleted. Choose another one, or remove it |
 | A text shows "In this draft" and "Live now" | Someone changed the text in Medusa's own translation screen. Choose which one stays |

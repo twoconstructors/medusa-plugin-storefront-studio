@@ -1,6 +1,7 @@
 /// <reference types="jest" />
 import {
   blockTypes,
+  contentTypes,
   describeDefinition,
   type FieldKind,
 } from "../../../definitions"
@@ -19,6 +20,23 @@ const rowsOf = (kinds: Record<string, FieldKind>, together: string[][] = []) =>
   }).map((row) => row.map(({ name }) => name))
 
 describe("fieldRows", () => {
+  it("has the author and the date of a post in one row, as they are drawn", () => {
+    expect(
+      fieldRows(describeDefinition(contentTypes.get("post")!)).map((row) =>
+        row.map(({ name }) => name)
+      )
+    ).toEqual([
+      ["excerpt"],
+      ["cover"],
+      ["categories"],
+      ["author", "date"],
+      ["seo_title"],
+      ["seo_description"],
+      ["seo_image"],
+      ["hide_from_search"],
+    ])
+  })
+
   it("lays the plugin's own blocks out as they are drawn", () => {
     const rows = Object.fromEntries(
       [...blockTypes].map(([type, definition]) => [
@@ -53,6 +71,7 @@ describe("fieldRows", () => {
 
   it("puts nothing high beside a choice, and never three in a row", () => {
     expect(rowsOf({ a: "select", b: "image" })).toEqual([["a"], ["b"]])
+    expect(rowsOf({ a: "select", b: "date" })).toEqual([["a", "b"]])
     expect(rowsOf({ a: "text", b: "select" })).toEqual([["a"], ["b"]])
     expect(rowsOf({ a: "select", b: "select", c: "select" })).toEqual([
       ["a", "b"],

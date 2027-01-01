@@ -28,7 +28,7 @@ import {
   type SendDraft,
   type Undone,
 } from "../lib/draft-store"
-import { EditedTypeContext, useTextContext } from "../lib/edited-type"
+import { EditedTypeContext } from "../lib/edited-type"
 import {
   publishDraft,
   readEntry,
@@ -56,6 +56,7 @@ import { focusField } from "./form-field"
 import { Notice } from "./notice"
 import { ProblemList } from "./problem-list"
 import { UndoneMessage, type UndoKind } from "./undo-buttons"
+import { useTypeTexts } from "../lib/type-texts"
 
 /**
  * What every form of a draft needs, whatever it looks like: the draft that saves
@@ -467,7 +468,7 @@ const FailureNotice = ({
   const failureText = useFailureText()
   const loginAddress = useHref("/login")
   const listAddress = useHref(listPath(use(EditedTypeContext)))
-  const context = useTextContext()
+  const about = useTypeTexts()
   const { reason } = failure
   const { failed } = state
   const isUnsaved = failed === "save" || state.isBlocked
@@ -476,7 +477,7 @@ const FailureNotice = ({
     <Notice role="alert">
       <div className="flex flex-col items-start gap-y-2">
         <p>
-          {t(`storefrontStudio.editor.failed.${failed}`, { context })}{" "}
+          {t(`storefrontStudio.editor.failed.${failed}`, about)}{" "}
           {isUnsaved &&
             failed !== "save" &&
             `${t("storefrontStudio.editor.failed.save")} `}
@@ -505,7 +506,7 @@ const FailureNotice = ({
           {reason === "maybe_created" && (
             <>
               <NewTabButton address={listAddress}>
-                {t("storefrontStudio.editor.openList")}
+                {t("storefrontStudio.editor.openList", about)}
               </NewTabButton>
               <FailureButton onClick={onCreateAgain}>
                 {t("storefrontStudio.editor.createAgain")}

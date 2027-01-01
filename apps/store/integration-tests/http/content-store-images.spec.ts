@@ -428,7 +428,7 @@ medusaIntegrationTestRunner({
         const expected = {
           id: image,
           entries: [
-            { id, type: "page", product_id: null, slug: "about", locales: [] },
+            { id, type: "page", product_id: null, collection_id: null, category_id: null, slug: "about", locales: [] },
           ],
         }
 
@@ -514,6 +514,8 @@ medusaIntegrationTestRunner({
             id: second.id,
             type: "page",
             product_id: null,
+            collection_id: null,
+            category_id: null,
             slug: "about",
             locales: [],
           },
@@ -521,6 +523,8 @@ medusaIntegrationTestRunner({
             id: first.id,
             type: "page",
             product_id: null,
+            collection_id: null,
+            category_id: null,
             slug: "first",
             locales: [
               { locale: "de-DE", slug: "erste" },

@@ -85,7 +85,7 @@ test("products are chosen, moved and taken out", async ({
   )
   await expect(field(page, "Limit")).toHaveValue("8")
   await expect(field(page, "Limit")).toHaveAccessibleDescription(
-    "Most products to show"
+    "How many products to show at most"
   )
   await toggle(page, "Product grid").click()
   await expect(editor(page).getByText("No products")).toBeVisible()
@@ -392,8 +392,8 @@ test("a refused publish leads to what is missing, and to each product that is go
   await expect(problems(page).getByRole("listitem")).toHaveText([
     "Product grid (Empty): choose at least one product",
     "Product grid (None): choose a collection",
-    "Product grid (Gone), Chosen, Sheet (deleted): This product doesn’t exist any more. Remove it.",
-    "Product grid (Gone), Chosen, Apron (deleted): This product doesn’t exist any more. Remove it.",
+    "Product grid (Gone), Chosen products, Sheet (deleted): This product doesn’t exist any more. Remove it.",
+    "Product grid (Gone), Chosen products, Apron (deleted): This product doesn’t exist any more. Remove it.",
     "Product grid (Cold), Collection, Deleted collection: This collection doesn’t exist any more. Choose another one.",
   ])
   await expect(chosenProducts(page)).toHaveText([
@@ -621,7 +621,7 @@ test("the limit is a whole number from 1 to 100", async ({
     await expect(progress(page)).toHaveText("Not everything is saved")
     expect(await stored()).toBe(12)
     await limit.fill("12")
-    await expect(limit).toHaveAccessibleDescription("Most products to show")
+    await expect(limit).toHaveAccessibleDescription("How many products to show at most")
   }
   await limit.fill("100")
   await expect(progress(page)).toHaveText("Saved")
@@ -690,7 +690,7 @@ test("after a conflict, the changes name the products and the collection", async
 
   await expect(changesDialog(page).getByRole("listitem")).toHaveText([
     /Products\s*A collection/,
-    /Chosen\s*Towel, Sheet/,
+    /Chosen products\s*Towel, Sheet/,
     /Collection\s*Winter/,
     /Limit\s*4/,
   ])

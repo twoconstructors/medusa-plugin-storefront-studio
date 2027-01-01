@@ -22,3 +22,8 @@ A row is added here when a deliverable is merged.
 | [D16](D16.md) | Storefront package | 2026-12-30 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/20 |
 | [D17](D17.md) | First release | 2026-12-30 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/21 |
 | D18 | Publish 0.1.0 | 2026-12-30 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/23 |
+| [D19](D19.md) | Redirects and nested pages | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/25 |
+| [D20](D20.md) | Custom content types | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/26 |
+| [D21](D21.md) | Content on collections and categories | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/27 |
+| [D22](D22.md) | Blog | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/28 |
+| [D23](D23.md) | The drawn looks of the second release | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/31 |

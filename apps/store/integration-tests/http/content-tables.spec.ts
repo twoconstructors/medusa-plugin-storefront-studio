@@ -41,6 +41,8 @@ medusaIntegrationTestRunner({
 
         expect([...new Set(tables)].sort()).toEqual([
           "storefront_studio_call_to_action",
+          "storefront_studio_category_content",
+          "storefront_studio_collection_content",
           "storefront_studio_contact_form",
           "storefront_studio_entry",
           "storefront_studio_entry_channel",
@@ -56,8 +58,12 @@ medusaIntegrationTestRunner({
           "storefront_studio_image_with_text",
           "storefront_studio_menu",
           "storefront_studio_menu_item",
+          "storefront_studio_old_address",
           "storefront_studio_page",
           "storefront_studio_placement",
+          "storefront_studio_post",
+          "storefront_studio_post_category",
+          "storefront_studio_post_in_category",
           "storefront_studio_product_description",
           "storefront_studio_product_grid",
           "storefront_studio_rich_text",
@@ -254,6 +260,8 @@ medusaIntegrationTestRunner({
 
         expect(own.map(({ model }) => model).sort()).toEqual([
           "StorefrontStudioCallToAction",
+          "StorefrontStudioCategoryContent",
+          "StorefrontStudioCollectionContent",
           "StorefrontStudioContactForm",
           "StorefrontStudioEntry",
           "StorefrontStudioEntryChannel",
@@ -269,8 +277,12 @@ medusaIntegrationTestRunner({
           "StorefrontStudioImageWithText",
           "StorefrontStudioMenu",
           "StorefrontStudioMenuItem",
+          "StorefrontStudioOldAddress",
           "StorefrontStudioPage",
           "StorefrontStudioPlacement",
+          "StorefrontStudioPost",
+          "StorefrontStudioPostCategory",
+          "StorefrontStudioPostInCategory",
           "StorefrontStudioProductDescription",
           "StorefrontStudioProductGrid",
           "StorefrontStudioRichText",
@@ -302,9 +314,10 @@ medusaIntegrationTestRunner({
           ),
         ]) {
           const table = toTableName(definition.model)
-          // The items of a list are in a table of their own.
+          // The items of a list are in a table of their own, and so are the
+          // categories of a post.
           const fields = Object.entries(definition.fields).filter(
-            ([, { kind }]) => kind !== "list"
+            ([, { kind }]) => kind !== "list" && kind !== "entries"
           )
 
           expect(names).toEqual(
@@ -314,6 +327,8 @@ medusaIntegrationTestRunner({
           expect(translatable.get(definition.model) ?? []).toEqual(
             fields
               .filter(([, { kind }]) => TRANSLATABLE.includes(kind))
+              // The store wants this one to be the same in every language.
+              .filter(([name]) => `${table}.${name}` !== "shop_location.phone")
               .map(([name]) => name)
               .sort()
           )

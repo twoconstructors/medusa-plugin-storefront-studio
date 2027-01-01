@@ -6,7 +6,7 @@ From a Medusa store to one whose pages, menus, site settings and product descrip
 2. [Choose languages](#2-choose-languages)
 3. [Show the content in your storefront](#3-show-the-content-in-your-storefront)
 4. [Set up the live preview](#4-set-up-the-live-preview)
-5. [Add blocks of your own](#5-add-blocks-of-your-own)
+5. [Add blocks and content types of your own](#5-add-blocks-and-content-types-of-your-own)
 6. [Go live](#6-go-live)
 7. [Update](#7-update)
 8. [When something does not work](#8-when-something-does-not-work)
@@ -84,8 +84,12 @@ The Store API returns content as data, and your storefront decides how it looks.
 | --- | --- |
 | The homepage | [`GET /store/content/home`](../../packages/plugin/README.md#get-storecontenthome) |
 | A page by its address | [`GET /store/content/entries/page/:slug`](../../packages/plugin/README.md#get-storecontententriestypeslug) |
+| Where a page is now, after a `404` | [`GET /store/content/redirects/page/:slug`](../../packages/plugin/README.md#get-storecontentredirectstypeslug) |
 | All pages, for a sitemap | [`GET /store/content/entries/page`](../../packages/plugin/README.md#get-storecontententriestype) |
+| A post, or a category of posts | [`GET /store/content/entries/post/:slug`](../../packages/plugin/README.md#the-fields-of-the-blog), and `post_category` in place of `post` |
+| The posts of a blog, also of one category | [`GET /store/content/entries/post`](../../packages/plugin/README.md#a-list-of-posts) |
 | The rich description of a product | [`GET /store/content/products/:product_id`](../../packages/plugin/README.md#get-storecontentproductsproduct_id) |
+| The text and blocks of a collection or a category | [`GET /store/content/collections/:collection_id` and `/categories/:category_id`](../../packages/plugin/README.md#get-storecontentcollectionscollection_id-and-categoriescategory_id) |
 | A menu | [`GET /store/content/menus/:role`](../../packages/plugin/README.md#get-storecontentmenusrole) |
 | Name, logo, footer and contact details | [`GET /store/content/settings`](../../packages/plugin/README.md#get-storecontentsettings) |
 | A message from a contact form | [`POST /store/content/forms/:entry_id/:block_id`](../../packages/plugin/README.md#post-storecontentformsentry_idblock_id) |
@@ -94,8 +98,10 @@ Things that are easy to miss:
 
 - **Products are not in the answers.** A Product grid has only their ids, because prices and stock come from Medusa's own Store API, for the visitor's region.
 - **A `404` is an ordinary answer.** It means that there is nothing to show: no homepage yet, no menu for the place, no rich description. Render the page without it.
+- **An address can have slashes,** such as `about/team`. Use a route that takes several parts, such as `[...slug]` in Next.js, and encode the whole address as one part of the request: `about%2Fteam`.
+- **When a page gets another address,** ask for the redirect after the `404`, and send the visitor there. Nothing else does it for links on other websites.
 - **Send the language** as `?locale=` or `x-medusa-locale` with each request. What is not translated comes in the original.
-- **Tell the plugin your addresses** if they differ from `/:slug`, `/products/:handle`, `/collections/:handle` and `/categories/:handle`, with the option [`paths`](../../packages/plugin/README.md#paths). Links and menus lead there.
+- **Tell the plugin your addresses** if they differ from `/:slug`, `/blog/:slug`, `/blog/categories/:slug`, `/products/:handle`, `/collections/:handle` and `/categories/:handle`, with the option [`paths`](../../packages/plugin/README.md#paths). Links and menus lead there.
 - **Name your menus** with the option [`menus`](../../packages/plugin/README.md#menus) if your storefront has other places than a header and a footer.
 
 ## 4. Set up the live preview
@@ -115,11 +121,13 @@ Beside the form, the editor shows the draft on your real storefront. That needs 
 
 Open a page with at least one block in the editor. When the place of the preview says that the storefront does not answer, look at [the last section](#8-when-something-does-not-work).
 
-## 5. Add blocks of your own
+## 5. Add blocks and content types of your own
 
 The plugin has seven blocks: Hero, Image with text, Product grid, Rich text, FAQ, Contact form and Call to action. For anything else, write a model and a definition, and the editor gets a form for it without any admin code. [The README](../../packages/plugin/README.md#your-own-blocks) makes a Testimonial step by step, and says how to change or retire a block that pages have already.
 
 Mark the texts, images and links of a new model `translatable()` from the start, also in a store with one language: doing it later takes a script.
+
+**Content that is not a page,** such as shop locations, events or recipes, can have a type of its own, with its own fields, list and address. It takes the same: a model, a migration and a definition. [The README](../../packages/plugin/README.md#your-own-content-types) makes shop locations, and the example store and storefront have them.
 
 Blocks that your editors should not use are switched off with [`disabledBlocks`](../../packages/plugin/README.md#switch-off-change-or-remove-a-block).
 
@@ -161,7 +169,7 @@ When you update Medusa, update all `@medusajs/*` packages at once.
 | `ERESOLVE` in `npm install` | Read which package it names. For `@medusajs/ui`, [set its version](#1-install-the-plugin). For another package of Medusa, give all of them the same version |
 | There is no **Storefront** in the admin | Build the admin again: stop and start `medusa develop`, or run `npx medusa build` |
 | An error that a table `storefront_studio_…` does not exist | Run `npx medusa db:migrate` |
-| A published page is a `404` in the storefront | Is the key's sales channel one of the page's? Is the page switched on in that language? Is the address the one in that language? |
+| A published page is a `404` in the storefront | Is the key's sales channel one of the page's? Is the page switched on in that language? Is the address the one in that language? For an address with a slash: does your route take several parts, and no other route, such as the one of products, come before it? |
 | The preview says that the storefront does not answer | Open the preview's address in a tab. Does the storefront answer there? Is the admin's exact address in `frame-ancestors` and in `adminUrl`? Is there an `X-Frame-Options` header? The browser's console names what it blocked |
 | The preview is empty where a block should be | The storefront has no component for this type of block |
 | No preview for one page | The page has no blocks yet, or none of the `storefronts` has its sales channels |

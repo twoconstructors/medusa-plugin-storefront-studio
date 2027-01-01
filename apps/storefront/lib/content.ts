@@ -1,5 +1,10 @@
 import type {
+  CategoryEntry,
+  CategoryFields,
+  CollectionEntry,
+  CollectionFields,
   Entry,
+  Link,
   Menu,
   PageFields,
   PreviewEntry,
@@ -9,6 +14,8 @@ import type {
 } from "medusa-storefront-studio-react"
 import { cache } from "react"
 import { getCachedFromStore, getFromStore } from "./medusa"
+import type { PreviewCategory, PreviewPost } from "./blog"
+import type { PreviewShop } from "./shops"
 
 export type Page = Entry<PageFields>
 export type PreviewPage = PreviewEntry<PageFields> & { type: "page" }
@@ -17,6 +24,23 @@ export type PreviewProduct = PreviewEntry<ProductFields> & {
   type: "product"
   product_id: string
 }
+
+/** The content of a collection or a category. */
+export type PreviewListing =
+  | (PreviewEntry<CollectionFields> & {
+      type: "collection"
+      collection_id: string
+    })
+  | (PreviewEntry<CategoryFields> & { type: "category"; category_id: string })
+
+/** What can be previewed, which its `type` tells apart. */
+export type Preview =
+  | PreviewPage
+  | PreviewProduct
+  | PreviewListing
+  | PreviewPost
+  | PreviewCategory
+  | PreviewShop
 
 /** Why there is nothing to preview. */
 export type PreviewProblem = "refused" | "missing" | "failed"
@@ -37,20 +61,52 @@ export const getPage = cache((slug: string, locale: string) =>
 )
 
 /**
+ * Where the entry of this type is now that had this address before, without the
+ * language before it. `null` when there is none. Only for an address without one.
+ */
+export async function getRedirect(
+  type: string,
+  slug: string,
+  locale: string
+): Promise<string | null> {
+  const answer = await getLive<{ redirect: Link }>(
+    `redirects/${type}/${encodeURIComponent(slug)}${localeQuery(locale)}`
+  )
+  return answer && answer.redirect.url
+}
+
+/**
  * The rich description of a product, or `null` to show Medusa's plain one. Its
  * `locale` is the language that it is in, which can be the original for one that
  * was asked for. Never throws: a product can be bought without it.
  */
-export async function getDescription(
-  productId: string,
+export const getDescription = (productId: string, locale: string) =>
+  getContentOf<ProductEntry>("products", productId, locale)
+
+/**
+ * The same for the text and the blocks of a collection or a category, whose page
+ * is worth showing without them too.
+ */
+export const getListingContent = (
+  kind: "collection" | "category",
+  id: string,
   locale: string
-): Promise<ProductEntry | null> {
+): Promise<CollectionEntry | CategoryEntry | null> =>
+  kind === "collection"
+    ? getContentOf<CollectionEntry>("collections", id, locale)
+    : getContentOf<CategoryEntry>("categories", id, locale)
+
+async function getContentOf<Found>(
+  route: "products" | "collections" | "categories",
+  id: string,
+  locale: string
+): Promise<Found | null> {
   try {
     return await getEntry(
-      `products/${encodeURIComponent(productId)}${localeQuery(locale)}`
+      `${route}/${encodeURIComponent(id)}${localeQuery(locale)}`
     )
   } catch (error) {
-    console.error("The description of a product could not be loaded", error)
+    console.error(`The content in ${route} could not be loaded`, error)
     return null
   }
 }
@@ -89,12 +145,14 @@ export const getMenu = cache(
   }
 )
 
-async function getEntry<Found>(path: string): Promise<Found | null> {
+/** One entry that is live, or `null` when there is none. */
+export async function getEntry<Found>(path: string): Promise<Found | null> {
   const answer = await getLive<{ entry: Found }>(path)
   return answer && answer.entry
 }
 
-async function getLive<Answer>(path: string): Promise<Answer | null> {
+/** What the Store API answers, or `null` for a 404. */
+export async function getLive<Answer>(path: string): Promise<Answer | null> {
   const answer = await getCachedFromStore(`content/${path}`)
   if (answer.status === 404) {
     return null
@@ -116,7 +174,7 @@ export async function getPreview(
   id: string,
   token: string,
   locale: string
-): Promise<PreviewPage | PreviewProduct | PreviewProblem> {
+): Promise<Preview | PreviewProblem> {
   if (!SENDABLE.test(token)) {
     return "refused"
   }
@@ -141,5 +199,5 @@ export async function getPreview(
   return "failed"
 }
 
-const localeQuery = (locale: string) =>
+export const localeQuery = (locale: string) =>
   locale && `?${new URLSearchParams({ locale })}`

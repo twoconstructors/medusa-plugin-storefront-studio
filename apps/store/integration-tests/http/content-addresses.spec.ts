@@ -123,7 +123,7 @@ medusaIntegrationTestRunner({
     /** Every row that a publish writes, without when it was last written. */
     const everything = async () =>
       await Promise.all(
-        ["entry", "entry_locale", "entry_version", "page"].map(async (table) =>
+        ["entry", "entry_locale", "entry_version", "old_address", "page"].map(async (table) =>
           (await rows(table)).map(({ updated_at: _updated, ...row }) => row)
         )
       )
@@ -524,6 +524,8 @@ medusaIntegrationTestRunner({
           id,
           type: "page",
           product_id: null,
+          collection_id: null,
+          category_id: null,
           slug: "about-us",
           locales: addresses,
         }
@@ -534,6 +536,8 @@ medusaIntegrationTestRunner({
               id,
               type: "page",
               product_id: null,
+              collection_id: null,
+              category_id: null,
               slug: "about",
               locales: [
                 { locale: "de-DE", slug: "ueber-uns" },
@@ -548,6 +552,8 @@ medusaIntegrationTestRunner({
               id,
               type: "page",
               product_id: null,
+              collection_id: null,
+              category_id: null,
               slug: "about-us",
               previous_slug: "about",
               locales: [

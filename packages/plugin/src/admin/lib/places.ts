@@ -24,6 +24,7 @@ import {
   translationPath,
   type EditedContent,
 } from "./draft-parts"
+import { isForSearch } from "./edited-type"
 
 /** A place in the form, for a link that leads there. */
 export type Place = {
@@ -53,8 +54,8 @@ export const shownPath = ({ path, shownAt = path }: Place): string => shownAt
 
 /**
  * From top to bottom, as in the form of a page that was never published, or in that
- * of an entry without a title and an address of its own, whose fields are above its
- * blocks. A list has a place of its own, before those of its items. A block of a type
+ * of an entry without a title and an address of its own. The entry's own fields are
+ * above its blocks, except those for search engines, which are under Settings. A list has a place of its own, before those of its items. A block of a type
  * that there is no longer has only one, which is its row.
  */
 export function placesOf(
@@ -73,15 +74,21 @@ export function placesOf(
         )
       : [{ path: blockTypePath(block.key), block }]
   })
-  const own = placesIn(content, definition, ownFieldPath)
+  const ownOf = (isShown: (field: FieldDescription) => boolean) =>
+    placesIn(
+      content,
+      { ...definition, fields: definition.fields.filter(isShown) },
+      ownFieldPath
+    )
   return definition.is_addressed === false
-    ? [...own, ...inBlocks]
+    ? [...ownOf(() => true), ...inBlocks]
     : [
         { path: "title" },
         { path: "slug" },
+        ...ownOf(({ name }) => !isForSearch(name)),
         ...inBlocks,
         { path: "sales_channel_ids" },
-        ...own,
+        ...ownOf(({ name }) => isForSearch(name)),
       ]
 }
 
@@ -173,16 +180,23 @@ export const countBlock = (
     blockTypes,
   })[0]
 
-/** The same of one item in a list of the block. */
+/** The same of one item in a list of a block, or of the entry itself. */
 export const countItem = (
-  block: DraftBlock,
+  /** The languages that the block is in. The entry itself is in all of them. */
+  { locales = null }: Partial<Pick<DraftBlock, "locales">>,
   list: string,
   item: DraftItem,
-  blockType: DefinitionDescription,
+  /** That of the block, or of the entry. */
+  definition: DefinitionDescription,
   locale: string
 ) =>
   countBlock(
-    { ...block, fields: { [list]: [item] }, translations: {} },
-    [blockType],
+    {
+      type: definition.type,
+      locales,
+      fields: { [list]: [item] },
+      translations: {},
+    },
+    [definition],
     locale
   )

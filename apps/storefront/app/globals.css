@@ -149,7 +149,7 @@ h3 {
   margin: 0 0 1rem;
 }
 
-.product-grid ul {
+.product-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
   gap: 1.5rem;
@@ -158,13 +158,13 @@ h3 {
   list-style: none;
 }
 
-.product-grid a {
+.product-cards a {
   color: inherit;
   text-decoration: none;
 }
 
-.product-grid img,
-.product-grid .no-image {
+.product-cards img,
+.product-cards .no-image {
   display: block;
   width: 100%;
   aspect-ratio: 1;
@@ -173,7 +173,7 @@ h3 {
   background: #f3f1ee;
 }
 
-.product-grid p {
+.product-cards p {
   margin: 0;
 }
 
@@ -353,4 +353,72 @@ h3 {
   background: #1c1b1a;
   color: #fff;
   text-decoration: none;
+}
+
+.shop img,
+.post img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 2rem 0;
+}
+
+.shop address,
+.shops address {
+  font-style: normal;
+}
+
+.lines {
+  white-space: pre-line;
+}
+
+.shop dl div {
+  display: flex;
+  gap: 1rem;
+}
+
+.shop dt {
+  min-width: 8rem;
+  font-weight: 600;
+}
+
+.shop dd {
+  margin: 0;
+}
+
+.shops {
+  display: grid;
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.posts {
+  display: grid;
+  gap: 2.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.posts img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.posts h2 {
+  margin: 1rem 0 0;
+}
+
+.post-facts {
+  margin: 0.25rem 0;
+  font-size: 0.9rem;
+}
+
+.post-pages {
+  display: flex;
+  gap: 2rem;
+  margin-top: 2rem;
 }

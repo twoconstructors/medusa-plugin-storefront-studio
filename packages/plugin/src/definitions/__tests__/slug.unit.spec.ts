@@ -1,7 +1,7 @@
 import { copySlug, isValidSlug, suggestSlug } from "../slug"
 
 describe("isValidSlug", () => {
-  it.each(["about", "about-us", "2026", "a-1-b"])("accepts %j", (slug) => {
+  it.each(["about", "about-us", "2026", "a-1-b", "about/team", "a/b-c/2"])("accepts %j", (slug) => {
     expect(isValidSlug(slug)).toBe(true)
   })
 
@@ -9,8 +9,13 @@ describe("isValidSlug", () => {
     "",
     "About",
     "about us",
-    "about/team",
     "/about",
+    "about/",
+    "about//team",
+    "about/-team",
+    "about-/team",
+    "about/..",
+    "about/Team",
     "-about",
     "about-",
     "about--us",
@@ -29,6 +34,8 @@ describe("copySlug", () => {
     ["about", ["about-copy", "about-copy-2"], "about-copy-3"],
     ["about-copy", ["about-copy"], "about-copy-2"],
     ["about-copy-2", ["about-copy", "about-copy-2"], "about-copy-3"],
+    ["about/team", [], "about/team-copy"],
+    ["about/team-copy", ["about/team-copy"], "about/team-copy-2"],
     ["", [], ""],
   ])("copies %j when %j are taken", (slug, taken, copy) => {
     expect(copySlug(slug, new Set(taken))).toBe(copy)
@@ -42,6 +49,11 @@ describe("copySlug", () => {
   })
 })
 
+it("does not end a shortened part of a copy with a slash", () => {
+  const copy = copySlug(`${"a".repeat(249)}/${"b".repeat(5)}`, new Set())
+  expect(copy).toBe(`${"a".repeat(249)}-copy`)
+})
+
 describe("suggestSlug", () => {
   it.each([
     ["About us", "about-us"],
@@ -51,6 +63,7 @@ describe("suggestSlug", () => {
     ["What’s new in 2026?", "whats-new-in-2026"],
     ["  -- Sale! --  ", "sale"],
     ["Hello 👋 world", "hello-world"],
+    ["Men/Women", "men-women"],
   ])("makes a valid slug from %j", (title, slug) => {
     expect(suggestSlug(title)).toBe(slug)
     expect(isValidSlug(slug)).toBe(true)

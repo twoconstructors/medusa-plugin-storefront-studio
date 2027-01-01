@@ -1,19 +1,7 @@
 /** Choosing what the link of a button leads to. */
 import type { Page } from "@playwright/test"
-import {
-  button,
-  editor,
-  ENTRIES,
-  expectLive,
-  field,
-  PATH,
-  progress,
-  publishPage,
-  publishSummary,
-  tapHeight,
-  toggle,
-  watchChanges,
-} from "./editor"
+import { makePost } from "./blog"
+import { button, editor, ENTRIES, expectLive, field, PATH, progress, publishPage, publishSummary, startingWith, tapHeight, toggle, watchChanges } from "./editor"
 import { test } from "./products"
 import { expect, openAdmin, PHONE, setLocales } from "./test"
 
@@ -22,25 +10,27 @@ const DE = "de-DE"
 const drawer = (page: Page) =>
   page.getByRole("dialog", { name: /^(Choose a|Edit) link$/ })
 const inDrawer = (page: Page, name: string | RegExp) =>
-  drawer(page).getByRole("button", { name, exact: true })
+  drawer(page).getByRole("button", {
+    name: typeof name === "string" ? startingWith(name) : name,
+  })
 const kinds = (page: Page) =>
   drawer(page).getByRole("combobox", { name: "Links to" })
 const chooseKind = async (page: Page, name: string) => {
   await kinds(page).click()
   await page.getByRole("option", { name, exact: true }).click()
 }
-/** The list that the field in the drawer opens. */
+/** What there is to choose in the drawer, and the search above it. */
 const choices = (page: Page, kind: string) =>
-  page.getByRole("dialog", { name: kind, exact: true })
+  drawer(page).getByRole("list", { name: kind, exact: true })
+const search = (page: Page) => drawer(page).getByRole("searchbox")
 const choose = async (page: Page, kind: string, title: string) => {
-  await inDrawer(page, new RegExp(`^${kind}: `)).click()
-  await choices(page, kind).getByRole("searchbox").fill(title)
-  await choices(page, kind)
-    .getByRole("button", { name: title, exact: true })
-    .click()
+  await search(page).fill(title)
+  await expect(choices(page, kind).getByRole("button")).toHaveCount(1)
+  await inDrawer(page, title).click()
+  await expect(inDrawer(page, title)).toHaveAttribute("aria-pressed", "true")
 }
 const openButton = (page: Page) =>
-  button(page, "Choose a page or product: Button link")
+  button(page, "Choose what it leads to: Button link")
 const editButton = (page: Page) => button(page, "Edit: Button link")
 /** What the field shows: the name and the kind of what was chosen. */
 const card = (page: Page) => editor(page).locator(".sfs-link-card")
@@ -93,9 +83,10 @@ test("a page, a product, a collection, a category or an address is chosen", asyn
     "Choose a page."
   )
   await choose(page, "Page", "About us")
-  await expect(inDrawer(page, "Page: About us")).toHaveAccessibleDescription(
-    "Hidden: the page is not published"
+  await expect(inDrawer(page, "About us")).toHaveAccessibleName(
+    "About us Not published, so visitors don’t see it yet Draft"
   )
+  await expect(choices(page, "Page")).toContainText("Draft")
   await inDrawer(page, "Save").click()
   await expect(drawer(page)).toBeHidden()
   await expect(card(page)).toHaveText("About usPage")
@@ -115,10 +106,8 @@ test("a page, a product, a collection, a category or an address is chosen", asyn
     await editButton(page).click()
     await chooseKind(page, kind)
     await choose(page, kind, title)
-    await expect(
-      inDrawer(page, `${kind}: ${title}`)
-    ).toHaveAccessibleDescription(
-      address ?? "Hidden: the product is in no sales channel"
+    await expect(inDrawer(page, title)).toHaveAccessibleName(
+      `${title} ${address ?? "Hidden: the product is in no sales channel"}`
     )
     await inDrawer(page, "Save").click()
     await expect(card(page)).toHaveText(`${title}${kind}`)
@@ -135,7 +124,7 @@ test("a page, a product, a collection, a category or an address is chosen", asyn
   await address.press("Enter")
   await expect(address).toHaveAccessibleDescription(/^Start the link with/)
   await chooseKind(page, "Product category")
-  await expect(inDrawer(page, "Product category: Bath")).toBeVisible()
+  await expect(inDrawer(page, "Bath")).toHaveAttribute("aria-pressed", "true")
   await chooseKind(page, "Web address")
   await address.fill("https://example.com")
   await address.press("Enter")
@@ -216,8 +205,8 @@ test("a target that is deleted keeps its place, and stops a publish", async ({
   await toggle(page, "Call to action: Look").click()
   await expect(card(page)).toHaveText("Deleted pagePage")
   await editButton(page).click()
-  await expect(inDrawer(page, "Page: Deleted page")).toHaveAccessibleDescription(
-    "This page doesn’t exist any more"
+  await expect(inDrawer(page, "Deleted page")).toHaveAccessibleName(
+    "Deleted page This page doesn’t exist any more"
   )
   await inDrawer(page, "Remove link").click()
   await field(page, "Button link").fill("/contact")
@@ -264,7 +253,7 @@ test("names that cannot be read never change the link", async ({
   isOffline = false
   await button(page, "Try again").click()
   await expect(
-    editor(page).getByText("Your role may not see products")
+    editor(page).getByText("Your role may not see what this leads to")
   ).toBeVisible()
   await expect(editButton(page)).toBeFocused()
   await field(page, "Heading").fill("Look here")
@@ -320,6 +309,35 @@ test("a language has the same link, or one of its own", async ({
   await expectLive(page, "Start")
 })
 
+test("a post is chosen by its picture, and one that is far down stays in sight", async ({
+  page,
+  post,
+}) => {
+  const ids: string[] = []
+  // More than the list loads at once.
+  for (let number = 10; number < 32; number++) {
+    ids.push(await makePost(post, `Post ${number}`, { isLive: number === 31 }))
+  }
+  const { entry } = await post(
+    ENTRIES,
+    pageWith(callToAction(`post:${ids.at(-1)}`))
+  )
+  await openAdmin(page, `${PATH}/${entry.id}`)
+  await toggle(page, "Call to action: Look").click()
+  await editButton(page).click()
+  const options = choices(page, "Post").getByRole("button")
+  await expect(options).toHaveCount(21)
+  await expect(options.first()).toHaveAccessibleName("Post 31 /blog/post-31")
+  await expect(options.first()).toHaveAttribute("aria-pressed", "true")
+  // Two are not loaded, and one of them is the chosen one.
+  await expect(drawer(page)).toContainText("1 more. Search for its name.")
+  await expect(drawer(page)).toContainText("The link follows the post")
+  await expect(options.first().locator(".sfs-entry-picture")).toBeVisible()
+  await options.nth(3).click()
+  await expect(options.nth(2)).toHaveAttribute("aria-pressed", "true")
+  await expect(options).toHaveCount(20)
+})
+
 test("the keyboard and a phone reach all of it", async ({ page, post }) => {
   await post(ENTRIES, { type: "page", title: "About us", slug: "about" })
   await post(ENTRIES, { type: "page", title: "Contact", slug: "contact" })
@@ -333,17 +351,19 @@ test("the keyboard and a phone reach all of it", async ({ page, post }) => {
   await page.keyboard.press("Enter")
   await expect(kinds(page)).toBeFocused()
   await page.keyboard.press("Tab")
-  await expect(inDrawer(page, "Page: Choose a page")).toBeFocused()
-  await page.keyboard.press("Enter")
-  await expect(choices(page, "Page").getByRole("searchbox")).toBeFocused()
+  await expect(search(page)).toBeFocused()
   const options = choices(page, "Page").getByRole("button")
-  await expect(options).toHaveText(["About us", "Contact", "Start"])
+  await expect(options).toHaveText([/^About us/, /^Contact/, /^Start/])
   await page.keyboard.type("cont")
-  await expect(options).toHaveText(["Contact"])
+  await expect(options).toHaveText([/^Contact/])
+  // It searches, and neither saves nor closes the drawer.
+  await page.keyboard.press("Enter")
+  await expect(search(page)).toBeFocused()
   await page.keyboard.press("ArrowDown")
   await page.keyboard.press("Enter")
-  await expect(inDrawer(page, "Page: Contact")).toBeFocused()
-  for (const name of ["Page: Contact", "Cancel", "Save"]) {
+  await expect(inDrawer(page, "Contact")).toBeFocused()
+  await expect(inDrawer(page, "Contact")).toHaveAttribute("aria-pressed", "true")
+  for (const name of ["Contact", "Cancel", "Save"]) {
     const target = inDrawer(page, name)
     expect(await tapHeight(target)).toBeGreaterThanOrEqual(44)
     const box = (await target.boundingBox())!

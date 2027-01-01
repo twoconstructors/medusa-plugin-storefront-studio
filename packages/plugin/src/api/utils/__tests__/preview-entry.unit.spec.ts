@@ -18,6 +18,8 @@ describe("the list of a content type in a preview", () => {
       id: "sfentry_1",
       type: "settings",
       product_id: null,
+    collection_id: null,
+    category_id: null,
       published_at: null,
       is_homepage: false,
       content: {

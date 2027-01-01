@@ -2,14 +2,17 @@ import { MedusaError } from "@medusajs/framework/utils"
 import {
   blockTypes,
   contentTypes,
+  joinsOf,
   listsIn,
   listsOf,
   ORIGINAL,
   type BlockValues,
   type Definition,
   type DraftContent,
+  type RecordIds,
 } from "../../definitions"
-import { productIdOf } from "./entries"
+import { recordIdsOf } from "./entries"
+import type { OldAddressRow } from "./old-addresses"
 import {
   StorefrontStudioEntryChannel,
   StorefrontStudioEntryLocale,
@@ -38,11 +41,9 @@ export type LiveState = {
  * An entry that is live, with its original texts and address. In a list, `rows`
  * has only its type's own fields, without lists, and its languages.
  */
-export type LiveEntry<PublishedAt = string> = {
+export type LiveEntry<PublishedAt = string> = RecordIds & {
   id: string
   type: string
-  /** The product that it describes. `null` for every other type. */
-  product_id: string | null
   /** `""` for one of a type without a title and an address, and so is `slug`. */
   title: string
   slug: string
@@ -56,8 +57,9 @@ export type LiveEntry<PublishedAt = string> = {
 }
 
 /** A live page that a visitor can be sent to. */
-export type ReachablePage = {
+export type ReachableEntry = {
   id: string
+  type: string
   /** The original's. */
   title: string
   /** In the language. A homepage is at the storefront's own address instead. */
@@ -67,9 +69,10 @@ export type ReachablePage = {
   locale: string | null
 }
 
-/** A page that a link names, as it is live, or as its draft is while it is not. */
-export type LinkedPage = {
+/** An entry that a link names, as it is live, or as its draft is while it is not. */
+export type LinkedEntry = {
   id: string
+  type: string
   is_live: boolean
   /** Whether it is the homepage of every channel without its own. */
   is_homepage: boolean
@@ -96,6 +99,15 @@ export type PreviousLive = {
   /** The version that a publish added. */
   version_id: string | null
   live: LiveState
+  /** What it had as its old addresses. */
+  old_addresses: OldAddressRow[]
+  /** What a publish changed in the own fields of the draft, if anything. */
+  completed?: {
+    /** Of the draft, which keeps it. */
+    revision: number
+    before: DraftContent["fields"]
+    after: DraftContent["fields"]
+  }
 }
 
 /**
@@ -126,14 +138,22 @@ export const NOT_LIVE: LiveState = {
 const channelModel = StorefrontStudioEntryChannel.name
 export const localeModel = StorefrontStudioEntryLocale.name
 
+/** The names of the models of join tables, such as that of a post's categories. */
+const joinModels = (): string[] =>
+  [...contentTypes.values()].flatMap((type) =>
+    joinsOf(type).map(([, { model }]) => model)
+  )
+
 /**
  * The names of the models with the rows of a live entry: its channels, its
- * languages, and the fields of its type, its blocks and the items in both.
+ * languages, the entries that it names, and the fields of its type, its blocks and
+ * the items in both.
  */
 export function liveModels(): string[] {
   return [
     channelModel,
     localeModel,
+    ...joinModels(),
     ...[...contentTypes.values(), ...blockTypes.values()].flatMap(
       (definition) => [
         definition.model,
@@ -145,8 +165,8 @@ export function liveModels(): string[] {
 
 /**
  * The live rows of checked content. A block and an item of a list have the id that
- * their draft has. The rows of the type's own fields, of a channel and of a
- * language keep theirs while they stay.
+ * their draft has. The rows of the type's own fields, of a channel, of a language and
+ * of an entry that it names keep theirs while they stay.
  */
 export function toLiveRows(
   entry: { id: string; type: string },
@@ -177,6 +197,17 @@ export function toLiveRows(
         is_enabled,
       })
     ),
+  }
+  const joins = joinsOf(type)
+  for (const [name, { model, column }] of joins) {
+    const ids = new Map(current[model]?.map((row) => [row[column], row.id]))
+    const named = content.fields[name]
+    rows[model] = (Array.isArray(named) ? named : []).map((id, rank) => ({
+      id: ids.get(id),
+      entry_id: entry.id,
+      [column]: id,
+      rank,
+    }))
   }
   /** The row of a type or a block, and those of the items in its lists. */
   const add = (
@@ -212,7 +243,12 @@ export function toLiveRows(
       )
     }
   }
-  add(type, content.fields, { id: current[type.model]?.[0]?.id }, {})
+  const inOwnRow = Object.fromEntries(
+    Object.entries(content.fields).filter(
+      ([name]) => !joins.some(([join]) => join === name)
+    )
+  )
+  add(type, inOwnRow, { id: current[type.model]?.[0]?.id }, {})
   content.blocks.forEach(({ id, type: blockType, locales, fields }, rank) =>
     add(
       definitionOf(blockTypes, blockType),
@@ -229,21 +265,53 @@ export function translatedRowIds(
   entryId: string,
   { published_at, rows }: Pick<LiveState, "published_at" | "rows">
 ): string[] {
+  const without = [channelModel, localeModel, ...joinModels()]
   return published_at === null
     ? []
     : [
         entryId,
         ...Object.entries(rows).flatMap(([model, modelRows]) =>
-          model === channelModel || model === localeModel
+          without.includes(model)
             ? []
             : modelRows.flatMap(({ id }) => (id === undefined ? [] : [id]))
         ),
       ]
 }
 
-/** The id of the row with the type's own fields, of an entry that is live. */
-export function typeRowId(type: string, { rows }: LiveState): string {
-  return String(rows[definitionOf(contentTypes, type).model]?.[0]?.id)
+/**
+ * The id of the row with the type's own fields, of an entry that is live.
+ * `undefined` for a type that is gone, which an undo must not stop at.
+ */
+export function typeRowId(
+  type: string,
+  { rows }: LiveState
+): string | undefined {
+  const definition = contentTypes.get(type)
+  return definition && String(rows[definition.model]?.[0]?.id)
+}
+
+/**
+ * The own fields of a live entry, as its type's table has them, with the ids that are
+ * in a join table. Without the items of lists.
+ */
+export function ownRow(
+  definition: Pick<Definition, "model" | "fields">,
+  rows: LiveRows
+): LiveRow {
+  return {
+    ...rows[definition.model]?.[0],
+    ...Object.fromEntries(
+      joinsOf(definition).map(([name, { model, column }]) => [
+        name,
+        [...(rows[model] ?? [])].sort(byRank).map((row) => row[column]),
+      ])
+    ),
+  }
+}
+
+/** For rows with a `rank`: blocks, items of a list and entries that are named. */
+export function byRank(a: LiveRow, b: LiveRow): number {
+  return Number(a.rank) - Number(b.rank)
 }
 
 /** The live channels in the form that content has them. */
@@ -357,7 +425,7 @@ export function toLiveEntry(
     : {
         id,
         type,
-        product_id: productIdOf(entry),
+        ...recordIdsOf(entry),
         title,
         slug: slug ?? "",
         published_at: new Date(published_at).toISOString(),

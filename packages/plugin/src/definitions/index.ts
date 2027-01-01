@@ -2,6 +2,7 @@ export { refuseUnknownKeys, type ContentError } from "./checks"
 export * from "./content"
 export {
   listNamed,
+  joinsOf,
   listsOf,
   type ContentTypeDefinition,
   type Definition,
@@ -15,6 +16,7 @@ export {
   type FieldDescription,
 } from "./describe"
 export type {
+  FieldDefinition,
   FieldKind,
   FieldValue,
   ListDefinition,
@@ -28,7 +30,7 @@ export type {
   StoreItem,
   StoreValue,
 } from "./fields"
-export { plainText } from "./fields"
+export { isDay, plainText } from "./fields"
 export { imageReferences, type ImageReference } from "./images"
 export {
   itemsIn,
@@ -39,13 +41,31 @@ export {
   withoutItemIds,
 } from "./items"
 export { linkReferences, type LinkReference } from "./link-references"
-export { parseTarget, type LinkTarget, type TargetKind } from "./links"
+export {
+  entryLink,
+  parseTarget,
+  type LinkTarget,
+  type TargetKind,
+} from "./links"
 export { isLocaleCode, ORIGINAL } from "./locales"
 export { productReferences, type ProductReference } from "./products"
 export {
+  isRecordKind,
+  pickRecordIds,
+  RECORD_KEYS,
+  recordIn,
+  recordKinds,
+  toRecordIds,
+  type DescribedRecord,
+  type RecordIds,
+  type RecordKind,
+} from "./records"
+export {
   blockTypes,
+  blockTypesOf,
   contentTypes,
   idPrefixOf,
+  isAddressed,
   isTranslatable,
 } from "./registry"
 export { withoutReplaces } from "./replaces"

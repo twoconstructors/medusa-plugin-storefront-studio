@@ -1,15 +1,15 @@
-import { Button, Drawer, Heading, Input, Select, Text } from "@medusajs/ui"
-import { useState } from "react"
+import { Button, Drawer, Heading, Input, Select } from "@medusajs/ui"
+import { Fragment, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
 import { parseLink, parseTarget, type TargetKind } from "../../definitions/links"
-import { choiceTexts } from "../lib/choices"
+import { kindKey, linkIconOf, useLinkKinds } from "../lib/link-kinds"
 import { toLink, useLinkTargets } from "../lib/link-targets"
+import { useTextsOf } from "../lib/type-texts"
 import { ActionButton } from "./action-button"
 import { FormField } from "./form-field"
-import { SearchedChoice } from "./searched-choice"
-
-const TARGET_KINDS = ["page", "product", "collection", "category"] as const
+import { TargetList } from "./target-list"
+import { Tip } from "./tip"
 
 /** A `heading` leads nowhere. Only an item of a menu can be one. */
 export type LinkKind = TargetKind | "address" | "heading"
@@ -42,7 +42,11 @@ export function linkOf({ kind, values }: LinkChoice): string | null {
   return kind === "address" ? parseLink(value) : toLink(kind, value)
 }
 
-/** A page, a product, a collection, a category or a web address for a link. */
+/** The key of what to say when nothing is chosen yet. */
+export const missingKey = (kind: LinkKind): string =>
+  `storefrontStudio.editor.linkTarget.missing.${kind === "address" ? kind : kindKey(kind)}`
+
+/** A page, an entry, a product, a collection, a category or a web address for a link. */
 export const LinkDrawer = ({
   fieldId,
   current,
@@ -58,6 +62,7 @@ export const LinkDrawer = ({
 }) => {
   const { t } = useTranslation()
   const text = (key: string) => t(`storefrontStudio.editor.linkTarget.${key}`)
+  const textsOf = useTextsOf()
   const [choice, setChoice] = useState(() => toChoice(current))
   const [isRefused, setRefused] = useState(false)
 
@@ -118,9 +123,7 @@ export const LinkDrawer = ({
               }}
             />
             {choice.kind !== "address" && (
-              <Text size="small" leading="compact" className="text-ui-fg-muted">
-                {text("follows")}
-              </Text>
+              <Follows kind={choice.kind} />
             )}
           </Drawer.Body>
           <Drawer.Footer>
@@ -144,7 +147,11 @@ export const LinkDrawer = ({
               {t("storefrontStudio.dialog.cancel")}
             </Button>
             <ActionButton
-              reason={isEmpty ? text(`missing.${choice.kind}`) : undefined}
+              reason={
+                isEmpty
+                  ? t(missingKey(choice.kind), textsOf(choice.kind))
+                  : undefined
+              }
               onClick={submit}
             >
               {text("save")}
@@ -154,6 +161,38 @@ export const LinkDrawer = ({
       </Drawer.Content>
     </Drawer>
   )
+}
+
+/** That a link stays right by itself, and what else there is to know of it. */
+export const Follows = ({
+  kind,
+  children,
+}: {
+  kind: LinkKind
+  children?: string
+}) => {
+  const { t } = useTranslation()
+  const textsOf = useTextsOf()
+  return (
+    <Tip>
+      {t(
+        `storefrontStudio.editor.linkTarget.follows.${kindKey(kind)}`,
+        textsOf(kind)
+      )}{" "}
+      {children}
+    </Tip>
+  )
+}
+
+/** In the list: of the storefront, of Medusa, of the store and elsewhere. */
+const GROUPS: LinkKind[][] = [
+  ["page", "post", "post_category"],
+  ["product", "collection", "category"],
+  ["heading"],
+]
+const groupOf = (kind: LinkKind): number => {
+  const group = GROUPS.findIndex((kinds) => kinds.includes(kind))
+  return group === -1 ? 1.5 : group
 }
 
 /** What kind of thing a link leads to, and which one. */
@@ -181,7 +220,12 @@ export const LinkChoiceFields = ({
     kind === "address" || kind === "heading" || value === ""
       ? ""
       : toLink(kind, value)
-  const kinds: LinkKind[] = [...TARGET_KINDS, "address"]
+  const { kinds: targets, nameOf } = useLinkKinds()
+  const kinds: LinkKind[] = [...targets, "address"]
+  if (kind !== "heading" && !kinds.includes(kind)) {
+    // A type that the store no longer has, or while the types are not known.
+    kinds.unshift(kind)
+  }
   if (hasHeading) {
     kinds.push("heading")
   }
@@ -195,7 +239,6 @@ export const LinkChoiceFields = ({
         label={text("kind")}
         kind="select"
         error={undefined}
-        hint={hasHeading ? text("kindHint") : undefined}
       >
         {(control) => (
           <Select
@@ -212,11 +255,25 @@ export const LinkChoiceFields = ({
               <Select.Value />
             </Select.Trigger>
             <Select.Content className="sfs-options">
-              {kinds.map((kind) => (
-                <Select.Item key={kind} value={kind}>
-                  {text(`kinds.${kind}`)}
-                </Select.Item>
-              ))}
+              {kinds.map((kind, index) => {
+                const Icon = linkIconOf(kind)
+                return (
+                  <Fragment key={kind}>
+                    {index > 0 &&
+                      groupOf(kinds[index - 1]) !== groupOf(kind) && (
+                        <Select.Separator />
+                      )}
+                    <Select.Item value={kind}>
+                      <span className="sfs-kind">
+                        <span aria-hidden className="text-ui-fg-muted">
+                          <Icon />
+                        </span>
+                        {nameOf(kind)}
+                      </span>
+                    </Select.Item>
+                  </Fragment>
+                )
+              })}
             </Select.Content>
           </Select>
         )}
@@ -225,14 +282,12 @@ export const LinkChoiceFields = ({
         <FormField
           // Another control for each kind, so that none keeps an open list.
           key={kind}
-          label={text(`kinds.${kind}`)}
-          kind={kind === "address" ? undefined : "collection"}
+          label={nameOf(kind)}
           error={
             isRefused
               ? { path: "", code: "invalid_link", message: "" }
               : error
           }
-          hint={names.problemOf(link) ?? names.find(link)?.url ?? undefined}
         >
           {(control) =>
             kind === "address" ? (
@@ -248,17 +303,12 @@ export const LinkChoiceFields = ({
                 onChange={(event) => setValue(event.target.value)}
               />
             ) : (
-              <SearchedChoice
+              <TargetList
                 {...control}
-                label={text(`kinds.${kind}`)}
+                label={nameOf(kind)}
                 kind={kind}
                 value={value}
-                name={
-                  value === ""
-                    ? t(`${choiceTexts(kind)}.choose`)
-                    : names.textOf(link)
-                }
-                isGone={names.find(link)?.status === "unknown"}
+                names={names}
                 onChange={setValue}
               />
             )

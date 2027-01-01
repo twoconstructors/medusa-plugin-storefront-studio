@@ -1,0 +1,33 @@
+import {
+  ListingPage,
+  listingMetadata,
+} from "../../../../components/listing-page"
+import { LivePage, livePageMetadata } from "../../../../components/live-page"
+import { languageAt } from "../../../../lib/languages"
+
+type Props = PageProps<"/[language]/categories/[handle]">
+
+const find = async ({ params }: Props) => {
+  const { language, handle } = await params
+  const locale = await languageAt(language)
+  return locale === null
+    ? { parts: [language, "categories", handle].map(decodeURIComponent) }
+    : { found: { kind: "category" as const, handle, locale } }
+}
+
+export const generateMetadata = async (props: Props) => {
+  const { found, parts } = await find(props)
+  return found ? listingMetadata(found) : livePageMetadata(parts)
+}
+
+/**
+ * A category in a language, such as `/lv/categories/shirts`, or a page whose address
+ * looks like one, such as `/about/categories/care`.
+ */
+export default async function CategoryOrPage(props: Props) {
+  const { found, parts } = await find(props)
+  if (!found) {
+    return <LivePage parts={parts} />
+  }
+  return <ListingPage {...found} />
+}

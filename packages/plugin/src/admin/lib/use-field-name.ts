@@ -7,8 +7,9 @@ import {
   useDefinitionTexts,
 } from "./definitions"
 import type { EditedContent } from "./draft-parts"
-import { isForSearch, useTextContext } from "./edited-type"
+import { isForSearch, isStoreType } from "./edited-type"
 import { useItemName, useShortBlockName } from "./use-block-name"
+import { useTypeTexts } from "./type-texts"
 
 type Named = {
   /** Missing for what is the entry's own. */
@@ -21,8 +22,8 @@ type Named = {
   definition?: DefinitionDescription
   field?: FieldDescription
   /**
-   * What is in no definition: `title`, `slug` or `sales_channel_ids`, or a field of
-   * a block that is gone from its own.
+   * What is in no definition: `title`, `slug` or `sales_channel_ids`, or a field that is
+   * gone from the definition of a block, or of a type of the store.
    */
   name?: string
 }
@@ -38,14 +39,14 @@ export const useFieldName = (
   content: Pick<EditedContent, "fields" | "blocks">
 ) => {
   const { t } = useTranslation()
-  const context = useTextContext()
+  const about = useTypeTexts()
   const ofEntry = useDefinitionTexts("content_types")
   const ofBlock = useDefinitionTexts("block_types")
   const blockName = useShortBlockName(blockTypes, content.blocks)
   const nameInBlock = useItemName("block_types")
   const nameInEntry = useItemName("content_types")
   const ownLabels: Record<string, string> = {
-    title: t("storefrontStudio.editor.titleField", { context }),
+    title: t("storefrontStudio.editor.titleField", about),
     slug: t("storefrontStudio.editor.address.title"),
     sales_channel_ids: t("storefrontStudio.editor.channels.title"),
   }
@@ -56,8 +57,10 @@ export const useFieldName = (
       definition && field
         ? texts.fieldLabelOf(definition.type, field)
         : (ownLabels[name] ??
-          // In a block, one that its definition does not have any more.
-          (block && name !== "" ? labelFromName(name) : undefined))
+          // One that the definition does not have any more.
+          ((block || (definition && isStoreType(definition.type))) && name !== ""
+            ? labelFromName(name)
+            : undefined))
     const ownItem =
       item &&
       definition &&

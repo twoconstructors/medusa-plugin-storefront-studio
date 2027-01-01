@@ -1,11 +1,13 @@
 import type { MedusaStoreRequest } from "@medusajs/framework/http"
 import { Modules } from "@medusajs/framework/utils"
 import {
+  entryLink,
+  isAddressed,
   parseTarget,
   toStoreText,
+  type RecordKind,
   type StoreTarget,
   type StoreTargets,
-  type TargetKind,
 } from "../../definitions"
 import {
   STOREFRONT_STUDIO_MODULE,
@@ -19,8 +21,12 @@ type Scope = MedusaStoreRequest["scope"]
 
 /** A target that a visitor can reach, with its own texts. */
 type Found = {
+  /** A kind of Medusa's records, or the entry's type. */
+  kind: string
   id: string
   url: string
+  /** Only of an entry: its address in the language. */
+  slug?: string
   name: string
   /** What Medusa's translations call the name. */
   nameField: "title" | "name"
@@ -42,71 +48,71 @@ export async function targetsOf(
   locale: string | null,
   nameLocale: string | null
 ): Promise<StoreTargets> {
-  const ids: Record<TargetKind, Set<string>> = {
-    page: new Set(),
-    product: new Set(),
-    collection: new Set(),
-    category: new Set(),
-  }
-  for (const link of links) {
-    const target = parseTarget(link)
-    if (target) {
-      ids[target.kind].add(target.id)
-    }
-  }
-  if (Object.values(ids).every(({ size }) => size === 0)) {
+  const targets = links.flatMap((link) => parseTarget(link) ?? [])
+  if (targets.length === 0) {
     return new Map()
   }
+  const idsOf = (isOne: (kind: string) => boolean) => [
+    ...new Set(targets.flatMap(({ kind, id }) => (isOne(kind) ? id : []))),
+  ]
+  const idsOfKind = (kind: RecordKind) => idsOf((one) => one === kind)
 
   const paths = await scope
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
     .getPaths()
-  const found: Record<TargetKind, Found[]> = {
-    page: await findPages(scope, [...ids.page], paths, channelIds, locale),
-    product: (
-      await visibleProducts(scope, [...ids.product], channelIds)
-    ).map(({ id, title, handle }) => ({
+  const all: Found[] = [
+    ...(await findEntries(scope, idsOf(isAddressed), paths, channelIds, locale)),
+    ...(
+      await visibleProducts(scope, idsOfKind("product"), channelIds)
+    ).map(({ id, title, handle }): Found => ({
+      kind: "product",
       id,
       url: withHandle(paths.product, handle),
       name: title,
       nameField: "title",
       locale,
     })),
-    collection: await findCollections(scope, [...ids.collection], paths, locale),
-    category: await findCategories(scope, [...ids.category], paths, locale),
-  }
-  const all = Object.values(found).flat()
+    ...(await findCollections(scope, idsOfKind("collection"), paths, locale)),
+    ...(await findCategories(scope, idsOfKind("category"), paths, locale)),
+  ]
   const texts = await textsIn(
     scope,
     nameLocale,
     all.flatMap((target) => (target.locale === null ? [] : [target.id]))
   )
   return new Map(
-    Object.entries(found).flatMap(([kind, targets]) =>
-      targets.map(({ id, url, name, nameField }): [string, StoreTarget] => [
-        `${kind}:${id}`,
-        { url, name: toStoreText(name, texts.get(id)?.[nameField]) },
-      ])
-    )
+    all.map(({ kind, id, url, slug, name, nameField }): [string, StoreTarget] => [
+      entryLink(kind, id),
+      {
+        url,
+        name: toStoreText(name, texts.get(id)?.[nameField]),
+        ...(slug !== undefined && { slug }),
+      },
+    ])
   )
 }
 
-async function findPages(
+/** A type of an entry has a path, because its links are only read if it is there. */
+async function findEntries(
   scope: Scope,
   ids: string[],
-  paths: Paths,
+  paths: Record<string, string>,
   channelIds: string[],
   locale: string | null
 ): Promise<Found[]> {
   if (ids.length === 0) {
     return []
   }
-  const pages = await scope
+  const entries = await scope
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    .findReachablePages(ids, channelIds, locale)
-  return pages.map(({ id, title, slug, is_homepage, locale }) => ({
+    .findReachableEntries(ids, channelIds, locale)
+  return entries
+    .filter(({ type }) => isAddressed(type))
+    .map(({ id, type, title, slug, is_homepage, locale }) => ({
+    kind: type,
     id,
-    url: is_homepage ? "/" : withSlug(paths.page, slug),
+    url: is_homepage ? "/" : withSlug(paths[type], slug),
+    slug,
     name: title,
     nameField: "title",
     locale,
@@ -136,6 +142,7 @@ async function findCollections(
 ): Promise<Found[]> {
   const collections = await listCollections(scope, ids)
   return collections.map(({ id, title, handle }) => ({
+    kind: "collection",
     id,
     url: withHandle(paths.collection, handle),
     name: title,
@@ -153,6 +160,7 @@ async function findCategories(
   return (await describeCategories(scope, ids))
     .filter(({ isShown, isInShown }) => isShown && isInShown)
     .map(({ id, name, handle }) => ({
+      kind: "category",
       id,
       url: withHandle(paths.category, handle),
       name,
@@ -195,6 +203,13 @@ export async function describeCategories(
       .every(isShown),
   }))
 }
+
+/** Whether visitors can see it, and if not, whether that is its own doing. */
+export const categoryStatus = ({
+  isShown,
+  isInShown,
+}: Pick<DescribedCategory, "isShown" | "isInShown">) =>
+  !isShown ? "inactive" : isInShown ? "available" : "inactive_above"
 
 type Category = {
   id: string

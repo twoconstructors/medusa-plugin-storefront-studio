@@ -34,14 +34,9 @@ export function outdatedPaths(
       .map(({ place }) => place.path)
       // These are among the blocks above.
       .filter((path) => !gone.some(({ key }) => path === blockTypePath(key))),
-    ...stored.blocks.flatMap((block) => {
-      const blockType = typeOf(block)
-      return blockType
-        ? ownersIn(block, blockType).flatMap((owner) =>
-            outdatedIn(owner, stored)
-          )
-        : []
-    }),
+    ...ownersIn(stored, definition, blockTypes).flatMap((owner) =>
+      outdatedIn(owner, stored)
+    ),
   ]
 }
 
@@ -84,7 +79,9 @@ export const losesOutdated = (
 ): boolean =>
   paths.some((path) => {
     const was = valueAt(before, path)
-    return isSame(was, valueAt(stored, path)) && !isSame(was, valueAt(after, path))
+    return (
+      isSame(was, valueAt(stored, path)) && !isSame(was, valueAt(after, path))
+    )
   })
 
 /** Without `replaces`, which the server does not compare either. */

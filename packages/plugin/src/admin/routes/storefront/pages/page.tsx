@@ -1,15 +1,19 @@
+import { useTranslation } from "react-i18next"
 import { Outlet } from "react-router-dom"
-import { PageList } from "../../../components/page-list"
+import { EntryList } from "../../../components/entry-list"
 import { StorefrontLayout } from "../../../components/storefront-layout"
 import { Translated } from "../../../components/translated"
 
-const PagesPage = () => (
-  <StorefrontLayout>
-    <PageList />
-    {/* The editor of a page, over the list. */}
-    <Outlet />
-  </StorefrontLayout>
-)
+const PagesPage = () => {
+  const { t } = useTranslation()
+  return (
+    <StorefrontLayout>
+      <EntryList type="page" title={t("storefrontStudio.pages.title")} />
+      {/* The editor of a page, over the list. */}
+      <Outlet />
+    </StorefrontLayout>
+  )
+}
 
 export const handle = {
   breadcrumb: () => <Translated text="storefrontStudio.pages.title" />,

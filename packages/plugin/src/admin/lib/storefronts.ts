@@ -1,3 +1,6 @@
+import type { DescribedRecord } from "./described-records"
+import type { DescribedProduct } from "./product-descriptions"
+
 /** A site that can show a draft, as the plugin's option names it. */
 export type Storefront = {
   name: string
@@ -11,6 +14,11 @@ export type Storefront = {
   page_path: string
   /** Where a product's page is, below `url`, with `:handle` for its handle. */
   product_path: string
+  /**
+   * The same for an entry of any type, and for a collection and a category, by the
+   * name of the type.
+   */
+  paths: Record<string, string>
 }
 
 /** Which entry is the homepage of a channel, or the default with `null`. */
@@ -53,12 +61,22 @@ export function isHomepageOf(
   return homepage?.entry_id === entryId
 }
 
-/** Where visitors find a page. */
+/** A path of the plugin's options, with what an entry has in place of `:slug`. */
+export const pathAt = (pattern: string, slug: string): string =>
+  pattern.split(":slug").join(slug)
+
+/** Where visitors find a page, or an entry of another type with an address. */
 export const pageAddress = (
-  { url, page_path }: Storefront,
-  { slug, isHomepage }: { slug: string; isHomepage: boolean }
+  { url, page_path, paths }: Storefront,
+  {
+    type = "page",
+    slug,
+    isHomepage,
+  }: { type?: string; slug: string; isHomepage: boolean }
 ): string =>
-  isHomepage ? url : url + page_path.split(":slug").join(slug)
+  isHomepage
+    ? url
+    : url + pathAt((type === "page" ? undefined : paths[type]) ?? page_path, slug)
 
 /** Where visitors see an entry, or why nobody can be sent there. */
 export type LivePage =
@@ -73,7 +91,7 @@ export type LivePage =
  * that shows its live channels. Its draft can have others of both already.
  */
 export function livePageOf(
-  entry: { id: string; live: { slug: string } | null },
+  entry: { id: string; type?: string; live: { slug: string } | null },
   {
     storefronts,
     channelIds,
@@ -103,19 +121,32 @@ export function livePageOf(
   }
   return {
     address: pageAddress(storefront, {
+      type: entry.type,
       slug: entry.live.slug,
       isHomepage: isHomepageOf(storefront, entry.id, homepages),
     }),
   }
 }
 
-/** Where visitors find a product, or why nobody can be sent there. */
-export type LiveProduct =
+/** What visitors can see of a product, in the same words as of the other kinds. */
+export const visibilityOfProduct = ({
+  status,
+  sales_channel_ids,
+}: Pick<DescribedProduct, "status" | "sales_channel_ids">): Pick<
+  DescribedRecord,
+  "hidden" | "channels"
+> => ({
+  hidden: status === "published" ? undefined : "notPublished",
+  channels: sales_channel_ids ?? "unknown",
+})
+
+/** Where visitors find a record of Medusa, or why nobody can be sent there. */
+export type LiveRecord =
   | { address: string; reason?: undefined }
   | {
       address?: undefined
       reason:
-        | "notPublished"
+        | NonNullable<DescribedRecord["hidden"]>
         | "noStorefront"
         | "notShown"
         | "channelsHidden"
@@ -123,21 +154,17 @@ export type LiveProduct =
     }
 
 /**
- * Where a product of Medusa is, on the first storefront that shows its channels.
- * Whether it has a rich description makes no difference.
+ * Where a record of Medusa is, on the first storefront that shows its channels.
+ * Whether an entry describes it makes no difference.
  */
-export function liveProductOf(
-  product: {
-    handle: string
-    status: string
-    /** `null` when the user may not see them, and never for all of them. */
-    sales_channel_ids: string[] | null
-  },
+export function liveRecordOf(
+  record: Pick<DescribedRecord, "kind" | "handle" | "hidden" | "channels">,
   /** `undefined` when not known. */
   storefronts: Storefront[] | undefined
-): LiveProduct {
-  if (product.status !== "published") {
-    return { reason: "notPublished" }
+): LiveRecord {
+  const { hidden, channels } = record
+  if (hidden) {
+    return { reason: hidden }
   }
   if (!storefronts) {
     return { reason: "unknown" }
@@ -145,25 +172,27 @@ export function liveProductOf(
   if (storefronts.length === 0) {
     return { reason: "noStorefront" }
   }
-  const channelIds = product.sales_channel_ids
-  if (channelIds === null) {
+  if (channels === "unknown") {
     return { reason: "channelsHidden" }
   }
   const storefront = storefronts.find((storefront) =>
-    showsChannels(storefront, channelIds)
+    showsChannels(storefront, channels)
   )
   if (!storefront) {
     return { reason: "notShown" }
   }
-  return { address: productAddress(storefront, product.handle) }
+  return { address: recordAddress(storefront, record) }
 }
 
-/** Where visitors find a product, once they can see it. */
-export const productAddress = (
-  { url, product_path }: Storefront,
-  handle: string
+/** Where visitors find a record, once they can see it. */
+export const recordAddress = (
+  { url, product_path, paths }: Storefront,
+  { kind, handle }: Pick<DescribedRecord, "kind" | "handle">
 ): string =>
-  url + product_path.split(":handle").join(encodeURIComponent(handle))
+  url +
+  (kind === "product" ? product_path : paths[kind])
+    .split(":handle")
+    .join(encodeURIComponent(handle))
 
 /**
  * Its preview page, for as long as the token is valid. Without a language, it

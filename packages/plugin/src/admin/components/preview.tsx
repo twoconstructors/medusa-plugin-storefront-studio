@@ -19,18 +19,24 @@ import {
   type ReactNode,
 } from "react"
 import { useTranslation } from "react-i18next"
+import { isRecordKind } from "../../definitions/records"
+import { useTypeTexts } from "../lib/type-texts"
 import { createLimit } from "../lib/create-limit"
+import {
+  recordTexts,
+  type DescribedRecord,
+  type EditedRecord,
+} from "../lib/described-records"
 import {
   createPreviewToken,
   type Entry,
   type PublishedVersion,
 } from "../lib/entries"
 import { keepToken } from "../lib/keep-token"
-import type { DescribedProduct, EditedProduct } from "../lib/product-descriptions"
 import {
   pageAddress,
   previewAddress,
-  productAddress,
+  recordAddress,
   type Storefront,
 } from "../lib/storefronts"
 import { useErrorText } from "../lib/use-error-text"
@@ -62,7 +68,10 @@ type Shown = {
   /** Missing for the draft. */
   number?: number
   slug: string
-  /** The page of a product always has something, whatever its description has. */
+  /**
+   * The page of a record always has something, whatever describes it has. So has an
+   * entry with fields of its own beside its blocks.
+   */
   hasContent: boolean
 }
 
@@ -70,22 +79,23 @@ type Shown = {
  * What stands in place of the preview when no storefront shows the entry. A page has
  * its sales channels here, but those of a product are in Medusa.
  */
-function useNotShown(product: EditedProduct | undefined, isVersion: boolean) {
+function useNotShown(edited: EditedRecord | undefined, isVersion: boolean) {
   const { t } = useTranslation()
-  if (!product) {
-    const context = isVersion ? "version" : undefined
+  const about = useTypeTexts()
+  if (!edited) {
+    const texts = isVersion ? { context: "version" } : about
     const text = (key: string) =>
-      t(`storefrontStudio.editor.preview.notShown.${key}`, { context })
+      t(`storefrontStudio.editor.preview.notShown.${key}`, texts)
     return { title: text("title"), text: text("text") }
   }
   const reason =
-    product.state !== "known"
-      ? product.state
-      : product.product.sales_channel_ids === null
+    edited.state !== "known"
+      ? edited.state
+      : edited.record.channels === "unknown"
         ? "channelsHidden"
         : "none"
   const text = (key: string) =>
-    t(`storefrontStudio.products.editor.notShown.${reason}.${key}`)
+    t(`${recordTexts(edited.kind)}.editor.notShown.${reason}.${key}`)
   return { title: text("title"), text: text("text") }
 }
 
@@ -97,7 +107,7 @@ export const Preview = ({
   type,
   title,
   entry,
-  product,
+  record: edited,
   version,
   locale,
   storefronts: { query, shown, current, choose },
@@ -108,8 +118,8 @@ export const Preview = ({
   title: string
   /** As it is stored. Missing for a new one. */
   entry: Entry | undefined
-  /** Whose description it is. Missing for a page. */
-  product: EditedProduct | undefined
+  /** The record of Medusa that it describes. Missing for a page. */
+  record: EditedRecord | undefined
   /** The version that is shown in place of the draft, which has to be loaded. */
   version: UseQueryResult<PublishedVersion> | undefined
   /** The language that it is shown in. Missing for the original. */
@@ -134,9 +144,9 @@ export const Preview = ({
       entry,
       number: version?.data?.number,
       slug: content.slug,
-      hasContent: product !== undefined || content.blocks.length > 0,
+      hasContent: type !== "page" || content.blocks.length > 0,
     }
-  const notShown = useNotShown(product, version !== undefined)
+  const notShown = useNotShown(edited, version !== undefined)
 
   return (
     <>
@@ -144,7 +154,7 @@ export const Preview = ({
         <PreviewBar
           type={type}
           page={page}
-          product={product?.product}
+          record={edited?.record}
           notShown={notShown.title}
           isLoading={version !== undefined && !version.data}
           locale={locale}
@@ -197,7 +207,7 @@ export const Preview = ({
             page.number ?? page.entry.draft.revision,
             imageSaves,
             // A storefront gets its name and price only once it is published.
-            product?.product?.status ?? "",
+            edited?.record?.hidden ?? "",
           ].join("-")}
           hasContent={page.hasContent}
           storefront={current}
@@ -214,16 +224,16 @@ export const Preview = ({
       {hasStorefronts &&
         !current &&
         (page || !version) &&
-        (product?.state === "loading" ? (
+        (edited?.state === "loading" ? (
           <div className="sfs-preview-area">
             <LoadingPreview />
           </div>
         ) : (
           <Place icon={<EyeSlash aria-hidden />} {...notShown}>
-            {product?.state === "failed" && (
+            {edited?.state === "failed" && (
               <ReloadButton
-                isLoading={product.isFetching}
-                onClick={product.refetch}
+                isLoading={edited.isFetching}
+                onClick={edited.refetch}
               />
             )}
           </Place>
@@ -266,13 +276,15 @@ const EmptySheet = ({
   isVersion?: boolean
 }) => {
   const { t } = useTranslation()
+  const about = useTypeTexts()
   return (
     <div
       className="sfs-preview-page sfs-preview-sheet bg-ui-bg-base shadow-elevation-card-rest text-ui-fg-muted"
       data-width={width}
     >
       {t("storefrontStudio.editor.preview.noBlocks", {
-        context: isVersion ? "version" : undefined,
+        ...about,
+        context: isVersion ? "version" : about.context,
       })}
     </div>
   )
@@ -341,7 +353,7 @@ const ReloadButton = (props: ComponentProps<typeof Button>) => {
 const PreviewBar = ({
   type,
   page,
-  product,
+  record,
   notShown: textNotShown,
   isLoading,
   locale,
@@ -356,7 +368,7 @@ const PreviewBar = ({
   /** Missing for a new entry, of which there is nothing to load yet. */
   page: Shown | undefined
   /** Missing for a page, and when it is not known. */
-  product: DescribedProduct | undefined
+  record: DescribedRecord | undefined
   /** What to say when no storefront shows it. */
   notShown: string
   /** Whether it is missing because the version is not loaded. */
@@ -373,13 +385,15 @@ const PreviewBar = ({
 }) => {
   const { t } = useTranslation()
   const openTab = useOpenTab()
+  const about = useTypeTexts()
   const notShown = storefront || isLoading ? undefined : textNotShown
   const reason =
     notShown ??
     (page
       ? undefined
       : t(
-          `storefrontStudio.editor.preview.${isLoading ? "versionNotLoaded" : "notStored"}`
+          `storefrontStudio.editor.preview.${isLoading ? "versionNotLoaded" : "notStored"}`,
+          about
         ))
 
   return (
@@ -388,10 +402,14 @@ const PreviewBar = ({
       <span className="sfs-preview-divider" />
       <span className="sfs-preview-address sfs-cut text-ui-fg-muted">
         {storefront &&
-          (product ? (
-            <Address address={productAddress(storefront, product.handle)} />
+          (record ? (
+            <Address address={recordAddress(storefront, record)} />
           ) : (
-            page && <PageAddress storefront={storefront} page={page} />
+            // Nothing for a record that is not known.
+            page &&
+            !isRecordKind(type) && (
+              <PageAddress storefront={storefront} page={page} />
+            )
           ))}
       </span>
       {selector}
@@ -447,7 +465,7 @@ const PageAddress = ({
   page: Shown
 }) => {
   const isHomepage = useIsHomepageOf(storefront, entry)
-  return <Address address={pageAddress(storefront, { slug, isHomepage })} />
+  return <Address address={pageAddress(storefront, { type: entry.type, slug, isHomepage })} />
 }
 
 const Address = ({ address }: { address: string }) => {
