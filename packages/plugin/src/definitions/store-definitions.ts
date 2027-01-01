@@ -64,8 +64,6 @@ const RESERVED_TYPES = [
   "heading",
   "collection",
   "category",
-  "post",
-  "post_category",
   "http",
   "https",
   "mailto",
@@ -96,6 +94,7 @@ const COLUMNS: Record<
   products: { column: "array", canBeTranslatable: false },
   number: { column: "number", canBeTranslatable: false },
   date: { column: "text", canBeTranslatable: false },
+  entries: { column: "array", canBeTranslatable: false },
   boolean: { column: "boolean", canBeTranslatable: false },
 }
 

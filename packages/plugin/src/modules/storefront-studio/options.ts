@@ -22,11 +22,15 @@ export type Storefront = {
   product_path: string
 }
 
+/** The plugin's own content types whose entries have addresses. */
+const ADDRESSED = ["page", "post", "post_category"] as const
+type Addressed = (typeof ADDRESSED)[number]
+
 /**
  * Where a storefront has the pages of a kind, below its own address, with `:slug`
- * for a page's address and `:handle` for the handle of the others.
+ * for the address of an entry and `:handle` for the handle of a record of Medusa.
  */
-export type Paths = Record<"page" | RecordKind, string>
+export type Paths = Record<Addressed | RecordKind, string>
 
 /** A place of a storefront that has a menu, such as its header. */
 export type MenuPlace = {
@@ -58,6 +62,8 @@ export type PluginOptions = {
 
 const DEFAULT_PATHS: Paths = {
   page: "/:slug",
+  post: "/blog/:slug",
+  post_category: "/blog/categories/:slug",
   product: "/products/:handle",
   collection: "/collections/:handle",
   category: "/categories/:handle",
@@ -199,11 +205,13 @@ export function parsePaths(paths: unknown): Paths {
     parsePattern(
       paths[kind] ?? DEFAULT_PATHS[kind],
       `paths.${kind}`,
-      kind === "page" ? ":slug" : ":handle",
+      ADDRESSED.some((type) => type === kind) ? ":slug" : ":handle",
       DEFAULT_PATHS[kind]
     )
   return {
     page: parse("page"),
+    post: parse("post"),
+    post_category: parse("post_category"),
     product: parse("product"),
     collection: parse("collection"),
     category: parse("category"),

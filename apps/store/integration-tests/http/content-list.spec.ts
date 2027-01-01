@@ -110,8 +110,9 @@ medusaIntegrationTestRunner({
         } = draft
         expect(data.entries[1]).toEqual({
           ...rest,
-          draft: { ...summary, item_count: null },
+          draft: { ...summary, item_count: null, fields: {} },
           translation_status: expect.any(Array),
+          post_count: null,
         })
       })
 

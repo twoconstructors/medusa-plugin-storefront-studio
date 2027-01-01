@@ -39,6 +39,8 @@ export type ContentTypeDefinition = Definition & {
    * same in every language and which no store route returns.
    */
   isNamed?: true
+  /** The fields that the admin's list has of each draft. None for most types. */
+  listed?: string[]
   /** Only of a type that a store defines. The plugin has words for its own. */
   ofStore?: {
     /** What editors call several of its entries. */

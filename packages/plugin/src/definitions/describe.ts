@@ -30,6 +30,10 @@ export type FieldDescription = {
   only_when?: FieldCondition
   /** Only of a `text` that can be left empty beside a link with a target. */
   name_of?: string
+  /** Only of an `entries`: the content type of the entries that it names. */
+  entry_type?: string
+  /** Only of a `date` that a publish fills in when it is empty. */
+  publish_day?: true
   /** Only of a `list`: what to call one of its items. */
   item_label?: string
   /** Only of a `list` that is a tree: the item's field with its depth. */
@@ -66,7 +70,8 @@ export type DefinitionDescription = {
   plural?: string | null
   /**
    * Only of a content type: where visitors find an entry, with `:slug` for its
-   * address. `null` for the plugin's own types.
+   * address. `null` for a page, for which each storefront has its own, and for a
+   * type without addresses.
    */
   path?: string | null
 }
@@ -84,14 +89,20 @@ export const describeBlock = (definition: Definition): BlockDescription => ({
 
 /** The form of a content type's definition that the admin API returns. */
 export const describeContentType = (
-  definition: ContentTypeDefinition
+  definition: ContentTypeDefinition,
+  /** Of the option, for the plugin's own types. */
+  paths: Record<string, string> = {}
 ): DefinitionDescription => ({
   ...describeDefinition(definition),
   is_addressed: definition.isAddressed,
   is_named: definition.isNamed ?? false,
   has_blocks: definition.hasBlocks,
   plural: definition.ofStore?.plural ?? null,
-  path: definition.ofStore?.path ?? null,
+  path:
+    definition.ofStore?.path ??
+    (definition.isAddressed && definition.type !== "page"
+      ? (paths[definition.type] ?? null)
+      : null),
 })
 
 /** What both have. */
@@ -134,10 +145,14 @@ const describeValue = ({
   empty,
   onlyWhen,
   nameOf,
+  entryType,
+  isPublishDay,
 }: FieldDefinition): Partial<FieldDescription> => ({
   ...(description && { description }),
   ...(options && { options }),
   ...(range && { ...range, default: Number(empty) }),
   ...(onlyWhen && { only_when: onlyWhen }),
   ...(nameOf && { name_of: nameOf }),
+  ...(entryType && { entry_type: entryType }),
+  ...(isPublishDay && { publish_day: true }),
 })

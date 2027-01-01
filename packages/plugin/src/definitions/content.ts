@@ -27,7 +27,7 @@ import {
 import { isRecord } from "./is-record"
 import { ownValue } from "./is-same"
 import { isItems, listsIn, MAX_ITEMS } from "./items"
-import { parseTarget } from "./links"
+import { entryLink, parseTarget } from "./links"
 import { isLocaleCode, ORIGINAL } from "./locales"
 import { blockTypesOf, isDisabled, isTranslatable } from "./registry"
 import { isStorableText } from "./storable-text"
@@ -194,9 +194,27 @@ export function toStoreFields(
 export const storeImageIds = (...content: StoreContent): string[] =>
   storeTexts("image", ...content)
 
-/** The links with a target that `toStoreFields` needs, also to one that is gone. */
+/**
+ * The links with a target that `toStoreFields` needs, also to one that is gone, and
+ * one for each entry that a field names.
+ */
 export const storeLinks = (...content: StoreContent): string[] =>
-  usableLinks(...content).filter((link) => parseTarget(link))
+  [
+    ...usableLinks(...content).filter((link) => parseTarget(link)),
+    ...entryLinks(...content),
+  ]
+
+/** Not in lists, whose items have no such fields. */
+const entryLinks = (...[{ fields }, row]: StoreContent): string[] =>
+  Object.entries(fields).flatMap(([name, field]) => {
+    if (field.kind !== "entries" || field.entryType === undefined) {
+      return []
+    }
+    const { entryType } = field
+    return [usableValue(field, row[name]) ?? []]
+      .flat()
+      .map((id) => entryLink(entryType, String(id)))
+  })
 
 /** Every link that they can show: a translation comes before its original. */
 export const usableLinks = (...content: StoreContent): string[] =>

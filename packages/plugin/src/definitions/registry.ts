@@ -9,6 +9,8 @@ import { productGridBlock } from "./blocks/product-grid"
 import { richTextBlock } from "./blocks/rich-text"
 import { menuType } from "./content-types/menu"
 import { pageType } from "./content-types/page"
+import { postType } from "./content-types/post"
+import { postCategoryType } from "./content-types/post-category"
 import { productType } from "./content-types/product"
 import { settingsType } from "./content-types/settings"
 import type { ContentTypeDefinition, Definition } from "./define"
@@ -43,6 +45,8 @@ const OWN_TYPES: ContentTypeDefinition[] = [
   productType,
   settingsType,
   menuType,
+  postType,
+  postCategoryType,
 ]
 
 const types = new Map<string, ContentTypeDefinition>()

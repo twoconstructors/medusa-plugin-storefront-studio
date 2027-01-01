@@ -1,0 +1,630 @@
+/** The posts of the blog and their categories, in the admin API and the Store API. */
+import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { MedusaError, Modules } from "@medusajs/framework/utils"
+import {
+  createStep,
+  createWorkflow,
+  type StepResponse,
+  WorkflowResponse,
+} from "@medusajs/framework/workflows-sdk"
+import {
+  createApiKeysWorkflow,
+  createSalesChannelsWorkflow,
+  createUserAccountWorkflow,
+  linkSalesChannelsToApiKeyWorkflow,
+} from "@medusajs/medusa/core-flows"
+import { storefrontStudioPublishEntryWorkflow } from "medusa-plugin-storefront-studio/workflows"
+
+jest.setTimeout(120 * 1000)
+
+const ENTRIES = "/admin/content/entries"
+const DE = "de-DE"
+const DAY = "2026-12-12"
+
+const failStep = createStep(
+  "test-fail-blog",
+  async (): Promise<StepResponse<null>> => {
+    throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, "A later step")
+  }
+)
+const failingPublishWorkflow = createWorkflow(
+  "failing-publish-blog",
+  function (input: { id: string; revision: number; user_id: string | null }) {
+    const published = storefrontStudioPublishEntryWorkflow.runAsStep({ input })
+    failStep()
+    return new WorkflowResponse(published)
+  }
+)
+
+medusaIntegrationTestRunner({
+  testSuite: ({ api, dbConnection, getContainer }) => {
+    type Row = Record<string, any>
+    type Config = { headers: Record<string, string> }
+    let admin: Config
+    let webshopKey: string
+    let bothKey: string
+    let webshop: string
+    let outlet: string
+
+    /** An error of axios cannot be sent from a worker, and would hide the test. */
+    const answer = async (request: Promise<Row>): Promise<Row> =>
+      await request.catch(({ response }) => response)
+    const post = async (path: string, body: object = {}): Promise<Row> =>
+      await answer(api.post(`${ENTRIES}${path}`, body, admin))
+    /** A change that has to succeed. Gives back the entry. */
+    const change = async (path: string, body: object = {}): Promise<Row> => {
+      const { status, data } = await post(path, body)
+      expect({ path, status, errors: data.errors ?? data.message }).toEqual({
+        path,
+        status: 200,
+        errors: undefined,
+      })
+      return data.entry
+    }
+    const publish = async ({ id, draft }: Row, more: object = {}) =>
+      await change(`/${id}/publish`, { revision: draft.revision, ...more })
+    const save = async ({ id, draft }: Row, changes: Row) => {
+      const { title, slug, sales_channel_ids, fields, translations, blocks } =
+        draft
+      return await change(`/${id}`, {
+        revision: draft.revision,
+        title,
+        slug,
+        sales_channel_ids,
+        translations,
+        blocks,
+        ...changes,
+        fields: { ...fields, ...changes.fields },
+      })
+    }
+    const remove = async ({ id }: Row) =>
+      expect(
+        (await answer(api.delete(`${ENTRIES}/${id}`, admin))).status
+      ).toBe(200)
+
+    const createCategory = async (
+      title: string,
+      german?: string,
+      more: Row = {}
+    ) =>
+      await change("", {
+        type: "post_category",
+        title,
+        slug: title.toLowerCase(),
+        ...(german && {
+          translations: {
+            [DE]: { slug: german.toLowerCase(), title: { value: german } },
+          },
+        }),
+        ...more,
+      })
+    const category = async (title: string, german?: string, more: Row = {}) =>
+      await publish(await createCategory(title, german, more))
+    const createPost = async (slug: string, fields: Row = {}, more: Row = {}) =>
+      await change("", { type: "post", title: slug, slug, fields, ...more })
+    const livePost = async (slug: string, fields: Row = {}, more: Row = {}) =>
+      await publish(await createPost(slug, fields, more))
+
+    const visit = async (
+      path: string,
+      { locale, key = webshopKey }: { locale?: string; key?: string } = {}
+    ): Promise<Row> =>
+      await api
+        .get(`/store/content/entries${path}`, {
+          headers: {
+            "x-publishable-api-key": key,
+            ...(locale && { "x-medusa-locale": locale }),
+          },
+        })
+        .catch(({ response }) => response)
+    const slugs = async (
+      query = "",
+      options: Parameters<typeof visit>[1] = {}
+    ): Promise<string[] | number> => {
+      const { status, data } = await visit(`/post${query}`, options)
+      return status === 200
+        ? data.entries.map(({ slug }: Row) => slug)
+        : status
+    }
+    const list = async (query: string): Promise<Row> =>
+      (await answer(api.get(`${ENTRIES}?${query}`, admin))).data
+
+    beforeEach(async () => {
+      const container = getContainer()
+      const { result: channels } = await createSalesChannelsWorkflow(
+        container
+      ).run({
+        input: { salesChannelsData: [{ name: "Webshop" }, { name: "Outlet" }] },
+      })
+      webshop = channels[0].id
+      outlet = channels[1].id
+      const { result: keys } = await createApiKeysWorkflow(container).run({
+        input: {
+          api_keys: ["Webshop", "Both"].map((title) => ({
+            title,
+            type: "publishable" as const,
+            created_by: "",
+          })),
+        },
+      })
+      const keyOf = (title: string) => keys.find((key) => key.title === title)!
+      webshopKey = keyOf("Webshop").token
+      bothKey = keyOf("Both").token
+      await linkSalesChannelsToApiKeyWorkflow(container).run({
+        input: { id: keyOf("Webshop").id, add: [webshop] },
+      })
+      await linkSalesChannelsToApiKeyWorkflow(container).run({
+        input: { id: keyOf("Both").id, add: [webshop, outlet] },
+      })
+
+      const anna = { email: "anna@example.com", password: "supersecret" }
+      const { authIdentity } = await container
+        .resolve(Modules.AUTH)
+        .register("emailpass", { body: anna })
+      await createUserAccountWorkflow(container).run({
+        input: {
+          authIdentityId: authIdentity!.id,
+          userData: { email: anna.email },
+        },
+      })
+      const { data } = await api.post("/auth/user/emailpass", anna)
+      admin = { headers: { authorization: `Bearer ${data.token}` } }
+
+      const stores = container.resolve(Modules.STORE)
+      const [{ id }] = await stores.listStores()
+      await stores.updateStores(id, { supported_locales: [{ locale_code: DE }] })
+    })
+
+    it("has what it needs in the answer for a post, in two languages", async () => {
+      const care = await category("Care", "Pflege")
+      const news = await category("News")
+      const { id } = await livePost(
+        "washing",
+        {
+          excerpt: "Cold water",
+          author: "Marta",
+          date: DAY,
+          categories: [news.id, care.id],
+        },
+        {
+          translations: {
+            [DE]: {
+              slug: "waschen",
+              title: { value: "Waschen" },
+              fields: { excerpt: { value: "Kaltes Wasser" } },
+            },
+          },
+        }
+      )
+      const { entry } = (await visit("/post/washing")).data
+      expect(entry).toMatchObject({
+        id,
+        type: "post",
+        title: "washing",
+        fields: {
+          excerpt: "Cold water",
+          cover: null,
+          author: "Marta",
+          date: DAY,
+          categories: [
+            { id: news.id, title: "News", slug: "news", url: "/blog/categories/news" },
+            { id: care.id, title: "Care", slug: "care", url: "/blog/categories/care" },
+          ],
+          hide_from_search: false,
+        },
+        blocks: [],
+      })
+
+      const { data } = await visit("/post", { locale: DE })
+      expect(data.entries).toMatchObject([
+        {
+          slug: "waschen",
+          title: "Waschen",
+          fields: {
+            excerpt: "Kaltes Wasser",
+            categories: [
+              { title: "News", slug: "news" },
+              { title: "Pflege", slug: "pflege", url: "/blog/categories/pflege" },
+            ],
+          },
+        },
+      ])
+      expect((await visit("/post_category/pflege", { locale: DE })).data).toMatchObject(
+        { entry: { title: "Pflege", fields: { description: "" }, blocks: [] } }
+      )
+    })
+
+    describe("The date", () => {
+      const dateOf = async (slug: string) =>
+        (await visit(`/post/${slug}`)).data.entry.fields.date
+
+      it("is filled in by the first publish, and stays", async () => {
+        const created = await createPost("first")
+        const first = await publish(created, { today: "2026-11-30" })
+        expect(first).toMatchObject({
+          status: "published",
+          draft: {
+            revision: created.draft.revision,
+            fields: { date: "2026-11-30" },
+          },
+        })
+        const { entry: stored } = (
+          await answer(api.get(`${ENTRIES}/${first.id}`, admin))
+        ).data
+        expect(stored.draft.fields.date).toBe("2026-11-30")
+
+        // One that was emptied has the last one again, also after it was offline.
+        const emptied = await save(first, { fields: { date: "" } })
+        await change(`/${first.id}/unpublish`)
+        await publish(emptied, { today: "2026-12-24" })
+        expect(await dateOf("first")).toBe("2026-11-30")
+      })
+
+      it("is the day in UTC without one from the editor", async () => {
+        const before = new Date().toISOString().slice(0, 10)
+        await livePost("utc")
+        const after = new Date().toISOString().slice(0, 10)
+        expect([before, after]).toContain(await dateOf("utc"))
+      })
+
+      it("can be changed, and one in the future does not wait", async () => {
+        const first = await livePost("later", { date: "2999-01-01" })
+        expect(await dateOf("later")).toBe("2999-01-01")
+        await publish(await save(first, { fields: { date: DAY } }))
+        expect(await dateOf("later")).toBe(DAY)
+      })
+
+      it("is refused in another form", async () => {
+        const { id, draft } = await createPost("odd")
+        for (const today of ["yesterday", "2026-02-30", "", 5]) {
+          const { status } = await post(`/${id}/publish`, {
+            revision: draft.revision,
+            today,
+          })
+          expect({ today, status }).toEqual({ today, status: 400 })
+        }
+      })
+
+      it("is not that of the post in a copy", async () => {
+        const care = await category("Care")
+        const { id } = await livePost("one", {
+          date: DAY,
+          author: "Marta",
+          categories: [care.id],
+        })
+        const copy = await change(`/${id}/duplicate`)
+        expect(copy.draft.fields).toMatchObject({
+          date: "",
+          author: "Marta",
+          categories: [care.id],
+        })
+      })
+
+      it("leaves nothing live when a later step of the publish fails", async () => {
+        const { id, draft } = await createPost("undone")
+        await expect(
+          failingPublishWorkflow(getContainer()).run({
+            input: { id, revision: draft.revision, user_id: null },
+          })
+        ).rejects.toThrow("A later step")
+        expect((await visit("/post/undone")).status).toBe(404)
+        const { rows } = await dbConnection.raw(
+          "select * from storefront_studio_post"
+        )
+        expect(rows).toEqual([])
+        // The same revision can still be published.
+        await change(`/${id}/publish`, { revision: draft.revision })
+        expect((await visit("/post/undone")).status).toBe(200)
+      })
+    })
+
+    describe("The list of a storefront", () => {
+      it("is in the order of the dates, whatever was published last", async () => {
+        const old = await livePost("old", { date: "2025-01-01" })
+        await livePost("newest", { date: "2026-06-01" })
+        await livePost("same-day-first", { date: "2026-01-01" })
+        await livePost("same-day-second", { date: "2026-01-01" })
+        await createPost("draft", { date: "2026-12-01" })
+        await publish(await save(old, { title: "Old, again" }))
+
+        const all = ["newest", "same-day-second", "same-day-first", "old"]
+        expect(await slugs()).toEqual(all)
+        expect(await slugs("?limit=2")).toEqual(all.slice(0, 2))
+        const { data } = await visit("/post?limit=2&offset=2")
+        expect(data).toMatchObject({ count: 4, offset: 2, limit: 2 })
+        expect(data.entries.map(({ slug }: Row) => slug)).toEqual(all.slice(2))
+      })
+
+      it("has only those of a category, by its address in the language", async () => {
+        const care = await category("Care", "Pflege")
+        const news = await category("News")
+        await livePost("both", { date: "2026-01-02", categories: [news.id, care.id] })
+        await livePost("care-only", { date: "2026-01-01", categories: [care.id] })
+        await livePost("none", { date: "2026-01-03" })
+        await livePost(
+          "not-german",
+          { date: "2026-01-04", categories: [care.id] },
+          { translations: { [DE]: { is_enabled: false } } }
+        )
+
+        expect(await slugs("?category=care")).toEqual([
+          "not-german",
+          "both",
+          "care-only",
+        ])
+        expect((await visit("/post?category=care&limit=1&offset=1")).data).toMatchObject(
+          { count: 3, entries: [{ slug: "both" }] }
+        )
+        expect(await slugs("?category=news")).toEqual(["both"])
+        expect(await slugs("?category=pflege", { locale: DE })).toEqual([
+          "both",
+          "care-only",
+        ])
+        // An address counts only in its own language.
+        expect(await slugs("?category=pflege")).toBe(404)
+        expect(await slugs("?category=care", { locale: DE })).toBe(404)
+        expect(await slugs("?category=nothing")).toBe(404)
+        expect(await slugs("?category=")).toBe(404)
+        expect(await slugs("?category=%00")).toBe(404)
+      })
+
+      it("takes the category for posts only", async () => {
+        for (const type of ["page", "post_category", "shop_location"]) {
+          const { status } = await visit(`/${type}?category=care`)
+          expect({ type, status }).toEqual({ type, status: 400 })
+        }
+      })
+
+      it("keeps to the channels of the key, for posts and categories", async () => {
+        const care = await category("Care", undefined, {
+          sales_channel_ids: [outlet],
+        })
+        const news = await category("News", undefined, {
+          sales_channel_ids: [webshop],
+        })
+        await livePost("everywhere", { date: DAY, categories: [care.id, news.id] })
+        await livePost(
+          "in-outlet",
+          { date: DAY, categories: [care.id] },
+          { sales_channel_ids: [outlet] }
+        )
+        const titles = async (key: string) =>
+          (
+            await visit("/post/everywhere", { key })
+          ).data.entry.fields.categories.map(({ title }: Row) => title)
+
+        expect(await slugs()).toEqual(["everywhere"])
+        expect(await titles(webshopKey)).toEqual(["News"])
+        expect(await slugs("?category=care")).toBe(404)
+        expect(await titles(bothKey)).toEqual(["Care", "News"])
+        expect(await slugs("?category=care", { key: bothKey })).toEqual([
+          "in-outlet",
+          "everywhere",
+        ])
+      })
+    })
+
+    describe("A category", () => {
+      const ofPost = async () =>
+        (await visit("/post/one")).data.entry.fields.categories.map(
+          ({ slug }: Row) => slug
+        )
+
+      it("is gone from its posts and as a filter while it is not live", async () => {
+        const care = await category("Care")
+        const news = await category("News")
+        await livePost("one", { categories: [care.id, news.id] })
+        expect(await ofPost()).toEqual(["care", "news"])
+
+        await change(`/${care.id}/unpublish`)
+        expect(await ofPost()).toEqual(["news"])
+        expect(await slugs()).toEqual(["one"])
+        expect(await slugs("?category=care")).toBe(404)
+
+        // The post had it all the time.
+        await publish(care)
+        expect(await ofPost()).toEqual(["care", "news"])
+        expect(await slugs("?category=care")).toEqual(["one"])
+      })
+
+      it("is gone from its posts at once when it is deleted", async () => {
+        const care = await category("Care")
+        const news = await category("News")
+        const one = await livePost("one", { categories: [care.id, news.id] })
+        await remove(care)
+        expect(await ofPost()).toEqual(["news"])
+        expect(await slugs("?category=care")).toBe(404)
+
+        // A draft that still names it is published without it.
+        const again = await publish(await save(one, { title: "Again" }))
+        expect(again).toMatchObject({
+          status: "published",
+          draft: { fields: { categories: [news.id] } },
+        })
+        const { rows } = await dbConnection.raw(
+          "select categories from storefront_studio_post"
+        )
+        expect(rows).toEqual([{ categories: [news.id] }])
+      })
+
+      it("is off in a language for its posts too", async () => {
+        const care = await category("Care", undefined, {
+          translations: { [DE]: { is_enabled: false } },
+        })
+        await livePost("one", { categories: [care.id] })
+        expect(await ofPost()).toEqual(["care"])
+        const german = await visit("/post/one", { locale: DE })
+        expect(german.data.entry.fields.categories).toEqual([])
+        expect(await slugs("?category=care", { locale: DE })).toBe(404)
+      })
+
+      it("cannot be another content, and a draft has each once", async () => {
+        const page = await change("", { type: "page", title: "P", slug: "p" })
+        const one = await createPost("one", { categories: [page.id] })
+        const published = await publish(one)
+        expect(published.draft.fields.categories).toEqual([])
+
+        const { revision } = published.draft
+        for (const [categories, code] of [
+          [["a", "a"], "duplicate_id"],
+          ["a", "invalid_type"],
+          [[1], "invalid_type"],
+          [["a".repeat(101)], "invalid_id"],
+          [Array.from({ length: 101 }, (_, i) => `a${i}`), "too_many_items"],
+        ]) {
+          const { status, data } = await post(`/${one.id}`, {
+            revision,
+            title: "One",
+            slug: "one",
+            fields: { categories },
+            translations: {},
+            blocks: [],
+          })
+          expect({ status, errors: data.errors }).toMatchObject({
+            status: 400,
+            errors: [{ path: "fields.categories", code }],
+          })
+        }
+      })
+
+      it("has no blocks", async () => {
+        const { status, data } = await post("", {
+          type: "post_category",
+          title: "Care",
+          slug: "care",
+          blocks: [{ type: "rich_text", fields: {} }],
+        })
+        expect({ status, code: data.errors?.[0].code }).toMatchObject({
+          status: 400,
+        })
+      })
+    })
+
+    it("can be what a link and an item of a menu lead to", async () => {
+      const care = await category("Care", "Pflege")
+      const one = await livePost("one")
+      const button = (link: string) => ({
+        type: "call_to_action",
+        fields: { heading: "More", button_label: "More", button_link: link },
+      })
+      await publish(
+        await change("", {
+          type: "page",
+          title: "Home",
+          slug: "home",
+          blocks: [
+            button(`post:${one.id}`),
+            button(`post_category:${care.id}`),
+          ],
+        })
+      )
+      const links = async (locale?: string) =>
+        (await visit("/page/home", { locale })).data.entry.blocks.map(
+          ({ fields }: Row) => fields.button_link
+        )
+      expect(await links()).toEqual([
+        { url: "/blog/one" },
+        { url: "/blog/categories/care" },
+      ])
+      expect(await links(DE)).toEqual([
+        { url: "/blog/one" },
+        { url: "/blog/categories/pflege" },
+      ])
+      await change(`/${one.id}/unpublish`)
+      expect((await links())[0]).toBeNull()
+    })
+
+    it("shows the draft of a post in a preview, with its live categories", async () => {
+      const care = await category("Care")
+      const draft = await createCategory("Draft")
+      const { id } = await createPost("one", { categories: [draft.id, care.id] })
+      const { token } = (await post(`/${id}/preview-token`)).data
+      const { data } = await answer(
+        api.get(`/store/content/preview/${id}`, {
+          headers: {
+            "x-publishable-api-key": webshopKey,
+            "x-storefront-studio-preview-token": token,
+          },
+        })
+      )
+      expect(data.entry).toMatchObject({
+        type: "post",
+        fields: { date: null, categories: [{ slug: "care" }] },
+      })
+    })
+
+    describe("The list of the admin", () => {
+      const titles = async (query: string) =>
+        (await list(query)).entries.map(({ draft }: Row) => draft.title)
+
+      it("has the categories and the date of each post, and orders by it", async () => {
+        const care = await category("Care")
+        await livePost("middle", { date: "2026-05-01", categories: [care.id] })
+        await createPost("undated", { excerpt: "Not in the list" })
+        await livePost("newest", { date: "2026-06-01" })
+
+        const { entries } = await list("type=post&order=-date")
+        expect(
+          entries.map(({ draft, post_count }: Row) => ({
+            title: draft.title,
+            fields: draft.fields,
+            item_count: draft.item_count,
+            post_count,
+          }))
+        ).toEqual(
+          [
+            { title: "undated", fields: { date: "", categories: [] } },
+            { title: "newest", fields: { date: "2026-06-01", categories: [] } },
+            {
+              title: "middle",
+              fields: { date: "2026-05-01", categories: [care.id] },
+            },
+          ].map((row) => ({ ...row, item_count: null, post_count: null }))
+        )
+        expect(await titles("type=post&order=date")).toEqual([
+          "middle",
+          "newest",
+          "undated",
+        ])
+      })
+
+      it("finds the posts of a category, by their drafts", async () => {
+        const care = await category("Care")
+        const news = await category("News")
+        const one = await livePost("one", { categories: [care.id, news.id] })
+        await createPost("two", { categories: [care.id] })
+        await createPost("three")
+        const inCare = () => titles(`category_id=${care.id}&order=title`)
+        expect(await inCare()).toEqual(["one", "two"])
+        expect(
+          await titles(`category_id[]=${news.id}&category_id[]=x`)
+        ).toEqual(["one"])
+
+        const counts = async () =>
+          (await list("type=post_category&order=title")).entries.map(
+            ({ draft, post_count }: Row) => [draft.title, post_count]
+          )
+        expect(await counts()).toEqual([
+          ["Care", 2],
+          ["News", 1],
+        ])
+        await save(one, { fields: { categories: [news.id] } })
+        expect(await inCare()).toEqual(["two"])
+        expect(await counts()).toEqual([
+          ["Care", 1],
+          ["News", 1],
+        ])
+      })
+
+      it("has the description of a category", async () => {
+        await createCategory("Care", undefined, {
+          fields: { description: "Looking after linen", seo_title: "x" },
+        })
+        const { entries } = await list("type=post_category")
+        expect(entries[0].draft.fields).toEqual({
+          description: "Looking after linen",
+        })
+      })
+    })
+  },
+})

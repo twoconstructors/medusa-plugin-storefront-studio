@@ -20,6 +20,8 @@ describe("parseOptions", () => {
       ],
       paths: {
         page: "/:slug",
+        post: "/blog/:slug",
+        post_category: "/blog/categories/:slug",
         product: "/products/:handle",
         collection: "/collections/:handle",
         category: "/categories/:handle",
@@ -78,10 +80,12 @@ describe("parseOptions", () => {
   it("has the store's own paths, also for the products of its storefronts", () => {
     const { paths, storefronts } = parseOptions({
       ...withStorefront({}),
-      paths: { page: "/pages/:slug", product: "/p/:handle" },
+      paths: { page: "/pages/:slug", product: "/p/:handle", post: "/news/:slug" },
     })
     expect(paths).toEqual({
       page: "/pages/:slug",
+      post: "/news/:slug",
+      post_category: "/blog/categories/:slug",
       product: "/p/:handle",
       collection: "/collections/:handle",
       category: "/categories/:handle",
@@ -94,7 +98,8 @@ describe("parseOptions", () => {
 
   it.each([
     ["paths", "/:slug"],
-    ["paths.post", { post: "/blog/:slug" }],
+    ["paths.posts", { posts: "/blog/:slug" }],
+    ["paths.post", { post: "/blog/:handle" }],
     ["paths.page", { page: "/:handle" }],
     ["paths.page", { page: "/pages" }],
     ["paths.product", { product: "/:country/products/:handle" }],

@@ -1,4 +1,5 @@
 import { z } from "@medusajs/framework/zod"
+import { isDay } from "../../../../definitions/fields"
 import { isStorableText } from "../../../../definitions/storable-text"
 import {
   entryOrders,
@@ -22,6 +23,8 @@ export const AdminListEntries = z.object({
     `A status is one of: ${entryStatuses.join(", ")}.`
   ).optional(),
   sales_channel_id: ids.optional(),
+  /** The id of a category of posts. */
+  category_id: ids.optional(),
   translations: oneOrSeveral(
     z.enum(translationStates),
     `Translations are one of: ${translationStates.join(", ")}.`
@@ -34,10 +37,20 @@ export const AdminListEntries = z.object({
 })
 export type AdminListEntries = z.infer<typeof AdminListEntries>
 
+/** A day such as `2027-01-31`. */
+const day = z.string().refine(isDay, 'This must be a day such as "2027-01-31".')
+
+export const AdminPublishEntry = z.object({
+  revision: z.number().int(),
+  /** Where the editor is, for a post that has no date yet. */
+  today: day.optional(),
+})
+export type AdminPublishEntry = z.infer<typeof AdminPublishEntry>
+
 export const AdminListVersions = z.object(pageQuery)
 export type AdminListVersions = z.infer<typeof AdminListVersions>
 
-/** For a change that sends no content, such as a publish. */
+/** For a change that sends no content, such as a restore. */
 export const AdminChangeRevision = z.object({ revision: z.number().int() })
 export type AdminChangeRevision = z.infer<typeof AdminChangeRevision>
 

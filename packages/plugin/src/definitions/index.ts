@@ -15,6 +15,7 @@ export {
   type FieldDescription,
 } from "./describe"
 export type {
+  FieldDefinition,
   FieldKind,
   FieldValue,
   ListDefinition,
@@ -28,7 +29,7 @@ export type {
   StoreItem,
   StoreValue,
 } from "./fields"
-export { plainText } from "./fields"
+export { isDay, plainText } from "./fields"
 export { imageReferences, type ImageReference } from "./images"
 export {
   itemsIn,
@@ -40,6 +41,7 @@ export {
 } from "./items"
 export { linkReferences, type LinkReference } from "./link-references"
 export {
+  entryLink,
   parseTarget,
   type LinkTarget,
   type RecordKind,

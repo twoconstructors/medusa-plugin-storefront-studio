@@ -4,6 +4,7 @@ import type {
   SelectOption,
 } from "../../definitions"
 import {
+  entriesField,
   field,
   type FieldDefinition,
   type FieldProblem,
@@ -24,6 +25,7 @@ const DEFINITIONS: Record<
   image: () => field.image(),
   boolean: () => field.boolean(),
   date: () => field.date(),
+  entries: ({ entry_type = "" }) => entriesField({ entryType: entry_type }),
   products: () => field.products(),
   collection: () => field.collection(),
   select: ({ options = [] }) =>

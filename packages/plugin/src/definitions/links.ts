@@ -39,6 +39,9 @@ export function parseTarget(link: unknown): LinkTarget | undefined {
   return kind && id && isStorableText(id) ? { kind, id } : undefined
 }
 
+/** The link to an entry of a content type, as `parseTarget` reads it. */
+export const entryLink = (type: string, id: string): string => `${type}:${id}`
+
 /** The link of a field: to a target, or one with an address. */
 export function parseFieldLink(input: string): string | null {
   return parseTarget(input) ? input.trim() : parseLink(input)
