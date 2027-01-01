@@ -1,4 +1,4 @@
-# 0024. Typed redirects
+# 0025. Typed redirects
 
 - Status: accepted
 - Date: 2027-01-01
