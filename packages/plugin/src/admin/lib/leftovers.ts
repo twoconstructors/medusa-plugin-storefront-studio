@@ -14,17 +14,19 @@ import {
   blockFieldPath,
   itemFieldPath,
   leftoverPath,
+  ownFieldPath,
   partOf,
   translationPath,
   type DraftParts,
   type EditedContent,
 } from "./draft-parts"
+import { isStoreType } from "./edited-type"
 import { isSame } from "./is-same"
 import { misfitOf } from "./misfits"
 import { placesOf, shownPath, translatedPlaces, type Place } from "./places"
 
 /**
- * What a block or an item has in a field, and its form has no control for: all of
+ * What a block, an item or the entry itself has in a field, and its form has no control for: all of
  * a field that is gone, the translations of one that is the same in every language
  * now, and those that do not fit in a language that cannot be chosen. The original's
  * form shows it, to copy it and to take it out.
@@ -38,10 +40,14 @@ export type Leftover = {
   texts: { locale: string; text: string }[]
 }
 
-type Owner = Pick<EditedBlock | EditedItem, "fields" | "translations">
+/** What has fields: a block, an item, or the entry as `asOwner` gives it. */
+export type LeftoverOwner = Pick<
+  EditedBlock | EditedItem,
+  "fields" | "translations"
+>
 
 export function leftoversOf(
-  { fields, translations }: Owner,
+  { fields, translations }: LeftoverOwner,
   definition: DefinitionDescription,
   /** The codes of the languages that can be chosen. */
   locales: string[]
@@ -64,14 +70,14 @@ export function leftoversOf(
     const isLeft = field
       ? texts.length > 0
       : !isEmptyValue(value) || texts.some(({ text }) => text.trim() !== "")
-    return isLeft
-      ? [{ name, ...(field ? { field } : { value }), texts }]
-      : []
+    return isLeft ? [{ name, ...(field ? { field } : { value }), texts }] : []
   })
 }
 
 /** A switch that is off is not empty: it can have been on in every other block. */
-export const isEmptyValue = (value: EditedValues[string] | undefined): boolean =>
+export const isEmptyValue = (
+  value: EditedValues[string] | undefined
+): boolean =>
   value === undefined ||
   value === null ||
   (typeof value === "string" && value.trim() === "") ||
@@ -88,32 +94,64 @@ export const withoutLeftover = (
   ),
 })
 
-/** A block and the items in it, each with its definition and its fields' paths. */
-export const ownersIn = (
-  block: EditedBlock,
+/** The entry's own fields, with the translations of each language as a block has them. */
+export const asOwner = ({
+  fields,
+  translations,
+}: Pick<EditedContent, "fields" | "translations">): LeftoverOwner => ({
+  fields,
+  translations: Object.fromEntries(
+    Object.entries(translations).map(([locale, { fields }]) => [locale, fields])
+  ),
+})
+
+type OwnerAt = {
+  owner: LeftoverOwner
   definition: DefinitionDescription
-): {
-  owner: Owner
-  definition: DefinitionDescription
+  block?: EditedBlock
   item?: EditedItem
   pathOf: (name: string) => string
-}[] => [
-  {
-    owner: block,
-    definition,
-    pathOf: (name) => blockFieldPath(block.key, name),
-  },
-  ...definition.fields
+}
+
+/** One with the items in its lists, each with its definition and its fields' paths. */
+const withItsItems = (at: OwnerAt): OwnerAt[] => [
+  at,
+  ...at.definition.fields
     .filter(({ kind }) => kind === "list")
     .flatMap((field) =>
-      itemsOf(block, field.name).map((item) => ({
+      itemsOf(at.owner, field.name).map((item) => ({
+        ...at,
         owner: item,
-        definition: itemDefinition(definition, field),
+        definition: itemDefinition(at.definition, field),
         item,
         pathOf: (name: string) =>
-          itemFieldPath(blockFieldPath(block.key, field.name), item.key, name),
+          itemFieldPath(at.pathOf(field.name), item.key, name),
       }))
     ),
+]
+
+/** The entry itself and its blocks, each followed by its items. */
+export const ownersIn = (
+  content: Pick<EditedContent, "fields" | "translations" | "blocks">,
+  definition: DefinitionDescription,
+  blockTypes: DefinitionDescription[]
+): OwnerAt[] => [
+  ...withItsItems({
+    owner: asOwner(content),
+    definition,
+    pathOf: ownFieldPath,
+  }),
+  ...content.blocks.flatMap((block) => {
+    const definition = blockTypes.find(({ type }) => type === block.type)
+    return definition
+      ? withItsItems({
+          owner: block,
+          definition,
+          block,
+          pathOf: (name) => blockFieldPath(block.key, name),
+        })
+      : []
+  }),
 ]
 
 /**
@@ -121,28 +159,29 @@ export const ownersIn = (
  * in the original's form, so they have no `locale`.
  */
 export const leftoverPlaces = (
-  { blocks }: Pick<EditedContent, "blocks">,
+  content: Pick<EditedContent, "fields" | "translations" | "blocks">,
+  definition: DefinitionDescription,
   blockTypes: DefinitionDescription[],
   locales: string[]
 ): Place[] =>
-  blocks.flatMap((block) => {
-    const blockType = blockTypes.find(({ type }) => type === block.type)
-    return (blockType ? ownersIn(block, blockType) : []).flatMap(
-      ({ owner, definition, item, pathOf }) =>
-        leftoversOf(owner, definition, locales).flatMap(({ name, field, texts }) =>
+  ownersIn(content, definition, blockTypes)
+    // The forms of our own types have no place for these.
+    .filter(({ block }) => block || isStoreType(definition.type))
+    .flatMap(({ owner, definition, block, item, pathOf }) =>
+      leftoversOf(owner, definition, locales).flatMap(
+        ({ name, field, texts }) =>
           field
             ? texts.map(({ locale }) => ({
                 path: translationPath(pathOf(name), locale),
                 shownAt: leftoverPath(pathOf(name)),
                 field,
                 definition,
-                block,
+                ...(block && { block }),
                 ...(item && { item }),
               }))
             : []
-        )
+      )
     )
-  })
 
 type Misfit = { place: Place; error: ContentError }
 
@@ -159,7 +198,7 @@ export function misfitsIn(
   const places = placesOf(stored, definition, blockTypes)
   return [
     ...places,
-    ...leftoverPlaces(stored, blockTypes, locales),
+    ...leftoverPlaces(stored, definition, blockTypes, locales),
     ...locales.flatMap((locale) => translatedPlaces(places, locale)),
   ].flatMap((place): Misfit[] => {
     const error = errorAt(place, stored)
@@ -191,9 +230,7 @@ function errorAt(
   const part = partOf(content, path)
   const isTranslation = locale !== undefined || shownAt !== undefined
   const value =
-    isTranslation && part !== null
-      ? (part as { value: string }).value
-      : part
+    isTranslation && part !== null ? (part as { value: string }).value : part
   const problem = misfitOf(field, value)
   return problem && { path, ...problem }
 }

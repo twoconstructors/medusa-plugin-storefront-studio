@@ -1,7 +1,17 @@
 import { createContext, useContext } from "react"
+import type { DefinitionGroup } from "./definitions"
 
-/** The content types that have an editor. Those of the settings and of a menu are pages of their own. */
-export type EditedType = "page" | "product" | "settings" | "menu"
+/**
+ * A content type with an editor: one of the plugin's own, such as `page`, or one that
+ * the store adds.
+ */
+export type EditedType = string
+
+/** Those of the plugin itself that the texts of the editor tell apart. */
+const OWN_TYPES = ["page", "product", "settings", "menu"]
+
+/** Whether the store has added the type, so that our texts can only say "entry". */
+export const isStoreType = (type: string): boolean => !OWN_TYPES.includes(type)
 
 /** Around every form of a draft, in the page editor and on the page of the settings. */
 export const DRAFT_FORM = ".sfs-draft"
@@ -13,7 +23,7 @@ export const DRAFT_FORM = ".sfs-draft"
 export const DRAFT_DRAWER = ".sfs-draft-drawer"
 
 /** What search engines and shared links get, in every type that has it. */
-const FOR_SEARCH = /^seo_|^hide_from_search$/
+const FOR_SEARCH = /^(seo_(title|description|image)|hide_from_search)$/
 
 /** Whether a field that the entry itself has is for search engines, and not for visitors. */
 export const isForSearch = (name: string): boolean => FOR_SEARCH.test(name)
@@ -23,9 +33,21 @@ export const EditedTypeContext = createContext<EditedType>("page")
 
 /**
  * For `t`, as its `context`: the texts of the editor are about a page, and those
- * that do not fit another type have one of their own for it.
+ * that do not fit another type have one of their own for it. Any type of the store
+ * has those for an "entry".
  */
-export function useTextContext(): Exclude<EditedType, "page"> | undefined {
+export const useTextContext = (): string | undefined =>
+  textContextOf(useContext(EditedTypeContext))
+
+/** The same outside of it, for what is about an entry of the type. */
+export const textContextOf = (type: EditedType): string | undefined =>
+  type === "page" ? undefined : isStoreType(type) ? "entry" : type
+
+/**
+ * Whether a page or a product can be chosen for the links of a form. Not in our own
+ * types' fields, where only an address makes sense, such as that of an Instagram page.
+ */
+export const useHasTargets = (group: DefinitionGroup): boolean => {
   const type = useContext(EditedTypeContext)
-  return type === "page" ? undefined : type
+  return group === "block_types" || isStoreType(type)
 }

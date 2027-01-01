@@ -159,7 +159,9 @@ async function openEntry(
   }
   return {
     definition,
-    blockTypes: block_types,
+    // Those from when the type had blocks are like blocks that are gone: they can
+    // only be taken out.
+    blockTypes: definition.has_blocks === false ? [] : block_types,
     empty: emptyContent(definition),
     entry: opened?.entry,
     wasPublished: opened?.wasPublished ?? false,

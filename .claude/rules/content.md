@@ -84,3 +84,6 @@ The numbers at the end of a rule are its records in `docs/adr`. Open one when th
 - **Menu places.** Give a menu the role `menu:<place>` with a placement made with its entry, by the rules for settings; only its default can be deleted too. (0015, 0014)
 - **Messages stay.** Leave form messages out of whatever deletes or replaces an entry's rows. Only the delete of a message removes it, for good. (0016, 0002)
 - **Personal data.** Never put what a visitor wrote in a form into an event, a log, an answer of the Store API or the `data` of a Medusa notification. Ask for the permission on customers where an admin route returns or deletes it. (0016)
+- **Content types of a store.** Read a type's name, path, fields and blocks from the registry, and never fix a list of types. Let a store's type have all that a page has except the homepage, and keep `content-types` as its only entry point, by the rule for custom blocks. (0020, 0012)
+- **Links to entries.** Store a link to an entry of a store's type as `<type>:<entry id>`, and keep every name that can stand before a colon in a link out of the names of types. (0020, 0015)
+- **Dates.** Store a `date` as the text `2027-01-31`, never as a time, and never put it through a time zone. (0020)

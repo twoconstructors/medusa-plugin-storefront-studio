@@ -12,12 +12,7 @@ import type { DraftState } from "./draft-store"
 import { isSame } from "./is-same"
 import { leftoverPlaces } from "./leftovers"
 import type { Edit } from "./medusa-edits"
-import {
-  placesOf,
-  shownPath,
-  translatedPlaces,
-  type Place,
-} from "./places"
+import { placesOf, shownPath, translatedPlaces, type Place } from "./places"
 import { idsIn } from "./references"
 
 /** Why the draft could not be published. */
@@ -74,7 +69,7 @@ export function problemsOf(
   const places = placesOf(unpublished.content, definition, blockTypes)
   for (const place of [
     ...places,
-    ...leftoverPlaces(unpublished.content, blockTypes, locales),
+    ...leftoverPlaces(unpublished.content, definition, blockTypes, locales),
     ...locales.flatMap((locale) => translatedPlaces(places, locale)),
   ]) {
     for (const [error, path] of left) {
@@ -149,10 +144,7 @@ export function errorsByPath(
  */
 const ofWholeList = (error: ContentError): ContentError => ({
   ...error,
-  path: error.path.replace(
-    /^((?:blocks\.[^.]+\.)?fields\.[^.]+)\.\d+$/,
-    "$1"
-  ),
+  path: error.path.replace(/^((?:blocks\.[^.]+\.)?fields\.[^.]+)\.\d+$/, "$1"),
 })
 
 /**

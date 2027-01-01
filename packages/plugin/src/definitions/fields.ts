@@ -12,6 +12,7 @@ export type ValueKind =
   | "link"
   | "select"
   | "number"
+  | "date"
   | "products"
   | "collection"
 
@@ -97,6 +98,7 @@ export type FieldProblem = {
     | "invalid_rich_text"
     | "invalid_option"
     | "invalid_number"
+    | "invalid_date"
     | "invalid_id"
     | "duplicate_id"
     | "too_many_items"
@@ -234,6 +236,19 @@ function parseProducts(value: unknown): ReturnType<FieldDefinition["parse"]> {
           message: `The product "${twice}" is there twice.`,
         },
       }
+}
+
+/** Of a day such as `2027-01-31`, with the years that every browser can show. */
+const DAY = /^[1-9]\d{3}-\d{2}-\d{2}$/
+
+/** `Date` takes the 31st of June for the 1st of July. */
+function isDay(text: string): boolean {
+  const date = new Date(`${text}T00:00:00Z`)
+  return (
+    DAY.test(text) &&
+    !Number.isNaN(date.getTime()) &&
+    date.toISOString().startsWith(text)
+  )
 }
 
 /** The helpers that describe a field in a definition. */
@@ -374,6 +389,26 @@ export const field = {
           },
     toStore: Number,
   }),
+
+  /** A day without a time, as the text `2027-01-31`, which sorts by itself. */
+  date: (options: TextOptions = {}) =>
+    textField(
+      "date",
+      options,
+      (text) => {
+        const day = text.trim()
+        return day === "" || isDay(day)
+          ? { value: day }
+          : {
+              problem: {
+                code: "invalid_date",
+                message:
+                  'This must be a day in the form "2027-01-31", from the year 1000.',
+              },
+            }
+      },
+      (value) => (value === "" ? null : String(value))
+    ),
 
   /** Products of Medusa in an order, by their ids. */
   products: ({

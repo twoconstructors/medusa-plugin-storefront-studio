@@ -20,18 +20,21 @@ import {
   blockTypePath,
   itemFieldPath,
   leftoverPath,
+  ownFieldPath,
   partOf,
   translationPath,
   withParts,
   type EditedContent,
 } from "../draft-parts"
 import {
+  asOwner,
   leftoversOf,
   misfitErrors,
   misfitsIn,
   withoutLeftover,
 } from "../leftovers"
 import { isUnshowable, misfitOf } from "../misfits"
+import { outdatedPaths } from "../outdated"
 import { errorsByPath, problemsOf } from "../problems"
 
 const field = (
@@ -187,6 +190,66 @@ describe("leftovers", () => {
     const content = withParts(pageWith(block), withoutLeftover(leftovers[0], path))
     expect(partOf(content, path)).toBe("A1")
     expect(partOf(content, translationPath(path, "de-DE"))).toBeNull()
+  })
+})
+
+describe("what an entry of the store's type still has in its own fields", () => {
+  const SHOP = define(
+    "shop",
+    field("phone", "text", { translatable: false }),
+    field("hours", "list", {
+      fields: [field("days", "text", { translatable: false })],
+    })
+  )
+  const own = (value: string) => ({
+    is_enabled: true,
+    slug: "",
+    fields: { phone: text(value) },
+  })
+  const content: EditedContent = {
+    ...pageWith(),
+    fields: {
+      phone: "1",
+      fax: "2",
+      hours: [
+        {
+          key: "i1",
+          fields: { days: "Mon", hours: "9-5" },
+          translations: { "de-DE": { days: text("Mo") } },
+        },
+      ],
+    },
+    translations: { "de-DE": own("3") },
+  }
+
+  it("is left over like that of a block", () => {
+    const leftovers = leftoversOf(asOwner(content), SHOP, LOCALES)
+    expect(leftovers.map(({ name }) => name)).toEqual(["phone", "fax"])
+    const fax = leftovers[1]
+    const path = ownFieldPath("fax")
+    expect(
+      withParts(content, withoutLeftover(fax, path)).fields
+    ).not.toHaveProperty("fax")
+  })
+
+  it("stops a publish and an undo, also in a list", () => {
+    const phone = translationPath(ownFieldPath("phone"), "de-DE")
+    const days = translationPath(
+      itemFieldPath(ownFieldPath("hours"), "i1", "days"),
+      "de-DE"
+    )
+    const places = misfitsIn(content, SHOP, [], LOCALES).map(
+      ({ place }) => place.path
+    )
+    expect(places).toEqual([phone, days])
+    expect(outdatedPaths(content, SHOP, [])).toEqual(
+      expect.arrayContaining([
+        phone,
+        days,
+        ownFieldPath("fax"),
+        itemFieldPath(ownFieldPath("hours"), "i1", "hours"),
+      ])
+    )
   })
 })
 

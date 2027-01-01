@@ -23,3 +23,4 @@ Decisions that would be expensive to reverse, one file each, named `<number>-<sl
 | [0017](0017-releases.md) | Releases | accepted |
 | [0018](0018-a-lighter-process.md) | A lighter process | accepted |
 | [0019](0019-old-addresses.md) | Old addresses | accepted |
+| [0020](0020-custom-content-types.md) | Custom content types | accepted |

@@ -19,6 +19,7 @@ import {
   type ReactNode,
 } from "react"
 import { useTranslation } from "react-i18next"
+import { useTextContext } from "../lib/edited-type"
 import { createLimit } from "../lib/create-limit"
 import {
   createPreviewToken,
@@ -62,7 +63,10 @@ type Shown = {
   /** Missing for the draft. */
   number?: number
   slug: string
-  /** The page of a product always has something, whatever its description has. */
+  /**
+   * The page of a product always has something, whatever its description has. So has
+   * an entry with fields of its own beside its blocks.
+   */
   hasContent: boolean
 }
 
@@ -72,8 +76,9 @@ type Shown = {
  */
 function useNotShown(product: EditedProduct | undefined, isVersion: boolean) {
   const { t } = useTranslation()
+  const ofType = useTextContext()
   if (!product) {
-    const context = isVersion ? "version" : undefined
+    const context = isVersion ? "version" : ofType
     const text = (key: string) =>
       t(`storefrontStudio.editor.preview.notShown.${key}`, { context })
     return { title: text("title"), text: text("text") }
@@ -134,7 +139,7 @@ export const Preview = ({
       entry,
       number: version?.data?.number,
       slug: content.slug,
-      hasContent: product !== undefined || content.blocks.length > 0,
+      hasContent: type !== "page" || content.blocks.length > 0,
     }
   const notShown = useNotShown(product, version !== undefined)
 
@@ -373,13 +378,15 @@ const PreviewBar = ({
 }) => {
   const { t } = useTranslation()
   const openTab = useOpenTab()
+  const context = useTextContext()
   const notShown = storefront || isLoading ? undefined : textNotShown
   const reason =
     notShown ??
     (page
       ? undefined
       : t(
-          `storefrontStudio.editor.preview.${isLoading ? "versionNotLoaded" : "notStored"}`
+          `storefrontStudio.editor.preview.${isLoading ? "versionNotLoaded" : "notStored"}`,
+          { context }
         ))
 
   return (
@@ -447,7 +454,7 @@ const PageAddress = ({
   page: Shown
 }) => {
   const isHomepage = useIsHomepageOf(storefront, entry)
-  return <Address address={pageAddress(storefront, { slug, isHomepage })} />
+  return <Address address={pageAddress(storefront, { type: entry.type, slug, isHomepage })} />
 }
 
 const Address = ({ address }: { address: string }) => {

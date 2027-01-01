@@ -8,6 +8,7 @@ const SECTIONS = [
   "Media",
   "Form messages",
   "Product descriptions",
+  "Shop locations",
   "Site settings",
 ]
 
@@ -44,6 +45,8 @@ test("the menu item leads to the pages", async ({ page }) => {
     "Form messages",
     "Store",
     "Product descriptions",
+    "Your content",
+    "Shop locations",
     "Configuration",
     "Site settings",
   ])

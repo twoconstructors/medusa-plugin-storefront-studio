@@ -663,7 +663,7 @@ medusaIntegrationTestRunner({
         },
       })
       const message =
-        'The module "blocks" has no service for the model "Testimonial" of a block, so no page can be read or published. Export the model from a file directly in the module\'s folder "models"; Medusa skips subfolders and files with the name "index".'
+        'The module "blocks" has no service for the model "Testimonial" of a block or a content type, so no entry with it can be read or published. Export the model from a file directly in the module\'s folder "models"; Medusa skips subfolders and files with the name "index".'
       const { id } = await create(testimonial("Lovely"))
       const logged = jest
         .spyOn(

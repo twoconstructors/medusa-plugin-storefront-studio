@@ -5,20 +5,30 @@ import {
 } from "@medusajs/framework/utils"
 import {
   blockColumns,
+  entryColumns,
+  entryItemColumns,
   itemColumns,
 } from "../modules/storefront-studio/columns"
 import * as ownModels from "../modules/storefront-studio/models"
-import { malformed, parseName } from "../modules/storefront-studio/options"
-import type { Definition } from "./define"
+import {
+  malformed,
+  parseName,
+  parsePaths,
+  parsePattern,
+  type Paths,
+} from "../modules/storefront-studio/options"
+import type { ContentTypeDefinition, Definition } from "./define"
 import type { FieldDefinition, FieldKind, ListDefinition } from "./fields"
 import { isRecord } from "./is-record"
 import {
   blockTypes,
   columnsOf,
+  contentTypes,
   factsOf,
   fillRegistry,
   requiredRelationsOf,
   type StoreBlock,
+  type StoreType,
 } from "./registry"
 
 type Model = DmlEntity<any, any>
@@ -33,6 +43,33 @@ const BLOCK_KEYS = [
   "model",
   "fields",
   "together",
+]
+
+const TYPE_KEYS = [
+  "type",
+  "label",
+  "plural",
+  "module",
+  "model",
+  "fields",
+  "together",
+  "path",
+  "hasBlocks",
+]
+
+/** Names of types that the plugin will have, or that links and answers use. */
+const RESERVED_TYPES = [
+  // The admin's names for what a link can lead to beside entries.
+  "address",
+  "heading",
+  "collection",
+  "category",
+  "post",
+  "post_category",
+  "http",
+  "https",
+  "mailto",
+  "tel",
 ]
 
 /** Of a type or a field. */
@@ -58,6 +95,7 @@ const COLUMNS: Record<
   collection: { column: "text", canBeTranslatable: false },
   products: { column: "array", canBeTranslatable: false },
   number: { column: "number", canBeTranslatable: false },
+  date: { column: "text", canBeTranslatable: false },
   boolean: { column: "boolean", canBeTranslatable: false },
 }
 
@@ -68,25 +106,44 @@ const MEDUSA_COLUMNS = ["created_at", "updated_at", "deleted_at"]
 const BASE_COLUMNS = {
   blockColumns: columnsOf(new DmlEntity("block", blockColumns(""))),
   itemColumns: columnsOf(new DmlEntity("item", itemColumns(""))),
+  entryColumns: columnsOf(new DmlEntity("entry", entryColumns(""))),
+  entryItemColumns: columnsOf(new DmlEntity("item", entryItemColumns(""))),
 }
 
 type Base = keyof typeof BASE_COLUMNS
 
+const EXAMPLE_PREFIXES: Record<Base, string> = {
+  blockColumns: "testi",
+  itemColumns: "testiitem",
+  entryColumns: "shoploc",
+  entryItemColumns: "shophours",
+}
+
+/** What a store defines, after the checks. */
+export type StoreDefinitions = { blocks: StoreBlock[]; types: StoreType[] }
+
 /**
- * Checks the options `blocks` and `disabledBlocks`, and puts the store's blocks in
- * the registry, in place of those that were there. `modules` are those of the
- * store's Medusa config.
+ * Checks the options `blocks`, `contentTypes` and `disabledBlocks`, and puts what
+ * the store defines in the registry, in place of what was there. `modules` are
+ * those of the store's Medusa config.
  */
-export function registerStoreBlocks(
-  option: unknown,
-  modules: Record<string, unknown>,
-  disabledOption?: unknown
-): StoreBlock[] {
-  // Without the blocks of an earlier start, which would be there twice.
+export function registerStoreDefinitions(
+  options: Record<string, unknown> | undefined,
+  modules: Record<string, unknown>
+): StoreDefinitions {
+  // Without those of an earlier start, which would be there twice.
   fillRegistry([])
-  const blocks = parseStoreBlocks(option ?? [], modules)
-  fillRegistry(blocks, parseDisabledBlocks(disabledOption ?? [], blocks))
-  return blocks
+  const parseModel = modelParser()
+  const types = parseStoreTypes(
+    options?.contentTypes ?? [],
+    modules,
+    parseModel,
+    parsePaths(options?.paths ?? {})
+  )
+  const blocks = parseStoreBlocks(options?.blocks ?? [], modules, parseModel)
+  const disabled = parseDisabledBlocks(options?.disabledBlocks ?? [], blocks)
+  fillRegistry(blocks, disabled, types)
+  return { blocks, types }
 }
 
 /** An unknown one is refused: a misspelt block would not be switched off. */
@@ -112,24 +169,28 @@ function parseDisabledBlocks(option: unknown, blocks: StoreBlock[]): string[] {
   })
 }
 
+/** What an error calls a block or a content type. */
+export const nameInError = (definition: Definition): string =>
+  `${"isAddressed" in definition ? "content type" : "block"} "${definition.type}"`
+
 /**
- * Logs the names and the id prefixes of the blocks' models that a model of another
+ * Logs the names and the id prefixes of the store's models that a model of another
  * module has too. Medusa has one list of each for all modules, but fills it only
  * after it has created their services, when an error stops nothing any more.
  */
 export function reportClashes(
-  blocks: readonly StoreBlock[],
+  defined: readonly StoreBlock[],
   configs: ModuleJoinerConfig[],
   logger: Pick<Logger, "error">
 ): void {
-  for (const { definition, module, models } of blocks) {
+  for (const { definition, module, models } of defined) {
     for (const model of models) {
       const { idPrefix } = factsOf(model)
       for (const { serviceName, alias, idPrefixToEntityName } of configs) {
         const names = [alias ?? []].flat().map(({ entity }) => entity)
         if (serviceName !== module && names.includes(model.name)) {
           logger.error(
-            `The model "${model.name}" of the block "${definition.type}" has the name of a model in the module "${serviceName}", so Medusa mixes up their translations. Give it another name.`
+            `The model "${model.name}" of the ${nameInError(definition)} has the name of a model in the module "${serviceName}", so Medusa mixes up their translations. Give it another name.`
           )
         }
         const other = new Map(Object.entries(idPrefixToEntityName ?? {})).get(
@@ -138,7 +199,7 @@ export function reportClashes(
         const isItself = serviceName === module && other === model.name
         if (other !== undefined && !isItself) {
           logger.error(
-            `The model "${model.name}" of the block "${definition.type}" has the id prefix "${idPrefix}" of the model "${other}" in the module "${serviceName}", so Medusa's cache mixes them up. Give it another prefix.`
+            `The model "${model.name}" of the ${nameInError(definition)} has the id prefix "${idPrefix}" of the model "${other}" in the module "${serviceName}", so Medusa's cache mixes them up. Give it another prefix.`
           )
         }
       }
@@ -146,14 +207,11 @@ export function reportClashes(
   }
 }
 
-function parseStoreBlocks(
-  option: unknown,
-  modules: Record<string, unknown>
-): StoreBlock[] {
-  if (!Array.isArray(option)) {
-    throw malformed("blocks", "a list of blocks, each made with defineBlock()")
-  }
-  const types = new Set<string>()
+/** Checks a model except for its fields, and takes its name and its prefix. */
+type ParseModel = (model: unknown, path: string, base: Base) => Model
+
+/** One for all that a store defines, because the names and prefixes are shared. */
+function modelParser(): ParseModel {
   // The name of the model that has each prefix, and the names themselves.
   const prefixes = new Map(
     Object.values(ownModels).map((model) => [
@@ -163,8 +221,7 @@ function parseStoreBlocks(
   )
   const names = new Set(prefixes.values())
 
-  /** Checks a model except for its fields, and takes its name and its prefix. */
-  const parseModel = (model: unknown, path: string, base: Base): Model => {
+  return (model, path, base) => {
     if (!DmlEntity.isDmlEntity(model)) {
       throw malformed(path, "a model that is made with model.define()")
     }
@@ -174,7 +231,7 @@ function parseStoreBlocks(
     if (!PREFIX.test(prefix)) {
       throw malformed(
         path,
-        `a model with an id prefix of lower-case letters a–z and digits, such as ${base}("testi")`
+        `a model with an id prefix of lower-case letters a–z and digits, such as ${base}("${EXAMPLE_PREFIXES[base]}")`
       )
     }
     if (names.has(dml.name)) {
@@ -194,47 +251,38 @@ function parseStoreBlocks(
     prefixes.set(prefix, dml.name)
     return dml
   }
+}
 
+function parseStoreBlocks(
+  option: unknown,
+  modules: Record<string, unknown>,
+  parseModel: ParseModel
+): StoreBlock[] {
+  if (!Array.isArray(option)) {
+    throw malformed("blocks", "a list of blocks, each made with defineBlock()")
+  }
+  const types = new Set<string>()
   return option.map((block: unknown, index): StoreBlock => {
     const path = `blocks[${index}]`
     if (!isRecord(block)) {
       throw malformed(path, "a block that is made with defineBlock()")
     }
-    // A misspelt `together` would let a half-filled group go live.
-    const unknown = Object.keys(block).find((key) => !BLOCK_KEYS.includes(key))
-    if (unknown !== undefined) {
+    refuseOtherKeys(block, BLOCK_KEYS, path, "a block")
+    const type = parseType(block.type, `${path}.type`, types, "testimonial")
+    // Also when it is switched off: stored pages would be read with other fields.
+    if (blockTypes.has(type)) {
       throw malformed(
-        `${path}.${unknown}`,
-        `left out: a block has only ${BLOCK_KEYS.join(", ")}`
+        `${path}.type`,
+        `another one, because "${type}" is one of the plugin's own blocks`
       )
     }
-    const type = parseType(block.type, `${path}.type`)
-    if (types.has(type)) {
-      throw malformed(`${path}.type`, `there once, but "${type}" is repeated`)
-    }
-    types.add(type)
-    const module = parseModule(block.module, `${path}.module`, modules)
-
-    const model = parseModel(block.model, `${path}.model`, "blockColumns")
-    const models = [model]
-    const fields: Fields = {}
-    const given = parseFields(block.fields, `${path}.fields`)
-    for (const [name, field] of given) {
-      const fieldPath = `${path}.fields.${name}`
-      if (field.kind !== "list") {
-        checkField(field, name, model, "blockColumns", fieldPath)
-        fields[name] = field
-        continue
-      }
-      checkFieldName(name, "blockColumns", fieldPath)
-      const items = parseModel(field.model, `${fieldPath}.model`, "itemColumns")
-      models.push(items)
-      fields[name] = parseList(field, items, fieldPath)
-    }
-    checkConditions(fields, `${path}.fields`)
-    checkOtherColumns(model, fields, "blockColumns", `${path}.model`)
-
-    const together = parseTogether(block.together, fields, `${path}.together`)
+    const { definition, ...stored } = parseContent(
+      block,
+      path,
+      modules,
+      parseModel,
+      { base: "blockColumns", itemBase: "itemColumns" }
+    )
     return {
       definition: {
         type,
@@ -246,34 +294,184 @@ function parseStoreBlocks(
             "a sentence that says what the block is for, or left out"
           ),
         }),
-        model: model.name,
-        fields,
-        ...(together && { together }),
+        ...definition,
       },
-      module,
-      models,
+      ...stored,
     }
   })
 }
 
-function parseType(value: unknown, path: string): string {
+/** `paths` are those of the other content, which no type can have too. */
+function parseStoreTypes(
+  option: unknown,
+  modules: Record<string, unknown>,
+  parseModel: ParseModel,
+  paths: Paths
+): StoreType[] {
+  if (!Array.isArray(option)) {
+    throw malformed(
+      "contentTypes",
+      "a list of content types, each made with defineContentType()"
+    )
+  }
+  const types = new Set<string>()
+  const owners = new Map(
+    Object.entries(paths).map(([kind, path]) => [addressesOf(path), kind])
+  )
+  return option.map((given: unknown, index): StoreType => {
+    const at = `contentTypes[${index}]`
+    if (!isRecord(given)) {
+      throw malformed(at, "a content type that is made with defineContentType()")
+    }
+    refuseOtherKeys(given, TYPE_KEYS, at, "a content type")
+    const type = parseType(given.type, `${at}.type`, types, "shop_location")
+    if (
+      contentTypes.has(type) ||
+      RESERVED_TYPES.includes(type) ||
+      type in Object.prototype
+    ) {
+      throw malformed(
+        `${at}.type`,
+        `another one, because "${type}" is a name that the plugin keeps for itself`
+      )
+    }
+    const { definition, ...stored } = parseContent(
+      given,
+      at,
+      modules,
+      parseModel,
+      { base: "entryColumns", itemBase: "entryItemColumns" }
+    )
+    const path = parsePattern(
+      given.path,
+      `${at}.path`,
+      ":slug",
+      "/locations/:slug"
+    )
+    const owner = owners.get(addressesOf(path))
+    if (owner !== undefined) {
+      throw malformed(
+        `${at}.path`,
+        `a path that no other content has, but "${path}" is that of "${owner}"`
+      )
+    }
+    owners.set(addressesOf(path), type)
+    const { hasBlocks = true } = given
+    if (typeof hasBlocks !== "boolean") {
+      throw malformed(`${at}.hasBlocks`, "true or false, or left out for true")
+    }
+    return {
+      definition: {
+        type,
+        label: parseName(
+          given.label,
+          `${at}.label`,
+          'what editors call one entry, such as "Shop location"'
+        ),
+        ...definition,
+        isAddressed: true,
+        hasBlocks,
+        ofStore: {
+          plural: parseName(
+            given.plural,
+            `${at}.plural`,
+            'what editors call several entries, such as "Shop locations"'
+          ),
+          path,
+        },
+      },
+      ...stored,
+    }
+  })
+}
+
+/** The same for two paths that have the same addresses. */
+const addressesOf = (path: string) =>
+  path.replace(":handle", ":slug").replace(/\/$/, "")
+
+/** A misspelt `together` would let a half-filled group go live. */
+function refuseOtherKeys(
+  given: Record<string, unknown>,
+  keys: string[],
+  path: string,
+  name: string
+): void {
+  const unknown = Object.keys(given).find((key) => !keys.includes(key))
+  if (unknown !== undefined) {
+    throw malformed(
+      `${path}.${unknown}`,
+      `left out: ${name} has only ${keys.join(", ")}`
+    )
+  }
+}
+
+/** What a block and a content type both have: a module, a model and fields. */
+function parseContent(
+  given: Record<string, unknown>,
+  path: string,
+  modules: Record<string, unknown>,
+  parseModel: ParseModel,
+  { base, itemBase }: { base: Base; itemBase: Base }
+): Omit<StoreBlock, "definition"> & {
+  definition: Pick<Definition, "model" | "fields" | "together">
+} {
+  const module = parseModule(given.module, `${path}.module`, modules)
+  const model = parseModel(given.model, `${path}.model`, base)
+  const models = [model]
+  const fields: Fields = {}
+  // The title, the address and the blocks can be all that a type's entries have.
+  const canBeEmpty = base === "entryColumns"
+  for (const [name, field] of parseFields(
+    given.fields,
+    `${path}.fields`,
+    canBeEmpty
+  )) {
+    const fieldPath = `${path}.fields.${name}`
+    if (field.kind !== "list") {
+      checkField(field, name, model, base, fieldPath)
+      fields[name] = field
+      continue
+    }
+    checkFieldName(name, base, fieldPath)
+    const items = parseModel(field.model, `${fieldPath}.model`, itemBase)
+    models.push(items)
+    fields[name] = parseList(field, items, itemBase, fieldPath)
+  }
+  checkConditions(fields, `${path}.fields`)
+  checkOtherColumns(model, fields, base, `${path}.model`)
+  const together = parseTogether(given.together, fields, `${path}.together`)
+  return {
+    definition: {
+      model: model.name,
+      fields,
+      ...(together && { together }),
+    },
+    module,
+    models,
+  }
+}
+
+/** Checks the form of a type's name, and adds it to those that are `taken`. */
+function parseType(
+  value: unknown,
+  path: string,
+  taken: Set<string>,
+  example: string
+): string {
   if (typeof value !== "string" || !NAME.test(value)) {
     throw malformed(
       path,
-      'a name of lower-case letters a–z, digits and underscores that starts with a letter, such as "testimonial"'
+      `a name of lower-case letters a–z, digits and underscores that starts with a letter, such as "${example}"`
     )
   }
-  // Also when it is switched off: stored pages would be read with other fields.
-  if (blockTypes.has(value)) {
-    throw malformed(
-      path,
-      `another one, because "${value}" is one of the plugin's own blocks`
-    )
+  if (taken.has(value)) {
+    throw malformed(path, `there once, but "${value}" is repeated`)
   }
+  taken.add(value)
   return value
 }
 
-/** The rows of a page are written in one transaction, on one connection. */
+/** The rows of an entry are written in one transaction, on one connection. */
 function parseModule(
   name: unknown,
   path: string,
@@ -309,11 +507,17 @@ function parseModule(
 
 function parseFields(
   fields: unknown,
-  path: string
+  path: string,
+  canBeEmpty = false
 ): [string, FieldDefinition | ListOfStore][] {
   const entries = isRecord(fields) ? Object.entries(fields) : []
-  if (entries.length === 0) {
-    throw malformed(path, "an object with at least one field")
+  if (entries.length === 0 && !(canBeEmpty && isRecord(fields))) {
+    throw malformed(
+      path,
+      canBeEmpty
+        ? "an object with the fields, which can be empty"
+        : "an object with at least one field"
+    )
   }
   return entries.map(([name, field]) => {
     if (!isField(field)) {
@@ -346,6 +550,7 @@ function isField(value: unknown): value is FieldDefinition | ListOfStore {
 function parseList(
   list: ListOfStore,
   model: Model,
+  base: Base,
   path: string
 ): ListDefinition {
   parseName(
@@ -359,11 +564,11 @@ function parseList(
     if (field.kind === "list") {
       throw malformed(fieldPath, "another kind: a list cannot have a list in it")
     }
-    checkField(field, name, model, "itemColumns", fieldPath)
+    checkField(field, name, model, base, fieldPath)
     fields[name] = field
   }
   checkConditions(fields, `${path}.fields`)
-  checkOtherColumns(model, fields, "itemColumns", `${path}.model`)
+  checkOtherColumns(model, fields, base, `${path}.model`)
   if (list.depthField !== undefined) {
     throw malformed(`${path}.depthField`, "left out: only a menu is a tree")
   }
@@ -380,7 +585,7 @@ function checkFieldName(name: string, base: Base, path: string): void {
   if (BASE_COLUMNS[base].has(name) || MEDUSA_COLUMNS.includes(name)) {
     throw malformed(
       path,
-      `given another name, because every block or item has a "${name}" already`
+      `given another name, because every block, entry or item has a "${name}" already`
     )
   }
   // `values[name]` would find it in a draft that does not have the field.

@@ -69,6 +69,9 @@ medusaIntegrationTestRunner({
             together: [],
             is_addressed: true,
             is_named: false,
+            has_blocks: true,
+            plural: null,
+            path: null,
           },
           {
             type: "product",
@@ -86,6 +89,9 @@ medusaIntegrationTestRunner({
             together: [],
             is_addressed: false,
             is_named: false,
+            has_blocks: true,
+            plural: null,
+            path: null,
           },
           {
             type: "settings",
@@ -193,6 +199,9 @@ medusaIntegrationTestRunner({
             together: [],
             is_addressed: false,
             is_named: false,
+            has_blocks: false,
+            plural: null,
+            path: null,
           },
           {
             type: "menu",
@@ -239,7 +248,12 @@ medusaIntegrationTestRunner({
             together: [],
             is_addressed: false,
             is_named: true,
+            has_blocks: false,
+            plural: null,
+            path: null,
           },
+          // The store's own, in content-type-definitions.spec.ts.
+          expect.objectContaining({ type: "shop_location" }),
         ],
         block_types: [
           {

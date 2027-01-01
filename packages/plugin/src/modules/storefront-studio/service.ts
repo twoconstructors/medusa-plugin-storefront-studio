@@ -18,6 +18,7 @@ import {
 } from "@medusajs/framework/utils"
 import {
   blockTypes,
+  blockTypesOf,
   contentTypes,
   copySlug,
   countByLanguage,
@@ -43,11 +44,15 @@ import {
   type StoreImage,
 } from "../../definitions"
 import { isStorableText } from "../../definitions/storable-text"
-import { storeBlocksNow, type StoreBlock } from "../../definitions/registry"
 import {
-  registerStoreBlocks,
+  storeBlocksNow,
+  storeTypesNow,
+  type StoreBlock,
+} from "../../definitions/registry"
+import {
+  registerStoreDefinitions,
   reportClashes,
-} from "../../definitions/store-blocks"
+} from "../../definitions/store-definitions"
 import {
   productIdOf,
   toDraft,
@@ -122,8 +127,8 @@ import {
   type LiveState,
   type LocaleAddress,
   type PreviousLive,
-  type LinkedPage,
-  type ReachablePage,
+  type LinkedEntry,
+  type ReachableEntry,
 } from "./live"
 import * as models from "./models"
 import {
@@ -280,6 +285,14 @@ const ownedModels = Object.values(models)
   )
   .map((model) => model.name)
 
+/** Where a storefront has the entries of a store's own types, by the type. */
+const pathsOfStore = (): Record<string, string> =>
+  Object.fromEntries(
+    storeTypesNow().flatMap(({ definition: { type, ofStore } }) =>
+      ofStore ? [[type, ofStore.path]] : []
+    )
+  )
+
 /*
  * Inside a transaction, rows are written with the internal services. A
  * generated method emits all events collected so far when it returns, which is
@@ -315,12 +328,13 @@ export default class StorefrontStudioService extends MedusaService({
   /** Medusa runs these, once every module is loaded. */
   __hooks = {
     onApplicationStart: async (): Promise<void> => {
+      const defined = [...storeTypesNow(), ...this.storeBlocks_]
       reportClashes(
-        this.storeBlocks_,
+        defined,
         MedusaModule.getAllJoinerConfigs(),
         this.logger_
       )
-      await reportMissingTables(this.storeBlocks_, this.logger_)
+      await reportMissingTables(defined, this.logger_)
       await addExtraLocales(this.options_.extraLocales, this.logger_)
     },
   }
@@ -332,11 +346,7 @@ export default class StorefrontStudioService extends MedusaService({
   ) {
     super(...arguments)
     this.options_ = parseOptions(options)
-    registerStoreBlocks(
-      options?.blocks,
-      container.configModule?.modules ?? {},
-      options?.disabledBlocks
-    )
+    registerStoreDefinitions(options, container.configModule?.modules ?? {})
     this.logger_ = container.logger
     this.repository_ = container.baseRepository
     this.entries_ = container.storefrontStudioEntryService
@@ -360,17 +370,22 @@ export default class StorefrontStudioService extends MedusaService({
     return storeBlocksNow()
   }
 
-  /** Every table that carries `entry_id`, those of a store's blocks too. */
+  /** The tables of the store's own blocks and content types, by their model. */
+  protected get ofStore_(): Map<string, LiveTable> {
+    return storeTables([...storeTypesNow(), ...this.storeBlocks_])
+  }
+
+  /** Every table that carries `entry_id`, those of the store too. */
   protected get owned_(): Pick<LiveTable, "delete">[] {
     return [
       ...ownedModels.map(this.ownTable_),
-      ...storeTables(this.storeBlocks_).values(),
+      ...this.ofStore_.values(),
     ]
   }
 
   /** The live tables but the entry's own, by the model's name. */
   protected get live_(): Map<string, LiveTable> {
-    const ofStore = storeTables(this.storeBlocks_)
+    const ofStore = this.ofStore_
     return new Map(
       liveModels().map((name) => [
         name,
@@ -384,9 +399,9 @@ export default class StorefrontStudioService extends MedusaService({
     return this.options_.defaultLocale
   }
 
-  /** Where a storefront has each kind of content. */
-  async getPaths(): Promise<Paths> {
-    return this.options_.paths
+  /** Where a storefront has each kind of content, a store's own types too. */
+  async getPaths(): Promise<Paths & Record<string, string>> {
+    return { ...pathsOfStore(), ...this.options_.paths }
   }
 
   /** The places that a menu can be made for, in the order of the option. */
@@ -399,9 +414,17 @@ export default class StorefrontStudioService extends MedusaService({
     return this.options_.formNotifications
   }
 
-  /** The storefronts that can show a preview, in the order of the option. */
-  async getStorefronts(): Promise<Storefront[]> {
-    return this.options_.storefronts
+  /**
+   * The storefronts that can show a preview, in the order of the option. The paths
+   * are those of the types whose entries have addresses, by the type.
+   */
+  async getStorefronts(): Promise<
+    (Storefront & { paths: Record<string, string> })[]
+  > {
+    return this.options_.storefronts.map((storefront) => ({
+      ...storefront,
+      paths: { ...pathsOfStore(), page: storefront.page_path },
+    }))
   }
 
   /**
@@ -582,7 +605,7 @@ export default class StorefrontStudioService extends MedusaService({
     const definition = contentTypes.get(type)
     const rows = countByLanguage(content, {
       type: definition && describeContentType(definition),
-      blockTypes: [...blockTypes.values()].map(describeDefinition),
+      blockTypes: [...blockTypesOf(type).values()].map(describeDefinition),
     }).map((counts) => ({ ...counts, id: ids.get(counts.locale), entry_id }))
     const kept = new Set(rows.map(({ id }) => id))
     await this.translations_.delete(
@@ -2287,11 +2310,8 @@ export default class StorefrontStudioService extends MedusaService({
     page: { offset: number; limit: number },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entries: LiveEntry[]; count: number }> {
-    const model = contentTypes.get(type)?.model ?? ""
-    const tables = this.live_
-    const table = tables.get(model)
-    const localeTable = tables.get(localeModel)
-    if (!table || !localeTable) {
+    const definition = contentTypes.get(type)
+    if (!definition) {
       return { entries: [], count: 0 }
     }
     const isOn =
@@ -2323,31 +2343,32 @@ export default class StorefrontStudioService extends MedusaService({
       {},
       sharedContext
     )
-    const rows = await table.list({ entry_id: ids }, {}, sharedContext)
-    const localeRows = await localeTable.list(
-      { entry_id: ids },
-      {},
-      sharedContext
+    // All of an entry but its blocks.
+    const shown = [
+      definition.model,
+      ...listsOf(definition).map(([, list]) => list.model),
+      localeModel,
+    ]
+    const rowsByEntry = new Map<unknown, LiveRows>(
+      ids.map((id) => [
+        id,
+        Object.fromEntries(shown.map((model): [string, LiveRow[]] => [model, []])),
+      ])
     )
+    for (const model of shown) {
+      const rows = await this.live_
+        .get(model)
+        ?.list({ entry_id: ids }, {}, sharedContext)
+      rows?.forEach((row) => rowsByEntry.get(row.entry_id)?.[model].push(row))
+    }
     const homepageId = await findHomepageId(channelIds, sharedContext)
     const entryById = new Map(entries.map((entry) => [entry.id, entry]))
-    const rowByEntry = new Map(rows.map((row) => [row.entry_id, row]))
-    const localesByEntry = new Map<unknown, LiveRow[]>(
-      ids.map((id) => [id, []])
-    )
-    for (const row of localeRows) {
-      localesByEntry.get(row.entry_id)?.push(row)
-    }
     return {
       count: Number(count),
       entries: ids.flatMap((id) => {
         const entry = entryById.get(id)
-        const row = rowByEntry.get(id)
-        const liveRows = {
-          [model]: row ? [row] : [],
-          [localeModel]: localesByEntry.get(id) ?? [],
-        }
-        const live = entry && toLiveEntry(entry, liveRows, homepageId, locale)
+        const rows = rowsByEntry.get(id)
+        const live = entry && rows && toLiveEntry(entry, rows, homepageId, locale)
         return live ?? []
       }),
     }
@@ -2404,13 +2425,20 @@ export default class StorefrontStudioService extends MedusaService({
   ): Promise<{ type: string; content: DraftContent }> {
     const { type, draft: current } = await this.retrieveEntry(id, sharedContext)
     const definition = contentTypes.get(type)
-    if (definition?.record !== undefined) {
+    if (!definition) {
+      // Nobody knows its images and its lists, which the copy would lose.
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `There is no content type "${type}" any more, so this cannot be duplicated.`
+      )
+    }
+    if (definition.record !== undefined) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
         "This belongs to one product, which has no second one, so it cannot be duplicated."
       )
     }
-    if (definition?.role !== undefined) {
+    if (definition.role !== undefined) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
         "There can be only one of these in each place, so it cannot be duplicated."
@@ -2975,69 +3003,68 @@ export default class StorefrontStudioService extends MedusaService({
     return toImageDetails(row, await findImageUse(id, sharedContext))
   }
 
-  /** The ones of these pages that exist, whether they are live or not. */
+  /** The ones of these entries that exist, whether they are live or not. */
   @InjectManager()
-  async findPageIds(
+  async findEntryTypes(
     ids: string[],
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<string[]> {
-    const rows = await read<{ id: string }>(
-      `select id from storefront_studio_entry
+  ): Promise<{ id: string; type: string }[]> {
+    return await read<{ id: string; type: string }>(
+      `select id, type from storefront_studio_entry
        where id in (select jsonb_array_elements_text(?::jsonb))
-         and type = 'page' and deleted_at is null`,
+         and deleted_at is null`,
       [JSON.stringify(ids)],
       sharedContext
     )
-    return rows.map(({ id }) => id)
   }
 
   /**
-   * Where visitors of these channels find the ones of these pages that they can
-   * see in the language: at the page's address there, or at the storefront's own
+   * Where visitors of these channels find the ones of these entries that they can
+   * see in the language: at the entry's address there, or at the storefront's own
    * for the homepage, which is there in every language.
    */
   @InjectManager()
-  async findReachablePages(
+  async findReachableEntries(
     ids: string[],
     channelIds: string[],
     locale: string | null,
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<ReachablePage[]> {
-    const pages = await read<ReachablePage & { is_enabled: boolean }>(
-      `select e.id, e.title, coalesce(l.slug, e.slug) as slug,
+  ): Promise<ReachableEntry[]> {
+    const entries = await read<ReachableEntry & { is_enabled: boolean }>(
+      `select e.id, e.type, e.title, coalesce(l.slug, e.slug) as slug,
               coalesce(l.is_enabled, true) as is_enabled
        from storefront_studio_entry e
        left join storefront_studio_entry_locale l
          on l.entry_id = e.id and l.locale = ? and l.deleted_at is null
        where e.id in (select jsonb_array_elements_text(?::jsonb))
-         and e.type = 'page' and e.published_at is not null
+         and e.published_at is not null
          and e.deleted_at is null and ${isInChannels(channelIds)}`,
       // No language has an empty code, so the original finds no row of one.
       [locale ?? "", JSON.stringify(ids), ...channelIds],
       sharedContext
     )
-    if (pages.length === 0) {
+    if (entries.length === 0) {
       return []
     }
     const homepageId = await findHomepageId(channelIds, sharedContext)
-    return pages.flatMap(({ is_enabled, ...page }) => {
-      const is_homepage = page.id === homepageId
+    return entries.flatMap(({ is_enabled, ...entry }) => {
+      const is_homepage = entry.id === homepageId
       return is_enabled || is_homepage
-        ? [{ ...page, is_homepage, locale: is_enabled ? locale : null }]
+        ? [{ ...entry, is_homepage, locale: is_enabled ? locale : null }]
         : []
     })
   }
 
-  /** What the admin's screens tell of the ones of these pages that exist. */
+  /** What the admin's screens tell of the ones of these entries that exist. */
   @InjectManager()
-  async findLinkedPages(
+  async findLinkedEntries(
     ids: string[],
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<LinkedPage[]> {
-    const pages = await read<
-      Omit<LinkedPage, "locales"> & { translations: unknown }
+  ): Promise<LinkedEntry[]> {
+    const entries = await read<
+      Omit<LinkedEntry, "locales"> & { translations: unknown }
     >(
-      `select e.id, e.published_at is not null as is_live,
+      `select e.id, e.type, e.published_at is not null as is_live,
               exists (
                 select 1 from storefront_studio_placement p
                 where p.entry_id = e.id and p.role = ?
@@ -3066,20 +3093,20 @@ export default class StorefrontStudioService extends MedusaService({
        join storefront_studio_entry_version v
          on v.entry_id = e.id and v.status = 'draft' and v.deleted_at is null
        where e.id in (select jsonb_array_elements_text(?::jsonb))
-         and e.type = 'page' and e.deleted_at is null`,
+         and e.deleted_at is null`,
       [HOMEPAGE, JSON.stringify(ids)],
       sharedContext
     )
     const rows = await this.listStorefrontStudioEntryLocales(
-      { entry_id: pages.flatMap(({ id, is_live }) => (is_live ? id : [])) },
+      { entry_id: entries.flatMap(({ id, is_live }) => (is_live ? id : [])) },
       {},
       sharedContext
     )
-    return pages.map(({ translations, ...page }) => ({
-      ...page,
-      locales: page.is_live
+    return entries.map(({ translations, ...entry }) => ({
+      ...entry,
+      locales: entry.is_live
         ? rows
-            .filter(({ entry_id }) => entry_id === page.id)
+            .filter(({ entry_id }) => entry_id === entry.id)
             .map(({ locale, is_enabled, slug }) => ({
               locale,
               is_enabled,
@@ -3363,7 +3390,7 @@ function copyOf(type: string, draft: Draft): DraftContent {
     fields: withoutItemIds(withDefinedLists(own, contentTypes.get(type)))
       .fields,
     blocks: own.blocks.flatMap((block) => {
-      const blockType = blockTypes.get(block.type)
+      const blockType = blockTypesOf(type).get(block.type)
       return blockType ? [withoutIds(withDefinedLists(block, blockType))] : []
     }),
   }

@@ -57,6 +57,7 @@ import {
   rowsOf,
   type Row,
 } from "../lib/menu-tree"
+import { iconOf, kindKey, useLinkKinds } from "../lib/link-kinds"
 import {
   LABEL,
   hiddenBy,
@@ -90,7 +91,6 @@ import {
 } from "./edited-language"
 import { PublishButton, SaveProgress } from "./editor-header"
 import { ErrorHint, focusOn, focusUndone } from "./form-field"
-import { TARGET_ICONS } from "./link-field"
 import { LiveMessage } from "./live-message"
 import { LoadFailure } from "./load-failure"
 import { MenuAction } from "./menu-action"
@@ -667,6 +667,7 @@ const Items = ({
   const text = (key: string) => t(`storefrontStudio.menus.editor.items.${key}`)
   const language = translating?.language
   const whyHidden = useHiddenReason(menu, known, names, language)
+  const kinds = useLinkKinds()
   const errorText = useContentErrorText([])
   const itemOf = (key: string) => rows.find(({ item }) => item.key === key)?.item
   const nameAt = (key: string) => {
@@ -723,7 +724,7 @@ const Items = ({
           )?.text
           const target = parseTarget(link)
           const Icon = target
-            ? TARGET_ICONS[target.kind]
+            ? iconOf(target.kind)
             : link === ""
               ? Text
               : LinkIcon
@@ -764,9 +765,7 @@ const Items = ({
                   <Icon aria-hidden />
                   {link === ""
                     ? text("headingBadge")
-                    : t(
-                        `storefrontStudio.editor.linkTarget.kinds.${target?.kind ?? "address"}`
-                      )}
+                    : kinds.nameOf(target?.kind ?? "address")}
                 </Badge>
               </div>
             </div>
@@ -827,7 +826,7 @@ function useHiddenReason(
             ? text("above", { name })
             : described.status === "available"
               ? text("off", { language: language?.name })
-              : text(described.status),
+              : text(described.status, { context: kindKey(described.kind) }),
         isForAll: true,
       }
     }

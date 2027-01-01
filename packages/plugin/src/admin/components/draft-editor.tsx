@@ -505,7 +505,7 @@ const FailureNotice = ({
           {reason === "maybe_created" && (
             <>
               <NewTabButton address={listAddress}>
-                {t("storefrontStudio.editor.openList")}
+                {t("storefrontStudio.editor.openList", { context })}
               </NewTabButton>
               <FailureButton onClick={onCreateAgain}>
                 {t("storefrontStudio.editor.createAgain")}

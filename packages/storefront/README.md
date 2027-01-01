@@ -126,6 +126,7 @@ type TeamFields = { heading: string; members: Item<MemberFields>[] }
 | Field in the definition | Type |
 | --- | --- |
 | `text`, `textarea` | `string`, and `""` when it is empty |
+| `date` | `string \| null`, a day such as `"2027-01-31"` |
 | `richText` | `RichTextDocument \| null` |
 | `image` | `Image \| null` |
 | `link` | `Link \| null` |
@@ -136,6 +137,38 @@ type TeamFields = { heading: string; members: Item<MemberFields>[] }
 | `list` | `Item<…>[]` |
 
 Then add the component under the block's type, as `components={{ testimonial: Testimonial }}`. Keep it until no live page has the block: one that is [switched off](../plugin/README.md#switch-off-change-or-remove-a-block) is still on the pages that had it. The [Testimonial](../../apps/storefront/components/testimonial.tsx) and the [Team](../../apps/storefront/components/team.tsx) of `apps/storefront` are complete examples.
+
+### Your store's own content types
+
+An entry of a type that your store [defines itself](../plugin/README.md#your-own-content-types) is an `Entry` with your fields, whose types are those of the table above. In the list of a type it is an `EntrySummary`, which has no blocks, and in the preview a `PreviewEntry`:
+
+```tsx
+import {
+  ContentBlocks,
+  type Entry,
+  type Image,
+  type PageFields,
+} from "medusa-storefront-studio-react"
+// The map of your components, as for a page.
+import { components } from "./blocks"
+
+// With the fields of a page for search engines, when your type has them too.
+type ShopFields = PageFields & {
+  address: string
+  photo: Image | null
+  opened_on: string | null
+}
+
+const Shop = ({ shop }: { shop: Entry<ShopFields> }) => (
+  <article>
+    <h1>{shop.title}</h1>
+    <address>{shop.fields.address}</address>
+    <ContentBlocks blocks={shop.blocks} components={components} />
+  </article>
+)
+```
+
+`apps/storefront` has shop locations as an example: [`shops.ts`](../../apps/storefront/lib/shops.ts) loads them, [`shop-content.tsx`](../../apps/storefront/components/shop-content.tsx) shows one, live and in the preview, and [`shop-page.tsx`](../../apps/storefront/components/shop-page.tsx) has the pages at `/locations` and `/locations/riga`.
 
 ## Cached pages
 
@@ -193,7 +226,7 @@ Load no analytics or other third-party scripts on the preview page, because its 
 | Shows the editor's preview | `app/preview/page.tsx`, `components/editor-connection.tsx`, `proxy.ts`, `incomingRequests` of `next.config.ts`, which keeps the token out of the log of `next dev`, and the files for pages and for products. Without the latter, take the products out of `app/preview/page.tsx` |
 | Drops [the cache](#cached-pages) after a change | `app/api/revalidate/route.ts`, the setting `isrFlushToDisk` of `next.config.ts`, and the subscriber in the store |
 
-`team.tsx` and `testimonial.tsx` are for the test store's own blocks: leave them out, and take them out of `blocks.tsx`. The styles in `app/globals.css` are only enough to see each block.
+`team.tsx` and `testimonial.tsx` are for the test store's own blocks: leave them out, and take them out of `blocks.tsx`. `lib/shops.ts`, the two components that begin with `shop-` and the routes under `locations` are for its own content type: leave them out too, and take the shops out of `app/preview/page.tsx` and `lib/content.ts`, or change them to a type of yours. The styles in `app/globals.css` are only enough to see each block.
 
 What a storefront that is there already changes:
 

@@ -316,6 +316,8 @@ medusaIntegrationTestRunner({
           expect(translatable.get(definition.model) ?? []).toEqual(
             fields
               .filter(([, { kind }]) => TRANSLATABLE.includes(kind))
+              // The store wants this one to be the same in every language.
+              .filter(([name]) => `${table}.${name}` !== "shop_location.phone")
               .map(([name]) => name)
               .sort()
           )

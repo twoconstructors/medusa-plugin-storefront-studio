@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { EditorConnection } from "../../components/editor-connection"
 import { PageContent } from "../../components/page-content"
 import { ProductContent } from "../../components/product-content"
+import { ShopContent } from "../../components/shop-content"
 import { textOf } from "../../lib/address"
 import {
   getPreview,
@@ -11,6 +12,7 @@ import {
 } from "../../lib/content"
 import { getPreviewProduct } from "../../lib/products"
 import { adminUrl } from "../../lib/settings"
+import { SHOP, type PreviewShop } from "../../lib/shops"
 
 export const metadata: Metadata = { title: "Preview" }
 
@@ -43,11 +45,18 @@ export default async function PreviewPage({
   )
 }
 
-async function Preview({ entry }: { entry: PreviewedPage | PreviewProduct }) {
+async function Preview({
+  entry,
+}: {
+  entry: PreviewedPage | PreviewProduct | PreviewShop
+}) {
   // The language of the answer, which can be another than the one asked for.
   const locale = entry.locale ?? ""
   if (entry.type === "page") {
     return <PageContent page={entry} locale={locale} isPreview />
+  }
+  if (entry.type === SHOP) {
+    return <ShopContent shop={entry} locale={locale} isPreview />
   }
   const product = await getPreviewProduct(entry.product_id, locale)
   return (

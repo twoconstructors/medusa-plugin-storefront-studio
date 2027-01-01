@@ -57,6 +57,18 @@ export type DefinitionDescription = {
    * editors, although they are not addressed.
    */
   is_named?: boolean
+  /** Only of a content type: whether its entries are made of blocks. */
+  has_blocks?: boolean
+  /**
+   * Only of a content type: what editors call several entries. `null` for the
+   * plugin's own types, for which its screens have words.
+   */
+  plural?: string | null
+  /**
+   * Only of a content type: where visitors find an entry, with `:slug` for its
+   * address. `null` for the plugin's own types.
+   */
+  path?: string | null
 }
 
 export type BlockDescription = DefinitionDescription & {
@@ -77,6 +89,9 @@ export const describeContentType = (
   ...describeDefinition(definition),
   is_addressed: definition.isAddressed,
   is_named: definition.isNamed ?? false,
+  has_blocks: definition.hasBlocks,
+  plural: definition.ofStore?.plural ?? null,
+  path: definition.ofStore?.path ?? null,
 })
 
 /** What both have. */

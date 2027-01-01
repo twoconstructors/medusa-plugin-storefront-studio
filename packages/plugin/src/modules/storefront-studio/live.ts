@@ -57,8 +57,9 @@ export type LiveEntry<PublishedAt = string> = {
 }
 
 /** A live page that a visitor can be sent to. */
-export type ReachablePage = {
+export type ReachableEntry = {
   id: string
+  type: string
   /** The original's. */
   title: string
   /** In the language. A homepage is at the storefront's own address instead. */
@@ -68,9 +69,10 @@ export type ReachablePage = {
   locale: string | null
 }
 
-/** A page that a link names, as it is live, or as its draft is while it is not. */
-export type LinkedPage = {
+/** An entry that a link names, as it is live, or as its draft is while it is not. */
+export type LinkedEntry = {
   id: string
+  type: string
   is_live: boolean
   /** Whether it is the homepage of every channel without its own. */
   is_homepage: boolean
@@ -244,9 +246,16 @@ export function translatedRowIds(
       ]
 }
 
-/** The id of the row with the type's own fields, of an entry that is live. */
-export function typeRowId(type: string, { rows }: LiveState): string {
-  return String(rows[definitionOf(contentTypes, type).model]?.[0]?.id)
+/**
+ * The id of the row with the type's own fields, of an entry that is live.
+ * `undefined` for a type that is gone, which an undo must not stop at.
+ */
+export function typeRowId(
+  type: string,
+  { rows }: LiveState
+): string | undefined {
+  const definition = contentTypes.get(type)
+  return definition && String(rows[definition.model]?.[0]?.id)
 }
 
 /** The live channels in the form that content has them. */

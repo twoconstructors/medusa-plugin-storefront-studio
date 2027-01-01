@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
-import type { TargetKind } from "../../definitions/links"
+import type { RecordKind, TargetKind } from "../../definitions/links"
 import { ENTRIES, QUERY_KEY, type EntryList } from "./entries"
+import { kindKey } from "./link-kinds"
 import { rememberTargets } from "./link-targets"
 import { remember, REQUEST, REQUEST_TIMEOUT, type Listed } from "./products"
 import { sdk } from "./sdk"
@@ -16,16 +17,22 @@ const load = <Answer>(path: string, query: Record<string, unknown>) =>
     signal: AbortSignal.timeout(REQUEST_TIMEOUT),
   })
 
-const LOAD: Record<TargetKind, (q: string | undefined) => Promise<Choices>> = {
-  page: async (q) => {
-    const { entries, count } = await load<EntryList>(ENTRIES, {
-      q,
-      type: "page",
-      order: "title",
-    })
-    const choices = entries.map(({ id, draft }) => ({ id, title: draft.title }))
-    return { choices, count }
-  },
+/** The pages, or the entries of another type that have addresses. */
+async function loadEntries(
+  type: string,
+  q: string | undefined
+): Promise<Choices> {
+  const { entries, count } = await load<EntryList>(ENTRIES, {
+    q,
+    type,
+    order: "title",
+  })
+  const choices = entries.map(({ id, draft }) => ({ id, title: draft.title }))
+  return { choices, count }
+}
+
+/** What a link can lead to beside entries, which Medusa has. */
+const LOAD: Record<RecordKind, (q: string | undefined) => Promise<Choices>> = {
   product: async (q) => {
     const { products, count } = await load<{ products: Listed[] }>(
       "/admin/products",
@@ -59,7 +66,9 @@ export function useChoices(kind: TargetKind, search: string) {
     ...REQUEST,
     queryKey: [QUERY_KEY, "choices", kind, q],
     queryFn: async () => {
-      const answer = await LOAD[kind](q)
+      const answer = await (kind in LOAD
+        ? LOAD[kind as RecordKind](q)
+        : loadEntries(kind, q))
       if (kind === "collection") {
         remember(client, kind, answer.choices)
       }
@@ -75,4 +84,4 @@ export function useChoices(kind: TargetKind, search: string) {
 export const choiceTexts = (kind: TargetKind) =>
   kind === "collection"
     ? "storefrontStudio.editor.collection"
-    : `storefrontStudio.editor.linkTarget.lists.${kind}`
+    : `storefrontStudio.editor.linkTarget.lists.${kindKey(kind)}`

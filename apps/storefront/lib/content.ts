@@ -10,6 +10,7 @@ import type {
 } from "medusa-storefront-studio-react"
 import { cache } from "react"
 import { getCachedFromStore, getFromStore } from "./medusa"
+import type { PreviewShop } from "./shops"
 
 export type Page = Entry<PageFields>
 export type PreviewPage = PreviewEntry<PageFields> & { type: "page" }
@@ -104,12 +105,14 @@ export const getMenu = cache(
   }
 )
 
-async function getEntry<Found>(path: string): Promise<Found | null> {
+/** One entry that is live, or `null` when there is none. */
+export async function getEntry<Found>(path: string): Promise<Found | null> {
   const answer = await getLive<{ entry: Found }>(path)
   return answer && answer.entry
 }
 
-async function getLive<Answer>(path: string): Promise<Answer | null> {
+/** What the Store API answers, or `null` for a 404. */
+export async function getLive<Answer>(path: string): Promise<Answer | null> {
   const answer = await getCachedFromStore(`content/${path}`)
   if (answer.status === 404) {
     return null
@@ -131,7 +134,7 @@ export async function getPreview(
   id: string,
   token: string,
   locale: string
-): Promise<PreviewPage | PreviewProduct | PreviewProblem> {
+): Promise<PreviewPage | PreviewProduct | PreviewShop | PreviewProblem> {
   if (!SENDABLE.test(token)) {
     return "refused"
   }
@@ -156,5 +159,5 @@ export async function getPreview(
   return "failed"
 }
 
-const localeQuery = (locale: string) =>
+export const localeQuery = (locale: string) =>
   locale && `?${new URLSearchParams({ locale })}`

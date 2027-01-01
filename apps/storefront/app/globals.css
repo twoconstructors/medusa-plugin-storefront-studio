@@ -354,3 +354,40 @@ h3 {
   color: #fff;
   text-decoration: none;
 }
+
+.shop img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 2rem 0;
+}
+
+.shop address,
+.shops address {
+  font-style: normal;
+}
+
+.lines {
+  white-space: pre-line;
+}
+
+.shop dl div {
+  display: flex;
+  gap: 1rem;
+}
+
+.shop dt {
+  min-width: 8rem;
+  font-weight: 600;
+}
+
+.shop dd {
+  margin: 0;
+}
+
+.shops {
+  display: grid;
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}

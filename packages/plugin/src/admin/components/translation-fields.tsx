@@ -19,6 +19,7 @@ import {
   translationPath,
   type EditedContent,
 } from "../lib/draft-parts"
+import { useHasTargets } from "../lib/edited-type"
 import { useImageNames } from "../lib/images"
 import type { Language } from "../lib/languages"
 import { useLinkTargets } from "../lib/link-targets"
@@ -112,6 +113,7 @@ export const TranslationFields = ({
   listOf?: (field: FieldDescription) => ReactNode
 }) => {
   const { fieldLabelOf } = useDefinitionTexts(group)
+  const hasTargets = useHasTargets(group)
   return definition.fields.map((field) => {
     if (field.kind === "list") {
       return <Fragment key={field.name}>{listOf?.(field)}</Fragment>
@@ -127,7 +129,7 @@ export const TranslationFields = ({
           translating={translating}
           hint={hints[field.name]}
           isCounted={isCounted}
-          hasTargets={group === "block_types"}
+          hasTargets={hasTargets}
         />
       )
     )

@@ -6,7 +6,13 @@ import type {
 import { isDeciding } from "./definitions"
 
 /** Those that are as high as a choice, so that they fit beside one. */
-const ONE_LINE: readonly FieldKind[] = ["text", "link", "select", "number"]
+const ONE_LINE: readonly FieldKind[] = [
+  "text",
+  "link",
+  "select",
+  "number",
+  "date",
+]
 
 /**
  * The fields of a form from top to bottom, one or two in a row. Side by side are

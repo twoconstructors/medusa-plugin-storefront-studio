@@ -39,6 +39,13 @@ export type ContentTypeDefinition = Definition & {
    * same in every language and which no store route returns.
    */
   isNamed?: true
+  /** Only of a type that a store defines. The plugin has words for its own. */
+  ofStore?: {
+    /** What editors call several of its entries. */
+    plural: string
+    /** Where a storefront has their pages, with `:slug` for the address. */
+    path: string
+  }
 }
 
 type DefinitionOf<Fields extends Definition["fields"]> = Definition<

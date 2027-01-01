@@ -254,6 +254,7 @@ medusaIntegrationTestRunner({
               preview_path: "/preview",
               page_path: "/:slug",
               product_path: "/products/:handle",
+              paths: { page: "/:slug", shop_location: "/locations/:slug" },
             },
           ],
         })

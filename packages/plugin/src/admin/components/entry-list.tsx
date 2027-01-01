@@ -1,17 +1,15 @@
 import { DocumentText } from "@medusajs/icons"
 import { Button, clx, Container, Heading, Table } from "@medusajs/ui"
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { use, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
-import {
-  useEntries,
-  type EntryInList,
-  type ListedEntry,
-} from "../lib/entries"
+import { useEntries, type EntryInList, type ListedEntry } from "../lib/entries"
+import { EditedTypeContext, useTextContext } from "../lib/edited-type"
 import { useLanguages, type Language } from "../lib/languages"
 import { useSalesChannels, type SalesChannel } from "../lib/sales-channels"
-import { NEW_PAGE, PAGES_PATH } from "../lib/sections"
+import { editorPath, listPath, NEW_ENTRY } from "../lib/sections"
 import { translationStates } from "../lib/translation-status"
+import { useAddressOf } from "../lib/use-address-of"
 import { useEditedAt } from "../lib/use-edited-at"
 import {
   useListQuery,
@@ -21,6 +19,8 @@ import {
 import { asShown, usePageTitle } from "../lib/use-page-title"
 import { useStorefronts } from "../lib/use-storefronts"
 import { CREATE_BUTTON_ID } from "./entry-editor"
+import { EntryActions, type EntryDialog } from "./entry-actions"
+import { DeleteDialog, UnpublishDialog } from "./entry-dialogs"
 import { HomepageDialog } from "./homepage-dialog"
 import { HomepageMark } from "./homepage-mark"
 import { ListBar } from "./list-bar"
@@ -33,8 +33,6 @@ import {
   useLastPage,
   type Failable,
 } from "./list-parts"
-import { PageActions, type PageDialog } from "./page-actions"
-import { DeleteDialog, UnpublishDialog } from "./page-dialogs"
 import { focusRowMenu } from "./row-menu"
 import { statusColors, StatusMark } from "./status-mark"
 import { TranslationsMark } from "./translations-mark"
@@ -45,15 +43,39 @@ const dialogs = {
   delete: DeleteDialog,
 }
 
-type OpenDialog = (entry: ListedEntry, dialog: PageDialog) => void
+type OpenDialog = (entry: ListedEntry, dialog: EntryDialog) => void
 
-export const PageList = () => {
+/** Our texts for a list: about pages, or about the entries of any other type. */
+const useListTexts = () => {
+  const context = useTextContext()
+  return (key: string) =>
+    `storefrontStudio.pages.${key}${context === undefined ? "" : `_${context}`}`
+}
+
+/**
+ * The entries of a type that have addresses: the pages, or those of a type that the
+ * store adds. Another `type` needs another `key`.
+ */
+export const EntryList = ({
+  type,
+  title,
+}: {
+  type: string
+  /** What to call them, such as "Pages". */
+  title: string
+}) => (
+  <EditedTypeContext value={type}>
+    <List type={type} title={title} />
+  </EditedTypeContext>
+)
+
+const List = ({ type, title }: { type: string; title: string }) => {
   const { t } = useTranslation()
   const channels = useSalesChannels()
   const languages = useLanguages()
   // For the menus of the rows, which can then say at once where a page is.
   useStorefronts()
-  const filters = usePageFilters(channels, languages)
+  const filters = useEntryFilters(channels, languages)
   const orders = [
     { key: "title", label: t("storefrontStudio.pages.columns.title") },
     { key: "created_at", label: t("storefrontStudio.pages.filters.created") },
@@ -61,7 +83,7 @@ export const PageList = () => {
   ]
   const list = useListQuery({ filters, orders, defaultOrder: "-updated_at" })
   const entries = useEntries(
-    { type: "page", ...list.request },
+    { type, ...list.request },
     { enabled: list.isReady }
   )
   // Then there is nothing to search or sort.
@@ -69,7 +91,10 @@ export const PageList = () => {
     entries.data?.count === 0 && !entries.isPlaceholderData && !list.isNarrowed
 
   // Not in the row, which can leave the list while its dialog is open.
-  const [open, setOpen] = useState<{ entry: ListedEntry; dialog: PageDialog }>()
+  const [open, setOpen] = useState<{
+    entry: ListedEntry
+    dialog: EntryDialog
+  }>()
   const Dialog = open && dialogs[open.dialog]
   const heading = useRef<HTMLDivElement>(null)
 
@@ -77,14 +102,14 @@ export const PageList = () => {
     <Container className="p-0">
       <div className="sfs-list-header">
         <div ref={heading} tabIndex={-1} className="outline-hidden">
-          <Heading>{t("storefrontStudio.pages.title")}</Heading>
+          <Heading>{title}</Heading>
         </div>
         {!isEmpty && (
           <CreateButton>{t("storefrontStudio.pages.create")}</CreateButton>
         )}
       </div>
       {!isEmpty && <ListBar list={list} filters={filters} orders={orders} />}
-      <Pages
+      <Entries
         list={list}
         entries={entries}
         channels={channels}
@@ -111,11 +136,12 @@ export const PageList = () => {
 /** Above the list, or in the middle when there is none. */
 const CreateButton = ({ children }: { children: ReactNode }) => {
   const { search } = useLocation()
+  const path = listPath(use(EditedTypeContext))
   return (
     <Button size="small" variant="secondary" asChild>
       <Link
         id={CREATE_BUTTON_ID}
-        to={{ pathname: `${PAGES_PATH}/${NEW_PAGE}`, search }}
+        to={{ pathname: `${path}/${NEW_ENTRY}`, search }}
       >
         {children}
       </Link>
@@ -123,8 +149,9 @@ const CreateButton = ({ children }: { children: ReactNode }) => {
   )
 }
 
-const NoPages = () => {
+const NoEntries = () => {
   const { t } = useTranslation()
+  const textOf = useListTexts()
   useLayoutEffect(
     () => () => {
       // Such as when the editor of the first page was closed. The button goes,
@@ -140,10 +167,10 @@ const NoPages = () => {
   return (
     <EmptyList
       icon={DocumentText}
-      title={t("storefrontStudio.pages.empty.title")}
-      text={t("storefrontStudio.pages.empty.text")}
+      title={t(textOf("empty.title"))}
+      text={t(textOf("empty.text"))}
     >
-      <CreateButton>{t("storefrontStudio.pages.empty.create")}</CreateButton>
+      <CreateButton>{t(textOf("empty.create"))}</CreateButton>
     </EmptyList>
   )
 }
@@ -151,7 +178,7 @@ const NoPages = () => {
 const TRANSLATIONS = "translations"
 const SALES_CHANNEL = "sales_channel_id"
 
-const usePageFilters = (
+const useEntryFilters = (
   channels: ReturnType<typeof useSalesChannels>,
   { data: known }: ReturnType<typeof useLanguages>
 ): ListFilter[] => {
@@ -209,7 +236,7 @@ const usePageFilters = (
   return filters
 }
 
-const Pages = ({
+const Entries = ({
   list,
   entries,
   channels,
@@ -222,6 +249,7 @@ const Pages = ({
   languages: ReturnType<typeof useLanguages>
   onOpen: OpenDialog
 }) => {
+  const textOf = useListTexts()
   const { isNarrowed, waitsFor } = list
   const { data, isFetching, isPlaceholderData } = entries
   const { lastPage, isPastEnd } = useLastPage(list, entries)
@@ -229,7 +257,7 @@ const Pages = ({
   // Without the channels, a filter by one cannot be shown or trusted, and the
   // same goes for the languages.
   let failed: Failable | undefined
-  let failedText = "storefrontStudio.pages.error"
+  let failedText = textOf("error")
   if (waitsFor.includes(SALES_CHANNEL) && channels.isError) {
     failed = channels
     failedText = "storefrontStudio.channels.error"
@@ -245,18 +273,18 @@ const Pages = ({
   // An empty list from before says nothing about the one that is on its way.
   const isUnknown = data?.count === 0 && isPlaceholderData
   if (!data || isUnknown || isPastEnd || channels.isPending) {
-    return <ListLoading text="storefrontStudio.pages.loading" />
+    return <ListLoading text={textOf("loading")} />
   }
   if (data.count === 0 && isNarrowed) {
     return <NoMatches />
   }
   if (data.count === 0) {
-    return <NoPages />
+    return <NoEntries />
   }
   return (
     <div aria-busy={isFetching}>
       <div className="sfs-table-room">
-        <PageTable
+        <EntryTable
           entries={data.entries}
           channels={channels.data}
           languages={languages.data?.languages}
@@ -269,7 +297,7 @@ const Pages = ({
 }
 
 /** `channels` and `languages` are missing when they could not be loaded. */
-const PageTable = ({
+const EntryTable = ({
   entries,
   channels,
   languages,
@@ -283,6 +311,7 @@ const PageTable = ({
   const { t } = useTranslation()
   const pageTitle = usePageTitle()
   const editedAt = useEditedAt()
+  const addressOf = useAddressOf(use(EditedTypeContext))
   const navigate = useNavigate()
   const { search } = useLocation()
   // With one sales channel, there is nothing to tell apart.
@@ -294,7 +323,10 @@ const PageTable = ({
 
   return (
     <Table
-      className={clx("sfs-table border-t", hasLanguages && "sfs-with-languages")}
+      className={clx(
+        "sfs-table border-t",
+        hasLanguages && "sfs-with-languages"
+      )}
     >
       <Table.Header className="sfs-wide">
         <Table.Row>
@@ -331,10 +363,10 @@ const PageTable = ({
         {entries.map((entry) => {
           const { id, status, draft, placements, translation_status } = entry
           const title = pageTitle(draft.title)
-          const address = draft.slug === "" ? "-" : `/${draft.slug}`
+          const address = draft.slug === "" ? "-" : addressOf(draft.slug)
           const badge = <StatusMark status={status} />
           // The list's search and filters go along, for the way back.
-          const editor = { pathname: `${PAGES_PATH}/${id}`, search }
+          const editor = { pathname: editorPath(entry), search }
           return (
             <Table.Row key={id}>
               <Table.Cell>
@@ -391,7 +423,7 @@ const PageTable = ({
                 </time>
               </Table.Cell>
               <Table.Cell className="sfs-actions-column">
-                <PageActions
+                <EntryActions
                   entry={entry}
                   onEdit={() => navigate(editor)}
                   onOpen={(dialog) => onOpen(entry, dialog)}

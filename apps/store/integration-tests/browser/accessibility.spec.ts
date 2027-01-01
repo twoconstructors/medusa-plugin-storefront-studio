@@ -24,6 +24,7 @@ import { fileOf, picker, storeImage } from "./images"
 import { item, test } from "./menus"
 import { setStorefronts } from "./preview"
 import { collectionField, collections, productPicker, source } from "./products"
+import { makeShop, SHOP, SHOPS } from "./shops"
 import { expect, openAdmin, PHONE, setLocales } from "./test"
 
 const DE = "de-DE"
@@ -193,6 +194,30 @@ test("the list of pages and its dialogs", async ({ page, post, makeChannel }) =>
   await check("the sections on a phone", dialog(page, "Storefront"))
 })
 
+test("a content type of the store", async ({ page, post, makeMenu }) => {
+  await openAdmin(page, SHOPS)
+  await check("no entries", page.getByRole("heading", { name: "No entries yet" }))
+  const id = await makeShop(post, "Riga", {
+    fields: { opened_on: "2020-03-15", hours: [{ fields: { days: "Mon" } }] },
+    isLive: true,
+  })
+  await page.reload()
+  await check("the entries", page.getByRole("link", { name: "Riga" }))
+  await page.goto("/app/storefront/content/event")
+  await check("no such type", page.getByRole("heading", { name: /^There is no such/ }))
+
+  await page.goto(`/app${SHOPS}/${id}`)
+  await editor(page).getByRole("group", { name: /^Opening hours/ })
+    .getByRole("button", { name: "Mon", exact: true }).click()
+  await check("an entry", field(page, "Days"))
+  await tab(page, "Settings").click()
+  await check("its settings", editor(page).getByRole("tabpanel", { name: "Settings" }))
+
+  const menu = await makeMenu("Main", { items: [item("", `${SHOP}:${id}`)] })
+  await page.goto(`/app/storefront/menus/${menu}`)
+  await check("a link to an entry", page.getByText("Shop location", { exact: true }))
+})
+
 test("the editor", async ({ page, request, post, makeProducts }) => {
   const image = await storeImage(request, "loom.png", { alt: "A loom" })
   const [product] = await makeProducts("Linen shirt")
@@ -284,7 +309,7 @@ test("what opens over the editor's form", async ({
   await toggle(page, "Product grid: New").click()
 
   await toggle(page, "Call to action: Visit us").click()
-  await button(page, "Choose a page or product: Button link").click()
+  await button(page, "Choose what it leads to: Button link").click()
   const link = dialog(page, /^(Choose a|Edit) link$/)
   await check("the drawer of a link", link.getByRole("combobox", { name: "Links to" }))
   await link.getByRole("button", { name: "Cancel" }).click()

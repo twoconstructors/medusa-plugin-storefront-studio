@@ -30,6 +30,7 @@ export type ContentError = {
     | "unknown_category"
     | "unknown_channel"
     | "unknown_collection"
+    | "unknown_entry"
     | "unknown_field"
     | "unknown_image"
     | "unknown_locale"

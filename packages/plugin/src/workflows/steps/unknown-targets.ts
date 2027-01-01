@@ -1,11 +1,12 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 import {
+  isAddressed,
   linkReferences,
   type ContentError,
   type LinkReference,
   type StoredContent,
-  type TargetKind,
+  type RecordKind,
 } from "../../definitions"
 import {
   STOREFRONT_STUDIO_MODULE,
@@ -46,36 +47,52 @@ async function findUnknown(
   content: StoredContent
 ): Promise<LinkReference[]> {
   const named = linkReferences(type, content)
-  const idsOf = (kind: TargetKind) => [
+  const idsOf = (kind: RecordKind) => [
     ...new Set(named.flatMap((link) => (link.kind === kind ? link.id : []))),
   ]
-  const known: Record<TargetKind, Set<string>> = {
-    page: await existingPages(container, idsOf("page")),
+  const known: Record<RecordKind, Set<string>> = {
     product: await existingProducts(container, idsOf("product")),
     collection: await existingCollections(container, idsOf("collection")),
     category: await existingCategories(container, idsOf("category")),
   }
-  return named.filter(({ kind, id }) => !known[kind].has(id))
+  const entries = await existingEntries(
+    container,
+    named.flatMap(({ kind, id }) => (isAddressed(kind) ? id : []))
+  )
+  const isKnown = ({ kind, id }: LinkReference) =>
+    Object.keys(known).includes(kind)
+      ? known[kind as RecordKind].has(id)
+      : isAddressed(kind) && entries.get(id) === kind
+  return named.filter((link) => !isKnown(link))
 }
+
+/** Those that have a code of their own. */
+const CODES = new Map<string, ContentError["code"]>([
+  ["page", "unknown_page"],
+  ["product", "unknown_product"],
+  ["collection", "unknown_collection"],
+  ["category", "unknown_category"],
+])
 
 const toErrors = (links: LinkReference[]): ContentError[] =>
   links.slice(0, MAX_LISTED).map(({ kind, id, path }) => ({
     path,
-    code: `unknown_${kind}`,
+    code: CODES.get(kind) ?? "unknown_entry",
     message: `There is no ${kind} with the id "${id}".`,
   }))
 
-async function existingPages(
+/** The types of those that exist, by their ids. */
+async function existingEntries(
   container: MedusaContainer,
   ids: string[]
-): Promise<Set<string>> {
-  return new Set(
+): Promise<Map<string, string>> {
+  const entries =
     ids.length === 0
       ? []
       : await container
           .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-          .findPageIds(ids)
-  )
+          .findEntryTypes(ids)
+  return new Map(entries.map(({ id, type }) => [id, type]))
 }
 
 async function existingCategories(
