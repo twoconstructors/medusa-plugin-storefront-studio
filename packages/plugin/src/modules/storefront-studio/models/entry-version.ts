@@ -1,10 +1,11 @@
 import { model } from "@medusajs/framework/utils"
 import type { StoredContent } from "../../../definitions/content"
-import { entryColumns } from "../columns"
+import { defineModel, entryColumns } from "../columns"
 
 /** The draft of an entry, and every version that was published. */
-export const StorefrontStudioEntryVersion = model
-  .define("storefront_studio_entry_version", {
+export const StorefrontStudioEntryVersion = defineModel(
+  "storefront_studio_entry_version",
+  {
     ...entryColumns("sfver"),
     /** Counts up within the entry. A draft has none. */
     number: model.number().nullable(),
@@ -17,13 +18,12 @@ export const StorefrontStudioEntryVersion = model
     content: model.json<StoredContent>(),
     created_by: model.text().nullable(),
     updated_by: model.text().nullable(),
-  })
-  .indexes([
-    { on: ["entry_id"], unique: true, where: { status: "draft" } },
-    {
-      on: ["entry_id", "number"],
-      unique: true,
-      where: { number: { $ne: null } },
-    },
-  ])
-  .skipDeletedAtIndex()
+  }
+).indexes([
+  { on: ["entry_id"], unique: true, where: { status: "draft" } },
+  {
+    on: ["entry_id", "number"],
+    unique: true,
+    where: { number: { $ne: null } },
+  },
+])

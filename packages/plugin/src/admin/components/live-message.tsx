@@ -1,6 +1,6 @@
 import { CheckCircleSolid } from "@medusajs/icons"
 import { Button, toast } from "@medusajs/ui"
-import { useEffect, type ReactNode } from "react"
+import { useEffect, useId, type ReactElement, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { recordTexts, type EditedRecord } from "../lib/described-records"
 import { useTextsOf } from "../lib/type-texts"
@@ -12,7 +12,12 @@ import { useLivePage, useLiveRecord } from "../lib/use-storefronts"
 const DURATION = 8_000
 
 /** The last one, also when its time is over. */
-let shown: ReturnType<typeof toast.custom> | undefined
+let shown: string | number | undefined
+
+/** Medusa has it from 2.24.2 only. */
+const { custom } = toast as typeof toast & {
+  custom?: (message: () => ReactElement, options: object) => string | number
+}
 
 /** Before something opens that it would cover. */
 export const hideLiveMessage = () => {
@@ -94,26 +99,37 @@ export const LiveMessage = ({
   open?: string
   address?: string
 }) => {
+  // With it, React's development mode, which runs each effect twice, has one message.
+  const id = useId()
   useEffect(() => {
-    shown = toast.custom(
+    // Where it does not cover the header.
+    const options = { id, position: "bottom-right", duration: DURATION } as const
+    const link = address !== undefined && (
+      <a href={address} target="_blank" rel="noreferrer">
+        {open}
+      </a>
+    )
+    if (!custom) {
+      // In Medusa's own looks, with the link in place of the text.
+      shown = toast.success(title, { description: link || text, ...options })
+      return
+    }
+    shown = custom(
       () => (
         <Message title={title} text={text}>
           {open !== undefined &&
-            (address === undefined ? (
-              <Button type="button" size="small" variant="secondary" disabled>
-                {open}
+            (link ? (
+              <Button asChild size="small" variant="secondary">
+                {link}
               </Button>
             ) : (
-              <Button asChild size="small" variant="secondary">
-                <a href={address} target="_blank" rel="noreferrer">
-                  {open}
-                </a>
+              <Button type="button" size="small" variant="secondary" disabled>
+                {open}
               </Button>
             ))}
         </Message>
       ),
-      // Where it does not cover the header.
-      { position: "bottom-right", duration: DURATION }
+      options
     )
   }, [])
 

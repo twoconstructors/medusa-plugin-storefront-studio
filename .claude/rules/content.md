@@ -27,7 +27,7 @@ paths:
 
 The numbers at the end of a rule are its records in `docs/adr`. Open one when the line is not enough.
 
-- **Entry tables.** Every table that belongs to an entry carries `entry_id`, list items included. The names of the plugin's own models start with `StorefrontStudio`; those of a store's blocks do not. Each model has an id prefix of its own. (0002, 0012)
+- **Entry tables.** Every table that belongs to an entry carries `entry_id`, list items included. The names of the plugin's own models start with `StorefrontStudio`; those of a store's blocks do not. Each model has an id prefix of its own. Define the plugin's own with `defineModel`, never with `model.define`. (0002, 0012)
 - **Drafts stay private.** Public routes read the live tables, never a version's `content`; only the preview with its token may. (0002)
 - **One draft.** An entry has exactly one `draft` version, saved whole. A save keeps the version row's `title` and `slug` equal to its `content` and raises `revision` by one. (0002)
 - **Slug.** Treat `slug` as the page's whole address, which can have slashes, and never read a parent from it; only the server's check limits its form. (0002, 0019)
