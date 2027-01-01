@@ -1,5 +1,4 @@
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
-import type { DraftContent } from "../../definitions"
 import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
@@ -8,6 +7,7 @@ import {
   localeAddresses,
   toAddresses,
 } from "../../modules/storefront-studio/live"
+import type { PublishEntryInput } from "../../modules/storefront-studio/service"
 import { undoLiveChange } from "./medusa-texts"
 
 /**
@@ -18,12 +18,7 @@ import { undoLiveChange } from "./medusa-texts"
 export const publishEntryStep = createStep(
   "publish-entry",
   async (
-    input: {
-      id: string
-      revision: number
-      content: DraftContent
-      user_id: string | null
-    },
+    input: PublishEntryInput,
     { container }
   ) => {
     const service = container.resolve<StorefrontStudioService>(

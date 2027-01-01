@@ -11,6 +11,7 @@ import { fileOf, picker, storeImage } from "./images"
 import { item, test } from "./menus"
 import { setStorefronts } from "./preview"
 import { collectionField, collections, productPicker, source } from "./products"
+import { inDays, note, refuse } from "./schedules"
 import { makeShop, SHOP, SHOPS } from "./shops"
 import { expect, openAdmin, PHONE, setLocales } from "./test"
 
@@ -22,6 +23,9 @@ const MEDUSAS_OWN = [
   ".pointer-events-none[role=img]",
   // The X of its drawers, which has a name from Medusa 2.23.2 on.
   "kbd + button:not([aria-label])",
+  // The parts of a date in its field, which are as narrow as their digits. The calendar
+  // beside them chooses the same day.
+  ".sfs-time [role=spinbutton]",
   "aside",
   ".grid-cols-2.border-b:has(ol)",
   "[data-aria-hidden=true]",
@@ -288,6 +292,44 @@ test("the editor", async ({ page, request, post, makeProducts }) => {
   await german.click()
   await expect(field(page, "Title")).toHaveValue("Über uns")
   await check("a language", button(page, "Next missing"))
+})
+
+test("what is scheduled", async ({ page, post, sql }) => {
+  const make = async (title: string) =>
+    (await post(ENTRIES, { type: "page", title, slug: "team" })).entry.id
+  const id = await make("Team")
+  await openAdmin(page, `/storefront/pages/${id}`)
+  await button(page, "Publish").click()
+  await summary(page).getByRole("radio", { name: /^At a chosen time/ }).click()
+  await check("a chosen time", summary(page).getByRole("group", { name: "Goes live" }))
+  await page.keyboard.press("Escape")
+
+  await post(`${ENTRIES}/${id}/schedule`, { revision: 1, starts_at: inDays(17) })
+  await post(`${ENTRIES}/${id}`, { revision: 1, title: "Our team", slug: "team" })
+  await page.reload()
+  await check("what waits", note(page, /^Goes live/))
+  await button(page, "Change time").click()
+  await check("another time", dialog(page, "Change time").getByRole("button", { name: "Remove" }))
+  await page.keyboard.press("Escape")
+  await tab(page, "History").click()
+  await check("it in the history", page.locator(".sfs-version-scheduled"))
+
+  const other = await make("Our people")
+  await post(`${ENTRIES}/${other}/publish`, { revision: 1, ends_at: inDays(5) })
+  await refuse(sql, id, {
+    path: "slug",
+    code: "slug_in_use",
+    message: "",
+    used_by: { id: other, title: "Our people", sales_channel_ids: null },
+  })
+  await page.goto(`/app/storefront/pages/${id}`)
+  await check("what was refused", note(page, /^Not published/))
+  await page.goto("/app/storefront/pages")
+  await check("the list with times", page.locator(".sfs-wide").getByText(/^Goes offline/))
+  await press(page, "Actions for Our people")
+  await menuItem(page, "Unpublish").click()
+  await prompt(page).getByRole("radio", { name: /^At a chosen time/ }).click()
+  await check("an end", prompt(page).getByRole("group", { name: "Goes offline" }))
 })
 
 test("what opens over the editor's form", async ({

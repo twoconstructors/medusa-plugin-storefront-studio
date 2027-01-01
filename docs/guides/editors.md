@@ -62,7 +62,23 @@ Your developer can switch blocks off, and add others under **Your blocks**.
 
 The page is live at once. If something is missing, nothing is published, and a list above the form says what. Click an entry to go to its field.
 
-**To take a page offline,** choose **Unpublish** in its menu in the list, the three dots. The draft and all versions stay.
+**To take a page offline,** choose **Unpublish** in its menu in the list, the three dots. It goes offline at once, or **At a chosen time**. The draft and all versions stay.
+
+## Publish it later
+
+1. Click **Publish**, and choose **At a chosen time**.
+2. Fill in **Goes live**, in the time zone of your computer. Fill in **Goes offline** too if the page is for some days only, such as a sale.
+3. Click **Schedule**.
+
+The page goes live by itself, up to a minute after that time, and nobody has to be there. A blue note above the form says when.
+
+- **What goes live is the page as it was when you scheduled it.** You can go on working on it. The note then says that your changes are not included. Click **Include changes** if they should be.
+- **To choose another time,** or to remove the schedule, click **Change time** in the note. The content stays as it was scheduled.
+- **To publish it earlier,** click **Publish** and choose **Now**. That takes the schedule away.
+- **When it cannot go live at its time,** because another page got its address for example, visitors see no change. Medusa's bell shows a notification, the list says "Schedule failed", and a red note in the page says why. Correct that, and click **Schedule again**.
+- **In the list,** filter by the status "Scheduled" to see all that is waiting.
+
+Posts, descriptions, menus and site settings can be scheduled in the same way. A homepage, menus and site settings never go offline, so they have no second time.
 
 ## Choose the homepage
 
@@ -197,6 +213,8 @@ A message is personal data. Delete it when you no longer need it. Nothing else d
 | **Publish** is grey | Point at it to read why. Often nothing has changed since the last time |
 | "Not saved" | The connection is lost. Leave the page open: it tries again by itself |
 | "Visitors may not find this page" below an address | The shop has something else at such addresses, such as a product at `/products/towel` or a post at `/blog/linen`. You can publish, but choose another address unless your developer says that it works |
+| "Scheduled" | It goes live by itself, [at the time below the status](#publish-it-later) |
+| "Schedule failed" | It did not go live, or offline, at its time. Open it to read why |
 | An address is in use | Another published page has it. The message names that page |
 | "Missing image" | The image was deleted. Choose another one, or remove it |
 | A text shows "In this draft" and "Live now" | Someone changed the text in Medusa's own translation screen. Choose which one stays |

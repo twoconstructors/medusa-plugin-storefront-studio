@@ -69,6 +69,7 @@ import {
 } from "../lib/menu-names"
 import { shownPath, type Place } from "../lib/places"
 import { takeReturnedFocus } from "../lib/return-focus"
+import { markOf } from "../lib/schedule"
 import { MENUS_PATH } from "../lib/sections"
 import { useTextsOf } from "../lib/type-texts"
 import { useContentErrorText } from "../lib/use-content-error-text"
@@ -104,6 +105,7 @@ import {
 import { itemEditButton, MenuTree } from "./menu-tree"
 import { NamesAgain } from "./names-failure"
 import { PublishSummary } from "./publish-summary"
+import { ScheduleCard } from "./schedule-card"
 import { RenameMenuDialog } from "./rename-menu-dialog"
 import { RestoredMessage, RestoreQuestion, useRestore } from "./restore"
 import { focusRowMenu, RowMenu } from "./row-menu"
@@ -369,7 +371,7 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
           <div className="sfs-settings-header">
             <div className="sfs-settings-title">
               <Heading className="sfs-menu-name">{title}</Heading>
-              <StatusMark status={saved.status} />
+              <StatusMark mark={markOf(saved)} />
             </div>
             <SaveProgress state={state} className="sfs-settings-progress" />
             <LanguageChoice editor={editor} known={known} edited={edited} />
@@ -411,6 +413,7 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
               onGoTo={goTo}
               onRestoreAgain={restore.restoreAgain}
             />
+            <ScheduleCard editor={editor} />
             <LanguageNotices
               editor={editor}
               known={known}
@@ -489,6 +492,8 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
               status={edited.statuses}
               languageName={languageName}
               visibility={goesLive}
+              times={editor.times}
+              canEnd={editor.canEnd}
               onPublish={editor.publish}
               onClose={() => editor.setReviewing(false)}
             />

@@ -48,10 +48,10 @@ export const postWithDetails = <Answer>(
 ): Promise<Answer> => sendWithDetails(path, { method: "POST", body, signal })
 
 /** The same for a delete. */
-export const deleteWithDetails = (
+export const deleteWithDetails = <Answer = unknown>(
   path: string,
   signal?: AbortSignal
-): Promise<unknown> => sendWithDetails(path, { method: "DELETE", signal })
+): Promise<Answer> => sendWithDetails(path, { method: "DELETE", signal })
 
 async function sendWithDetails<Answer>(
   path: string,

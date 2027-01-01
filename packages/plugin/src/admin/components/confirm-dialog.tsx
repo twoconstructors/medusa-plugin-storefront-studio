@@ -4,6 +4,7 @@ import { useId, useState, type ComponentProps, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { useRefresh } from "../lib/entries"
 import { useErrorText } from "../lib/use-error-text"
+import { useScheduleErrorText } from "../lib/use-schedule-error-text"
 import { asShown } from "../lib/use-page-title"
 import { Failure } from "./failure"
 
@@ -55,6 +56,7 @@ export const ConfirmDialog = ({
     onSettled: () => (isStored ? refresh() : undefined),
     networkMode: "always",
   })
+  const scheduleError = useScheduleErrorText(error)
 
   return (
     <Prompt open onOpenChange={() => !isPending && onClose()}>
@@ -84,7 +86,9 @@ export const ConfirmDialog = ({
           {(children || error) && (
             <div className="flex flex-col gap-y-4 px-6 pt-4">
               {children}
-              {error && <Failure>{reason?.(error) ?? errorText(error)}</Failure>}
+              {error && <Failure>
+                  {reason?.(error) ?? scheduleError ?? errorText(error)}
+                </Failure>}
             </div>
           )}
           <Prompt.Footer>

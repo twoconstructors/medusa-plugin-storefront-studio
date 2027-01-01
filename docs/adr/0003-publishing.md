@@ -19,7 +19,8 @@ Publishing moves a draft into several live tables at once. A visitor must never 
 3. refuse an address when another live entry of the same type has it in the same language and in one of the entry's channels ([0006](0006-sales-channels-and-placements.md)); amended 2026-12-23 (D2.1), 2026-12-23 (D3.2);
 4. write the entry, its channels, its languages, its type's fields and its blocks, a store's own included ([0012](0012-custom-blocks.md)); amended 2026-12-23 (D3.2), 2026-12-26 (D10.3);
 5. add the published version;
-6. keep the addresses that the entry no longer has, as its old ones ([0019](0019-old-addresses.md)); amended 2027-01-01 (D19).
+6. keep the addresses that the entry no longer has, as its old ones ([0019](0019-old-addresses.md)); amended 2027-01-01 (D19);
+7. take away what was scheduled ([0024](0024-scheduled-publishing.md)); amended 2027-01-01 (D25).
 
 Unpublishing, deleting and undoing run under the same locks. When an operation needs several slug locks, it takes them in sorted order.
 

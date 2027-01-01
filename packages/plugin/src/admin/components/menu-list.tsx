@@ -47,7 +47,7 @@ import {
 } from "./list-parts"
 import { MenuAction } from "./menu-action"
 import { focusRowMenu, RowMenu } from "./row-menu"
-import { statusColors, StatusMark } from "./status-mark"
+import { EntryStatus, statusColors } from "./status-mark"
 import { TranslationsMark } from "./translations-mark"
 
 const CREATE_BUTTON_ID = "sfs-create-menu"
@@ -327,12 +327,12 @@ const MenuTable = ({
       </Table.Header>
       <Table.Body>
         {entries.map((entry) => {
-          const { id, status, draft, translation_status } = entry
+          const { id, draft, translation_status } = entry
           const title = menuTitle(draft.title)
           const place = known.placeName(placeOf(entry))
           const channelId = settingsChannelOf(entry)
           const user = known.userName(channelId)
-          const badge = <StatusMark status={status} />
+          const badge = <EntryStatus entry={entry} />
           // The list's search and filters go along, for the way back.
           const editor = { pathname: menuPath(id), search }
           return (

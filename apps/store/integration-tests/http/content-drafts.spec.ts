@@ -170,6 +170,9 @@ medusaIntegrationTestRunner({
             status: "draft",
             created_at: expect.stringMatching(/^\d{4}-.*Z$/),
             published_at: null,
+            ends_at: null,
+            end_refusal: null,
+            scheduled: null,
             live: null,
             placements: [],
             medusa_edits: [],
@@ -566,7 +569,7 @@ medusaIntegrationTestRunner({
           path: "slug",
           code: "slug_in_use",
           message: expect.any(String),
-          used_by: { title: "Live", sales_channel_ids: null },
+          used_by: { id: live.id, title: "Live", sales_channel_ids: null },
         }
 
         const own = await post(`/${live.id}`, { revision: 1, slug: "about" })
@@ -647,6 +650,9 @@ medusaIntegrationTestRunner({
           status: "draft",
           created_at: first.created_at,
           published_at: null,
+          ends_at: null,
+          end_refusal: null,
+          scheduled: null,
           live: null,
           placements: [],
           draft: {

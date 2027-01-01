@@ -77,17 +77,27 @@ export async function withUploaders<ImageForm extends Image>(
   }))
 }
 
-/** Entries as the admin routes return them, with who saved each draft. */
+/**
+ * Entries as the admin routes return them, with who saved each draft, and who
+ * scheduled what goes live later.
+ */
 export async function withSavers<DraftForm extends DraftSummary>(
   scope: MedusaRequest["scope"],
   entries: EntryWith<DraftForm>[]
 ) {
   const saverOf = await findSavers(
     scope,
-    entries.map(({ draft }) => draft.saved_by)
+    entries.flatMap(({ draft, scheduled }) => [
+      draft.saved_by,
+      scheduled?.scheduled_by ?? null,
+    ])
   )
   return entries.map((entry) => ({
     ...entry,
+    scheduled: entry.scheduled && {
+      ...entry.scheduled,
+      scheduled_by: saverOf(entry.scheduled.scheduled_by),
+    },
     draft: { ...entry.draft, saved_by: saverOf(entry.draft.saved_by) },
   }))
 }

@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode, type Ref } from "react"
 import { useTranslation } from "react-i18next"
 import { useVersions, type Entry, type VersionInList } from "../lib/entries"
 import { useUserId } from "../lib/images"
+import type { Schedule } from "../lib/schedule"
 import { useVersionDate } from "../lib/use-edited-at"
 import { useErrorText } from "../lib/use-error-text"
 import { Notice } from "./notice"
@@ -137,22 +138,34 @@ const Versions = ({
                   )
             }
             // Otherwise the header or the newest version says how it is.
-            mark={entry.status === "changed" && <StatusMark status="changed" />}
+            mark={entry.status === "changed" && <StatusMark mark="changed" />}
             isChosen={chosen === undefined}
             onClick={() => onChoose(undefined)}
           />
         </li>
+        {entry.scheduled && (
+          <li>
+            <ScheduledRow schedule={entry.scheduled} />
+          </li>
+        )}
         {versions.map((version, index) => {
-          const { number, published_at, published_by: by } = version
+          const { number, published_at, published_by: by, starts_at } = version
+          const name =
+            by && by.id === userId
+              ? t("storefrontStudio.editor.history.you")
+              : by?.name
           return (
             <li key={number}>
               <Row
                 ref={index === shown.current ? firstOlder : undefined}
                 title={date.onItsOwn(new Date(published_at))}
                 text={
-                  by && by.id === userId
-                    ? t("storefrontStudio.editor.history.you")
-                    : by?.name
+                  // By itself, and nobody was there.
+                  starts_at === null
+                    ? name
+                    : name === undefined
+                      ? t("storefrontStudio.editor.history.bySchedule")
+                      : t("storefrontStudio.editor.history.scheduledBy", { name })
                 }
                 mark={
                   index === 0 &&
@@ -196,6 +209,31 @@ const Versions = ({
         </Button>
       )}
     </>
+  )
+}
+
+/** What goes live later. It cannot be looked at or restored: the draft is beside it. */
+const ScheduledRow = ({ schedule }: { schedule: Schedule }) => {
+  const { t } = useTranslation()
+  const date = useVersionDate()
+  const { data: userId } = useUserId()
+  const by = schedule.scheduled_by
+  const name =
+    by && by.id === userId
+      ? t("storefrontStudio.editor.history.you")
+      : by?.name
+  return (
+    <div className="sfs-version-row sfs-version-scheduled">
+      <span className="sfs-version-name">
+        <span className="txt-compact-small-plus text-ui-fg-base">
+          {date.onItsOwn(new Date(schedule.starts_at))}
+        </span>
+        {name !== undefined && (
+          <span className="sfs-hint text-ui-fg-muted">{name}</span>
+        )}
+      </span>
+      <StatusMark mark={schedule.refusal ? "schedule_failed" : "scheduled"} />
+    </div>
   )
 }
 

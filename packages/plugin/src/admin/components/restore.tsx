@@ -70,6 +70,8 @@ export function useRestore(
   let whyNot: string | undefined
   if (reason !== undefined && reason !== "unchanged") {
     whyNot = t(`storefrontStudio.editor.publish.reasons.${reason}`)
+  } else if (state.progress === "scheduling") {
+    whyNot = t("storefrontStudio.editor.undo.scheduling")
   } else if (state.progress === "publishing") {
     whyNot = t("storefrontStudio.editor.undo.publishing", about)
   }

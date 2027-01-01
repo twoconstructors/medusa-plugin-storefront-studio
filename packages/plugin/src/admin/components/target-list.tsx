@@ -190,7 +190,7 @@ const Target = ({
               : (names.problemOf(link) ?? target?.url ?? "\u00a0")}
           </span>
         </span>
-        {isDraft && <StatusMark status="draft" />}
+        {isDraft && <StatusMark mark="draft" />}
         <span className="sfs-target-mark text-ui-fg-interactive">
           {isChosen && <CheckMini aria-hidden />}
         </span>

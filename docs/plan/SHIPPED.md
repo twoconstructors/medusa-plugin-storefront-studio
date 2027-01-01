@@ -28,5 +28,6 @@ A row is added here when a deliverable is merged.
 | [D22](D22.md) | Blog | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/28 |
 | [D23](D23.md) | The drawn looks of the second release | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/31 |
 | [D24](D24.md) | Medusa 2.23 and 2.24 | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/39 |
+| [D25](D25.md) | Scheduled publishing | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/37 |
 | [D26](D26.md) | Redirects that an editor types | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/38 |
 | [D28](D28.md) | The products of a grid in a join table | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/36 |

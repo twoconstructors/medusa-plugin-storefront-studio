@@ -17,9 +17,11 @@ import {
   type Definition,
   type DraftContent,
   type RecordIds,
+  type StoredContent,
 } from "../../definitions"
 import { recordIdsOf } from "./entries"
 import type { OldAddressRow } from "./old-addresses"
+import type { ScheduledRow } from "./schedule"
 import {
   StorefrontStudioEntryChannel,
   StorefrontStudioEntryLocale,
@@ -109,12 +111,16 @@ export type PreviousLive = {
   live: LiveState
   /** What it had as its old addresses. */
   old_addresses: OldAddressRow[]
-  /** What a publish changed in the own fields of the draft, if anything. */
+  /** What was scheduled, which a publish takes away. */
+  scheduled?: ScheduledRow | null
+  /** The end that a publish gave it. */
+  ends_at?: string | null
+  /** What a publish changed in the draft, if anything. */
   completed?: {
     /** Of the draft, which keeps it. */
     revision: number
-    before: DraftContent["fields"]
-    after: DraftContent["fields"]
+    /** What the draft was before. */
+    content: StoredContent
   }
 }
 
