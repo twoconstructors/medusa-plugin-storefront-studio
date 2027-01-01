@@ -22,7 +22,8 @@ A store owner installs one Medusa plugin, runs migrations, and builds a homepage
 **Left for later**
 
 - **Second release:** blog posts with categories, custom content types defined in code, content attached to Medusa’s categories and collections, redirects from old slugs, and addresses with slashes
-- **After that:** scheduled publishing, content in Medusa’s store search, and blocks nested inside other blocks
+- **Third release:** Medusa 2.23 and 2.24, scheduled publishing, redirects that an editor types, and a note about newer versions
+- **After that:** content in Medusa’s store search, and blocks nested inside other blocks
 - **Permissions:** at first, every admin user can edit content. Medusa’s own roles need a Medusa license key, so the plugin will support them but never require them.
 
 The target is Medusa 2.25 or later, whose admin runs on React 19.
@@ -530,7 +531,8 @@ When this order was made, the preview had not run on real hosting, so a rough ve
 5. **Site settings and menus:** the settings form, the menu tree editor, and a choice of set per channel.
 6. **Contact form:** submissions, notification and spam trap.
 7. **First release:** guides for developers and editors, accessibility checks, and the first npm release.
-8. **Second release:** redirects and nested addresses, custom content types, and content on Medusa’s categories and collections, then the blog. The order and the steps are in the [roadmap](plan/ROADMAP.md).
+8. **Second release:** redirects and nested addresses, custom content types, and content on Medusa’s categories and collections, then the blog.
+9. **Third release:** Medusa 2.23 and 2.24, scheduled publishing, typed redirects and the version note. The order and the steps are in the [roadmap](plan/ROADMAP.md).
 
 ## Development setup
 

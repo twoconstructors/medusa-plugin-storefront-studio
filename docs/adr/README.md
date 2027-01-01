@@ -26,3 +26,4 @@ Decisions that would be expensive to reverse, one file each, named `<number>-<sl
 | [0020](0020-custom-content-types.md) | Custom content types | accepted |
 | [0021](0021-content-of-collections-and-categories.md) | Content of collections and categories | accepted |
 | [0022](0022-the-blog.md) | The blog | accepted |
+| [0023](0023-medusas-patterns-first.md) | Medusa's patterns first | accepted |
