@@ -4,21 +4,7 @@ What comes next, in which order, and what can be built at the same time. What is
 
 ## Third release, 0.3.0
 
-| | Delivers | Waits for | Migration |
-| --- | --- | --- | --- |
-| D27 | Version note in Site settings | the drawn screens | no |
-
-D24, D25, D26 and D28 are in `development`. D27 goes there last, and merges `development` into itself before its gate. After the last merge, the combination gets a review of its own.
-
-**Screens first.** The screens of D27 are drawn in the "Storefront Studio screens" artifact, and the owner confirms them before they are built. What has no screen can start before that.
-
-**Medusa's patterns** ([0023](../adr/0023-medusas-patterns-first.md)) were looked up in 2.25.9. Each lane's plan names them, and where it differs.
-
-### D27. Version note
-
-Medusa has nothing to follow: `GET /admin/plugins` has names only.
-
-1. **One card in Site settings** with the installed version, a newer one and the changelog. The server asks npm at most once a day and only when the screen is opened, sends nothing but the package's name, and `updateCheck: false` turns it off.
+All of it is in `development`: D24 to D28, in [SHIPPED.md](SHIPPED.md). What is left is a review of the combination, and then the release, which is the owner's.
 
 ## Later
 
