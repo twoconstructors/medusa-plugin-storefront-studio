@@ -1,4 +1,5 @@
 /** The posts of the blog and their categories, in the admin API and the Store API. */
+import { dirname, join } from "path"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
 import {
@@ -21,9 +22,24 @@ const ENTRIES = "/admin/content/entries"
 const DE = "de-DE"
 const DAY = "2026-12-12"
 
+type Updates = Record<"up" | "down", () => Promise<void>>
+
+/** The update that moved the categories of a post out of its row. No entry point has it. */
+const toJoinTable: new () => Updates = require(
+  join(
+    dirname(require.resolve("medusa-plugin-storefront-studio/package.json")),
+    ".medusa/server/src/modules/storefront-studio/migrations",
+    "Migration20270101084656"
+  )
+).Migration20270101084656
+
+/** What happens between a publish and the later step that fails. */
+let meanwhile: () => Promise<unknown> = async () => undefined
+
 const failStep = createStep(
   "test-fail-blog",
   async (): Promise<StepResponse<null>> => {
+    await meanwhile()
     throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, "A later step")
   }
 )
@@ -431,6 +447,18 @@ medusaIntegrationTestRunner({
         (await visit("/post/one")).data.entry.fields.categories.map(
           ({ slug }: Row) => slug
         )
+      /** The table: a post, a category and its place. */
+      const stored = async (): Promise<[string, string, number][]> => {
+        const { rows } = await dbConnection.raw(
+          `select entry_id, category_id, rank
+           from storefront_studio_post_in_category order by entry_id, rank`
+        )
+        return rows.map(({ entry_id, category_id, rank }: Row) => [
+          entry_id,
+          category_id,
+          rank,
+        ])
+      }
 
       it("is gone from its posts and as a filter while it is not live", async () => {
         const care = await category("Care")
@@ -463,10 +491,114 @@ medusaIntegrationTestRunner({
           status: "published",
           draft: { fields: { categories: [news.id] } },
         })
-        const { rows } = await dbConnection.raw(
-          "select categories from storefront_studio_post"
+        expect(await stored()).toEqual([[one.id, news.id, 0]])
+      })
+
+      it("is in the table in the order of the post, and only while that is live", async () => {
+        const care = await category("Care")
+        const news = await category("News")
+        const tips = await category("Tips")
+        const one = await livePost("one", { categories: [care.id, news.id] })
+        expect(await stored()).toEqual([
+          [one.id, care.id, 0],
+          [one.id, news.id, 1],
+        ])
+
+        const again = await publish(
+          await save(one, { fields: { categories: [tips.id, news.id, care.id] } })
         )
-        expect(rows).toEqual([{ categories: [news.id] }])
+        expect(await ofPost()).toEqual(["tips", "news", "care"])
+        expect((await visit("/post")).data.entries[0].fields.categories).toEqual(
+          (await visit("/post/one")).data.entry.fields.categories
+        )
+        await change(`/${again.id}/unpublish`)
+        expect(await stored()).toEqual([])
+
+        await publish(again)
+        await remove(again)
+        expect(await stored()).toEqual([])
+      })
+
+      it("is back on its posts after a publish that fails, unless it is deleted", async () => {
+        const care = await category("Care")
+        const news = await category("News")
+        const one = await livePost("one", { categories: [care.id, news.id] })
+        const fail = async ({ id, draft }: Row) => {
+          const { errors } = await failingPublishWorkflow(getContainer()).run({
+            input: { id, revision: draft.revision, user_id: null },
+            throwOnError: false,
+          })
+          expect(errors).toHaveLength(1)
+        }
+
+        const none = await save(one, { fields: { categories: [] } })
+        await fail(none)
+        expect(await ofPost()).toEqual(["care", "news"])
+
+        meanwhile = async () => await remove(care)
+        try {
+          await fail(none)
+        } finally {
+          meanwhile = async () => undefined
+        }
+        expect(await ofPost()).toEqual(["news"])
+        expect(await stored()).toEqual([[one.id, news.id, 1]])
+      })
+
+      it("is moved from the row of each post by the update to this table", async () => {
+        const care = await category("Care")
+        const news = await category("News")
+        const gone = await createCategory("Gone")
+        const one = await livePost("one", { categories: [news.id, care.id] })
+        const two = await livePost("two", { categories: [care.id] })
+        await livePost("none")
+        await createPost("draft", { categories: [care.id] })
+        const run = async (direction: "up" | "down") => {
+          const queries: string[] = []
+          const migration: Updates = Object.assign(
+            Object.create(toJoinTable.prototype),
+            { addSql: (query: string) => queries.push(query) }
+          )
+          await migration[direction]()
+          for (const query of queries) {
+            await dbConnection.raw(query)
+          }
+        }
+
+        await run("down")
+        // As it was before: the id of a category that was deleted stayed, and a
+        // page is none.
+        await dbConnection.raw(
+          `update storefront_studio_post set categories = ? || categories
+           where entry_id = ?`,
+          [[gone.id, two.id], one.id]
+        )
+        await dbConnection.raw("delete from storefront_studio_entry where id = ?", [
+          gone.id,
+        ])
+        await run("up")
+
+        expect(await stored()).toEqual(
+          expect.arrayContaining([
+            [one.id, news.id, 2],
+            [one.id, care.id, 3],
+            [two.id, care.id, 0],
+          ])
+        )
+        expect(await stored()).toHaveLength(3)
+        expect(await ofPost()).toEqual(["news", "care"])
+        expect(await slugs("?category=care")).toEqual(["two", "one"])
+      })
+
+      it("is refused by the database when it is not there", async () => {
+        const one = await livePost("one")
+        await expect(
+          dbConnection.raw(
+            `insert into storefront_studio_post_in_category
+               (id, entry_id, category_id, rank) values ('a', ?, 'nobody', 0)`,
+            [one.id]
+          )
+        ).rejects.toMatchObject({ code: "23503" })
       })
 
       it("is off in a language for its posts too", async () => {

@@ -2,6 +2,7 @@ import { MedusaError } from "@medusajs/framework/utils"
 import {
   blockTypes,
   contentTypes,
+  joinsOf,
   listsIn,
   listsOf,
   ORIGINAL,
@@ -137,14 +138,22 @@ export const NOT_LIVE: LiveState = {
 const channelModel = StorefrontStudioEntryChannel.name
 export const localeModel = StorefrontStudioEntryLocale.name
 
+/** The names of the models of join tables, such as that of a post's categories. */
+const joinModels = (): string[] =>
+  [...contentTypes.values()].flatMap((type) =>
+    joinsOf(type).map(([, { model }]) => model)
+  )
+
 /**
  * The names of the models with the rows of a live entry: its channels, its
- * languages, and the fields of its type, its blocks and the items in both.
+ * languages, the entries that it names, and the fields of its type, its blocks and
+ * the items in both.
  */
 export function liveModels(): string[] {
   return [
     channelModel,
     localeModel,
+    ...joinModels(),
     ...[...contentTypes.values(), ...blockTypes.values()].flatMap(
       (definition) => [
         definition.model,
@@ -156,8 +165,8 @@ export function liveModels(): string[] {
 
 /**
  * The live rows of checked content. A block and an item of a list have the id that
- * their draft has. The rows of the type's own fields, of a channel and of a
- * language keep theirs while they stay.
+ * their draft has. The rows of the type's own fields, of a channel, of a language and
+ * of an entry that it names keep theirs while they stay.
  */
 export function toLiveRows(
   entry: { id: string; type: string },
@@ -188,6 +197,17 @@ export function toLiveRows(
         is_enabled,
       })
     ),
+  }
+  const joins = joinsOf(type)
+  for (const [name, { model, column }] of joins) {
+    const ids = new Map(current[model]?.map((row) => [row[column], row.id]))
+    const named = content.fields[name]
+    rows[model] = (Array.isArray(named) ? named : []).map((id, rank) => ({
+      id: ids.get(id),
+      entry_id: entry.id,
+      [column]: id,
+      rank,
+    }))
   }
   /** The row of a type or a block, and those of the items in its lists. */
   const add = (
@@ -223,7 +243,12 @@ export function toLiveRows(
       )
     }
   }
-  add(type, content.fields, { id: current[type.model]?.[0]?.id }, {})
+  const inOwnRow = Object.fromEntries(
+    Object.entries(content.fields).filter(
+      ([name]) => !joins.some(([join]) => join === name)
+    )
+  )
+  add(type, inOwnRow, { id: current[type.model]?.[0]?.id }, {})
   content.blocks.forEach(({ id, type: blockType, locales, fields }, rank) =>
     add(
       definitionOf(blockTypes, blockType),
@@ -240,12 +265,13 @@ export function translatedRowIds(
   entryId: string,
   { published_at, rows }: Pick<LiveState, "published_at" | "rows">
 ): string[] {
+  const without = [channelModel, localeModel, ...joinModels()]
   return published_at === null
     ? []
     : [
         entryId,
         ...Object.entries(rows).flatMap(([model, modelRows]) =>
-          model === channelModel || model === localeModel
+          without.includes(model)
             ? []
             : modelRows.flatMap(({ id }) => (id === undefined ? [] : [id]))
         ),
@@ -262,6 +288,30 @@ export function typeRowId(
 ): string | undefined {
   const definition = contentTypes.get(type)
   return definition && String(rows[definition.model]?.[0]?.id)
+}
+
+/**
+ * The own fields of a live entry, as its type's table has them, with the ids that are
+ * in a join table. Without the items of lists.
+ */
+export function ownRow(
+  definition: Pick<Definition, "model" | "fields">,
+  rows: LiveRows
+): LiveRow {
+  return {
+    ...rows[definition.model]?.[0],
+    ...Object.fromEntries(
+      joinsOf(definition).map(([name, { model, column }]) => [
+        name,
+        [...(rows[model] ?? [])].sort(byRank).map((row) => row[column]),
+      ])
+    ),
+  }
+}
+
+/** For rows with a `rank`: blocks, items of a list and entries that are named. */
+export function byRank(a: LiveRow, b: LiveRow): number {
+  return Number(a.rank) - Number(b.rank)
 }
 
 /** The live channels in the form that content has them. */

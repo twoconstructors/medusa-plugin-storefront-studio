@@ -63,6 +63,7 @@ medusaIntegrationTestRunner({
           "storefront_studio_placement",
           "storefront_studio_post",
           "storefront_studio_post_category",
+          "storefront_studio_post_in_category",
           "storefront_studio_product_description",
           "storefront_studio_product_grid",
           "storefront_studio_rich_text",
@@ -281,6 +282,7 @@ medusaIntegrationTestRunner({
           "StorefrontStudioPlacement",
           "StorefrontStudioPost",
           "StorefrontStudioPostCategory",
+          "StorefrontStudioPostInCategory",
           "StorefrontStudioProductDescription",
           "StorefrontStudioProductGrid",
           "StorefrontStudioRichText",
@@ -312,9 +314,10 @@ medusaIntegrationTestRunner({
           ),
         ]) {
           const table = toTableName(definition.model)
-          // The items of a list are in a table of their own.
+          // The items of a list are in a table of their own, and so are the
+          // categories of a post.
           const fields = Object.entries(definition.fields).filter(
-            ([, { kind }]) => kind !== "list"
+            ([, { kind }]) => kind !== "list" && kind !== "entries"
           )
 
           expect(names).toEqual(

@@ -1,4 +1,4 @@
-import type { FieldDefinition, ListDefinition } from "./fields"
+import type { EntriesTable, FieldDefinition, ListDefinition } from "./fields"
 import type { RecordKind } from "./records"
 
 export type Definition<Field = FieldDefinition | ListDefinition> = {
@@ -75,6 +75,21 @@ export function listsOf({
   return Object.entries(fields).flatMap(
     ([name, field]): [string, ListDefinition][] =>
       field.kind === "list" ? [[name, field]] : []
+  )
+}
+
+/** The fields of a content type whose live entries are in a join table, by name. */
+export function joinsOf({
+  fields,
+}: Pick<Definition, "fields">): [
+  name: string,
+  join: EntriesTable & { entryType: string },
+][] {
+  return Object.entries(fields).flatMap(
+    ([name, field]): ReturnType<typeof joinsOf> =>
+      field.kind !== "list" && field.table && field.entryType !== undefined
+        ? [[name, { ...field.table, entryType: field.entryType }]]
+        : []
   )
 }
 

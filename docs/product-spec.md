@@ -65,7 +65,8 @@ Everything an editor creates is an entry. One shared table holds what all entrie
 | Table | Main columns | Purpose |
 | --- | --- | --- |
 | `storefront_studio_entry` | `type`, `title`, `slug`, `record_id`, an “all channels” switch, `published_at` | The published entry; `record_id` is the Medusa product it describes, if any |
-| One per content type, such as `storefront_studio_page` | `entry_id` and the type’s own fields | Fields of pages, posts, post categories, settings, menus and product descriptions. A post has the ids of its categories in its own row |
+| One per content type, such as `storefront_studio_page` | `entry_id` and the type’s own fields | Fields of pages, posts, post categories, settings, menus and product descriptions |
+| `storefront_studio_post_in_category` | `entry_id`, `category_id`, `rank` | The categories of a live post, in order |
 | One per block type, such as `storefront_studio_hero` | `entry_id`, `rank`, `locales`, and the block’s own fields | The published blocks |
 | One per list, such as `storefront_studio_faq_item` or `storefront_studio_menu_item` | `entry_id`, the parent’s id, `rank`, and the item’s fields | Items inside a block or a content type |
 | `storefront_studio_entry_locale` | `entry_id`, `locale`, `slug`, `is_enabled` | The address in each translated language, and whether that language is live |

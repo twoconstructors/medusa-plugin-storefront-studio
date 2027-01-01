@@ -17,7 +17,10 @@ export const postType: ContentTypeDefinition = {
     cover: field.image({ label: "Cover image" }),
     author: field.text(),
     date: publishDayField(),
-    categories: entriesField({ entryType: POST_CATEGORY }),
+    categories: entriesField({
+      entryType: POST_CATEGORY,
+      table: { model: "StorefrontStudioPostInCategory", column: "category_id" },
+    }),
     seo_title: field.text({ label: "Title" }),
     seo_description: field.textarea({ label: "Description" }),
     seo_image: field.image({ label: "Sharing image" }),

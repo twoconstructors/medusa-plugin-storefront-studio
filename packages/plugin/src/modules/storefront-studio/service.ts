@@ -29,6 +29,7 @@ import {
   itemsIn,
   listNamed,
   listsIn,
+  joinsOf,
   listsOf,
   mapItems,
   recordIn,
@@ -856,7 +857,7 @@ export default class StorefrontStudioService extends MedusaService({
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive }> {
     const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
     const { row, draft, version, live, old_addresses, placements, completed } =
-      await inTurn([input.id, ...imageIds], () =>
+      await inTurn([input.id, ...namedEntryIds(input.content), ...imageIds], () =>
         this.publishEntry_(input, imageIds, sharedContext)
       )
     return {
@@ -1509,8 +1510,9 @@ export default class StorefrontStudioService extends MedusaService({
     next: LiveState,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<EntryRow> {
+    const nextRows = await withoutGone(next.rows, sharedContext)
     for (const [model, table] of this.live_) {
-      const rows = (next.rows[model] ?? []).map((row) => toRowData(row))
+      const rows = (nextRows[model] ?? []).map((row) => toRowData(row))
       const kept = new Set(rows.map((row) => row.id))
       const removed = (current[model] ?? []).flatMap((row) =>
         row.id !== undefined && !kept.has(row.id) ? [row.id] : []
@@ -2437,7 +2439,15 @@ export default class StorefrontStudioService extends MedusaService({
       }
       where e.type = ? and e.published_at is not null and e.deleted_at is null
         and ${isInChannels(channelIds)} ${isOn}
-        ${category ? "and ? = any(p.categories)" : ""}`
+        ${
+          category
+            ? `and exists (
+                 select 1 from storefront_studio_post_in_category c
+                 where c.entry_id = e.id and c.category_id = ?
+                   and c.deleted_at is null
+               )`
+            : ""
+        }`
     const values = [
       type,
       ...channelIds,
@@ -2467,6 +2477,7 @@ export default class StorefrontStudioService extends MedusaService({
     const shown = [
       definition.model,
       ...listsOf(definition).map(([, list]) => list.model),
+      ...joinsOf(definition).map(([, join]) => join.model),
       localeModel,
     ]
     const rowsByEntry = new Map<unknown, LiveRows>(
@@ -4677,6 +4688,50 @@ function isInChannels(channelIds: string[]): string {
 function textArray(texts: string[]): string {
   return `array[${texts.map(() => "?").join(", ")}]::text[]`
 }
+
+/**
+ * The rows without those of a join table that name an entry that is gone, which an
+ * undo can have, or a publish when it is deleted meanwhile. The others cannot be
+ * deleted until the transaction ends. Before any of the rows is written, or a delete
+ * of one of them and this would wait for each other.
+ */
+async function withoutGone(
+  rows: LiveRows,
+  sharedContext: Context
+): Promise<LiveRows> {
+  const result = { ...rows }
+  for (const type of contentTypes.values()) {
+    for (const [, { model, column, entryType }] of joinsOf(type)) {
+      const ids = (rows[model] ?? []).map((row) => String(row[column]))
+      if (ids.length === 0) {
+        continue
+      }
+      const found = await read<{ id: string }>(
+        `select id from storefront_studio_entry
+         where id in (${ids.map(() => "?").join(", ")}) and type = ?
+           and deleted_at is null
+         order by id for key share`,
+        [...ids, entryType],
+        sharedContext
+      )
+      const known = new Set<unknown>(found.map(({ id }) => id))
+      result[model] = rows[model].filter((row) => known.has(row[column]))
+    }
+  }
+  return result
+}
+
+/**
+ * The ids of the entries that content names, which a publish has to lock. Without its
+ * type, which is not known yet, so it can have too many.
+ */
+const namedEntryIds = ({ fields }: DraftContent): string[] =>
+  [...contentTypes.values()].flatMap((type) =>
+    joinsOf(type).flatMap(([name]) => {
+      const ids = fields[name]
+      return Array.isArray(ids) ? ids.map(String) : []
+    })
+  )
 
 /** A workflow turns the dates of what it undoes into texts. */
 function toRowData({ created_at, ...row }: LiveRow): LiveRow {
