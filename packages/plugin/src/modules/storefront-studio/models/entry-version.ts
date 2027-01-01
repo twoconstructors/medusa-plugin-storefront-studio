@@ -1,14 +1,15 @@
 import { model } from "@medusajs/framework/utils"
 import type { StoredContent } from "../../../definitions/content"
-import { entryColumns } from "../columns"
+import { defineModel, entryColumns } from "../columns"
 import type { Refusal } from "../schedule"
 
 /**
  * The draft of an entry, the version that is to go live at a chosen time, if there
  * is one, and every version that was published.
  */
-export const StorefrontStudioEntryVersion = model
-  .define("storefront_studio_entry_version", {
+export const StorefrontStudioEntryVersion = defineModel(
+  "storefront_studio_entry_version",
+  {
     ...entryColumns("sfver"),
     /** Counts up within the entry. Only a published version has one. */
     number: model.number().nullable(),
@@ -32,23 +33,22 @@ export const StorefrontStudioEntryVersion = model
     refusal: model.json<Refusal>().nullable(),
     created_by: model.text().nullable(),
     updated_by: model.text().nullable(),
-  })
-  .indexes([
-    { on: ["entry_id"], unique: true, where: { status: "draft" } },
-    {
-      // The generated name would be that of the index above.
-      name: "IDX_storefront_studio_entry_version_scheduled_unique",
-      on: ["entry_id"],
-      unique: true,
-      where: { status: "scheduled" },
-    },
-    // What the job looks for every minute.
-    { on: ["starts_at"], where: { status: "scheduled" } },
-    { on: ["ends_at"], where: { ends_at: { $ne: null } } },
-    {
-      on: ["entry_id", "number"],
-      unique: true,
-      where: { number: { $ne: null } },
-    },
-  ])
-  .skipDeletedAtIndex()
+  }
+).indexes([
+  { on: ["entry_id"], unique: true, where: { status: "draft" } },
+  {
+    // The generated name would be that of the index above.
+    name: "IDX_storefront_studio_entry_version_scheduled_unique",
+    on: ["entry_id"],
+    unique: true,
+    where: { status: "scheduled" },
+  },
+  // What the job looks for every minute.
+  { on: ["starts_at"], where: { status: "scheduled" } },
+  { on: ["ends_at"], where: { ends_at: { $ne: null } } },
+  {
+    on: ["entry_id", "number"],
+    unique: true,
+    where: { number: { $ne: null } },
+  },
+])

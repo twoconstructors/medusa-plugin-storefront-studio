@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 import { suggestSlug } from "../../definitions/slug"
 import { POST_CATEGORY } from "./edited-type"
 import { ENTRIES, QUERY_KEY, type EntryList } from "./entries"
-import { sdk } from "./sdk"
+import { postWithDetails, sdk } from "./sdk"
 import { isRefusal } from "./use-error-text"
 import { usePageTitle } from "./use-page-title"
 
@@ -72,12 +72,9 @@ export const useCreateCategory = () => {
   }
   const send = async (title: string) => {
     try {
-      const { entry } = await sdk.client.fetch<{ entry: { id: string } }>(
+      const { entry } = await postWithDetails<{ entry: { id: string } }>(
         ENTRIES,
-        {
-          method: "POST",
-          body: { type: POST_CATEGORY, title, slug: suggestSlug(title) },
-        }
+        { type: POST_CATEGORY, title, slug: suggestSlug(title) }
       )
       // The category has its name from there. Without it, it says so by itself.
       await refetch()

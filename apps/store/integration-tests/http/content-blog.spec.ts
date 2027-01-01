@@ -331,7 +331,10 @@ medusaIntegrationTestRunner({
               today: "2026-12-12T10:00:00Z",
             },
           })
-        ).rejects.toThrow("`today` must be a day")
+        ).rejects.toMatchObject({
+          // In older versions of Medusa, a workflow rejects with an object that is no `Error`.
+          message: expect.stringContaining("`today` must be a day"),
+        })
       })
 
       it("is empty again when a later step of the publish fails", async () => {
@@ -344,7 +347,9 @@ medusaIntegrationTestRunner({
           failingPublishWorkflow(getContainer()).run({
             input: { id, revision: draft.revision, user_id: null },
           })
-        ).rejects.toThrow("A later step")
+        ).rejects.toMatchObject({
+          message: expect.stringContaining("A later step"),
+        })
         expect((await visit("/post/undone")).status).toBe(404)
         const { rows } = await dbConnection.raw(
           "select * from storefront_studio_post"

@@ -1,4 +1,5 @@
 import type { APIRequestContext, Page, Route } from "@playwright/test"
+import { closeX } from "./editor"
 import { expect, openAdmin, PHONE, setLocales, signIn, test } from "./test"
 
 const PATH = "/storefront/media"
@@ -294,7 +295,7 @@ test("leaving asks before it drops what is not saved", async ({
   const ways = [
     () => page.keyboard.press("Escape"),
     () => button(page, "Cancel").click(),
-    () => button(page, "Close").click(),
+    () => closeX(drawer(page)).click(),
     () => page.goBack(),
   ]
   for (const leave of ways) {

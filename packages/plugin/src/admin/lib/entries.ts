@@ -30,7 +30,7 @@ import type {
 } from "./draft-store"
 import type { MedusaEdit } from "./medusa-edits"
 import { listPlacements } from "./placements"
-import { DetailedError, postWithDetails, sdk } from "./sdk"
+import { deleteWithDetails, DetailedError, postWithDetails, sdk } from "./sdk"
 import type { LanguageStatus } from "./translation-status"
 import { isMissing, isRefusal } from "./use-error-text"
 
@@ -448,13 +448,10 @@ export async function createPreviewToken(
   id: string,
   version?: number
 ): Promise<string> {
-  const { token } = await sdk.client.fetch<{ token: string }>(
+  const { token } = await postWithDetails<{ token: string }>(
     `${pathOf(id)}/preview-token`,
-    {
-      method: "POST",
-      body: { version },
-      signal: AbortSignal.timeout(ENTRY_TIMEOUT),
-    }
+    { version },
+    AbortSignal.timeout(ENTRY_TIMEOUT)
   )
   return token
 }
@@ -534,9 +531,9 @@ export const useRefreshLists = () => {
  * repeated.
  */
 export const createEntryFor = (kind: RecordKind, id: string) =>
-  sdk.client.fetch<{ entry: Entry }>(ENTRIES, {
-    method: "POST",
-    body: { type: kind, [RECORD_KEYS[kind]]: id },
+  postWithDetails<{ entry: Entry }>(ENTRIES, {
+    type: kind,
+    [RECORD_KEYS[kind]]: id,
   })
 
 /** Loads again what the screen shows, and is done when that is there. */
@@ -546,15 +543,13 @@ export const useRefresh = () => {
 }
 
 export const duplicateEntry = (id: string) =>
-  sdk.client.fetch<{ entry: ListedEntry }>(`${ENTRIES}/${id}/duplicate`, {
-    method: "POST",
-  })
+  postWithDetails<{ entry: ListedEntry }>(`${ENTRIES}/${id}/duplicate`)
 
 export const unpublishEntry = (id: string) =>
-  sdk.client.fetch(`${ENTRIES}/${id}/unpublish`, { method: "POST" })
+  postWithDetails(`${ENTRIES}/${id}/unpublish`)
 
 export const deleteEntry = (id: string) =>
-  sdk.client.fetch(`${ENTRIES}/${id}`, { method: "DELETE" })
+  deleteWithDetails(`${ENTRIES}/${id}`)
 
 /**
  * Deletes an entry for good. One that is gone already, or whose answer was lost, counts
