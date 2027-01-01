@@ -10,8 +10,9 @@ What comes next, in which order, and what can be built at the same time. What is
 | D25 | Scheduled publishing | steps 4 and 5: the drawn screens | yes |
 | D26 | Redirects that an editor types | steps 3 and 4: the drawn screens | yes |
 | D27 | Version note in Site settings | the drawn screens | no |
+| D28 | The products of a grid in a join table | nothing | yes |
 
-All four can be built side by side, and go into `development` in the order D24, D26, D25, D27. Each merges `development` into itself before its gate, and makes its migration again when another one was merged first. Expect conflicts in `service.ts`, `en.json`, the plugin's README and the tests that list all tables. After the last merge, the combination gets a review of its own.
+All five can be built side by side, and go into `development` in the order D24, D28, D26, D25, D27. Each merges `development` into itself before its gate, and makes its migration again when another one was merged first. Expect conflicts in `service.ts`, `en.json`, the plugin's README and the tests that list all tables. After the last merge, the combination gets a review of its own.
 
 **Screens first.** The screens of D25, D26 and D27 are drawn in the "Storefront Studio screens" artifact, and the owner confirms them before they are built. What has no screen can start before that.
 
@@ -51,8 +52,18 @@ Medusa has nothing to follow: `GET /admin/plugins` has names only.
 
 1. **One card in Site settings** with the installed version, a newer one and the changelog. The server asks npm at most once a day and only when the screen is opened, sends nothing but the package's name, and `updateCheck: false` turns it off.
 
+### D28. The products of a grid in a join table
+
+Medusa's way: a module link, which is a join table between two modules. It does not fit here for the reason that [0023](../adr/0023-medusas-patterns-first.md) gives for sales channels: a publish goes live in one transaction, and a link's table is not part of it. So it is a table of the plugin's own, as for the categories of a post (D22). The owner decided on 2027-01-01 to have it.
+
+1. **The table:** a row for each product of a live grid, with the entry, the block, the product and its place, and an index on the product. The migration moves the products of the live grids there and drops the column `products`. The rows of a product that is deleted in Medusa go too, by the subscriber that is there already. Drafts and versions keep their list of ids, and the Store API and the editor stay the same.
+2. **Blocks and types of stores, and the guides:** a `field.products()` of a store keeps its `model.array()` column, which stays what the Store API reads. A publish also writes its products to the table, so that a lookup by product finds them. What was published before is in it from its next publish. [0012](../adr/0012-custom-blocks.md) says so.
+
+Not in it: a list of the pages that show a product. The table makes it possible.
+
 ## Later
 
+- "Used on these pages" on a product, from the table of D28
 - A page tree with parents, in place of typed addresses with slashes
 - Content in Medusa's store search
 - Blocks nested inside other blocks

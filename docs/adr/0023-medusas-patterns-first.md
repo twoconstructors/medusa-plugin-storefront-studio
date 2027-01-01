@@ -38,7 +38,8 @@ The categories of a post were first a list of ids in the post's own row ([0022](
 | Rows are deleted for good, not hidden | The owner's choice: hidden rows are out of an editor's reach ([0002](0002-entries-drafts-and-versions.md)) |
 | `entry_id` is a column without a relation or a foreign key | The tables of a store's own blocks are in another module ([0002](0002-entries-drafts-and-versions.md), [0012](0012-custom-blocks.md)) |
 | The sales channels of an entry are rows of our own table, not a module link | They go live in the one transaction of a publish, which a link's table is not part of ([0003](0003-publishing.md), [0006](0006-sales-channels-and-placements.md)) |
-| The live products of a product grid are a list of ids in its row | Blocks of stores have the same column since 0.1.0, so each would need a migration ([0012](0012-custom-blocks.md)). For the owner to confirm with the plan of the third release |
+| The products of a live product grid get a join table of our own, not a module link (D28; until then they are a list of ids in its row) | The same: they go live in the transaction of a publish |
+| The products in a store's own block are a list of ids in its row | Stores have that column since 0.1.0, and each would need a migration ([0012](0012-custom-blocks.md)). From D28 on, a publish also writes them to the join table |
 | A draft and a version are one JSON document | They are snapshots, which nothing joins ([0002](0002-entries-drafts-and-versions.md)) |
 
 ## Consequences
