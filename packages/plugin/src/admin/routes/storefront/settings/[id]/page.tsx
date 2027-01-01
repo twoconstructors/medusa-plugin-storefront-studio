@@ -1,4 +1,5 @@
 import { useParams } from "react-router-dom"
+import { PluginVersion } from "../../../../components/plugin-version"
 import { SettingsForm } from "../../../../components/settings-form"
 import { StorefrontLayout } from "../../../../components/storefront-layout"
 
@@ -8,6 +9,7 @@ const ChannelSettingsPage = () => {
   return (
     <StorefrontLayout>
       <SettingsForm key={id} id={id} />
+      <PluginVersion />
     </StorefrontLayout>
   )
 }

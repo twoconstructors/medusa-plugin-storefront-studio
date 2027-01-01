@@ -27,6 +27,7 @@ describe("parseOptions", () => {
         category: "/categories/:handle",
       },
       formNotifications: null,
+      updateCheck: true,
     }
     expect(parseOptions()).toEqual(none)
     expect(
@@ -36,6 +37,7 @@ describe("parseOptions", () => {
         storefronts: null,
         menus: null,
         formNotifications: null,
+        updateCheck: null,
       })
     ).toEqual(none)
   })
@@ -75,6 +77,16 @@ describe("parseOptions", () => {
     ],
   ])("refuses %s of %j", (path, menus) => {
     expect(() => parseOptions({ menus })).toThrow(`The option "${path}"`)
+  })
+
+  it("asks npm for a newer version unless it is switched off", () => {
+    expect(parseOptions({ updateCheck: true }).updateCheck).toBe(true)
+    expect(parseOptions({ updateCheck: false }).updateCheck).toBe(false)
+    for (const updateCheck of ["false", 0, {}]) {
+      expect(() => parseOptions({ updateCheck })).toThrow(
+        'The option "updateCheck"'
+      )
+    }
   })
 
   it("has the store's own paths, also for the products of its storefronts", () => {

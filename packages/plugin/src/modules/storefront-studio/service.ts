@@ -176,6 +176,7 @@ import {
   type PlacementSummary,
   type PreviousPlacement,
 } from "./placements"
+import { installedVersion, isNewer, UpdateCheck } from "./plugin-version"
 import {
   findConflicts,
   ownAddress,
@@ -365,6 +366,7 @@ export default class StorefrontStudioService extends MedusaService({
   ...models,
 }) {
   protected readonly logger_: Logger
+  private readonly updateCheck_ = new UpdateCheck()
   protected readonly repository_: Dependencies["baseRepository"]
   protected readonly entries_: Dependencies["storefrontStudioEntryService"]
 
@@ -478,6 +480,27 @@ export default class StorefrontStudioService extends MedusaService({
   /** Whom to tell about a form's message. `null` when nobody is to be told. */
   async getFormNotifications(): Promise<FormNotifications | null> {
     return this.options_.formNotifications
+  }
+
+  /**
+   * The installed version of the plugin, and a newer one if npm has one. `checked_at` is
+   * `null` when that is not known: npm has not answered, or the option is off.
+   */
+  async getPluginVersion(): Promise<{
+    version: string
+    newer_version: string | null
+    checked_at: Date | null
+  }> {
+    const version = installedVersion()
+    const latest = this.options_.updateCheck
+      ? await this.updateCheck_.latest()
+      : null
+    return {
+      version,
+      newer_version:
+        latest && isNewer(latest.version, version) ? latest.version : null,
+      checked_at: latest?.checkedAt ?? null,
+    }
   }
 
   /**

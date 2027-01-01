@@ -99,6 +99,7 @@ export async function startStore(worker: number, isCaching: boolean) {
     const store = medusa(storeLog, ["start", "--host", host, "--port", port], {
       DATABASE_URL: databaseUrl,
       STOREFRONT_URL: storefrontUrl,
+      UPDATE_CHECK: "false",
       ...cacheEnv,
     })
     running.push(store)

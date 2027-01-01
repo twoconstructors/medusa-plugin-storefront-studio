@@ -200,6 +200,8 @@ To take it offline, choose **Unpublish** in the menu beside **Edit**. Its name a
 
 In a store with several sales channels, each can have settings of its own. It then uses only those, and nothing of the default ones.
 
+At the bottom is the version of Storefront Studio. When it says that a newer one is available, **What's new** lists what changed, and your developer can install it.
+
 ## Read messages from visitors
 
 **Form messages** has what people sent through a contact form. Click a name to read a message. **Reply by email** opens your mail program.

@@ -125,6 +125,16 @@ Each message sends an email, so a script that sends many fills the mailbox too. 
 
 For anything else, such as an address for each sales channel, leave the option out and write a subscriber for [the event](#when-a-message-arrives).
 
+### Newer versions
+
+[Site settings](#site-settings) says whether npm has a newer version of the plugin. For that, your server asks `registry.npmjs.org` when someone opens that screen, at most once a day, or again after a restart. Each server process asks for itself. It sends the name of the package and nothing about your store. To switch that off:
+
+```ts
+options: { updateCheck: false }
+```
+
+The screen then has only the installed version and the changelog. When npm does not answer, it has what npm said last, if anything.
+
 ### Your own blocks
 
 A block of your own has a model in a module of your store and a definition in the plugin's options. The definition gives it a form in [the editor](#the-editor) and the checks on the server, so it needs no admin code. It is translated, previewed, published and returned by the Store API like the plugin's own blocks. This guide makes a Testimonial, a quote with a name and a photo.
@@ -535,6 +545,8 @@ These are the default settings. They apply to every sales channel that has no se
 - **To go back to the default settings,** use **Delete these settings** in the menu at the end of the bar. They take over at once. The channel's own are deleted for good, with their translations and their history. The default settings cannot be deleted.
 - **When a sales channel is deleted** in Medusa, its settings are too.
 - **When your role may not see sales channels,** they are shown without their names, and you cannot add settings for one.
+
+**Below the form** is the installed version of the plugin, whether there is [a newer one](#newer-versions), and a link to the changelog.
 
 ### The editor
 
@@ -1070,6 +1082,7 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/links` | [Describes the targets](#write-a-link) of links: their names, addresses and languages, and whether visitors can reach them |
 | `GET /admin/content/storefronts` | Returns `{ storefronts }`, [the option](#storefronts) with all its keys, `page_path`, which is [`paths.page`](#paths), and `paths` with the path of each type that has addresses, and with that of a `collection` and of a `category`, by its name: `sales_channel_ids` is `null` for all channels |
 | `GET /admin/content/languages` | Returns `{ languages, original }`: the store's languages that pages can be translated to, each as `{ code, name }`, and in the same form your `defaultLocale`, or `null` without it |
+| `GET /admin/content/version` | Returns `{ version, newer_version, checked_at }`: the installed version of the plugin, a newer one or `null`, and when [npm](#newer-versions) last answered. `checked_at` is `null` when it has not, or with `updateCheck: false`. Asking this route can ask npm |
 | `GET /admin/content/placements` | Lists the homepages and whose site settings there are, as `{ id, role, sales_channel_id, entry_id }` with the `role` `homepage` or `settings`, with `offset` and `limit` |
 | `POST /admin/content/placements` | Sets or replaces a homepage, at once |
 | `DELETE /admin/content/placements/:id` | Removes a channel's own homepage, so that the default takes over |
