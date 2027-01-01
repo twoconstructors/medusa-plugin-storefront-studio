@@ -1,7 +1,7 @@
 {
   "name": "medusa-plugin-storefront-studio",
-  "version": "0.1.0",
-  "description": "Content pages, navigation menus, site settings and rich product descriptions for Medusa, managed in the Medusa admin.",
+  "version": "0.2.0",
+  "description": "Content pages, a blog, navigation menus, site settings and rich product descriptions for Medusa, managed in the Medusa admin.",
   "author": "twoconstructors",
   "license": "MIT",
   "homepage": "https://github.com/twoconstructors/medusa-plugin-storefront-studio#readme",
@@ -37,6 +37,7 @@
     "cms",
     "content",
     "pages",
+    "blog",
     "navigation"
   ],
   "scripts": {
