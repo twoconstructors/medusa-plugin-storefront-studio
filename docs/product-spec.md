@@ -352,7 +352,7 @@ The editor sends the frame a new token before the old one expires, and keeps try
 - **When a storefront does not answer** within 10 seconds, its place says so, with what to check, and the page can still be edited and published.
 - **Earlier versions:** History shows them in the same preview, so a token can name a version as well as the draft. A version is shown on the storefronts of its own channels, and that of a product’s description on those of the product’s channels now. Without a storefront, it can still be restored.
 - **In a new tab,** the preview works until its token runs out, because the editor cannot renew it there.
-- **Address patterns:** the option `paths` holds a path for pages, products, collections and categories, such as `/products/:handle`. The defaults follow Medusa’s starter storefront. “Open live page”, the menu editor and the menu API all use them.
+- **Address patterns:** the option `paths` holds a path for pages, posts, post categories, products, collections and categories, such as `/products/:handle`. The defaults follow Medusa’s starter storefront. “Open live page”, the menu editor and the menu API all use them.
 
 ### The editor
 

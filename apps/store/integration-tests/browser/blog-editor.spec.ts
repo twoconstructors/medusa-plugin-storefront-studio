@@ -40,7 +40,7 @@ test.describe("far from the server's day", () => {
   // Fourteen hours after UTC or eleven before it: the day is another one than there.
   test.use({
     timezoneId:
-      new Date().getUTCHours() >= 11 ? "Pacific/Kiritimati" : "Pacific/Pago_Pago",
+      new Date().getUTCHours() >= 10 ? "Pacific/Kiritimati" : "Pacific/Pago_Pago",
   })
 
   test("a post is written, gets its categories and its date, and goes live", async ({

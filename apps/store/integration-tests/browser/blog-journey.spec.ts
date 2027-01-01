@@ -24,6 +24,8 @@ test("a category and a post are written, previewed, translated and read", async 
   context,
   post,
 }) => {
+  // The whole way, and eleven posts.
+  test.slow()
   await storeImage(request, "towel.png", { alt: "Folded linen" })
   await openAdmin(page, `${CATEGORIES}/create`)
   await field(page, "Title").fill("Workshop")
@@ -94,6 +96,7 @@ test("a category and a post are written, previewed, translated and read", async 
   await expect(posts).toHaveText(["Older 10"])
   await expect(visitor.getByRole("link", { name: "Older posts" })).toHaveCount(0)
   await visitor.getByRole("link", { name: "Newer posts" }).click()
+  await expect(visitor).toHaveURL(`${site}/blog`)
 
   await posts.first().click()
   await expect(visitor).toHaveURL(`${site}/blog/washing-linen`)
@@ -128,6 +131,7 @@ test("a category and a post are written, previewed, translated and read", async 
     "blog/not-yet",
     "blog/none",
     "blog?page=0",
+    "blog?page=3",
     "blog?page=x",
     "xx/blog",
   ]) {

@@ -70,8 +70,8 @@ export type DefinitionDescription = {
   plural?: string | null
   /**
    * Only of a content type: where visitors find an entry, with `:slug` for its
-   * address. `null` for a page, for which each storefront has its own, and for a
-   * type without addresses.
+   * address. `null` for a page, whose path `GET /admin/content/storefronts` has,
+   * and for a type without addresses.
    */
   path?: string | null
 }

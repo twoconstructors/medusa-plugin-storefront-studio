@@ -42,6 +42,15 @@ function pageOf({ page }: Paged): number {
   return Number(page)
 }
 
+/** The posts of a page of a list. Only the first one can have none. */
+async function postsOn(query: Parameters<typeof getPosts>[0]) {
+  const posts = await getPosts(query)
+  if (query.page > 1 && posts.entries.length === 0) {
+    notFound()
+  }
+  return posts
+}
+
 export const postMetadata = async (props: AtAddress) =>
   pageMetadata(await find(props, getPost), await getSettings(props.locale ?? ""))
 
@@ -75,7 +84,7 @@ export async function CategoryPage(props: AtAddress & Paged) {
   }
   const page = pageOf(props)
   const [posts, linkTo] = await Promise.all([
-    getPosts({ locale, category: category.slug, page }),
+    postsOn({ locale, category: category.slug, page }),
     linksIn(locale),
   ])
   return (
@@ -106,7 +115,7 @@ export async function BlogPage({ locale, ...paged }: InLanguage & Paged) {
   }
   const page = pageOf(paged)
   const [posts, linkTo] = await Promise.all([
-    getPosts({ locale, page }),
+    postsOn({ locale, page }),
     linksIn(locale),
   ])
   return (

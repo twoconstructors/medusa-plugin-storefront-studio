@@ -449,7 +449,7 @@ The texts are in English.
 **Posts** and **Categories** are in the menu under **Blog**. Both have a list like that of the pages, and are written in [the editor](#the-editor) with drafts, translations, sales channels, the preview and history. There is nothing to set up: a store without a blog leaves both lists empty.
 
 - **A post** has an excerpt, a cover image, an author, a date and any number of categories, and blocks as a page has.
-- **The date** is filled in when the post is first published, with the day on which the editor does it, and can be changed. The list and your storefront have the newest date first. A date in the future does not delay a publish. A copy of a post has no date.
+- **The date** is filled in when the post is first published, with the day on which the editor does it, and can be changed. If you empty it later, the next publish brings back the one that was published last. The list and your storefront have the newest date first. A date in the future does not delay a publish. A copy of a post has no date.
 - **A category** has a name, an address and a description, and no blocks. Categories have no levels, and nothing to do with Medusa's categories of products. Their list says how many posts each has, drafts included, and leads to them.
 - **When a category is renamed, unpublished or deleted,** its posts show that at once and need no new publish. They stay live. A post whose draft still names a category that was deleted shows it as such in the editor, and is published without it.
 
@@ -734,7 +734,7 @@ A `post` has these `fields` beside its `blocks`:
 
 A `post_category` has a `description` and the same four fields for search engines, and its `blocks` are always `[]`.
 
-- **`date`** is the day of the post for its readers, which is not `published_at`. It is `null` only in [a preview](#preview-a-draft) of a post that was never published.
+- **`date`** is the day of the post for its readers, which is not `published_at`. It is `null` only in [a preview](#preview-a-draft), while the draft has none.
 - **`categories`** are in the order of the draft and in the language of the answer. One that your visitors cannot see is left out: a category that is deleted, not published, off in the language or in none of the request's channels. The `slug` is its whole address, and `url` follows [the option `paths`](#paths).
 
 #### When there is nothing
@@ -981,7 +981,7 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/entries/:id` | Returns the entry with its draft |
 | `POST /admin/content/entries/:id` | Saves the whole draft |
 | `DELETE /admin/content/entries/:id` | Deletes the entry and its history for good |
-| `POST /admin/content/entries/:id/publish` | Makes the draft live. `today`, such as `2027-01-31`, is the date for [a post](#the-blog) without one, and the day in UTC when you leave it out |
+| `POST /admin/content/entries/:id/publish` | Makes the draft live. `today`, such as `2027-01-31`, is the date for [a post](#the-blog) without one, and the day in UTC when you leave it out. A post that was published before gets the date of its last published version instead |
 | `POST /admin/content/entries/:id/unpublish` | Takes the entry offline; the draft and the history stay |
 | `POST /admin/content/entries/:id/duplicate` | Creates a new draft from this one |
 | `GET /admin/content/entries/:id/versions` | Lists the published versions, with `offset` and `limit` |
@@ -1440,7 +1440,7 @@ What visitors sent through a contact form. A role of Medusa needs the permission
 - **`description`** is a sentence that says what a block is for, or `null` when there is none.
 - **`is_addressed`** is only there for a content type. It is `false` when its entries have no title, address and sales channels of their own, such as a product's description and the site settings.
 - **`has_blocks`** is only there for a content type, and `false` for one without blocks.
-- **`plural` and `path`** are only there for a content type. `plural` is the name for several entries of [your store's own types](#your-own-content-types), and `null` for the plugin's. `path` is where a storefront has the entries of a type, also those of the blog, and `null` for `page`, whose path each of [the `storefronts`](#storefronts) can have for itself, and for types without addresses.
+- **`plural` and `path`** are only there for a content type. `plural` is the name for several entries of [your store's own types](#your-own-content-types), and `null` for the plugin's. `path` is where a storefront has the entries of a type, also those of the blog, and `null` for `page`, whose path is [`paths.page`](#paths), and for types without addresses.
 - **`is_enabled`** is only there for a block. It is `false` for one that is [switched off](#switch-off-change-or-remove-a-block): a new one is refused, and one that a draft has can still be edited.
 
 ## React to changes
