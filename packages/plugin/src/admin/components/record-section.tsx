@@ -3,6 +3,7 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
   type ReactNode,
   type RefCallback,
 } from "react"
@@ -30,6 +31,9 @@ import { isRefusal, useErrorText } from "../lib/use-error-text"
 import { usePageTitle } from "../lib/use-page-title"
 import { useWriteFor } from "../lib/use-write-for"
 import { Notice } from "./notice"
+import { RecordActions, type RecordDialog } from "./record-actions"
+import { recordDialogs } from "./record-dialogs"
+import { focusRowMenu } from "./row-menu"
 import { StatusMark } from "./status-mark"
 import { StudioStyles } from "./studio-styles"
 import { TranslationsMark } from "./translations-mark"
@@ -50,7 +54,15 @@ export const RecordSection = ({ record }: { record: PageRecord }) => {
   const texts = recordTexts(record.kind)
   const known = useRecordOnItsPage(record.kind, record.id)
   const entry = known.record?.entry
-  const { actionRef, focusAction } = useActionFocus(medusaRecordPath(record))
+  const { actionRef, focusAction, focusNow } = useActionFocus(
+    medusaRecordPath(record)
+  )
+  /** Here, because the menu that opens it is gone before a delete is done. */
+  const [open, setOpen] = useState<{
+    dialog: RecordDialog
+    entry: DescriptionInList
+  }>()
+  const Dialog = open && recordDialogs[open.dialog]
 
   const isForbidden = isRefusal(known.error) && known.error.status === 403
   const content = () => {
@@ -105,6 +117,13 @@ export const RecordSection = ({ record }: { record: PageRecord }) => {
                   <>
                     <StatusMark status={entry.status} />
                     <EditLink ref={actionRef} texts={texts} entry={entry} />
+                    {record.kind !== "product" && (
+                      <RecordActions
+                        record={record}
+                        entry={entry}
+                        onOpen={(dialog) => setOpen({ dialog, entry })}
+                      />
+                    )}
                   </>
                 ) : (
                   <WriteButton
@@ -119,6 +138,19 @@ export const RecordSection = ({ record }: { record: PageRecord }) => {
           {content()}
         </section>
       </Container>
+      {Dialog && (
+        <Dialog
+          record={record}
+          entry={open.entry}
+          onClose={() => setOpen(undefined)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            if (!focusRowMenu(record.id)) {
+              focusNow()
+            }
+          }}
+        />
+      )}
     </>
   )
 }
@@ -154,6 +186,7 @@ function useActionFocus(path: string) {
     focusAction: () => {
       isAwaited.current = true
     },
+    focusNow: () => action.current?.focus(),
   }
 }
 

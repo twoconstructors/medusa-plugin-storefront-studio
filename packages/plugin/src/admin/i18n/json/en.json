@@ -344,7 +344,11 @@
     "collections": {
       "forbidden": "Your role in Medusa may not see collections.",
       "actions": {
-        "write": "Add content"
+        "label": "Actions for the content of {{title}}",
+        "write": "Add content",
+        "openLive": "Open on storefront",
+        "unpublish": "Unpublish",
+        "delete": "Delete"
       },
       "openLive": {
         "noStorefront": "No storefront is set up.",
@@ -388,12 +392,28 @@
         "published": "The content of {{title}} is published",
         "publishedNoName": "The content is published",
         "itsChannels": "Goes live at once in all sales channels, because Medusa has none for a collection."
+      },
+      "thenNothing": "Visitors will see only the products of this collection, at once and in every language.",
+      "unpublish": {
+        "notLive": "This content isn’t published.",
+        "title": "Unpublish the content of {{title}}?",
+        "stays": "The content, its translations and its history stay here, so you can publish it again.",
+        "done": "The content of {{title}} was unpublished"
+      },
+      "delete": {
+        "title": "Delete the content of {{title}}?",
+        "text": "The content is deleted with its translations and all earlier versions. It can’t be undone. The collection stays.",
+        "done": "The content of {{title}} was deleted"
       }
     },
     "categories": {
       "forbidden": "Your role in Medusa may not see categories.",
       "actions": {
-        "write": "Add content"
+        "label": "Actions for the content of {{title}}",
+        "write": "Add content",
+        "openLive": "Open on storefront",
+        "unpublish": "Unpublish",
+        "delete": "Delete"
       },
       "openLive": {
         "noStorefront": "No storefront is set up.",
@@ -440,7 +460,21 @@
         "published": "The content of {{title}} is published",
         "publishedNoName": "The content is published",
         "itsChannels": "Goes live at once in all sales channels, because Medusa has none for a category.",
-        "liveLater": "Visitors can’t see this category in Medusa now. They see the content once they can."
+        "liveLater": "Visitors can’t see this category in Medusa now. They see the content once they can.",
+        "onceSeen": "Visitors see it as soon as they can see the category."
+      },
+      "thenPlain": "Visitors get Medusa’s plain description instead, at once and in every language.",
+      "thenNothing": "Visitors will see only the products of this category, at once and in every language.",
+      "unpublish": {
+        "notLive": "This content isn’t published.",
+        "title": "Unpublish the content of {{title}}?",
+        "stays": "The content, its translations and its history stay here, so you can publish it again.",
+        "done": "The content of {{title}} was unpublished"
+      },
+      "delete": {
+        "title": "Delete the content of {{title}}?",
+        "text": "The content is deleted with its translations and all earlier versions. It can’t be undone. The category stays.",
+        "done": "The content of {{title}} was deleted"
       }
     },
     "menus": {

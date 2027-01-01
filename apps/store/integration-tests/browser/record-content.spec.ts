@@ -12,6 +12,7 @@ import {
   expectLive,
   liveMessage,
   progress,
+  prompt,
   publishSummary,
   richText,
   summary,
@@ -27,12 +28,16 @@ const TEXTS = {
     none: "None yet. Here you can add a text and blocks, which your storefront shows with the products of this collection.",
     first: "",
     summary: "Goes live at once in all sales channels, because Medusa has none for a collection.",
+    unknown: "Goes live at once",
+    offline: "Visitors will see only the products of this collection",
   },
   category: {
     several: "categories",
     none: "None yet. Your storefront shows the plain description above. The first draft starts from it.",
     first: "For warm days",
     summary: "Goes live at once in all sales channels, because Medusa has none for a category.",
+    unknown: "Visitors see it as soon as they can see the category.",
+    offline: "Visitors get Medusa’s plain description instead",
   },
 }
 
@@ -49,7 +54,8 @@ const pathOf = (kind: Kind, id: string) => `/${TEXTS[kind].several}/${id}`
 const site = () => process.env.BROWSER_TEST_STOREFRONT_URL!
 
 for (const kind of ["collection", "category"] as const) {
-  const { several, none, first, summary: visibility } = TEXTS[kind]
+  const { several, none, first, summary: visibility, offline, unknown } =
+    TEXTS[kind]
 
   test(`the content of a ${kind} is begun on its page, and published`, async ({
     page,
@@ -138,6 +144,7 @@ for (const kind of ["collection", "category"] as const) {
     await expect(description(page)).toHaveText("Light linen")
     await close(page)
     await expect(page).toHaveURL(new RegExp(`/app${pathOf(kind, id)}$`))
+    await expect(editLink(page)).toBeFocused()
 
     await editLink(page).click()
     await expect(description(page)).toHaveText("Light linen")
@@ -157,11 +164,93 @@ for (const kind of ["collection", "category"] as const) {
     await button(page, `Show all ${several}`).click()
     await expect(page).toHaveURL(new RegExp(`/app/${several}$`))
   })
+
+  test(`the content of a ${kind} is taken offline and deleted on its page`, async ({
+    page,
+    get,
+    post,
+    makeSummer,
+    write,
+  }) => {
+    const id = await makeSummer(kind)
+    const entry = await write(kind, id, { blocks: [hero("New in")] })
+    await openAdmin(page, pathOf(kind, id))
+    const menu = page.getByRole("button", {
+      name: "Actions for the content of Summer",
+    })
+    const item = (name: string) => page.getByRole("menuitem", { name })
+    await menu.click()
+    await expect(item("Unpublish")).toBeDisabled()
+    await expect(item("Unpublish")).toContainText("This content isn’t published.")
+    await page.keyboard.press("Escape")
+
+    await post(`${ENTRIES}/${entry}/publish`, { revision: 2 })
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+    await expect(section(page)).toContainText("Published")
+    await menu.click()
+    await item("Unpublish").click()
+    await expect(prompt(page)).toContainText("Unpublish the content of Summer?")
+    await expect(prompt(page)).toContainText(offline)
+    await prompt(page).getByRole("button", { name: "Unpublish" }).click()
+    await expect(
+      page.getByText("The content of Summer was unpublished")
+    ).toBeVisible()
+    await expect(section(page)).toContainText("Draft")
+    await expect(menu).toBeFocused()
+
+    await menu.click()
+    await item("Delete").click()
+    await expect(prompt(page)).toContainText(`The ${kind} stays.`)
+    await prompt(page).getByRole("textbox").fill("Summer")
+    await prompt(page).getByRole("button", { name: "Delete" }).click()
+    await expect(
+      page.getByText("The content of Summer was deleted")
+    ).toBeVisible()
+    await expect(addButton(page)).toBeFocused()
+    expect((await get(ENTRIES)).count).toBe(0)
+  })
+
+  test(`without its ${kind}, the content is edited and published`, async ({
+    page,
+    makeSummer,
+    write,
+  }) => {
+    const id = await makeSummer(kind)
+    const entry = await write(kind, id, { blocks: [hero("New in")] })
+    const route = `**/admin/content/${several}/*`
+    // Medusa's roles are a licensed feature, so this is what it would answer.
+    await page.route(route, (route) =>
+      route.fulfill({ status: 403, json: { type: "forbidden", message: "No" } })
+    )
+    await openAdmin(page, `/storefront/${several}/${entry}`)
+    await expect(box(page)).toContainText(`Your role in Medusa may not see ${several}`)
+    await expect(
+      frame(page).getByRole("heading", { name: "New in" })
+    ).toBeVisible()
+    await expect(address(page)).toHaveText("")
+
+    await page.unroute(route)
+    await page.route(route, (route) => route.fulfill({ status: 500, json: {} }))
+    await page.reload()
+    await expect(box(page)).toContainText(
+      `The ${kind} could not be loaded from Medusa.`
+    )
+    await button(page, "Publish").click()
+    await expect(summary(page)).toHaveAccessibleName("Publish this content")
+    await expect(summary(page)).toContainText(unknown)
+    await summary(page).getByRole("button", { name: "Cancel" }).click()
+
+    await page.unroute(route)
+    await box(page).getByRole("button", { name: "Try again" }).click()
+    await expect(editor(page)).toHaveAccessibleName("Summer")
+    await expect(address(page)).toContainText(`/${several}/summer`)
+  })
 }
 
 test("the content of a hidden category says so, and can be published", async ({
   page,
   post,
+  remove,
   makeSummer,
   write,
 }) => {
@@ -188,6 +277,17 @@ test("the content of a hidden category says so, and can be published", async ({
   await page.evaluate(() => window.dispatchEvent(new Event("focus")))
   await expect(box(page)).not.toContainText("active")
   await expect(frame(page).getByRole("heading", { name: "Summer" })).toBeVisible()
+
+  const { product_category: above } = await post("/admin/product-categories", {
+    name: "Hidden above",
+  })
+  await post(`/admin/product-categories/${id}`, {
+    parent_category_id: above.id,
+  })
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+  await expect(box(page)).toContainText("A category above it isn’t active")
+  await post(`/admin/product-categories/${id}`, { parent_category_id: null })
+  await remove(`/admin/product-categories/${above.id}`)
 })
 
 test("a section that may not be read says so", async ({ page, makeSummer }) => {

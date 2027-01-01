@@ -384,7 +384,7 @@ A description opens in [the editor](#the-editor) of the pages, with these differ
 
 ### Collections and categories
 
-**On Medusa's own page of a collection or a product category,** the section **Storefront content** is what **Storefront description** is on a product's: it shows the status, the start of the text, the blocks, the translations, and who edited it when. **Add content** begins it, for a category with Medusa's plain description and its translations, and **Edit** opens the editor. Closing that leads back to the page, or to Medusa's list when the collection or the category is gone. There is no list of them in the Storefront section.
+**On Medusa's own page of a collection or a product category,** the section **Storefront content** is what **Storefront description** is on a product's: it shows the status, the start of the text, the blocks, the translations, and who edited it when. **Add content** begins it, for a category with Medusa's plain description and its translations, and **Edit** opens the editor. Closing that leads back to the page, or to Medusa's list when the collection or the category is gone. There is no list of them in the Storefront section, so the menu beside **Edit** has **Unpublish**, which keeps the draft and the history, and **Delete**, which asks for the name first.
 
 The editor is the one of [a product's description](#product-descriptions), with these differences:
 

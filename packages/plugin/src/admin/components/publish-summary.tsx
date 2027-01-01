@@ -517,6 +517,10 @@ const RecordVisibility = ({
     return text("liveLater")
   }
   const channelIds = record?.channels
+  if (!record && kind === "category") {
+    // It can be hidden, and nobody knows.
+    return text("onceSeen")
+  }
   return Array.isArray(channelIds) ? (
     channelIds.length > 0 ? (
       <Channels ids={channelIds} />

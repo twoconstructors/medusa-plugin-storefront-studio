@@ -144,10 +144,14 @@ export const EntryEditor = ({
       described && described.kind !== "product"
         ? medusaRecordPath(described)
         : undefined
-    const back = openedFrom ?? ownPage
-    return back !== undefined && !isGone
-      ? navigate(back, { replace: true })
-      : showList()
+    if (isGone || (!openedFrom && ownPage === undefined)) {
+      return showList()
+    }
+    if (!openedFrom && ownPage !== undefined) {
+      // Not as below, because it was not opened from there.
+      returnFocusTo(ownPage)
+    }
+    return navigate(openedFrom ?? ownPage ?? "", { replace: true })
   }
 
   const addressBefore = useHref(openedFrom?.pathname ?? "")

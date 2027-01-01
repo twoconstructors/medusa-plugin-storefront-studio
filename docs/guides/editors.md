@@ -7,7 +7,7 @@ Nearly everything is under **Storefront** in the admin's menu. Two things to kno
 - **What you write is a draft.** Pages, product descriptions, menus and site settings are saved by themselves while you type, and visitors see nothing of it until you click **Publish**.
 - **What you publish can be taken back.** Earlier versions are kept, and you can restore one.
 
-Three things are live at once: the alt text of an image, the choice of the homepage, and whatever you unpublish or delete. **Deleting is for good,** with the translations and all earlier versions. To take a page or a product description offline and keep it, use **Unpublish**.
+Three things are live at once: the alt text of an image, the choice of the homepage, and whatever you unpublish or delete. **Deleting is for good,** with the translations and all earlier versions. To take a page, a product description or the content of a collection or a category offline and keep it, use **Unpublish**.
 
 - [Make a page](#make-a-page)
 - [Publish it](#publish-it)
@@ -133,7 +133,7 @@ The page of a collection or a product category can have a text and blocks beside
 2. Write a text, add blocks, or both.
 3. Click **Publish**.
 
-Its name and products stay in Medusa. **When you delete a collection or a category, its content is deleted for good.**
+To take it offline, choose **Unpublish** in the menu beside **Edit**. Its name and products stay in Medusa. **When you delete a collection or a category, its content is deleted for good.**
 
 ## Fill in the site settings
 

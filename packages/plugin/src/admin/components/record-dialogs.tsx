@@ -1,0 +1,92 @@
+import { toast } from "@medusajs/ui"
+import { useTranslation } from "react-i18next"
+import { recordTexts, type DescribedRecord } from "../lib/described-records"
+import { deleteEntry, unpublishEntry, type ListedEntry } from "../lib/entries"
+import { usePageTitle } from "../lib/use-page-title"
+import {
+  ConfirmByNameDialog,
+  ConfirmDialog,
+  type DialogProps,
+} from "./confirm-dialog"
+
+type DialogRecord = Pick<DescribedRecord, "kind" | "title"> & {
+  /** Medusa's plain one. Missing for a collection, which has none. */
+  description?: string | null
+}
+
+type RecordDialogProps = DialogProps & {
+  record: DialogRecord
+  /** What describes the record, which has it. */
+  entry: ListedEntry
+}
+
+/** What visitors get in its place. Medusa's description can be empty. */
+const usePlainText = ({ kind, description }: DialogRecord): string => {
+  const { t } = useTranslation()
+  return t(
+    `${recordTexts(kind)}.${description?.trim() ? "thenPlain" : "thenNothing"}`
+  )
+}
+
+const UnpublishRecordEntryDialog = ({
+  record,
+  entry,
+  ...props
+}: RecordDialogProps) => {
+  const { t } = useTranslation()
+  const title = usePageTitle()(record.title)
+  const plainText = usePlainText(record)
+
+  return (
+    <ConfirmDialog
+      {...props}
+      title={t(`${recordTexts(record.kind)}.unpublish.title`, { title })}
+      description={
+        <>
+          <p>{plainText}</p>
+          <p>{t(`${recordTexts(record.kind)}.unpublish.stays`)}</p>
+        </>
+      }
+      action={t(`${recordTexts(record.kind)}.actions.unpublish`)}
+      change={() => unpublishEntry(entry.id)}
+      onDone={() =>
+        toast.success(t(`${recordTexts(record.kind)}.unpublish.done`, { title }))
+      }
+    />
+  )
+}
+
+const DeleteRecordEntryDialog = ({
+  record,
+  entry,
+  ...props
+}: RecordDialogProps) => {
+  const { t } = useTranslation()
+  const title = usePageTitle()(record.title)
+  const plainText = usePlainText(record)
+
+  return (
+    <ConfirmByNameDialog
+      {...props}
+      name={title}
+      title={t(`${recordTexts(record.kind)}.delete.title`, { title })}
+      description={
+        <>
+          {entry.live && <p>{plainText}</p>}
+          <p>{t(`${recordTexts(record.kind)}.delete.text`)}</p>
+        </>
+      }
+      action={t(`${recordTexts(record.kind)}.actions.delete`)}
+      change={() => deleteEntry(entry.id)}
+      onDone={() =>
+        toast.success(t(`${recordTexts(record.kind)}.delete.done`, { title }))
+      }
+    />
+  )
+}
+
+/** By the name of the action that opens it. */
+export const recordDialogs = {
+  unpublish: UnpublishRecordEntryDialog,
+  delete: DeleteRecordEntryDialog,
+}

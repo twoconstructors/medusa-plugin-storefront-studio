@@ -30,25 +30,18 @@ import {
   NoMatches,
   useLastPage,
 } from "./list-parts"
-import { ProductActions, type ProductDialog } from "./product-actions"
-import {
-  DeleteDescriptionDialog,
-  UnpublishDescriptionDialog,
-} from "./product-dialogs"
+import { ProductActions } from "./product-actions"
+import type { RecordDialog } from "./record-actions"
+import { recordDialogs } from "./record-dialogs"
 import { focusRowMenu } from "./row-menu"
 import { StatusMark } from "./status-mark"
 import { TranslationsMark } from "./translations-mark"
-
-const dialogs = {
-  unpublish: UnpublishDescriptionDialog,
-  delete: DeleteDescriptionDialog,
-}
 
 /** What a dialog is about, as the list had it when it was opened. */
 type OpenDialog = {
   product: DescribedProduct
   entry: EntryInList
-  dialog: ProductDialog
+  dialog: RecordDialog
 }
 
 /** All of Medusa's products, with how far the rich description of each is. */
@@ -85,7 +78,7 @@ export const ProductList = () => {
 
   // Not in the row, which can leave the list while its dialog is open.
   const [open, setOpen] = useState<OpenDialog>()
-  const Dialog = open && dialogs[open.dialog]
+  const Dialog = open && recordDialogs[open.dialog]
   const heading = useRef<HTMLDivElement>(null)
 
   return (
@@ -111,7 +104,7 @@ export const ProductList = () => {
       <Products list={list} products={products} onOpen={setOpen} />
       {Dialog && (
         <Dialog
-          product={open.product}
+          record={{ ...open.product, kind: "product" }}
           entry={open.entry}
           onClose={() => setOpen(undefined)}
           onCloseAutoFocus={(event) => {

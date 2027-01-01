@@ -395,7 +395,11 @@ const PreviewBar = ({
           (record ? (
             <Address address={recordAddress(storefront, record)} />
           ) : (
-            page && <PageAddress storefront={storefront} page={page} />
+            // Nothing for a record that is not known.
+            page &&
+            type === "page" && (
+              <PageAddress storefront={storefront} page={page} />
+            )
           ))}
       </span>
       {selector}

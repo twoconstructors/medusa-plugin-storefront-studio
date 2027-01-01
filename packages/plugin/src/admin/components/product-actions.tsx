@@ -14,10 +14,8 @@ import { usePageTitle } from "../lib/use-page-title"
 import { useStorefronts } from "../lib/use-storefronts"
 import { useWriteFor } from "../lib/use-write-for"
 import { MenuAction } from "./menu-action"
+import type { RecordDialog } from "./record-actions"
 import { focusRowMenu, RowMenu } from "./row-menu"
-
-/** The actions that ask something first. */
-export type ProductDialog = "unpublish" | "delete"
 
 /**
  * Opens the editor over the list. A product without a description gets its first
@@ -40,7 +38,7 @@ export const ProductActions = ({
   onOpen,
 }: {
   product: DescribedProduct
-  onOpen: (dialog: ProductDialog) => void
+  onOpen: (dialog: RecordDialog) => void
 }) => {
   const { t } = useTranslation()
   const title = usePageTitle()(product.title)
