@@ -29,6 +29,7 @@ The page of a collection or a product category needs more than its products: an 
 - A kind of record that is added later needs a line in `definitions/records.ts`, a type, and what Medusa has for finding it, its name and who can see it.
 - Every answer with an entry has two more keys.
 - A category that is hidden or moved hides its content at once, but sends no event of the plugin. A storefront that caches follows Medusa's events too.
+- When a workflow of Medusa deletes a category and fails later, Medusa neither brings the category back nor says that it is gone. Its content stays stored, where nobody sees it, until the workflow above is run for it.
 
 ## Alternatives
 
