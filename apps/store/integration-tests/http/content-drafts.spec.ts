@@ -796,7 +796,11 @@ medusaIntegrationTestRunner({
             ["social_link", ["link"]],
             ["menu_item", ["label", "link"]],
             ["hero", ["heading"]],
-            ["product_grid", ["products"]],
+            ["product_grid", []],
+            [
+              "product_in_entry",
+              ["reference", "reference_id", "field", "product_id"],
+            ],
             ["image_with_text", ["image", "heading", "text"]],
             ["faq", []],
             ["faq_item", ["block_id", "question", "answer"]],
@@ -805,7 +809,8 @@ medusaIntegrationTestRunner({
           ] as const) {
             const names = columns.map((name) => `, ${name}`).join("")
             const values = columns.map((name) =>
-              name === "products" ? ", '{}'" : ", ''"
+              // Unique in its place.
+              name === "reference_id" ? `, '${entry_id}'` : ", ''"
             )
             await dbConnection.raw(
               `insert into storefront_studio_${table} (id, entry_id, rank${names})
@@ -831,7 +836,7 @@ medusaIntegrationTestRunner({
              -- What visitors sent stays: see content-forms.spec.ts.
              and table_name <> 'storefront_studio_form_submission'`
         )
-        expect(tables).toHaveLength(26)
+        expect(tables).toHaveLength(27)
         for (const { name } of tables) {
           const { rows } = await dbConnection.raw(
             "select entry_id from ??",

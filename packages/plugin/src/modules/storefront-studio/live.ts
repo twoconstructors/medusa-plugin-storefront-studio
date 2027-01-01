@@ -1,11 +1,18 @@
-import { MedusaError } from "@medusajs/framework/utils"
+import {
+  generateEntityId,
+  MedusaError,
+  toSnakeCase,
+} from "@medusajs/framework/utils"
 import {
   blockTypes,
   contentTypes,
+  idPrefixOf,
+  isInUse,
   joinsOf,
   listsIn,
   listsOf,
   ORIGINAL,
+  productFieldsOf,
   type BlockValues,
   type Definition,
   type DraftContent,
@@ -16,6 +23,7 @@ import type { OldAddressRow } from "./old-addresses"
 import {
   StorefrontStudioEntryChannel,
   StorefrontStudioEntryLocale,
+  StorefrontStudioProductInEntry,
 } from "./models"
 
 /** A row of a type's or a block's table. One without an id gets a new one. */
@@ -137,6 +145,30 @@ export const NOT_LIVE: LiveState = {
 
 const channelModel = StorefrontStudioEntryChannel.name
 export const localeModel = StorefrontStudioEntryLocale.name
+export const productModel = StorefrontStudioProductInEntry.name
+
+/** What has fields and a live table: a type, a block or a list in one of them. */
+type WithTable = Pick<Definition, "model" | "fields">
+
+const withLists = (definition: WithTable): WithTable[] => [
+  definition,
+  ...listsOf(definition).map(([, list]) => list),
+]
+
+/** What a row of a model is called where another one names it. */
+const referenceOf = ({ model }: WithTable): string => toSnakeCase(model)
+
+/**
+ * Finds the products of live entries that can be read and written now, or only those
+ * in the own fields of a type. Those of a block or a type whose definition is gone stay
+ * as they are, as its own table does.
+ */
+export const productFilter = (type?: Definition): { reference: string[] } => ({
+  reference: (type
+    ? withLists(type)
+    : [...contentTypes.values(), ...blockTypes.values()].flatMap(withLists)
+  ).map(referenceOf),
+})
 
 /** The names of the models of join tables, such as that of a post's categories. */
 const joinModels = (): string[] =>
@@ -146,27 +178,25 @@ const joinModels = (): string[] =>
 
 /**
  * The names of the models with the rows of a live entry: its channels, its
- * languages, the entries that it names, and the fields of its type, its blocks and
- * the items in both.
+ * languages, the entries and the products that it names, and the fields of its type,
+ * its blocks and the items in both.
  */
 export function liveModels(): string[] {
   return [
     channelModel,
     localeModel,
+    productModel,
     ...joinModels(),
-    ...[...contentTypes.values(), ...blockTypes.values()].flatMap(
-      (definition) => [
-        definition.model,
-        ...listsOf(definition).map(([, { model }]) => model),
-      ]
-    ),
+    ...[...contentTypes.values(), ...blockTypes.values()]
+      .flatMap(withLists)
+      .map(({ model }) => model),
   ]
 }
 
 /**
  * The live rows of checked content. A block and an item of a list have the id that
  * their draft has. The rows of the type's own fields, of a channel, of a language and
- * of an entry that it names keep theirs while they stay.
+ * of an entry or a product that it names keep theirs while they stay.
  */
 export function toLiveRows(
   entry: { id: string; type: string },
@@ -209,11 +239,12 @@ export function toLiveRows(
       rank,
     }))
   }
+  const products = productRows(entry.id, current[productModel])
   /** The row of a type or a block, and those of the items in its lists. */
   const add = (
     definition: Definition,
     fields: BlockValues,
-    columns: LiveRow,
+    columns: LiveRow & { id: string },
     ofItems: LiveRow
   ) => {
     const lists = listsOf(definition)
@@ -221,43 +252,130 @@ export function toLiveRows(
       rows[model] ??= []
       rows[model].push(row)
     }
+    products.add(definition, fields, columns.id)
     addRow(definition.model, {
-      ...Object.fromEntries(
-        Object.entries(fields).filter(
-          ([name]) => !lists.some(([list]) => list === name)
-        )
-      ),
+      ...without(fields, [
+        ...lists.map(([name]) => name),
+        ...productFieldsOf(definition),
+      ]),
       ...columns,
       entry_id: entry.id,
     })
     const items = Object.fromEntries(listsIn({ fields }))
-    for (const [name, { model }] of lists) {
-      items[name]?.forEach((item, rank) =>
-        addRow(model, {
-          ...item.fields,
+    for (const [name, list] of lists) {
+      items[name]?.forEach((item, rank) => {
+        products.add(list, item.fields, String(item.id))
+        addRow(list.model, {
+          ...without(item.fields, productFieldsOf(list)),
           ...ofItems,
           id: item.id,
           entry_id: entry.id,
           rank,
         })
-      )
+      })
     }
   }
-  const inOwnRow = Object.fromEntries(
-    Object.entries(content.fields).filter(
-      ([name]) => !joins.some(([join]) => join === name)
-    )
+  add(
+    type,
+    without(
+      content.fields,
+      joins.map(([name]) => name)
+    ),
+    {
+      // Known before it is written, because the products in its fields name it.
+      id:
+        current[type.model]?.[0]?.id ??
+        generateEntityId(undefined, idPrefixOf(type.model)),
+    },
+    {}
   )
-  add(type, inOwnRow, { id: current[type.model]?.[0]?.id }, {})
   content.blocks.forEach(({ id, type: blockType, locales, fields }, rank) =>
     add(
       definitionOf(blockTypes, blockType),
       fields,
-      { id, rank, locales },
+      { id: String(id), rank, locales },
       { block_id: id }
     )
   )
+  rows[productModel] = products.all()
   return rows
+}
+
+const without = <Value>(
+  fields: Record<string, Value>,
+  names: string[]
+): Record<string, Value> =>
+  Object.fromEntries(
+    Object.entries(fields).filter(([name]) => !names.includes(name))
+  )
+
+const placeOf = (reference_id: unknown, field: unknown): string =>
+  JSON.stringify([reference_id, field])
+
+/**
+ * Collects the rows for the products in the fields of one entry, without those in a
+ * field that does not count. `current` are its rows of now.
+ */
+function productRows(entry_id: string, current: LiveRow[] = []) {
+  const keyOf = (row: LiveRow) =>
+    `${placeOf(row.reference_id, row.field)} ${row.product_id}`
+  const ids = new Map(current.map((row) => [keyOf(row), row.id]))
+  const rows: LiveRow[] = []
+  return {
+    /** Those in the fields of one row of the definition's table. */
+    add(definition: WithTable, values: BlockValues, reference_id: string) {
+      const reference = referenceOf(definition)
+      for (const name of productFieldsOf(definition)) {
+        productIdsIn(definition, name, values).forEach((product_id, rank) => {
+          const row = { entry_id, reference, reference_id, field: name, product_id, rank }
+          rows.push({ id: ids.get(keyOf(row)), ...row })
+        })
+      }
+      // Those of a field that is gone stay with the row, as a column would.
+      rows.push(
+        ...current.filter(
+          (row) =>
+            row.reference_id === reference_id &&
+            !Object.keys(definition.fields).includes(String(row.field))
+        )
+      )
+    },
+    all: () => rows,
+  }
+}
+
+/** None for a value of another kind, which an old version can have in a preview. */
+function productIdsIn(
+  definition: WithTable,
+  name: string,
+  values: BlockValues
+): string[] {
+  const field = definition.fields[name]
+  if (field.kind === "list" || !isInUse(definition, field, values)) {
+    return []
+  }
+  const parsed = field.parse(values[name] ?? field.empty)
+  return "value" in parsed ? (parsed.value as string[]) : []
+}
+
+/** Puts the products of an entry in its rows: those of a definition's fields. */
+export function productsIn(
+  rows: LiveRows
+): (definition: WithTable, row: LiveRow) => LiveRow {
+  const byPlace = new Map<string, unknown[]>()
+  for (const row of [...(rows[productModel] ?? [])].sort(byRank)) {
+    const place = placeOf(row.reference_id, row.field)
+    byPlace.set(place, [...(byPlace.get(place) ?? []), row.product_id])
+  }
+  return (definition, row) => ({
+    ...row,
+    ...Object.fromEntries(
+      productFieldsOf(definition).map((name) => [
+        name,
+        byPlace.get(placeOf(row.id, name)) ?? [],
+      ])
+    ),
+  })
 }
 
 /** The ids of the live rows that can have translations in Medusa. */
@@ -265,13 +383,13 @@ export function translatedRowIds(
   entryId: string,
   { published_at, rows }: Pick<LiveState, "published_at" | "rows">
 ): string[] {
-  const without = [channelModel, localeModel, ...joinModels()]
+  const textless = [channelModel, localeModel, productModel, ...joinModels()]
   return published_at === null
     ? []
     : [
         entryId,
         ...Object.entries(rows).flatMap(([model, modelRows]) =>
-          without.includes(model)
+          textless.includes(model)
             ? []
             : modelRows.flatMap(({ id }) => (id === undefined ? [] : [id]))
         ),
@@ -309,7 +427,7 @@ export function ownRow(
   }
 }
 
-/** For rows with a `rank`: blocks, items of a list and entries that are named. */
+/** For rows with a `rank`: blocks, items of a list and what a field names. */
 export function byRank(a: LiveRow, b: LiveRow): number {
   return Number(a.rank) - Number(b.rank)
 }

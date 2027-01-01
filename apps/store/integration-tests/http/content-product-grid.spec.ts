@@ -76,7 +76,10 @@ medusaIntegrationTestRunner({
     const rows = async (): Promise<Row[]> =>
       (
         await dbConnection.raw(
-          "select * from storefront_studio_product_grid order by rank"
+          `select *, array(
+             select p.product_id from storefront_studio_product_in_entry p
+             where p.reference_id = g.id order by p.rank
+           ) as products from storefront_studio_product_grid g order by rank`
         )
       ).rows
     const remove = async (path: string) => {
@@ -205,7 +208,10 @@ medusaIntegrationTestRunner({
           products: [],
           collection: { id: summer },
         })
-        expect(await rows()).toMatchObject([{ ...both, source: "collection" }])
+        // Only what visitors see has rows.
+        expect(await rows()).toMatchObject([
+          { source: "collection", collection: summer, products: [] },
+        ])
 
         // And back again.
         await save(entry.id, 2, block)
@@ -385,10 +391,21 @@ medusaIntegrationTestRunner({
         )
         await publish(entry.id)
         const before = await visit()
+        expect(before[0].fields.products).toEqual([{ id: shirt }, { id: cap }])
         await remove(`products/${cap}`)
         await remove(`collections/${summer}`)
-        expect(await visit()).toEqual(before)
-        expect(before[0].fields.products).toEqual([{ id: shirt }, { id: cap }])
+        // The product goes from the grid a moment later.
+        for (let tries = 0; tries < 200; tries++) {
+          if ((await rows())[0].products.length === 1) {
+            break
+          }
+          await new Promise((resolve) => setTimeout(resolve, 25))
+        }
+        const [first, second] = before
+        expect(await visit()).toEqual([
+          withFields(first, { products: [{ id: shirt }] }),
+          second,
+        ])
       })
     })
 
