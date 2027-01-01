@@ -1423,7 +1423,11 @@ textarea.sfs-input {
   gap: 12px;
 }
 
-.sfs-field-pair:is([data-first="select"], [data-first="number"]) {
+.sfs-field-pair:is(
+    [data-first="select"],
+    [data-first="number"],
+    [data-first="date"]
+  ) {
   grid-template-columns: 1fr 1fr;
 }
 

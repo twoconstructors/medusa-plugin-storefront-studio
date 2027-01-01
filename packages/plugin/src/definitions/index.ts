@@ -39,7 +39,11 @@ export {
   withoutItemIds,
 } from "./items"
 export { linkReferences, type LinkReference } from "./link-references"
-export { parseTarget, type LinkTarget, type TargetKind } from "./links"
+export {
+  parseTarget,
+  type LinkTarget,
+  type TargetKind,
+} from "./links"
 export { isLocaleCode, ORIGINAL } from "./locales"
 export { productReferences, type ProductReference } from "./products"
 export {
@@ -56,6 +60,7 @@ export {
   blockTypes,
   contentTypes,
   idPrefixOf,
+  isAddressed,
   isTranslatable,
 } from "./registry"
 export { withoutReplaces } from "./replaces"

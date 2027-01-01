@@ -7,6 +7,7 @@ import { useImageNames } from "./images"
 import { useReferenceNames } from "./products"
 import { useLinkTargets } from "./link-targets"
 import type { ReferenceKind } from "./references"
+import { useDayText } from "./use-edited-at"
 import { useFieldName } from "./use-field-name"
 import { useReadable } from "./use-readable"
 import { useShownText } from "./use-shown-text"
@@ -82,6 +83,8 @@ export function useNamedChanges(
     )
   )
 
+  const dayText = useDayText()
+
   /** Of a choice what its form calls it, unless its option is gone. */
   const textOf = (change: Extract<Change, { kind: "field" }>) => {
     const { definition: owner, field, block, ids } = change
@@ -91,6 +94,9 @@ export function useNamedChanges(
     }
     if (field.kind === "link") {
       return links.textOf(change.text)
+    }
+    if (field.kind === "date") {
+      return dayText(change.text)
     }
     const option = field.options?.find(({ value }) => value === change.text)
     const { optionLabelOf } = block ? blockTexts : typeTexts

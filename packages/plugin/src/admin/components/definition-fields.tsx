@@ -21,6 +21,7 @@ import { fieldRows } from "../lib/field-rows"
 import { isUnshowable, misfitOf } from "../lib/misfits"
 import { idsIn } from "../lib/references"
 import { CollectionField } from "./collection-field"
+import { DateField } from "./date-field"
 import { FormField, type ControlProps } from "./form-field"
 import { ImageField } from "./image-field"
 import { LinkField } from "./link-field"
@@ -94,8 +95,8 @@ export const DefinitionFields = ({
       />
     ))
     const [{ name, kind }] = row
-    // A number is short, so that it has half a row also when it is alone.
-    return row.length === 1 && kind !== "number" ? (
+    // These are short, so that they have half a row also when they are alone.
+    return row.length === 1 && kind !== "number" && kind !== "date" ? (
       elements
     ) : (
       <div key={name} className="sfs-field-pair" data-first={kind}>
@@ -326,6 +327,8 @@ export const FieldControl = ({
           onChange={(event) => type(typedNumber(event.target.value))}
         />
       )
+    case "date":
+      return <DateField {...control} value={text} onChange={onChange} />
     case "products":
       return (
         <ProductsField

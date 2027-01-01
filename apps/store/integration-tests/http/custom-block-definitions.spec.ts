@@ -22,9 +22,9 @@ import {
 } from "medusa-plugin-storefront-studio/definitions/index"
 import type { StoreBlock } from "medusa-plugin-storefront-studio/definitions/registry"
 import {
-  registerStoreBlocks,
+  registerStoreDefinitions,
   reportClashes,
-} from "medusa-plugin-storefront-studio/definitions/store-blocks"
+} from "medusa-plugin-storefront-studio/definitions/store-definitions"
 import studioModule, {
   STOREFRONT_STUDIO_MODULE,
 } from "medusa-plugin-storefront-studio/modules/storefront-studio"
@@ -276,11 +276,11 @@ const withList = (list: Row = {}) =>
   })
 
 const register = (blocks: unknown, modules: Row = MODULES) => () =>
-  registerStoreBlocks(blocks, modules)
+  registerStoreDefinitions({ blocks }, modules)
 
 /** After the tests with a store, whose blocks these replace. */
 describe("the option blocks", () => {
-  beforeEach(() => registerStoreBlocks([], {}))
+  beforeEach(() => registerStoreDefinitions({}, {}))
 
   it("fills the registry anew each time", () => {
     const own = [...blockTypes.keys()]
@@ -345,6 +345,7 @@ describe("the option blocks", () => {
     ["collection", field.collection(), model.text()],
     ["products", field.products(), model.array()],
     ["number", number, model.number()],
+    ["date", field.date(), model.text()],
     ["boolean", field.boolean(), model.boolean()],
   ])("takes a field of the kind %s with its column", (kind, one, column) => {
     register([withField(one, column)])()
@@ -365,6 +366,8 @@ describe("the option blocks", () => {
     ["collection", field.collection(), long()],
     ["products", field.products(), model.text()],
     ["number", number, model.float()],
+    ["date", field.date(), model.dateTime()],
+    ["date", field.date(), long()],
     ["number", number, model.bigNumber()],
     ["boolean", field.boolean(), model.text()],
     ["text", field.text(), model.text().computed()],
@@ -576,7 +579,7 @@ describe("the option blocks", () => {
 
   describe("with disabledBlocks", () => {
     const disable = (disabled: unknown) => () =>
-      registerStoreBlocks([note()], MODULES, disabled)
+      registerStoreDefinitions({ blocks: [note()], disabledBlocks: disabled }, MODULES)
     const enabled = () =>
       [...blockTypes.values()]
         .map(describeBlock)

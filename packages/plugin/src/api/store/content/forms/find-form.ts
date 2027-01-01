@@ -1,5 +1,5 @@
 import type { MedusaStoreRequest } from "@medusajs/framework/http"
-import { recordIn } from "../../../../definitions"
+import { contentTypes, recordIn } from "../../../../definitions"
 import { contactFormBlock } from "../../../../definitions/blocks/contact-form"
 import {
   STOREFRONT_STUDIO_MODULE,
@@ -32,7 +32,13 @@ export async function findForm(
   const block = entry?.rows[contactFormBlock.model]?.find(
     ({ id }) => id === block_id
   )
-  if (!entry || !block || !isShownIn(block, entry.locale)) {
+  if (
+    !entry ||
+    // Without its definition, the entry itself is not shown any more.
+    !contentTypes.has(entry.type) ||
+    !block ||
+    !isShownIn(block, entry.locale)
+  ) {
     return undefined
   }
   const record = recordIn(entry)

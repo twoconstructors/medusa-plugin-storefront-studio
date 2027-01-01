@@ -13,7 +13,7 @@ import {
   field,
   itemColumns,
 } from "medusa-plugin-storefront-studio/blocks"
-import { registerStoreBlocks } from "medusa-plugin-storefront-studio/definitions/store-blocks"
+import { registerStoreDefinitions } from "medusa-plugin-storefront-studio/definitions/store-definitions"
 import { Team } from "../../src/modules/blocks/models/team"
 import { TeamMember } from "../../src/modules/blocks/models/team-member"
 import { Testimonial } from "../../src/modules/blocks/models/testimonial"
@@ -63,10 +63,9 @@ const define = (author?: any, role: any = author) => [
 ]
 /** What a start of the store with these options does to the registry. */
 const start = (blocks: unknown[], disabledBlocks?: string[]) =>
-  registerStoreBlocks(
-    blocks,
-    { blocks: { resolve: "./src/modules/blocks" } },
-    disabledBlocks
+  registerStoreDefinitions(
+    { blocks, disabledBlocks },
+    { blocks: { resolve: "./src/modules/blocks" } }
   )
 const AS_BEFORE = define(field.text())
 

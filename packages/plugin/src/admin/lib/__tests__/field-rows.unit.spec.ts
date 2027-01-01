@@ -53,6 +53,7 @@ describe("fieldRows", () => {
 
   it("puts nothing high beside a choice, and never three in a row", () => {
     expect(rowsOf({ a: "select", b: "image" })).toEqual([["a"], ["b"]])
+    expect(rowsOf({ a: "select", b: "date" })).toEqual([["a", "b"]])
     expect(rowsOf({ a: "text", b: "select" })).toEqual([["a"], ["b"]])
     expect(rowsOf({ a: "select", b: "select", c: "select" })).toEqual([
       ["a", "b"],

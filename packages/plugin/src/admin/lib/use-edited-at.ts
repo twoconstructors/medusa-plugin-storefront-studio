@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next"
+import { misfitOfKind } from "./misfits"
 
 const TIME = { hour: "2-digit", minute: "2-digit" } as const
 const DAY = { day: "numeric", month: "short", ...TIME } as const
@@ -100,6 +101,18 @@ const useLongDay = () => {
       month: "long",
       ...(!isThisYear(date) && { year: "numeric" }),
     })
+}
+
+/** "31 January 2027" for the value of a date field, or what it has instead. */
+export const useDayText = () => {
+  const format = useDateFormat()
+  return (value: string): string =>
+    value === "" || misfitOfKind("date", value)
+      ? value
+      : format(new Date(`${value}T00:00:00Z`), {
+          dateStyle: "long",
+          timeZone: "UTC",
+        })
 }
 
 /** "Heading, text and button label", as the language of the admin writes it. */

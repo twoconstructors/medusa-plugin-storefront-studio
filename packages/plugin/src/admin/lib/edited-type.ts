@@ -14,7 +14,7 @@ export const DRAFT_FORM = ".sfs-draft"
 export const DRAFT_DRAWER = ".sfs-draft-drawer"
 
 /** What search engines and shared links get, in every type that has it. */
-const FOR_SEARCH = /^seo_|^hide_from_search$/
+const FOR_SEARCH = /^(seo_(title|description|image)|hide_from_search)$/
 
 /** Whether a field that the entry itself has is for search engines, and not for visitors. */
 export const isForSearch = (name: string): boolean => FOR_SEARCH.test(name)

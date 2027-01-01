@@ -23,6 +23,7 @@ const DEFINITIONS: Record<
   link: () => field.link(),
   image: () => field.image(),
   boolean: () => field.boolean(),
+  date: () => field.date(),
   products: () => field.products(),
   collection: () => field.collection(),
   select: ({ options = [] }) =>
@@ -57,6 +58,15 @@ export function misfitOf(
         message: `There can be at most ${MAX_ITEMS} here.`,
       }
     : undefined
+}
+
+/** The same for a kind that needs no more of its definition. */
+export const misfitOfKind = (
+  kind: "date",
+  value: unknown
+): FieldProblem | undefined => {
+  const parsed = field[kind]().parse(value)
+  return "problem" in parsed ? parsed.problem : undefined
 }
 
 const isListOfItems = (value: unknown): value is unknown[] =>
