@@ -6,23 +6,13 @@ What comes next, in which order, and what can be built at the same time. What is
 
 | | Delivers | Waits for | Release |
 | --- | --- | --- | --- |
-| D19 | Redirects and nested pages | nothing | 0.2.0 |
 | D20 | Custom content types | nothing | 0.2.0 |
 | D21 | Content on collections and categories | D20, for its editor step | 0.2.0 |
 | D22 | Blog | D20 | 0.3.0 |
 
-D19, D20 and D21 are built side by side and merged in this order. Each merges `main` into itself before its gate, and makes its migration again when another one was merged first. Expect conflicts in `service.ts`, `entry-editor.tsx`, `store-entry.ts`, `en.json` and the plugin's README.
+D19, which is [done](SHIPPED.md), D20 and D21 are built side by side and merged in this order. Each merges `main` into itself before its gate, and makes its migration again when another one was merged first. Expect conflicts in `service.ts`, `entry-editor.tsx`, `store-entry.ts`, `en.json` and the plugin's README.
 
 D20 comes before the blog, because the list, the editor, paths and links are made for pages only. A post then needs mostly its own fields.
-
-### D19. Redirects and nested pages
-
-1. **Old addresses:** a table keeps each address, by language, that an entry stops using, through a publish or an unpublish. A migration script fills it from the published versions that are there.
-2. **A store route** gives the current address for an old one. A storefront asks it after a `404`, which stays as it is. A live entry wins over an old address, and one that is offline gets no redirect.
-3. **Slashes in an address,** such as `about/team`: the check, the address field, and a warning for an address that another type's path hides.
-4. **The example storefront** redirects, and the editor's Settings tab lists the old addresses.
-
-Not in it: redirects that an editor types, and a page tree with parents. The address stays one text, so a tree can still be added.
 
 ### D20. Custom content types
 
