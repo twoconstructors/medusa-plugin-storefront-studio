@@ -216,6 +216,8 @@ medusaIntegrationTestRunner({
           id: entry.id,
           type: "settings",
           product_id: null,
+          collection_id: null,
+          category_id: null,
           locale: null,
           title: "",
           slug: "",

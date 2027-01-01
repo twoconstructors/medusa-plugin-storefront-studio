@@ -263,7 +263,7 @@ medusaIntegrationTestRunner({
     }
     const deletedEvent = (id: string) => ({
       name: EntryEvents.DELETED,
-      data: { id, type: "settings", product_id: null, slug: null, locales: [] },
+      data: { id, type: "settings", product_id: null, collection_id: null, category_id: null, slug: null, locales: [] },
     })
 
     const record = async ({ name, data }: { name: string; data: Row }) => {
@@ -931,6 +931,8 @@ medusaIntegrationTestRunner({
           id: own.id,
           type: "settings",
           product_id: null,
+          collection_id: null,
+          category_id: null,
           title: "",
           placements: own.placements,
         },
@@ -943,6 +945,8 @@ medusaIntegrationTestRunner({
           id: byDefault.id,
           type: "settings",
           product_id: null,
+          collection_id: null,
+          category_id: null,
           title: "",
           placements: byDefault.placements,
           count: 1,

@@ -29,6 +29,8 @@ export const storefrontStudioUnpublishEntryWorkflow = createWorkflow(
           id: entry.id,
           type: entry.type,
           product_id: entry.product_id,
+          collection_id: entry.collection_id,
+          category_id: entry.category_id,
           slug,
           locales,
         },

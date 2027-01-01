@@ -524,6 +524,8 @@ medusaIntegrationTestRunner({
           id,
           type: "page",
           product_id: null,
+          collection_id: null,
+          category_id: null,
           slug: "about-us",
           locales: addresses,
         }
@@ -534,6 +536,8 @@ medusaIntegrationTestRunner({
               id,
               type: "page",
               product_id: null,
+              collection_id: null,
+              category_id: null,
               slug: "about",
               locales: [
                 { locale: "de-DE", slug: "ueber-uns" },
@@ -548,6 +552,8 @@ medusaIntegrationTestRunner({
               id,
               type: "page",
               product_id: null,
+              collection_id: null,
+              category_id: null,
               slug: "about-us",
               previous_slug: "about",
               locales: [

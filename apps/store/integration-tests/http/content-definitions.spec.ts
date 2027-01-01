@@ -93,6 +93,30 @@ medusaIntegrationTestRunner({
             plural: null,
             path: null,
           },
+          // The same fields as of a product, but all of them can be empty.
+          ...[
+            ["collection", "Collection content"],
+            ["category", "Category content"],
+          ].map(([type, label]) => ({
+            type,
+            label,
+            description: null,
+            fields: [
+              {
+                name: "description",
+                kind: "rich_text",
+                label: "Description",
+                required: false,
+                translatable: true,
+              },
+            ],
+            together: [],
+            is_addressed: false,
+            is_named: false,
+            has_blocks: true,
+            plural: null,
+            path: null,
+          })),
           {
             type: "settings",
             label: "Site settings",

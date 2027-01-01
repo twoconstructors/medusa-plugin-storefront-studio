@@ -5,6 +5,7 @@ import {
   blockTypesOf,
   itemsIn,
   listNamed,
+  pickRecordIds,
   type Definition,
   type DraftContent,
   type TranslatedFields,
@@ -31,10 +32,11 @@ const TYPE_ROW_ID = "type_row"
  */
 export async function toPreviewEntry(
   scope: MedusaStoreRequest["scope"],
-  { id, type, product_id, published_at, is_homepage, content }: PreviewVersion,
+  version: PreviewVersion,
   languages: StoreLanguages,
   channelIds: string[]
 ): Promise<WholeStoreEntry<string | null>> {
+  const { id, type, published_at, is_homepage, content } = version
   const { locale } = languages
   const { title, slug, translations } = content
   // An old version can have a block of a type that is gone.
@@ -87,7 +89,7 @@ export async function toPreviewEntry(
     {
       id,
       type,
-      product_id,
+      ...pickRecordIds(version),
       title,
       slug,
       published_at,

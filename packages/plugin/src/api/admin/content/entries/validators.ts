@@ -58,6 +58,10 @@ export const AdminCreateEntry = z
     type: z.string(),
     /** For the type `product`: a create returns the entry that it has already. */
     product_id: z.string().nullish(),
+    /** The same for the type `collection`. */
+    collection_id: z.string().nullish(),
+    /** The same for the type `category`. */
+    category_id: z.string().nullish(),
     /** For the types `settings` and `menu`: whose set it is, `null` for the default. */
     sales_channel_id: z
       .string()
@@ -74,6 +78,8 @@ export const AdminCreateEntry = z
     ({
       type,
       product_id,
+      collection_id,
+      category_id,
       sales_channel_id,
       copy_default,
       role,
@@ -82,6 +88,8 @@ export const AdminCreateEntry = z
     }) => ({
       type,
       product_id,
+      collection_id,
+      category_id,
       sales_channel_id,
       copy_default,
       role,

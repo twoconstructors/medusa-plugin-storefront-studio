@@ -62,8 +62,6 @@ const RESERVED_TYPES = [
   // The admin's names for what a link can lead to beside entries.
   "address",
   "heading",
-  "collection",
-  "category",
   "post",
   "post_category",
   "http",

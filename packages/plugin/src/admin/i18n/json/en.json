@@ -351,6 +351,140 @@
         "noChannels": "The product is in no sales channel, so no storefront shows it."
       }
     },
+    "collections": {
+      "forbidden": "Your role in Medusa may not see collections.",
+      "actions": {
+        "label": "Actions for the content of {{title}}",
+        "write": "Add content",
+        "unpublish": "Unpublish",
+        "delete": "Delete"
+      },
+      "openLive": {
+        "noStorefront": "No storefront is set up.",
+        "unknown": "The collection could not be loaded, so its address isn’t known."
+      },
+      "write": {
+        "error": "The content of {{title}} could not be started"
+      },
+      "section": {
+        "title": "Storefront content",
+        "loading": "Loading the storefront content",
+        "failed": "The storefront content could not be loaded.",
+        "gone": "This collection no longer exists in Medusa.",
+        "noneAtAll": "None yet. Here you can add a text and blocks, which your storefront shows with the products of this collection.",
+        "edit": "Edit storefront content"
+      },
+      "editor": {
+        "title": "Collection content",
+        "loading": "Loading the content",
+        "error": "The content could not be loaded",
+        "missing": {
+          "title": "This content doesn’t exist",
+          "text": "It may have been deleted, on its own or with its collection.",
+          "back": "Show all collections"
+        },
+        "keeps": "keeps its name and products from Medusa.",
+        "open": "Open collection",
+        "gone": "This collection no longer exists in Medusa, and its content is deleted with it. Copy the texts that you want to keep.",
+        "forbidden": "Your role in Medusa may not see collections, so the name of this one isn’t shown. You can still edit and publish its content.",
+        "failed": "The collection could not be loaded from Medusa. You can still edit and publish its content.",
+        "notShown": {
+          "gone": {
+            "title": "This collection doesn’t exist",
+            "text": "It was deleted in Medusa."
+          }
+        },
+        "publish": "Publish the content of {{title}}",
+        "publishNoName": "Publish this content",
+        "live": "The content of {{title}} is live",
+        "liveNoName": "The content is live",
+        "published": "The content of {{title}} is published",
+        "publishedNoName": "The content is published",
+        "itsChannels": "Goes live at once in all sales channels, because Medusa has none for a collection."
+      },
+      "thenNothing": "Visitors will see only the products of this collection, at once and in every language.",
+      "unpublish": {
+        "notLive": "This content isn’t published.",
+        "title": "Unpublish the content of {{title}}?",
+        "stays": "The content, its translations and its history stay here, so you can publish it again.",
+        "done": "The content of {{title}} was unpublished"
+      },
+      "delete": {
+        "title": "Delete the content of {{title}}?",
+        "text": "The content is deleted with its translations and all earlier versions. It can’t be undone. The collection stays.",
+        "done": "The content of {{title}} was deleted"
+      }
+    },
+    "categories": {
+      "forbidden": "Your role in Medusa may not see categories.",
+      "actions": {
+        "label": "Actions for the content of {{title}}",
+        "write": "Add content",
+        "unpublish": "Unpublish",
+        "delete": "Delete"
+      },
+      "openLive": {
+        "noStorefront": "No storefront is set up.",
+        "unknown": "The category could not be loaded, so its address isn’t known."
+      },
+      "write": {
+        "error": "The content of {{title}} could not be started"
+      },
+      "section": {
+        "title": "Storefront content",
+        "loading": "Loading the storefront content",
+        "failed": "The storefront content could not be loaded.",
+        "gone": "This category no longer exists in Medusa.",
+        "none": "None yet. Your storefront shows the plain description above. The first draft starts from it.",
+        "noneAtAll": "None yet. Here you can add a text and blocks, which your storefront shows with the products of this category.",
+        "edit": "Edit storefront content"
+      },
+      "editor": {
+        "title": "Category content",
+        "loading": "Loading the content",
+        "error": "The content could not be loaded",
+        "missing": {
+          "title": "This content doesn’t exist",
+          "text": "It may have been deleted, on its own or with its category.",
+          "back": "Show all categories"
+        },
+        "keeps": "keeps its name and products from Medusa.",
+        "inactive": "It isn’t active in Medusa, or is internal, so visitors don’t see it. You can publish its content already. The preview shows only that.",
+        "inactiveAbove": "A category above it isn’t active in Medusa, or is internal, so visitors don’t see its content. You can publish it already.",
+        "open": "Open category",
+        "gone": "This category no longer exists in Medusa, and its content is deleted with it. Copy the texts that you want to keep.",
+        "forbidden": "Your role in Medusa may not see categories, so the name of this one isn’t shown. You can still edit and publish its content.",
+        "failed": "The category could not be loaded from Medusa. You can still edit and publish its content.",
+        "notShown": {
+          "gone": {
+            "title": "This category doesn’t exist",
+            "text": "It was deleted in Medusa."
+          }
+        },
+        "publish": "Publish the content of {{title}}",
+        "publishNoName": "Publish this content",
+        "live": "The content of {{title}} is live",
+        "liveNoName": "The content is live",
+        "published": "The content of {{title}} is published",
+        "publishedNoName": "The content is published",
+        "itsChannels": "Goes live at once in all sales channels, because Medusa has none for a category.",
+        "liveLater": "Visitors can’t see this category in Medusa now. They see the content once they can.",
+        "onceSeen": "Visitors see it as soon as they can see the category."
+      },
+      "thenPlain": "Visitors get Medusa’s plain description instead, at once and in every language.",
+      "thenNothing": "Visitors will see only the products of this category, at once and in every language.",
+      "unpublish": {
+        "notLive": "This content isn’t published.",
+        "title": "Unpublish the content of {{title}}?",
+        "stays": "The content, its translations and its history stay here, so you can publish it again.",
+        "done": "The content of {{title}} was unpublished"
+      },
+      "delete": {
+        "title": "Delete the content of {{title}}?",
+        "text": "The content is deleted with its translations and all earlier versions. It can’t be undone. The category stays.",
+        "done": "The content of {{title}} was deleted"
+      }
+    },
     "menus": {
       "title": "Menus",
       "text": "A storefront asks for a menu by its place, such as the header.",
@@ -802,10 +936,12 @@
           "goesLive": "This page goes live",
           "goesLive_entry": "This entry goes live",
           "goesLive_product": "This description goes live",
+          "goesLive_record": "This content goes live",
           "goesLive_settings": "These settings go live",
           "goesLive_menu": "This menu goes live",
           "goesLiveAt": "Visitors find it at {{address}}",
           "goesLiveAt_product": "In place of Medusa’s plain one",
+          "goesLiveAt_record": "Your storefront shows it with the products",
           "goesLiveAt_settings": "Your storefront shows them on every page",
           "goesLiveAt_menu": "Your storefront shows it in its place",
           "fields": {
@@ -843,11 +979,13 @@
         "publish": "The page was not published.",
         "publish_entry": "The entry was not published.",
         "publish_product": "The description was not published.",
+        "publish_record": "The content was not published.",
         "publish_settings": "The site settings were not published.",
         "publish_menu": "The menu was not published.",
         "maybe_publish": "The page may be published already, but the answer was lost.",
         "maybe_publish_entry": "The entry may be published already, but the answer was lost.",
         "maybe_publish_product": "The description may be published already, but the answer was lost.",
+        "maybe_publish_record": "The content may be published already, but the answer was lost.",
         "maybe_publish_settings": "The site settings may be published already, but the answer was lost.",
         "maybe_publish_menu": "The menu may be published already, but the answer was lost.",
         "restore": "The version was not restored.",
@@ -859,6 +997,7 @@
         "no_answer_maybe_publish": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the page is live.",
         "no_answer_maybe_publish_entry": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the entry is live.",
         "no_answer_maybe_publish_product": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the description is live.",
+        "no_answer_maybe_publish_record": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the content is live.",
         "no_answer_maybe_publish_settings": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the site settings are live.",
         "no_answer_maybe_publish_menu": "There is no connection to the server, or it has a problem. As soon as it answers, you see here whether the menu is live.",
         "no_answer_restore": "The connection was lost, or the server has a problem. Your draft is as it was. Try again.",
@@ -866,11 +1005,13 @@
         "conflict": "Someone else saved this page first.",
         "conflict_entry": "Someone else saved this entry first.",
         "conflict_product": "Someone else saved this description first.",
+        "conflict_record": "Someone else saved this content first.",
         "conflict_settings": "Someone else saved the site settings first.",
         "conflict_menu": "Someone else saved this menu first.",
         "deleted": "This page was deleted in the meantime. Copy the texts that you want to keep.",
         "deleted_entry": "This entry was deleted in the meantime. Copy the texts that you want to keep.",
         "deleted_product": "This description was deleted in the meantime, on its own or with its product. Copy the texts that you want to keep.",
+        "deleted_record": "This content was deleted in the meantime, on its own or with what it belongs to. Copy the texts that you want to keep.",
         "deleted_settings": "These settings were deleted in the meantime, on their own or with their sales channel. Copy the texts that you want to keep.",
         "deleted_menu": "This menu was deleted in the meantime, on its own or with its sales channel. Copy the texts that you want to keep.",
         "signed_out": "Your login has ended. Sign in again in another tab, then come back and try again.",
@@ -885,11 +1026,13 @@
         "title": "{{name}} saved this page while you were editing",
         "title_entry": "{{name}} saved this entry while you were editing",
         "title_product": "{{name}} saved this description while you were editing",
+        "title_record": "{{name}} saved this content while you were editing",
         "title_settings": "{{name}} saved the site settings while you were editing",
         "title_menu": "{{name}} saved this menu while you were editing",
         "titleNoName": "This page was saved while you were editing",
         "titleNoName_entry": "This entry was saved while you were editing",
         "titleNoName_product": "This description was saved while you were editing",
+        "titleNoName_record": "This content was saved while you were editing",
         "titleNoName_settings": "The site settings were saved while you were editing",
         "titleNoName_menu": "This menu was saved while you were editing",
         "notSaved_one": "Your last change isn’t saved.",
@@ -937,6 +1080,7 @@
         "publishing": "The page is being published.",
         "publishing_entry": "The entry is being published.",
         "publishing_product": "The description is being published.",
+        "publishing_record": "The content is being published.",
         "publishing_settings": "The site settings are being published.",
         "publishing_menu": "The menu is being published.",
         "viewing": "You’re looking at an earlier version.",
@@ -969,6 +1113,7 @@
           "live": "The live page doesn’t change.",
           "live_entry": "The live entry doesn’t change.",
           "live_product": "The live description doesn’t change.",
+          "live_record": "The live content doesn’t change.",
           "live_settings": "The live settings don’t change.",
           "live_menu": "The live menu doesn’t change.",
           "action": "Replace draft"
@@ -1105,7 +1250,7 @@
           "unknown_collection": "This collection doesn’t exist any more",
           "unknown_category": "This category doesn’t exist any more",
           "unknown_entry": "This entry doesn’t exist any more",
-          "not_allowed": "Your role may not see products"
+          "not_allowed": "Your role may not see what this leads to"
         },
         "lists": {
           "page": {
@@ -1167,6 +1312,7 @@
       "blocks": {
         "title": "Blocks",
         "title_product": "Blocks below the product",
+        "title_record": "Blocks above the products",
         "add": "Add block",
         "open": "Open {{name}}",
         "close": "Close {{name}}",
@@ -1216,8 +1362,10 @@
           "text_entry_forGood": "{{name}} is removed from the entry, with its translations. It can’t be undone, and neither can what you changed before it.",
           "text_entry": "{{name}} is removed from the entry, with its translations.",
           "text_product": "{{name}} is removed from the description, with its translations.",
+          "text_record": "{{name}} is removed from the content, with its translations.",
           "text_forGood": "{{name}} is removed from the page, with its translations. It can’t be undone, and neither can what you changed before it.",
-          "text_product_forGood": "{{name}} is removed from the description, with its translations. It can’t be undone, and neither can what you changed before it."
+          "text_product_forGood": "{{name}} is removed from the description, with its translations. It can’t be undone, and neither can what you changed before it.",
+          "text_record_forGood": "{{name}} is removed from the content, with its translations. It can’t be undone, and neither can what you changed before it."
         },
         "drawer": {
           "title": "Add a block",
@@ -1264,6 +1412,7 @@
         "title": "Translations",
         "text": "A language that is off gets “page not found”.",
         "text_product": "A language that is off shows Medusa’s plain description.",
+        "text_record": "A language that is off shows none of it, only what Medusa has.",
         "text_settings": "A language that is off shows the original settings.",
         "text_menu": "A language that is off shows the original menu.",
         "text_homepage": "A language that is off gets “page not found” at this page’s address. As the homepage, it still shows there, in the original."
@@ -1310,6 +1459,7 @@
         "isOff": "This page is off in {{language}}, so visitors don’t see it there.",
         "isOff_entry": "This entry is off in {{language}}, so visitors don’t see it there.",
         "isOff_product": "This description is off in {{language}}, so visitors see Medusa’s plain one there. You can turn it on when you publish.",
+        "isOff_record": "This content is off in {{language}}, so visitors don’t see it there. You can turn it on when you publish.",
         "isOff_settings": "The settings are off in {{language}}, so visitors see the original ones there. You can turn them on when you publish.",
         "isOff_menu": "The menu is off in {{language}}, so visitors see the original one there. You can turn it on when you publish.",
         "isOff_homepage": "This page is off in {{language}}, so visitors see it there only as the homepage, in the original.",

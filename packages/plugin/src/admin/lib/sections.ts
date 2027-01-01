@@ -1,4 +1,5 @@
 import type { Location } from "react-router-dom"
+import type { RecordKind } from "../../definitions/records"
 import { isRecord } from "../../definitions/is-record"
 
 export const PAGES_PATH = "/storefront/pages"
@@ -21,13 +22,16 @@ export const SETTINGS_PATH = "/storefront/settings"
 
 /**
  * The screen that has the entries of a type: the list that their editor opens over, or
- * of the settings the form of the default ones.
+ * of the settings the form of the default ones. Of collections and categories it is
+ * Medusa's own list.
  */
 export const listPath = (type: string): string => LIST_PATHS[type] ?? `${CONTENT_PATH}/${type}`
 
 const LIST_PATHS: Record<string, string> = {
   page: PAGES_PATH,
   product: PRODUCTS_PATH,
+  collection: "/collections",
+  category: "/categories",
   menu: MENUS_PATH,
   settings: SETTINGS_PATH,
 }
@@ -51,10 +55,28 @@ export const editorPath = (entry: {
 }) =>
   entry.type === "settings" && settingsChannelOf(entry) === null
     ? SETTINGS_PATH
-    : `${listPath(entry.type)}/${entry.id}`
+    : `${EDITOR_PATHS[entry.type] ?? listPath(entry.type)}/${entry.id}`
 
-/** Medusa's own page of a product. */
-export const medusaProductPath = (id: string) => `/products/${id}`
+/** Of those that have no list of ours. */
+const EDITOR_PATHS: Record<string, string> = {
+  collection: "/storefront/collections",
+  category: "/storefront/categories",
+}
+
+/** Medusa's own page of a record. */
+export const medusaRecordPath = ({
+  kind,
+  id,
+}: {
+  kind: RecordKind
+  id: string
+}): string => `/${MEDUSA_LISTS[kind]}/${id}`
+
+const MEDUSA_LISTS: Record<RecordKind, string> = {
+  product: "products",
+  collection: "collections",
+  category: "categories",
+}
 
 /** A screen outside our section that an editor was opened from, and leads back to. */
 export type OpenedFrom = Pick<Location, "pathname" | "search">

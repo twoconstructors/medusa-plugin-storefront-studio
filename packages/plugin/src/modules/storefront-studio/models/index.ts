@@ -1,4 +1,6 @@
 export { StorefrontStudioCallToAction } from "./call-to-action"
+export { StorefrontStudioCategoryContent } from "./category-content"
+export { StorefrontStudioCollectionContent } from "./collection-content"
 export { StorefrontStudioContactForm } from "./contact-form"
 export { StorefrontStudioEntry } from "./entry"
 export { StorefrontStudioEntryChannel } from "./entry-channel"

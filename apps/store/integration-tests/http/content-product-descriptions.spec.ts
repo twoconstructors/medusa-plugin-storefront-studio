@@ -302,6 +302,8 @@ medusaIntegrationTestRunner({
             id: expect.stringMatching(/^sfentry_/),
             type: "product",
             product_id: shirt,
+            collection_id: null,
+            category_id: null,
             status: "draft",
             created_at: expect.any(String),
             published_at: null,
@@ -483,6 +485,8 @@ medusaIntegrationTestRunner({
             await post("", {
               type: "product",
               product_id: shirt,
+              collection_id: null,
+              category_id: null,
               title: "Shirt",
               fields: {},
             })
@@ -607,6 +611,8 @@ medusaIntegrationTestRunner({
         })
         expect(saved).toMatchObject({
           product_id: shirt,
+          collection_id: null,
+          category_id: null,
           draft: {
             revision: 2,
             fields: { description: rich("Better") },
@@ -631,6 +637,8 @@ medusaIntegrationTestRunner({
         expect(warnings).toEqual([])
         expect(restored).toMatchObject({
           product_id: shirt,
+          collection_id: null,
+          category_id: null,
           status: "changed",
           draft: {
             revision: 3,
@@ -665,6 +673,8 @@ medusaIntegrationTestRunner({
 
         expect(live).toMatchObject({
           product_id: shirt,
+          collection_id: null,
+          category_id: null,
           status: "published",
           published_at: expect.any(String),
           live: { title: "", slug: "" },
@@ -703,6 +713,8 @@ medusaIntegrationTestRunner({
             id,
             type: "product",
             product_id: shirt,
+            collection_id: null,
+            category_id: null,
             slug: null,
             locales: [],
           },
@@ -832,6 +844,8 @@ medusaIntegrationTestRunner({
       const { entry } = await change(`/${id}/unpublish`)
       expect(entry).toMatchObject({
         product_id: shirt,
+        collection_id: null,
+        category_id: null,
         status: "draft",
         published_at: null,
         live: null,
@@ -862,6 +876,8 @@ medusaIntegrationTestRunner({
         id,
         type: "product",
         product_id: shirt,
+        collection_id: null,
+        category_id: null,
         slug: null,
         locales: [],
       }
@@ -906,6 +922,8 @@ medusaIntegrationTestRunner({
           id,
           type: "product",
           product_id: shirt,
+          collection_id: null,
+          category_id: null,
           title: "Shirt",
           placements: [],
         },
@@ -921,6 +939,8 @@ medusaIntegrationTestRunner({
               id,
               type: "product",
               product_id: shirt,
+              collection_id: null,
+              category_id: null,
               slug: null,
               locales: [],
             },

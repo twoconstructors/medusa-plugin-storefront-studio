@@ -1,4 +1,5 @@
 import type { FieldDefinition, ListDefinition } from "./fields"
+import type { RecordKind } from "./records"
 
 export type Definition<Field = FieldDefinition | ListDefinition> = {
   type: string
@@ -21,7 +22,7 @@ export type ContentTypeDefinition = Definition & {
   isAddressed: boolean
   hasBlocks: boolean
   /** The kind of Medusa's record that each entry of the type describes. */
-  record?: "product"
+  record?: RecordKind
   /**
    * The role of the placement that is made with each entry and stays as long as
    * it. There is one such entry for each sales channel, and one for all others.

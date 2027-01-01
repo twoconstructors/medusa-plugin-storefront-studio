@@ -8,8 +8,9 @@ import {
   type BlockValues,
   type Definition,
   type DraftContent,
+  type RecordIds,
 } from "../../definitions"
-import { productIdOf } from "./entries"
+import { recordIdsOf } from "./entries"
 import type { OldAddressRow } from "./old-addresses"
 import {
   StorefrontStudioEntryChannel,
@@ -39,11 +40,9 @@ export type LiveState = {
  * An entry that is live, with its original texts and address. In a list, `rows`
  * has only its type's own fields, without lists, and its languages.
  */
-export type LiveEntry<PublishedAt = string> = {
+export type LiveEntry<PublishedAt = string> = RecordIds & {
   id: string
   type: string
-  /** The product that it describes. `null` for every other type. */
-  product_id: string | null
   /** `""` for one of a type without a title and an address, and so is `slug`. */
   title: string
   slug: string
@@ -369,7 +368,7 @@ export function toLiveEntry(
     : {
         id,
         type,
-        product_id: productIdOf(entry),
+        ...recordIdsOf(entry),
         title,
         slug: slug ?? "",
         published_at: new Date(published_at).toISOString(),

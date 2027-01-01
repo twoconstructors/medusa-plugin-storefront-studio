@@ -501,7 +501,12 @@ medusaIntegrationTestRunner({
         await ok(
           post(`${ENTRIES}/${entry.id}`, { ...draft, blocks: [hero(image)] })
         )
-        return { id: entry.id as string, product_id: product.id }
+        return {
+          id: entry.id as string,
+          product_id: product.id,
+          collection_id: null,
+          category_id: null,
+        }
       }
 
       it("has the product's title now, in every answer", async () => {
@@ -529,6 +534,8 @@ medusaIntegrationTestRunner({
             id: page.id,
             type: "page",
             product_id: null,
+            collection_id: null,
+            category_id: null,
             title: "Linen",
             placements: [],
           },
@@ -678,6 +685,8 @@ medusaIntegrationTestRunner({
               id: entry.id,
               type: "page",
               product_id: null,
+              collection_id: null,
+              category_id: null,
               title: "About",
               placements: [],
             },
@@ -685,6 +694,8 @@ medusaIntegrationTestRunner({
               id: live.id,
               type: "page",
               product_id: null,
+              collection_id: null,
+              category_id: null,
               title: "Live",
               placements: [
                 { id: placement.id, role: "homepage", sales_channel_id: null },

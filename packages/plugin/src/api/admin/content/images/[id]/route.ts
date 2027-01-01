@@ -10,7 +10,7 @@ import { storefrontStudioDeleteImageWorkflow } from "../../../../../workflows/de
 import { storefrontStudioSaveImageWorkflow } from "../../../../../workflows/save-image"
 import { imageTranslations } from "../../../../../workflows/steps/image-texts"
 import { sendOwnErrors } from "../../../../utils/own-errors"
-import { withEntryTitles } from "../../../../utils/product-titles"
+import { withEntryTitles } from "../../../../utils/record-titles"
 import { withUploaders } from "../../../../utils/saved-by"
 import { storeLanguages } from "../../../../utils/store-languages"
 import type { AdminSaveImage } from "../validators"

@@ -1,17 +1,17 @@
 import { useQuery } from "@tanstack/react-query"
 import { useEffect, useRef, useState } from "react"
+import type { DescribedRecord } from "./described-records"
 import { QUERY_KEY, type Entry, type ListedEntry } from "./entries"
 import { findLiveChannels, listHomepagePlacements } from "./homepages"
-import type { DescribedProduct } from "./product-descriptions"
 import { sdk } from "./sdk"
 import {
   isHomepageOf,
   livePageOf,
-  liveProductOf,
+  liveRecordOf,
   showsChannels,
   storefrontToShow,
   type LivePage,
-  type LiveProduct,
+  type LiveRecord,
   type Storefront,
 } from "./storefronts"
 
@@ -109,15 +109,15 @@ export function useLivePage(
   })
 }
 
-/** The same of a product, which has its description on its own page. */
-export function useLiveProduct(
+/** The same of a record of Medusa, whose own page has what describes it. */
+export function useLiveRecord(
   /** Missing when it is not known. */
-  product: DescribedProduct | undefined,
+  record: DescribedRecord | undefined,
   preferred?: Storefront
-): LiveProduct {
+): LiveRecord {
   const { data: storefronts } = useStorefronts()
-  return product
-    ? liveProductOf(product, inOrder(storefronts, preferred))
+  return record
+    ? liveRecordOf(record, inOrder(storefronts, preferred))
     : { reason: "unknown" }
 }
 

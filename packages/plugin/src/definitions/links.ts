@@ -4,11 +4,8 @@ import { isStorableText } from "./storable-text"
 // "/\host" and "/<tab>/host" would leave the site.
 const UNSAFE_CHARACTERS = /[\u0000-\u001f\u007f\\]/
 
-/** What a link can lead to of Medusa's own, by the id of its record. */
-export type RecordKind = "product" | "collection" | "category"
-
 /**
- * One of those, or a content type whose entries have addresses, such as `page`. A
+ * One of the kinds of Medusa's records, or a content type whose entries have addresses, such as `page`. A
  * stored link can have the name of a type that is gone.
  */
 export type TargetKind = string

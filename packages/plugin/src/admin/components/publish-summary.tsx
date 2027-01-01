@@ -21,6 +21,7 @@ import {
   type EditedContent,
 } from "../lib/draft-parts"
 import { contentBeside } from "../lib/draft-store"
+import { recordTexts, type EditedRecord } from "../lib/described-records"
 import { useTextContext } from "../lib/edited-type"
 import {
   useLiveVersion,
@@ -29,7 +30,6 @@ import {
 } from "../lib/entries"
 import { isSame } from "../lib/is-same"
 import type { Languages } from "../lib/languages"
-import type { DescribedProduct, EditedProduct } from "../lib/product-descriptions"
 import { useSalesChannels } from "../lib/sales-channels"
 import type { LanguageStatus } from "../lib/translation-status"
 import { useAddressOf } from "../lib/use-address-of"
@@ -46,7 +46,7 @@ import { hideLiveMessage } from "./live-message"
  */
 export const PublishSummary = ({
   title,
-  product,
+  record,
   entry,
   content,
   definition,
@@ -61,8 +61,8 @@ export const PublishSummary = ({
 }: {
   /** Of the summary, with the name of what it is about. */
   title: string
-  /** Whose description it is. Missing for anything else. */
-  product?: EditedProduct
+  /** The record of Medusa that it describes. Missing for anything else. */
+  record?: EditedRecord
   entry: Entry
   content: EditedContent
   definition: DefinitionDescription
@@ -192,8 +192,8 @@ export const PublishSummary = ({
           <Tip>
             {visibility !== undefined ? (
               visibility
-            ) : product ? (
-              <ProductVisibility product={product.product} />
+            ) : record ? (
+              <RecordVisibility record={record} />
             ) : (
               <Channels ids={content.sales_channel_ids} />
             )}
@@ -510,20 +510,23 @@ export const Tip = ({ children }: { children: ReactNode }) => (
   </div>
 )
 
-/** Who will see a description, which depends on its product in Medusa. */
-const ProductVisibility = ({
-  product,
+/** Who will see it, which depends on the record in Medusa. */
+const RecordVisibility = ({
+  record: { kind, record },
 }: {
-  /** Missing when it is not known. */
-  product: DescribedProduct | undefined
+  record: EditedRecord
 }) => {
   const { t } = useTranslation()
-  const text = (key: string) => t(`storefrontStudio.products.editor.${key}`)
-  if (product && product.status !== "published") {
+  const text = (key: string) => t(`${recordTexts(kind)}.editor.${key}`)
+  if (record?.hidden) {
     return text("liveLater")
   }
-  const channelIds = product?.sales_channel_ids
-  return channelIds ? (
+  const channelIds = record?.channels
+  if (!record && kind === "category") {
+    // It can be hidden, and nobody knows.
+    return text("onceSeen")
+  }
+  return Array.isArray(channelIds) ? (
     channelIds.length > 0 ? (
       <Channels ids={channelIds} />
     ) : (

@@ -196,6 +196,13 @@ export async function describeCategories(
   }))
 }
 
+/** Whether visitors can see it, and if not, whether that is its own doing. */
+export const categoryStatus = ({
+  isShown,
+  isInShown,
+}: Pick<DescribedCategory, "isShown" | "isInShown">) =>
+  !isShown ? "inactive" : isInShown ? "available" : "inactive_above"
+
 type Category = {
   id: string
   name: string

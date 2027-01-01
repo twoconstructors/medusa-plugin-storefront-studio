@@ -2,6 +2,7 @@ import type { AuthenticatedMedusaRequest } from "@medusajs/framework/http"
 import { Modules } from "@medusajs/framework/utils"
 import {
   isAddressed,
+  isRecordKind,
   parseTarget,
   toStoreText,
   type RecordKind,
@@ -13,12 +14,13 @@ import {
 } from "../../modules/storefront-studio"
 import type { Paths } from "../../modules/storefront-studio/options"
 import {
+  categoryStatus,
   describeCategories,
   listCollections,
   withHandle,
   withSlug,
 } from "./link-targets"
-import { mayRead } from "./may-read"
+import { mayRead, RECORD_RESOURCES } from "./may-read"
 import { describeProducts } from "./product-visibility"
 import { storeLanguages } from "./store-languages"
 
@@ -42,7 +44,7 @@ export type LinkStatus =
   | "inactive_above"
   /** There is no such target. */
   | "unknown"
-  /** The role may not read products, and so neither collections nor categories. */
+  /** The role may not read products, collections or categories. */
   | "not_allowed"
 
 type InLanguage = { name: string; url: string | null; is_enabled: boolean }
@@ -97,26 +99,23 @@ export async function describeLinks(
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
     .getPaths()
   const { others } = await storeLanguages(scope)
-  const mayReadProducts = mayRead(req, "product")
+  const mayReadKind = (kind: RecordKind) => mayRead(req, RECORD_RESOURCES[kind])
+  const allowedIds = (kind: RecordKind) =>
+    mayReadKind(kind) ? idsOf(kind) : []
 
   const found = [
     ...(await findEntries(scope, entryIds, paths)),
-    ...(mayReadProducts
-      ? [
-          ...(await findProducts(req, idsOf("product"), paths)),
-          ...(await findCollections(scope, idsOf("collection"), paths)),
-          ...(await findCategories(scope, idsOf("category"), paths)),
-        ]
-      : []),
+    ...(await findProducts(req, allowedIds("product"), paths)),
+    ...(await findCollections(scope, allowedIds("collection"), paths)),
+    ...(await findCategories(scope, allowedIds("category"), paths)),
   ]
   const textOf = await translationsOf(scope, others, found)
 
   return targets.map(({ link, kind, id }) => {
     const target = found.find((one) => one.kind === kind && one.id === id)
     if (!target) {
-      const isOfMedusa = RECORD_KINDS.includes(kind)
       const status =
-        isOfMedusa && !mayReadProducts ? "not_allowed" : "unknown"
+        isRecordKind(kind) && !mayReadKind(kind) ? "not_allowed" : "unknown"
       return { link, kind, status, ...NOTHING }
     }
     const { status, name, url, sales_channel_ids, own = {} } = target
@@ -133,12 +132,6 @@ export async function describeLinks(
     return { link, kind, status, name, url, sales_channel_ids, locales }
   })
 }
-
-const RECORD_KINDS: readonly string[] = [
-  "product",
-  "collection",
-  "category",
-] satisfies RecordKind[]
 
 const NOTHING = {
   name: null,
@@ -235,13 +228,13 @@ async function findCategories(
   paths: Paths
 ): Promise<Found[]> {
   const categories = await describeCategories(scope, ids)
-  return categories.map(({ id, name, handle, isShown, isInShown }) => ({
+  return categories.map((category) => ({
     kind: "category",
-    id,
-    status: !isShown ? "inactive" : isInShown ? "available" : "inactive_above",
-    name,
+    id: category.id,
+    status: categoryStatus(category),
+    name: category.name,
     nameField: "name",
-    url: withHandle(paths.category, handle),
+    url: withHandle(paths.category, category.handle),
     sales_channel_ids: null,
   }))
 }

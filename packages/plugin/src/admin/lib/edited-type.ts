@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react"
+import { isRecordKind } from "../../definitions/records"
 import type { DefinitionGroup } from "./definitions"
 
 /**
@@ -7,11 +8,12 @@ import type { DefinitionGroup } from "./definitions"
  */
 export type EditedType = string
 
-/** Those of the plugin itself that the texts of the editor tell apart. */
-const OWN_TYPES = ["page", "product", "settings", "menu"]
+/** Those of the plugin itself. What describes a record of Medusa is one of them too. */
+const OWN_TYPES = ["page", "settings", "menu"]
 
 /** Whether the store has added the type, so that our texts can only say "entry". */
-export const isStoreType = (type: string): boolean => !OWN_TYPES.includes(type)
+export const isStoreType = (type: string): boolean =>
+  !OWN_TYPES.includes(type) && !isRecordKind(type)
 
 /** Around every form of a draft, in the page editor and on the page of the settings. */
 export const DRAFT_FORM = ".sfs-draft"
@@ -39,9 +41,19 @@ export const EditedTypeContext = createContext<EditedType>("page")
 export const useTextContext = (): string | undefined =>
   textContextOf(useContext(EditedTypeContext))
 
-/** The same outside of it, for what is about an entry of the type. */
-export const textContextOf = (type: EditedType): string | undefined =>
-  type === "page" ? undefined : isStoreType(type) ? "entry" : type
+/**
+ * The same outside of it, for what is about an entry of the type. What a collection and
+ * a category have is called their content, in the same texts.
+ */
+export const textContextOf = (type: EditedType): string | undefined => {
+  if (type === "page") {
+    return undefined
+  }
+  if (isStoreType(type)) {
+    return "entry"
+  }
+  return isRecordKind(type) && type !== "product" ? "record" : type
+}
 
 /**
  * Whether a page or a product can be chosen for the links of a form. Not in our own

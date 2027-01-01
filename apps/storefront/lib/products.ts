@@ -75,6 +75,26 @@ export async function getProducts(
   }
 }
 
+/** In a real storefront, the visitor gets to the others too. */
+const ON_A_PAGE = 24
+
+/**
+ * The first products of a collection or a category. Never throws, as above. Those
+ * of the categories below it are not in the answer.
+ */
+export async function getProductsIn(
+  kind: "collection" | "category",
+  id: string,
+  locale: string
+): Promise<Product[]> {
+  try {
+    return await listProducts({ [`${kind}_id[]`]: [id] }, ON_A_PAGE, locale)
+  } catch (error) {
+    console.error(`The products of a ${kind} could not be loaded`, error)
+    return []
+  }
+}
+
 async function listProducts(
   filter: Record<string, string[]>,
   limit: number,

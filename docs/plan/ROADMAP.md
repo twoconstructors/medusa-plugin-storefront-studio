@@ -7,10 +7,9 @@ What comes next, in which order, and what can be built at the same time. What is
 | | Delivers | Waits for | Release |
 | --- | --- | --- | --- |
 | D20 | Custom content types | nothing | 0.2.0 |
-| D21 | Content on collections and categories | D20, for its editor step | 0.2.0 |
 | D22 | Blog | D20 | 0.3.0 |
 
-D19, which is [done](SHIPPED.md), D20 and D21 are built side by side and merged in this order. Each merges `main` into itself before its gate, and makes its migration again when another one was merged first. Expect conflicts in `service.ts`, `entry-editor.tsx`, `store-entry.ts`, `en.json` and the plugin's README.
+D19, D20 and D21, which are [done](SHIPPED.md), were built side by side and merged in this order. Each merges `main` into itself before its gate, and makes its migration again when another one was merged first. Expect conflicts in `service.ts`, `entry-editor.tsx`, `store-entry.ts`, `en.json` and the plugin's README.
 
 D20 comes before the blog, because the list, the editor, paths and links are made for pages only. A post then needs mostly its own fields.
 
@@ -23,14 +22,6 @@ D20 comes before the blog, because the list, the editor, paths and links are mad
 5. One list for any type, under "Your content".
 6. The editor and the preview for any type, with or without blocks.
 7. Shop locations as the example in `apps/store` and `apps/storefront`, and the guide.
-
-### D21. Content on collections and categories
-
-1. The types `collection` and `category`, which describe a record of Medusa as `product` does. What is written for products by name becomes general first.
-2. Store routes and the preview. A category is shown only when it and all above it are active and not internal.
-3. Deleting with the collection or the category.
-4. A section on Medusa's page of each, and the editor, after D20 is merged. There is no list of its own at first.
-5. The example storefront and the guide.
 
 ### D22. Blog
 

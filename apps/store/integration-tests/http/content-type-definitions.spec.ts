@@ -101,6 +101,8 @@ medusaIntegrationTestRunner({
         expect(data.content_types.map(({ type }) => type)).toEqual([
           "page",
           "product",
+          "collection",
+          "category",
           "settings",
           "menu",
           "shop_location",
@@ -229,7 +231,14 @@ const register = (types: unknown, more: Row = {}) => () =>
 
 /** After the tests with a store, whose types these replace. */
 describe("the option contentTypes", () => {
-  const OWN = ["page", "product", "settings", "menu"]
+  const OWN = [
+    "page",
+    "product",
+    "collection",
+    "category",
+    "settings",
+    "menu",
+  ]
   beforeEach(() => registerStoreDefinitions({}, {}))
 
   it("fills the registry anew each time", () => {
@@ -299,7 +308,7 @@ describe("the option contentTypes", () => {
 
     ["contentTypes[0].type", "a name of", [event({ type: "My event" })]],
     ["contentTypes[1].type", '"event" is repeated', [event(), other({ type: "event" })]],
-    ...[...OWN, "collection", "category", "post", "post_category", "http",
+    ...[...OWN, "post", "post_category", "http",
       "https", "mailto", "tel", "constructor",
     ].map((type): [string, string, unknown] => [
       "contentTypes[0].type",

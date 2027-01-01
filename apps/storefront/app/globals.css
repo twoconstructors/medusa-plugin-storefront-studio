@@ -149,7 +149,7 @@ h3 {
   margin: 0 0 1rem;
 }
 
-.product-grid ul {
+.product-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
   gap: 1.5rem;
@@ -158,13 +158,13 @@ h3 {
   list-style: none;
 }
 
-.product-grid a {
+.product-cards a {
   color: inherit;
   text-decoration: none;
 }
 
-.product-grid img,
-.product-grid .no-image {
+.product-cards img,
+.product-cards .no-image {
   display: block;
   width: 100%;
   aspect-ratio: 1;
@@ -173,7 +173,7 @@ h3 {
   background: #f3f1ee;
 }
 
-.product-grid p {
+.product-cards p {
   margin: 0;
 }
 

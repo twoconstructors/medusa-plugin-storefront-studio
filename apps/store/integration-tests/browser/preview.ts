@@ -12,6 +12,7 @@ export type Storefront = {
   preview_path: string
   /** Only the tests of products need another one than the default. */
   product_path?: string
+  paths?: Record<string, string>
 }
 
 /** Another option than the one that the test store has. */
@@ -19,6 +20,10 @@ export const setStorefronts = (page: Page, ...options: Storefront[]) => {
   const storefronts = options.map((storefront) => ({
     page_path: "/:slug",
     product_path: "/products/:handle",
+    paths: {
+      collection: "/collections/:handle",
+      category: "/categories/:handle",
+    },
     ...storefront,
   }))
   return page.route("**/admin/content/storefronts", (route) =>

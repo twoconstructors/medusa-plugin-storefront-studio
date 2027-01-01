@@ -42,11 +42,21 @@ export { linkReferences, type LinkReference } from "./link-references"
 export {
   parseTarget,
   type LinkTarget,
-  type RecordKind,
   type TargetKind,
 } from "./links"
 export { isLocaleCode, ORIGINAL } from "./locales"
 export { productReferences, type ProductReference } from "./products"
+export {
+  isRecordKind,
+  pickRecordIds,
+  RECORD_KEYS,
+  recordIn,
+  recordKinds,
+  toRecordIds,
+  type DescribedRecord,
+  type RecordIds,
+  type RecordKind,
+} from "./records"
 export {
   blockTypes,
   blockTypesOf,

@@ -172,6 +172,8 @@ medusaIntegrationTestRunner({
           id: entry.id,
           type: "page",
           product_id: null,
+          collection_id: null,
+          category_id: null,
           locale: "de-DE",
           title: "Über uns",
           slug: "ueber-uns",

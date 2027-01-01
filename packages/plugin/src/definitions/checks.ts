@@ -1,6 +1,7 @@
 import type { ContentTypeDefinition } from "./define"
 import type { FieldProblem } from "./fields"
 import { isSame, ownValue } from "./is-same"
+import type { RecordKind } from "./records"
 import { isValidSlug, MAX_SLUG_LENGTH } from "./slug"
 
 export type ContentError = {
@@ -8,7 +9,7 @@ export type ContentError = {
   path: string
   code:
     | FieldProblem["code"]
-    | "belongs_to_product"
+    | `belongs_to_${RecordKind}`
     | "changed_in_medusa"
     | "disabled_block"
     | "duplicate_locale"
@@ -148,8 +149,8 @@ export function refuseNotInType(
               message: "Content of this type cannot have this.",
             }
           : {
-              code: "belongs_to_product",
-              message: "This belongs to the product. Change it there.",
+              code: `belongs_to_${record}` as const,
+              message: `This belongs to the ${record}. Change it there.`,
             }),
       })
     }

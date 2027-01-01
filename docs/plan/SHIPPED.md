@@ -23,3 +23,4 @@ A row is added here when a deliverable is merged.
 | [D17](D17.md) | First release | 2026-12-30 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/21 |
 | D18 | Publish 0.1.0 | 2026-12-30 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/23 |
 | [D19](D19.md) | Redirects and nested pages | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/25 |
+| [D21](D21.md) | Content on collections and categories | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/27 |

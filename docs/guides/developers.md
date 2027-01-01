@@ -87,6 +87,7 @@ The Store API returns content as data, and your storefront decides how it looks.
 | Where a page is now, after a `404` | [`GET /store/content/redirects/page/:slug`](../../packages/plugin/README.md#get-storecontentredirectstypeslug) |
 | All pages, for a sitemap | [`GET /store/content/entries/page`](../../packages/plugin/README.md#get-storecontententriestype) |
 | The rich description of a product | [`GET /store/content/products/:product_id`](../../packages/plugin/README.md#get-storecontentproductsproduct_id) |
+| The text and blocks of a collection or a category | [`GET /store/content/collections/:collection_id` and `/categories/:category_id`](../../packages/plugin/README.md#get-storecontentcollectionscollection_id-and-categoriescategory_id) |
 | A menu | [`GET /store/content/menus/:role`](../../packages/plugin/README.md#get-storecontentmenusrole) |
 | Name, logo, footer and contact details | [`GET /store/content/settings`](../../packages/plugin/README.md#get-storecontentsettings) |
 | A message from a contact form | [`POST /store/content/forms/:entry_id/:block_id`](../../packages/plugin/README.md#post-storecontentformsentry_idblock_id) |

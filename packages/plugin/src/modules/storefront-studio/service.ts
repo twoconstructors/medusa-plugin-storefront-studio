@@ -31,6 +31,7 @@ import {
   listsIn,
   listsOf,
   mapItems,
+  recordIn,
   withListsOf,
   withoutIds,
   withoutItemIds,
@@ -40,6 +41,7 @@ import {
   type DraftBlock,
   type DraftContent,
   type LanguageCounts,
+  type RecordIds,
   type StoredContent,
   type StoreImage,
 } from "../../definitions"
@@ -54,7 +56,7 @@ import {
   reportClashes,
 } from "../../definitions/store-definitions"
 import {
-  productIdOf,
+  recordIdsOf,
   toDraft,
   toDraftSummary,
   toEntry,
@@ -416,14 +418,22 @@ export default class StorefrontStudioService extends MedusaService({
 
   /**
    * The storefronts that can show a preview, in the order of the option. The paths
-   * are those of the types whose entries have addresses, by the type.
+   * are those of the types whose entries have addresses, and of Medusa's records
+   * that have pages with our content, by the type. That of a product is the
+   * storefront's own, `product_path`.
    */
   async getStorefronts(): Promise<
     (Storefront & { paths: Record<string, string> })[]
   > {
+    const { collection, category } = this.options_.paths
     return this.options_.storefronts.map((storefront) => ({
       ...storefront,
-      paths: { ...pathsOfStore(), page: storefront.page_path },
+      paths: {
+        ...pathsOfStore(),
+        page: storefront.page_path,
+        collection,
+        category,
+      },
     }))
   }
 
@@ -724,12 +734,13 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     removeTexts?: (state: TextState) => Promise<void>,
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{
-    type: string
-    product_id: string | null
-    slug: string | null
-    locales: LocaleAddress[]
-  }> {
+  ): Promise<
+    RecordIds & {
+      type: string
+      slug: string | null
+      locales: LocaleAddress[]
+    }
+  > {
     const deleted = await this.deleteEntryRows_(
       id,
       removeTexts,
@@ -739,10 +750,10 @@ export default class StorefrontStudioService extends MedusaService({
     if (!deleted) {
       throw notFound(id)
     }
-    const { type, product_id, addresses } = deleted
+    const { type, record, addresses } = deleted
     return {
       type,
-      product_id,
+      ...record,
       slug: addresses.slug,
       locales: localeAddresses(addresses),
     }
@@ -750,9 +761,9 @@ export default class StorefrontStudioService extends MedusaService({
 
   /**
    * Deletes the entry and its rows in every table, under the locks of the entry,
-   * its draft and its live addresses. Returns its type, its product and those, if
-   * there was one. `isUndo` is for undoing its creation, and refuses one that was
-   * changed since when a second create would return it.
+   * its draft and its live addresses. Returns its type, what it describes and its
+   * addresses, if there was one. `isUndo` is for undoing its creation, and refuses
+   * one that was changed since when a second create would return it.
    */
   @InjectTransactionManager()
   protected async deleteEntryRows_(
@@ -761,7 +772,7 @@ export default class StorefrontStudioService extends MedusaService({
     isUndo: boolean,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<
-    | { type: string; product_id: string | null; addresses: Addresses }
+    | { type: string; record: RecordIds; addresses: Addresses }
     | undefined
   > {
     const entry = await this.lockEntry_(id, sharedContext)
@@ -785,7 +796,6 @@ export default class StorefrontStudioService extends MedusaService({
         "This is used wherever there is nothing else, so it cannot be deleted."
       )
     }
-    const product_id = productIdOf(entry)
     const keepsChanged = isUndo && (record !== undefined || role !== undefined)
     // Before Medusa's texts are touched. Nobody can publish it from here on.
     if (keepsChanged) {
@@ -819,7 +829,7 @@ export default class StorefrontStudioService extends MedusaService({
       await table.delete({ entry_id: id }, sharedContext)
     }
     await this.entries_.delete(id, sharedContext)
-    return { type, product_id, addresses }
+    return { type, record: recordIdsOf(entry), addresses }
   }
 
   /**
@@ -1707,7 +1717,7 @@ export default class StorefrontStudioService extends MedusaService({
    * The draft, or the published version with this number, for someone who may see
    * it before it is live. `undefined` when it is gone, in none of the channels, or
    * of a type with a role, which has no preview.
-   * Those of a version with a `product_id` are the product's: the caller asks
+   * Those of a version that describes a record are the record's: the caller asks
    * Medusa for them before it shows the version.
    */
   @InjectManager()
@@ -1736,9 +1746,9 @@ export default class StorefrontStudioService extends MedusaService({
     if (!entry) {
       return undefined
     }
-    const productId = productIdOf(entry)
+    const recordIds = recordIdsOf(entry)
     const { record, role } = contentTypes.get(entry.type) ?? {}
-    if (productId === null && record !== undefined) {
+    if (record !== undefined && recordIn(recordIds) === null) {
       // Its channels are those of a record that the caller could not ask for, and
       // its own `null` would mean all.
       return undefined
@@ -1773,7 +1783,7 @@ export default class StorefrontStudioService extends MedusaService({
     return {
       id,
       type: entry.type,
-      product_id: productId,
+      ...recordIds,
       published_at: publishedAt && new Date(publishedAt).toISOString(),
       is_homepage: (await findHomepageId(channelIds, sharedContext)) === id,
       content,
@@ -2435,7 +2445,7 @@ export default class StorefrontStudioService extends MedusaService({
     if (definition.record !== undefined) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
-        "This belongs to one product, which has no second one, so it cannot be duplicated."
+        `This belongs to one ${definition.record}, which has no second one, so it cannot be duplicated.`
       )
     }
     if (definition.role !== undefined) {
@@ -3175,7 +3185,7 @@ export default class StorefrontStudioService extends MedusaService({
     )
     return entries.map(({ locale_rows, record_id, ...entry }) => ({
       ...entry,
-      product_id: productIdOf({ ...entry, record_id }),
+      ...recordIdsOf({ ...entry, record_id }),
       locales: localeAddresses(
         toAddresses({ slug: entry.slug, rows: { [localeModel]: locale_rows } })
       ),
@@ -4211,7 +4221,7 @@ async function findImageUse(
   sharedContext: Context
 ): Promise<ImageUse> {
   const rows = await read<
-    Omit<ImageEntry, "product_id"> &
+    Omit<ImageEntry, keyof RecordIds> &
       Pick<EntryRow, "record_id"> & { is_used: boolean; count: number }
   >(
     `select e.id, e.type, e.record_id, draft.title, coalesce((
@@ -4236,7 +4246,7 @@ async function findImageUse(
   )
   const entries = rows.map(({ record_id, ...entry }) => ({
     ...entry,
-    product_id: productIdOf({ ...entry, record_id }),
+    ...recordIdsOf({ ...entry, record_id }),
   }))
   return {
     used_in: entries.flatMap(({ is_used, count: _count, ...entry }) =>

@@ -4,6 +4,7 @@ import {
   blockTypesOf,
   contentTypes,
   listsOf,
+  pickRecordIds,
   storeImageIds,
   storeLinks,
   toStoreFields,
@@ -11,6 +12,7 @@ import {
   type ContentTypeDefinition,
   type Definition,
   type ListRows,
+  type RecordIds,
   type StoreFieldValue,
   type StoreImages,
   type StoreSources,
@@ -46,11 +48,9 @@ export type StoreBlock = { id: string; type: string; fields: StoreFields }
 export type Alternate = { locale: string | null; slug: string }
 
 /** An entry as a list has it. A single one has its `blocks` as well. */
-export type StoreEntry<PublishedAt = string> = {
+export type StoreEntry<PublishedAt = string> = RecordIds & {
   id: string
   type: string
-  /** The product that it describes. `null` for every other type. */
-  product_id: string | null
   /** The language of the answer. `null` for the original. */
   locale: string | null
   title: string
@@ -200,15 +200,14 @@ function toStoreEntry<PublishedAt>(
   texts: LiveTexts,
   sources: StoreSources
 ): StoreEntry<PublishedAt> {
-  const { id, product_id, title, published_at, is_homepage, locale, rows } =
-    entry
+  const { id, title, published_at, is_homepage, locale, rows } = entry
   const { definition: type, row, lists } = ownFields(entry)
   const addresses = toAddresses(entry)
   const slugIn = (code: string) => addressIn(addresses, code) ?? entry.slug
   return {
     id,
     type: type.type,
-    product_id,
+    ...pickRecordIds(entry),
     locale,
     // Without one of its own, also not what someone gives it in Medusa.
     title: contentTypeOf(type.type).isAddressed

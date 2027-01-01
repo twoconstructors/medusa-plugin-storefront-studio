@@ -1,14 +1,14 @@
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import type { ComponentProps } from "react"
-import { ProductSection } from "../components/product-section"
+import { RecordSection } from "../components/record-section"
 
 const ProductDescriptionWidget = ({
   data,
 }: {
-  data: ComponentProps<typeof ProductSection>["product"]
+  data: Omit<ComponentProps<typeof RecordSection>["record"], "kind">
 }) => (
   // Medusa keeps its page while it goes from one product to another.
-  <ProductSection key={data.id} product={data} />
+  <RecordSection key={data.id} record={{ ...data, kind: "product" }} />
 )
 
 export const config = defineWidgetConfig({

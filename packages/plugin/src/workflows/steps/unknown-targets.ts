@@ -1,5 +1,4 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { Modules } from "@medusajs/framework/utils"
 import {
   isAddressed,
   linkReferences,
@@ -12,8 +11,8 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
+import { existingRecords } from "./existing-records"
 import { inUsedLanguages } from "./locale-warnings"
-import { existingCollections, existingProducts } from "./unknown-products"
 
 /** In one answer, as for products. */
 const MAX_LISTED = 1000
@@ -51,9 +50,13 @@ async function findUnknown(
     ...new Set(named.flatMap((link) => (link.kind === kind ? link.id : []))),
   ]
   const known: Record<RecordKind, Set<string>> = {
-    product: await existingProducts(container, idsOf("product")),
-    collection: await existingCollections(container, idsOf("collection")),
-    category: await existingCategories(container, idsOf("category")),
+    product: await existingRecords(container, "product", idsOf("product")),
+    collection: await existingRecords(
+      container,
+      "collection",
+      idsOf("collection")
+    ),
+    category: await existingRecords(container, "category", idsOf("category")),
   }
   const entries = await existingEntries(
     container,
@@ -93,20 +96,4 @@ async function existingEntries(
           .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
           .findEntryTypes(ids)
   return new Map(entries.map(({ id, type }) => [id, type]))
-}
-
-async function existingCategories(
-  container: MedusaContainer,
-  ids: string[]
-): Promise<Set<string>> {
-  const categories =
-    ids.length === 0
-      ? []
-      : await container
-          .resolve(Modules.PRODUCT)
-          .listProductCategories(
-            { id: ids },
-            { select: ["id"], take: ids.length }
-          )
-  return new Set(categories.map(({ id }) => id))
 }

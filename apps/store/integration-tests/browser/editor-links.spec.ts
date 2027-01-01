@@ -264,7 +264,7 @@ test("names that cannot be read never change the link", async ({
   isOffline = false
   await button(page, "Try again").click()
   await expect(
-    editor(page).getByText("Your role may not see products")
+    editor(page).getByText("Your role may not see what this leads to")
   ).toBeVisible()
   await expect(editButton(page)).toBeFocused()
   await field(page, "Heading").fill("Look here")

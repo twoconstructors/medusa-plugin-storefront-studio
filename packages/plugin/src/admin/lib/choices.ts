@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
-import type { RecordKind, TargetKind } from "../../definitions/links"
+import type { TargetKind } from "../../definitions/links"
+import type { RecordKind } from "../../definitions/records"
 import { ENTRIES, QUERY_KEY, type EntryList } from "./entries"
 import { kindKey } from "./link-kinds"
 import { rememberTargets } from "./link-targets"

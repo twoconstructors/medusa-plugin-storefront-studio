@@ -181,6 +181,8 @@ medusaIntegrationTestRunner({
                 id,
                 type: "product",
                 product_id: shirt,
+                collection_id: null,
+                category_id: null,
                 status: "changed",
                 created_at,
                 published_at,

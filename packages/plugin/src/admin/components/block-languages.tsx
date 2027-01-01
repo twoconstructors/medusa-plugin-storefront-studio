@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 import type { DraftBlock } from "../../definitions"
 import { ORIGINAL } from "../../definitions/locales"
 import { otherLocales, shownLocales, withLocale } from "../lib/block-languages"
+import { useTextContext } from "../lib/edited-type"
 import { LanguagesContext } from "../lib/use-readable"
 import { useLanguageNames } from "../lib/use-shown-text"
 import { MenuAction } from "./menu-action"
@@ -26,6 +27,7 @@ export function useBlockLanguages(
   }
 ) {
   const { t } = useTranslation()
+  const context = useTextContext()
   const { locales: codes, state } = use(LanguagesContext)
   // In a store that has lost its languages, a block can be left without any.
   const hasNoChoice =
@@ -40,11 +42,11 @@ export function useBlockLanguages(
     <MenuAction
       icon={<LanguageIcon />}
       label={t("storefrontStudio.editor.blocks.languages.action")}
-      reason={t(
+      reason={
         isGone
-          ? "storefrontStudio.editor.blocks.actions.isGone"
-          : "storefrontStudio.editor.blocks.languages.failed"
-      )}
+          ? t("storefrontStudio.editor.blocks.actions.isGone", { context })
+          : t("storefrontStudio.editor.blocks.languages.failed")
+      }
     />
   )
 }
