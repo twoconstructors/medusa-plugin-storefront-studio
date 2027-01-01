@@ -67,17 +67,17 @@ async function findUnknown(
 }
 
 /** Those that have a code of their own. */
-const CODES: Partial<Record<string, ContentError["code"]>> = {
-  page: "unknown_page",
-  product: "unknown_product",
-  collection: "unknown_collection",
-  category: "unknown_category",
-}
+const CODES = new Map<string, ContentError["code"]>([
+  ["page", "unknown_page"],
+  ["product", "unknown_product"],
+  ["collection", "unknown_collection"],
+  ["category", "unknown_category"],
+])
 
 const toErrors = (links: LinkReference[]): ContentError[] =>
   links.slice(0, MAX_LISTED).map(({ kind, id, path }) => ({
     path,
-    code: CODES[kind] ?? "unknown_entry",
+    code: CODES.get(kind) ?? "unknown_entry",
     message: `There is no ${kind} with the id "${id}".`,
   }))
 

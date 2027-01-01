@@ -2214,13 +2214,20 @@ export default class StorefrontStudioService extends MedusaService({
   ): Promise<{ type: string; content: DraftContent }> {
     const { type, draft: current } = await this.retrieveEntry(id, sharedContext)
     const definition = contentTypes.get(type)
-    if (definition?.record !== undefined) {
+    if (!definition) {
+      // Nobody knows its images and its lists, which the copy would lose.
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `There is no content type "${type}" any more, so this cannot be duplicated.`
+      )
+    }
+    if (definition.record !== undefined) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
         "This belongs to one product, which has no second one, so it cannot be duplicated."
       )
     }
-    if (definition?.role !== undefined) {
+    if (definition.role !== undefined) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
         "There can be only one of these in each place, so it cannot be duplicated."

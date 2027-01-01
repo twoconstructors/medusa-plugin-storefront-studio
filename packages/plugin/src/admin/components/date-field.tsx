@@ -26,12 +26,14 @@ export const DateField = ({
   const isWrong = isLeft && unfinished !== undefined
   const wrongId = `${control.id}-wrong`
 
-  const read = (input: HTMLInputElement): string | undefined => {
+  const take = (input: HTMLInputElement): void => {
     const isWhole =
       !input.validity.badInput &&
       misfitOfKind("date", input.value) === undefined
     setTyped(isWhole ? undefined : { text: input.value, beside: value })
-    return isWhole ? input.value : undefined
+    if (isWhole && input.value !== value) {
+      onChange(input.value, true)
+    }
   }
   return (
     <>
@@ -51,14 +53,12 @@ export const DateField = ({
         value={unfinished ?? value}
         onChange={({ target }) => {
           setIsLeft(false)
-          const day = read(target)
-          if (day !== undefined && day !== value) {
-            onChange(day, true)
-          }
+          take(target)
         }}
         onBlur={({ target }) => {
-          // React hears nothing of a day that was never whole.
-          read(target)
+          // The browser's value is "" from the first part that is taken out to the
+          // last, and so React hears nothing of a day that was never whole.
+          take(target)
           setIsLeft(true)
         }}
       />

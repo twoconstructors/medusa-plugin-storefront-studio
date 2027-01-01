@@ -372,6 +372,17 @@ medusaIntegrationTestRunner({
         ["fields.address", "required"],
         [expect.stringMatching(/^fields\.hours\.shophours_\w+\.fields\.days$/), "required"],
       ])
+
+      const whole = await create()
+      await publish(whole.id)
+      const { response } = await api
+        .post(
+          "/admin/content/placements",
+          { role: "homepage", sales_channel_id: null, entry_id: whole.id },
+          admin
+        )
+        .catch((error) => error)
+      expect(response.status).toBe(400)
     })
 
     it("keeps its row and its items when it is changed, and goes back a version", async () => {
@@ -588,10 +599,20 @@ medusaIntegrationTestRunner({
 
         const { data } = await api.get(`${ENTRIES}/${id}`, admin)
         expect(data.entry).toMatchObject({ type: TYPE, status: "published" })
+        expect((await post(`/${id}/duplicate`)).status).toBe(400)
+        // Undone as for any other.
+        await expect(
+          failingUnpublishWorkflow(getContainer()).run({ input: { id } })
+        ).rejects.toMatchObject({ message: "A later step" })
+        const after = await api.get(`${ENTRIES}/${id}`, admin)
+        expect(after.data.entry.status).toBe("published")
+
         await change(`/${id}/unpublish`)
         expect((await api.delete(`${ENTRIES}/${id}`, admin)).status).toBe(200)
         const left = await api.get(ENTRIES, admin)
         expect(left.data.count).toBe(0)
+        // Nobody knows the table any more, as for a block.
+        expect((await everything()).shop_location).toHaveLength(1)
       })
     })
   },

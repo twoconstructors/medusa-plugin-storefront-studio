@@ -243,9 +243,16 @@ export function translatedRowIds(
       ]
 }
 
-/** The id of the row with the type's own fields, of an entry that is live. */
-export function typeRowId(type: string, { rows }: LiveState): string {
-  return String(rows[definitionOf(contentTypes, type).model]?.[0]?.id)
+/**
+ * The id of the row with the type's own fields, of an entry that is live.
+ * `undefined` for a type that is gone, which an undo must not stop at.
+ */
+export function typeRowId(
+  type: string,
+  { rows }: LiveState
+): string | undefined {
+  const definition = contentTypes.get(type)
+  return definition && String(rows[definition.model]?.[0]?.id)
 }
 
 /** The live channels in the form that content has them. */
