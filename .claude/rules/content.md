@@ -25,7 +25,7 @@ paths:
 
 # Rules: Entries, publishing, definitions and translations
 
-The numbers at the end of a rule are its records in `docs/adr`. Open one when the line is not enough.
+The numbers at the end of a rule are its records in `docs/adr`. Open one when the line is not enough. The library of images has its rules in [images.md](images.md).
 
 - **Entry tables.** Every table that belongs to an entry carries `entry_id`, list items included. The names of the plugin's own models start with `StorefrontStudio`; those of a store's blocks do not. Each model has an id prefix of its own. Define the plugin's own with `defineModel`, never with `model.define`. (0002, 0012)
 - **Drafts stay private.** Public routes read the live tables, never a version's `content`; only the preview with its token may. (0002)
@@ -65,10 +65,6 @@ The numbers at the end of a rule are its records in `docs/adr`. Open one when th
 - **Addresses per language.** Within a language, live entries of one type that share a channel never share an address, also when the language is off or removed. Check and lock every address of the entry, old and new. (0007, 0003, 0006)
 - **Writing to Medusa.** Write an entry's translations only in a step of a publish, an unpublish or a delete that puts the old ones back when it fails, through the Translation Module's service, under the entry's row lock and only if the entry has not changed since; one entry or image at a time on each server. Keep `texts_version_id` the version whose texts Medusa has. Remove a text by writing `""`. Remove the translations of deleted rows. (0007, 0003)
 - **Medusa's edits.** Never overwrite a text that was edited in Medusa's screen unless the draft has that text or names it in `replaces`, which one publish uses up; refuse the publish with `changed_in_medusa`. Not refused are the texts of a removed block or list item, which go with it, an entry that is offline, which has no edits, an edit in a field that is switched off in Medusa, which is kept, and a title for an entry of a type without one, which is ignored. (0007)
-- **Uploads.** Take the type and the measures of a file from its bytes, never from its name or the type that was sent. Refuse an SVG with anything that is not on the list of allowed parts, and never repair one. Make the stored file's name on the server. (0011)
-- **Image use.** Every write of a version writes its rows in the usage table in the same transaction, under a shared lock on its images, taken first and in sorted order. Delete an image only under its row's lock, never while a draft or a live version names it in a field that is defined, and the file after the commit. (0011, 0003, 0012)
-- **Missing images.** Keep an image that does not exist in a draft with the warning `unknown_image`, refuse it on a publish, and never let it break an answer of the Store API. (0011)
-- **Alt text.** Write an image's translations only in a save or a delete of the image, through the Translation Module's service and under the image's row lock, and put them back when it fails. Send `storefront_studio.image.updated` with the live entries that use it when an alt text has changed. (0011, 0005, 0007)
 - **Block registry.** Read block definitions from the one registry that has the plugin's own and the store's, and never fix a list of blocks when a file is loaded. Do not ask whose a block is, except for its picture. (0012)
 - **Custom block API.** Export what a store needs to define a block from `medusa-plugin-storefront-studio/blocks` only, and load no service and no screen there. Add options; do not rename or remove them. Refuse a wrong definition at the start, and name it. (0012)
 - **Store's tables.** Read and write a store's block tables only inside the plugin's transaction, with a fresh manager of that module that has the transaction's context and an event manager of its own, and flush it before the commit. (0012, 0003)
