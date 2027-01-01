@@ -153,7 +153,7 @@ A storefront that asks Medusa for the same menu on every visit does work for not
 Set `REVALIDATE_SECRET` to the same long random text in the store and in the storefront. Without it, the storefront caches nothing.
 
 - **One tag for everything,** because the title and the address of one page can be in the menu, or in a link, on every other. Each page is made of new answers on its next visit, and not before.
-- **What is not cached:** the preview, whose drafts are not public; products and prices, which belong to Medusa; and the store's languages, whose changes send no event.
+- **What is not cached:** the preview, whose drafts are not public; products, prices, collections and categories, which belong to Medusa; and the store's languages, whose changes send no event.
 - **When the store cannot reach the storefront,** Medusa logs an error, and a visitor gets the old content for an hour at most. The same goes for a change that sends no event, such as one that is made in the database.
 - **Several servers:** Next.js keeps its cache on each server, and the call reaches only one of them. Give them [a shared cache](https://nextjs.org/docs/app/guides/self-hosting#shared-cache), or leave the secret out.
 
@@ -190,7 +190,7 @@ Load no analytics or other third-party scripts on the preview page, because its 
 | What it does | Files to copy |
 | --- | --- |
 | Asks Medusa for content, and needs the settings in [`.env.template`](../../apps/storefront/.env.template) | `lib/settings.ts`, `lib/medusa.ts`, `lib/content.ts`, `lib/languages.ts` |
-| Shows the blocks, one component for each | `components/blocks.tsx` and the components that it imports, `lib/products.ts` for the product grid, `lib/contact-form.ts` for the form, and `serverFunctions: false` of `next.config.ts`, so that `next dev` does not print what a visitor wrote |
+| Shows the blocks, one component for each | `components/blocks.tsx` and the components that it imports, `lib/products.ts` and `components/product-cards.tsx` for the product grid, `lib/contact-form.ts` for the form, and `serverFunctions: false` of `next.config.ts`, so that `next dev` does not print what a visitor wrote |
 | Shows pages and the homepage | `app/page.tsx`, `app/[...slug]/page.tsx`, `app/not-found.tsx`, `components/live-page.tsx`, `components/page-content.tsx`, `lib/metadata.ts` |
 | Puts the site settings and the menus around a page | `components/site-frame.tsx` with the header, the footer and the menu, `lib/contact.ts` |
 | Shows a product with its rich description | `components/product-page.tsx`, `components/product-content.tsx`, `lib/product-page.ts`, `lib/one-language.ts`, `lib/address.ts` and the two routes under `products/[handle]` |

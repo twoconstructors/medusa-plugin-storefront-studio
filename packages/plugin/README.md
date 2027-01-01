@@ -1351,6 +1351,9 @@ import { EntryEvents } from "medusa-plugin-storefront-studio/workflows"
 type EntryEvent = {
   id: string
   type: string
+  product_id: string | null
+  collection_id: string | null
+  category_id: string | null
   slug: string | null
   previous_slug?: string
   locales: { locale: string; slug: string; previous_slug?: string }[]
@@ -1365,6 +1368,9 @@ export default async function refreshStorefront({
         // Tell your storefront to fetch this address again, in every language.
       }
     }
+  }
+  if (data.product_id ?? data.collection_id ?? data.category_id) {
+    // And here to fetch the page of that product, collection or category.
   }
 }
 
@@ -1394,6 +1400,9 @@ An alt text is live as soon as it is saved, on every page that uses the image. `
     {
       "id": "sfentry_01…",
       "type": "page",
+      "product_id": null,
+      "collection_id": null,
+      "category_id": null,
       "slug": "about-us",
       "locales": [{ "locale": "de-DE", "slug": "ueber-uns" }]
     }

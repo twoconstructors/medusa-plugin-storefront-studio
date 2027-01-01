@@ -39,7 +39,13 @@ const test = base.extend<{
   previewOf: (kind: Kind, id: string, locale?: string) => Promise<string>
   /** Chooses the store's languages, which the test's end takes out again. */
   setLanguages: (...codes: string[]) => Promise<void>
-  translate: (reference: string, id: string, texts: object) => Promise<void>
+  /** Translates a record in Medusa, into German unless another is given. */
+  translate: (
+    reference: string,
+    id: string,
+    texts: object,
+    locale_code?: string
+  ) => Promise<void>
 }>({
   makeSummer: async ({ get, post, makeProducts, remove }, use) => {
     const made: string[] = []
@@ -112,9 +118,9 @@ const test = base.extend<{
     await setLocales(get, post)
   },
   translate: async ({ post }, use) => {
-    await use(async (reference, reference_id, translations) => {
+    await use(async (reference, reference_id, translations, locale_code = DE) => {
       await post("/admin/translations/batch", {
-        create: [{ reference, reference_id, locale_code: DE, translations }],
+        create: [{ reference, reference_id, locale_code, translations }],
       })
     })
   },
@@ -153,6 +159,7 @@ for (const kind of ["collection", "category"] as const) {
       [name]: "Sommer",
       ...(plainInGerman && { description: plainInGerman }),
     })
+    await translate(reference, id, { [name]: "US summer" }, EN)
     const expectAt = async (address: string, title: string, text: string) => {
       expect((await page.goto(addressOf(address)))?.status()).toBe(200)
       await expect(page).toHaveTitle(title)
@@ -171,6 +178,9 @@ for (const kind of ["collection", "category"] as const) {
       "Sommer",
       "SommerLeichtes LeinenNew inTowel€25.00"
     )
+    // The plugin has only the original in the language of the originals.
+    await expectAt(`/en${path}`, "Summer", "SummerLight linenNew inTowel€25.00")
+    await page.goto(addressOf(`/de${path}`))
     await page.getByRole("link", { name: "Towel" }).click()
     await expect(page).toHaveURL(addressOf("/de/products/towel"))
 
@@ -201,6 +211,23 @@ for (const kind of ["collection", "category"] as const) {
     )
   })
 }
+
+test("a category with blocks alone keeps Medusa's plain description", async ({
+  page,
+  makeSummer,
+  write,
+  post,
+}) => {
+  const id = await makeSummer("category")
+  const entry = await write("category", id, {
+    fields: { description: "" },
+    blocks: [hero("New in")],
+  })
+  await post(`${ENTRIES}/${entry}/publish`, { revision: 2 })
+
+  await page.goto(addressOf(KINDS.category.path))
+  await expect(main(page)).toHaveText("SummerFor warm daysNew inTowel€25.00")
+})
 
 test("a category that is not active is not found, and its preview has the draft alone", async ({
   page,
