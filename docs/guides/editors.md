@@ -2,7 +2,7 @@
 
 How to write what visitors see around your products: pages, menus, product descriptions and the details that every page shares. You need a login to your store's Medusa admin and nothing else.
 
-Everything is under **Storefront** in the admin's menu. Two things to know first:
+Nearly everything is under **Storefront** in the admin's menu. Two things to know first:
 
 - **What you write is a draft.** Pages, product descriptions, menus and site settings are saved by themselves while you type, and visitors see nothing of it until you click **Publish**.
 - **What you publish can be taken back.** Earlier versions are kept, and you can restore one.
@@ -17,6 +17,7 @@ Three things are live at once: the alt text of an image, the choice of the homep
 - [Use images](#use-images)
 - [Build a menu](#build-a-menu)
 - [Describe a product](#describe-a-product)
+- [Add content to a collection or a category](#add-content-to-a-collection-or-a-category)
 - [Fill in the site settings](#fill-in-the-site-settings)
 - [Read messages from visitors](#read-messages-from-visitors)
 - [When something is in the way](#when-something-is-in-the-way)
@@ -123,6 +124,16 @@ Medusa's own description of a product is plain text. Here you can write one with
 3. Click **Publish**.
 
 The product's name, price and photos stay in Medusa. **When you delete a product, its description is deleted for good.**
+
+## Add content to a collection or a category
+
+The page of a collection or a product category can have a text and blocks beside its products, such as a banner.
+
+1. Open the collection or the category in Medusa, and click **Add content** in the section **Storefront content** at the bottom.
+2. Write a text, add blocks, or both.
+3. Click **Publish**.
+
+Its name and products stay in Medusa. **When you delete a collection or a category, its content is deleted for good.**
 
 ## Fill in the site settings
 

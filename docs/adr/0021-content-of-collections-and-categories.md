@@ -22,6 +22,8 @@ The page of a collection or a product category needs more than its products: an 
 
 **When one is deleted,** the subscriber that deletes a product's description deletes this too, by the same rules. `storefrontStudioDeleteRecordEntryWorkflow` can be run again for what was left over; the one for products stays and runs it.
 
+**In the admin,** each has a section on Medusa's own page of the record, which opens the editor, and no list of ours: Medusa's lists have them already, and there are few. What the section needs comes from `GET /admin/content/collections/:id` and `GET /admin/content/categories/:id`, which ask for Medusa's permission and tell of the record and its entry. Their address on a storefront comes from the option `paths` alone, without one for each storefront as products have.
+
 **The permission** to create one is Medusa's own to read collections or categories. A name or an address of one, in "Used in" and for a link, asks for the same.
 
 ## Consequences

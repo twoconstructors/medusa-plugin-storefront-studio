@@ -2,6 +2,7 @@ import { FocusModal, Input, Skeleton, Tabs } from "@medusajs/ui"
 import { useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useHref, useLocation, useNavigate } from "react-router-dom"
+import { recordIn, recordKinds } from "../../definitions/records"
 import { suggestSlug } from "../../definitions/slug"
 import { itemsOf, keyNear } from "../lib/blocks"
 import {
@@ -16,9 +17,18 @@ import {
   wholeAt,
   type EditedContent,
 } from "../lib/draft-parts"
+import {
+  recordTexts,
+  useEditedRecord,
+  type EditedRecord,
+} from "../lib/described-records"
 import type { Undone } from "../lib/draft-store"
 import { isDragging } from "../lib/dragging"
-import { EditedTypeContext, type EditedType } from "../lib/edited-type"
+import {
+  EditedTypeContext,
+  textContextOf,
+  type EditedType,
+} from "../lib/edited-type"
 import {
   sendDraft,
   useOpenedEntry,
@@ -30,9 +40,13 @@ import {
 import { isHomepage } from "../lib/homepages"
 import { ImageSavedContext } from "../lib/image-saved"
 import { placesOf, shownPath, type Place } from "../lib/places"
-import { useEditedProduct, type EditedProduct } from "../lib/product-descriptions"
 import { returnFocusTo } from "../lib/return-focus"
-import { editorPath, listPath, openedFromIn } from "../lib/sections"
+import {
+  editorPath,
+  listPath,
+  medusaRecordPath,
+  openedFromIn,
+} from "../lib/sections"
 import { useEditorLanguages } from "../lib/use-editor-languages"
 import { isMissing } from "../lib/use-error-text"
 import { asShown } from "../lib/use-page-title"
@@ -42,7 +56,7 @@ import { AddressField, AddressSettings } from "./address-field"
 import { BlockList, blockButton, blockMenuButton } from "./block-list"
 import { ChannelsField } from "./channels-field"
 import { DefinitionFields } from "./definition-fields"
-import { DescribedProductNotice } from "./described-product"
+import { DescribedRecordNotice } from "./described-record"
 import {
   EditorDialogs,
   EditorNotices,
@@ -60,7 +74,7 @@ import { focusField, focusOn, focusUndone, FormField } from "./form-field"
 import { History, type ChosenVersion } from "./history"
 import { LanguageSwitches } from "./language-switches"
 import { itemButton } from "./list-field"
-import { LiveDescriptionMessage, LivePageMessage } from "./live-message"
+import { LivePageMessage, LiveRecordMessage } from "./live-message"
 import { LoadFailure } from "./load-failure"
 import { Preview } from "./preview"
 import { PublishSummary } from "./publish-summary"
@@ -85,15 +99,15 @@ export const PRODUCTS_HEADING_ID = "sfs-products-heading"
 const SEARCH_TITLE_LENGTH = 60
 
 /** The key above what is said before there is anything to edit. */
-const textsOf = (type: EditedType) =>
-  type === "product"
-    ? "storefrontStudio.products.editor"
-    : "storefrontStudio.editor"
+const textsOf = (type: EditedType) => {
+  const kind = recordKinds.find((kind) => kind === type)
+  return kind ? `${recordTexts(kind)}.editor` : "storefrontStudio.editor"
+}
 
 /**
- * The full-screen editor of a page or of a product's description, over the list that
- * it was opened from. That list's search and filters stay in the address. One that was
- * opened from Medusa's page of the product leads back there.
+ * The full-screen editor of a page, or of what describes a record of Medusa, over the
+ * list that it was opened from. That list's search and filters stay in the address. One
+ * that was opened from Medusa's page of the record leads back there.
  */
 export const EntryEditor = ({
   type,
@@ -113,21 +127,28 @@ export const EntryEditor = ({
   const refreshLists = useRefreshLists()
   const [opener] = useState(() => document.activeElement)
   const texts = textsOf(type)
-  const productId = opened.data?.entry?.product_id
+  const described = opened.data?.entry && recordIn(opened.data.entry)
   /** Missing for a page. It has a title, an address and channels of its own. */
-  const product = useEditedProduct(productId)
+  const record = useEditedRecord(described)
 
   const showList = () =>
     navigate({ pathname: listPath(type), search }, { replace: true })
   /**
-   * Medusa has no page any more of a product that is deleted. Without its description,
-   * which goes with it, nothing here says which product it was.
+   * Medusa has no page any more of a record that is deleted. Without its entry, which
+   * goes with it, nothing here says which record it was.
    */
-  const isGone = product?.state === "gone" || isMissing(opened.error)
-  const close = () =>
-    openedFrom && !isGone
-      ? navigate(openedFrom, { replace: true })
+  const isGone = record?.state === "gone" || isMissing(opened.error)
+  const close = () => {
+    // A product has a list of ours that it can be opened from too.
+    const ownPage =
+      described && described.kind !== "product"
+        ? medusaRecordPath(described)
+        : undefined
+    const back = openedFrom ?? ownPage
+    return back !== undefined && !isGone
+      ? navigate(back, { replace: true })
       : showList()
+  }
 
   const addressBefore = useHref(openedFrom?.pathname ?? "")
   // However it is left, also by the browser's own button.
@@ -159,7 +180,7 @@ export const EntryEditor = ({
             opener.focus()
           } else if (type === "page") {
             document.getElementById(CREATE_BUTTON_ID)?.focus()
-          } else if (productId == null || !focusRowMenu(productId)) {
+          } else if (!described || !focusRowMenu(described.id)) {
             document.getElementById(PRODUCTS_HEADING_ID)?.focus()
           }
         }}
@@ -185,7 +206,7 @@ export const EntryEditor = ({
             <Editor
               type={type}
               opened={opened.data}
-              product={product}
+              record={record}
               onCreated={onCreated}
             />
           </EditedTypeContext>
@@ -217,17 +238,17 @@ export const EntryEditor = ({
 const Editor = ({
   type,
   opened,
-  product,
+  record,
   onCreated,
 }: {
   type: EditedType
   opened: OpenedEntry
   /** Missing for a page. */
-  product: EditedProduct | undefined
+  record: EditedRecord | undefined
   onCreated: ((entryId: string) => void) | undefined
 }) => {
   const { t } = useTranslation()
-  const isPage = product === undefined
+  const isPage = record === undefined
   const { definition, blockTypes, entry: openedEntry, wasPublished } = opened
   const known = useEditorLanguages()
   const { languages, nameOf: languageName, context: languagesContext } = known
@@ -255,14 +276,14 @@ const Editor = ({
     editor
   const { entry, content, stored, refused, failure, progress, isRestoring } =
     state
-  const { title, summaryTitle, doneText } = useTitles(content.title, product)
+  const { title, summaryTitle, doneText } = useTitles(content.title, record)
   const edited = useEditedLanguage(editor, known)
   const { language, setLocale, translating } = edited
 
   useEffect(() => {
     if (failure?.reason === "deleted") {
-      // Its product can be gone too.
-      product?.refetch()
+      // Its record can be gone too.
+      record?.refetch()
     }
   }, [failure])
   const createdId = openedEntry ? undefined : entry?.id
@@ -308,9 +329,9 @@ const Editor = ({
 
   const version = useVersion(entry?.id, chosen?.number)
   const storefronts = useShownStorefronts(
-    product
-      ? // Those that it has now, also for a version from before. `null` is unknown.
-        (product.product?.sales_channel_ids ?? undefined)
+    record
+      ? // Those that it has now, also for a version from before.
+        channelsOf(record)
       : // A new entry is in all channels until it is stored.
         ((chosen && version.data ? version.data : entry?.draft)
           ?.sales_channel_ids ?? null)
@@ -437,7 +458,7 @@ const Editor = ({
   const reasonNotToStep =
     progress === "publishing"
       ? t("storefrontStudio.editor.undo.publishing", {
-          context: isPage ? undefined : "product",
+          context: textContextOf(type),
         })
       : isRestoring
         ? t("storefrontStudio.editor.publish.reasons.restoring")
@@ -518,7 +539,7 @@ const Editor = ({
                 type={type}
                 title={title}
                 entry={entry}
-                product={product}
+                record={record}
                 version={chosen && version}
                 locale={language?.code}
                 storefronts={storefronts}
@@ -576,9 +597,9 @@ const Editor = ({
                 className="sfs-editor-form"
                 inert={isInert}
               >
-                {product ? (
+                {record ? (
                   <>
-                    <DescribedProductNotice product={product} />
+                    <DescribedRecordNotice record={record} />
                     {ownFields()}
                   </>
                 ) : translating ? (
@@ -710,10 +731,10 @@ const Editor = ({
         </div>
         {entry &&
           progress === "live" &&
-          (product ? (
-            <LiveDescriptionMessage
+          (record ? (
+            <LiveRecordMessage
               title={doneText}
-              product={product}
+              record={record}
               storefront={storefronts.current}
             />
           ) : (
@@ -731,7 +752,7 @@ const Editor = ({
           {entry && editor.isReviewing && (
             <PublishSummary
               title={summaryTitle}
-              product={product}
+              record={record}
               entry={entry}
               content={content}
               definition={definition}
@@ -752,9 +773,9 @@ const Editor = ({
 }
 
 /** What is edited, by its name, and that name in the texts about its publish. */
-function useTitles(pageTitle: string, product: EditedProduct | undefined) {
+function useTitles(pageTitle: string, edited: EditedRecord | undefined) {
   const { t } = useTranslation()
-  if (!product) {
+  if (!edited) {
     const title = asShown(pageTitle) || t("storefrontStudio.editor.untitled")
     return {
       title,
@@ -762,23 +783,35 @@ function useTitles(pageTitle: string, product: EditedProduct | undefined) {
       doneText: t("storefrontStudio.editor.publish.done", { title }),
     }
   }
-  const { name } = product
-  const isSeen = product.product?.status === "published"
+  const { kind, name, record } = edited
+  const texts = `${recordTexts(kind)}.editor`
+  const isSeen = record !== undefined && !record.hidden
   const text = (key: string) =>
     name === undefined
-      ? t(`storefrontStudio.products.editor.${key}NoName`)
-      : t(`storefrontStudio.products.editor.${key}`, { title: name })
+      ? t(`${texts}.${key}NoName`)
+      : t(`${texts}.${key}`, { title: name })
   return {
     title:
       name ??
       // It is there in a moment.
-      (product.state === "loading"
-        ? "…"
-        : t("storefrontStudio.products.editor.title")),
+      (edited.state === "loading" ? "…" : t(`${texts}.title`)),
     summaryTitle: text("publish"),
-    // Visitors cannot see it as long as its product is not published.
+    // Visitors cannot see it as long as they cannot see its record.
     doneText: text(isSeen ? "live" : "published"),
   }
+}
+
+/** The channels that it is shown in, `null` for all. `undefined` while not known. */
+function channelsOf({
+  kind,
+  state,
+  record,
+}: EditedRecord): string[] | null | undefined {
+  if (kind !== "product") {
+    // Medusa gives these none, so there is nothing to wait for.
+    return state === "gone" ? undefined : null
+  }
+  return Array.isArray(record?.channels) ? record.channels : undefined
 }
 
 /**

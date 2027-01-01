@@ -2,11 +2,12 @@
 import {
   isHomepageOf,
   livePageOf,
-  liveProductOf,
+  liveRecordOf,
   pageAddress,
   previewAddress,
   showsChannels,
   storefrontToShow,
+  visibilityOfProduct,
   type Storefront,
 } from "../storefronts"
 
@@ -17,6 +18,10 @@ const storefront = (parts: Partial<Storefront> = {}): Storefront => ({
   preview_path: "/preview",
   page_path: "/:slug",
   product_path: "/products/:handle",
+  paths: {
+    collection: "/collections/:handle",
+    category: "/categories/:handle",
+  },
   ...parts,
 })
 
@@ -132,7 +137,7 @@ describe("livePageOf", () => {
   })
 })
 
-describe("liveProductOf", () => {
+describe("liveRecordOf", () => {
   const all = storefront()
   const one = storefront({
     url: "https://a.example",
@@ -140,10 +145,16 @@ describe("liveProductOf", () => {
     product_path: "/p/:handle/:handle.html",
   })
   const towel = {
+    kind: "product",
     handle: "towel",
-    status: "published",
-    sales_channel_ids: ["a"],
-  }
+    ...visibilityOfProduct({ status: "published", sales_channel_ids: ["a"] }),
+  } as const
+  const shirts = {
+    kind: "category",
+    handle: "shirts",
+    hidden: undefined,
+    channels: null,
+  } as const
 
   it.each([
     [
@@ -154,7 +165,7 @@ describe("liveProductOf", () => {
     ],
     [
       "the next one, when the first does not show its channels",
-      { ...towel, sales_channel_ids: ["b"] },
+      { ...towel, channels: ["b"] },
       [one, all],
       "https://shop.example/lv/products/towel",
     ],
@@ -164,39 +175,60 @@ describe("liveProductOf", () => {
       [all],
       "https://shop.example/lv/products/50%25%2F%24%26%20%C4%81",
     ],
-  ])("is on %s", (_name, product, storefronts, address) => {
-    expect(liveProductOf(product, storefronts)).toEqual({ address })
+    [
+      "the first of all, for a category, which has no channels",
+      shirts,
+      [one, all],
+      "https://a.example/categories/shirts",
+    ],
+    [
+      "the same for a collection",
+      { ...shirts, kind: "collection" as const, handle: "summer" },
+      [all],
+      "https://shop.example/lv/collections/summer",
+    ],
+  ])("is on %s", (_name, record, storefronts, address) => {
+    expect(liveRecordOf(record, storefronts)).toEqual({ address })
   })
 
   it.each([
     [
       "notPublished",
       "is a draft, whatever is known",
-      { ...towel, status: "draft", sales_channel_ids: null },
+      {
+        ...towel,
+        ...visibilityOfProduct({ status: "draft", sales_channel_ids: null }),
+      },
       undefined,
+    ],
+    [
+      "inactiveAbove",
+      "is a category below a hidden one",
+      { ...shirts, hidden: "inactiveAbove" as const },
+      [all],
     ],
     ["unknown", "has storefronts that are not loaded", towel, undefined],
     ["noStorefront", "has no storefront", towel, []],
     [
       "channelsHidden",
       "has channels that the user may not see",
-      { ...towel, sales_channel_ids: null },
+      { ...towel, channels: "unknown" as const },
       [all],
     ],
     [
       "notShown",
       "is in no storefront's channels",
-      { ...towel, sales_channel_ids: ["b"] },
+      { ...towel, channels: ["b"] },
       [one],
     ],
     [
       "notShown",
       "is in no channel",
-      { ...towel, sales_channel_ids: [] },
+      { ...towel, channels: [] },
       [one, all],
     ],
-  ])("is %s when it %s", (reason, _name, product, storefronts) => {
-    expect(liveProductOf(product, storefronts)).toEqual({ reason })
+  ])("is %s when it %s", (reason, _name, record, storefronts) => {
+    expect(liveRecordOf(record, storefronts)).toEqual({ reason })
   })
 })
 

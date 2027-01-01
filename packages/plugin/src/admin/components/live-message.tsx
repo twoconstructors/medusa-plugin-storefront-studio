@@ -2,10 +2,10 @@ import { CheckCircleSolid } from "@medusajs/icons"
 import { Button, toast } from "@medusajs/ui"
 import { useEffect, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
+import { recordTexts, type EditedRecord } from "../lib/described-records"
 import type { Entry } from "../lib/entries"
-import type { EditedProduct } from "../lib/product-descriptions"
 import type { Storefront } from "../lib/storefronts"
-import { useLivePage, useLiveProduct } from "../lib/use-storefronts"
+import { useLivePage, useLiveRecord } from "../lib/use-storefronts"
 
 /** In milliseconds. Longer than Medusa's own, because there is a link in it. */
 const DURATION = 8_000
@@ -45,27 +45,28 @@ export const LivePageMessage = ({
   )
 }
 
-/** The same of a description, with a link to its product. */
-export const LiveDescriptionMessage = ({
-  product: { product },
+/** The same of what describes a record of Medusa, with a link to that. */
+export const LiveRecordMessage = ({
+  record: { kind, record },
   storefront,
   ...props
 }: {
   title: string
-  product: EditedProduct
+  record: EditedRecord
   storefront: Storefront | undefined
 }) => {
   const { t } = useTranslation()
-  const { address, reason } = useLiveProduct(product, storefront)
+  const { address, reason } = useLiveRecord(record, storefront)
   return (
     <LiveMessage
       {...props}
       text={
         reason &&
         t(
-          reason === "notPublished"
-            ? "storefrontStudio.products.editor.liveLater"
-            : `storefrontStudio.products.openLive.${reason}`
+          `${recordTexts(kind)}.${
+            // Of a record that visitors cannot see yet.
+            record?.hidden ? "editor.liveLater" : `openLive.${reason}`
+          }`
         )
       }
       open={t("storefrontStudio.products.actions.openLive")}

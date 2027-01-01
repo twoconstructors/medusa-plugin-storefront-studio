@@ -1,7 +1,8 @@
 import { createContext, useContext } from "react"
+import type { RecordKind } from "../../definitions/records"
 
 /** The content types that have an editor. Those of the settings and of a menu are pages of their own. */
-export type EditedType = "page" | "product" | "settings" | "menu"
+export type EditedType = "page" | RecordKind | "settings" | "menu"
 
 /** Around every form of a draft, in the page editor and on the page of the settings. */
 export const DRAFT_FORM = ".sfs-draft"
@@ -25,7 +26,15 @@ export const EditedTypeContext = createContext<EditedType>("page")
  * For `t`, as its `context`: the texts of the editor are about a page, and those
  * that do not fit another type have one of their own for it.
  */
-export function useTextContext(): Exclude<EditedType, "page"> | undefined {
-  const type = useContext(EditedTypeContext)
-  return type === "page" ? undefined : type
-}
+export const useTextContext = () =>
+  textContextOf(useContext(EditedTypeContext))
+
+/** What a collection and a category have is called their content, in the same texts. */
+export const textContextOf = (
+  type: EditedType
+): "product" | "record" | "settings" | "menu" | undefined =>
+  type === "page"
+    ? undefined
+    : type === "collection" || type === "category"
+      ? "record"
+      : type

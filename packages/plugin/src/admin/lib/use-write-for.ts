@@ -3,16 +3,19 @@ import { useMutation } from "@tanstack/react-query"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { matchPath, useLocation, type Location } from "react-router-dom"
-import { createDescription, useRefreshLists, type Entry } from "./entries"
+import type { RecordKind } from "../../definitions/records"
+import { recordTexts } from "./described-records"
+import { createEntryFor, useRefreshLists, type Entry } from "./entries"
 import { useErrorText } from "./use-error-text"
 
 /**
- * Stores the first draft of a product's description, and then opens it. It is `open`
+ * Stores the first draft of what describes a record of Medusa, and then opens it. It is `open`
  * that does so, on the screen at `path`: once the user is somewhere else, a late
  * answer opens nothing. Someone else can have begun one meanwhile, which is then the
  * one that is opened.
  */
-export function useWriteDescription(
+export function useWriteFor(
+  kind: RecordKind,
   { id, title }: { id: string; title: string },
   path: string,
   open: (entry: Entry, location: Location) => void
@@ -25,15 +28,15 @@ export function useWriteDescription(
   current.current = location
   const refreshLists = useRefreshLists()
   const create = useMutation({
-    mutationFn: createDescription,
+    mutationFn: (id: string) => createEntryFor(kind, id),
     networkMode: "always",
     // Also when it is not opened.
     onSuccess: () => void refreshLists(),
     onError: (error) => {
-      toast.error(t("storefrontStudio.products.write.error", { title }), {
+      toast.error(t(`${recordTexts(kind)}.write.error`, { title }), {
         description: errorText(error),
       })
-      // The product can be gone, or its draft be there after all.
+      // The record can be gone, or its draft be there after all.
       void refreshLists()
     },
   })

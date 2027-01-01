@@ -9,69 +9,74 @@ import {
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { labelFromName, useDefinitionTexts } from "../lib/definitions"
+import {
+  recordTexts,
+  useRecordOnItsPage,
+  type DescribedRecord,
+} from "../lib/described-records"
 import { useDefinitions } from "../lib/entries"
 import { useUserId } from "../lib/images"
 import { useLanguages } from "../lib/languages"
-import {
-  useProductOnItsPage,
-  type DescriptionInList,
-} from "../lib/product-descriptions"
+import type { DescriptionInList } from "../lib/product-descriptions"
 import { takeReturnedFocus } from "../lib/return-focus"
 import {
   editorPath,
-  medusaProductPath,
+  medusaRecordPath,
   openedFromState,
 } from "../lib/sections"
 import { textStartOf } from "../lib/text-start"
 import { useEditedAt, useWordList } from "../lib/use-edited-at"
 import { isRefusal, useErrorText } from "../lib/use-error-text"
 import { usePageTitle } from "../lib/use-page-title"
-import { useWriteDescription } from "../lib/use-write-description"
+import { useWriteFor } from "../lib/use-write-for"
 import { Notice } from "./notice"
 import { StatusMark } from "./status-mark"
 import { StudioStyles } from "./studio-styles"
 import { TranslationsMark } from "./translations-mark"
 
-/** What Medusa's page knows of its product, and keeps new by itself. */
-type PageProduct = { id: string; title: string; description: string | null }
+/** What Medusa's page knows of its record, and keeps new by itself. */
+type PageRecord = Pick<DescribedRecord, "kind" | "id" | "title"> & {
+  /** Medusa's plain one. Missing for a collection, which has none. */
+  description?: string | null
+}
 
 /**
- * "Storefront description" on Medusa's own page of a product: how its rich
- * description is, and the way to the editor.
+ * The plugin's section on Medusa's own page of a product, a collection or a category:
+ * how the entry is that describes it, and the way to the editor.
  */
-export const ProductSection = ({ product }: { product: PageProduct }) => {
+export const RecordSection = ({ record }: { record: PageRecord }) => {
   const { t } = useTranslation()
   const headingId = useId()
-  const known = useProductOnItsPage(product.id)
-  const entry = known.product?.entry
-  const { actionRef, focusAction } = useActionFocus(
-    medusaProductPath(product.id)
-  )
+  const texts = recordTexts(record.kind)
+  const known = useRecordOnItsPage(record.kind, record.id)
+  const entry = known.record?.entry
+  const { actionRef, focusAction } = useActionFocus(medusaRecordPath(record))
 
   const isForbidden = isRefusal(known.error) && known.error.status === 403
   const content = () => {
-    if (known.product) {
+    if (known.record) {
       return entry ? (
         <Description entry={entry} />
       ) : (
         <Quiet>
           {t(
-            `storefrontStudio.products.section.${
-              product.description?.trim() ? "none" : "noneAtAll"
+            `${texts}.section.${
+              record.description?.trim() ? "none" : "noneAtAll"
             }`
           )}
         </Quiet>
       )
     }
-    if (known.product === null) {
-      return <Quiet>{t("storefrontStudio.products.section.gone")}</Quiet>
+    if (known.record === null) {
+      return <Quiet>{t(`${texts}.section.gone`)}</Quiet>
     }
     if (isForbidden) {
-      return <Quiet>{t("storefrontStudio.products.forbidden")}</Quiet>
+      return <Quiet>{t(`${texts}.forbidden`)}</Quiet>
     }
     return known.error ? (
       <LoadFailed
         ref={actionRef}
+        texts={texts}
         error={known.error}
         isLoading={known.isFetching}
         onRetry={() => {
@@ -81,7 +86,7 @@ export const ProductSection = ({ product }: { product: PageProduct }) => {
         }}
       />
     ) : (
-      <Loading />
+      <Loading texts={texts} />
     )
   }
 
@@ -90,21 +95,21 @@ export const ProductSection = ({ product }: { product: PageProduct }) => {
       <StudioStyles />
       <Container className="p-0">
         <section aria-labelledby={headingId}>
-          <div className="sfs-product-section-header">
+          <div className="sfs-record-section-header">
             <Heading id={headingId} level="h2">
-              {t("storefrontStudio.products.section.title")}
+              {t(`${texts}.section.title`)}
             </Heading>
-            {known.product && (
-              <div className="sfs-product-section-actions">
+            {known.record && (
+              <div className="sfs-record-section-actions">
                 {entry ? (
                   <>
                     <StatusMark status={entry.status} />
-                    <EditLink ref={actionRef} entry={entry} />
+                    <EditLink ref={actionRef} texts={texts} entry={entry} />
                   </>
                 ) : (
                   <WriteButton
                     ref={actionRef}
-                    product={product}
+                    record={record}
                     onWrite={focusAction}
                   />
                 )}
@@ -154,9 +159,12 @@ function useActionFocus(path: string) {
 
 const EditLink = ({
   ref,
+  texts,
   entry,
 }: {
   ref: RefCallback<HTMLElement>
+  /** The key above those about the kind of record. */
+  texts: string
   entry: DescriptionInList
 }) => {
   const { t } = useTranslation()
@@ -167,7 +175,7 @@ const EditLink = ({
         ref={ref}
         to={editorPath(entry)}
         state={openedFromState(location)}
-        aria-label={t("storefrontStudio.products.section.edit")}
+        aria-label={t(`${texts}.section.edit`)}
       >
         {t("storefrontStudio.products.actions.edit")}
       </Link>
@@ -177,18 +185,19 @@ const EditLink = ({
 
 const WriteButton = ({
   ref,
-  product: { id, title },
+  record: { kind, id, title },
   onWrite,
 }: {
   ref: RefCallback<HTMLElement>
-  product: PageProduct
+  record: PageRecord
   onWrite: () => void
 }) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { write, isWriting } = useWriteDescription(
+  const { write, isWriting } = useWriteFor(
+    kind,
     { id, title: usePageTitle()(title) },
-    medusaProductPath(id),
+    medusaRecordPath({ kind, id }),
     (entry, location) =>
       void navigate(editorPath(entry), { state: openedFromState(location) })
   )
@@ -205,7 +214,7 @@ const WriteButton = ({
         write()
       }}
     >
-      {t("storefrontStudio.products.actions.write")}
+      {t(`${recordTexts(kind)}.actions.write`)}
     </Button>
   )
 }
@@ -219,7 +228,7 @@ const Description = ({ entry }: { entry: DescriptionInList }) => {
   return (
     <>
       {start.length > 0 ? (
-        <div className="sfs-product-section-text">
+        <div className="sfs-record-section-text">
           <p className="sfs-text-start">
             {start.map(({ text, isBold }, index) =>
               isBold ? <strong key={index}>{text}</strong> : text
@@ -251,7 +260,7 @@ const Description = ({ entry }: { entry: DescriptionInList }) => {
 }
 
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="sfs-product-section-row">
+  <div className="sfs-record-section-row">
     <dt>{label}</dt>
     <dd>{children}</dd>
   </div>
@@ -268,7 +277,7 @@ const BlockNames = ({ types }: { types: string[] }) => {
     return t("storefrontStudio.products.section.noBlocks")
   }
   if (isPending) {
-    return <Skeleton className="sfs-product-section-word" />
+    return <Skeleton className="sfs-record-section-word" />
   }
   const names = [...new Set(types)].map((type) => {
     const definition = data?.block_types.find((block) => block.type === type)
@@ -302,29 +311,31 @@ const Edited = ({
 }
 
 const Quiet = ({ children }: { children: ReactNode }) => (
-  <p className="sfs-product-section-text">{children}</p>
+  <p className="sfs-record-section-text">{children}</p>
 )
 
-const Loading = () => {
+const Loading = ({ texts }: { texts: string }) => {
   const { t } = useTranslation()
   return (
-    <div role="status" className="sfs-product-section-text">
+    <div role="status" className="sfs-record-section-text">
       <span className="sr-only">
-        {t("storefrontStudio.products.section.loading")}
+        {t(`${texts}.section.loading`)}
       </span>
-      <Skeleton className="sfs-product-section-line" />
-      <Skeleton className="sfs-product-section-line" />
+      <Skeleton className="sfs-record-section-line" />
+      <Skeleton className="sfs-record-section-line" />
     </div>
   )
 }
 
 const LoadFailed = ({
   ref,
+  texts,
   error,
   isLoading,
   onRetry,
 }: {
   ref: RefCallback<HTMLElement>
+  texts: string
   error: unknown
   isLoading: boolean
   onRetry: () => void
@@ -332,11 +343,11 @@ const LoadFailed = ({
   const { t } = useTranslation()
   const errorText = useErrorText()
   return (
-    <div className="sfs-product-section-text">
-      <Notice role="alert" className="sfs-product-section-notice">
+    <div className="sfs-record-section-text">
+      <Notice role="alert" className="sfs-record-section-notice">
         <div className="flex flex-col items-start gap-y-2">
           <p>
-            {t("storefrontStudio.products.section.failed")} {errorText(error)}
+            {t(`${texts}.section.failed`)} {errorText(error)}
           </p>
           <Button
             ref={ref}

@@ -7,6 +7,7 @@ import {
 } from "../../modules/storefront-studio"
 import type { Paths } from "../../modules/storefront-studio/options"
 import {
+  categoryStatus,
   describeCategories,
   listCollections,
   withHandle,
@@ -212,12 +213,12 @@ async function findCategories(
   paths: Paths
 ): Promise<Found[]> {
   const categories = await describeCategories(scope, ids)
-  return categories.map(({ id, name, handle, isShown, isInShown }) => ({
-    id,
-    status: !isShown ? "inactive" : isInShown ? "available" : "inactive_above",
-    name,
+  return categories.map((category) => ({
+    id: category.id,
+    status: categoryStatus(category),
+    name: category.name,
     nameField: "name",
-    url: withHandle(paths.category, handle),
+    url: withHandle(paths.category, category.handle),
     sales_channel_ids: null,
   }))
 }

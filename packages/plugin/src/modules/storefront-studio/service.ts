@@ -385,8 +385,14 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   /** The storefronts that can show a preview, in the order of the option. */
-  async getStorefronts(): Promise<Storefront[]> {
-    return this.options_.storefronts
+  async getStorefronts(): Promise<
+    (Storefront & { paths: Record<string, string> })[]
+  > {
+    const { collection, category } = this.options_.paths
+    return this.options_.storefronts.map((storefront) => ({
+      ...storefront,
+      paths: { collection, category },
+    }))
   }
 
   /**

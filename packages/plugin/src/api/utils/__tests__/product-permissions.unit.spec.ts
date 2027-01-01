@@ -3,6 +3,7 @@ import { MedusaModule } from "@medusajs/framework/modules-sdk"
 import { adminEntriesMiddlewares } from "../../admin/content/entries/middlewares"
 import { adminLinksMiddlewares } from "../../admin/content/links/middlewares"
 import { adminProductsMiddlewares } from "../../admin/content/products/middlewares"
+import { adminRecordsMiddlewares } from "../../admin/content/records/middlewares"
 import { mayRead } from "../may-read"
 
 // Medusa's roles and permissions are a licensed feature, so the API tests run
@@ -70,6 +71,23 @@ describe("the permission of listing products", () => {
     hasRoles(false)
 
     expect(await ask([])).toBe("allowed")
+  })
+})
+
+describe("the permission of one collection or category with its content", () => {
+  it.each([
+    ["/admin/content/collections/:id", "product_collection:read"],
+    ["/admin/content/categories/:id", "product_category:read"],
+  ])("is Medusa's own for %s", async (matcher, permission) => {
+    hasRoles(true)
+    const [check] =
+      adminRecordsMiddlewares.find((route) => route.matcher === matcher)
+        ?.middlewares ?? []
+
+    expect(await answerOf(check, [permission])).toBe("allowed")
+    expect(await answerOf(check, ["product:read"])).toBe(
+      `Insufficient permissions. Required policies: ${permission}`
+    )
   })
 })
 

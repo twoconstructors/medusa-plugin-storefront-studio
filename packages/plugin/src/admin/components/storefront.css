@@ -610,7 +610,7 @@ div.sfs-sheet[data-state] {
 }
 
 /* Our section on Medusa's own page of a product, with the measures of that page. */
-.sfs-product-section-header {
+.sfs-record-section-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -619,15 +619,15 @@ div.sfs-sheet[data-state] {
   padding: 16px 24px;
 }
 
-.sfs-product-section-actions {
+.sfs-record-section-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.sfs-product-section-text,
-.sfs-product-section-row {
+.sfs-record-section-text,
+.sfs-record-section-row {
   border-top: 1px solid var(--border-base);
   color: var(--fg-subtle);
   font-size: 13px;
@@ -635,7 +635,7 @@ div.sfs-sheet[data-state] {
   overflow-wrap: anywhere;
 }
 
-.sfs-product-section-text {
+.sfs-record-section-text {
   padding: 16px 24px;
 }
 
@@ -651,34 +651,34 @@ div.sfs-sheet[data-state] {
   font-weight: 500;
 }
 
-.sfs-product-section-row {
+.sfs-record-section-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
   padding: 14px 24px;
 }
 
-.sfs-product-section-row > dt {
+.sfs-record-section-row > dt {
   font-weight: 500;
 }
 
-.sfs-product-section-line {
+.sfs-record-section-line {
   width: 70%;
   height: 12px;
   margin-block: 4px;
 }
 
-.sfs-product-section-line:last-child {
+.sfs-record-section-line:last-child {
   width: 45%;
 }
 
-.sfs-product-section-word {
+.sfs-record-section-word {
   width: 96px;
   height: 12px;
   margin-block: 4px;
 }
 
-.sfs-product-section-notice {
+.sfs-record-section-notice {
   margin-bottom: 0;
 }
 
@@ -2253,7 +2253,7 @@ button.sfs-drop:focus-visible {
   background: var(--tag-neutral-icon);
 }
 
-.sfs-described-product > :is(a, button) {
+.sfs-described-record > :is(a, button) {
   flex-shrink: 0;
   align-self: center;
 }
@@ -2627,7 +2627,7 @@ label.sfs-summary-language {
   .sfs-edits-notice button,
   .sfs-edit button,
   .sfs-kept button,
-  .sfs-described-product > :is(a, button) {
+  .sfs-described-record > :is(a, button) {
     min-height: 44px;
   }
 
@@ -2809,27 +2809,27 @@ label.sfs-summary-language {
   }
 
   /* As in the header of a list: with the room around it, it is large enough. */
-  .sfs-product-section-actions > :is(a, button) {
+  .sfs-record-section-actions > :is(a, button) {
     position: relative;
     overflow: visible;
     padding: 8px 14px;
   }
 
-  .sfs-product-section-actions > :is(a, button)::after {
+  .sfs-record-section-actions > :is(a, button)::after {
     border-radius: inherit;
   }
 
-  .sfs-product-section-actions > :is(a, button)::before {
+  .sfs-record-section-actions > :is(a, button)::before {
     position: absolute;
     inset: -4px 0;
     content: "";
   }
 
-  .sfs-product-section-row .sfs-translations-mark {
+  .sfs-record-section-row .sfs-translations-mark {
     position: relative;
   }
 
-  .sfs-product-section-row .sfs-translations-mark::before {
+  .sfs-record-section-row .sfs-translations-mark::before {
     position: absolute;
     inset: -12px 0;
     content: "";

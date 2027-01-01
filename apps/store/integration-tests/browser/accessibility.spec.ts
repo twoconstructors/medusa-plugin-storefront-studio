@@ -37,7 +37,7 @@ const MEDUSAS_OWN = [
   "[data-aria-hidden=true]",
 ]
 /** The rest of a product's page is Medusa's. */
-const OUR_SECTION = { only: "section:has(> .sfs-product-section-header)" }
+const OUR_SECTION = { only: "section:has(> .sfs-record-section-header)" }
 
 /** What is wrong on the screen now, in both themes, one line for each element. */
 async function problemsIn(
@@ -366,6 +366,35 @@ test("products in the editor, and descriptions", async ({ page, post, get, makeP
   await press(page, "Actions for Linen shirt")
   await menuItem(page, "Delete").click()
   await check("the question before a description is deleted", prompt(page))
+})
+
+test("the content of a collection and of a category", async ({ page, post, remove }) => {
+  const { collection } = await post("/admin/collections", { title: "Summer" })
+  const { product_category } = await post("/admin/product-categories", { name: "Light shirts" })
+  await openAdmin(page, `/collections/${collection.id}`)
+  await expect(page.getByRole("heading", { name: "Summer" })).toBeVisible()
+  for (const [path, name] of [
+    [`collections/${collection.id}`, "a collection"],
+    [`categories/${product_category.id}`, "a category"],
+  ]) {
+    await page.goto(`/app/${path}`)
+    const section = page.getByRole("region", { name: "Storefront content", exact: true })
+    const add = section.getByRole("button", { name: "Add content" })
+    await check(`${name} without content`, add, OUR_SECTION)
+    await add.click()
+    await check(
+      `the content of ${name}`,
+      editor(page).getByRole("textbox", { name: "Description", exact: true })
+    )
+    await page.goto(`/app/${path}`)
+    await check(
+      `${name} with content`,
+      section.getByRole("link", { name: "Edit storefront content" }),
+      OUR_SECTION
+    )
+  }
+  await remove(`/admin/collections/${collection.id}`)
+  await remove(`/admin/product-categories/${product_category.id}`)
 })
 
 test("media", async ({ page, request }) => {

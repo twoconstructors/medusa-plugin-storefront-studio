@@ -5,6 +5,7 @@ import { adminImagesMiddlewares } from "./admin/content/images/middlewares"
 import { adminLinksMiddlewares } from "./admin/content/links/middlewares"
 import { adminPlacementsMiddlewares } from "./admin/content/placements/middlewares"
 import { adminProductsMiddlewares } from "./admin/content/products/middlewares"
+import { adminRecordsMiddlewares } from "./admin/content/records/middlewares"
 import { storeEntriesMiddlewares } from "./store/content/entries/middlewares"
 import { storeFormsMiddlewares } from "./store/content/forms/middlewares"
 import { storeHomeMiddlewares } from "./store/content/home/middlewares"
@@ -21,6 +22,7 @@ export default defineMiddlewares({
     ...adminLinksMiddlewares,
     ...adminPlacementsMiddlewares,
     ...adminProductsMiddlewares,
+    ...adminRecordsMiddlewares,
     ...storeEntriesMiddlewares,
     ...storeFormsMiddlewares,
     ...storeHomeMiddlewares,

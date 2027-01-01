@@ -218,7 +218,7 @@ export const BlockList = ({
   }
 
   // As drawn: closer together where they only follow something else.
-  const isOptional = context === "product"
+  const isOptional = context === "product" || context === "record"
   const list = isOptional ? "flex flex-col gap-y-2" : "flex flex-col gap-y-3"
 
   return (

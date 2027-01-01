@@ -30,7 +30,7 @@ const DE = "de-DE"
 const LV = "lv-LV"
 
 /** What the form says of the product itself. */
-const box = (page: Page) => editor(page).locator(".sfs-described-product")
+const box = (page: Page) => editor(page).locator(".sfs-described-record")
 const frame = (page: Page) => editor(page).frameLocator("iframe")
 const address = (page: Page) => editor(page).locator(".sfs-preview-address")
 const publishButton = (page: Page) => button(page, "Publish")

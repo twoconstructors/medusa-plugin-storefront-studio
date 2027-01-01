@@ -11,6 +11,11 @@ import type {
   DefinitionDescription,
   DraftContent,
 } from "../../definitions"
+import {
+  RECORD_KEYS,
+  type RecordIds,
+  type RecordKind,
+} from "../../definitions/records"
 import { emptyContent } from "./definitions"
 import type {
   CreateEntry,
@@ -29,11 +34,9 @@ import type { LanguageStatus } from "./translation-status"
 import { isMissing, isRefusal } from "./use-error-text"
 
 /** The parts of a listed entry that the screens use. */
-export type ListedEntry = {
+export type ListedEntry = RecordIds & {
   id: string
   type: string
-  /** The product that it describes. `null` for any other type. */
-  product_id: string | null
   status: "draft" | "published" | "changed"
   /** What visitors see. `null` when the entry is not live. */
   live: { title: string; slug: string } | null
@@ -499,13 +502,14 @@ export const useRefreshLists = () => {
 }
 
 /**
- * Creates the description of a product, with a first draft made from Medusa's text.
- * It gives back the one that is there when there is one, so it can be repeated.
+ * Creates the entry that describes a record of Medusa, with a first draft made from
+ * Medusa's text. It gives back the one that is there when there is one, so it can be
+ * repeated.
  */
-export const createDescription = (product_id: string) =>
+export const createEntryFor = (kind: RecordKind, id: string) =>
   sdk.client.fetch<{ entry: Entry }>(ENTRIES, {
     method: "POST",
-    body: { type: "product", product_id },
+    body: { type: kind, [RECORD_KEYS[kind]]: id },
   })
 
 /** Loads again what the screen shows, and is done when that is there. */

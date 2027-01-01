@@ -4,7 +4,7 @@ Content pages, navigation menus, rich product descriptions and site settings for
 
 This is the reference: every option, screen, route, event and hook. To begin, read the [guide for developers](../../docs/guides/developers.md), from a new store to a live one. The people who write the content have [a guide for editors](../../docs/guides/editors.md).
 
-- **[In the admin](#the-storefront-section):** pages from seven kinds of blocks, [menus](#menus-in-the-admin), [product descriptions](#product-descriptions), [site settings](#site-settings), [media](#media) and [messages from visitors](#messages-from-visitors), with [an editor](#the-editor) that translates, previews and publishes.
+- **[In the admin](#the-storefront-section):** pages from seven kinds of blocks, [menus](#menus-in-the-admin), [product descriptions](#product-descriptions), [the content of collections and categories](#collections-and-categories), [site settings](#site-settings), [media](#media) and [messages from visitors](#messages-from-visitors), with [an editor](#the-editor) that translates, previews and publishes.
 - **[For your storefront](#read-content-in-a-storefront):** a Store API that returns content as data, and [React components](../storefront/README.md).
 - **For your store's code:** [blocks of your own](#your-own-blocks), [events](#react-to-changes) and [a check before each publish](#check-a-page-before-it-is-published).
 
@@ -40,7 +40,7 @@ options: {
 
 ### Storefronts
 
-A storefront can show a draft before it is published, beside the form in [the editor](#the-editor). It gets the draft with [a short-lived token](#preview-a-draft), and needs [a preview page](#the-preview-page) for that. Name each storefront that has one. The option also says where [published pages](#the-storefront-section) can be opened: a homepage at the storefront's `url`, any other page at `url` and [`paths.page`](#paths), and a product at `url` and `product_path`. Without this option there is no preview and no link to a published page or a product, and everything else works:
+A storefront can show a draft before it is published, beside the form in [the editor](#the-editor). It gets the draft with [a short-lived token](#preview-a-draft), and needs [a preview page](#the-preview-page) for that. Name each storefront that has one. The option also says where [published pages](#the-storefront-section) can be opened: a homepage at the storefront's `url`, any other page at `url` and [`paths.page`](#paths), a product at `url` and `product_path`, and a collection or a category at `url` and [its path](#paths). Without this option there is no preview and no link to a published page or a product, and everything else works:
 
 ```ts
 options: {
@@ -381,6 +381,18 @@ A description opens in [the editor](#the-editor) of the pages, with these differ
 - **There is no Settings tab.** Switch languages in the summary that **Publish** opens, also when nothing else has changed since the last publish. A language that is off shows Medusa's plain description.
 - **The preview** shows the product's page on the storefronts that show one of its sales channels. A product that is not published in Medusa is shown without its name, price and photos. Its description can be published already, and visitors see it once the product is published.
 - **When the product is deleted** in Medusa, its description is too. The editor says so if it is open, and the texts can still be copied.
+
+### Collections and categories
+
+**On Medusa's own page of a collection or a product category,** the section **Storefront content** is what **Storefront description** is on a product's: it shows the status, the start of the text, the blocks, the translations, and who edited it when. **Add content** begins it, for a category with Medusa's plain description and its translations, and **Edit** opens the editor. Closing that leads back to the page, or to Medusa's list when the collection or the category is gone. There is no list of them in the Storefront section.
+
+The editor is the one of [a product's description](#product-descriptions), with these differences:
+
+- **The text is optional,** and so are the blocks. Your storefront shows both with the products of the collection or the category.
+- **The preview** is on every storefront, because Medusa gives a collection and a category no sales channels. Its address comes from [`paths`](#paths).
+- **A category that is not active or is internal,** or is below one that is, can have its content published already. The form says so, and visitors see it once they can see the category.
+
+A user needs Medusa's permission to read collections or categories to see the section.
 
 ### Menus in the admin
 
@@ -865,8 +877,9 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `POST /admin/content/entries/:id/versions/:number/restore` | Copies a version into the draft |
 | `POST /admin/content/entries/:id/preview-token` | Returns a token [to preview the draft](#preview-a-draft) or one version |
 | `GET /admin/content/products` | [Lists the products](#list-products-with-their-descriptions) of your Medusa store with their descriptions, with filters, sorting, `offset` and `limit` |
+| `GET /admin/content/collections/:id`, `GET /admin/content/categories/:id` | Returns [one of them with its content](#describe-a-product-a-collection-or-a-category) |
 | `GET /admin/content/links` | [Describes the targets](#write-a-link) of links: their names, addresses and languages, and whether visitors can reach them |
-| `GET /admin/content/storefronts` | Returns `{ storefronts }`, [the option](#storefronts) with all its keys, and `page_path`, which is [`paths.page`](#paths): `sales_channel_ids` is `null` for all channels |
+| `GET /admin/content/storefronts` | Returns `{ storefronts }`, [the option](#storefronts) with all its keys, `page_path`, which is [`paths.page`](#paths), and `paths` with that of a `collection` and of a `category`: `sales_channel_ids` is `null` for all channels |
 | `GET /admin/content/languages` | Returns `{ languages, original }`: the store's languages that pages can be translated to, each as `{ code, name }`, and in the same form your `defaultLocale`, or `null` without it |
 | `GET /admin/content/placements` | Lists the homepages and whose site settings there are, as `{ id, role, sales_channel_id, entry_id }` with the `role` `homepage` or `settings`, with `offset` and `limit` |
 | `POST /admin/content/placements` | Sets or replaces a homepage, at once |
@@ -956,6 +969,8 @@ An entry of the type `product`, `collection` or `category` is for one record of 
 - **Its name and address are Medusa's,** and so are the sales channels of a product. A save with a `title`, a `slug` or `sales_channel_ids` is refused with the code `belongs_to_product`, `belongs_to_collection` or `belongs_to_category`. It cannot be duplicated either.
 - **When the record is deleted** in Medusa, its entry is too, for good, also if Medusa restores the record later.
 - **A role** needs Medusa's permission to read products, collections or categories, whichever it is, to create one.
+
+`GET /admin/content/collections/:id` returns `{ collection: { id, title, handle, entry } }`, and `GET /admin/content/categories/:id` returns `{ category: { id, name, handle, description, status, entry } }`. `entry` is as in [the list of products](#list-products-with-their-descriptions), `null` when there is none. `status` says whether visitors see the category: `available`, `inactive` or `inactive_above`, as for [a link](#write-a-link). In a store with Medusa's roles and permissions, they need `product_collection:read` or `product_category:read`.
 
 ### Site settings through the API
 
