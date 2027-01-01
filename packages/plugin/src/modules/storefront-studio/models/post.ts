@@ -1,7 +1,10 @@
 import { model } from "@medusajs/framework/utils"
 import { entryColumns } from "../columns"
 
-/** The published fields of a post of the blog. */
+/**
+ * The published fields of a post of the blog. Its categories are in a table of their
+ * own, `StorefrontStudioPostInCategory`.
+ */
 export const StorefrontStudioPost = model
   .define("storefront_studio_post", {
     ...entryColumns("sfpost"),
@@ -10,8 +13,6 @@ export const StorefrontStudioPost = model
     author: model.text().translatable().default(""),
     /** A day such as `2027-01-31`, which a publish always fills in. */
     date: model.text().default(""),
-    /** The ids of entries, in order. One can be gone, or not live. */
-    categories: model.array(),
     seo_title: model.text().translatable().default(""),
     seo_description: model.text().translatable().default(""),
     seo_image: model.text().translatable().default(""),

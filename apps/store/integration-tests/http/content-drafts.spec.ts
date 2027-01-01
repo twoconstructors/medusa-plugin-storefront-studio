@@ -758,9 +758,11 @@ medusaIntegrationTestRunner({
             site_name: "",
           })
           await service().createStorefrontStudioMenus({ entry_id })
-          await service().createStorefrontStudioPosts({
+          await service().createStorefrontStudioPosts({ entry_id })
+          await service().createStorefrontStudioPostInCategories({
             entry_id,
-            categories: [],
+            category_id: entry_id,
+            rank: 0,
           })
           await service().createStorefrontStudioPostCategories({ entry_id })
           await service().createStorefrontStudioRichTexts({
@@ -828,7 +830,7 @@ medusaIntegrationTestRunner({
              -- What visitors sent stays: see content-forms.spec.ts.
              and table_name <> 'storefront_studio_form_submission'`
         )
-        expect(tables).toHaveLength(25)
+        expect(tables).toHaveLength(26)
         for (const { name } of tables) {
           const { rows } = await dbConnection.raw(
             "select entry_id from ??",

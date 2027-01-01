@@ -23,8 +23,10 @@ import {
 } from "../../../../modules/storefront-studio"
 import {
   addressIn,
+  byRank,
   isLiveIn,
   isShownIn,
+  ownRow,
   toAddresses,
   type LiveEntry,
   type LiveRow,
@@ -260,7 +262,7 @@ export function ownFields({
   const definition = contentTypeOf(type)
   return {
     definition,
-    row: rows[definition.model]?.[0] ?? {},
+    row: ownRow(definition, rows),
     lists: Object.fromEntries(
       listsOf(definition).map(([name, { model }]) => [
         name,
@@ -305,10 +307,6 @@ function itemsByBlock(rows: LiveRow[] = []): Map<unknown, LiveRow[]> {
     items.set(row.block_id, [...(items.get(row.block_id) ?? []), row])
   }
   return items
-}
-
-function byRank(a: LiveRow, b: LiveRow): number {
-  return Number(a.rank) - Number(b.rank)
 }
 
 /**

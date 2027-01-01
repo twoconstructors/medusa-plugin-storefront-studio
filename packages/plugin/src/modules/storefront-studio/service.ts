@@ -29,6 +29,7 @@ import {
   itemsIn,
   listNamed,
   listsIn,
+  joinsOf,
   listsOf,
   mapItems,
   recordIn,
@@ -271,9 +272,6 @@ type PlacementRow = InferTypeOf<typeof models.StorefrontStudioPlacement>
 
 /** The drafts that `addTranslationCounts` locks at once. */
 const DRAFTS_AT_ONCE = 100
-
-/** The entries that `fillOldAddresses` locks at once. */
-const ENTRIES_AT_ONCE = 100
 
 /** The largest number that the column can hold. */
 const MAX_INTEGER = 2 ** 31 - 1
@@ -856,7 +854,7 @@ export default class StorefrontStudioService extends MedusaService({
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive }> {
     const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
     const { row, draft, version, live, old_addresses, placements, completed } =
-      await inTurn([input.id, ...imageIds], () =>
+      await inTurn([input.id, ...namedEntryIds(input.content), ...imageIds], () =>
         this.publishEntry_(input, imageIds, sharedContext)
       )
     return {
@@ -1241,8 +1239,9 @@ export default class StorefrontStudioService extends MedusaService({
   /**
    * Finds the old addresses of entries in their published versions, for those from
    * before there was a table for them. It adds only what is missing. Each call does
-   * the entries after the id that the one before returned, and the last returns
-   * `null`.
+   * the entry after the id that the one before returned, and the last returns `null`.
+   * One at a time: with the locks of several, this and the publish of a post, which
+   * also locks its categories, could wait for each other.
    */
   @InjectManager()
   @EmitEvents()
@@ -1258,78 +1257,83 @@ export default class StorefrontStudioService extends MedusaService({
     after: string | null,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string | null> {
-    const found = await read<{ id: string }>(
+    const [next] = await read<{ id: string }>(
       `select id from storefront_studio_entry
-       where id > ? and deleted_at is null order by id limit ? for update`,
-      [after ?? "", ENTRIES_AT_ONCE],
+       where id > ? and deleted_at is null order by id limit 1`,
+      [after ?? ""],
       sharedContext
     )
-    for (const { id } of found) {
-      // Read after the lock, so this is what the last change left.
-      const [entry] = await read<
-        Pick<EntryRow, "id" | "type" | "updated_at"> & {
-          is_live: boolean
-          slug: string | null
-          locales: Record<string, string>
-        }
-      >(
-        `select e.id, e.type, e.updated_at, e.published_at is not null as is_live,
-           e.slug, coalesce((
-             select jsonb_object_agg(l.locale, coalesce(l.slug, ''))
-             from storefront_studio_entry_locale l
-             where l.entry_id = e.id and l.deleted_at is null
-           ), '{}') as locales
-         from storefront_studio_entry e where e.id = ?`,
-        [id],
-        sharedContext
-      )
-      const versions = await read<{
-        created_at: Date | string
-        slug: string
-        locales: Record<string, string>
-      }>(
-        `select v.created_at, v.slug, coalesce((
-             select jsonb_object_agg(t.key, coalesce(t.value->>'slug', ''))
-             from jsonb_each(v.content->'translations') t
-           ), '{}') as locales
-         from storefront_studio_entry_version v
-         where v.entry_id = ? and v.status = 'published' and v.deleted_at is null
-         order by v.number`,
-        [id],
-        sharedContext
-      )
-      if (!entry || versions.length === 0) {
-        continue
-      }
-      const addresses = ({ slug, locales }: Pick<typeof entry, "slug" | "locales">) => ({
-        slug,
-        translations: Object.fromEntries(
-          Object.entries(locales).map(([locale, slug]) => [locale, { slug }])
-        ),
-      })
-      let rows: OldAddressRow[] = []
-      let before: Addresses = NO_ADDRESSES
-      for (const version of versions) {
-        const now = addresses(version)
-        rows = nextOldAddresses(rows, before, now, version.created_at)
-        before = now
-      }
-      rows = nextOldAddresses(
-        rows,
-        before,
-        entry.is_live ? addresses(entry) : NO_ADDRESSES,
-        entry.updated_at
-      )
-      await this.changeOldAddresses_(
-        entry,
-        (stored) => {
-          const known = new Set(stored.map(keyOf))
-          return [...stored, ...rows.filter((row) => !known.has(keyOf(row)))]
-        },
-        sharedContext
-      )
+    if (!next) {
+      return null
     }
-    return found.at(-1)?.id ?? null
+    const { id } = next
+    // Not in the query above, which would find none when this one is deleted
+    // while it waits, and the rest would be left out.
+    await this.lockEntry_(id, sharedContext)
+    // Read after the lock, so this is what the last change left.
+    const [entry] = await read<
+      Pick<EntryRow, "id" | "type" | "updated_at"> & {
+        is_live: boolean
+        slug: string | null
+        locales: Record<string, string>
+      }
+    >(
+      `select e.id, e.type, e.updated_at, e.published_at is not null as is_live,
+         e.slug, coalesce((
+           select jsonb_object_agg(l.locale, coalesce(l.slug, ''))
+           from storefront_studio_entry_locale l
+           where l.entry_id = e.id and l.deleted_at is null
+         ), '{}') as locales
+       from storefront_studio_entry e where e.id = ?`,
+      [id],
+      sharedContext
+    )
+    const versions = await read<{
+      created_at: Date | string
+      slug: string
+      locales: Record<string, string>
+    }>(
+      `select v.created_at, v.slug, coalesce((
+           select jsonb_object_agg(t.key, coalesce(t.value->>'slug', ''))
+           from jsonb_each(v.content->'translations') t
+         ), '{}') as locales
+       from storefront_studio_entry_version v
+       where v.entry_id = ? and v.status = 'published' and v.deleted_at is null
+       order by v.number`,
+      [id],
+      sharedContext
+    )
+    if (!entry || versions.length === 0) {
+      return id
+    }
+    const addresses = ({ slug, locales }: Pick<typeof entry, "slug" | "locales">) => ({
+      slug,
+      translations: Object.fromEntries(
+        Object.entries(locales).map(([locale, slug]) => [locale, { slug }])
+      ),
+    })
+    let rows: OldAddressRow[] = []
+    let before: Addresses = NO_ADDRESSES
+    for (const version of versions) {
+      const now = addresses(version)
+      rows = nextOldAddresses(rows, before, now, version.created_at)
+      before = now
+    }
+    rows = nextOldAddresses(
+      rows,
+      before,
+      entry.is_live ? addresses(entry) : NO_ADDRESSES,
+      entry.updated_at
+    )
+    await this.changeOldAddresses_(
+      entry,
+      (stored) => {
+        const known = new Set(stored.map(keyOf))
+        return [...stored, ...rows.filter((row) => !known.has(keyOf(row)))]
+      },
+      sharedContext
+    )
+    return id
   }
 
   /** What Medusa should have of an entry, as of one moment. Without a lock. */
@@ -1509,8 +1513,9 @@ export default class StorefrontStudioService extends MedusaService({
     next: LiveState,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<EntryRow> {
+    const nextRows = await withoutGone(next.rows, sharedContext)
     for (const [model, table] of this.live_) {
-      const rows = (next.rows[model] ?? []).map((row) => toRowData(row))
+      const rows = (nextRows[model] ?? []).map((row) => toRowData(row))
       const kept = new Set(rows.map((row) => row.id))
       const removed = (current[model] ?? []).flatMap((row) =>
         row.id !== undefined && !kept.has(row.id) ? [row.id] : []
@@ -2437,7 +2442,15 @@ export default class StorefrontStudioService extends MedusaService({
       }
       where e.type = ? and e.published_at is not null and e.deleted_at is null
         and ${isInChannels(channelIds)} ${isOn}
-        ${category ? "and ? = any(p.categories)" : ""}`
+        ${
+          category
+            ? `and exists (
+                 select 1 from storefront_studio_post_in_category c
+                 where c.entry_id = e.id and c.category_id = ?
+                   and c.deleted_at is null
+               )`
+            : ""
+        }`
     const values = [
       type,
       ...channelIds,
@@ -2467,6 +2480,7 @@ export default class StorefrontStudioService extends MedusaService({
     const shown = [
       definition.model,
       ...listsOf(definition).map(([, list]) => list.model),
+      ...joinsOf(definition).map(([, join]) => join.model),
       localeModel,
     ]
     const rowsByEntry = new Map<unknown, LiveRows>(
@@ -4677,6 +4691,50 @@ function isInChannels(channelIds: string[]): string {
 function textArray(texts: string[]): string {
   return `array[${texts.map(() => "?").join(", ")}]::text[]`
 }
+
+/**
+ * The rows without those of a join table that name an entry that is gone, which an
+ * undo can have, or a publish when it is deleted meanwhile. The others cannot be
+ * deleted until the transaction ends. Before any of the rows is written, or a delete
+ * of one of them and this would wait for each other.
+ */
+async function withoutGone(
+  rows: LiveRows,
+  sharedContext: Context
+): Promise<LiveRows> {
+  const result = { ...rows }
+  for (const type of contentTypes.values()) {
+    for (const [, { model, column, entryType }] of joinsOf(type)) {
+      const ids = (rows[model] ?? []).map((row) => String(row[column]))
+      if (ids.length === 0) {
+        continue
+      }
+      const found = await read<{ id: string }>(
+        `select id from storefront_studio_entry
+         where id in (${ids.map(() => "?").join(", ")}) and type = ?
+           and deleted_at is null
+         order by id for key share`,
+        [...ids, entryType],
+        sharedContext
+      )
+      const known = new Set<unknown>(found.map(({ id }) => id))
+      result[model] = rows[model].filter((row) => known.has(row[column]))
+    }
+  }
+  return result
+}
+
+/**
+ * The ids of the entries that content names, which a publish has to lock. Without its
+ * type, which is not known yet, so it can have too many.
+ */
+const namedEntryIds = ({ fields }: DraftContent): string[] =>
+  [...contentTypes.values()].flatMap((type) =>
+    joinsOf(type).flatMap(([name]) => {
+      const ids = fields[name]
+      return Array.isArray(ids) ? ids.map(String) : []
+    })
+  )
 
 /** A workflow turns the dates of what it undoes into texts. */
 function toRowData({ created_at, ...row }: LiveRow): LiveRow {

@@ -12,7 +12,7 @@ A post of a blog is a page with an excerpt, a cover, an author, a date and categ
 
 **`post` and `post_category` are content types of the plugin,** each with a table, a place in the group "Blog" of the section's menu, and a key in the option `paths`: `/blog/:slug` and `/blog/categories/:slug`. A category is an entry without blocks, so it has drafts, versions, languages, sales channels, search texts and a preview as everything else.
 
-**The categories of a post are a list of ids in its own row,** in the field kind `entries`. Every answer looks for them among the live entries, with the same lookup as for a link, and leaves out what the visitor cannot reach. The Store API returns them as `[{ id, title, slug, url }]` in the language of the answer. Nothing writes to a post when a category is renamed, unpublished or deleted.
+**The categories of a live post are rows of a join table,** `storefront_studio_post_in_category`, with the post, the category and its place. The draft and every version have them as a list of ids, in the field kind `entries`, because those are snapshots. A publish, an unpublish and an undo write the rows with the other live rows of the post. The table refers to both entries in the database, which refuses one that is not there and takes the rows away with either. A write locks the categories first, so that none is deleted before its rows are there. Every answer looks for the categories among the live entries, with the same lookup as for a link, and leaves out what the visitor cannot reach. Amended on 2027-01-01: they were a list of ids in the post's own row at first, and the owner chose the table, as the spec had it. The Store API returns them as `[{ id, title, slug, url }]` in the language of the answer. Nobody has to publish a post again when a category is renamed, unpublished or deleted.
 
 **A publish leaves out a category that does not exist any more** and does not refuse it, other than a product or a link that is gone. A post reads the same without it.
 
@@ -24,7 +24,8 @@ A post of a blog is a page with an excerpt, a cover, an author, a date and categ
 
 ## Consequences
 
-- A category that is published again is back on its posts at once, and one that is deleted is gone from all of them, also from those whose draft still names it.
+- A category that is published again is back on its posts at once, because its rows stay while it is offline. One that is deleted is gone from all of them, also from those whose draft still names it.
+- The migration moves the ids out of the posts that were live before the table, and its way back puts them there again.
 - A publish can change the draft. The time of its last save moves with it, and an editor that is open takes the date over from the answer.
 - The Store API reads the categories of every list of posts. They are few, and come in one query for each answer.
 - A post whose address begins with `categories/` would be hidden by the path of the categories once addresses can have slashes. Another path of the two in the option solves it.
@@ -32,9 +33,9 @@ A post of a blog is a page with an excerpt, a cover, an author, a date and categ
 
 ## Alternatives
 
-Chosen by Claude while the owner was away, for the owner to look at, in [the plan](../plan/D22.md):
+Chosen by Claude while the owner was away, for the owner to look at, in [the plan](../plan/D22.md), except the first, which is the owner's choice:
 
-- A join table for the categories, as the spec had it: every publish, unpublish, undo and delete would have to keep it right.
+- The ids of the categories in the post's own row, as the products of a product grid are: no second place for them, but nothing in the database that checks or finds them, and not how Medusa stores such a relation.
 - The date of the day on which a post is created: a post that waited for a month would be a month old on its first day.
 - The id of a category as the filter: a storefront would have to ask for the category first.
 - Medusa's product categories for posts: they are a tree for products, with their own rules for who sees them.

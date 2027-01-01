@@ -2,6 +2,7 @@ export { refuseUnknownKeys, type ContentError } from "./checks"
 export * from "./content"
 export {
   listNamed,
+  joinsOf,
   listsOf,
   type ContentTypeDefinition,
   type Definition,

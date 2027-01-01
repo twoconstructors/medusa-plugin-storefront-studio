@@ -124,6 +124,9 @@ export type FieldProblem = {
   message: string
 }
 
+/** The model of a join table, and its column with the ids. */
+export type EntriesTable = { model: string; column: string }
+
 /** A field with one value. */
 export type FieldDefinition = {
   kind: ValueKind
@@ -140,6 +143,11 @@ export type FieldDefinition = {
   range?: { min: number; max: number }
   /** Only of an `entries`: the content type of all of them. */
   entryType?: string
+  /**
+   * Only of an `entries`: where the live ones are, with a row for each. It has the
+   * columns `entry_id`, `rank` and this one for the id.
+   */
+  table?: EntriesTable
   /**
    * Only of a `date`: a publish that finds it empty fills in the day. No helper takes
    * it, as with `entryType`.
@@ -487,21 +495,26 @@ export const field = {
 }
 
 /**
- * The ids of entries of one content type, in order. Only the plugin's own types can
- * have it, so it is no helper for a store.
+ * The ids of entries of one content type, in order. A draft has the list, and what is
+ * live is in a join table. Only the plugin's own content types can have it, so it is no
+ * helper for a store.
  */
 export const entriesField = ({
   label,
   entryType,
+  table,
 }: {
   label?: string
   entryType: string
+  /** Every content type needs it. The admin does not know it. */
+  table?: EntriesTable
 }): FieldDefinition => ({
   kind: "entries",
   label,
   required: false,
   empty: [],
   entryType,
+  table,
   parse: parseIds("entry", "entries", MAX_ENTRIES),
   /** Without those that a visitor cannot reach. */
   toStore: (ids, { targets }) =>
