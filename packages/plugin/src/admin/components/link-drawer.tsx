@@ -1,5 +1,5 @@
 import { Button, Drawer, Heading, Input, Select } from "@medusajs/ui"
-import { Fragment, useState } from "react"
+import { Fragment, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
 import { parseLink, parseTarget, type TargetKind } from "../../definitions/links"
@@ -205,6 +205,7 @@ export const LinkChoiceFields = ({
   isDisabled = false,
   isRefused,
   error,
+  warning,
   onChange,
 }: {
   /** In place of "Links to". */
@@ -219,6 +220,8 @@ export const LinkChoiceFields = ({
   isRefused: boolean
   /** Why the server refused the link that is chosen. */
   error?: ContentError | string
+  /** What to know of what is chosen, which can be saved all the same. */
+  warning?: ReactNode
   onChange: (choice: LinkChoice) => void
 }) => {
   const { t } = useTranslation()
@@ -295,6 +298,7 @@ export const LinkChoiceFields = ({
           label={nameOf(kind)}
           // The list says it where it is always there.
           hint={isCompact ? names.problemOf(link) : undefined}
+          warning={warning}
           error={
             isRefused
               ? { path: "", code: "invalid_link", message: "" }

@@ -68,6 +68,7 @@ test("a page, a product, a collection, a category or an address is chosen", asyn
     name: "Bath",
     is_active: true,
   })
+  await post(ENTRIES, { type: "page", title: "", slug: "" })
   const { entry } = await post(ENTRIES, pageWith(callToAction("")))
   const stored = async () =>
     (await get(`${ENTRIES}/${entry.id}`)).entry.draft.blocks[0].fields
@@ -82,6 +83,8 @@ test("a page, a product, a collection, a category or an address is chosen", asyn
   await expect(inDrawer(page, "Save")).toHaveAccessibleDescription(
     "Choose a page."
   )
+  // One of the drafts has no title.
+  await expect(choices(page, "Page")).toContainText("Untitled")
   await choose(page, "Page", "About us")
   await expect(inDrawer(page, "About us")).toHaveAccessibleName(
     "About us Not published, so visitors don’t see it yet Draft"

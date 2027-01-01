@@ -4,8 +4,9 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { TargetKind } from "../../definitions/links"
 import { choiceTexts, useChoices, useSearchText } from "../lib/choices"
+import { toLink, useLinkTargets, type DescribedLink } from "../lib/link-targets"
 import { useErrorText } from "../lib/use-error-text"
-import { asShown } from "../lib/use-page-title"
+import { usePageTitle } from "../lib/use-page-title"
 import type { ControlProps } from "./form-field"
 import { moveWithArrows, Option } from "./list-filters"
 
@@ -17,6 +18,7 @@ import { moveWithArrows, Option } from "./list-filters"
 export const SearchedChoice = ({
   id,
   "aria-invalid": isInvalid,
+  "data-warning": isWarning,
   "aria-describedby": describedBy,
   label,
   kind,
@@ -47,6 +49,7 @@ export const SearchedChoice = ({
           disabled={isDisabled}
           aria-label={`${label}: ${name}`}
           aria-invalid={isInvalid}
+          data-warning={isWarning}
           aria-describedby={describedBy}
           className={clx(
             "sfs-input sfs-collection txt-compact-small flex h-8 w-full select-none items-center justify-between rounded-md bg-ui-bg-field px-2 py-1.5 shadow-buttons-neutral transition-fg outline-hidden hover:bg-ui-bg-field-hover focus-visible:shadow-borders-interactive-with-active aria-[invalid=true]:shadow-borders-error",
@@ -80,6 +83,15 @@ export const SearchedChoice = ({
   )
 }
 
+/** Why visitors do not see one of the list. It can be chosen all the same. */
+const NOTES: Partial<Record<DescribedLink["status"], string>> = {
+  not_live: "draft",
+  not_published: "notPublished",
+  no_channel: "noChannel",
+  inactive: "inactive",
+  inactive_above: "inactive",
+}
+
 const Choices = ({
   kind,
   value,
@@ -94,6 +106,17 @@ const Choices = ({
   const { text, search, setText } = useSearchText()
   const { data, error, isFetching, isPlaceholderData, refetch } =
     useChoices(kind, search)
+  const pageTitle = usePageTitle()
+  // Visitors see every collection.
+  const described = useLinkTargets(
+    kind === "collection"
+      ? []
+      : (data?.choices.map(({ id }) => toLink(kind, id)) ?? [])
+  )
+  const noteOf = (id: string): string | undefined => {
+    const note = NOTES[described.find(toLink(kind, id))?.status ?? "unknown"]
+    return note && t(`storefrontStudio.editor.linkTarget.notes.${note}`)
+  }
   const more = data ? data.count - data.choices.length : 0
   const note = (key: string, options = {}) =>
     t(`${choiceTexts(kind)}.${key}`, options)
@@ -115,9 +138,10 @@ const Choices = ({
             key={id}
             isOn={id === value}
             icon={<EllipseMiniSolid />}
+            note={noteOf(id)}
             onClick={() => onChoose(id)}
           >
-            {asShown(title)}
+            {pageTitle(title)}
           </Option>
         ))}
         {error && !data && (

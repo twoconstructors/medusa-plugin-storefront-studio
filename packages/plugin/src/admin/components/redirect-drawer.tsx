@@ -202,6 +202,15 @@ const RedirectForm = ({
   const hiddenBy = useHiddenBy(useSettled(address, CHECK_DELAY), channelId)
   const isHidden = hiddenBy !== null && isInAll(hiddenBy, channels.data)
   const { kind } = choice
+  const link = linkOf(choice) ?? ""
+  const targets = useLinkTargets([link])
+  const target = targets.find(link)
+  // One that is gone or not allowed is said at the field already.
+  const isOffline =
+    target !== undefined &&
+    !isReached(target, channelId) &&
+    target.status !== "unknown" &&
+    target.status !== "not_allowed"
   const value = (choice.values[kind] ?? "").trim()
 
   const save = useMutation({
@@ -302,6 +311,20 @@ const RedirectForm = ({
           choice={choice}
           isRefused={false}
           error={refused.target}
+          warning={
+            isOffline && (
+              <>
+                <TipTitle>
+                  {t(`${text}.offline.title`, {
+                    problem:
+                      // Live, but elsewhere.
+                      targets.problemOf(link) ?? t(`${text}.offline.channel`),
+                  })}
+                </TipTitle>{" "}
+                {t(`${text}.offline.text`)}
+              </>
+            )
+          }
           onChange={(choice) => {
             withoutRefusal("target")
             setChoice(choice)
@@ -320,7 +343,7 @@ const RedirectForm = ({
         />
         <Visitors
           address={address}
-          link={linkOf(choice) ?? ""}
+          link={link}
           channelId={channelId}
           hiddenBy={isHidden ? hiddenBy : null}
         />

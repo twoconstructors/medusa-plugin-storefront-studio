@@ -347,14 +347,45 @@ test("a redirect that is deleted meanwhile can be closed", async ({
 
 test("what leads nowhere yet is said too", async ({ page, makePage }) => {
   await makePage("Winter sale", { slug: "winter", isDraft: true })
+  await makePage("", { slug: "", isDraft: true })
   await openAdmin(page, `${PATH}/create`)
   await input(page, "Old address").fill("/sale")
-  await choosePage(page, "Winter sale")
-
-  await expect(
-    page.getByRole("dialog").getByRole("button", { name: "Page: Winter sale" })
-  ).toHaveAccessibleDescription("Hidden: the page is not published")
+  // The list says it before one is chosen, and has a name for one without a title.
+  await choosePage(page, "Winter sale Draft")
+  const chosen = page.getByRole("dialog").getByRole("button", { name: /^Page: / })
+  await expect(chosen).toHaveAccessibleName("Page: Winter sale")
+  await expect(chosen).toHaveAccessibleDescription(
+    "Hidden: the page is not published. You can save the redirect now. Until that changes, visitors who are sent here get a “not found” page."
+  )
+  await choosePage(page, "Untitled Draft")
+  await expect(chosen).toHaveAccessibleName("Page: Untitled")
   await expect(visitors(page).last()).toHaveText("A “not found” page, for now")
+  await button(page, "Save").click()
+  await expect(row(page, "/sale")).toContainText("Untitled")
+  await expect(row(page, "/sale")).toContainText("Target is offline")
+})
+
+test("a page of another channel is said to be hidden from this one", async ({
+  page,
+  addChannel,
+  post,
+}) => {
+  const [retail] = [await addChannel("Retail"), await addChannel("Wholesale")]
+  const { entry } = await post(ENTRIES, {
+    type: "page",
+    title: "FAQ",
+    slug: "faq",
+    blocks: [hero("FAQ")],
+    sales_channel_ids: [retail],
+  })
+  await post(`${ENTRIES}/${entry.id}/publish`, { revision: 1 })
+  await openAdmin(page, `${PATH}/create`)
+  await choosePage(page, "FAQ")
+  const warning = page.getByText("Hidden: not in this sales channel.")
+  await expect(visitors(page).last()).toHaveText(/\/faq$/)
+  await expect(warning).toHaveCount(0)
+  await choose(page, "Sales channel", "Wholesale")
+  await expect(warning).toBeVisible()
 })
 
 test("a refusal is beside its field, until it is changed", async ({
