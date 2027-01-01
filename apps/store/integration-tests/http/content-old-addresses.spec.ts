@@ -6,7 +6,12 @@ import {
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
+import {
+  createApiKeysWorkflow,
+  createSalesChannelsWorkflow,
+  createUserAccountWorkflow,
+  linkSalesChannelsToApiKeyWorkflow,
+} from "@medusajs/medusa/core-flows"
 import fillOldAddresses from "medusa-plugin-storefront-studio/migration-scripts/storefront-studio-old-addresses"
 import {
   storefrontStudioPublishEntryWorkflow,
@@ -175,7 +180,8 @@ medusaIntegrationTestRunner({
         expect(await oldOf(id)).toEqual(["about", "de-DE ueber"])
 
         await change(id, page("about", { "de-DE": "wir" }))
-        expect(await oldOf(id)).toEqual(["de-DE ueber"])
+        // An old original counts in every language until then.
+        expect(await oldOf(id)).toEqual(["de-DE about", "de-DE ueber"])
       })
 
       it("are not copied, and go with the page", async () => {
@@ -187,6 +193,176 @@ medusaIntegrationTestRunner({
 
         await api.delete(`${URL}/${id}`, admin)
         expect(await rows()).toEqual([])
+      })
+    })
+
+    it("of the original still counts in a language when it is used again", async () => {
+      const id = await createLive(page("about"))
+      await change(id, page("about-us", { "de-DE": "ueber" }))
+      await change(id, page("about", { "de-DE": "ueber" }))
+
+      expect(await oldOf(id)).toEqual(["about-us", "de-DE about"])
+    })
+
+    describe("GET /store/content/redirects/:type/:slug", () => {
+      let webshop: string
+      let outlet: string
+      /** The headers of a storefront with these channels. */
+      const keyFor = async (...channels: string[]) => {
+        const container = getContainer()
+        const { result } = await createApiKeysWorkflow(container).run({
+          input: {
+            api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
+          },
+        })
+        await linkSalesChannelsToApiKeyWorkflow(container).run({
+          input: { id: result[0].id, add: channels },
+        })
+        return { "x-publishable-api-key": result[0].token }
+      }
+      let key: Record<string, string>
+
+      beforeEach(async () => {
+        const { result } = await createSalesChannelsWorkflow(
+          getContainer()
+        ).run({
+          input: {
+            salesChannelsData: [{ name: "Webshop" }, { name: "Outlet" }],
+          },
+        })
+        ;[webshop, outlet] = result.map(({ id }) => id)
+        key = await keyFor(webshop)
+      })
+
+      const ask = async (path: string, headers = key): Promise<Row> =>
+        await api
+          .get(`/store/content/redirects/${path}`, { headers })
+          .catch(({ response }: Row) => response)
+      /** Where an old address of a page leads, or the status without one. */
+      const leads = async (path: string, headers = key) => {
+        const { status, data } = await ask(`page/${path}`, headers)
+        return status === 200 ? data.redirect.url : status
+      }
+
+      it("leads from every old address to the one of now", async () => {
+        const id = await createLive(page("one"))
+        expect(await leads("one")).toBe(404)
+        await change(id, page("two"))
+        await change(id, page("three"))
+
+        expect((await ask("page/one")).data).toEqual({
+          redirect: { url: "/three" },
+        })
+        expect(await leads("two")).toBe("/three")
+
+        await change(id, page("one"))
+        expect(await leads("one")).toBe(404)
+        expect(await leads("two")).toBe("/one")
+      })
+
+      it("has the answer of every other route when there is nothing", async () => {
+        const nothing = {
+          type: "not_found",
+          message: "There is no published content at this address.",
+        }
+        for (const path of [
+          "page/nothing",
+          "page/%00",
+          "nothing/one",
+          "%00/one",
+          "product/one",
+          "settings/one",
+        ]) {
+          const { status, data } = await ask(path)
+          expect({ path, status, data }).toEqual({
+            path,
+            status: 404,
+            data: nothing,
+          })
+        }
+        expect((await ask("page/one?unknown=1")).status).toBe(400)
+      })
+
+      it("leads to the storefront's own address for its homepage", async () => {
+        const id = await createLive(page("home"))
+        await change(id, page("start"))
+        await api.post(
+          "/admin/content/placements",
+          { role: "homepage", entry_id: id, sales_channel_id: null },
+          admin
+        )
+
+        expect(await leads("home")).toBe("/")
+      })
+
+      it("leads to nothing that is offline, and again when it is back", async () => {
+        const id = await createLive(page("one"))
+        await change(id, page("two"))
+        await post(`/${id}/unpublish`)
+        expect([await leads("one"), await leads("two")]).toEqual([404, 404])
+
+        await change(id, page("three"))
+        expect([await leads("one"), await leads("two")]).toEqual([
+          "/three",
+          "/three",
+        ])
+      })
+
+      it("has an old original in every language, and another only there", async () => {
+        const id = await createLive(page("about", { "de-DE": "ueber" }))
+        await change(id, page("about-us", { "de-DE": "wir" }))
+
+        expect(await leads("about")).toBe("/about-us")
+        expect(await leads("about?locale=fr-FR")).toBe("/about-us")
+        expect(await leads("about?locale=de-DE")).toBe("/wir")
+        expect(await leads("ueber?locale=de-DE")).toBe("/wir")
+        expect(await leads("ueber?locale=fr-FR")).toBe(404)
+        expect(await leads("ueber")).toBe(404)
+
+        // Off in a language.
+        await change(id, {
+          ...page("about-us"),
+          translations: { "de-DE": { slug: "wir", is_enabled: false } },
+        })
+        expect(await leads("ueber?locale=de-DE")).toBe(404)
+        expect(await leads("about?locale=de-DE")).toBe(404)
+        expect(await leads("about")).toBe("/about-us")
+      })
+
+      it("leaves an address to the page that has it now", async () => {
+        const first = await createLive(page("about"))
+        await change(first, page("first"))
+        const second = await createLive(page("about"))
+        expect(await leads("about")).toBe(404)
+
+        // Both had it, and the second left it last.
+        await change(second, page("second"))
+        expect(await leads("about")).toBe("/second")
+
+        await post(`/${second}/unpublish`)
+        expect(await leads("about")).toBe("/first")
+      })
+
+      it("leads only to what the sales channel has", async () => {
+        const inChannel = (slug: string, channel: string) =>
+          page(slug, {}, { sales_channel_ids: [channel] })
+        const first = await createLive(inChannel("about", webshop))
+        await change(first, inChannel("web", webshop))
+        const second = await createLive(inChannel("about", outlet))
+        const both = await keyFor(webshop, outlet)
+        const inOutlet = await keyFor(outlet)
+
+        // The other channel's page is not in the way.
+        expect(await leads("about")).toBe("/web")
+        expect(await leads("about", both)).toBe(404)
+        expect(await leads(`about?sales_channel_id=${webshop}`, both)).toBe(
+          "/web"
+        )
+
+        await change(second, inChannel("out", outlet))
+        expect(await leads("about", inOutlet)).toBe("/out")
+        expect(await leads("about", both)).toBe("/out")
+        expect(await leads("about")).toBe("/web")
       })
     })
 

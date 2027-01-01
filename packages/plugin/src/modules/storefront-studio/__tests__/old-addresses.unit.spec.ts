@@ -38,9 +38,18 @@ describe("nextOldAddresses", () => {
       old("4", "fr-FR", "c"),
     ]
     expect(nextOldAddresses(rows, at("b"), at("a"), "2027-01-01")).toEqual([
-      // The French follow the original, which is `a` now.
-      rows[3],
       { locale: null, slug: "b", stopped_at: "2027-01-01" },
+      rows[3],
+    ])
+  })
+
+  it("keeps an original that is used again for a language with its own", () => {
+    const row = { id: "1", locale: null, slug: "a", stopped_at: "2026-01-01" }
+    expect(
+      nextOldAddresses([row], at("b", "c"), at("a", "c"), "2027-01-01")
+    ).toEqual([
+      { locale: null, slug: "b", stopped_at: "2027-01-01" },
+      { locale: "de-DE", slug: "a", stopped_at: "2026-01-01" },
     ])
   })
 })

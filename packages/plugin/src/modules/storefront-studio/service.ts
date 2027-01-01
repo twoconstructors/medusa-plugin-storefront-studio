@@ -1967,54 +1967,82 @@ export default class StorefrontStudioService extends MedusaService({
     if (!isStorableText(type) || !isStorableText(slug)) {
       return undefined
     }
-    const found =
-      locale === null
-        ? await read<{ id: string }>(
-            `select e.id from storefront_studio_entry e
-             where e.type = ? and e.slug = ? and e.deleted_at is null
-               and ${isInChannels(channelIds)}
-             limit 2`,
-            [type, slug, ...channelIds],
-            sharedContext
-          )
-        : await read<{ id: string }>(
-            `select e.id from storefront_studio_entry e
-             where e.id in (
-                 -- Its own address in the language.
-                 select l.entry_id from storefront_studio_entry_locale l
-                 where l.slug = ? and l.locale = ? and l.is_enabled
-                   and l.deleted_at is null
-                 union all
-                 -- The original's, unless it has its own there or is off.
-                 select o.id from storefront_studio_entry o
-                 where o.type = ? and o.slug = ? and o.deleted_at is null
-                   and not exists (
-                     select 1 from storefront_studio_entry_locale l
-                     where l.entry_id = o.id and l.locale = ?
-                       and (l.slug is not null or not l.is_enabled)
-                       and l.deleted_at is null
-                   )
-               )
-               and e.type = ? and e.deleted_at is null
-               and ${isInChannels(channelIds)}
-             limit 2`,
-            [slug, locale, type, slug, locale, type, ...channelIds],
-            sharedContext
-          )
-    if (found.length > 1) {
-      throw new MedusaError(
-        MedusaError.Types.INVALID_DATA,
-        "Several sales channels of the publishable key have content at this address. Name one of them in `sales_channel_id`.",
-        SALES_CHANNEL_REQUIRED
-      )
-    }
+    const id = await findLiveAddress(
+      type,
+      slug,
+      channelIds,
+      locale,
+      sharedContext
+    )
     const homepageId = await findHomepageId(channelIds, sharedContext)
     return await this.readLiveEntry_(
-      found[0]?.id,
+      id,
       homepageId,
       locale,
       sharedContext
     )
+  }
+
+  /**
+   * The id of the entry that had this address before, in the language or in the
+   * original, and is live now in one of the channels and in the language. Of
+   * several, the one that left it last. `undefined` when an entry is live at the
+   * address now. The rest is as for `findLiveEntry`.
+   */
+  @InjectManager()
+  async findMovedEntryId(
+    type: string,
+    slug: string,
+    channelIds: string[],
+    locale: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string | undefined> {
+    return await this.findMovedEntryId_(
+      type,
+      slug,
+      channelIds,
+      locale,
+      inOneSnapshot(sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async findMovedEntryId_(
+    type: string,
+    slug: string,
+    channelIds: string[],
+    locale: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string | undefined> {
+    // PostgreSQL would fail on them, and no entry can have them.
+    if (!isStorableText(type) || !isStorableText(slug)) {
+      return undefined
+    }
+    if (
+      (await findLiveAddress(type, slug, channelIds, locale, sharedContext)) !==
+      undefined
+    ) {
+      return undefined
+    }
+    // No language has an empty code, so the original finds no row of one.
+    const [found] = await read<{ id: string }>(
+      `select e.id from storefront_studio_old_address a
+       join storefront_studio_entry e
+         on e.id = a.entry_id and e.deleted_at is null
+       where a.slug = ? and (a.locale is null or a.locale = ?)
+         and a.deleted_at is null
+         and e.type = ? and e.published_at is not null
+         and ${isInChannels(channelIds)}
+         and not exists (
+           select 1 from storefront_studio_entry_locale l
+           where l.entry_id = e.id and l.locale = ? and not l.is_enabled
+             and l.deleted_at is null
+         )
+       order by a.stopped_at desc, e.id limit 1`,
+      [slug, locale ?? "", type, ...channelIds, locale ?? ""],
+      sharedContext
+    )
+    return found?.id
   }
 
   /**
@@ -3995,6 +4023,58 @@ async function findEntry(
     sharedContext
   )
   return entry
+}
+
+/** The id of the entry that `findLiveEntry` finds. */
+async function findLiveAddress(
+  type: string,
+  slug: string,
+  channelIds: string[],
+  locale: string | null,
+  sharedContext: Context
+): Promise<string | undefined> {
+  const found =
+    locale === null
+      ? await read<{ id: string }>(
+          `select e.id from storefront_studio_entry e
+           where e.type = ? and e.slug = ? and e.deleted_at is null
+             and ${isInChannels(channelIds)}
+           limit 2`,
+          [type, slug, ...channelIds],
+          sharedContext
+        )
+      : await read<{ id: string }>(
+          `select e.id from storefront_studio_entry e
+           where e.id in (
+               -- Its own address in the language.
+               select l.entry_id from storefront_studio_entry_locale l
+               where l.slug = ? and l.locale = ? and l.is_enabled
+                 and l.deleted_at is null
+               union all
+               -- The original's, unless it has its own there or is off.
+               select o.id from storefront_studio_entry o
+               where o.type = ? and o.slug = ? and o.deleted_at is null
+                 and not exists (
+                   select 1 from storefront_studio_entry_locale l
+                   where l.entry_id = o.id and l.locale = ?
+                     and (l.slug is not null or not l.is_enabled)
+                     and l.deleted_at is null
+                 )
+             )
+             and e.type = ? and e.deleted_at is null
+             and ${isInChannels(channelIds)}
+           limit 2`,
+          [slug, locale, type, slug, locale, type, ...channelIds],
+          sharedContext
+        )
+  if (found.length > 1) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Several sales channels of the publishable key have content at this address. Name one of them in `sales_channel_id`.",
+      SALES_CHANNEL_REQUIRED
+    )
+  }
+  return found[0]?.id
 }
 
 async function readOldAddresses(

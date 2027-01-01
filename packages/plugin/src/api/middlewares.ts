@@ -11,6 +11,7 @@ import { storeHomeMiddlewares } from "./store/content/home/middlewares"
 import { storeMenusMiddlewares } from "./store/content/menus/middlewares"
 import { storePreviewMiddlewares } from "./store/content/preview/middlewares"
 import { storeProductsMiddlewares } from "./store/content/products/middlewares"
+import { storeRedirectsMiddlewares } from "./store/content/redirects/middlewares"
 import { storeSettingsMiddlewares } from "./store/content/settings/middlewares"
 
 export default defineMiddlewares({
@@ -27,6 +28,7 @@ export default defineMiddlewares({
     ...storeMenusMiddlewares,
     ...storePreviewMiddlewares,
     ...storeProductsMiddlewares,
+    ...storeRedirectsMiddlewares,
     ...storeSettingsMiddlewares,
   ],
 })

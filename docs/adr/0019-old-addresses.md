@@ -16,7 +16,7 @@ An address was one part, such as `about`. Stores want `about/team` too, and the 
 
 **They come from a comparison.** A publish, an unpublish and the undo of each compare the live addresses before and after, in the original and in each language that has one of its own before or after, and write the difference in their transaction, under the entry's lock. What made the addresses change makes no difference, so a tree of pages can use it as it is. An undo puts back the rows that there were. When the page goes offline instead, because another has its address, the addresses that it had before the change are added.
 
-**An address that the entry uses again is no old one,** and its row goes. One that another entry uses keeps its row, and works again when that entry leaves it.
+**An address that the entry uses again is no old one,** and its row goes. When it is the original's, each language with another address gets a row for it instead, because the old original counted there too. One that another entry uses keeps its row, and works again when that entry leaves it.
 
 **Who gets the visitor.** A live entry at the address always wins: there is no redirect then. Otherwise it is the entry that is live for this visitor, in one of the request's channels and in the language, and that left the address last. An old original counts in every language, because most languages have no address of their own; an old address of a language counts only there.
 

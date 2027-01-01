@@ -27,15 +27,24 @@ export function nextOldAddresses(
   now: Addresses,
   stoppedAt: Date | string
 ): OldAddressRow[] {
-  const stopped = stoppedAddresses(previous, now)
-  return [
-    ...rows.filter(
-      (row) =>
-        !isSameIn(row, now) &&
-        !stopped.some((address) => keyOf(address) === keyOf(row))
-    ),
-    ...stopped.map((address) => ({ ...address, stopped_at: stoppedAt })),
+  const all: OldAddressRow[] = [
+    ...stoppedAddresses(previous, now).map((address) => ({
+      ...address,
+      stopped_at: stoppedAt,
+    })),
+    ...rows,
+    // The original's counts in every language. Once it is used again, it is still
+    // an old one in those that have another address.
+    ...rows
+      .filter((row) => row.locale === null && isSameIn(row, now))
+      .flatMap(({ slug, stopped_at }) =>
+        localesWithOwn(now).map((locale) => ({ locale, slug, stopped_at }))
+      ),
   ]
+  const keys = all.map(keyOf)
+  return all.filter(
+    (row, index) => !isSameIn(row, now) && keys.indexOf(keyOf(row)) === index
+  )
 }
 
 /**
@@ -47,14 +56,15 @@ function stoppedAddresses(
   previous: Addresses,
   now: Addresses
 ): Pick<OldAddressRow, "locale" | "slug">[] {
-  const locales = [previous, now].flatMap(({ translations }) =>
-    Object.keys(translations).filter((locale) => translations[locale]?.slug)
-  )
+  const locales = [previous, now].flatMap(localesWithOwn)
   return [null, ...new Set(locales)].flatMap((locale) => {
     const slug = locale === null ? previous.slug : addressIn(previous, locale)
     return slug && !isSameIn({ locale, slug }, now) ? [{ locale, slug }] : []
   })
 }
+
+const localesWithOwn = ({ translations }: Addresses): string[] =>
+  Object.keys(translations).filter((locale) => translations[locale]?.slug)
 
 /** Whether the entry has the address in that language. */
 const isSameIn = (

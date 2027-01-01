@@ -4,6 +4,8 @@ Each version has what a store notices, and **what an update asks of it** in bold
 
 ## Unreleased
 
+- **Old addresses lead to the page.** When a page gets another address, in any language, the plugin keeps the one that it had. A storefront asks the new route [`GET /store/content/redirects/:type/:slug`](packages/plugin/README.md#get-storecontentredirectstypeslug) after a `404`, and sends the visitor to where the page is now. In the admin API, an entry that is not in a list has the new key `old_addresses`. **Run `npx medusa db:migrate` after the update:** it creates the table and fills it from the versions that were published before. If pages were published while it ran, run `npx medusa exec ./node_modules/medusa-plugin-storefront-studio/.medusa/server/src/migration-scripts/storefront-studio-old-addresses.js` once more, which changes nothing that is there (D19).
+
 ## 0.1.0 (2026-12-31)
 
 The first release, for Medusa 2.25.1 or later. Begin with the [guide for developers](docs/guides/developers.md) or the [guide for editors](docs/guides/editors.md).

@@ -629,6 +629,20 @@ Those in bold are required to publish. Be ready for an empty one all the same, s
 
 A Product grid shows either chosen products or one collection. `source` says which, and the other one is empty. `limit` is the most products to show, from 1 to 100. `products` has all that were chosen, up to 100, so leave out what Medusa does not return before you cut at `limit`. [`apps/storefront`](../../apps/storefront/lib/products.ts) has an example.
 
+### `GET /store/content/redirects/:type/:slug`
+
+Where the page is now that had this address before. Ask it after a `404` for a page, in the same language, and send the visitor there. With `/page/about`, for a page that is at `/about-us` now:
+
+```json
+{ "redirect": { "url": "/about-us" } }
+```
+
+- **`url`** is made as that of [a link](#get-storecontententriestypeslug): by [the option `paths`](#paths), `/` for the homepage, and without what your storefront has in front of every address, such as a language.
+- **Every address counts that the page had while it was published,** and leads straight to the current one. An old address of the original counts in every language, and one of a language only there.
+- **The answer is the same `404`** as above when no page had the address, when the page that had it is offline, off in the language or in none of the request's channels, and when another page is at the address now. Of two pages that both had it, the one that left it last counts.
+
+Use a permanent redirect, such as `308`, but do not let browsers keep it: a page can go back to an old address. In Next.js, `permanentRedirect` in a page that is made for each request does so, as [`apps/storefront`](../../apps/storefront/components/live-page.tsx) has it.
+
 ### `GET /store/content/home`
 
 The homepage, as `{ "entry": … }` in the form above. It is the sales channel's own homepage, or the default one when the channel has none. When there is neither, the answer is the same `404`. A homepage that is off in the language is returned in the original, with `locale: null`.
@@ -990,7 +1004,7 @@ A menu is saved, published, restored and translated as a page is. It cannot be u
 - **Pages:** `limit` is 20 unless you give another, and at most 100. `count` is the number of entries on all pages.
 - **Anything unknown,** such as another status, column or operator, gets a `400`.
 
-An entry in the list has the keys of an entry elsewhere but `medusa_edits`, and its `draft` has no `fields`, `translations` and `blocks`. It has `item_count` instead, the number of items in the lists that the entry itself has, such as those of a menu, or `null` for a type without a list. `live` is what visitors see, as `{ title, slug }` in the original, or `null` when the entry is not live. When a new address is not published yet, `live.slug` is the one that works and `draft.slug` the one to come.
+An entry in the list has the keys of an entry elsewhere but `medusa_edits` and `old_addresses`, and its `draft` has no `fields`, `translations` and `blocks`. It has `item_count` instead, the number of items in the lists that the entry itself has, such as those of a menu, or `null` for a type without a list. `live` is what visitors see, as `{ title, slug }` in the original, or `null` when the entry is not live. When a new address is not published yet, `live.slug` is the one that works and `draft.slug` the one to come.
 
 Only an entry in the list, and one in [the list of products](#list-products-with-their-descriptions), has `translation_status`, which tells how far the draft's translations are in each language that the store has now:
 
