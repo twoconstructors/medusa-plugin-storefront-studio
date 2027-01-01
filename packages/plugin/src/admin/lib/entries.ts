@@ -11,6 +11,7 @@ import type {
   DefinitionDescription,
   DraftContent,
 } from "../../definitions"
+import { toDay } from "./date-filter"
 import { emptyContent } from "./definitions"
 import type {
   CreateEntry,
@@ -398,7 +399,15 @@ export const createDefaultSettings: CreateEntry<Entry> = async () => {
 export const sendSettings = sendDraft(SETTINGS)
 
 export const publishDraft: PublishDraft<Entry> = ({ id, draft }) =>
-  sendChange(`${pathOf(id)}/publish`, { revision: draft.revision }, true)
+  sendChange(
+    `${pathOf(id)}/publish`,
+    {
+      revision: draft.revision,
+      // A post without a date gets the day where its editor is, not the server's.
+      today: toDay(new Date()),
+    },
+    true
+  )
 
 export const restoreVersion: RestoreVersion<Entry> = ({ id, draft }, number) =>
   sendChange<{ entry: Entry; warnings: ContentError[] }>(

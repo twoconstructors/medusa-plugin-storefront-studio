@@ -231,6 +231,11 @@ test("the lists of the blog", async ({ page, post }) => {
   await check("the categories", page.getByRole("link", { name: "1 post in Care" }))
   await page.goto(`/app${POSTS}?category_id=${care}`)
   await check("the posts", page.getByRole("link", { name: "Washing linen" }))
+
+  await page.getByRole("link", { name: "Washing linen" }).click()
+  await check("a post", button(page, "Remove Care"))
+  await button(page, "Edit: Categories").click()
+  await check("the choice of categories", page.getByRole("searchbox", { name: "Search categories" }))
 })
 
 test("the editor", async ({ page, request, post, makeProducts }) => {

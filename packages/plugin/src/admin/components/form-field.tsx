@@ -27,6 +27,7 @@ const WITH_BUTTON: readonly FieldKind[] = [
   "select",
   "products",
   "collection",
+  "entries",
 ]
 
 const fieldAt = (path: string) =>

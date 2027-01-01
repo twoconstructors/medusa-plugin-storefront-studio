@@ -2,16 +2,18 @@ import { DocumentText } from "@medusajs/icons"
 import { Button, clx, Container, Heading, Table, Text } from "@medusajs/ui"
 import { use, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { Link, useLocation, useNavigate } from "react-router-dom"
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { useEntries, type EntryInList, type ListedEntry } from "../lib/entries"
 import { EditedTypeContext, useTextContext } from "../lib/edited-type"
 import { useLanguages, type Language } from "../lib/languages"
 import {
   POST,
   POST_CATEGORY,
+  useCategoryNames,
   usePostCategories,
   type PostCategories,
 } from "../lib/post-categories"
+import { idsIn } from "../lib/references"
 import { useSalesChannels, type SalesChannel } from "../lib/sales-channels"
 import { editorPath, listPath, NEW_ENTRY, POSTS_PATH } from "../lib/sections"
 import { translationStates } from "../lib/translation-status"
@@ -118,7 +120,10 @@ const List = ({ type, title, subtitle }: ListProps) => {
   )
   // Then there is nothing to search or sort.
   const isEmpty =
-    entries.data?.count === 0 && !entries.isPlaceholderData && !list.isNarrowed
+    list.isReady &&
+    entries.data?.count === 0 &&
+    !entries.isPlaceholderData &&
+    !list.isNarrowed
 
   // Not in the row, which can leave the list while its dialog is open.
   const [open, setOpen] = useState<{
@@ -225,6 +230,7 @@ const useEntryFilters = (
 ): ListFilter[] => {
   const { t } = useTranslation()
   const pageTitle = usePageTitle()
+  const [params] = useSearchParams()
   const filters: ListFilter[] = [
     {
       key: "status",
@@ -236,15 +242,27 @@ const useEntryFilters = (
       })),
     },
   ]
-  if (categories && (!categories.data || categories.data.length > 0)) {
+  // One that was made a moment ago can be missing in what was loaded before. The list
+  // waits for it then, or it would show all posts.
+  const isKnown =
+    !categories?.isFetching && !categories?.isError
+      ? categories?.data !== undefined
+      : params
+          .get(CATEGORY)
+          ?.split(",")
+          .every((id) => categories.data?.some((one) => one.id === id)) ??
+        categories.data !== undefined
+  if (categories && (!isKnown || categories.data?.length)) {
     filters.push({
       key: CATEGORY,
       label: t("storefrontStudio.posts.columns.categories"),
       type: "select",
-      options: categories.data?.map(({ id, title }) => ({
-        value: id,
-        label: pageTitle(title),
-      })),
+      options: isKnown
+        ? categories.data?.map(({ id, title }) => ({
+            value: id,
+            label: pageTitle(title),
+          }))
+        : undefined,
     })
   }
   // Without another language, there is nothing to translate. Without an answer,
@@ -330,7 +348,8 @@ const Entries = ({
   }
   // An empty list from before says nothing about the one that is on its way.
   const isUnknown = data?.count === 0 && isPlaceholderData
-  if (!data || isUnknown || isPastEnd || channels.isPending) {
+  // And one that waits for a filter can be there from before, without that filter.
+  if (!list.isReady || !data || isUnknown || isPastEnd || channels.isPending) {
     return <ListLoading text={textOf("loading")} />
   }
   if (data.count === 0 && isNarrowed) {
@@ -377,7 +396,16 @@ const useOwnColumns = (
   const shortDay = useShortDay()
   const pageTitle = usePageTitle()
   const addressOf = useAddressOf(type)
-  const categoryNames = useCategoryNames(categories)
+  const names = useCategoryNames(categories)
+  const categoriesOf = (value: unknown): string => {
+    const ids = idsIn(value)
+    return ids.length === 0
+      ? t("storefrontStudio.posts.noCategories")
+      : // Without their names, one of them says no more than how many there are.
+        names.error && !categories.data
+        ? t("storefrontStudio.posts.inCategories", { count: ids.length })
+        : ids.map(names.textOf).join(", ")
+  }
 
   const text = (title: string) => ({ content: title, title })
   const address: OwnColumn = {
@@ -394,7 +422,7 @@ const useOwnColumns = (
           key: "categories",
           label: t("storefrontStudio.posts.columns.categories"),
           className: "sfs-address-column",
-          cell: ({ draft }) => text(categoryNames(draft.fields.categories)),
+          cell: ({ draft }) => text(categoriesOf(draft.fields.categories)),
         },
       ],
       last: [
@@ -475,31 +503,6 @@ const useOwnColumns = (
   }
 }
 
-/** Of the categories that a post names. One of them can be gone. */
-const useCategoryNames = ({ data, isError }: PostCategories) => {
-  const { t } = useTranslation()
-  const pageTitle = usePageTitle()
-  return (value: unknown): string => {
-    const ids: unknown[] = Array.isArray(value) ? value : []
-    if (ids.length === 0) {
-      return t("storefrontStudio.posts.noCategories")
-    }
-    if (!data) {
-      return isError
-        ? t("storefrontStudio.posts.inCategories", { count: ids.length })
-        : "…"
-    }
-    return ids
-      .map((id) => {
-        const category = data.find((one) => one.id === id)
-        return category
-          ? pageTitle(category.title)
-          : t("storefrontStudio.posts.goneCategory")
-      })
-      .join(", ")
-  }
-}
-
 /** `channels` and `languages` are missing when they could not be loaded. */
 const EntryTable = ({
   entries,
@@ -516,7 +519,8 @@ const EntryTable = ({
 }) => {
   const { t } = useTranslation()
   const pageTitle = usePageTitle()
-  const { first, last } = useOwnColumns(use(EditedTypeContext), categories)
+  const type = use(EditedTypeContext)
+  const { first, last } = useOwnColumns(type, categories)
   const navigate = useNavigate()
   const { search } = useLocation()
   // With one sales channel, there is nothing to tell apart.
@@ -550,7 +554,8 @@ const EntryTable = ({
     <Table
       className={clx(
         "sfs-table border-t",
-        hasLanguages && "sfs-with-languages"
+        hasLanguages && "sfs-with-languages",
+        type === POST_CATEGORY && "sfs-category-table"
       )}
     >
       <Table.Header className="sfs-wide">

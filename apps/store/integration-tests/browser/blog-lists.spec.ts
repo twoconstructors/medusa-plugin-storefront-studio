@@ -174,6 +174,31 @@ test("without the categories, the list says so only where it needs them", async 
   await expect(titles(page)).toHaveText(["Washing linen"])
 })
 
+test("a category that was just made is never missing in the list of posts", async ({
+  page,
+  post,
+}) => {
+  await openAdmin(page, POSTS)
+  await expect(page.getByText("No posts yet")).toBeVisible()
+  const care = await makeCategory(post, "Care")
+  await makePost(post, "Washing linen", { fields: { categories: [care] } })
+  await makePost(post, "Another one")
+  const menu = page.getByRole("navigation", { name: "Storefront" })
+  await menu.getByRole("link", { name: "Categories" }).click()
+  let answer = () => {}
+  const isAnswered = new Promise<void>((resolve) => (answer = resolve))
+  await page.route(/entries\?.*type=post_category.*limit=100/, async (route) => {
+    await isAnswered
+    await route.continue()
+  })
+  await page.getByRole("link", { name: "1 post in Care" }).click()
+  await expect(page.getByText("Loading posts")).toBeAttached()
+  await expect(titles(page)).toHaveCount(0)
+  answer()
+  await expect(titles(page)).toHaveText(["Washing linen"])
+  await expect(row(page, "Washing linen")).toContainText("Care")
+})
+
 test("on a phone, both lists fit", async ({ page, post }) => {
   await page.setViewportSize(PHONE)
   const care = await makeCategory(post, "Care")
@@ -183,10 +208,13 @@ test("on a phone, both lists fit", async ({ page, post }) => {
   for (const path of [POSTS, CATEGORIES]) {
     await page.goto(`/app${path}`)
     await expect(titles(page)).toHaveCount(1)
-    const { scroll, width } = await page.evaluate(() => ({
-      scroll: document.documentElement.scrollWidth,
-      width: window.innerWidth,
-    }))
-    expect(scroll).toBeLessThanOrEqual(width)
+    // The table would move inside its room, and not the page.
+    for (const room of ["html", ".sfs-table-room"]) {
+      const { scroll, width } = await page.locator(room).evaluate((box) => ({
+        scroll: box.scrollWidth,
+        width: box.clientWidth,
+      }))
+      expect(scroll).toBeLessThanOrEqual(width)
+    }
   }
 })

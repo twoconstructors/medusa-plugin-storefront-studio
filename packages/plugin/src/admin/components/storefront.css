@@ -416,6 +416,15 @@ div.sfs-sheet[data-state] {
   min-width: 930px;
 }
 
+/* The categories of posts have a column more. */
+.sfs-category-table {
+  min-width: 860px;
+}
+
+.sfs-category-table.sfs-with-languages {
+  min-width: 1050px;
+}
+
 .sfs-table th {
   height: 54px;
 }
@@ -1435,7 +1444,8 @@ textarea.sfs-input {
 .sfs-field-pair:is(
     [data-first="select"],
     [data-first="number"],
-    [data-first="date"]
+    [data-first="date"],
+    :has(input[type="date"])
   ) {
   grid-template-columns: 1fr 1fr;
 }
@@ -2115,6 +2125,25 @@ button.sfs-drop:focus-visible {
 
 .sfs-chosen-products > li[data-dragged] {
   border-radius: 6px;
+}
+
+.sfs-chosen-category {
+  gap: 2px;
+  max-width: 100%;
+  padding-right: 2px;
+}
+
+/* For a finger too, without more room in the line. */
+.sfs-chosen-category > button {
+  position: relative;
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.sfs-chosen-category > button::after {
+  position: absolute;
+  inset: -5px -4px;
+  content: "";
 }
 
 /* Where the one that is dragged will be, in the middle between two, and over it. */
@@ -2953,6 +2982,7 @@ label.sfs-summary-language {
   }
 
   .sfs-table,
+  .sfs-category-table.sfs-with-languages,
   .sfs-message-table {
     min-width: 0;
   }
