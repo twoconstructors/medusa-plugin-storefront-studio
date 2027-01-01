@@ -103,7 +103,7 @@ The plugin gives an address in the visitor's language, such as `/par-mums`, but 
 <RichText content={content} linkTo={(url) => (url.startsWith("/") ? `/lv${url}` : url)} />
 ```
 
-`apps/storefront` has the language as the first part of an address, as in `/lv/par-mums`, and nothing for the original. A page whose own address is the same as a language, such as `it`, cannot be opened there. [`languages.ts`](../../apps/storefront/lib/languages.ts) finds the language of an address and gives the links of a page theirs, and [`blocks.tsx`](../../apps/storefront/components/blocks.tsx) hands that to each block.
+`apps/storefront` has the language as the first part of an address, as in `/lv/par-mums`, and nothing for the original. A page whose own address is the same as a language, such as `it`, or starts with one, such as `it/support`, cannot be opened there. [`languages.ts`](../../apps/storefront/lib/languages.ts) finds the language of an address and gives the links of a page theirs, and [`blocks.tsx`](../../apps/storefront/components/blocks.tsx) hands that to each block.
 
 ### Your store's own blocks
 
@@ -187,9 +187,9 @@ Load no analytics or other third-party scripts on the preview page, because its 
 | --- | --- |
 | Asks Medusa for content, and needs the settings in [`.env.template`](../../apps/storefront/.env.template) | `lib/settings.ts`, `lib/medusa.ts`, `lib/content.ts`, `lib/languages.ts` |
 | Shows the blocks, one component for each | `components/blocks.tsx` and the components that it imports, `lib/products.ts` for the product grid, `lib/contact-form.ts` for the form, and `serverFunctions: false` of `next.config.ts`, so that `next dev` does not print what a visitor wrote |
-| Shows pages and the homepage | `app/page.tsx`, `app/[...slug]/page.tsx`, `app/not-found.tsx`, `components/live-page.tsx`, `components/page-content.tsx`, `lib/metadata.ts` |
+| Shows pages and the homepage, and redirects from the addresses that a page had | `app/page.tsx`, `app/[...slug]/page.tsx`, `app/not-found.tsx`, `components/live-page.tsx`, `components/page-content.tsx`, `lib/metadata.ts` |
 | Puts the site settings and the menus around a page | `components/site-frame.tsx` with the header, the footer and the menu, `lib/contact.ts` |
-| Shows a product with its rich description | `components/product-page.tsx`, `components/product-content.tsx`, `lib/product-page.ts`, `lib/address.ts` and the two routes under `products/[handle]` |
+| Shows a product with its rich description | `components/product-page.tsx`, `components/product-content.tsx`, `lib/product-page.ts`, `lib/address.ts` and the two routes under `products/[handle]`. The one with a language also shows a page at an address such as `/about/products/care`, with the files for pages |
 | Shows the editor's preview | `app/preview/page.tsx`, `components/editor-connection.tsx`, `proxy.ts`, `incomingRequests` of `next.config.ts`, which keeps the token out of the log of `next dev`, and the files for pages and for products. Without the latter, take the products out of `app/preview/page.tsx` |
 | Drops [the cache](#cached-pages) after a change | `app/api/revalidate/route.ts`, the setting `isrFlushToDisk` of `next.config.ts`, and the subscriber in the store |
 
@@ -197,7 +197,7 @@ Load no analytics or other third-party scripts on the preview page, because its 
 
 What a storefront that is there already changes:
 
-- **Its addresses.** The example has a page at `/about` and a language before it, as in `/de/ueber-uns`. When yours start with something else, such as the country code of Medusa's starter, put the routes below that part. In the plugin's options, that part belongs in the `url` of [`storefronts`](../plugin/README.md#storefronts), and [`paths`](../plugin/README.md#paths) have only what comes after it. In the code, put it before every link in `linksIn` of `lib/languages.ts`, which now leaves those of the original as they are, and before the two redirects in `components/live-page.tsx`.
+- **Its addresses.** The example has a page at `/about` and a language before it, as in `/de/ueber-uns`. When yours start with something else, such as the country code of Medusa's starter, put the routes below that part. In the plugin's options, that part belongs in the `url` of [`storefronts`](../plugin/README.md#storefronts), and [`paths`](../plugin/README.md#paths) have only what comes after it. In the code, put it before every link in `linksIn` of `lib/languages.ts`, which now leaves those of the original as they are, and before the redirects in `components/live-page.tsx`.
 - **Its products.** `lib/products.ts` shows prices of the store's first region. Use your own way to load products, with the visitor's region.
 - **Its `proxy.ts`.** Next.js takes only one. Add the preview's headers to yours, and change its `matcher`, which is exactly `/preview`, and the one in `next.config.ts` to where your preview page is. Without the headers, other sites can show the page in a frame, and its address with the token can leak. See also that it does not redirect the preview page or `/api/revalidate`.
 - **Its headers.** A `Content-Security-Policy` or an `X-Frame-Options` of your own on the preview page can stop the editor from showing it.

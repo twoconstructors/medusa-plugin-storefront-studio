@@ -661,6 +661,9 @@ const Editor = ({
                   <AddressSettings
                     content={content}
                     languages={languages}
+                    languageName={languageName}
+                    oldAddresses={entry ? entry.old_addresses : []}
+                    isLive={isLive}
                     isPublished={isPublished}
                     errors={errors}
                     onChange={(path, slug) =>

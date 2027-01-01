@@ -10,9 +10,9 @@ const PATHS = {
 const hidden = (slug: string, paths: object = {}, productPath = "/shop/p-:handle") =>
   findHidden(
     "page",
-    { slug, translations: {} },
+    { slug, sales_channel_ids: null, translations: {} },
     { ...PATHS, ...paths },
-    [{ product_path: productPath }]
+    [{ product_path: productPath, sales_channel_ids: null }]
   ).length > 0
 
 describe("findHidden", () => {
@@ -54,13 +54,38 @@ describe("findHidden", () => {
     }
     const errors = findHidden(
       "page",
-      { slug: "towel", translations: translations as never },
+      {
+        slug: "towel",
+        sales_channel_ids: null,
+        translations: translations as never,
+      },
       PATHS,
       []
     )
     expect(errors).toMatchObject([
       { path: "translations.de-DE.slug", code: "hidden_address" },
     ])
-    expect(findHidden("product", { slug: "", translations: {} }, PATHS, [])).toEqual([])
+    expect(
+      findHidden(
+        "product",
+        { slug: "", sales_channel_ids: null, translations: {} },
+        PATHS,
+        []
+      )
+    ).toEqual([])
+  })
+
+  it("leaves out a storefront that does not show the page", () => {
+    const warnings = (page: string[] | null, storefront: string[] | null) =>
+      findHidden(
+        "page",
+        { slug: "p/towel", sales_channel_ids: page, translations: {} },
+        PATHS,
+        [{ product_path: "/p/:handle", sales_channel_ids: storefront }]
+      ).length
+    expect(warnings(["a"], ["b"])).toBe(0)
+    expect(warnings(["a"], ["b", "a"])).toBe(1)
+    expect(warnings(null, ["b"])).toBe(1)
+    expect(warnings(["a"], null)).toBe(1)
   })
 })

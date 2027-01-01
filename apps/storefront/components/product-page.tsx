@@ -9,13 +9,13 @@ import { ProductContent } from "./product-content"
 type Props = {
   /** As it is in the address. */
   handle: string
-  /** The language, or `""` for the original. `null` for one that there is not. */
-  locale: string | null
+  /** The language, or `""` for the original. */
+  locale: string
 }
 
 export async function productMetadata(props: Props): Promise<Metadata> {
   const found = await find(props)
-  const settings = await getSettings(found?.locale ?? props.locale ?? "")
+  const settings = await getSettings(found?.locale ?? props.locale)
   if (!found) {
     return metadataOf(null, settings)
   }
@@ -41,7 +41,5 @@ export async function ProductPage(props: Props) {
 
 async function find({ handle: encoded, locale }: Props) {
   const handle = decodedPart(encoded)
-  return handle === null || locale === null
-    ? null
-    : await getProductPage(handle, locale)
+  return handle === null ? null : await getProductPage(handle, locale)
 }

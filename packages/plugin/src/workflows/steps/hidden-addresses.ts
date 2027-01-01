@@ -6,7 +6,10 @@ import {
 } from "../../modules/storefront-studio"
 import type { Paths, Storefront } from "../../modules/storefront-studio/options"
 
-type Addressed = Pick<DraftContent, "slug" | "translations">
+type Addressed = Pick<
+  DraftContent,
+  "slug" | "sales_channel_ids" | "translations"
+>
 
 /**
  * A warning for each address of a draft at which a storefront has something else,
@@ -31,9 +34,9 @@ export async function hiddenAddresses(
 
 export function findHidden(
   type: string,
-  { slug, translations }: Addressed,
+  { slug, sales_channel_ids, translations }: Addressed,
   paths: Paths,
-  storefronts: Pick<Storefront, "product_path">[]
+  storefronts: Pick<Storefront, "product_path" | "sales_channel_ids">[]
 ): ContentError[] {
   const own = Object.entries(paths).find(([kind]) => kind === type)?.[1]
   if (own === undefined) {
@@ -43,7 +46,17 @@ export function findHidden(
     ...Object.entries(paths).flatMap(([kind, path]) =>
       kind === type ? [] : [path]
     ),
-    ...storefronts.map(({ product_path }) => product_path),
+    // Only those that can show it. `null` is every channel.
+    ...storefronts
+      .filter(
+        (storefront) =>
+          sales_channel_ids === null ||
+          storefront.sales_channel_ids === null ||
+          storefront.sales_channel_ids.some((id) =>
+            sales_channel_ids.includes(id)
+          )
+      )
+      .map(({ product_path }) => product_path),
   ]
     // With the same form for both, the storefront has to look for each anyway.
     .filter((path) => formOf(path) !== formOf(own))

@@ -1,5 +1,6 @@
 import type {
   Entry,
+  Link,
   Menu,
   PageFields,
   PreviewEntry,
@@ -35,6 +36,20 @@ export const getPage = cache((slug: string, locale: string) =>
     `entries/page/${encodeURIComponent(slug)}${localeQuery(locale)}`
   )
 )
+
+/**
+ * Where the page is now that had this address before, without the language before
+ * it. `null` when there is none. Only for an address without a page.
+ */
+export async function getRedirect(
+  slug: string,
+  locale: string
+): Promise<string | null> {
+  const answer = await getLive<{ redirect: Link }>(
+    `redirects/page/${encodeURIComponent(slug)}${localeQuery(locale)}`
+  )
+  return answer && answer.redirect.url
+}
 
 /**
  * The rich description of a product, or `null` to show Medusa's plain one. Its

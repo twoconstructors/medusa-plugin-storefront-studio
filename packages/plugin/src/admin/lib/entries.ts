@@ -114,6 +114,15 @@ export type Entry = Omit<ListedEntry, "draft"> & {
   published_at: string | null
   draft: ListedEntry["draft"] & StoredDraft
   medusa_edits: MedusaEdit[] | null
+  /** The last one first. `null` when they could not be read. */
+  old_addresses: OldAddress[] | null
+}
+
+/** One that a visitor is sent on from. The original's `locale` is `null`. */
+export type OldAddress = {
+  locale: string | null
+  slug: string
+  stopped_at: string
 }
 
 /** What an editor starts from. */

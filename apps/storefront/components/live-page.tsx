@@ -1,6 +1,12 @@
 import { notFound, permanentRedirect, redirect } from "next/navigation"
-import { getHomepage, getPage, getSettings, type Page } from "../lib/content"
-import { languageAt, prefixOf } from "../lib/languages"
+import {
+  getHomepage,
+  getPage,
+  getRedirect,
+  getSettings,
+  type Page,
+} from "../lib/content"
+import { languageAt, linksIn, prefixOf } from "../lib/languages"
 import { pageMetadata } from "../lib/metadata"
 import { PageContent } from "./page-content"
 
@@ -24,7 +30,13 @@ export async function livePageMetadata(parts: string[]) {
 export async function LivePage({ parts }: { parts: string[] }) {
   const { page, slug, locale } = await find(parts)
   if (!page) {
-    notFound()
+    const url = slug === "" ? null : await getRedirect(slug, locale)
+    const target = url && (await linksIn(locale))(url)
+    // An address that starts like a language, such as `de/team`, can lead to itself.
+    if (!target || target === `/${parts.join("/")}`) {
+      notFound()
+    }
+    permanentRedirect(target)
   }
   // The originals are written in it, and have no language before their address.
   if (locale !== "" && originalOf(page) === locale) {

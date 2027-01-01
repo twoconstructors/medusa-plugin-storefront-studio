@@ -84,6 +84,7 @@ The Store API returns content as data, and your storefront decides how it looks.
 | --- | --- |
 | The homepage | [`GET /store/content/home`](../../packages/plugin/README.md#get-storecontenthome) |
 | A page by its address | [`GET /store/content/entries/page/:slug`](../../packages/plugin/README.md#get-storecontententriestypeslug) |
+| Where a page is now, after a `404` | [`GET /store/content/redirects/page/:slug`](../../packages/plugin/README.md#get-storecontentredirectstypeslug) |
 | All pages, for a sitemap | [`GET /store/content/entries/page`](../../packages/plugin/README.md#get-storecontententriestype) |
 | The rich description of a product | [`GET /store/content/products/:product_id`](../../packages/plugin/README.md#get-storecontentproductsproduct_id) |
 | A menu | [`GET /store/content/menus/:role`](../../packages/plugin/README.md#get-storecontentmenusrole) |
@@ -94,6 +95,8 @@ Things that are easy to miss:
 
 - **Products are not in the answers.** A Product grid has only their ids, because prices and stock come from Medusa's own Store API, for the visitor's region.
 - **A `404` is an ordinary answer.** It means that there is nothing to show: no homepage yet, no menu for the place, no rich description. Render the page without it.
+- **An address can have slashes,** such as `about/team`. Use a route that takes several parts, such as `[...slug]` in Next.js, and encode the whole address as one part of the request: `about%2Fteam`.
+- **When a page gets another address,** ask for the redirect after the `404`, and send the visitor there. Nothing else does it for links on other websites.
 - **Send the language** as `?locale=` or `x-medusa-locale` with each request. What is not translated comes in the original.
 - **Tell the plugin your addresses** if they differ from `/:slug`, `/products/:handle`, `/collections/:handle` and `/categories/:handle`, with the option [`paths`](../../packages/plugin/README.md#paths). Links and menus lead there.
 - **Name your menus** with the option [`menus`](../../packages/plugin/README.md#menus) if your storefront has other places than a header and a footer.
@@ -161,7 +164,7 @@ When you update Medusa, update all `@medusajs/*` packages at once.
 | `ERESOLVE` in `npm install` | Read which package it names. For `@medusajs/ui`, [set its version](#1-install-the-plugin). For another package of Medusa, give all of them the same version |
 | There is no **Storefront** in the admin | Build the admin again: stop and start `medusa develop`, or run `npx medusa build` |
 | An error that a table `storefront_studio_…` does not exist | Run `npx medusa db:migrate` |
-| A published page is a `404` in the storefront | Is the key's sales channel one of the page's? Is the page switched on in that language? Is the address the one in that language? |
+| A published page is a `404` in the storefront | Is the key's sales channel one of the page's? Is the page switched on in that language? Is the address the one in that language? For an address with a slash: does your route take several parts, and no other route, such as the one of products, come before it? |
 | The preview says that the storefront does not answer | Open the preview's address in a tab. Does the storefront answer there? Is the admin's exact address in `frame-ancestors` and in `adminUrl`? Is there an `X-Frame-Options` header? The browser's console names what it blocked |
 | The preview is empty where a block should be | The storefront has no component for this type of block |
 | No preview for one page | The page has no blocks yet, or none of the `storefronts` has its sales channels |

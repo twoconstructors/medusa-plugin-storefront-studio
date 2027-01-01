@@ -8,6 +8,7 @@ import {
   translationPath,
   type EditedContent,
 } from "../lib/draft-parts"
+import type { OldAddress } from "../lib/entries"
 import type { Languages } from "../lib/languages"
 import { useOriginalText } from "../lib/use-original-text"
 import { FormField } from "./form-field"
@@ -72,6 +73,9 @@ export const AddressField = ({
 export const AddressSettings = ({
   content,
   languages,
+  languageName,
+  oldAddresses,
+  isLive,
   isPublished,
   errors,
   onChange,
@@ -79,6 +83,10 @@ export const AddressSettings = ({
   content: EditedContent
   /** Missing while they are not known. */
   languages: Languages | undefined
+  languageName: (code: string) => string
+  /** `null` when they could not be loaded. */
+  oldAddresses: OldAddress[] | null
+  isLive: boolean
   /** Now, or ever. The original's address is in Content before. */
   isPublished: boolean
   /** By path, why an address is refused or could not be published. */
@@ -135,6 +143,73 @@ export const AddressSettings = ({
           />
         )
       })}
+      <OldAddresses
+        addresses={oldAddresses}
+        isLive={isLive}
+        languageName={others.length === 0 ? undefined : languageName}
+      />
     </SettingsSection>
+  )
+}
+
+/** The addresses that the page had, to read only. */
+const OldAddresses = ({
+  addresses,
+  isLive,
+  languageName,
+}: {
+  addresses: OldAddress[] | null
+  isLive: boolean
+  /** Missing in a store with one language, where it says nothing. */
+  languageName: ((code: string) => string) | undefined
+}) => {
+  const { t } = useTranslation()
+  const id = useId()
+  if (addresses?.length === 0) {
+    return null
+  }
+  // One of the original counts in every language.
+  const shown = addresses?.filter(
+    ({ locale, slug }) =>
+      locale === null ||
+      !addresses.some((other) => other.locale === null && other.slug === slug)
+  )
+  return (
+    <div className="flex flex-col gap-y-1">
+      <h3 id={id} className="txt-compact-small-plus">
+        {t("storefrontStudio.editor.address.old.title")}
+      </h3>
+      <span className="sfs-hint text-ui-fg-muted">
+        {t(
+          `storefrontStudio.editor.address.old.${shown ? "text" : "failed"}`,
+          // Without one, no page is there to be sent to.
+          { context: shown && !isLive ? "offline" : undefined }
+        )}
+      </span>
+      {shown && (
+        <ul
+          aria-labelledby={id}
+          className="txt-compact-small flex flex-col gap-y-1"
+        >
+          {shown.map(({ locale, slug }) => (
+            <li
+              key={`${locale}/${slug}`}
+              className="flex justify-between gap-x-2"
+            >
+              <span style={{ overflowWrap: "anywhere" }}>
+                {asAddress(slug)}
+              </span>
+              {languageName && (
+                <span className="text-ui-fg-muted">
+                  {locale === null
+                    ? t("storefrontStudio.editor.address.old.everywhere")
+                    : languageName(locale)}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }

@@ -26,7 +26,7 @@ Three things are live at once: the alt text of an image, the choice of the homep
 ![The list of pages, with a search, filters, and the status and translations of each page](images/pages.png)
 
 1. Open **Storefront → Pages** and click **Create**.
-2. Type a title. The address below it follows the title, such as `/about-us` for "About us". You can change it.
+2. Type a title. The address below it follows the title, such as `/about-us` for "About us". You can change it, also to one with slashes, such as `/about/team`.
 3. Click **Add block** and choose what the page begins with.
 4. Fill in the block's fields. The preview on the right shows the page on your real storefront.
 5. Add more blocks. Drag one by the handle at its left to move it.
@@ -142,6 +142,7 @@ A message is personal data. Delete it when you no longer need it. Nothing else d
 | --- | --- |
 | **Publish** is grey | Point at it to read why. Often nothing has changed since the last time |
 | "Not saved" | The connection is lost. Leave the page open: it tries again by itself |
+| "Visitors may not find this page here" below an address | The shop has products, collections or categories at such addresses, such as `/products/towel`. You can publish, but choose another address unless your developer says that it works |
 | An address is in use | Another published page has it. The message names that page |
 | "Missing image" | The image was deleted. Choose another one, or remove it |
 | A text shows "In this draft" and "Live now" | Someone changed the text in Medusa's own translation screen. Choose which one stays |

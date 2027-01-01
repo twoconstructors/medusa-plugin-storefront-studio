@@ -1197,7 +1197,14 @@
         "title": "Address",
         "text": "Changes go live when you publish.",
         "hint": "Filled in from the title. You can change it.",
-        "example": "/about-us"
+        "example": "/about-us",
+        "old": {
+          "title": "Old addresses",
+          "text": "Visitors who open one of these are sent to this page, unless another page has the address now.",
+          "text_offline": "These lead to this page again once it is published.",
+          "failed": "The old addresses could not be loaded.",
+          "everywhere": "Every language"
+        }
       },
       "languages": {
         "title": "Translations",
