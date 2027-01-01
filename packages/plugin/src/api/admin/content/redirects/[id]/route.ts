@@ -10,6 +10,7 @@ import { redirectNotFound } from "../../../../../modules/storefront-studio/redir
 import { storefrontStudioDeleteRedirectsWorkflow } from "../../../../../workflows/delete-redirects"
 import { storefrontStudioUpdateRedirectsWorkflow } from "../../../../../workflows/update-redirects"
 import { sendOwnErrors } from "../../../../utils/own-errors"
+import { withHiddenBy } from "../hidden-by"
 import type { AdminUpdateRedirect } from "../validators"
 
 export async function GET(
@@ -23,7 +24,8 @@ export async function GET(
   if (!redirect) {
     throw redirectNotFound(id)
   }
-  res.json({ redirect })
+  const [described] = await withHiddenBy(req, [redirect])
+  res.json({ redirect: described })
 }
 
 export async function POST(
@@ -36,7 +38,8 @@ export async function POST(
     ).run({
       input: { redirects: [{ ...req.validatedBody, id: req.params.id }] },
     })
-    res.json({ redirect: result.redirects[0] })
+    const [redirect] = await withHiddenBy(req, result.redirects)
+    res.json({ redirect })
   })
 }
 

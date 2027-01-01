@@ -8,6 +8,7 @@ import {
 } from "../../../../modules/storefront-studio"
 import { storefrontStudioCreateRedirectsWorkflow } from "../../../../workflows/create-redirects"
 import { sendOwnErrors } from "../../../utils/own-errors"
+import { withHiddenBy } from "./hidden-by"
 import type { AdminCreateRedirect, AdminListRedirects } from "./validators"
 
 export async function GET(
@@ -19,7 +20,12 @@ export async function GET(
   const { redirects, count } = await req.scope
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
     .listRedirects(filters, { order, offset, limit })
-  res.json({ redirects, count, offset, limit })
+  res.json({
+    redirects: await withHiddenBy(req, redirects),
+    count,
+    offset,
+    limit,
+  })
 }
 
 export async function POST(
@@ -30,6 +36,7 @@ export async function POST(
     const { result } = await storefrontStudioCreateRedirectsWorkflow(
       req.scope
     ).run({ input: { redirects: [req.validatedBody] } })
-    res.json({ redirect: result.redirects[0] })
+    const [redirect] = await withHiddenBy(req, result.redirects)
+    res.json({ redirect })
   })
 }

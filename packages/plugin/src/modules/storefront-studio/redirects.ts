@@ -65,12 +65,17 @@ export const redirectOrders = [
 ] as const
 export type RedirectOrder = (typeof redirectOrders)[number]
 
+/** In the filter by what redirects lead to: a typed address. No type can be called so. */
+export const TYPED_ADDRESS = "address"
+
 /** A redirect has to pass every filter that is there. */
 export type RedirectFilters = {
   /** Looked for in the old address and in the typed one. */
   q?: string
   /** Does not find one for all channels. */
   sales_channel_id?: string[]
+  /** The kinds of their targets, or `TYPED_ADDRESS`. */
+  reference?: string[]
 }
 
 export const wholeAddress = ({ path, query }: Address): string =>

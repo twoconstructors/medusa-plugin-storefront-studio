@@ -1,4 +1,4 @@
-import { entriesAt } from "../../store/content/redirects/find-redirect"
+import { entriesAt } from "../entries-at"
 
 const textOf = (path: string, paths: Record<string, string>) =>
   entriesAt(path, paths).map(({ type, slug }) => `${type} ${slug}`)

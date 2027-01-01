@@ -179,6 +179,7 @@ import {
   REDIRECT_ID_PREFIX,
   redirectNotFound,
   toRedirect,
+  TYPED_ADDRESS,
   wholeAddress,
   type Address,
   type NewRedirect,
@@ -3699,6 +3700,32 @@ export default class StorefrontStudioService extends MedusaService({
     }))
   }
 
+  /** The entries that are live at these addresses, in any channel and any language. */
+  @InjectManager()
+  async findEntriesAt(
+    addresses: { type: string; slug: string }[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ type: string; slug: string; id: string }[]> {
+    if (addresses.length === 0) {
+      return []
+    }
+    return await read<{ type: string; slug: string; id: string }>(
+      `select distinct a.type, a.slug, e.id
+       from jsonb_to_recordset(?::jsonb) as a(type text, slug text)
+       join storefront_studio_entry e
+         on e.type = a.type and e.published_at is not null
+           and e.deleted_at is null
+           and (e.slug = a.slug or exists (
+             select 1 from storefront_studio_entry_locale l
+             where l.entry_id = e.id and l.slug = a.slug and l.is_enabled
+               and l.deleted_at is null
+           ))
+       order by e.id`,
+      [JSON.stringify(addresses)],
+      sharedContext
+    )
+  }
+
   /** The ones of these images that exist. */
   @InjectManager()
   async findImageIds(
@@ -4454,7 +4481,11 @@ const redirectsSortedBy: Record<RedirectOrder, string> = {
 }
 
 /** The filters in SQL, for the redirect `r`. */
-function redirectConditions({ q, sales_channel_id }: RedirectFilters): {
+function redirectConditions({
+  q,
+  sales_channel_id,
+  reference,
+}: RedirectFilters): {
   conditions: string[]
   values: string[]
 } {
@@ -4473,6 +4504,12 @@ function redirectConditions({ q, sales_channel_id }: RedirectFilters): {
   if (sales_channel_id) {
     conditions.push(`r.sales_channel_id = any(${textArray(sales_channel_id)})`)
     values.push(...sales_channel_id)
+  }
+  if (reference) {
+    conditions.push(
+      `coalesce(r.reference, '${TYPED_ADDRESS}') = any(${textArray(reference)})`
+    )
+    values.push(...reference)
   }
   return { conditions, values }
 }

@@ -1,6 +1,5 @@
 import type { MedusaStoreRequest } from "@medusajs/framework/http"
 import { entryLink, isRecordKind } from "../../../../definitions"
-import { isValidSlug } from "../../../../definitions/slug"
 import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
@@ -11,12 +10,10 @@ import {
   type Address,
   type StoredRedirect,
 } from "../../../../modules/storefront-studio/redirects"
+import { entriesAt, type EntryAddress } from "../../../utils/entries-at"
 import { targetsOf } from "../../../utils/link-targets"
 
 type Scope = MedusaStoreRequest["scope"]
-
-/** What an entry has as its own in an address. */
-type EntryAddress = { type: string; slug: string }
 
 export type StoreRedirect = {
   url: string
@@ -114,37 +111,6 @@ async function urlOf(
 ): Promise<string | undefined> {
   const targets = await targetsOf(scope, [link], channelIds, locale, null)
   return targets.get(link)?.url
-}
-
-/**
- * What would be at a path, by the option `paths`: `/blog/care` is that of the post
- * `care`, and of the page `blog/care`. The one whose path says the most is the first.
- * For a kind of Medusa's records, `slug` is the handle.
- */
-export function entriesAt(
-  path: string,
-  paths: Record<string, string>
-): EntryAddress[] {
-  return Object.entries(paths)
-    .map(([type, pattern]) => ({
-      type,
-      parts: (parseAddress(pattern)?.path ?? "").split(/:(?:slug|handle)/),
-    }))
-    .sort((a, b) => b.parts.join("").length - a.parts.join("").length)
-    .flatMap(({ type, parts }) => {
-      const [start, ...others] = parts.map((text) =>
-        text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-      )
-      if (others.length === 0) {
-        return []
-      }
-      const one = isRecordKind(type) ? "[^/]+" : ".+"
-      const matcher = new RegExp(`^${start}(${one})${others.join("\\1")}$`)
-      const slug = matcher.exec(path)?.[1]
-      return slug !== undefined && (isRecordKind(type) || isValidSlug(slug))
-        ? [{ type, slug }]
-        : []
-    })
 }
 
 /** As it can be sent in a header, which takes only ASCII. */

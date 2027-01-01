@@ -11,10 +11,22 @@ export const AdminListRedirects = z.object({
     searchText,
     "This id cannot be searched for."
   ).optional(),
+  /** Such as `product`, or `address` for those that lead to a typed address. */
+  reference: oneOrSeveral(
+    searchText,
+    "This kind cannot be searched for."
+  ).optional(),
   order: z.enum(redirectOrders).default("-created_at"),
   ...pageQuery,
 })
 export type AdminListRedirects = z.infer<typeof AdminListRedirects>
+
+/** An address that someone is about to redirect, or does already. */
+export const AdminCheckAddress = z.object({
+  path: z.string(),
+  sales_channel_id: searchText.optional(),
+})
+export type AdminCheckAddress = z.infer<typeof AdminCheckAddress>
 
 const id = z.string().refine(isStorableText, "This is not an id.")
 
