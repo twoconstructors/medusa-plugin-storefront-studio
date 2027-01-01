@@ -24,6 +24,7 @@ import type {
   ReadEntry,
   ReadVersion,
   RestoreVersion,
+  ScheduleDraft,
   SaveFailure,
   SendDraft,
   StoredDraft,
@@ -31,6 +32,7 @@ import type {
 import type { MedusaEdit } from "./medusa-edits"
 import { listPlacements } from "./placements"
 import { deleteWithDetails, DetailedError, postWithDetails, sdk } from "./sdk"
+import type { Refusal, Schedule, ScheduledTimes } from "./schedule"
 import type { LanguageStatus } from "./translation-status"
 import { isMissing, isRefusal } from "./use-error-text"
 
@@ -39,6 +41,10 @@ export type ListedEntry = RecordIds & {
   id: string
   type: string
   status: "draft" | "published" | "changed"
+  /** When what is live goes offline. `null` for never. */
+  ends_at: string | null
+  end_refusal: Refusal | null
+  scheduled: Schedule | null
   /** What visitors see. `null` when the entry is not live. */
   live: { title: string; slug: string } | null
   /** Where the entry is in use. A `null` channel is the default. */
@@ -253,6 +259,8 @@ export type VersionInList = {
   published_at: string
   /** `null` when it was no user, or one that is gone. */
   published_by: { id: string; name: string } | null
+  /** The time that it was scheduled for. `null` when it was published by hand. */
+  starts_at: string | null
 }
 
 /** A published version, as it was when it was published. */
@@ -421,6 +429,30 @@ export const publishDraft: PublishDraft<Entry> = ({ id, draft }) =>
       today: toDay(new Date()),
     },
     true
+  )
+
+export const scheduleDraft: ScheduleDraft<Entry> = ({ id, draft }, times) =>
+  sendChange(
+    `${pathOf(id)}/schedule`,
+    { revision: draft.revision, ...times },
+    true
+  )
+
+/** Another time for what is scheduled, which stays as it is. */
+export const changeSchedule = (id: string, times: ScheduledTimes) =>
+  postWithDetails<{ entry: Entry }>(`${pathOf(id)}/schedule`, times).then(
+    ({ entry }) => entry
+  )
+
+export const cancelSchedule = (id: string) =>
+  deleteWithDetails<{ parent: Entry }>(`${pathOf(id)}/schedule`).then(
+    ({ parent }) => parent
+  )
+
+/** When what is live goes offline, `null` for never. */
+export const changeEnd = (id: string, ends_at: string | null) =>
+  postWithDetails<{ entry: Entry }>(`${pathOf(id)}/end`, { ends_at }).then(
+    ({ entry }) => entry
   )
 
 export const restoreVersion: RestoreVersion<Entry> = ({ id, draft }, number) =>

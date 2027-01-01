@@ -323,6 +323,7 @@ medusaIntegrationTestRunner({
             slug,
             published_at: data.entry.published_at,
             published_by: { id: expect.any(String), name: "Ben" },
+            starts_at: null,
             sales_channel_ids,
             fields,
             translations: {},
@@ -832,6 +833,7 @@ medusaIntegrationTestRunner({
               slug: "three",
               published_at: (await get(`/${id}`)).data.entry.published_at,
               published_by: { id: expect.any(String), name: "Ben" },
+              starts_at: null,
             },
             {
               number: 1,
@@ -840,6 +842,7 @@ medusaIntegrationTestRunner({
               slug: "one",
               published_at: expect.any(String),
               published_by: { id: expect.any(String), name: "Anna" },
+              starts_at: null,
             },
           ],
           count: 2,

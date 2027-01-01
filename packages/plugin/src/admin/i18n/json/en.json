@@ -983,7 +983,8 @@
         "publishing": "Publishing…",
         "restoring": "Restoring…",
         "published": "published",
-        "notPublished": "not published"
+        "notPublished": "not published",
+        "scheduling": "Scheduling…"
       },
       "publish": {
         "action": "Publish",
@@ -1055,7 +1056,9 @@
           "channels": "Goes live in {{channels}} at once.",
           "allChannels": "all sales channels",
           "noChannels": "No sales channel is chosen.",
-          "history": "The version that is live now stays in History."
+          "history": "The version that is live now stays in History.",
+          "scheduledDay": "The post has no date yet, so it gets the day it goes live. You can change it later.",
+          "dayOfStart": "The day it goes live"
         }
       },
       "problems": {
@@ -1071,6 +1074,12 @@
         "publish_record": "The content was not published.",
         "publish_settings": "The site settings were not published.",
         "publish_menu": "The menu was not published.",
+        "schedule": "The page was not scheduled.",
+        "schedule_entry": "The {{entry}} was not scheduled.",
+        "schedule_product": "The description was not scheduled.",
+        "schedule_record": "The content was not scheduled.",
+        "schedule_settings": "The site settings were not scheduled.",
+        "schedule_menu": "The menu was not scheduled.",
         "maybe_publish": "The page may be published already, but the answer was lost.",
         "maybe_publish_entry": "The {{entry}} may be published already, but the answer was lost.",
         "maybe_publish_product": "The description may be published already, but the answer was lost.",
@@ -1174,7 +1183,8 @@
         "publishing_menu": "The menu is being published.",
         "viewing": "You’re looking at an earlier version.",
         "undone": "Undone. {{changes}}",
-        "redone": "Redone. {{changes}}"
+        "redone": "Redone. {{changes}}",
+        "scheduling": "It is being scheduled."
       },
       "tabs": {
         "content": "Content",
@@ -1206,7 +1216,9 @@
           "live_settings": "The live settings don’t change.",
           "live_menu": "The live menu doesn’t change.",
           "action": "Replace draft"
-        }
+        },
+        "bySchedule": "Scheduled",
+        "scheduledBy": "{{name}}, scheduled"
       },
       "titleField": "Title",
       "titleField_menu": "Name",
@@ -1787,7 +1799,82 @@
     "status": {
       "draft": "Draft",
       "published": "Published",
-      "changed": "Unpublished changes"
+      "changed": "Unpublished changes",
+      "scheduled": "Scheduled",
+      "schedule_failed": "Schedule failed"
+    },
+    "schedule": {
+      "when": "When",
+      "now": "Now",
+      "nowText": "As soon as you press Publish",
+      "later": "At a chosen time",
+      "laterText": "It goes live by itself",
+      "action": "Schedule",
+      "save": "Save",
+      "changeTime": "Change time",
+      "goesLive": "Goes live",
+      "goesOffline": "Goes offline",
+      "leaveEmpty": "Leave it empty to keep it live.",
+      "leaveEmptyLong": "Leave “Goes offline” empty to keep it live.",
+      "zone": "In your time zone, {{zone}}.",
+      "goesLiveIn": "Goes live in {{channels}} on {{time}}, as it is now.",
+      "goesLiveIn_today": "Goes live in {{channels}} {{time}}, as it is now.",
+      "goesLiveAt": "Goes live on {{time}}, as it is now.",
+      "goesLiveAt_today": "Goes live {{time}}, as it is now.",
+      "asItIs": "Goes live as it is now.",
+      "laterChanges": "What you change later stays in the draft until you schedule or publish again.",
+      "keepsEnd": "It still goes offline {{time}}.",
+      "replaces": "Publishing now takes the schedule for {{time}} away.",
+      "onlyTime": "Only the time changes. It goes live as it was when it was scheduled, {{time}}.",
+      "done": "Goes live {{time}}",
+      "endDone": "Goes offline {{time}}",
+      "removed": "The schedule was removed",
+      "remove": {
+        "title": "Remove the schedule",
+        "text": "It stays a draft and keeps everything in it.",
+        "textLive": "What is live now stays live, and your draft keeps its changes.",
+        "action": "Remove"
+      },
+      "problems": {
+        "noStart": "Choose when it goes live.",
+        "startPassed": "Choose a time that is still to come.",
+        "endPassed": "Choose a time that is still to come.",
+        "endFirst": "Choose a time after it goes live."
+      },
+      "line": {
+        "start": "Goes live {{time}}",
+        "change": "Live, changes {{time}}",
+        "end": "Goes offline {{time}}",
+        "scheduled": "Scheduled",
+        "older": "Scheduled, with later changes"
+      },
+      "card": {
+        "start": "Goes live {{time}}",
+        "change": "Your changes go live {{time}}",
+        "end": "Goes offline {{time}}",
+        "ends": "Goes offline {{time}}.",
+        "liveEnds": "What is live now goes offline {{time}}.",
+        "older": "You changed the page after scheduling it. Those changes are not included.",
+        "older_entry": "You changed the {{entry}} after scheduling it. Those changes are not included.",
+        "older_product": "You changed the description after scheduling it. Those changes are not included.",
+        "older_record": "You changed the content after scheduling it. Those changes are not included.",
+        "older_settings": "You changed the settings after scheduling them. Those changes are not included.",
+        "older_menu": "You changed the menu after scheduling it. Those changes are not included.",
+        "include": "Include changes",
+        "notPublished": "Not published on {{time}}",
+        "notPublished_today": "Not published {{time}}",
+        "stillLive": "Not taken offline on {{time}}",
+        "stillLive_today": "Not taken offline {{time}}",
+        "correct": "Correct that, then publish or schedule again.",
+        "chooseAgain": "It is still live. Choose a new time, or unpublish it.",
+        "again": "Schedule again",
+        "open": "Open “{{title}}”"
+      },
+      "unpublish": {
+        "now": "As soon as you press Unpublish",
+        "later": "It stays live until then",
+        "again": "It is scheduled to go live again: {{time}}."
+      }
     },
     "channels": {
       "all": "All channels",
@@ -1807,7 +1894,10 @@
       "todayInLine": "today {{time}}",
       "dayAndTime": "{{day}}, {{time}}",
       "changesSince": "Changes since {{day}}",
-      "changesSinceToday": "Changes since today, {{time}}"
+      "changesSinceToday": "Changes since today, {{time}}",
+      "todayAt": "today at {{time}}",
+      "dayAt": "{{day}} at {{time}}",
+      "weekday": "{{weekday}}, {{day}}"
     },
     "list": {
       "search": "Search",

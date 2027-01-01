@@ -569,7 +569,7 @@ medusaIntegrationTestRunner({
           path: "slug",
           code: "slug_in_use",
           message: expect.any(String),
-          used_by: { title: "Live", sales_channel_ids: null },
+          used_by: { id: live.id, title: "Live", sales_channel_ids: null },
         }
 
         const own = await post(`/${live.id}`, { revision: 1, slug: "about" })

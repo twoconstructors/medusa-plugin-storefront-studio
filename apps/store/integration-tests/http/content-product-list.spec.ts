@@ -489,7 +489,7 @@ medusaIntegrationTestRunner({
         })
       }
       expect((await list({ status: "live" })).data.message).toContain(
-        "draft, published, changed, none"
+        "draft, published, changed, scheduled, schedule_failed, none"
       )
     })
 

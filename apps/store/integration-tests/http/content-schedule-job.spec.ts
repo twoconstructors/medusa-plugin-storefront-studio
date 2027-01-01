@@ -184,6 +184,11 @@ medusaIntegrationTestRunner({
         revision: 2,
         published_by: { name: "Anna" },
       })
+      // The history tells which of them went live by themselves.
+      expect((await get(`/${id}/versions`)).data.versions).toMatchObject([
+        { number: 2, starts_at: new Date(starts_at).toISOString() },
+        { number: 1, starts_at: null },
+      ])
       expect(await versions(id, "published")).toMatchObject([
         { number: 1, starts_at: null },
         { number: 2, starts_at },
@@ -421,7 +426,7 @@ medusaIntegrationTestRunner({
                 {
                   path: "slug",
                   code: "slug_in_use",
-                  used_by: { title: "Other" },
+                  used_by: { id: other.id, title: "Other" },
                 },
               ],
             },
@@ -431,9 +436,9 @@ medusaIntegrationTestRunner({
           {
             template: "admin-ui",
             data: {
-              title: "Not published",
+              title: "“Sale” was not published",
               description:
-                '"Sale" could not go live at its time. The address "sale" is already in use.',
+                'It was scheduled, and could not go live at its time. The address "sale" is already in use. Open it to change that, then choose a new time.',
             },
           },
         ])
@@ -489,6 +494,39 @@ medusaIntegrationTestRunner({
           errors: [],
         })
         expect(await notifications(id)).toHaveLength(1)
+      })
+
+      it("is found in the list by its schedule, and by nothing else", async () => {
+        const wait = { revision: 1, starts_at: inHours(1) }
+        await create({ title: "Draft", slug: "draft" })
+        await createLive("Live", "live")
+        const waiting = await create({ title: "Waiting", slug: "waiting" })
+        await schedule(waiting.id, wait)
+        const again = await createLive("Again", "again")
+        await save(again.id, 1, { title: "Again", slug: "again-2" })
+        await schedule(again.id, { ...wait, revision: 2 })
+        const refused = await create({ title: "Refused", slug: "taken" })
+        await schedule(refused.id, wait)
+        await createLive("Taken", "taken")
+        await letCome(refused.id, "starts_at")
+        await run()
+
+        const found = async (...statuses: string[]) => {
+          const query = statuses.map((status) => `status[]=${status}`).join("&")
+          const { data } = await get(`?${query}&order=title`)
+          expect(data.count).toBe(data.entries.length)
+          return data.entries.map(({ draft }: Row) => draft.title).sort()
+        }
+        expect(await found("draft")).toEqual(["Draft"])
+        expect(await found("published")).toEqual(["Live", "Taken"])
+        expect(await found("changed")).toEqual([])
+        expect(await found("scheduled")).toEqual(["Again", "Waiting"])
+        expect(await found("schedule_failed")).toEqual(["Refused"])
+        expect(await found("draft", "scheduled")).toEqual([
+          "Again",
+          "Draft",
+          "Waiting",
+        ])
       })
     })
   },

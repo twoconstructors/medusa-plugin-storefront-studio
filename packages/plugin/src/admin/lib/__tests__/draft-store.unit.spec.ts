@@ -38,6 +38,7 @@ type Entry = {
   status: Status
   draft: StoredDraft
   medusa_edits: MedusaEdit[] | null
+  scheduled?: { revision: number; starts_at: string } | null
 }
 type Answer =
   | { entry: Entry; warnings?: ContentError[] }
@@ -47,6 +48,8 @@ type Answer =
 /** Never sent, or sent and without an answer. */
 const OFFLINE = { reason: "no_answer", mayBeStored: false } as const
 const LOST = { reason: "no_answer", mayBeStored: true } as const
+
+const TIMES = { starts_at: "2027-01-18T07:00:00.000Z", day: "2027-01-18" }
 
 const EMPTY: DraftContent = {
   title: "",
@@ -106,6 +109,7 @@ function open(
   type Read = { entry: Entry } | { failure: SaveFailure }
   const reads: ((answer: Read) => void)[] = []
   const publishes: { entry: Entry; answer: (answer: Answer) => void }[] = []
+  const schedules: { entry: Entry; answer: (answer: Answer) => void }[] = []
   const restores: {
     entry: Entry
     number: number
@@ -129,6 +133,10 @@ function open(
     publish: (entry) =>
       new Promise((answer) => {
         publishes.push({ entry, answer })
+      }),
+    schedule: (entry) =>
+      new Promise((answer) => {
+        schedules.push({ entry, answer })
       }),
     restore: (entry, number) =>
       new Promise((answer) => {
@@ -174,6 +182,21 @@ function open(
       )
       await settle()
     },
+    schedules,
+    /** Answers a schedule, by default as the server does when it is kept. */
+    answerSchedule: async (index: number, answer?: Answer) => {
+      await settle()
+      const { entry } = schedules[index]
+      schedules[index].answer(
+        answer ?? {
+          entry: {
+            ...entry,
+            scheduled: { ...TIMES, revision: entry.draft.revision },
+          },
+        }
+      )
+      await settle()
+    },
     restores,
     /** Answers a restore, by default as the server does with this content. */
     answerRestore: async (
@@ -213,7 +236,8 @@ function open(
       content: Partial<DraftContent>,
       savedBy?: string,
       status: Status = "draft",
-      medusa_edits: MedusaEdit[] = []
+      medusa_edits: MedusaEdit[] = [],
+      scheduled: Entry["scheduled"] = null
     ) => {
       const saved_by =
         savedBy === undefined ? null : { id: "u1", name: savedBy }
@@ -223,6 +247,7 @@ function open(
           status,
           draft: { ...EMPTY, ...content, revision, saved_by },
           medusa_edits,
+          scheduled,
         },
       })
       await settle()
@@ -819,6 +844,78 @@ describe("DraftStore after a conflict", () => {
     expect(requests[1].entry?.draft.revision).toBe(5)
     await accept(1)
     expect(store.getState().progress).toBe("saved")
+  })
+})
+
+describe("DraftStore while scheduling", () => {
+  it("saves first, and is not live afterwards", async () => {
+    const { store, accept, schedules, answerSchedule } = open({ title: "A" })
+    store.change({ title: "Ab" })
+    const scheduled = store.schedule(TIMES)
+    expect(store.getState().progress).toBe("scheduling")
+    await accept(0)
+    expect(schedules[0].entry.draft).toMatchObject({ revision: 2, title: "Ab" })
+    await answerSchedule(0)
+    expect(await scheduled).toBe(true)
+    expect(store.getState()).toMatchObject({
+      progress: "saved",
+      entry: { status: "draft", scheduled: { revision: 2 } },
+    })
+  })
+
+  it("says what is wrong, and that nothing was scheduled", async () => {
+    const { store, answerSchedule } = open({ title: "A" })
+    const scheduled = store.schedule(TIMES)
+    await answerSchedule(0, { errors: [refusedAt("slug")] })
+    expect(await scheduled).toBe(false)
+    expect(store.getState().unpublished?.errors).toEqual([refusedAt("slug")])
+  })
+
+  it("looks up what a lost answer said, and sends nothing twice", async () => {
+    const { store, schedules, answerSchedule, find } = open({ title: "A" })
+    const scheduled = store.schedule(TIMES)
+    await answerSchedule(0, { failure: LOST })
+    // The server can write the same time in another way.
+    const starts_at = "2027-01-18T09:00:00+02:00"
+    await find(1, { title: "A" }, undefined, "draft", [], {
+      revision: 1,
+      starts_at,
+    })
+    expect(await scheduled).toBe(true)
+    expect(schedules).toHaveLength(1)
+    expect(store.getState().failure).toBeUndefined()
+  })
+
+  it("has failed when a lost one was not kept, or only an older one", async () => {
+    const { store, answerSchedule, find } = open({ title: "A" })
+    const scheduled = store.schedule(TIMES)
+    await answerSchedule(0, { failure: LOST })
+    await find(1, { title: "A" }, undefined, "draft", [], {
+      revision: 1,
+      starts_at: "2027-01-19T07:00:00.000Z",
+    })
+    expect(await scheduled).toBe(false)
+    expect(store.getState()).toMatchObject({
+      failure: LOST,
+      failed: "schedule",
+    })
+  })
+
+  it("takes the news of an entry, and keeps what is being typed", async () => {
+    const { store, schedules } = open({ title: "A" })
+    store.change({ title: "Ab" })
+    store.takeNews({
+      id: "e1",
+      status: "published",
+      draft: { ...EMPTY, title: "A", revision: 1, saved_by: null },
+      medusa_edits: [],
+    })
+    expect(store.getState()).toMatchObject({
+      progress: "saving",
+      entry: { status: "published" },
+      content: { title: "Ab" },
+    })
+    expect(schedules).toHaveLength(0)
   })
 })
 

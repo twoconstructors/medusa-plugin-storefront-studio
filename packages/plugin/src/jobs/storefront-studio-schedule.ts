@@ -174,8 +174,9 @@ async function refuse(
       channel: "feed",
       template: "admin-ui",
       data: {
-        title: kind === "start" ? "Not published" : "Still live",
-        description: `"${name}" could not go ${kind === "start" ? "live" : "offline"} at its time. ${reasons.join(" ")}`,
+        title: `“${name}” ${kind === "start" ? "was not published" : "is still live"}`,
+        // Without the time, because nobody knows in which zone it is read.
+        description: `It was scheduled, and could not go ${kind === "start" ? "live" : "offline"} at its time. ${reasons.join(" ")} Open it to change that, then choose a new time.`,
       },
       resource_type: "storefront_studio_entry",
       resource_id: due.entry_id,

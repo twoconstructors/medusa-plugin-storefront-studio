@@ -2,8 +2,8 @@ import { z } from "@medusajs/framework/zod"
 import { isDay } from "../../../../definitions/fields"
 import { isStorableText } from "../../../../definitions/storable-text"
 import {
+  entryMarks,
   entryOrders,
-  entryStatuses,
   translationStates,
 } from "../../../../modules/storefront-studio/entries"
 import { dateFilter, oneOrSeveral, searchText } from "../../../utils/filter-query"
@@ -19,8 +19,8 @@ export const AdminListEntries = z.object({
   /** What the entry is used for, such as `homepage` or `menu:header`. */
   role: ids.optional(),
   status: oneOrSeveral(
-    z.enum(entryStatuses),
-    `A status is one of: ${entryStatuses.join(", ")}.`
+    z.enum(entryMarks),
+    `A status is one of: ${entryMarks.join(", ")}.`
   ).optional(),
   sales_channel_id: ids.optional(),
   /** The id of a category of posts. */

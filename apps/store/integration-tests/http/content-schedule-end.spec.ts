@@ -402,7 +402,7 @@ medusaIntegrationTestRunner({
           end_refusal: { code: "entry_in_use" },
         })
         expect(await notifications(id)).toMatchObject([
-          { data: { title: "Still live" } },
+          { data: { title: "“Sale” is still live" } },
         ])
         expect(await change(`/${id}/end`, { ends_at: null })).toMatchObject({
           ends_at: null,

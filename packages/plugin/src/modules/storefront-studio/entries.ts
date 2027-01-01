@@ -12,11 +12,23 @@ import type {
   StorefrontStudioEntryVersion,
 } from "./models"
 import type { PlacementSummary } from "./placements"
-import type { Refusal, Schedule } from "./schedule"
+import { toTimeText, type Refusal, type Schedule } from "./schedule"
 
 /** `changed` is live, with a draft that differs from what is live. */
 export const entryStatuses = ["draft", "published", "changed"] as const
 export type EntryStatus = (typeof entryStatuses)[number]
+
+/**
+ * What entries are filtered by, which is the mark that a list shows. Each entry passes
+ * one of them: one with a schedule passes `scheduled`, whatever its status is, or
+ * `schedule_failed` when that, or the end of what is live, was refused.
+ */
+export const entryMarks = [
+  ...entryStatuses,
+  "scheduled",
+  "schedule_failed",
+] as const
+export type EntryMark = (typeof entryMarks)[number]
 
 /** What a list is sorted by, in Medusa's form: `-` is for descending. */
 export const entryOrders = [
@@ -52,7 +64,7 @@ export type EntryFilters = {
   id?: string[]
   /** Finds the entries with a placement in one of the roles. */
   role?: string[]
-  status?: EntryStatus[]
+  status?: EntryMark[]
   /** Finds the drafts that include one of the channels, or are in all. */
   sales_channel_id?: string[]
   /** Finds the posts whose draft is in one of the categories. */
@@ -144,6 +156,8 @@ export type VersionSummary = {
   published_at: string
   /** A user's id. `null` when an API key or other code published it. */
   published_by: string | null
+  /** The time that it was scheduled for. `null` when it was published by hand. */
+  starts_at: string | null
 }
 
 export type Version = VersionSummary & DraftDetails
@@ -207,6 +221,7 @@ export function toVersionSummary(
     slug: version.slug,
     published_at: new Date(version.created_at).toISOString(),
     published_by: version.created_by,
+    starts_at: toTimeText(version.starts_at),
   }
 }
 

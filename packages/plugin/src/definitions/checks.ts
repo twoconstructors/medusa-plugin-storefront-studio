@@ -44,7 +44,12 @@ export type ContentError = {
    * With `slug_in_use`: a live entry that has the address, and the sales channels
    * that it shares with this one, or `null` when both are in all of them.
    */
-  used_by?: { title: string; sales_channel_ids: string[] | null }
+  used_by?: {
+    /** Missing in an answer from before this key. */
+    id?: string
+    title: string
+    sales_channel_ids: string[] | null
+  }
 }
 
 /** One check of some content: how strict it is, and what it has found. */

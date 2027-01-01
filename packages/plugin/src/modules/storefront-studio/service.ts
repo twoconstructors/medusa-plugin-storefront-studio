@@ -73,6 +73,7 @@ import {
   type EntryHistory,
   type EntryOrder,
   type EntryRow,
+  type EntryMark,
   type EntryStatus,
   type EntryWith,
   type ListedDraft,
@@ -2230,6 +2231,7 @@ export default class StorefrontStudioService extends MedusaService({
             "slug",
             "created_at",
             "created_by",
+            "starts_at",
           ],
           order: { number: "DESC" },
           skip: page.offset,
@@ -2483,7 +2485,7 @@ export default class StorefrontStudioService extends MedusaService({
   @InjectManager()
   async listRecordIds(
     type: string,
-    statuses: EntryStatus[],
+    statuses: EntryMark[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string[]> {
     const { conditions, values } = entryConditions({ type, status: statuses }, [])
@@ -4351,9 +4353,9 @@ function inOneSnapshot(sharedContext: Context): Context {
   return { ...sharedContext, isolationLevel: "repeatable read" }
 }
 
-/** In SQL, the draft revision that the last published version of `v`'s entry came from. */
-const lastPublishedRevision = `(
-  select p.revision from storefront_studio_entry_version p
+/** In SQL, a column of the last published version of `v`'s entry. */
+const lastPublished = (column: "revision" | "refusal") => `(
+  select p.${column} from storefront_studio_entry_version p
   where p.entry_id = v.entry_id and p.status = 'published'
     -- For the index on it, which has only these.
     and p.number is not null and p.deleted_at is null
@@ -4364,10 +4366,27 @@ const lastPublishedRevision = `(
 const hasStatus: Record<EntryStatus, string> = {
   draft: "e.published_at is null",
   published: `(e.published_at is not null
-    and v.revision = ${lastPublishedRevision})`,
+    and v.revision = ${lastPublished("revision")})`,
   changed: `(e.published_at is not null
-    and v.revision is distinct from ${lastPublishedRevision})`,
+    and v.revision is distinct from ${lastPublished("revision")})`,
 }
+
+const hasSchedule = (condition: string) => `exists (
+  select 1 from storefront_studio_entry_version s
+  where s.entry_id = v.entry_id and s.status = 'scheduled'
+    and s.deleted_at is null and ${condition}
+)`
+
+const isScheduleFailed = `(${hasSchedule("s.refusal is not null")}
+  or (e.published_at is not null and ${lastPublished("refusal")} is not null))`
+
+/** In SQL, whether the mark is the one that the entry `e` with its draft `v` has. */
+const hasMark = (mark: EntryMark): string =>
+  mark === "schedule_failed"
+    ? isScheduleFailed
+    : mark === "scheduled"
+      ? `(${hasSchedule("true")} and not ${isScheduleFailed})`
+      : `(${hasStatus[mark]} and not ${hasSchedule("true")} and not ${isScheduleFailed})`
 
 /** In SQL: a post gets its date with its first publish, so that comes last of all. */
 const dateOfDraft = `coalesce(nullif(v.content->'fields'->>'date', ''), '9999-12-31')`
@@ -4477,7 +4496,7 @@ function entryConditions(
     )
   }
   if (status) {
-    add(`(${status.map((one) => hasStatus[one]).join(" or ") || "false"})`)
+    add(`(${status.map(hasMark).join(" or ") || "false"})`)
   }
   if (sales_channel_id) {
     // A draft from before there were channels has no key for them, which means
@@ -5244,6 +5263,7 @@ async function takenLanguages(
   const slugs = own.map((address) => address.slug)
   const rows = await read<{
     locale: string | null
+    id: string
     title: string
     channel_ids: string[] | null
   }>(
@@ -5277,7 +5297,7 @@ async function takenLanguages(
          where l.slug = ? and l.deleted_at is null
            and l.locale not in (select own.locale from own)
      )
-     select distinct on (found.locale) found.locale, e.title,
+     select distinct on (found.locale) found.locale, e.id, e.title,
        case when e.all_channels then null else array(
          select c.sales_channel_id from storefront_studio_entry_channel c
          where c.entry_id = e.id and c.deleted_at is null
@@ -5301,9 +5321,10 @@ async function takenLanguages(
     ],
     sharedContext
   )
-  return rows.map(({ locale, title, channel_ids }) => ({
+  return rows.map(({ locale, id, title, channel_ids }) => ({
     locale,
     used_by: {
+      id,
       title,
       sales_channel_ids:
         sales_channel_ids && channel_ids

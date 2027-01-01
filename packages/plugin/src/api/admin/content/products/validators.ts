@@ -1,10 +1,10 @@
 import { z } from "@medusajs/framework/zod"
-import { entryStatuses } from "../../../../modules/storefront-studio/entries"
+import { entryMarks } from "../../../../modules/storefront-studio/entries"
 import { oneOrSeveral, searchText } from "../../../utils/filter-query"
 import { pageQuery } from "../../../utils/page-query"
 
 /** Of a product's description. `none` is for a product without one. */
-export const descriptionStatuses = [...entryStatuses, "none"] as const
+export const descriptionStatuses = [...entryMarks, "none"] as const
 export type DescriptionStatus = (typeof descriptionStatuses)[number]
 
 /** `-` is for descending. */

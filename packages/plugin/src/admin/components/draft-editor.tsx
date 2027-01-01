@@ -1,4 +1,4 @@
-import { Button } from "@medusajs/ui"
+import { Button, toast } from "@medusajs/ui"
 import {
   use,
   useEffect,
@@ -30,10 +30,12 @@ import {
 } from "../lib/draft-store"
 import { EditedTypeContext } from "../lib/edited-type"
 import {
+  SETTINGS,
   publishDraft,
   readEntry,
   readVersion,
   restoreVersion,
+  scheduleDraft,
   type Entry,
   type LoadedEntry,
   type OpenedEntry,
@@ -41,10 +43,13 @@ import {
 import { isSame } from "../lib/is-same"
 import { misfitErrors, misfitsIn } from "../lib/leftovers"
 import { editsOf } from "../lib/medusa-edits"
+import { MENU } from "../lib/menus"
 import { losesOutdated, outdatedPaths } from "../lib/outdated"
 import type { Place } from "../lib/places"
 import { errorsByPath, problemsOf } from "../lib/problems"
+import type { ScheduledTimes } from "../lib/schedule"
 import { listPath } from "../lib/sections"
+import { useScheduledAt } from "../lib/use-edited-at"
 import { useFailureText } from "../lib/use-failure-text"
 import { useLeaveGuard } from "../lib/use-leave-guard"
 import { useUndoKeys } from "../lib/use-undo-keys"
@@ -55,6 +60,8 @@ import { PUBLISH_BUTTON_ID } from "./editor-header"
 import { focusField } from "./form-field"
 import { Notice } from "./notice"
 import { ProblemList } from "./problem-list"
+import { SCHEDULE_BUTTON_ID } from "./schedule-card"
+import { ScheduleDrawer } from "./schedule-drawer"
 import { UndoneMessage, type UndoKind } from "./undo-buttons"
 import { useTypeTexts } from "../lib/type-texts"
 
@@ -103,6 +110,7 @@ export function useDraftEditor({
         create,
         send,
         publish: publishDraft,
+        schedule: scheduleDraft,
         restore: restoreVersion,
         read: readEntry,
         readVersion,
@@ -163,7 +171,14 @@ export function useDraftEditor({
    * Of the addresses, told while editing. What is stored is older than what is
    * typed now.
    */
-  const warnings = state.warnings.filter(
+  const { scheduled } = entry ?? {}
+  const warnings = [
+    // Of the time at which it was to go live, as long as that draft is the newest.
+    ...(scheduled?.refusal && scheduled.revision === entry?.draft.revision
+      ? scheduled.refusal.errors
+      : []),
+    ...state.warnings,
+  ].filter(
     ({ path }) =>
       originalPath(path) === "slug" &&
       addressAt(content, path) === addressAt(stored, path)
@@ -198,7 +213,8 @@ export function useDraftEditor({
     onRefused?.()
     setRefusal({})
   }
-  const isBusy = progress === "publishing" || progress === "restoring"
+  const isGoingLive = progress === "publishing" || progress === "scheduling"
+  const isBusy = isGoingLive || progress === "restoring"
   useEffect(() => {
     if (!isBusy && (failure || problems.length > 0)) {
       showRefusal()
@@ -209,25 +225,56 @@ export function useDraftEditor({
   const [isPreparing, setPreparing] = useState(false)
   /** Whether the summary is open, from which it is published. */
   const [isReviewing, setReviewing] = useState(false)
-  const review = async (alsoUnchanged = false) => {
+  /** The times that were sent last, until something goes live or is scheduled. */
+  const [attempt, setAttempt] = useState<ScheduledTimes>()
+  /** With which times the summary opens. Missing when it is for now. */
+  const [times, setTimes] = useState<Pick<ScheduledTimes, "starts_at" | "ends_at">>()
+  const review = async (
+    alsoUnchanged = false,
+    times: Pick<ScheduledTimes, "starts_at" | "ends_at"> | undefined = attempt
+  ) => {
     setPreparing(true)
     const isReady = await (alsoUnchanged ? store.settle() : store.prepare())
     setPreparing(false)
     if (isReady) {
+      setTimes(times)
       setReviewing(true)
     } else if (store.isUnsaved() || store.getState().failure) {
       // Otherwise it is live already, as it is.
       showRefusal()
     }
   }
-  /** From the summary, with the languages that were switched there. */
-  const publish = (switched: DraftParts) => {
+  const { t } = useTranslation()
+  const scheduledAt = useScheduledAt()
+  const [scheduleNews, setScheduleNews] = useState("")
+  /** Once on the screen, and in the editor, because nothing outside of it is read. */
+  const tellSchedule = (text: string) => {
+    toast.success(text)
+    setScheduleNews(text)
+  }
+  /**
+   * From the summary, with the languages that were switched there. With times, it is
+   * only scheduled.
+   */
+  const publish = async (switched: DraftParts, times?: ScheduledTimes) => {
     setReviewing(false)
+    setScheduleNews("")
+    setAttempt(times)
     if (Object.keys(switched).length > 0) {
       store.change(switched)
     }
-    void store.publish()
+    if (!times) {
+      void store.publish()
+    } else if (await store.schedule(times)) {
+      setAttempt(undefined)
+      tellSchedule(
+        t("storefrontStudio.schedule.done", {
+          time: scheduledAt.withWeekday(new Date(times.starts_at)),
+        })
+      )
+    }
   }
+  const [isChangingTime, setChangingTime] = useState(false)
   const reason = reasonNotToPublish(state)
 
   /** What gives the focus to the place that was asked for. */
@@ -291,7 +338,7 @@ export function useDraftEditor({
     problemList,
     errors,
     /** What is typed while the draft may be replaced would be lost. */
-    isInert: progress === "publishing" || state.isRestoring,
+    isInert: isGoingLive || state.isRestoring,
     /** The key of why the summary cannot be opened now, if it cannot. */
     reason: reason === "unchanged" && isSwitchedInSummary ? undefined : reason,
     showRefusal,
@@ -300,9 +347,21 @@ export function useDraftEditor({
     review,
     /** The same from the button of the form, also to switch a language only. */
     openSummary: () => void review(isSwitchedInSummary),
+    /** The same to schedule the draft in place of what is scheduled. */
+    openSchedule: () => void review(true, attempt ?? scheduled ?? undefined),
     isReviewing,
     setReviewing,
+    times,
     publish,
+    /** Whether only the time of what is scheduled is being changed. */
+    isChangingTime,
+    setChangingTime,
+    /** What was scheduled last, for a screen reader. */
+    scheduleNews,
+    tellSchedule,
+    /** What visitors need, such as the homepage and a menu, cannot go offline. */
+    canEnd:
+      !ALWAYS_LIVE.includes(definition.type) && !entry?.placements.length,
     isShowingChanges,
     setShowingChanges,
     guard,
@@ -313,6 +372,9 @@ export function useDraftEditor({
     forgetStep: () => setLastStep(undefined),
   }
 }
+
+/** The types that cannot be unpublished. */
+const ALWAYS_LIVE = [SETTINGS, MENU]
 
 export type DraftEditor = ReturnType<typeof useDraftEditor>
 
@@ -361,7 +423,7 @@ export const EditorNotices = ({
               // The button that was used is gone in a moment.
               document.getElementById(PUBLISH_BUTTON_ID)?.focus()
               // The draft can be another by now than the one that was seen.
-              void editor.review()
+              void editor.review(state.failed === "schedule")
             }}
             onRestoreAgain={onRestoreAgain}
             onCreateAgain={() => void store.createAgain()}
@@ -415,6 +477,25 @@ export const EditorDialogs = ({
         />
       )}
       {!isShowingChanges && !guard.isLeaving && children}
+      {state.entry && editor.isChangingTime && !guard.isLeaving && (
+        <ScheduleDrawer
+          entry={state.entry}
+          canEnd={editor.canEnd}
+          onChanged={(entry) => editor.store.takeNews(entry)}
+          onDone={editor.tellSchedule}
+          onClose={() => editor.setChangingTime(false)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            const button =
+              document.getElementById(SCHEDULE_BUTTON_ID) ??
+              document.getElementById(PUBLISH_BUTTON_ID)
+            button?.focus()
+          }}
+        />
+      )}
+      <span aria-live="polite" className="sr-only">
+        {editor.scheduleNews}
+      </span>
       {guard.isAsking && (
         <LeavePrompt state={state} onStay={guard.stay} onLeave={guard.leave} />
       )}
@@ -604,7 +685,11 @@ function reasonNotToPublish({
   if (isRestoring) {
     return progress === "restoring" ? "restoring" : "maybeRestored"
   }
-  if (progress === "publishing" || progress === "saving") {
+  if (
+    progress === "publishing" ||
+    progress === "scheduling" ||
+    progress === "saving"
+  ) {
     return undefined
   }
   if (failure && (failed === "save" || isBlocked)) {

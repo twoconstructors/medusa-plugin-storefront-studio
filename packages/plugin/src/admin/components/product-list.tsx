@@ -35,7 +35,7 @@ import { ProductActions } from "./product-actions"
 import type { RecordDialog } from "./record-actions"
 import { recordDialogs } from "./record-dialogs"
 import { focusRowMenu } from "./row-menu"
-import { StatusMark } from "./status-mark"
+import { EntryStatus } from "./status-mark"
 import { TranslationsMark } from "./translations-mark"
 
 /** What a dialog is about, as the list had it when it was opened. */
@@ -298,7 +298,7 @@ const ProductRow = ({
             <div className="sfs-narrow">
               {entry ? (
                 <div className="sfs-marks">
-                  <StatusMark status={entry.status} />
+                  <EntryStatus entry={entry} />
                   <TranslationsMark
                     status={entry.translation_status}
                     languages={languages}
@@ -328,7 +328,7 @@ const ProductRow = ({
       </Table.Cell>
       <Table.Cell className="sfs-wide">
         {entry ? (
-          <StatusMark status={entry.status} />
+          <EntryStatus entry={entry} />
         ) : (
           <span className="text-ui-fg-muted">
             {t("storefrontStudio.products.none")}

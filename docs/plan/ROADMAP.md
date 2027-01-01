@@ -7,7 +7,7 @@ What comes next, in which order, and what can be built at the same time. What is
 | | Delivers | Waits for | Migration |
 | --- | --- | --- | --- |
 | D24 | Medusa 2.23 and 2.24 | nothing | no |
-| D25 | Scheduled publishing | steps 4 and 5: the drawn screens | yes |
+| D25 | Scheduled publishing | built, merged after D26 | yes |
 | D26 | Redirects that an editor types | steps 3 and 4: the drawn screens | yes |
 | D27 | Version note in Site settings | the drawn screens | no |
 | D28 | The products of a grid in a join table | nothing | yes |

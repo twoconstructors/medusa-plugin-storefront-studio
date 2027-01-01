@@ -40,6 +40,7 @@ import {
 } from "../lib/entries"
 import { shownPath, type Place } from "../lib/places"
 import { returnFocusTo } from "../lib/return-focus"
+import { markOf } from "../lib/schedule"
 import { SETTINGS_PATH, settingsChannelOf } from "../lib/sections"
 import { SETTINGS_GROUPS } from "../lib/settings-groups"
 import { useSettingsSets, type SettingsSets } from "../lib/settings-sets"
@@ -75,6 +76,7 @@ import { LiveMessage } from "./live-message"
 import { LoadFailure } from "./load-failure"
 import { BarButton } from "./preview"
 import { PublishSummary } from "./publish-summary"
+import { ScheduleCard } from "./schedule-card"
 import { RestoredMessage, RestoreQuestion, useRestore } from "./restore"
 import { hasSettingsChoice, SettingsBar } from "./settings-bar"
 import { HISTORY_BUTTON_ID, SettingsHistory } from "./settings-history"
@@ -261,7 +263,7 @@ const Form = ({
         <div className="sfs-settings-header">
           <div className="sfs-settings-title">
             <Heading>{t("storefrontStudio.settings.title")}</Heading>
-            <StatusMark status={entry?.status ?? "draft"} />
+            <StatusMark mark={entry ? markOf(entry) : "draft"} />
           </div>
           <SaveProgress state={state} className="sfs-settings-progress" />
           <LanguageChoice editor={editor} known={known} edited={edited} />
@@ -288,6 +290,7 @@ const Form = ({
             onGoTo={goTo}
             onRestoreAgain={restore.restoreAgain}
           />
+          <ScheduleCard editor={editor} />
           <LanguageNotices
             editor={editor}
             known={known}
@@ -384,6 +387,8 @@ const Form = ({
               status={edited.statuses}
               languageName={languageName}
               visibility={publishText("goesLive")}
+              times={editor.times}
+              canEnd={editor.canEnd}
               onPublish={editor.publish}
               onClose={() => editor.setReviewing(false)}
             />
