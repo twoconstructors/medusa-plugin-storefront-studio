@@ -417,6 +417,10 @@ test("the content of a collection and of a category", async ({ page, post, remov
       section.getByRole("link", { name: "Edit storefront content" }),
       OUR_SECTION
     )
+    await section.getByRole("button", { name: /^Actions for/ }).click()
+    await menuItem(page, "Delete").click()
+    await check(`the question before ${name} loses its content`, prompt(page))
+    await page.keyboard.press("Escape")
   }
   await remove(`/admin/collections/${collection.id}`)
   await remove(`/admin/product-categories/${product_category.id}`)

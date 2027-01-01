@@ -356,7 +356,6 @@
       "actions": {
         "label": "Actions for the content of {{title}}",
         "write": "Add content",
-        "openLive": "Open on storefront",
         "unpublish": "Unpublish",
         "delete": "Delete"
       },
@@ -421,7 +420,6 @@
       "actions": {
         "label": "Actions for the content of {{title}}",
         "write": "Add content",
-        "openLive": "Open on storefront",
         "unpublish": "Unpublish",
         "delete": "Delete"
       },

@@ -2,7 +2,7 @@
  * The content of a collection and of a category: the section on Medusa's own page,
  * and the editor that it opens.
  */
-import type { Page } from "@playwright/test"
+import type { Page, Route } from "@playwright/test"
 import { description } from "./descriptions"
 import {
   button,
@@ -200,7 +200,20 @@ for (const kind of ["collection", "category"] as const) {
 
     await menu.click()
     await item("Delete").click()
+    await expect(prompt(page)).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(prompt(page)).toBeHidden()
+    await expect(menu).toBeFocused()
+
+    await menu.click()
+    await item("Delete").click()
     await expect(prompt(page)).toContainText(`The ${kind} stays.`)
+    const failing = (route: Route) => route.fulfill({ status: 500, json: {} })
+    await page.route(`**${ENTRIES}/${entry}`, failing)
+    await prompt(page).getByRole("textbox").fill("Summer")
+    await prompt(page).getByRole("button", { name: "Delete" }).click()
+    await expect(prompt(page).getByRole("alert")).toBeVisible()
+    await page.unroute(`**${ENTRIES}/${entry}`, failing)
     await prompt(page).getByRole("textbox").fill("Summer")
     await prompt(page).getByRole("button", { name: "Delete" }).click()
     await expect(
@@ -299,4 +312,26 @@ test("a section that may not be read says so", async ({ page, makeSummer }) => {
   await expect(section(page)).toHaveText(
     "Storefront contentYour role in Medusa may not see collections."
   )
+})
+
+test("taking the content of a hidden category offline promises visitors nothing", async ({
+  page,
+  post,
+  makeSummer,
+  write,
+}) => {
+  const id = await makeSummer("category", { is_active: false })
+  const entry = await write("category", id, { blocks: [hero("New in")] })
+  await post(`${ENTRIES}/${entry}/publish`, { revision: 2 })
+  await openAdmin(page, `/categories/${id}`)
+  for (const action of ["Unpublish", "Delete"]) {
+    await page
+      .getByRole("button", { name: "Actions for the content of Summer" })
+      .click()
+    await page.getByRole("menuitem", { name: action }).click()
+    await expect(prompt(page)).toContainText(`${action} the content of Summer?`)
+    await expect(prompt(page)).not.toContainText("isitors")
+    await page.keyboard.press("Escape")
+    await expect(prompt(page)).toBeHidden()
+  }
 })

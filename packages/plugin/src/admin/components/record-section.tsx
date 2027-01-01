@@ -140,7 +140,7 @@ export const RecordSection = ({ record }: { record: PageRecord }) => {
       </Container>
       {Dialog && (
         <Dialog
-          record={record}
+          record={{ ...record, hidden: known.record?.hidden }}
           entry={open.entry}
           onClose={() => setOpen(undefined)}
           onCloseAutoFocus={(event) => {

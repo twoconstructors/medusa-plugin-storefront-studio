@@ -12,6 +12,8 @@ import {
 type DialogRecord = Pick<DescribedRecord, "kind" | "title"> & {
   /** Medusa's plain one. Missing for a collection, which has none. */
   description?: string | null
+  /** Why visitors see nothing of it now, whatever describes it. */
+  hidden?: DescribedRecord["hidden"]
 }
 
 type RecordDialogProps = DialogProps & {
@@ -43,7 +45,7 @@ const UnpublishRecordEntryDialog = ({
       title={t(`${recordTexts(record.kind)}.unpublish.title`, { title })}
       description={
         <>
-          <p>{plainText}</p>
+          {!record.hidden && <p>{plainText}</p>}
           <p>{t(`${recordTexts(record.kind)}.unpublish.stays`)}</p>
         </>
       }
@@ -72,7 +74,7 @@ const DeleteRecordEntryDialog = ({
       title={t(`${recordTexts(record.kind)}.delete.title`, { title })}
       description={
         <>
-          {entry.live && <p>{plainText}</p>}
+          {entry.live && !record.hidden && <p>{plainText}</p>}
           <p>{t(`${recordTexts(record.kind)}.delete.text`)}</p>
         </>
       }

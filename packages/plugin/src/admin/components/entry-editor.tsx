@@ -147,30 +147,32 @@ export const EntryEditor = ({
    * goes with it, nothing here says which record it was.
    */
   const isGone = record?.state === "gone" || isMissing(opened.error)
-  const close = () => {
-    // A product has a list of ours that it can be opened from too.
-    const ownPage =
-      described && described.kind !== "product"
-        ? medusaRecordPath(described)
-        : undefined
-    if (isGone || (!openedFrom && ownPage === undefined)) {
-      return showList()
-    }
-    if (!openedFrom && ownPage !== undefined) {
-      // Not as below, because it was not opened from there.
-      returnFocusTo(ownPage)
-    }
-    return navigate(openedFrom ?? ownPage ?? "", { replace: true })
-  }
+  // A product has a list of ours that it can be opened from too.
+  const ownPage =
+    described && described.kind !== "product"
+      ? medusaRecordPath(described)
+      : undefined
+  const backTo = openedFrom ?? ownPage
+  const close = () =>
+    backTo === undefined || isGone
+      ? showList()
+      : navigate(backTo, { replace: true })
 
-  const addressBefore = useHref(openedFrom?.pathname ?? "")
+  const pathBefore = openedFrom?.pathname ?? ownPage
+  const addressBefore = useHref(pathBefore ?? "")
+  /** Known only once the entry is loaded, so the effect below reads it at its end. */
+  const before = useRef({ path: pathBefore, address: addressBefore })
+  useEffect(() => {
+    before.current = { path: pathBefore, address: addressBefore }
+  }, [pathBefore, addressBefore])
   // However it is left, also by the browser's own button.
   useEffect(
     () => () => {
       // The list is there again, but as it was before.
       void refreshLists()
-      if (openedFrom && window.location.pathname === addressBefore) {
-        returnFocusTo(openedFrom.pathname)
+      const { path, address } = before.current
+      if (path !== undefined && window.location.pathname === address) {
+        returnFocusTo(path)
       }
     },
     []

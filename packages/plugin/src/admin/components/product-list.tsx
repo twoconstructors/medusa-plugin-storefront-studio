@@ -18,6 +18,7 @@ import {
   type ListFilter,
   type ListQuery,
 } from "../lib/use-list-query"
+import { visibilityOfProduct } from "../lib/storefronts"
 import { usePageTitle } from "../lib/use-page-title"
 import { useStorefronts } from "../lib/use-storefronts"
 import { PRODUCTS_HEADING_ID } from "./entry-editor"
@@ -104,7 +105,11 @@ export const ProductList = () => {
       <Products list={list} products={products} onOpen={setOpen} />
       {Dialog && (
         <Dialog
-          record={{ ...open.product, kind: "product" }}
+          record={{
+            ...open.product,
+            kind: "product",
+            hidden: visibilityOfProduct(open.product).hidden,
+          }}
           entry={open.entry}
           onClose={() => setOpen(undefined)}
           onCloseAutoFocus={(event) => {
