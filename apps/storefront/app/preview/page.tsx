@@ -1,14 +1,17 @@
 import type { Metadata } from "next"
 import { EditorConnection } from "../../components/editor-connection"
+import { ListingContent } from "../../components/listing-content"
 import { PageContent } from "../../components/page-content"
 import { ProductContent } from "../../components/product-content"
 import { textOf } from "../../lib/address"
 import {
   getPreview,
+  type PreviewListing,
   type PreviewPage as PreviewedPage,
   type PreviewProblem,
   type PreviewProduct,
 } from "../../lib/content"
+import { getPreviewListing } from "../../lib/listings"
 import { getPreviewProduct } from "../../lib/products"
 import { adminUrl } from "../../lib/settings"
 
@@ -43,14 +46,34 @@ export default async function PreviewPage({
   )
 }
 
-async function Preview({ entry }: { entry: PreviewedPage | PreviewProduct }) {
+type Previewed = PreviewedPage | PreviewProduct | PreviewListing
+
+async function Preview({ entry }: { entry: Previewed }) {
   // The language of the answer, which can be another than the one asked for.
   const locale = entry.locale ?? ""
   if (entry.type === "page") {
     return <PageContent page={entry} locale={locale} isPreview />
   }
-  const product = await getPreviewProduct(entry.product_id, locale)
+  if (entry.type === "product") {
+    const product = await getPreviewProduct(entry.product_id, locale)
+    return (
+      <ProductContent
+        product={product}
+        entry={entry}
+        locale={locale}
+        isPreview
+      />
+    )
+  }
+  const id =
+    entry.type === "collection" ? entry.collection_id : entry.category_id
   return (
-    <ProductContent product={product} entry={entry} locale={locale} isPreview />
+    <ListingContent
+      kind={entry.type}
+      listing={await getPreviewListing(entry.type, id, locale)}
+      entry={entry}
+      locale={locale}
+      isPreview
+    />
   )
 }

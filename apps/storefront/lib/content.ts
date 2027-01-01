@@ -1,4 +1,8 @@
 import type {
+  CategoryEntry,
+  CategoryFields,
+  CollectionEntry,
+  CollectionFields,
   Entry,
   Menu,
   PageFields,
@@ -17,6 +21,14 @@ export type PreviewProduct = PreviewEntry<ProductFields> & {
   type: "product"
   product_id: string
 }
+
+/** The content of a collection or a category. */
+export type PreviewListing =
+  | (PreviewEntry<CollectionFields> & {
+      type: "collection"
+      collection_id: string
+    })
+  | (PreviewEntry<CategoryFields> & { type: "category"; category_id: string })
 
 /** Why there is nothing to preview. */
 export type PreviewProblem = "refused" | "missing" | "failed"
@@ -41,16 +53,33 @@ export const getPage = cache((slug: string, locale: string) =>
  * `locale` is the language that it is in, which can be the original for one that
  * was asked for. Never throws: a product can be bought without it.
  */
-export async function getDescription(
-  productId: string,
+export const getDescription = (productId: string, locale: string) =>
+  getContentOf<ProductEntry>("products", productId, locale)
+
+/**
+ * The same for the text and the blocks of a collection or a category, whose page
+ * is worth showing without them too.
+ */
+export const getListingContent = (
+  kind: "collection" | "category",
+  id: string,
   locale: string
-): Promise<ProductEntry | null> {
+): Promise<CollectionEntry | CategoryEntry | null> =>
+  kind === "collection"
+    ? getContentOf<CollectionEntry>("collections", id, locale)
+    : getContentOf<CategoryEntry>("categories", id, locale)
+
+async function getContentOf<Found>(
+  route: "products" | "collections" | "categories",
+  id: string,
+  locale: string
+): Promise<Found | null> {
   try {
     return await getEntry(
-      `products/${encodeURIComponent(productId)}${localeQuery(locale)}`
+      `${route}/${encodeURIComponent(id)}${localeQuery(locale)}`
     )
   } catch (error) {
-    console.error("The description of a product could not be loaded", error)
+    console.error(`The content in ${route} could not be loaded`, error)
     return null
   }
 }
@@ -116,7 +145,7 @@ export async function getPreview(
   id: string,
   token: string,
   locale: string
-): Promise<PreviewPage | PreviewProduct | PreviewProblem> {
+): Promise<PreviewPage | PreviewProduct | PreviewListing | PreviewProblem> {
   if (!SENDABLE.test(token)) {
     return "refused"
   }

@@ -50,10 +50,11 @@ export type CreateEntryWorkflowInput = {
 }
 
 /**
- * Creates an entry with a draft. It is not live until it is published. A
- * product, a collection or a category has at most one, and there is one default set of `settings` and at most one for
- * each sales channel, and the same goes for the menus of each place. When there is
- * one already, it is returned as it is, and stays when a later step fails.
+ * Creates an entry with a draft. It is not live until it is published. A product,
+ * a collection or a category has at most one, and there is one default set of
+ * `settings` and at most one for each sales channel, and the same goes for the
+ * menus of each place. When there is one already, it is returned as it is, and
+ * stays when a later step fails.
  */
 export const storefrontStudioCreateEntryWorkflow = createWorkflow(
   "storefront-studio-create-entry",

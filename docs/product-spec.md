@@ -421,6 +421,8 @@ The storefront reads content through the public routes below. Admin routes cover
 | `GET /store/content/settings` | The channel’s site settings |
 | `GET /store/content/menus/:role` | A menu as a tree, with labels and addresses filled in |
 | `GET /store/content/products/:product_id` | The rich description and blocks of one product |
+| `GET /store/content/collections/:collection_id` | The rich text and blocks of one collection |
+| `GET /store/content/categories/:category_id` | The rich text and blocks of one product category |
 | `GET /store/content/entries/:type` | A list without blocks, for sitemaps, static builds and the blog; posts can be filtered by category |
 | `GET /store/content/entries/:type/:slug` | One published page, post, category or custom entry |
 | `GET /store/content/preview/:id` | A draft or an earlier version, only with a valid preview token and never cached |
