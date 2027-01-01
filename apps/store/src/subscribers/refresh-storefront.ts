@@ -11,6 +11,7 @@ import {
   EntryEvents,
   ImageEvents,
   PlacementEvents,
+  RedirectEvents,
 } from "medusa-plugin-storefront-studio/workflows"
 
 /** In milliseconds. */
@@ -50,6 +51,7 @@ export const config: SubscriberConfig = {
     ...Object.values(EntryEvents),
     PlacementEvents.CHANGED,
     ImageEvents.UPDATED,
+    ...Object.values(RedirectEvents),
     // Links and menus have the names and addresses of these, and leave out what
     // visitors cannot see. Nothing can lead to a new one yet.
     ProductWorkflowEvents.UPDATED,

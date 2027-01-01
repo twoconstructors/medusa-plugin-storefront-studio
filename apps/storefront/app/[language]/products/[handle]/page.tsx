@@ -26,5 +26,10 @@ export const generateMetadata = async (props: Props) => {
  */
 export default async function ProductOrPage(props: Props) {
   const { product, parts } = await find(props)
-  return product ? <ProductPage {...product} /> : <LivePage parts={parts} />
+  const query = await props.searchParams
+  return product ? (
+    <ProductPage {...product} query={query} />
+  ) : (
+    <LivePage parts={parts} query={query} />
+  )
 }

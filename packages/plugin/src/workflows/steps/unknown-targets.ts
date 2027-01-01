@@ -4,6 +4,7 @@ import {
   linkReferences,
   type ContentError,
   type LinkReference,
+  type LinkTarget,
   type StoredContent,
   type RecordKind,
 } from "../../definitions"
@@ -40,14 +41,22 @@ export async function unknownTargetsToPublish(
   )
 }
 
-async function findUnknown(
+const findUnknown = (
   container: MedusaContainer,
   type: string,
   content: StoredContent
-): Promise<LinkReference[]> {
-  const named = linkReferences(type, content)
+): Promise<LinkReference[]> =>
+  targetsNotThere(container, linkReferences(type, content))
+
+/** The ones of these targets that do not exist. */
+export async function targetsNotThere<Target extends LinkTarget>(
+  container: MedusaContainer,
+  targets: Target[]
+): Promise<Target[]> {
   const idsOf = (kind: RecordKind) => [
-    ...new Set(named.flatMap((link) => (link.kind === kind ? link.id : []))),
+    ...new Set(
+      targets.flatMap((target) => (target.kind === kind ? target.id : []))
+    ),
   ]
   const known: Record<RecordKind, Set<string>> = {
     product: await existingRecords(container, "product", idsOf("product")),
@@ -60,28 +69,40 @@ async function findUnknown(
   }
   const entries = await existingEntries(
     container,
-    named.flatMap(({ kind, id }) => (isAddressed(kind) ? id : []))
+    targets.flatMap(({ kind, id }) => (isAddressed(kind) ? id : []))
   )
-  const isKnown = ({ kind, id }: LinkReference) =>
+  const isKnown = ({ kind, id }: LinkTarget) =>
     Object.keys(known).includes(kind)
       ? known[kind as RecordKind].has(id)
       : isAddressed(kind) && entries.get(id) === kind
-  return named.filter((link) => !isKnown(link))
+  return targets.filter((target) => !isKnown(target))
 }
 
 /** Those that have a code of their own. */
-const CODES = new Map<string, ContentError["code"]>([
+const CODES = new Map<string, TargetCode>([
   ["page", "unknown_page"],
   ["product", "unknown_product"],
   ["collection", "unknown_collection"],
   ["category", "unknown_category"],
 ])
 
+/** What is wrong with a target that does not exist. */
+export const unknownTarget = ({ kind, id }: LinkTarget) => ({
+  code: CODES.get(kind) ?? ("unknown_entry" as const),
+  message: `There is no ${kind} with the id "${id}".`,
+})
+
+type TargetCode =
+  | "unknown_category"
+  | "unknown_collection"
+  | "unknown_entry"
+  | "unknown_page"
+  | "unknown_product"
+
 const toErrors = (links: LinkReference[]): ContentError[] =>
-  links.slice(0, MAX_LISTED).map(({ kind, id, path }) => ({
-    path,
-    code: CODES.get(kind) ?? "unknown_entry",
-    message: `There is no ${kind} with the id "${id}".`,
+  links.slice(0, MAX_LISTED).map((link) => ({
+    path: link.path,
+    ...unknownTarget(link),
   }))
 
 /** The types of those that exist, by their ids. */

@@ -11,5 +11,10 @@ export const generateMetadata = async (props: Props) =>
   productMetadata(await productOf(props))
 
 export default async function Product(props: Props) {
-  return <ProductPage {...await productOf(props)} />
+  return (
+    <ProductPage
+      {...await productOf(props)}
+      query={await props.searchParams}
+    />
+  )
 }

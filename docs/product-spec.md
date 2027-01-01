@@ -430,6 +430,7 @@ The storefront reads content through the public routes below. Admin routes cover
 | `GET /store/content/categories/:category_id` | The rich text and blocks of one product category |
 | `GET /store/content/entries/:type` | A list without blocks, for sitemaps, static builds and the blog; posts can be filtered by category |
 | `GET /store/content/entries/:type/:slug` | One published page, post, category or custom entry |
+| `GET /store/content/redirects?path=…` | Where a visitor goes on from an address without anything: by a typed redirect, or to the entry that had it before |
 | `GET /store/content/redirects/:type/:slug` | Where the entry is now that had this address before |
 | `GET /store/content/preview/:id` | A draft or an earlier version, only with a valid preview token and never cached |
 | `POST /store/content/forms/:entry_id/:block_id` | Accepts a contact form submission |

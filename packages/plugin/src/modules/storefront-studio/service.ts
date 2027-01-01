@@ -87,6 +87,7 @@ import {
   EntryInUseError,
   ImageInUseError,
   InvalidContentError,
+  InvalidRedirectsError,
   RevisionConflictError,
   SALES_CHANNEL_REQUIRED,
 } from "./errors"
@@ -169,6 +170,24 @@ import {
   type PlacementSummary,
   type PreviousPlacement,
 } from "./placements"
+import {
+  findConflicts,
+  ownAddress,
+  pickRedirect,
+  REDIRECT_ID_PREFIX,
+  redirectNotFound,
+  toRedirect,
+  wholeAddress,
+  type Address,
+  type NewRedirect,
+  type Redirect,
+  type RedirectChange,
+  type RedirectFilters,
+  type RedirectOrder,
+  type PreviousRedirect,
+  type RedirectRow,
+  type StoredRedirect,
+} from "./redirects"
 import {
   reportMissingTables,
   storeTables,
@@ -263,6 +282,7 @@ type Dependencies = {
     InferTypeOf<typeof models.StorefrontStudioOldAddress>
   >
   storefrontStudioPlacementService: InternalService<PlacementRow>
+  storefrontStudioRedirectService: InternalService<RedirectRow>
   storefrontStudioEntryTranslationService: InternalService<
     InferTypeOf<typeof models.StorefrontStudioEntryTranslation>
   >
@@ -321,6 +341,8 @@ export default class StorefrontStudioService extends MedusaService({
 
   protected readonly placements_: Dependencies["storefrontStudioPlacementService"]
 
+  protected readonly redirects_: Dependencies["storefrontStudioRedirectService"]
+
   protected readonly translations_: Dependencies["storefrontStudioEntryTranslationService"]
 
   /** The table of one of the plugin's own models. */
@@ -359,6 +381,7 @@ export default class StorefrontStudioService extends MedusaService({
     this.imageUsage_ = container.storefrontStudioImageUsageService
     this.oldAddresses_ = container.storefrontStudioOldAddressService
     this.placements_ = container.storefrontStudioPlacementService
+    this.redirects_ = container.storefrontStudioRedirectService
     this.translations_ = container.storefrontStudioEntryTranslationService
     this.ownTable_ = (model) =>
       container[`${lowerCaseFirst(model)}Service`] as LiveTable
@@ -2109,6 +2132,28 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   /**
+   * Whether an entry is live at the address in one of the channels. The rest is as
+   * for `findLiveEntry`.
+   */
+  @InjectManager()
+  async isLiveAt(
+    type: string,
+    slug: string,
+    channelIds: string[],
+    locale: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<boolean> {
+    const id = await findLiveAddress(
+      type,
+      slug,
+      channelIds,
+      locale,
+      sharedContext
+    )
+    return id !== undefined
+  }
+
+  /**
    * The id of the entry that had this address before, in the language or in the
    * original, and is live now in one of the channels and in the language. Of
    * several, the one that left it last. `undefined` when an entry is live at the
@@ -2942,6 +2987,293 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     return row
+  }
+
+  /**
+   * A page of the redirects that pass the filters, and the number of redirects on
+   * all pages.
+   */
+  @InjectManager()
+  async listRedirects(
+    filters: RedirectFilters,
+    page: { order: RedirectOrder; offset: number; limit: number },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ redirects: Redirect[]; count: number }> {
+    return await this.listRedirects_(filters, page, inOneSnapshot(sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async listRedirects_(
+    filters: RedirectFilters,
+    page: { order: RedirectOrder; offset: number; limit: number },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ redirects: Redirect[]; count: number }> {
+    const { conditions, values } = redirectConditions(filters)
+    const from = `from storefront_studio_redirect r
+      where r.deleted_at is null
+        ${conditions.map((condition) => `and ${condition}`).join(" ")}`
+    const [{ count }] = await read<{ count: string }>(
+      `select count(*) as count ${from}`,
+      values,
+      sharedContext
+    )
+    const rows = await read<RedirectRow>(
+      `select r.* ${from}
+       order by ${redirectsSortedBy[page.order]}, r.id limit ? offset ?`,
+      [...values, page.limit, page.offset],
+      sharedContext
+    )
+    return { redirects: rows.map(toRedirect), count: Number(count) }
+  }
+
+  /** `undefined` when there is none, or none any more. */
+  @InjectManager()
+  async findRedirect(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Redirect | undefined> {
+    // PostgreSQL would fail on it, and no redirect can have it.
+    if (!isStorableText(id)) {
+      return undefined
+    }
+    const [row] = await read<RedirectRow>(
+      `select * from storefront_studio_redirect
+       where id = ? and deleted_at is null`,
+      [id],
+      sharedContext
+    )
+    return row && toRedirect(row)
+  }
+
+  /** The ids of the redirects that are only for this channel. */
+  @InjectManager()
+  async listChannelRedirectIds(
+    channelId: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string[]> {
+    const rows = await read<{ id: string }>(
+      `select id from storefront_studio_redirect
+       where sales_channel_id = ? and deleted_at is null`,
+      [channelId],
+      sharedContext
+    )
+    return rows.map(({ id }) => id)
+  }
+
+  /**
+   * The redirect for visitors of these channels who open the address. As with
+   * placements, those of a channel count only for a request with that channel alone.
+   * `undefined` when there is none, and when it would send them around in a circle:
+   * that can come from a redirect that was deleted since, and hid another one.
+   */
+  @InjectManager()
+  async findRedirectFrom(
+    address: Address,
+    channelIds: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<StoredRedirect | undefined> {
+    const [channelId = null] = singleChannel(channelIds)
+    const seen = new Map<string, StoredRedirect>()
+    let next: Address | null = address
+    while (next !== null) {
+      const parameters: string[] = next.query.split("&")
+      const redirects: StoredRedirect[] = await read<StoredRedirect>(
+        // Old shops have thousands of pages at one path.
+        `select ${redirectColumns} from storefront_studio_redirect
+         where path = ? and deleted_at is null
+           and string_to_array(query, '&') <@ ${textArray(parameters)}`,
+        [next.path, ...parameters],
+        sharedContext
+      )
+      const found = pickRedirect(redirects, next.query, channelId)
+      if (!found) {
+        break
+      }
+      if (seen.has(found.id)) {
+        return undefined
+      }
+      seen.set(found.id, found)
+      next = ownAddress(found.url, this.siteUrls_)
+    }
+    const [first] = seen.values()
+    return first
+  }
+
+  /**
+   * Adds redirects that were checked by themselves. Fails when one of them does not
+   * go together with the others, and adds none then.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async createRedirects(
+    input: NewRedirect[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Redirect[]> {
+    const rows = await this.createRedirects_(input, sharedContext)
+    // After the commit, which sets the times.
+    return rows.map(toRedirect)
+  }
+
+  @InjectTransactionManager()
+  protected async createRedirects_(
+    input: NewRedirect[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<RedirectRow[]> {
+    const before = await lockRedirects(sharedContext)
+    const added = input.map((redirect) => ({
+      id: generateEntityId(undefined, REDIRECT_ID_PREFIX),
+      ...redirect,
+    }))
+    this.refuseConflicts_(added, before)
+    return await this.redirects_.create(added, sharedContext)
+  }
+
+  /** Changes redirects, as `createRedirects` adds them. Also returns the old ones. */
+  @InjectManager()
+  @EmitEvents()
+  async updateRedirects(
+    changes: RedirectChange[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ redirects: Redirect[]; previous: PreviousRedirect[] }> {
+    const { rows, previous } = await this.updateRedirects_(
+      changes,
+      sharedContext
+    )
+    return { redirects: rows.map(toRedirect), previous }
+  }
+
+  @InjectTransactionManager()
+  protected async updateRedirects_(
+    changes: RedirectChange[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ rows: RedirectRow[]; previous: PreviousRedirect[] }> {
+    const before = await lockRedirects(sharedContext)
+    const byId = new Map(before.map((redirect) => [redirect.id, redirect]))
+    const previous = changes.map(({ id }) => {
+      const redirect = byId.get(id)
+      if (!redirect) {
+        throw redirectNotFound(id)
+      }
+      return redirect
+    })
+    const changed = changes.map((change, index) => ({
+      ...previous[index],
+      ...change,
+    }))
+    this.refuseConflicts_(changed, before)
+    const rows = await this.redirects_.update(
+      changed.map((redirect) => ({ ...redirect, updated_at: new Date() })),
+      sharedContext
+    )
+    return { rows, previous }
+  }
+
+  /** Deletes redirects for good, and returns them. */
+  @InjectManager()
+  @EmitEvents()
+  async deleteRedirects(
+    ids: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<PreviousRedirect[]> {
+    return await this.deleteRedirects_(ids, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async deleteRedirects_(
+    ids: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<PreviousRedirect[]> {
+    const before = await lockRedirects(sharedContext)
+    const byId = new Map(before.map((redirect) => [redirect.id, redirect]))
+    const deleted = [...new Set(ids)].map((id) => {
+      const redirect = byId.get(id)
+      if (!redirect) {
+        throw redirectNotFound(id)
+      }
+      return redirect
+    })
+    await this.redirects_.delete(
+      deleted.map(({ id }) => id),
+      sharedContext
+    )
+    return deleted
+  }
+
+  /**
+   * Undoes a change, except for redirects that were changed again since. `left` is
+   * what the change left: none of a delete. `previous` is what was there before:
+   * none of a create. One that does not go together with the others any more is not
+   * put back.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async undoRedirectChange(
+    change: { left: Redirect[]; previous: PreviousRedirect[] },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<void> {
+    await this.undoRedirectChange_(change, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async undoRedirectChange_(
+    { left, previous }: { left: Redirect[]; previous: PreviousRedirect[] },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<void> {
+    const before = await lockRedirects(sharedContext)
+    const nowById = new Map(before.map((redirect) => [redirect.id, redirect]))
+    const leftById = new Map(left.map((redirect) => [redirect.id, redirect]))
+    const isUntouched = (id: string) =>
+      timeOf(nowById.get(id)?.updated_at) ===
+      timeOf(leftById.get(id)?.updated_at)
+
+    const previousIds = new Set(previous.map(({ id }) => id))
+    const added = left.flatMap(({ id }) =>
+      !previousIds.has(id) && nowById.has(id) && isUntouched(id) ? [id] : []
+    )
+    if (added.length > 0) {
+      await this.redirects_.delete(added, sharedContext)
+    }
+
+    const wanted = previous.filter(({ id }) => isUntouched(id))
+    const conflicts = new Map(
+      findConflicts(wanted, before, this.siteUrls_).map((error) => [
+        error.index,
+        error.message,
+      ])
+    )
+    const putBack = wanted.filter((redirect, index) => {
+      const problem = conflicts.get(index)
+      if (problem !== undefined) {
+        this.logger_.warn(
+          `The redirect from "${wholeAddress(redirect)}" is not put back, although the change is undone. ${problem}`
+        )
+      }
+      return problem === undefined
+    })
+    if (putBack.length > 0) {
+      await this.redirects_.upsert(
+        putBack.map(({ created_at, ...redirect }) => ({
+          ...redirect,
+          created_at: new Date(created_at),
+          updated_at: new Date(),
+        })),
+        sharedContext
+      )
+    }
+  }
+
+  protected get siteUrls_(): string[] {
+    return this.options_.storefronts.map(({ url }) => url)
+  }
+
+  protected refuseConflicts_(
+    changed: StoredRedirect[],
+    before: StoredRedirect[]
+  ): void {
+    const errors = findConflicts(changed, before, this.siteUrls_)
+    if (errors.length > 0) {
+      throw new InvalidRedirectsError(errors)
+    }
   }
 
   /** Stores what a visitor sent. It must have been checked. Returns its id. */
@@ -4031,6 +4363,37 @@ function formMessageConditions({
   return { conditions, values }
 }
 
+const redirectsSortedBy: Record<RedirectOrder, string> = {
+  path: "r.path, r.query",
+  "-path": "r.path desc, r.query desc",
+  created_at: "r.created_at",
+  "-created_at": "r.created_at desc",
+}
+
+/** The filters in SQL, for the redirect `r`. */
+function redirectConditions({ q, sales_channel_id }: RedirectFilters): {
+  conditions: string[]
+  values: string[]
+} {
+  const conditions: string[] = []
+  const values: string[] = []
+  if (q) {
+    // As the addresses are stored.
+    const pattern = containing(q.normalize("NFC"))
+    conditions.push(
+      // 63 is "?", which would be taken for the place of a value.
+      `(r.path || case r.query when '' then '' else chr(63) || r.query end ilike ?
+        or r.url ilike ?)`
+    )
+    values.push(pattern, pattern)
+  }
+  if (sales_channel_id) {
+    conditions.push(`r.sales_channel_id = any(${textArray(sales_channel_id)})`)
+    values.push(...sales_channel_id)
+  }
+  return { conditions, values }
+}
+
 /** A pattern in SQL that finds the text anywhere. */
 function containing(text: string): string {
   return `%${text.replace(/[\\%_]/g, "\\$&")}%`
@@ -4679,6 +5042,25 @@ async function lockAddresses(
     slugs.flatMap((slug) =>
       slug ? [`storefront_studio_slug:${type}:${slug}`] : []
     ),
+    sharedContext
+  )
+}
+
+const redirectColumns =
+  "id, path, query, reference, reference_id, url, sales_channel_id, created_at, updated_at"
+
+/**
+ * Makes others wait who are about to change any redirect, and returns all there are:
+ * two that are saved at the same time could make a circle together.
+ */
+async function lockRedirects(
+  sharedContext: Context
+): Promise<PreviousRedirect[]> {
+  await lockKeys(["storefront_studio_redirects"], sharedContext)
+  return await read<PreviousRedirect>(
+    `select ${redirectColumns} from storefront_studio_redirect
+     where deleted_at is null`,
+    [],
     sharedContext
   )
 }

@@ -4,7 +4,10 @@ Each version has what a store notices, and **what an update asks of it** in bold
 
 ## Unreleased
 
-Nothing yet.
+**To update,** run `npx medusa db:migrate` once.
+
+- **Redirects from any old address,** such as `/shop/towel.html?id=12` of an earlier shop, to content, a product, a collection, a category or a typed address, for all sales channels or one. For now they are written through the new admin routes at [`/admin/content/redirects`](packages/plugin/README.md#redirects) or the workflows `storefrontStudioCreateRedirectsWorkflow`, `storefrontStudioUpdateRedirectsWorkflow` and `storefrontStudioDeleteRedirectsWorkflow`. The new events `storefront_studio.redirect.created`, `.updated` and `.deleted`, which are `RedirectEvents`, tell of each change (D26).
+- **One store route for every redirect:** [`GET /store/content/redirects?path=…`](packages/plugin/README.md#get-storecontentredirects) takes the whole address that a visitor opened, and answers for typed redirects and for the addresses that an entry had before. **To use typed redirects, change your storefront to ask it** before it shows a `404`, and refresh what it caches after the new events. The route `GET /store/content/redirects/:type/:slug` stays as it is. `apps/storefront` asks the new one, now also for products, collections and categories (D26).
 
 ## 0.2.0 (2027-01-01)
 

@@ -12,5 +12,10 @@ export const generateMetadata = async (props: Props) =>
   listingMetadata(await collectionOf(props))
 
 export default async function Collection(props: Props) {
-  return <ListingPage {...await collectionOf(props)} />
+  return (
+    <ListingPage
+      {...await collectionOf(props)}
+      query={await props.searchParams}
+    />
+  )
 }

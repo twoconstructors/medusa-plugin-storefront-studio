@@ -778,6 +778,27 @@ Those in bold are required to publish. Be ready for an empty one all the same, s
 
 A Product grid shows either chosen products or one collection. `source` says which, and the other one is empty. `limit` is the most products to show, from 1 to 100. `products` has all that were chosen, up to 100, so leave out what Medusa does not return before you cut at `limit`. [`apps/storefront`](../../apps/storefront/lib/products.ts) has an example.
 
+### `GET /store/content/redirects`
+
+Where a visitor goes on who opened an address at which your storefront has nothing. Ask it before you show a `404` of any kind, also for a product, in the language of the visitor. `path` is the whole address, encoded as one parameter: `/store/content/redirects?path=%2Fshop%2Ftowel.html%3Fid%3D12`.
+
+```json
+{ "redirect": { "url": "/products/towel", "is_typed": false } }
+```
+
+It looks for these, in this order:
+
+1. **An entry that is live at the address,** by [the option `paths`](#paths). Then there is no redirect, and the answer is the `404`.
+2. **[A redirect that was typed](#redirects).** One whose target visitors cannot reach now does not count.
+3. **An entry that had the address before,** as the next route has it, of any type.
+
+- **`url`** is made as that of [a link](#get-storecontententriestypeslug), or is the address that was typed for the redirect, which can also lead to another website.
+- **`is_typed`** is `true` for a typed `url`, which is meant as it is. When your addresses have a language, put it before the others only, and before a typed one when you asked without the language.
+- **An old address can have a language too,** such as `/de/alt.html`. When yours begin with one, ask first with the whole address and then without the language, as [`apps/storefront`](../../apps/storefront/lib/moved.ts) does.
+- **The answer is the same `404`** as above when there is nothing, and a `400` without a `path`.
+
+Use a permanent redirect, such as `308`, but do not let browsers keep it: a page can be at the address one day.
+
 ### `GET /store/content/redirects/:type/:slug`
 
 Where the page is now that had this address before. Ask it after a `404` for a page, in the same language, and send the visitor there. With `/page/about`, for a page that is at `/about-us` now:
@@ -1039,6 +1060,11 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/placements` | Lists the homepages and whose site settings there are, as `{ id, role, sales_channel_id, entry_id }` with the `role` `homepage` or `settings`, with `offset` and `limit` |
 | `POST /admin/content/placements` | Sets or replaces a homepage, at once |
 | `DELETE /admin/content/placements/:id` | Removes a channel's own homepage, so that the default takes over |
+| `GET /admin/content/redirects` | [Lists the redirects](#redirects) that were typed, with filters, sorting, `offset` and `limit` |
+| `POST /admin/content/redirects` | Adds one, at once |
+| `GET /admin/content/redirects/:id` | Returns one as `{ redirect }` |
+| `POST /admin/content/redirects/:id` | Changes what you send of it, at once |
+| `DELETE /admin/content/redirects/:id` | Deletes one for good |
 | `GET /admin/content/definitions` | [Describes the content types and blocks](#content-types-and-blocks), with their fields |
 | `GET /admin/content/images` | [Lists the images](#images) of the media library, with filters, sorting, `offset` and `limit` |
 | `POST /admin/content/images` | Uploads one image |
@@ -1123,7 +1149,30 @@ An entry that is not in a list also has the addresses that it had while it was p
 { "old_addresses": [{ "locale": null, "slug": "about", "stopped_at": "2027-01-01T10:00:00.000Z" }] }
 ```
 
-`locale` is `null` for an address of the original, which counts in every language. [A storefront sends visitors](#get-storecontentredirectstypeslug) from there to the page. An address that the page gets back is no longer in the list. `old_addresses` is `null` when it could not be read; the rest of the answer is right, and a change that you sent is saved. Nobody can add or remove one by hand.
+`locale` is `null` for an address of the original, which counts in every language. [A storefront sends visitors](#get-storecontentredirectstypeslug) from there to the page. An address that the page gets back is no longer in the list. `old_addresses` is `null` when it could not be read; the rest of the answer is right, and a change that you sent is saved. Nobody can add or remove one by hand. For any other address there are redirects.
+
+### Redirects
+
+From an old address that no page ever had, such as one of an earlier shop, to where visitors should go:
+
+```json
+{
+  "path": "/shop/towel.html?id=12",
+  "reference": "product",
+  "reference_id": "prod_01…",
+  "sales_channel_id": null
+}
+```
+
+Post this to `/admin/content/redirects`. The answer is `{ redirect }`, with the same keys, `url`, an `id`, `created_at` and `updated_at`. It counts at once.
+
+- **`path`** starts with one `/` and can have parameters. It is the same with and without a slash at the end, encoded or not, and with its parameters in any order, and comes back in one form, without that slash. Capitals count. A visitor can have more parameters than it names: of several redirects, the one that names the most counts.
+- **It leads to a target or to a `url`.** `reference` is what is before the colon in [a link](#write-a-link), such as `page`, `product`, `collection`, `category`, `post` or a type of your store, and `reference_id` the id after it. The target has to exist, but not to be visible yet. `url` is a path, such as `/sale`, or starts with `https://` or `http://`. To change where a redirect leads, send the new target or the new `url` alone.
+- **`sales_channel_id`** is one channel, or `null` for all, which is also what leaving it out means. An address can have one redirect for all channels and one for each. A channel's own counts for a request with that channel alone. It is deleted with the channel.
+- **What is live at an address is not led away from.** The redirect counts when nothing is there any more.
+- **The answer to a wrong one** is a `400` with `code: "invalid_redirects"`. `errors` has every problem with its `path`, which is the name of the key, a `code` and a `message`. The codes are `invalid_address`, also for the storefront's `/`, `address_in_use`, `invalid_link`, `required`, `circle` for a `url` that leads back in the end, `unknown_channel`, and for a target that does not exist those of [a link](#manage-content).
+
+`GET /admin/content/redirects` returns `{ redirects, count, offset, limit }`. It takes `q`, which looks in the `path` and the `url`, `sales_channel_id` with one value or several, which finds only the channels' own, and `order` with `path` or `created_at`, with a leading `-` for descending. The last one that was added comes first when you leave `order` out.
 
 ### Describe a product, a collection or a category
 
@@ -1519,6 +1568,7 @@ What visitors sent through a contact form. A role of Medusa needs the permission
 | `storefront_studio.entry.unpublished` | A live entry was taken offline |
 | `storefront_studio.entry.deleted` | An entry was deleted |
 | `storefront_studio.placement.changed` | A homepage was set, replaced or removed |
+| `storefront_studio.redirect.created`, `.updated` and `.deleted` | [A redirect](#redirects) was added, changed or deleted. Each has its `{ id }` |
 | `storefront_studio.image.updated` | An alt text of an image was changed, in any language |
 | `storefront_studio.form.submitted` | A visitor sent a message through a contact form |
 
@@ -1628,7 +1678,7 @@ storefrontStudioPublishEntryWorkflow.hooks.validate(async ({ type, content }) =>
 })
 ```
 
-The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow`, `storefrontStudioDeleteImageWorkflow`, `storefrontStudioDeleteFormMessageWorkflow` and `storefrontStudioSubmitFormWorkflow`, which does not check whether the form is live. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
+The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow`, `storefrontStudioDeleteImageWorkflow`, `storefrontStudioCreateRedirectsWorkflow`, `storefrontStudioUpdateRedirectsWorkflow`, `storefrontStudioDeleteRedirectsWorkflow`, which each take several at once, `storefrontStudioDeleteFormMessageWorkflow` and `storefrontStudioSubmitFormWorkflow`, which does not check whether the form is live. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
 
 `storefrontStudioDeleteChannelEntryWorkflow` deletes the [site settings](#site-settings) of a sales channel that is gone. The plugin runs it by itself for each channel that is deleted in Medusa. Run it only for settings that were left over after an error. The server's log then names the channel:
 

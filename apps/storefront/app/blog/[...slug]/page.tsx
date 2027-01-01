@@ -12,5 +12,10 @@ export const generateMetadata = async (props: Props) =>
 
 /** Where the plugin's option `paths` says that a post is. */
 export default async function Post(props: Props) {
-  return <PostPage {...await postOf(props)} />
+  return (
+    <PostPage
+      {...await postOf(props)}
+      query={await props.searchParams}
+    />
+  )
 }

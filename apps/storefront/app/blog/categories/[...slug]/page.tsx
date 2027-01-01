@@ -15,6 +15,10 @@ export const generateMetadata = async (props: Props) =>
 
 /** Where the plugin's option `paths` says that a category of posts is. */
 export default async function Category(props: Props) {
-  const { page } = await props.searchParams
-  return <CategoryPage {...await categoryOf(props)} page={page} />
+  return (
+    <CategoryPage
+      {...await categoryOf(props)}
+      query={await props.searchParams}
+    />
+  )
 }

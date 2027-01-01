@@ -1,8 +1,8 @@
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
 import { decodedPart } from "../lib/address"
 import { getSettings } from "../lib/content"
 import { metadataOf } from "../lib/metadata"
+import { movedOrMissing, type Query } from "../lib/moved"
 import { getProductPage } from "../lib/product-page"
 import { ProductContent } from "./product-content"
 
@@ -31,10 +31,17 @@ export async function productMetadata(props: Props): Promise<Metadata> {
   )
 }
 
-export async function ProductPage(props: Props) {
+export async function ProductPage({
+  query,
+  ...props
+}: Props & {
+  /** What is after the `?` of the address. */
+  query: Query
+}) {
   const found = await find(props)
   if (!found) {
-    notFound()
+    const path = `/products/${decodeURIComponent(props.handle)}`
+    return await movedOrMissing(path, props.locale, query)
   }
   return <ProductContent {...found} />
 }
