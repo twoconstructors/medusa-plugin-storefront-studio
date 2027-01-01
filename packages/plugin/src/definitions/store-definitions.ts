@@ -77,10 +77,13 @@ const PREFIX = /^[a-z][a-z0-9]*$/
 /** The largest number that a column for whole numbers can hold. */
 const MAX_INTEGER = 2 ** 31 - 1
 
-/** The column that each kind of a field needs, as `model` names it. */
+/**
+ * The column that each kind of a field needs, as `model` names it. `null` for one whose
+ * live values are in a table of the plugin.
+ */
 const COLUMNS: Record<
   Exclude<FieldKind, "list">,
-  { column: string; canBeTranslatable: boolean }
+  { column: string; canBeTranslatable: boolean } | null
 > = {
   text: { column: "text", canBeTranslatable: true },
   textarea: { column: "text", canBeTranslatable: true },
@@ -89,7 +92,7 @@ const COLUMNS: Record<
   link: { column: "text", canBeTranslatable: true },
   select: { column: "text", canBeTranslatable: false },
   collection: { column: "text", canBeTranslatable: false },
-  products: { column: "array", canBeTranslatable: false },
+  products: null,
   number: { column: "number", canBeTranslatable: false },
   date: { column: "text", canBeTranslatable: false },
   entries: { column: "array", canBeTranslatable: false },
@@ -606,13 +609,24 @@ function checkField(
     throw malformed(`${path}.nameOf`, "left out: only a menu's items have it")
   }
   const found = columnsOf(model).get(name)
+  const expected = COLUMNS[field.kind]
+  if (!expected) {
+    // Until 0.2.0, such a field had a column, which nothing would read any more.
+    if (found) {
+      throw malformed(
+        path,
+        `a field without a column: the plugin keeps its ${field.kind} in a table of its own, so take "${name}" out of the model "${model.name}", make and run a migration for it, and publish the entries with this field again`
+      )
+    }
+    return
+  }
   if (!found) {
     throw malformed(
       path,
       `a field with a column, but the model "${model.name}" has no "${name}"`
     )
   }
-  const { column, canBeTranslatable } = COLUMNS[field.kind]
+  const { column, canBeTranslatable } = expected
   if (found.dataType.name !== column || found.computed) {
     throw malformed(
       path,

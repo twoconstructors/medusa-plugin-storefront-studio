@@ -66,6 +66,7 @@ medusaIntegrationTestRunner({
           "storefront_studio_post_in_category",
           "storefront_studio_product_description",
           "storefront_studio_product_grid",
+          "storefront_studio_product_in_entry",
           "storefront_studio_rich_text",
           "storefront_studio_settings",
           "storefront_studio_social_link",
@@ -103,6 +104,8 @@ medusaIntegrationTestRunner({
             "IDX_storefront_studio_entry_locale_slug_locale",
             // For where an image is used.
             "IDX_storefront_studio_image_usage_image_id",
+            // For the live entries that show a product.
+            "IDX_storefront_studio_product_in_entry_product_id",
           ])
         )
         // As the list asks for what is live, or PostgreSQL would not use it. The
@@ -285,6 +288,7 @@ medusaIntegrationTestRunner({
           "StorefrontStudioPostInCategory",
           "StorefrontStudioProductDescription",
           "StorefrontStudioProductGrid",
+          "StorefrontStudioProductInEntry",
           "StorefrontStudioRichText",
           "StorefrontStudioSettings",
           "StorefrontStudioSocialLink",
@@ -315,9 +319,9 @@ medusaIntegrationTestRunner({
         ]) {
           const table = toTableName(definition.model)
           // The items of a list are in a table of their own, and so are the
-          // categories of a post.
+          // categories of a post and the products of any field.
           const fields = Object.entries(definition.fields).filter(
-            ([, { kind }]) => kind !== "list" && kind !== "entries"
+            ([, { kind }]) => !["list", "entries", "products"].includes(kind)
           )
 
           expect(names).toEqual(

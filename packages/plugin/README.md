@@ -223,7 +223,7 @@ blocks: [
 | `field.text()`, `field.textarea()`, `field.richText()`, `field.image()`, `field.link()` | `model.text()`, with `.translatable()` when it can be translated |
 | `field.select({ options })`, `field.collection()` | `model.text()` |
 | `field.date()` | `model.text()`. It is a day without a time, stored as `2027-01-31` |
-| `field.products()` | `model.array()` |
+| `field.products()` | None: the plugin keeps the products of live content in a table of its own. A column with the field's name stops the server |
 | `field.number({ min, max, default })` | `model.number()` |
 | `field.boolean()` | `model.boolean()` |
 | `field.list({ itemLabel, model, fields })` | None: its items have a model of their own |
@@ -548,7 +548,7 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 - **A Product grid** shows chosen products or a collection. Choose which at the top of its form; the other choice is kept, and is there again when you switch back. **Limit** is the most products that visitors see, from 1 to 100.
 - **To choose products,** click **Choose products**, or **Edit** when there are some. A drawer lists the products of your Medusa store, with a search, filters and sorting. Tick up to 100. They are added in the order in which you tick them, after those that are there, and a tick stays while you search or turn the page. **Save** puts the choice in the form, and **Cancel** leaves it as it was. Drafts are marked, and can be chosen too: visitors do not see a product until it is published and in the storefront's sales channel.
 - **A chosen product's menu,** which opens when you click the product, moves it earlier or later, or removes it. <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> on the product moves it too.
-- **A product or a collection that was deleted** in Medusa says so in the form. The page cannot be published until you remove it or choose another one. When the names could not be loaded, or your role may not see them, the form says that instead and keeps the choice.
+- **A product or a collection that was deleted** in Medusa says so in the form. A deleted product goes from the live page by itself. The page cannot be published until you remove it or choose another one. When the names could not be loaded, or your role may not see them, the form says that instead and keeps the choice.
 - **A link of a button** is typed, or chosen with the button beside it: a page, an entry of your store's own types, a product, a collection or a product category, by its name. A chosen one goes along when the address changes, and the field says why visitors do not see it now, such as for a page that is not published.
 - **Rich text** has two sizes of headings, bold, italic, bulleted and numbered lists, line breaks and links. Text that you paste keeps these and loses everything else, such as colours, images and unsafe links; a table becomes a line of text for each row. <kbd>Alt</kbd> with <kbd>F10</kbd> goes from the text to its buttons, and the arrow keys go from one to the next.
 - **An image** shows its picture, its name and its alt text. **Add image** or **Replace** opens the library of [Media](#media) beside the form, with the same search, filters and sorting. Choose an image and click **Use image**. **Upload** adds new ones there, or drop them on the library; the first of them is then chosen. The bin takes the image off the page and keeps it in the library.
@@ -1641,3 +1641,5 @@ const { result } = await storefrontStudioDeleteChannelEntryWorkflow(container).r
 `result.deleted` is what was deleted, or `null`. It does nothing while the channel exists, and refuses a `role` such as `homepage`, whose page is not the channel's own.
 
 `storefrontStudioDeleteRecordEntryWorkflow` does the same for what is for a product, a collection or a category that is gone. Its `input` is `{ type: "category", record_id: "pcat_01…" }`, with the id that the log names.
+
+`storefrontStudioRemoveProductWorkflow` takes a product that is gone out of everything that is live, and returns `{ entry_ids }` with the entries that had it. Drafts keep it, with a warning. The plugin runs it for each product that is deleted in Medusa. Its `input` is `{ product_id: "prod_01…" }`.
