@@ -74,15 +74,18 @@ export const checkScheduleStep = createStep(
 )
 
 /**
- * The end of what is scheduled already, or else that of what is live, unless that
- * comes before the new start: then it is only about what is live until there.
+ * The end of what is scheduled already, if it is still to come, or else that of what
+ * is live, unless that comes before the new start: then it is only about what is live
+ * until there.
  */
 function endToKeep(
   { scheduled, ends_at }: EntryWith<Draft>,
   startsAt: Date | string
 ): string | null {
   if (scheduled) {
-    return scheduled.ends_at
+    return scheduled.ends_at !== null && new Date(scheduled.ends_at) > new Date()
+      ? scheduled.ends_at
+      : null
   }
   return ends_at !== null && new Date(ends_at) > new Date(startsAt)
     ? ends_at

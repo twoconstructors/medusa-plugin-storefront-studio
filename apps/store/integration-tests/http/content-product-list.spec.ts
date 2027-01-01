@@ -186,6 +186,9 @@ medusaIntegrationTestRunner({
                 status: "changed",
                 created_at,
                 published_at,
+                ends_at: null,
+                end_refusal: null,
+                scheduled: null,
                 live: { title: "", slug: "" },
                 placements: [],
                 draft: {

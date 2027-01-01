@@ -10,6 +10,7 @@ import {
   type Definition,
   type DraftContent,
   type RecordIds,
+  type StoredContent,
 } from "../../definitions"
 import { recordIdsOf } from "./entries"
 import type { OldAddressRow } from "./old-addresses"
@@ -104,12 +105,14 @@ export type PreviousLive = {
   old_addresses: OldAddressRow[]
   /** What was scheduled, which a publish takes away. */
   scheduled?: ScheduledRow | null
-  /** What a publish changed in the own fields of the draft, if anything. */
+  /** The end that a publish gave it. */
+  ends_at?: string | null
+  /** What a publish changed in the draft, if anything. */
   completed?: {
     /** Of the draft, which keeps it. */
     revision: number
-    before: DraftContent["fields"]
-    after: DraftContent["fields"]
+    /** What the draft was before. */
+    content: StoredContent
   }
 }
 

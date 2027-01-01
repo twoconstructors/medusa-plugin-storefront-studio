@@ -19,7 +19,8 @@ export type ScheduleEntryWorkflowInput = {
   starts_at: Date | string
   /**
    * When it goes offline again, `null` for never. Without it, the end that there is
-   * stays. That of what is live counts only if it is after the start.
+   * stays, if it is still to come. That of what is live counts only if it is after
+   * the start.
    */
   ends_at?: Date | string | null
   /**

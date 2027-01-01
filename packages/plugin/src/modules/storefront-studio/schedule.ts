@@ -49,6 +49,8 @@ export type ScheduledRow = Pick<
 /** What a change of a schedule did, so that it can be undone. */
 export type PreviousSchedule = {
   entry_id: string
+  /** The last version in the history then. A publish since keeps its own state. */
+  published_id: string | null
   /** The scheduled version that the change left, if any. */
   left_id: string | null
   /** The one that it took away. */

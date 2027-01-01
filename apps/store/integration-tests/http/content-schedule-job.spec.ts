@@ -166,7 +166,8 @@ medusaIntegrationTestRunner({
       await until(() => events.length === 2)
       events = []
       await letCome(id, "starts_at")
-      const [{ starts_at }] = await versions(id, "scheduled")
+      // The server's own job can have been first, so the status is not asked for.
+      const starts_at = (await versions(id)).find((row) => row.starts_at)?.starts_at
 
       await run()
 
@@ -310,6 +311,54 @@ medusaIntegrationTestRunner({
       expect(await title(id)).toEqual(["Von Hand"])
     })
 
+    it("uses up what it overwrites in Medusa in a draft that was saved since", async () => {
+      const german = (value: string, replaces?: string) => ({
+        title: "Sale",
+        slug: "sale",
+        translations: { "de-DE": { title: { value, replaces } } },
+      })
+      const medusa = getContainer().resolve(Modules.TRANSLATION)
+      const { id } = await create(german("Verkauf"))
+      await publish(id)
+      const edit = async () => {
+        const [row] = await medusa.listTranslations({ reference_id: id })
+        await medusa.updateTranslations({
+          id: row.id,
+          translations: { title: "Von Hand" },
+        })
+      }
+      await edit()
+      await save(id, 1, german("Ausverkauf", "Von Hand"))
+      const { scheduled } = await schedule(id, {
+        revision: 2,
+        starts_at: inHours(1),
+      })
+      const { draft } = await save(id, 2, german("Räumung", "Von Hand"))
+
+      await expect(
+        failingPublishWorkflow(getContainer()).run({
+          input: { id, revision: 2, scheduled_id: scheduled.id, user_id: null },
+        })
+      ).rejects.toThrow()
+      expect((await read(id)).draft).toEqual({
+        ...draft,
+        // Medusa moves it with each change of the row.
+        saved_at: expect.any(String),
+      })
+
+      await letCome(id, "starts_at")
+      await run()
+      expect((await read(id)).draft.translations["de-DE"].title).toEqual({
+        value: "Räumung",
+        original: "Sale",
+      })
+
+      await edit()
+      const { status, data } = await post(`/${id}/publish`, { revision: 3 })
+      expect(status).toBe(400)
+      expect(data.errors).toMatchObject([{ code: "changed_in_medusa" }])
+    })
+
     it("puts everything back when a later step fails", async () => {
       const { id } = await createLive("Sale", "sale")
       await save(id, 1, { title: "Summer sale", slug: "summer-sale" })
@@ -419,14 +468,21 @@ medusaIntegrationTestRunner({
       it("is tried again for ten minutes when it was no refusal", async () => {
         const { id } = await create({ title: "Broken", slug: "sale" })
         await schedule(id, { revision: 1, starts_at: inHours(1) })
-        await letCome(id, "starts_at", 5)
+        // No server ran at its time, which is no reason not to try it again.
+        await letCome(id, "starts_at", 30)
 
+        await run()
         await run()
         expect((await read(id)).scheduled.refusal).toBeNull()
         expect(await notifications(id)).toEqual([])
 
-        await letCome(id, "starts_at", 11)
-        await run()
+        const later = Date.now() + 11 * 60 * 1000
+        const now = jest.spyOn(Date, "now").mockReturnValue(later)
+        try {
+          await run()
+        } finally {
+          now.mockRestore()
+        }
         expect((await read(id)).scheduled.refusal).toMatchObject({
           code: null,
           message: "Something failed. The server's log says what.",

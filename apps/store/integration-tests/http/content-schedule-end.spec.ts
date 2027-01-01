@@ -10,6 +10,7 @@ import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
 import runSchedule from "medusa-plugin-storefront-studio/jobs/storefront-studio-schedule"
 import {
   storefrontStudioChangeEndWorkflow,
+  storefrontStudioPublishEntryWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
 
@@ -31,6 +32,20 @@ const failingEndWorkflow = createWorkflow(
   "failing-end",
   function (input: { id: string; ends_at: string | null }) {
     storefrontStudioChangeEndWorkflow.runAsStep({ input })
+    failStep()
+    return new WorkflowResponse(null)
+  }
+)
+
+const failingPublishWorkflow = createWorkflow(
+  "failing-publish-with-end",
+  function (input: {
+    id: string
+    revision: number
+    user_id: string | null
+    ends_at: string | null
+  }) {
+    storefrontStudioPublishEntryWorkflow.runAsStep({ input })
     failStep()
     return new WorkflowResponse(null)
   }
@@ -265,6 +280,39 @@ medusaIntegrationTestRunner({
       expect(after.scheduled.ends_at).toBeNull()
     })
 
+    it("does not keep an end that has passed in a new time", async () => {
+      const { id } = await create({ title: "Sale", slug: "sale" })
+      await schedule(id, {
+        revision: 1,
+        starts_at: inHours(1),
+        ends_at: inHours(2),
+      })
+      await letCome(id, "ends_at")
+
+      const { scheduled } = await schedule(id, { starts_at: inHours(3) })
+
+      expect(scheduled.ends_at).toBeNull()
+    })
+
+    it("hands an address over at one time", async () => {
+      const at = new Date(Date.now() - 60 * 1000)
+      const next = await create({ title: "Next", slug: "sale" })
+      await schedule(next.id, { revision: 1, starts_at: inHours(2) })
+      const old = await createLive("Old", "sale", { ends_at: inHours(2) })
+      await dbConnection.raw(
+        `update storefront_studio_entry_version
+         set starts_at = case when status = 'scheduled' then ?::timestamptz end,
+           ends_at = case when status = 'published' then ?::timestamptz end
+         where entry_id in (?, ?)`,
+        [at, at, old.id, next.id]
+      )
+
+      await run()
+
+      expect((await read(old.id)).live).toBeNull()
+      expect((await read(next.id)).live).toMatchObject({ slug: "sale" })
+    })
+
     it("ends in the same run when the start was late", async () => {
       const { id } = await create({ title: "Sale", slug: "sale" })
       await schedule(id, {
@@ -373,6 +421,24 @@ medusaIntegrationTestRunner({
       ).rejects.toMatchObject({ code: "schedule_changed" })
 
       expect((await read(id)).status).toBe("published")
+    })
+
+    it("keeps an end that was chosen during a publish that is undone", async () => {
+      const { id } = await createLive("Sale", "sale", { ends_at: inHours(1) })
+      await save(id, 1, { title: "New sale", slug: "sale" })
+      const fail = () =>
+        failingPublishWorkflow(getContainer()).run({
+          input: { id, revision: 2, user_id: null, ends_at: inHours(3) },
+        })
+      const before = await read(id)
+
+      await expect(fail()).rejects.toThrow()
+      expect(await read(id)).toEqual(before)
+
+      const chosen = inHours(4)
+      meanwhile = async () => await change(`/${id}/end`, { ends_at: chosen })
+      await expect(fail()).rejects.toThrow()
+      expect(await read(id)).toEqual({ ...before, ends_at: chosen })
     })
 
     it("is put back when a later step fails, unless it was changed since", async () => {

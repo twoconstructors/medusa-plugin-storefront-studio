@@ -22,7 +22,7 @@ Medusa has the pair `starts_at` and `ends_at` on price lists, and compares them 
 
 **It is checked twice,** when it is scheduled and when it goes live, because an address can be taken in between.
 
-**What is refused stays as it was and is not tried again.** The reason is kept on the version, in `refusal`, and the admin gets a notification. Only a person can solve it, and a new time is a new try. A failure that is no refusal, such as a lost connection, is tried again for ten minutes after the time, and then counts as one.
+**What is refused stays as it was and is not tried again.** The reason is kept on the version, in `refusal`, and the admin gets a notification. Only a person can solve it, and a new time is a new try. A failure that is no refusal, such as a lost connection, is tried again for ten minutes after the first failure, and then counts as one.
 
 **A publish takes the schedule away,** and its undo brings it back. Taking an entry offline leaves it.
 

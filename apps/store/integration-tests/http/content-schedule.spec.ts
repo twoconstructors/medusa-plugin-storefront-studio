@@ -459,6 +459,21 @@ medusaIntegrationTestRunner({
         expect((await read(id)).scheduled).toEqual(scheduled)
       })
 
+      it("does not bring back a schedule from before a publish", async () => {
+        const { id } = await create({ title: "Sale", slug: "sale" })
+        await schedule(id, { revision: 1, starts_at: inHours(1) })
+        meanwhile = async () => await publish(id, 1)
+
+        await expect(
+          failingCancelWorkflow(getContainer()).run({ input: { id } })
+        ).rejects.toThrow()
+
+        expect(await read(id)).toMatchObject({
+          status: "published",
+          scheduled: null,
+        })
+      })
+
       it("leaves what was changed since", async () => {
         const { id } = await create({ title: "Sale", slug: "sale" })
         let later: Row = {}
