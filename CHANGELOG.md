@@ -4,7 +4,7 @@ Each version has what a store notices, and **what an update asks of it** in bold
 
 ## Unreleased
 
-- **Content for collections and product categories:** each can have a rich text and blocks, with the drafts, translations and history that a product's description has (D21). `POST /admin/content/entries` takes `{ type: "collection", collection_id }` or `{ type: "category", category_id }`. Every entry, the events and "Used in" of an image have the new keys `collection_id` and `category_id`, which are `null` for everything else. **Run `npx medusa db:migrate` after the update:** it creates their two tables.
+- **Content for collections and product categories:** each can have a rich text and blocks, with the drafts, translations and history that a product's description has (D21). `POST /admin/content/entries` takes `{ type: "collection", collection_id }` or `{ type: "category", category_id }`. Every entry, the events and "Used in" of an image have the new keys `collection_id` and `category_id`, which are `null` for everything else. A storefront reads the content at `GET /store/content/collections/:collection_id` and `GET /store/content/categories/:category_id`; that of a category is there only while the category and all above it are active and not internal. **When a collection or a category is deleted in Medusa, its content is deleted for good.** The workflow `storefrontStudioDeleteRecordEntryWorkflow` deletes what an error left over. New codes are `belongs_to_collection` and `belongs_to_category`. `GET /admin/content/links` now asks for Medusa's permission on collections and on categories for a link to one, and no longer for that on products. **Run `npx medusa db:migrate` after the update:** it creates their two tables.
 
 ## 0.1.0 (2026-12-31)
 

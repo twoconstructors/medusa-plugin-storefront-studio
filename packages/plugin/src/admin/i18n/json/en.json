@@ -1066,7 +1066,7 @@
           "unknown_product": "This product doesn’t exist any more",
           "unknown_collection": "This collection doesn’t exist any more",
           "unknown_category": "This category doesn’t exist any more",
-          "not_allowed": "Your role may not see products"
+          "not_allowed": "Your role may not see what this leads to"
         },
         "lists": {
           "page": {

@@ -382,7 +382,7 @@ medusaIntegrationTestRunner({
             type,
             ...ids,
             slug: null,
-            locales: expect.any(Array),
+            locales: [],
           })
         }
       })
@@ -411,7 +411,7 @@ medusaIntegrationTestRunner({
         ])
       })
 
-      it("is in no list of pages, and at no address", async () => {
+      it("is in no list of pages", async () => {
         const entry = await create()
         await change(`/${entry.id}/publish`, { revision: 1 })
 

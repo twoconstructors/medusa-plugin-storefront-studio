@@ -12,7 +12,7 @@ import {
   withHandle,
   withSlug,
 } from "./link-targets"
-import { mayRead } from "./may-read"
+import { mayRead, RECORD_RESOURCES } from "./may-read"
 import { describeProducts } from "./product-visibility"
 import { storeLanguages } from "./store-languages"
 
@@ -36,7 +36,7 @@ export type LinkStatus =
   | "inactive_above"
   /** There is no such target. */
   | "unknown"
-  /** The role may not read products, and so neither collections nor categories. */
+  /** The role may not read products, collections or categories. */
   | "not_allowed"
 
 type InLanguage = { name: string; url: string | null; is_enabled: boolean }
@@ -86,17 +86,16 @@ export async function describeLinks(
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
     .getPaths()
   const { others } = await storeLanguages(scope)
-  const mayReadProducts = mayRead(req, "product")
+  const mayReadKind = (kind: TargetKind) =>
+    kind === "page" || mayRead(req, RECORD_RESOURCES[kind])
+  const allowedIds = (kind: TargetKind) =>
+    mayReadKind(kind) ? idsOf(kind) : []
 
   const found: Record<TargetKind, Found[]> = {
     page: await findPages(scope, idsOf("page"), paths),
-    ...(mayReadProducts
-      ? {
-          product: await findProducts(req, idsOf("product"), paths),
-          collection: await findCollections(scope, idsOf("collection"), paths),
-          category: await findCategories(scope, idsOf("category"), paths),
-        }
-      : { product: [], collection: [], category: [] }),
+    product: await findProducts(req, allowedIds("product"), paths),
+    collection: await findCollections(scope, allowedIds("collection"), paths),
+    category: await findCategories(scope, allowedIds("category"), paths),
   }
   const textOf = await translationsOf(
     scope,
@@ -107,8 +106,7 @@ export async function describeLinks(
   return targets.map(({ link, kind, id }) => {
     const target = found[kind].find((target) => target.id === id)
     if (!target) {
-      const status =
-        kind === "page" || mayReadProducts ? "unknown" : "not_allowed"
+      const status = mayReadKind(kind) ? "unknown" : "not_allowed"
       return { link, kind, status, ...NOTHING }
     }
     const { status, name, url, sales_channel_ids, own = {} } = target

@@ -18,12 +18,17 @@ The page of a collection or a product category needs more than its products: an 
 
 **The first draft** of a category comes from Medusa's plain description and its translations. That of a collection is empty.
 
-**The permission** to create one is Medusa's own to read collections or categories.
+**The Store API** has `GET /store/content/collections/:collection_id` and `GET /store/content/categories/:category_id`, in the shape of the route for products. A collection is visible to every key as long as it is there, because Medusa gives it no status and no channels. A category is visible while it and all above it are active and not internal, as for links ([0015](0015-menus-and-links-to-content.md)). The preview needs only that the record is there, and a form in the blocks that it is visible.
+
+**When one is deleted,** the subscriber that deletes a product's description deletes this too, by the same rules. `storefrontStudioDeleteRecordEntryWorkflow` can be run again for what was left over; the one for products stays and runs it.
+
+**The permission** to create one is Medusa's own to read collections or categories. A name or an address of one, in "Used in" and for a link, asks for the same.
 
 ## Consequences
 
 - A kind of record that is added later needs a line in `definitions/records.ts`, a type, and what Medusa has for finding it, its name and who can see it.
 - Every answer with an entry has two more keys.
+- A category that is hidden or moved hides its content at once, but sends no event of the plugin. A storefront that caches follows Medusa's events too.
 
 ## Alternatives
 

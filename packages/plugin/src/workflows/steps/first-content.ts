@@ -114,7 +114,7 @@ export const firstContentStep = createStep(
       throw new InvalidContentError(errors)
     }
     return new StepResponse(
-      record !== undefined && recordId
+      record !== undefined && recordId != null
         ? await firstDescription(container, { kind: record, id: recordId })
         : isNamed && isRecord(sent)
           ? { title: sent.title }

@@ -10,7 +10,7 @@ import { storeFormsMiddlewares } from "./store/content/forms/middlewares"
 import { storeHomeMiddlewares } from "./store/content/home/middlewares"
 import { storeMenusMiddlewares } from "./store/content/menus/middlewares"
 import { storePreviewMiddlewares } from "./store/content/preview/middlewares"
-import { storeProductsMiddlewares } from "./store/content/products/middlewares"
+import { storeRecordsMiddlewares } from "./store/content/records/middlewares"
 import { storeSettingsMiddlewares } from "./store/content/settings/middlewares"
 
 export default defineMiddlewares({
@@ -26,7 +26,7 @@ export default defineMiddlewares({
     ...storeHomeMiddlewares,
     ...storeMenusMiddlewares,
     ...storePreviewMiddlewares,
-    ...storeProductsMiddlewares,
+    ...storeRecordsMiddlewares,
     ...storeSettingsMiddlewares,
   ],
 })
