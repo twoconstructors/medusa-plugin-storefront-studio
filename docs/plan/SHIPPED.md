@@ -38,3 +38,4 @@ A row is added here when a deliverable is merged.
 | [D32](D32.md) | A permission for content in stores with Medusa's roles | 2027-01-02 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/53 |
 | [D34](D34.md) | The admin's stylesheet in files by screen | 2027-01-02 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/51 |
 | [D33](D33.md) | The service in files by subject | 2027-01-02 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/52 |
+| [D35](D35.md) | The Settings tab follows the chosen language | 2027-01-02 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/55 |
