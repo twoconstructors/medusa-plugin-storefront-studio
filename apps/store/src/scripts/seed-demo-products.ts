@@ -124,8 +124,9 @@ export default async function seedDemoProducts({ container }: ExecArgs) {
   const currencyCodes: string[] = (
     stores[0]?.supported_currencies ?? []
   )
-    .map((currency) => currency?.currency_code)
-    .filter((code): code is string => Boolean(code))
+    // Typed here too: the types of the query are generated, and not in a new clone.
+    .map((currency: { currency_code?: string } | null) => currency?.currency_code)
+    .filter((code: string | undefined): code is string => Boolean(code))
 
   if (!currencyCodes.length) {
     throw new MedusaError(
@@ -209,8 +210,8 @@ export default async function seedDemoProducts({ container }: ExecArgs) {
       id: option.id as string,
       title: option.title as string,
       values: (option.values ?? [])
-        .map((value) => value?.value)
-        .filter((value): value is string => Boolean(value)),
+        .map((value: { value?: string } | null) => value?.value)
+        .filter((value: string | undefined): value is string => Boolean(value)),
     }))
     .filter((option) => option.values.length > 0)
 
