@@ -10,7 +10,7 @@ What the audit before 0.3.0 found and recommended, as far as it is not in 0.3.0 
 | --- | --- | --- | --- | --- |
 | D29 | A limit for the contact form | S1 | nothing, in work | yes |
 | D30 | Old form messages go by themselves, and a hook for a store's own check | S5, S1 | D29 merged | no |
-| D31 | Select and delete several redirects or messages | U1 | nothing | no |
+| D31 | Select and delete several redirects or messages | U1 | nothing, built | no |
 | D32 | A permission for content in stores with Medusa's roles | S2 | the owner's decision | no |
 | D33 | The service in files by subject | P1 | D29, D30 and D31 merged | no |
 | D34 | The admin's stylesheet in files by screen | C1 | D31 merged | no |
