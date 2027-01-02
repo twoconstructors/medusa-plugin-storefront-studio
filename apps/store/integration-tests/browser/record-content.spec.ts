@@ -127,7 +127,6 @@ for (const kind of ["collection", "category"] as const) {
     await expect(section(page)).toContainText("Published")
     await expect(section(page)).toContainText("Light linen")
     await expect(section(page)).toContainText("German (Germany): not started")
-    await setLocales(get, post)
   })
 
   test(`the editor of a ${kind} leads back to it, or to Medusa's list when it is gone`, async ({

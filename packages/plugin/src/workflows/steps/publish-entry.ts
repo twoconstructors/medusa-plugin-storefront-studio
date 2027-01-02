@@ -6,7 +6,7 @@ import {
 import {
   localeAddresses,
   toAddresses,
-} from "../../modules/storefront-studio/live"
+} from "../../modules/storefront-studio/domain/live"
 import type { PublishEntryInput } from "../../modules/storefront-studio/service"
 import { undoLiveChange } from "./medusa-texts"
 

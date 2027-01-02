@@ -31,7 +31,7 @@ import {
   toAddresses,
   type LiveEntry,
   type LiveRow,
-} from "../../../../modules/storefront-studio/live"
+} from "../../../../modules/storefront-studio/domain/live"
 import { targetsOf } from "../../../utils/link-targets"
 import {
   liveTextsOf,
@@ -183,7 +183,7 @@ async function imagesOf(
   }
   const images = await scope
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    .findStoreImages([...new Set(ids)])
+    .listStoreImages([...new Set(ids)])
   const altTexts = await textsIn(
     scope,
     locale,
@@ -293,7 +293,9 @@ function shownBlocks({
         ([name, list]) =>
           [
             name,
-            itemsByBlock(rows[list.model]?.map((row) => withProducts(list, row))),
+            itemsByBlock(
+              rows[list.model]?.map((row) => withProducts(list, row))
+            ),
           ] as const
       )
       return (rows[definition.model] ?? [])

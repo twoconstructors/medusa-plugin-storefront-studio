@@ -1,6 +1,6 @@
 import { z } from "@medusajs/framework/zod"
 import { isStorableText } from "../../../../definitions/storable-text"
-import { redirectOrders } from "../../../../modules/storefront-studio/redirects"
+import { redirectOrders } from "../../../../modules/storefront-studio/domain/redirects"
 import { oneOrSeveral, searchText } from "../../../utils/filter-query"
 import {
   fitsInPage,

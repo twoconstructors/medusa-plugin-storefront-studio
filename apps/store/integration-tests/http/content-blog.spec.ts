@@ -9,33 +9,41 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
-import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import { storefrontStudioPublishEntryWorkflow } from "medusa-plugin-storefront-studio/workflows"
+import {
+  DE,
+  ENTRIES,
+  answer,
+  helpersOf,
+  requestsOf,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
-const DE = "de-DE"
 const DAY = "2026-12-12"
 
 type Updates = Record<"up" | "down", () => Promise<void>>
 
-/** The update that moved the categories of a post out of its row. No entry point has it. */
-const toJoinTable: new () => Updates = require(
-  join(
-    dirname(require.resolve("medusa-plugin-storefront-studio/package.json")),
-    ".medusa/server/src/modules/storefront-studio/migrations",
-    "Migration20270101084656"
-  )
-).Migration20270101084656
+/** An update of the tables. No entry point has them. */
+const migration = (name: string): new () => Updates =>
+  require(
+    join(
+      dirname(require.resolve("medusa-plugin-storefront-studio/package.json")),
+      ".medusa/server/src/modules/storefront-studio/migrations",
+      name
+    )
+  )[name]
+
+/** The update that moved the categories of a post out of its row. */
+const toJoinTable = migration("Migration20270101084656")
+
+/** The one that gave a version columns for parts of its content. */
+const toColumns = migration("Migration20270102162006")
 
 /** What happens between a publish and the later step that fails. */
 let meanwhile: () => Promise<unknown> = async () => undefined
@@ -57,32 +65,26 @@ const failingPublishWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    type Config = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      signIn,
+      setStoreLocales,
+      createChannels,
+      untilWaiting,
+      createStorefront,
+    } = helpersOf(suite)
+    const {
+      post,
+      change,
+      publishEntry: publish,
+    } = requestsOf(suite, () => admin)
+
     let admin: Config
     let webshopKey: string
     let bothKey: string
     let webshop: string
     let outlet: string
-
-    /** An error of axios cannot be sent from a worker, and would hide the test. */
-    const answer = async (request: Promise<Row>): Promise<Row> =>
-      await request.catch(({ response }) => response)
-    const post = async (path: string, body: object = {}): Promise<Row> =>
-      await answer(api.post(`${ENTRIES}${path}`, body, admin))
-    /** A change that has to succeed. Gives back the entry. */
-    const change = async (path: string, body: object = {}): Promise<Row> => {
-      const { status, data } = await post(path, body)
-      expect({ path, status, errors: data.errors ?? data.message }).toEqual({
-        path,
-        status: 200,
-        errors: undefined,
-      })
-      return data.entry
-    }
-    const publish = async ({ id, draft }: Row, more: object = {}) =>
-      await change(`/${id}/publish`, { revision: draft.revision, ...more })
     const save = async ({ id, draft }: Row, changes: Row) => {
       const { title, slug, sales_channel_ids, fields, translations, blocks } =
         draft
@@ -136,7 +138,7 @@ medusaIntegrationTestRunner({
             ...(locale && { "x-medusa-locale": locale }),
           },
         })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const slugs = async (
       query = "",
       options: Parameters<typeof visit>[1] = {}
@@ -148,51 +150,29 @@ medusaIntegrationTestRunner({
     }
     const list = async (query: string): Promise<Row> =>
       (await answer(api.get(`${ENTRIES}?${query}`, admin))).data
+    const run = async (
+      { prototype }: new () => Updates,
+      direction: "up" | "down"
+    ) => {
+      const queries: string[] = []
+      const update: Updates = Object.assign(Object.create(prototype), {
+        addSql: (query: string) => queries.push(query),
+      })
+      await update[direction]()
+      for (const query of queries) {
+        await dbConnection.raw(query)
+      }
+    }
+
+    const keyOf = async (...channels: string[]) =>
+      (await createStorefront(...channels)).headers["x-publishable-api-key"]!
 
     beforeEach(async () => {
-      const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({
-        input: { salesChannelsData: [{ name: "Webshop" }, { name: "Outlet" }] },
-      })
-      webshop = channels[0].id
-      outlet = channels[1].id
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: ["Webshop", "Both"].map((title) => ({
-            title,
-            type: "publishable" as const,
-            created_by: "",
-          })),
-        },
-      })
-      const keyOf = (title: string) => keys.find((key) => key.title === title)!
-      webshopKey = keyOf("Webshop").token
-      bothKey = keyOf("Both").token
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keyOf("Webshop").id, add: [webshop] },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keyOf("Both").id, add: [webshop, outlet] },
-      })
-
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, { supported_locales: [{ locale_code: DE }] })
+      ;[webshop, outlet] = await createChannels("Webshop", "Outlet")
+      webshopKey = await keyOf(webshop)
+      bothKey = await keyOf(webshop, outlet)
+      admin = await signIn("Anna")
+      await setStoreLocales(DE)
     })
 
     it("has what it needs in the answer for a post, in two languages", async () => {
@@ -490,19 +470,6 @@ medusaIntegrationTestRunner({
         (await visit("/post/one")).data.entry.fields.categories.map(
           ({ slug }: Row) => slug
         )
-      /** Waits until one change waits for a lock in the database. */
-      const untilOneWaits = async () => {
-        let count = 0
-        for (let tries = 0; count !== 1 && tries < 100; tries++) {
-          await new Promise((resolve) => setTimeout(resolve, 50))
-          const { rows } = await dbConnection.raw(
-            `select count(*)::int as count from pg_stat_activity
-             where datname = current_database() and wait_event_type = 'Lock'`
-          )
-          count = rows[0].count
-        }
-        expect(count).toBe(1)
-      }
       /** The table: a post, a category and its place. */
       const stored = async (): Promise<[string, string, number][]> => {
         const { rows } = await dbConnection.raw(
@@ -612,7 +579,7 @@ medusaIntegrationTestRunner({
         )
         // It has seen that the category is there, and waits for it.
         const publishing = publish(one)
-        await untilOneWaits()
+        await untilWaiting()
         await holder.raw("delete from storefront_studio_entry where id = ?", [
           care.id,
         ])
@@ -631,19 +598,7 @@ medusaIntegrationTestRunner({
         const two = await livePost("two", { categories: [care.id] })
         await livePost("none")
         await createPost("draft", { categories: [care.id] })
-        const run = async (direction: "up" | "down") => {
-          const queries: string[] = []
-          const migration: Updates = Object.assign(
-            Object.create(toJoinTable.prototype),
-            { addSql: (query: string) => queries.push(query) }
-          )
-          await migration[direction]()
-          for (const query of queries) {
-            await dbConnection.raw(query)
-          }
-        }
-
-        await run("down")
+        await run(toJoinTable, "down")
         // As it was before: the id of a category that was deleted stayed, and a
         // page is none.
         await dbConnection.raw(
@@ -654,7 +609,7 @@ medusaIntegrationTestRunner({
         await dbConnection.raw("delete from storefront_studio_entry where id = ?", [
           gone.id,
         ])
-        await run("up")
+        await run(toJoinTable, "up")
 
         expect(await stored()).toEqual(
           expect.arrayContaining([
@@ -822,7 +777,7 @@ medusaIntegrationTestRunner({
         const service: StorefrontStudioService = getContainer().resolve(
           STOREFRONT_STUDIO_MODULE
         )
-        const cover = await service.addImage({
+        const cover = await service.createImage({
           id: "sfimage_cover",
           file_id: "file_cover",
           url: "https://files.example.com/cover.png",
@@ -902,6 +857,104 @@ medusaIntegrationTestRunner({
           ["Care", 1],
           ["News", 1],
         ])
+      })
+
+      it("reads columns that an update fills as a save does", async () => {
+        const care = await category("Care", "Pflege")
+        const post = await livePost(
+          "one",
+          { categories: [care.id], date: DAY },
+          {
+            sales_channel_ids: [webshop],
+            translations: { [DE]: { slug: "eins" } },
+            blocks: [
+              {
+                type: "faq",
+                fields: {
+                  questions: [
+                    { fields: { question: "Warm?", answer: "Cold." } },
+                  ],
+                },
+              },
+            ],
+          }
+        )
+        await change(`/${post.id}/schedule`, {
+          revision: post.draft.revision,
+          starts_at: "2099-01-01T00:00:00.000Z",
+        })
+        const settings = await change("", { type: "settings" })
+        await change(`/${settings.id}`, {
+          revision: settings.draft.revision,
+          fields: {
+            site_name: "Shop",
+            social_links: [{ fields: { link: "https://a.com" } }],
+          },
+        })
+        const stored = async () => {
+          const { rows: versions } = await dbConnection.raw(
+            `select v.id, e.type, v.status, v.sales_channel_ids, v.date, v.entry_ids,
+               array(select unnest(v.block_ids) order by 1) as block_ids
+             from storefront_studio_entry_version v
+             join storefront_studio_entry e on e.id = v.entry_id
+             order by v.id`
+          )
+          const { rows: translations } = await dbConnection.raw(
+            "select id, slug from storefront_studio_entry_translation order by id"
+          )
+          return { versions, translations }
+        }
+        const before = await stored()
+        const [draft] = before.versions.filter(
+          ({ type, status }: Row) => type === "post" && status === "draft"
+        )
+        const [block] = post.draft.blocks
+        expect(draft).toMatchObject({
+          sales_channel_ids: [webshop],
+          date: DAY,
+          entry_ids: [care.id],
+          block_ids: [block.id, block.fields.questions[0].id].sort(),
+        })
+        expect(before.translations.map(({ slug }: Row) => slug)).toEqual(
+          expect.arrayContaining(["eins", "pflege"])
+        )
+        expect(before.versions.map(({ status }: Row) => status)).toContain(
+          "scheduled"
+        )
+
+        await run(toColumns, "down")
+        // Content that no version of the plugin writes does not stop the update.
+        await dbConnection.raw(
+          `insert into storefront_studio_entry_version
+             (id, entry_id, status, number, revision, title, slug, content)
+           select 'odd_' || n, ?, 'published', 100 + n, 1, '', '', content::jsonb
+           from unnest(?::text[]) with ordinality odd(content, n)`,
+          [
+            post.id,
+            [
+              "{}",
+              '{"blocks":null,"fields":null,"sales_channel_ids":null}',
+              '{"blocks":[null,{"id":"kept","fields":{"date":1,"a":["x"]}}],"fields":{"categories":"x","date":1}}',
+            ],
+          ]
+        )
+        await run(toColumns, "up")
+
+        const after = await stored()
+        const empty = { sales_channel_ids: null, date: null, entry_ids: [] }
+        expect(
+          after.versions.filter(({ id }: Row) => id.startsWith("odd_"))
+        ).toMatchObject([
+          { ...empty, block_ids: [] },
+          { ...empty, block_ids: [] },
+          { ...empty, block_ids: ["kept"] },
+        ])
+        expect({
+          ...after,
+          versions: after.versions.filter(
+            ({ id }: Row) => !id.startsWith("odd_")
+          ),
+        }).toEqual(before)
       })
 
       it("has the description of a category", async () => {

@@ -21,7 +21,7 @@ import {
   productSearch,
   productTick,
 } from "./products"
-import { expect, openAdmin, setLocales, test } from "./test"
+import { expect, openAdmin, setLocales, test, type Row } from "./test"
 
 const DE = "de-DE"
 
@@ -34,8 +34,6 @@ async function addBlock(page: Page, label: string) {
 }
 
 test.beforeEach(({ get, post }) => setLocales(get, post, DE))
-test.afterEach(({ get, post }) => setLocales(get, post))
-
 test("a page is built from all four blocks, translated and published", async ({
   page,
   request,
@@ -138,7 +136,7 @@ test("a page is built from all four blocks, translated and published", async ({
       params: { locale: DE },
     })
   )
-  const faq = entry.blocks.find(({ type }) => type === "faq")
+  const faq = entry.blocks.find(({ type }: Row) => type === "faq")
   expect(faq.fields.questions[0].fields).toEqual({
     question: "Liefert ihr ins Ausland?",
     answer: "Yes, everywhere.",

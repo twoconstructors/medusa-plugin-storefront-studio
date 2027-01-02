@@ -48,3 +48,32 @@ function end(id: string): void {
     turns.delete(id)
   }
 }
+
+/** After this time, the next one no longer waits for one that hangs. */
+const MAX_WAIT = 60 * 1000
+
+let last: Promise<unknown> = Promise.resolve()
+
+/**
+ * Runs the changes that can write texts to Medusa, which takes a second connection to
+ * the database, one after the other on each server: many at once could otherwise hold
+ * every connection, and each would wait for its second one. `inTurn` goes inside it, or
+ * those that wait here would hold the turns of an entry.
+ */
+export function oneAtATime<Result>(
+  run: () => Promise<Result>
+): Promise<Result> {
+  const result = last.then(run)
+  last = last.then(
+    () =>
+      new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, MAX_WAIT)
+        const end = () => {
+          clearTimeout(timer)
+          resolve()
+        }
+        result.then(end, end)
+      })
+  )
+  return result
+}

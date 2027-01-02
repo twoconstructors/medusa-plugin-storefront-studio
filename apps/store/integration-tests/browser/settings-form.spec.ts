@@ -12,6 +12,7 @@ import {
   summary,
   tapHeight,
   watchChanges,
+  waitPastUndo,
 } from "./editor"
 import { picker, pickerButton, storeImage, tile } from "./images"
 import {
@@ -37,9 +38,6 @@ import {
 import { expect, openAdmin, PHONE, titles } from "./test"
 
 const PLACEMENTS = "**/admin/content/placements*"
-/** Longer than a pause in typing that makes another change. */
-const PAUSE = 1_200
-
 /** The way to another section. */
 const section = (page: Page, name: string) =>
   page
@@ -191,14 +189,14 @@ test("each kind of field is saved", async ({ page, request, stored }) => {
     ["Title", "Linen for every day"],
     ["Description", "Woven in Riga"],
   ]) {
-    await field(page, name).fill(text)
+    await field(page, name!).fill(text!)
   }
   for (const [label, name] of [
     ["Logo", "logo.png"],
     ["Sharing image", "share.png"],
   ]) {
     await button(page, `Add image: ${label}`).click()
-    await tile(page, name).click()
+    await tile(page, name!).click()
     await pickerButton(page, "Use image").click()
     await expect(picker(page)).toBeHidden()
     await expect(button(page, `Replace: ${label}`)).toBeFocused()
@@ -338,7 +336,7 @@ test("changes are undone and redone with the keys", async ({
 
   await field(page, "Site name").press("End")
   await page.keyboard.type(" Linen")
-  await page.waitForTimeout(PAUSE)
+  await waitPastUndo(page)
   await field(page, "Phone").fill("112")
   await button(page, "Remove Instagram").click()
   await prompt(page).getByRole("button", { name: "Remove" }).click()

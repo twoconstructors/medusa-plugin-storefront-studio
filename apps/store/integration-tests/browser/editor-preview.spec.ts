@@ -108,7 +108,7 @@ const preview = (page: Page) => editor(page).frameLocator("iframe")
 const headings = (page: Page) => preview(page).getByRole("heading")
 /** The storefront's own window, once it is there. */
 const frameOf = async (page: Page) =>
-  (await (await frameElement(page).elementHandle())!.contentFrame())!
+  (await (await frameElement(page).elementHandle()).contentFrame())!
 const addressBar = (page: Page) => editor(page).locator(".sfs-preview-address")
 /** What is in front of the storefront while the page has no blocks. */
 const noBlocks = (page: Page) =>

@@ -1,8 +1,8 @@
 import type { Context } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
 import { isStorableText } from "../../../definitions/storable-text"
-import type { EntryRow } from "../entries"
-import { EntryInUseError } from "../errors"
+import type { EntryRow } from "../domain/entries"
+import { EntryInUseError } from "../domain/errors"
 import {
   describeSlot,
   HOMEPAGE,
@@ -16,10 +16,19 @@ import {
   type PlacementSlot,
   type PlacementSummary,
   type PreviousPlacement,
-} from "../placements"
+} from "../domain/placements"
 import { historyOf, lockEntry_, notFound } from "./entries"
 import type { Internals, PlacementRow } from "./internals"
-import { lockKeys, read, singleChannel, textArray, timeOf } from "./sql"
+import {
+  lockKeys,
+  read,
+  readPage_,
+  selection,
+  singleChannel,
+  textArray,
+  timeOf,
+  type Page,
+} from "./sql"
 
 /* Where entries are used. */
 
@@ -37,24 +46,18 @@ export async function findPlacedEntryId(
   return placement?.entry_id
 }
 
-export async function listPlacements(
+export async function listAndCountPlacements_(
   internals: Internals,
-  page: { offset: number; limit: number },
+  page: Omit<Page, "order">,
   sharedContext: Context
-): Promise<{ placements: Placement[]; count: number }> {
-  const from = "from storefront_studio_placement where deleted_at is null"
-  const [{ count }] = await read<{ count: string }>(
-    `select count(*) as count ${from}`,
-    [],
+): Promise<[placements: Placement[], count: number]> {
+  return await readPage_<Placement>(
+    internals,
+    "p.id, p.role, p.sales_channel_id, p.entry_id",
+    selection("storefront_studio_placement p", [], []),
+    { ...page, order: "p.role, p.sales_channel_id nulls first" },
     sharedContext
   )
-  const placements = await read<Placement>(
-    `select id, role, sales_channel_id, entry_id ${from}
-     order by role, sales_channel_id nulls first limit ? offset ?`,
-    [page.limit, page.offset],
-    sharedContext
-  )
-  return { placements, count: Number(count) }
 }
 
 export async function setPlacement_(
@@ -95,7 +98,7 @@ export async function setPlacement_(
   return { row, replaced }
 }
 
-export async function removePlacement_(
+export async function deletePlacement_(
   internals: Internals,
   id: string,
   sharedContext: Context
@@ -125,7 +128,7 @@ export async function removePlacement_(
   return removed
 }
 
-export async function removeChannelPlacements_(
+export async function deleteChannelPlacements_(
   internals: Internals,
   channelId: string,
   sharedContext: Context
@@ -267,8 +270,8 @@ export async function placementsByEntry(
   sharedContext: Context
 ): Promise<Map<string, PlacementSummary[]>> {
   const found = await findPlacements(
-    `entry_id = any(${textArray(entryIds)})`,
-    entryIds,
+    "entry_id = any(?::text[])",
+    [textArray(entryIds)],
     sharedContext
   )
   const result = new Map<string, PlacementSummary[]>()
@@ -297,8 +300,8 @@ export async function findHomepageId(
   const single = singleChannel(channelIds)
   const placements = await findPlacements(
     `role = ? and (sales_channel_id is null
-       or sales_channel_id = any(${textArray(single)}))`,
-    [HOMEPAGE, ...single],
+       or sales_channel_id = any(?::text[]))`,
+    [HOMEPAGE, textArray(single)],
     sharedContext
   )
   // The default comes first.

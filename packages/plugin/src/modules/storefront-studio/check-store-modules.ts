@@ -13,7 +13,7 @@ import {
 import { isRecord } from "../../definitions/is-record"
 import type { StoreBlock } from "../../definitions/registry"
 import { registerStoreDefinitions } from "../../definitions/store-definitions"
-import { malformed } from "./options"
+import { malformed } from "./domain/options"
 
 /** The names of the models that a module has, in the two places that count. */
 type ModelNames = {

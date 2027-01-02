@@ -59,7 +59,7 @@ export default async function prepareDatabase() {
   } catch (error) {
     await drop(database)
     throw new Error(
-      `The database was not made: ${error.message}\n${lastLines("prepare")}`
+      `The database was not made: ${(error as Error).message}\n${lastLines("prepare")}`
     )
   }
   return () => drop(database)
@@ -125,7 +125,7 @@ export async function startStore(worker: number, isCaching: boolean) {
   } catch (error) {
     await stop()
     throw new Error(
-      `The store or the storefront did not start: ${error.message}\n${lastLines(storeLog)}\n${lastLines(storefrontLog)}`
+      `The store or the storefront did not start: ${(error as Error).message}\n${lastLines(storeLog)}\n${lastLines(storefrontLog)}`
     )
   }
   return { url, storefrontUrl, databaseUrl, stop }

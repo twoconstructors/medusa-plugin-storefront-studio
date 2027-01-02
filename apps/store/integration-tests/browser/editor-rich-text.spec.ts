@@ -9,6 +9,7 @@ import {
   richTextBox as box,
   toggle,
   watchChanges,
+  waitPastSave,
 } from "./editor"
 import { expect, openAdmin, PHONE, test } from "./test"
 
@@ -395,7 +396,7 @@ test("a text without anything to read is stored as an empty one", async ({
   const sent = watchChanges(page)
   await button(page, "Bullet list").click()
   await expect(box(page).getByRole("listitem")).toHaveCount(1)
-  await page.waitForTimeout(1_000)
+  await waitPastSave(page)
   expect(sent).toEqual([])
 })
 
@@ -431,8 +432,7 @@ test("a text that is only looked at is not saved again", async ({
   await page.keyboard.press("Escape")
   await expect(linkForm(page)).toBeHidden()
   await field(page, "Title").click()
-  // Longer than the pause that starts a save.
-  await page.waitForTimeout(1_000)
+  await waitPastSave(page)
   await close(page)
   await expect(editor(page)).toBeHidden()
 

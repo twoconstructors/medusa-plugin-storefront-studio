@@ -36,6 +36,8 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **A module with a database of its own** has `database` or `manager` in its options. Medusa also adds the shared `database` to the options of every other module, and marks those with `isSharedConnectionSymbol`.
 - **Removed languages:** Medusa keeps serving their translations. Check `store.supported_locales`.
 
+- **A relation back to the same model,** such as from an entry over a join table to another entry, is left out by Medusa's serializer, so `query.graph` gives `[undefined]` for `in_categories.category.id`. Ask for the column `in_categories.category_id`.
+- **A table that got its foreign key by hand** keeps it when the model gets the relation later, but `plugin:db:generate` adds it again and its `down` drops it. Take both out of the migration by hand.
 - **Raw SQL** must filter on `deleted_at is null`, or PostgreSQL cannot use Medusa's partial indexes. The list of 5,000 pages went from over 5 seconds to 0.1.
 - **Sorting by name** needs `lower()`, or capitals come first.
 
@@ -112,7 +114,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **The local file provider** adds only the time in milliseconds to a file's name, so two uploads with one name at the same moment overwrite each other. Give each file a name of its own.
 - **The address of a local file** starts with `http://localhost:9000/static`, unless the provider's `backend_url` says otherwise. On another port, as in the browser tests, an image is stored but not shown, so a test that looks at one answers that request itself.
 - **A file's `content`** is read as base64 only when it is written exactly as Node writes it. With line breaks, without padding or as base64url, its characters are stored instead.
-- **`deleteFiles`** with the S3 provider logs a failure and does not throw, so nobody else learns that a file is left over.
+- **`deleteFiles`** with the S3 provider logs a failure. From Medusa 2.25.9 on it throws too, except for a file that is not there; before, nobody else learned that a file is left over.
 - **`multer`** reads a file's name as Latin-1 unless `defParamCharset` is `"utf8"`. Its errors are no HTTP errors, so Medusa would answer them with a `500`. When it refuses a file, it reads the rest of the request without keeping it, and answers after that.
 
 - **`/admin/uploads`** does not check what a file is. Use our own route with `multer` and a size limit, read the type and size from the bytes, and refuse an SVG with scripts.

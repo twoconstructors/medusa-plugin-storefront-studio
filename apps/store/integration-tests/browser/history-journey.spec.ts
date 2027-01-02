@@ -52,8 +52,6 @@ async function drag(page: Page, block: string, over: string) {
 }
 
 test.beforeEach(({ get, post }) => setLocales(get, post, DE))
-test.afterEach(({ get, post }) => setLocales(get, post))
-
 test("a page is put in another order for a sale, and is back as it was after it", async ({
   page,
   request,

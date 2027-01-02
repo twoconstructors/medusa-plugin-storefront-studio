@@ -5,8 +5,8 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import { TooManyMessagesError } from "../../modules/storefront-studio/errors"
-import type { NewFormMessage } from "../../modules/storefront-studio/form-messages"
+import { TooManyMessagesError } from "../../modules/storefront-studio/domain/errors"
+import type { NewFormMessage } from "../../modules/storefront-studio/domain/form-messages"
 
 /** Stores a message that was checked, unless its form is at its limit. Returns its id. */
 export const addFormMessageStep = createStep(
@@ -14,7 +14,7 @@ export const addFormMessageStep = createStep(
   async (message: NewFormMessage, { container }) => {
     const id = await container
       .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-      .addFormMessage(message)
+      .createFormMessage(message)
       .catch((error: unknown) => {
         throw error instanceof TooManyMessagesError
           ? error

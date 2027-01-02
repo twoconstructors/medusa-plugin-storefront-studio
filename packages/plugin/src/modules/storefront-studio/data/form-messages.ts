@@ -1,6 +1,6 @@
 import type { Context } from "@medusajs/framework/types"
 import { isStorableText } from "../../../definitions/storable-text"
-import { TooManyMessagesError } from "../errors"
+import { TooManyMessagesError } from "../domain/errors"
 import {
   formMessageNotFound,
   toFormMessage,
@@ -9,22 +9,25 @@ import {
   type FormMessageOrder,
   type FormMessageRow,
   type NewFormMessage,
-} from "../form-messages"
+} from "../domain/form-messages"
 import type { Internals } from "./internals"
 import {
   addDates,
   containing,
+  countOf,
   lockKeys,
   read,
+  readLocked,
   readPage_,
   selection,
   textArray,
+  type Page,
   type Selection,
 } from "./sql"
 
 /* The messages of visitors. */
 
-export async function addFormMessage_(
+export async function createFormMessage_(
   internals: Internals,
   input: NewFormMessage,
   sharedContext: Context
@@ -42,12 +45,12 @@ export async function addFormMessage_(
   return id
 }
 
-export async function listFormMessages_(
+export async function listAndCountFormMessages_(
   internals: Internals,
   filters: FormMessageFilters,
-  page: { order: FormMessageOrder; offset: number; limit: number },
+  page: Page<FormMessageOrder>,
   sharedContext: Context
-): Promise<{ rows: FormMessageRow[]; count: number }> {
+): Promise<[rows: FormMessageRow[], count: number]> {
   return await readPage_<FormMessageRow>(
     internals,
     "m.*",
@@ -57,12 +60,12 @@ export async function listFormMessages_(
   )
 }
 
-export async function listFormMessageIds_(
+export async function listAndCountFormMessageIds_(
   internals: Internals,
   filters: FormMessageFilters,
-  page: { order: FormMessageOrder; offset: number; limit: number },
+  page: Page<FormMessageOrder>,
   sharedContext: Context
-): Promise<{ rows: { id: string }[]; count: number }> {
+): Promise<[rows: { id: string }[], count: number]> {
   return await readPage_<{ id: string }>(
     internals,
     "m.id",
@@ -127,7 +130,7 @@ export async function deleteOldFormMessages_(
     return 0
   }
   // Leaves out what someone else is deleting now, so nobody waits for anybody.
-  const old = await read<{ id: string }>(
+  const old = await readLocked<{ id: string }>(
     `select id from storefront_studio_form_submission
      where deleted_at is null and created_at < now() - ? * interval '1 day'
      order by created_at, id limit ? for update skip locked`,
@@ -153,11 +156,11 @@ async function lockFormMessages(
 ): Promise<string[]> {
   // PostgreSQL would fail on the others, and no message can have them.
   const possible = ids.filter(isStorableText)
-  const rows = await read<{ id: string }>(
+  const rows = await readLocked<{ id: string }>(
     `select id from storefront_studio_form_submission
-     where id = any(${textArray(possible)}) and deleted_at is null
+     where id = any(?::text[]) and deleted_at is null
      order by id for update`,
-    possible,
+    [textArray(possible)],
     sharedContext
   )
   return rows.map(({ id }) => id)
@@ -193,13 +196,10 @@ function formMessagesPassing({
     )
   }
   if (entry_id) {
-    add(`m.entry_id = any(${textArray(entry_id)})`, ...entry_id)
+    add("m.entry_id = any(?::text[])", textArray(entry_id))
   }
   if (sales_channel_id) {
-    add(
-      `m.sales_channel_id = any(${textArray(sales_channel_id)})`,
-      ...sales_channel_id
-    )
+    add("m.sales_channel_id = any(?::text[])", textArray(sales_channel_id))
   }
   addDates("m.created_at", created_at, add)
   return selection("storefront_studio_form_submission m", conditions, values)
@@ -215,14 +215,14 @@ async function refuseTooManyMessages(
     return
   }
   await lockKeys([`storefront_studio_form:${blockId}`], sharedContext)
-  const [{ count }] = await read<{ count: string }>(
-    `select count(*) as count from storefront_studio_form_submission
+  const count = await countOf(
+    `from storefront_studio_form_submission
      where block_id = ? and deleted_at is null
        and created_at > now() - interval '1 hour'`,
     [blockId],
     sharedContext
   )
-  if (Number(count) >= maxPerHour) {
+  if (count >= maxPerHour) {
     throw new TooManyMessagesError()
   }
 }

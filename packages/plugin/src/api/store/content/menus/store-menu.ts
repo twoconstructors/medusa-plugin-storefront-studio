@@ -5,7 +5,7 @@ import {
   toStoreFields,
   usableLinks,
 } from "../../../../definitions"
-import type { LiveEntry } from "../../../../modules/storefront-studio/live"
+import type { LiveEntry } from "../../../../modules/storefront-studio/domain/live"
 import {
   liveTextsOf,
   type StoreLanguages,

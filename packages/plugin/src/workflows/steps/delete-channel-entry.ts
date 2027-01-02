@@ -4,7 +4,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import { isRoleOfType } from "../../modules/storefront-studio/placements"
+import { isRoleOfType } from "../../modules/storefront-studio/domain/placements"
 import { deleteEntryOfGone } from "./delete-entry-of-gone"
 import { unknownChannels } from "./unknown-channels"
 

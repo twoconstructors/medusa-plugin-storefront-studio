@@ -6,8 +6,8 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../modules/storefront-studio"
-import { SCHEDULE_CHANGED } from "../modules/storefront-studio/errors"
-import type { Due, Refusal } from "../modules/storefront-studio/schedule"
+import { SCHEDULE_CHANGED } from "../modules/storefront-studio/domain/errors"
+import type { Due, Refusal } from "../modules/storefront-studio/domain/schedule"
 import { storefrontStudioPublishEntryWorkflow } from "../workflows/publish-entry"
 import { storefrontStudioUnpublishEntryWorkflow } from "../workflows/unpublish-entry"
 

@@ -40,7 +40,7 @@ export default async function initial_data_seed({
 
   logger.info("Seeding store data...");
   const {
-    result: [defaultSalesChannel],
+    result: salesChannels,
   } = await createSalesChannelsWorkflow(container).run({
     input: {
       salesChannelsData: [
@@ -51,9 +51,10 @@ export default async function initial_data_seed({
       ],
     },
   });
+  const defaultSalesChannel = salesChannels[0]!;
 
   const {
-    result: [publishableApiKey],
+    result: apiKeys,
   } = await createApiKeysWorkflow(container).run({
     input: {
       api_keys: [
@@ -65,6 +66,7 @@ export default async function initial_data_seed({
       ],
     },
   });
+  const publishableApiKey = apiKeys[0]!;
 
   await linkSalesChannelsToApiKeyWorkflow(container).run({
     input: {
@@ -110,7 +112,7 @@ export default async function initial_data_seed({
       ],
     },
   });
-  const region = regionResult[0];
+  const region = regionResult[0]!;
   logger.info("Finished seeding regions.");
 
   logger.info("Seeding tax regions...");
@@ -139,7 +141,7 @@ export default async function initial_data_seed({
       ],
     },
   });
-  const stockLocation = stockLocationResult[0];
+  const stockLocation = stockLocationResult[0]!;
 
   await link.create({
     [Modules.STOCK_LOCATION]: {
@@ -156,7 +158,7 @@ export default async function initial_data_seed({
     entity: "shipping_profile",
     fields: ["id"],
   });
-  const shippingProfile = shippingProfileResult[0];
+  const shippingProfile = shippingProfileResult[0]!;
 
   const fulfillmentSet = await fulfillmentModuleService.createFulfillmentSets({
     name: "European Warehouse delivery",
@@ -213,7 +215,7 @@ export default async function initial_data_seed({
         name: "Standard Shipping",
         price_type: "flat",
         provider_id: "manual_manual",
-        service_zone_id: fulfillmentSet.service_zones[0].id,
+        service_zone_id: fulfillmentSet.service_zones[0]!.id,
         shipping_profile_id: shippingProfile.id,
         type: {
           label: "Standard",
@@ -251,7 +253,7 @@ export default async function initial_data_seed({
         name: "Express Shipping",
         price_type: "flat",
         provider_id: "manual_manual",
-        service_zone_id: fulfillmentSet.service_zones[0].id,
+        service_zone_id: fulfillmentSet.service_zones[0]!.id,
         shipping_profile_id: shippingProfile.id,
         type: {
           label: "Express",

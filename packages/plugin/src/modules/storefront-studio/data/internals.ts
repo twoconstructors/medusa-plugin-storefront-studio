@@ -5,14 +5,13 @@ import type {
 } from "@medusajs/framework/types"
 import { lowerCaseFirst } from "@medusajs/framework/utils"
 import { storeBlocksNow, storeTypesNow } from "../../../definitions/registry"
-import type { EntryRow } from "../entries"
-import type { FormMessageRow } from "../form-messages"
-import type { ImageRow } from "../images"
-import { liveModels } from "../live"
+import type { EntryRow } from "../domain/entries"
+import type { FormMessageRow } from "../domain/form-messages"
+import type { ImageRow } from "../domain/images"
+import { liveModels } from "../domain/live"
 import * as models from "../models"
-import type { PluginOptions } from "../options"
-import type { RedirectRow } from "../redirects"
-import type StorefrontStudioService from "../service"
+import type { PluginOptions } from "../domain/options"
+import type { RedirectRow } from "../domain/redirects"
 import { storeTables, type LiveTable } from "../store-tables"
 
 type InternalService<Row extends object = object> =
@@ -47,16 +46,6 @@ export type Dependencies = {
   >
 }
 
-/** What the service gives of itself, as it is when it is used. */
-type OfService = {
-  /**
-   * For public methods with a transaction of their own. Its generated ones are left
-   * out on purpose: each emits all events so far, also before the commit.
-   */
-  service: Pick<StorefrontStudioService, "removeProductFrom" | "retrieveEntry">
-  options: () => PluginOptions
-}
-
 /** What the functions in this folder use of the service. */
 export type Internals = ReturnType<typeof makeInternals>
 
@@ -65,11 +54,13 @@ export type Internals = ReturnType<typeof makeInternals>
  * do not, although they say which entry they were sent from.
  */
 const ownedModels = Object.values(models)
-  .filter(
-    (model) =>
-      "entry_id" in model.parse().schema &&
+  .filter((model) => {
+    const { schema } = model.parse()
+    return (
+      ("entry_id" in schema || "entry" in schema) &&
       model !== models.StorefrontStudioFormSubmission
-  )
+    )
+  })
   .map((model) => model.name)
 
 /** The tables of the store's own blocks and content types, by their model. */
@@ -78,14 +69,13 @@ const tablesOfStore = (): Map<string, LiveTable> =>
 
 export function makeInternals(
   container: Dependencies & Record<string, unknown>,
-  { service, options }: OfService
+  options: () => PluginOptions
 ) {
   /** The table of one of the plugin's own models. */
   const ownTable = (model: string): LiveTable =>
     container[`${lowerCaseFirst(model)}Service`] as LiveTable
 
   return {
-    service,
     ownTable,
     logger: container.logger,
     repository: container.baseRepository,

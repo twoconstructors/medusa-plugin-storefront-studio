@@ -57,7 +57,7 @@ describe("translations", () => {
         fields: { seo_title: { value: "Über", original: "About" } },
       },
     })
-    expect(content.blocks[0].translations).toEqual({
+    expect(content.blocks[0]!.translations).toEqual({
       "de-DE": { heading: { value: "Hallo", original: "Hello" } },
     })
   })
@@ -65,7 +65,7 @@ describe("translations", () => {
   it("keep an original that is out of date", () => {
     const title = { value: "Über uns", original: "About me" }
     const { translations } = contentOf({ translations: { "de-DE": { title } } })
-    expect(translations["de-DE"].title).toEqual(title)
+    expect(translations["de-DE"]!.title).toEqual(title)
   })
 
   it("have the original in the form that it is stored in", () => {
@@ -83,8 +83,8 @@ describe("translations", () => {
       ],
     }).blocks
 
-    expect(block.translations["de-DE"].content.original).toBe(
-      block.fields.content
+    expect(block!.translations["de-DE"]!.content!.original).toBe(
+      block!.fields.content
     )
   })
 
@@ -132,10 +132,10 @@ describe("translations", () => {
       title: { value: "", original: "About us", replaces: " Wir " },
       fields: { seo_title: { value: "Über", original: "About", replaces: "" } },
     })
-    expect(content.translations["de-DE"].fields).not.toHaveProperty(
+    expect(content.translations["de-DE"]!.fields).not.toHaveProperty(
       "seo_description"
     )
-    expect(content.blocks[0].translations["de-DE"].content.replaces).toBe("<p>")
+    expect(content.blocks[0]!.translations["de-DE"]!.content!.replaces).toBe("<p>")
 
     // A copy starts without them.
     const { translations, blocks } = withoutReplaces(content)
@@ -146,7 +146,7 @@ describe("translations", () => {
         fields: { seo_title: { value: "Über", original: "About" } },
       },
     })
-    expect(blocks[0].translations["de-DE"].content).not.toHaveProperty(
+    expect(blocks[0]!.translations["de-DE"]!.content).not.toHaveProperty(
       "replaces"
     )
   })

@@ -1,4 +1,5 @@
 import { isRecord } from "../../definitions/is-record"
+import { UNDO_PAUSE } from "../../definitions/pauses"
 import { withoutReplaces } from "../../definitions/replaces"
 import type { EditedItem } from "./blocks"
 import {
@@ -8,9 +9,6 @@ import {
   type EditedContent,
 } from "./draft-parts"
 import { isSame } from "./is-same"
-
-/** How long a pause in typing makes what follows another change, in milliseconds. */
-export const UNDO_PAUSE = 1_000
 
 type Step = {
   /** Where it happened, as `DraftStore` is told. */

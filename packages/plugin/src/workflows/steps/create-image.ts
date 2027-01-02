@@ -12,11 +12,11 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import { IMAGE_IN_USE } from "../../modules/storefront-studio/errors"
+import { IMAGE_IN_USE } from "../../modules/storefront-studio/domain/errors"
 import {
   IMAGE_ID_PREFIX,
   type NewImage,
-} from "../../modules/storefront-studio/images"
+} from "../../modules/storefront-studio/domain/images"
 import { deleteImageFile } from "./delete-image-file"
 import { deleteImageWithTexts } from "./image-texts"
 import { messageOf } from "./medusa-texts"
@@ -54,7 +54,7 @@ export const createImageStep = createStep(
     try {
       const created = await container
         .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-        .addImage({ ...image, id, type, file_id, url })
+        .createImage({ ...image, id, type, file_id, url })
       return new StepResponse(created, id)
     } catch (error) {
       await undoFailedImage(container, id, file_id)

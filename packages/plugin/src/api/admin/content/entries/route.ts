@@ -23,9 +23,9 @@ export async function GET(
     STOREFRONT_STUDIO_MODULE
   )
   const { others } = await storeLanguages(req.scope)
-  const { entries, count } = await service.listEntries(
+  const [entries, count] = await service.listAndCountEntries(
     filters,
-    { order, offset, limit },
+    { order, skip: offset, take: limit },
     others
   )
   res.json({
@@ -41,11 +41,11 @@ export async function POST(
   res: MedusaResponse
 ): Promise<void> {
   await sendOwnErrors(req, res, async () => {
-    const { result } = await storefrontStudioCreateEntryWorkflow(
-      req.scope
-    ).run({
-      input: { ...req.validatedBody, user_id: userIdOf(req) },
-    })
+    const { result } = await storefrontStudioCreateEntryWorkflow(req.scope).run(
+      {
+        input: { ...req.validatedBody, user_id: userIdOf(req) },
+      }
+    )
     const entry = await toAdminEntry(req.scope, result.entry)
     res.json({ entry, warnings: result.warnings })
   })

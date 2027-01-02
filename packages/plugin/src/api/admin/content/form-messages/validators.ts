@@ -1,5 +1,5 @@
 import { z } from "@medusajs/framework/zod"
-import { formMessageOrders } from "../../../../modules/storefront-studio/form-messages"
+import { formMessageOrders } from "../../../../modules/storefront-studio/domain/form-messages"
 import { dateFilter, oneOrSeveral, searchText } from "../../../utils/filter-query"
 import {
   fitsInPage,

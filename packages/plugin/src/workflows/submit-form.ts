@@ -5,7 +5,7 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import { emitEventStep } from "@medusajs/medusa/core-flows"
-import type { FormPlace } from "../modules/storefront-studio/form-messages"
+import type { FormPlace } from "../modules/storefront-studio/domain/form-messages"
 import { FormEvents } from "./events"
 import { addFormMessageStep } from "./steps/add-form-message"
 import { checkFormStep } from "./steps/check-form"

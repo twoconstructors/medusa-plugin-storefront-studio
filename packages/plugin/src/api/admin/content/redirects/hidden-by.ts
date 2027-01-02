@@ -1,6 +1,10 @@
 import type { AuthenticatedMedusaRequest } from "@medusajs/framework/http"
 import { Modules } from "@medusajs/framework/utils"
-import { entryLink, isRecordKind, type RecordKind } from "../../../../definitions"
+import {
+  entryLink,
+  isRecordKind,
+  type RecordKind,
+} from "../../../../definitions"
 import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
@@ -8,7 +12,7 @@ import {
 import {
   parseAddress,
   type Redirect,
-} from "../../../../modules/storefront-studio/redirects"
+} from "../../../../modules/storefront-studio/domain/redirects"
 import { describeLinks } from "../../../utils/described-links"
 import { entriesAt, type EntryAddress } from "../../../utils/entries-at"
 import { mayRead } from "../../../utils/may-read"
@@ -43,7 +47,7 @@ export async function findHiddenBy(
   })
   const asked = addresses.flatMap((address) => address ?? [])
   const found = [
-    ...(await service.findEntriesAt(
+    ...(await service.listEntriesAt(
       asked.filter(({ type }) => !isRecordKind(type))
     )),
     ...(await findRecordsAt(req.scope, asked)),
@@ -92,7 +96,7 @@ export async function withHiddenBy(
   const hiddenBy = await findHiddenBy(req, redirects)
   return redirects.map((redirect, index) => ({
     ...redirect,
-    hidden_by: hiddenBy[index],
+    hidden_by: hiddenBy[index] ?? null,
   }))
 }
 
@@ -129,7 +133,9 @@ async function findRecordsAt(
     )
     if (handles.length > 0) {
       const records = await list[type]([...new Set(handles)])
-      found.push(...records.map(({ id, handle }) => ({ type, slug: handle, id })))
+      found.push(
+        ...records.map(({ id, handle }) => ({ type, slug: handle, id }))
+      )
     }
   }
   return found

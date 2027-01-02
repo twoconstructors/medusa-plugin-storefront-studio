@@ -13,7 +13,7 @@ export async function POST(
 ): Promise<void> {
   await sendOwnErrors(req, res, async () => {
     const { result } = await storefrontStudioChangeEndWorkflow(req.scope).run({
-      input: { id: req.params.id, ends_at: req.validatedBody.ends_at },
+      input: { id: req.params.id!, ends_at: req.validatedBody.ends_at },
     })
     const entry = await toAdminEntry(req.scope, result.entry)
     res.json({ entry })

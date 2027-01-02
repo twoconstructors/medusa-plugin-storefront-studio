@@ -1,6 +1,6 @@
 import { isRecordKind } from "../../definitions"
 import { isValidSlug } from "../../definitions/slug"
-import { parseAddress } from "../../modules/storefront-studio/redirects"
+import { parseAddress } from "../../modules/storefront-studio/domain/redirects"
 
 /** What an entry, or a record of Medusa, has as its own in an address. */
 export type EntryAddress = { type: string; slug: string }

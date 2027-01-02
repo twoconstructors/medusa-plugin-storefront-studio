@@ -7,6 +7,12 @@ export default defineConfig({
   globalSetup: "./integration-tests/browser/start-store.ts",
   // The tests of one file run one by one, and so do the files of one worker.
   workers,
+  // A test that passes only the second time fails the run too, by the reporter.
+  retries: 1,
+  reporter: [
+    [process.env.CI ? "dot" : "list"],
+    ["./integration-tests/browser/flaky-reporter.ts"],
+  ],
   forbidOnly: Boolean(process.env.CI),
   timeout: 60_000,
   expect: { timeout: 15_000 },

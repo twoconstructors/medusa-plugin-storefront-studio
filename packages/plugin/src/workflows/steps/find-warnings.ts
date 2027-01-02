@@ -4,7 +4,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import type { Draft, EntryWith } from "../../modules/storefront-studio/entries"
+import type { Draft, EntryWith } from "../../modules/storefront-studio/domain/entries"
 import { contentTypeOf } from "./content-type-of"
 import { hiddenAddresses } from "./hidden-addresses"
 import { localeWarnings } from "./locale-warnings"

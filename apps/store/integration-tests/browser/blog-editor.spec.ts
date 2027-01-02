@@ -342,37 +342,33 @@ test("a category has its description, its languages and no blocks", async ({
   get,
 }) => {
   await setLocales(get, post, "de-DE")
-  try {
-    await openAdmin(page, `${CATEGORIES}/create`)
-    await expectExamples(page, "Give the category a title", "/guides")
-    await field(page, "Title").fill("Workshop")
-    await field(page, "Description").fill("How things are made")
-    await expect(
-      editor(page).getByRole("heading", { name: "Blocks" })
-    ).toHaveCount(0)
-    await expect(progress(page)).toHaveText("Saved")
-    await editor(page).getByRole("combobox", { name: "Language" }).click()
-    await page.getByRole("option", { name: /^German/ }).click()
-    await field(page, "Title").fill("Werkstatt")
-    await field(page, "Description").fill("Wie etwas entsteht")
-    await tab(page, "Settings").click()
-    await expect(progress(page)).toHaveText("Saved")
-    await button(page, "Publish").click()
-    await expect(summary(page)).toContainText(
-      "/blog/categories/workshopWhere visitors find it"
-    )
-    await publishSummary(page)
-    await expectLive(page, "Workshop")
-    const id = page.url().split("/").pop()!
-    expect((await draftOf(get, id)).translations).toMatchObject({
-      "de-DE": {
-        title: { value: "Werkstatt" },
-        fields: { description: { value: "Wie etwas entsteht" } },
-      },
-    })
-  } finally {
-    await setLocales(get, post)
-  }
+  await openAdmin(page, `${CATEGORIES}/create`)
+  await expectExamples(page, "Give the category a title", "/guides")
+  await field(page, "Title").fill("Workshop")
+  await field(page, "Description").fill("How things are made")
+  await expect(
+    editor(page).getByRole("heading", { name: "Blocks" })
+  ).toHaveCount(0)
+  await expect(progress(page)).toHaveText("Saved")
+  await editor(page).getByRole("combobox", { name: "Language" }).click()
+  await page.getByRole("option", { name: /^German/ }).click()
+  await field(page, "Title").fill("Werkstatt")
+  await field(page, "Description").fill("Wie etwas entsteht")
+  await tab(page, "Settings").click()
+  await expect(progress(page)).toHaveText("Saved")
+  await button(page, "Publish").click()
+  await expect(summary(page)).toContainText(
+    "/blog/categories/workshopWhere visitors find it"
+  )
+  await publishSummary(page)
+  await expectLive(page, "Workshop")
+  const id = page.url().split("/").pop()!
+  expect((await draftOf(get, id)).translations).toMatchObject({
+    "de-DE": {
+      title: { value: "Werkstatt" },
+      fields: { description: { value: "Wie etwas entsteht" } },
+    },
+  })
 })
 
 test("a block and a menu lead to a post and to a category", async ({

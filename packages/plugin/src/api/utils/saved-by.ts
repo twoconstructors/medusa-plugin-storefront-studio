@@ -7,8 +7,8 @@ import type {
   DraftSummary,
   EntryWith,
   VersionSummary,
-} from "../../modules/storefront-studio/entries"
-import type { Image } from "../../modules/storefront-studio/images"
+} from "../../modules/storefront-studio/domain/entries"
+import type { Image } from "../../modules/storefront-studio/domain/images"
 
 export type SavedBy = { id: string; name: string } | null
 
@@ -60,6 +60,15 @@ export async function withPublishers<VersionForm extends VersionSummary>(
     ...version,
     published_by: publisherOf(version.published_by),
   }))
+}
+
+/** An image that is read alone, as the admin routes return it. */
+export async function withUploader<ImageForm extends Image>(
+  scope: MedusaRequest["scope"],
+  image: ImageForm
+) {
+  const uploaderOf = await findSavers(scope, [image.created_by])
+  return { ...image, created_by: uploaderOf(image.created_by) }
 }
 
 /** Images as the admin routes return them, with who uploaded each. */

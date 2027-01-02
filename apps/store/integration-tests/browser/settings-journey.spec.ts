@@ -27,8 +27,6 @@ const DE = "de-DE"
 const test = mergeTests(settingsTest, describedTest)
 
 test.beforeEach(({ get, post }) => setLocales(get, post, DE))
-test.afterEach(({ get, post }) => setLocales(get, post))
-
 test("settings are translated and published, and a sales channel gets its own for a while", async ({
   page,
   context,

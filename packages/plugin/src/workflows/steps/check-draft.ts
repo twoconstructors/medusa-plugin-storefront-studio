@@ -1,10 +1,10 @@
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import { checkDraft, type StoredContent } from "../../definitions"
-import type { Draft } from "../../modules/storefront-studio/entries"
+import type { Draft } from "../../modules/storefront-studio/domain/entries"
 import {
   InvalidContentError,
   RevisionConflictError,
-} from "../../modules/storefront-studio/errors"
+} from "../../modules/storefront-studio/domain/errors"
 import { contentTypeOf } from "./content-type-of"
 
 type CheckDraftInput = {

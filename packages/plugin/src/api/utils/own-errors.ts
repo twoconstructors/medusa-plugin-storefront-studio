@@ -14,7 +14,7 @@ import {
   type InvalidContentError,
   type InvalidRedirectsError,
   type RevisionConflictError,
-} from "../../modules/storefront-studio/errors"
+} from "../../modules/storefront-studio/domain/errors"
 import { withRecordTitles } from "./record-titles"
 import { findSavers } from "./saved-by"
 

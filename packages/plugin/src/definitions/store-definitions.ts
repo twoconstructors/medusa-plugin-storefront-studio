@@ -16,7 +16,7 @@ import {
   parsePaths,
   parsePattern,
   type Paths,
-} from "../modules/storefront-studio/options"
+} from "../modules/storefront-studio/domain/options"
 import type { ContentTypeDefinition, Definition } from "./define"
 import type { FieldDefinition, FieldKind, ListDefinition } from "./fields"
 import { isRecord } from "./is-record"
@@ -715,7 +715,9 @@ function checkOtherColumns(
     const isFilled =
       BASE_COLUMNS[base].has(name) ||
       MEDUSA_COLUMNS.includes(name) ||
-      (Object.keys(fields).includes(name) && fields[name].kind !== "list")
+      Object.entries(fields).some(
+        ([field, { kind }]) => field === name && kind !== "list"
+      )
     if (
       !isFilled &&
       !column.nullable &&

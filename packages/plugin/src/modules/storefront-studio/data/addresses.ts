@@ -4,16 +4,16 @@ import {
   type ContentError,
   type DraftContent,
 } from "../../../definitions"
-import type { EntryRow } from "../entries"
-import { addressIn, type Addresses } from "../live"
+import type { EntryRow } from "../domain/entries"
+import { addressIn, type Addresses } from "../domain/live"
 import {
-  keyOf,
+  addressKeyOf,
   nextOldAddresses,
   NO_ADDRESSES,
   toOldAddresses,
   type OldAddress,
   type OldAddressRow,
-} from "../old-addresses"
+} from "../domain/old-addresses"
 import { lockEntry_ } from "./entries"
 import type { Internals } from "./internals"
 import { isInChannels, lockKeys, read, textArray } from "./sql"
@@ -177,15 +177,15 @@ export async function fillOldAddresses_(
     internals,
     entry,
     (stored) => {
-      const known = new Set(stored.map(keyOf))
-      return [...stored, ...rows.filter((row) => !known.has(keyOf(row)))]
+      const known = new Set(stored.map(addressKeyOf))
+      return [...stored, ...rows.filter((row) => !known.has(addressKeyOf(row)))]
     },
     sharedContext
   )
   return id
 }
 
-export async function findEntriesAt(
+export async function listEntriesAt(
   internals: Internals,
   addresses: { type: string; slug: string }[],
   sharedContext: Context
@@ -253,7 +253,7 @@ export async function takenLanguages(
     channel_ids: string[] | null
   }>(
     `with own as (
-       select * from unnest(${textArray(locales)}, ${textArray(slugs)})
+       select * from unnest(?::text[], ?::text[])
          as addresses(locale, slug)
      ), found as (
        -- The same original.
@@ -291,18 +291,18 @@ export async function takenLanguages(
      from found
      join storefront_studio_entry e on e.id = found.entry_id
      where e.type = ? and e.id <> ? and e.deleted_at is null
-       ${sales_channel_ids ? `and ${isInChannels(sales_channel_ids)}` : ""}
+       ${sales_channel_ids ? `and ${isInChannels}` : ""}
      order by found.locale nulls first, e.published_at, e.id`,
     [
-      ...locales,
-      ...slugs,
+      textArray(locales),
+      textArray(slugs),
       type,
       original,
       type,
       original,
       type,
       id,
-      ...(sales_channel_ids ?? []),
+      ...(sales_channel_ids ? [textArray(sales_channel_ids)] : []),
     ],
     sharedContext
   )

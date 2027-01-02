@@ -3,8 +3,7 @@ import { execFileSync } from "node:child_process"
 import { join } from "node:path"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaModule } from "@medusajs/framework/modules-sdk"
-import { model, Modules } from "@medusajs/framework/utils"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
+import { model } from "@medusajs/framework/utils"
 import { blockColumns, defineBlock } from "medusa-plugin-storefront-studio/blocks"
 import {
   defineContentType,
@@ -24,10 +23,9 @@ import {
 } from "medusa-plugin-storefront-studio/definitions/store-definitions"
 import studioModule from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import { OpeningHours } from "../../src/modules/locations/models/opening-hours"
+import { helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
-
-type Row = Record<string, any>
 
 const text = (name: string, label: string, more: object = {}) => ({
   name,
@@ -71,34 +69,26 @@ const SHOP_LOCATION = {
 }
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, getContainer }) => {
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api } = suite
+    const { signIn } = helpersOf(suite)
+
+    let admin: Config
 
     beforeEach(async () => {
-      const login = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: login })
-      await createUserAccountWorkflow(getContainer()).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: login.email, first_name: "Anna" },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", login)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
+      admin = await signIn("Anna")
     })
 
     const post = async (body: object): Promise<Row> =>
       await api
         .post("/admin/content/entries", body, admin)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
 
     describe("the content type of the example store", () => {
       it("is described after the plugin's own", async () => {
         const { data } = await api.get("/admin/content/definitions", admin)
 
-        expect(data.content_types.map(({ type }) => type)).toEqual([
+        expect(data.content_types.map(({ type }: Row) => type)).toEqual([
           "page",
           "product",
           "collection",
@@ -153,7 +143,7 @@ medusaIntegrationTestRunner({
         })
         expect(refused.status).toBe(400)
         expect(
-          refused.data.errors.map(({ path, code }) => [path, code])
+          refused.data.errors.map(({ path, code }: Row) => [path, code])
         ).toEqual([
           ["fields.city", "unknown_field"],
           ["fields.opened_on", "invalid_date"],
@@ -169,7 +159,7 @@ medusaIntegrationTestRunner({
         reportClashes(types, MedusaModule.getAllJoinerConfigs(), logger)
         expect(logger.error).not.toHaveBeenCalled()
 
-        const [{ definition }] = types
+        const { definition } = types[0]!
         const models = [typeModel({}, "product", "event")]
         reportClashes(
           [{ definition, module: "locations", models }],
@@ -282,7 +272,7 @@ describe("the option contentTypes", () => {
       is_named: false,
       has_blocks: false,
     })
-    expect(two.has_blocks).toBe(true)
+    expect(two!.has_blocks).toBe(true)
   })
 
   it("can have the name of a block, and share its module with it", () => {
@@ -371,7 +361,7 @@ describe("the option contentTypes", () => {
     try {
       register(types, more)()
     } catch (error) {
-      message = error.message
+      message = (error as Error).message
     }
 
     expect(message).toMatch(
@@ -426,13 +416,13 @@ it("loads neither a service nor a screen with the entry point", () => {
     )
   )
 
-  expect(names.sort()).toEqual([
+  expect(names!.sort()).toEqual([
     "defineContentType",
     "entryColumns",
     "entryItemColumns",
     "field",
   ])
-  const own = files
+  const own = files!
     .map((name) => name.replace(/\\/g, "/").split("/.medusa/server/src/")[1])
     .filter((name) => name !== undefined)
   expect(own).toContain("content-types.js")

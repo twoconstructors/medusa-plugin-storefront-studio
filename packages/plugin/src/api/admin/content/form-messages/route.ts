@@ -17,13 +17,21 @@ export async function GET(
   const service = req.scope.resolve<StorefrontStudioService>(
     STOREFRONT_STUDIO_MODULE
   )
-  const page = { order, offset, limit }
+  const page = { order, skip: offset, take: limit }
   if (fields === "id") {
-    const { ids, count } = await service.listFormMessageIds(filters, page)
-    res.json({ form_messages: ids.map((id) => ({ id })), count, offset, limit })
+    const [ids, count] = await service.listAndCountFormMessageIds(filters, page)
+    res.json({
+      form_messages: ids.map((id) => ({ id })),
+      count,
+      offset,
+      limit,
+    })
     return
   }
-  const { form_messages, count } = await service.listFormMessages(filters, page)
+  const [form_messages, count] = await service.listAndCountFormMessages(
+    filters,
+    page
+  )
   const keep_days = await service.getFormKeepDays()
   res.json({ form_messages, count, offset, limit, keep_days })
 }

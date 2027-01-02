@@ -4,7 +4,7 @@ import { ENTRIES } from "./editor"
 import { storeImage } from "./images"
 import { hero, previewAddress } from "./preview"
 import { test as base } from "./products"
-import { expect, setLocales } from "./test"
+import { expect } from "./test"
 
 const DE = "de-DE"
 const THUMBNAIL = "https://images.example.com/towel.png"
@@ -22,8 +22,6 @@ const test = base.extend<{
   publishPage: (slug: string, fields?: object) => Promise<string>
   /** Makes a product that visitors can see, at `/products/towel`. */
   makeTowel: (more?: object) => Promise<string>
-  /** Chooses the store's languages, which the test's end takes out again. */
-  setLanguages: (...codes: string[]) => Promise<void>
 }>({
   visit: async ({ page }, use) => {
     await use(async (path) =>
@@ -64,10 +62,6 @@ const test = base.extend<{
       })
       return id
     })
-  },
-  setLanguages: async ({ get, post }, use) => {
-    await use((...codes) => setLocales(get, post, ...codes))
-    await setLocales(get, post)
   },
 })
 
@@ -163,7 +157,7 @@ test("every page has the header, the announcement and the footer", async ({
     ["example.org", "https://www.example.org/linen"],
     ["/blog", "/blog"],
   ]) {
-    await expect(footerLink(page, name)).toHaveAttribute("href", href)
+    await expect(footerLink(page, name!)).toHaveAttribute("href", href!)
   }
   await expect(footer(page).getByRole("listitem")).toHaveText([
     "TikTok",
@@ -353,12 +347,12 @@ test("the settings are in the page's language", async ({
   const expectIn = async (path: string, texts: string[]) => {
     await visit(path)
     const [name, news, description, link] = texts
-    await expect(header(page), path).toHaveText(name)
-    await expect(announcement(page), path).toHaveText(news)
+    await expect(header(page), path).toHaveText(name!)
+    await expect(announcement(page), path).toHaveText(news!)
     // It has no translation.
     await expect(footer(page), path).toContainText("Since 1990")
-    await expectMeta(page, "description", description)
-    await expect(footerLink(page, "X"), path).toHaveAttribute("href", link)
+    await expectMeta(page, "description", description!)
+    await expect(footerLink(page, "X"), path).toHaveAttribute("href", link!)
   }
   const original = [
     "Shop",
