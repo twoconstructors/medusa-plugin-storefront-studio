@@ -16,7 +16,7 @@ import {
   parsePaths,
   parsePattern,
   type Paths,
-} from "../modules/storefront-studio/options"
+} from "../modules/storefront-studio/domain/options"
 import type { ContentTypeDefinition, Definition } from "./define"
 import type { FieldDefinition, FieldKind, ListDefinition } from "./fields"
 import { isRecord } from "./is-record"

@@ -16,6 +16,6 @@ export const findLiveImageEntriesStep = createStep(
     new StepResponse(
       await container
         .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-        .findLiveImageEntries(id)
+        .listLiveImageEntries(id)
     )
 )

@@ -1,6 +1,6 @@
 import { z } from "@medusajs/framework/zod"
 import { imageTypes } from "../../../../images/formats"
-import { imageOrders } from "../../../../modules/storefront-studio/images"
+import { imageOrders } from "../../../../modules/storefront-studio/domain/images"
 import { dateFilter, oneOrSeveral, searchText } from "../../../utils/filter-query"
 import { pageQuery } from "../../../utils/page-query"
 

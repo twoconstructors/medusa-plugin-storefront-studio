@@ -5,7 +5,7 @@ import { parseLink } from "../../definitions/links"
 import {
   InvalidRedirectsError,
   type RedirectError,
-} from "../../modules/storefront-studio/errors"
+} from "../../modules/storefront-studio/domain/errors"
 import {
   MAX_ADDRESS_BYTES,
   parseAddress,
@@ -14,7 +14,7 @@ import {
   type NewRedirect,
   type RedirectChange,
   type RedirectTarget,
-} from "../../modules/storefront-studio/redirects"
+} from "../../modules/storefront-studio/domain/redirects"
 import { channelsNotThere, unknownChannel } from "./unknown-channels"
 import { targetsNotThere, unknownTarget } from "./unknown-targets"
 

@@ -1,10 +1,10 @@
 import type { InferTypeOf } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
-import { isRecord } from "../../definitions/is-record"
-import { isStorableText } from "../../definitions/storable-text"
+import { isRecord } from "../../../definitions/is-record"
+import { isStorableText } from "../../../definitions/storable-text"
 import type { DateFilter } from "./entries"
 import { InvalidFormError, type FormError } from "./errors"
-import type { StorefrontStudioFormSubmission } from "./models"
+import type { StorefrontStudioFormSubmission } from "../models"
 
 export type FormMessageRow = InferTypeOf<typeof StorefrontStudioFormSubmission>
 

@@ -4,7 +4,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import type { Paths, Storefront } from "../../modules/storefront-studio/options"
+import type { Paths, Storefront } from "../../modules/storefront-studio/domain/options"
 
 type Addressed = Pick<
   DraftContent,

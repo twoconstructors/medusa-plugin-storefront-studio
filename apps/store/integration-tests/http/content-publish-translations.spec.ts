@@ -15,7 +15,14 @@ import {
   storefrontStudioPublishEntryWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
-import { helpersOf, requestsOf, until, type Config, type Row } from "./helpers"
+import {
+  helpersOf,
+  requestsOf,
+  rowsOf,
+  until,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -366,9 +373,9 @@ medusaIntegrationTestRunner({
         jest
           .spyOn(service(), "changeTexts")
           .mockImplementationOnce(async (change, run) => {
-            const { count } = await service().listVersions(id, {
-              offset: 0,
-              limit: 1,
+            const [, count] = await service().listAndCountVersions(id, {
+              skip: 0,
+              take: 1,
             })
             overtaking = second()
             await until(async () => {
@@ -709,7 +716,7 @@ medusaIntegrationTestRunner({
 
       it("leaves the texts of a page that is in use", async () => {
         const { id } = await createLive(page("Hallo"))
-        await service().createStorefrontStudioPlacements({
+        await rowsOf(service(), "Placement").create({
           entry_id: id,
           role: "homepage",
           sales_channel_id: null,

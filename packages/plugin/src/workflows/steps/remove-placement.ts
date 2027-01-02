@@ -12,7 +12,7 @@ export const removePlacementStep = createStep(
     const service = container.resolve<StorefrontStudioService>(
       STOREFRONT_STUDIO_MODULE
     )
-    const removed = await service.removePlacement(id)
+    const removed = await service.deletePlacement(id)
     return new StepResponse(removed, [removed])
   },
   putBackPlacements

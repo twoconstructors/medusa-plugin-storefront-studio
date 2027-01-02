@@ -190,6 +190,7 @@ Both lose content for good, so make a backup of the database first, and try the 
 
 | From | To | Runs | What is deleted | What to change in your code |
 | --- | --- | --- | --- | --- |
+| 0.5.x | 0.4.x | 1 | Nothing | Code that calls the plugin's service itself needs the names of 0.4.x again, such as `listEntries` in place of `listAndCountEntries` |
 | 0.4.x | 0.3.x | 1 | Nothing | Write `forms.notifications` as `formNotifications` again, or no email is sent. The limit of a form, `keepDays` and the hook for form messages do not exist |
 | 0.3.x | 0.2.x | 3 | Typed redirects and schedules. The drafts stay, what is live stays live, and nothing takes it offline at its end. Also the live products of a `field.products()` in your own blocks and content types | Such a field needs its column again, `model.array()`. Add it, make a migration for your module and run it, and publish those pages again. Their drafts have the products. Take out `updateCheck`, and what uses `RedirectEvents` or the workflows for redirects and schedules |
 | 0.2.x | 0.1.x | 4 | What posts, categories of the blog, collections and categories show, and the old addresses of pages | Take out `contentTypes` and every import of `medusa-plugin-storefront-studio/content-types`, also in your models |

@@ -1,4 +1,4 @@
-import type { FormMessage } from "../modules/storefront-studio/form-messages"
+import type { FormMessage } from "../modules/storefront-studio/domain/form-messages"
 
 /** The email about a message that a visitor sent, for the owner of the store. */
 export function formMessageEmail({

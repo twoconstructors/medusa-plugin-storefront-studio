@@ -9,7 +9,7 @@ import {
   wholeAddress,
   type Address,
   type StoredRedirect,
-} from "../../../../modules/storefront-studio/redirects"
+} from "../../../../modules/storefront-studio/domain/redirects"
 import { entriesAt, type EntryAddress } from "../../../utils/entries-at"
 import { targetsOf } from "../../../utils/link-targets"
 

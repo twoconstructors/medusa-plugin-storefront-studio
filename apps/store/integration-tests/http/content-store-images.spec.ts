@@ -318,7 +318,7 @@ medusaIntegrationTestRunner({
           ...about({ image, seo_image: other }),
           slug: "other",
         })
-        const read = jest.spyOn(service(), "findStoreImages")
+        const read = jest.spyOn(service(), "listStoreImages")
 
         const { entries } = await get(`${PAGES}${GERMAN}`)
         expect(entries.map(({ fields }: Row) => fields.seo_image)).toEqual([

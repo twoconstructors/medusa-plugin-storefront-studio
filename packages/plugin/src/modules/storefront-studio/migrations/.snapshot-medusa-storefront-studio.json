@@ -1228,6 +1228,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "''",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "total": {
           "name": "total",
           "type": "integer",
@@ -1495,6 +1511,70 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "sales_channel_ids": {
+          "name": "sales_channel_ids",
+          "type": "text[]",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "array"
+        },
+        "date": {
+          "name": "date",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "entry_ids": {
+          "name": "entry_ids",
+          "type": "text[]",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "array"
+        },
+        "block_ids": {
+          "name": "block_ids",
+          "type": "text[]",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "array"
+        },
         "content": {
           "name": "content",
           "type": "jsonb",
@@ -1660,6 +1740,15 @@
       "schema": "public",
       "indexes": [
         {
+          "keyName": "IDX_storefront_studio_entry_version_entry_id_status",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_storefront_studio_entry_version_entry_id_status\" ON \"storefront_studio_entry_version\" (\"entry_id\", \"status\") WHERE deleted_at IS NULL"
+        },
+        {
           "keyName": "IDX_storefront_studio_entry_version_entry_id_unique",
           "columnNames": [],
           "composite": false,
@@ -1703,6 +1792,24 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_storefront_studio_entry_version_entry_id_number_unique\" ON \"storefront_studio_entry_version\" (\"entry_id\", \"number\") WHERE number IS NOT NULL AND deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_storefront_studio_entry_version_entry_ids",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_storefront_studio_entry_version_entry_ids\" ON \"storefront_studio_entry_version\" USING GIN (\"entry_ids\") WHERE status = 'draft' AND deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_storefront_studio_entry_version_block_ids",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_storefront_studio_entry_version_block_ids\" ON \"storefront_studio_entry_version\" USING GIN (\"block_ids\") WHERE deleted_at IS NULL"
         },
         {
           "keyName": "storefront_studio_entry_version_pkey",
@@ -3882,6 +3989,15 @@
       "schema": "public",
       "indexes": [
         {
+          "keyName": "IDX_storefront_studio_placement_entry_id",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_storefront_studio_placement_entry_id\" ON \"storefront_studio_placement\" (\"entry_id\") WHERE deleted_at IS NULL"
+        },
+        {
           "keyName": "IDX_storefront_studio_placement_role_unique",
           "columnNames": [],
           "composite": false,
@@ -4461,13 +4577,13 @@
       "schema": "public",
       "indexes": [
         {
-          "keyName": "IDX_storefront_studio_post_in_category_unique",
+          "keyName": "IDX_storefront_studio_post_in_category_entry_id",
           "columnNames": [],
           "composite": false,
           "constraint": false,
           "primary": false,
           "unique": false,
-          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_storefront_studio_post_in_category_unique\" ON \"storefront_studio_post_in_category\" (\"entry_id\", \"category_id\") WHERE deleted_at IS NULL"
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_storefront_studio_post_in_category_entry_id\" ON \"storefront_studio_post_in_category\" (\"entry_id\") WHERE deleted_at IS NULL"
         },
         {
           "keyName": "IDX_storefront_studio_post_in_category_category_id",
@@ -4477,6 +4593,15 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_storefront_studio_post_in_category_category_id\" ON \"storefront_studio_post_in_category\" (\"category_id\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_storefront_studio_post_in_category_unique",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_storefront_studio_post_in_category_unique\" ON \"storefront_studio_post_in_category\" (\"entry_id\", \"category_id\") WHERE deleted_at IS NULL"
         },
         {
           "keyName": "storefront_studio_post_in_category_pkey",
@@ -4490,7 +4615,34 @@
         }
       ],
       "checks": [],
-      "foreignKeys": {},
+      "foreignKeys": {
+        "storefront_studio_post_in_category_entry_id_foreign": {
+          "constraintName": "storefront_studio_post_in_category_entry_id_foreign",
+          "columnNames": [
+            "entry_id"
+          ],
+          "localTableName": "public.storefront_studio_post_in_category",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.storefront_studio_entry",
+          "deleteRule": "cascade",
+          "updateRule": "cascade"
+        },
+        "storefront_studio_post_in_category_category_id_foreign": {
+          "constraintName": "storefront_studio_post_in_category_category_id_foreign",
+          "columnNames": [
+            "category_id"
+          ],
+          "localTableName": "public.storefront_studio_post_in_category",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.storefront_studio_entry",
+          "deleteRule": "cascade",
+          "updateRule": "cascade"
+        }
+      },
       "nativeEnums": {}
     },
     {
@@ -4992,15 +5144,6 @@
       "schema": "public",
       "indexes": [
         {
-          "keyName": "IDX_storefront_studio_product_in_entry_unique",
-          "columnNames": [],
-          "composite": false,
-          "constraint": false,
-          "primary": false,
-          "unique": false,
-          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_storefront_studio_product_in_entry_unique\" ON \"storefront_studio_product_in_entry\" (\"reference\", \"reference_id\", \"field\", \"product_id\") WHERE deleted_at IS NULL"
-        },
-        {
           "keyName": "IDX_storefront_studio_product_in_entry_entry_id",
           "columnNames": [],
           "composite": false,
@@ -5008,6 +5151,15 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_storefront_studio_product_in_entry_entry_id\" ON \"storefront_studio_product_in_entry\" (\"entry_id\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_storefront_studio_product_in_entry_unique",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_storefront_studio_product_in_entry_unique\" ON \"storefront_studio_product_in_entry\" (\"reference\", \"reference_id\", \"field\", \"product_id\") WHERE deleted_at IS NULL"
         },
         {
           "keyName": "IDX_storefront_studio_product_in_entry_product_id",
@@ -5030,7 +5182,21 @@
         }
       ],
       "checks": [],
-      "foreignKeys": {},
+      "foreignKeys": {
+        "storefront_studio_product_in_entry_entry_id_foreign": {
+          "constraintName": "storefront_studio_product_in_entry_entry_id_foreign",
+          "columnNames": [
+            "entry_id"
+          ],
+          "localTableName": "public.storefront_studio_product_in_entry",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.storefront_studio_entry",
+          "deleteRule": "cascade",
+          "updateRule": "cascade"
+        }
+      },
       "nativeEnums": {}
     },
     {

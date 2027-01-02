@@ -122,8 +122,8 @@ medusaIntegrationTestRunner({
         )
         await publisher.raw(
           `insert into storefront_studio_entry_version
-             (id, entry_id, number, status, revision, title, slug, content)
-           select 'sfver_new', entry_id, 2, 'published', revision, title, slug, content
+             (id, entry_id, number, status, revision, title, slug, entry_ids, block_ids, content)
+           select 'sfver_new', entry_id, 2, 'published', revision, title, slug, entry_ids, block_ids, content
            from storefront_studio_entry_version
            where entry_id = ? and status = 'draft'`,
           [id]

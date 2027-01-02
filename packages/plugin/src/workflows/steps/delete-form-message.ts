@@ -3,7 +3,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import { formMessageNotFound } from "../../modules/storefront-studio/form-messages"
+import { formMessageNotFound } from "../../modules/storefront-studio/domain/form-messages"
 
 /**
  * Has no compensation, because deleting is permanent: nothing of a message may be

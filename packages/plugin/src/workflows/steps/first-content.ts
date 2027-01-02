@@ -17,7 +17,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import { InvalidContentError } from "../../modules/storefront-studio/errors"
+import { InvalidContentError } from "../../modules/storefront-studio/domain/errors"
 import { recordNotFound } from "./check-record"
 import { contentTypeOf } from "./content-type-of"
 import { supportedLocales } from "./locale-warnings"

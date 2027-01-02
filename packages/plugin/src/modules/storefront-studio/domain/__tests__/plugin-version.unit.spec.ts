@@ -7,7 +7,7 @@ const HOUR = 60 * 60 * 1000
 
 describe("installedVersion", () => {
   it("is that of the plugin's own package", () => {
-    const file = join(__dirname, "../../../../package.json")
+    const file = join(__dirname, "../../../../../package.json")
     expect(installedVersion()).toBe(
       JSON.parse(readFileSync(file, "utf8")).version
     )

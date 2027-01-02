@@ -7,8 +7,8 @@ import {
   type EntryRow,
   type EntryWith,
   type VersionRow,
-} from "../entries"
-import { RevisionConflictError, ScheduleChangedError } from "../errors"
+} from "../domain/entries"
+import { RevisionConflictError, ScheduleChangedError } from "../domain/errors"
 import {
   nothingScheduled,
   toDate,
@@ -20,7 +20,8 @@ import {
   type Refusal,
   type ScheduledRow,
   type ScheduleEntryInput,
-} from "../schedule"
+} from "../domain/schedule"
+import { withColumns } from "../domain/version-columns"
 import {
   hasEnded,
   lastVersion,
@@ -76,8 +77,7 @@ export async function writeScheduled_(
       entry_id,
       status: "scheduled",
       number: null,
-      title: row.content.title,
-      slug: row.content.slug,
+      ...withColumns(type, row.content),
       starts_at: toDate(row.starts_at),
       ends_at: toDate(row.ends_at),
       updated_by: row.created_by,
@@ -285,7 +285,7 @@ export async function undoChangeEnd_(
   )
 }
 
-export async function listDue(
+export async function listDue_(
   internals: Internals,
   sharedContext: Context
 ): Promise<{ starts: Due[]; ends: Due[] }> {

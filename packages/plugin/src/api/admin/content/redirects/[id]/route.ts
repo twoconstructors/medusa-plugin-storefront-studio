@@ -6,7 +6,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../../../../modules/storefront-studio"
-import { redirectNotFound } from "../../../../../modules/storefront-studio/redirects"
+import { redirectNotFound } from "../../../../../modules/storefront-studio/domain/redirects"
 import { storefrontStudioDeleteRedirectsWorkflow } from "../../../../../workflows/delete-redirects"
 import { storefrontStudioUpdateRedirectsWorkflow } from "../../../../../workflows/update-redirects"
 import { sendOwnErrors } from "../../../../utils/own-errors"
@@ -20,10 +20,7 @@ export async function GET(
   const id = req.params.id!
   const redirect = await req.scope
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    .findRedirect(id)
-  if (!redirect) {
-    throw redirectNotFound(id)
-  }
+    .retrieveRedirect(id)
   const [described] = await withHiddenBy(req, [redirect])
   res.json({ redirect: described })
 }

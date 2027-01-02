@@ -5,6 +5,7 @@ import {
 } from "@medusajs/framework/utils"
 import {
   blockTypes,
+  blockTypesOf,
   contentTypes,
   idPrefixOf,
   isInUse,
@@ -18,7 +19,7 @@ import {
   type DraftContent,
   type RecordIds,
   type StoredContent,
-} from "../../definitions"
+} from "../../../definitions"
 import { recordIdsOf } from "./entries"
 import type { OldAddressRow } from "./old-addresses"
 import type { ScheduledRow } from "./schedule"
@@ -26,7 +27,7 @@ import {
   StorefrontStudioEntryChannel,
   StorefrontStudioEntryLocale,
   StorefrontStudioProductInEntry,
-} from "./models"
+} from "../models"
 
 /** A row of a type's or a block's table. One without an id gets a new one. */
 export type LiveRow = { id?: string } & Record<string, unknown>
@@ -177,23 +178,29 @@ export const productFilter = (type?: Definition): { reference: string[] } => ({
 })
 
 /** The names of the models of join tables, such as that of a post's categories. */
-const joinModels = (): string[] =>
-  [...contentTypes.values()].flatMap((type) =>
-    joinsOf(type).map(([, { model }]) => model)
-  )
+export const joinModels = (types = [...contentTypes.values()]): string[] =>
+  types.flatMap((type) => joinsOf(type).map(([, { model }]) => model))
 
 /**
  * The names of the models with the rows of a live entry: its channels, its
  * languages, the entries and the products that it names, and the fields of its type,
- * its blocks and the items in both.
+ * its blocks and the items in both. Without a type, those of all types.
  */
-export function liveModels(): string[] {
+export function liveModels(type?: string): string[] {
+  const definition = contentTypes.get(type ?? "")
+  const types =
+    type === undefined
+      ? [...contentTypes.values()]
+      : definition
+        ? [definition]
+        : []
+  const blocks = type === undefined ? blockTypes : blockTypesOf(type)
   return [
     channelModel,
     localeModel,
     productModel,
-    ...joinModels(),
-    ...[...contentTypes.values(), ...blockTypes.values()]
+    ...joinModels(types),
+    ...[...types, ...blocks.values()]
       .flatMap(withLists)
       .map(({ model }) => model),
   ]
@@ -323,9 +330,9 @@ const placeOf = (reference_id: unknown, field: unknown): string =>
  * field that does not count. `current` are its rows of now.
  */
 function productRows(entry_id: string, current: LiveRow[] = []) {
-  const keyOf = (row: LiveRow) =>
+  const productKeyOf = (row: LiveRow) =>
     `${placeOf(row.reference_id, row.field)} ${row.product_id}`
-  const ids = new Map(current.map((row) => [keyOf(row), row.id]))
+  const ids = new Map(current.map((row) => [productKeyOf(row), row.id]))
   const rows: LiveRow[] = []
   return {
     /** Those in the fields of one row of the definition's table. */
@@ -333,8 +340,15 @@ function productRows(entry_id: string, current: LiveRow[] = []) {
       const reference = referenceOf(definition)
       for (const name of productFieldsOf(definition)) {
         productIdsIn(definition, name, values).forEach((product_id, rank) => {
-          const row = { entry_id, reference, reference_id, field: name, product_id, rank }
-          rows.push({ id: ids.get(keyOf(row)), ...row })
+          const row = {
+            entry_id,
+            reference,
+            reference_id,
+            field: name,
+            product_id,
+            rank,
+          }
+          rows.push({ id: ids.get(productKeyOf(row)), ...row })
         })
       }
       // Those of a field that is gone stay with the row, as a column would.
@@ -522,7 +536,10 @@ export function isLiveIn(rows: LiveRows, locale: string): boolean {
 }
 
 /** Whether a live block is shown in a language, or with `null` in the original. */
-export function isShownIn({ locales }: LiveRow, locale: string | null): boolean {
+export function isShownIn(
+  { locales }: LiveRow,
+  locale: string | null
+): boolean {
   return (
     locales === null ||
     (Array.isArray(locales) && locales.includes(locale ?? ORIGINAL))

@@ -872,8 +872,9 @@ medusaIntegrationTestRunner({
             create({ slug: `page-${index}`, blocks: [hero(image)] })
           )
         )
-        // The others wait for their turn, without a connection.
-        await untilWaiting(3)
+        // The delete has one of the three turns. The others wait for theirs, without
+        // a connection.
+        await untilWaiting(2)
         go()
 
         await ok(deleting)

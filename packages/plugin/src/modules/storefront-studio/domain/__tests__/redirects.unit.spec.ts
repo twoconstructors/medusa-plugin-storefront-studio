@@ -2,6 +2,7 @@ import {
   findConflicts,
   ownAddress,
   parseAddress,
+  pathsTo,
   pickRedirect,
   wholeAddress,
   type StoredRedirect,
@@ -161,7 +162,13 @@ describe("findConflicts", () => {
     // Two that swap their addresses.
     const other = redirect("/c -> /d")
     expect(
-      codes([{ ...one, path: "/c" }, { ...other, path: "/a" }], [one, other])
+      codes(
+        [
+          { ...one, path: "/c" },
+          { ...other, path: "/a" },
+        ],
+        [one, other]
+      )
     ).toEqual(["0 path address_in_use", "1 path address_in_use"])
   })
 
@@ -208,5 +215,24 @@ describe("findConflicts", () => {
     expect(
       codes([redirect("/a -> /b")], [back, redirect("/a -> /c", "web")])
     ).toEqual([])
+  })
+})
+
+describe("pathsTo", () => {
+  const sites = [
+    { url: "https://web.com/shop", sales_channel_ids: ["web"] },
+    { url: "https://web.com", sales_channel_ids: ["outlet"] },
+    { url: "https://all.com", sales_channel_ids: null },
+  ]
+
+  it.each([
+    ["/b/?x=1", ["/b"]],
+    // A storefront can begin at a path, so this is another address in each channel.
+    ["https://web.com/shop/b", ["/b", "/shop/b"]],
+    ["https://all.com/b", ["/b"]],
+    ["https://other.com/b", []],
+    [null, []],
+  ])("has the path of %s in every channel", (url, paths) => {
+    expect(pathsTo(url, sites)).toEqual(paths)
   })
 })

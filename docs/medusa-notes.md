@@ -36,6 +36,8 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **A module with a database of its own** has `database` or `manager` in its options. Medusa also adds the shared `database` to the options of every other module, and marks those with `isSharedConnectionSymbol`.
 - **Removed languages:** Medusa keeps serving their translations. Check `store.supported_locales`.
 
+- **A relation back to the same model,** such as from an entry over a join table to another entry, is left out by Medusa's serializer, so `query.graph` gives `[undefined]` for `in_categories.category.id`. Ask for the column `in_categories.category_id`.
+- **A table that got its foreign key by hand** keeps it when the model gets the relation later, but `plugin:db:generate` adds it again and its `down` drops it. Take both out of the migration by hand.
 - **Raw SQL** must filter on `deleted_at is null`, or PostgreSQL cannot use Medusa's partial indexes. The list of 5,000 pages went from over 5 seconds to 0.1.
 - **Sorting by name** needs `lower()`, or capitals come first.
 

@@ -4,8 +4,8 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import type { Draft, EntryWith } from "../../modules/storefront-studio/entries"
-import type { OldAddress } from "../../modules/storefront-studio/old-addresses"
+import type { Draft, EntryWith } from "../../modules/storefront-studio/domain/entries"
+import type { OldAddress } from "../../modules/storefront-studio/domain/old-addresses"
 import { findMedusaEdits } from "../../workflows/steps/medusa-texts"
 import { withSavers } from "./saved-by"
 

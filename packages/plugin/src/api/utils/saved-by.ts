@@ -7,8 +7,8 @@ import type {
   DraftSummary,
   EntryWith,
   VersionSummary,
-} from "../../modules/storefront-studio/entries"
-import type { Image } from "../../modules/storefront-studio/images"
+} from "../../modules/storefront-studio/domain/entries"
+import type { Image } from "../../modules/storefront-studio/domain/images"
 
 export type SavedBy = { id: string; name: string } | null
 

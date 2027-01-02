@@ -1,6 +1,6 @@
 import type { RedirectError } from "./errors"
 import {
-  slotOf,
+  addressSlotOf,
   wholeAddress,
   Ways,
   type NewRedirect,
@@ -58,7 +58,7 @@ export function planImport(
   newId: () => string
 ): ImportPlan {
   const ways = new Ways(before, sites)
-  const stored = new Map(before.map((row) => [slotOf(row), row]))
+  const stored = new Map(before.map((row) => [addressSlotOf(row), row]))
   /** By the slot and by the id, the line that has it. */
   const lines = new Map<string, number>()
   const plan: ImportPlan = {
@@ -69,7 +69,7 @@ export function planImport(
   }
 
   let waiting = redirects.flatMap(({ line, ...redirect }) => {
-    const slot = slotOf(redirect)
+    const slot = addressSlotOf(redirect)
     const first = lines.get(slot)
     if (first !== undefined) {
       plan.leftOut.push({

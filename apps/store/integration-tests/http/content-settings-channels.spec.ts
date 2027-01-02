@@ -751,7 +751,7 @@ medusaIntegrationTestRunner({
         const page = await createHomepage(webshop)
         await create(webshop)
         const failing = jest
-          .spyOn(service(), "removeChannelPlacements")
+          .spyOn(service(), "deleteChannelPlacements")
           .mockRejectedValueOnce(new Error("It failed"))
 
         await deleteChannels(webshop)

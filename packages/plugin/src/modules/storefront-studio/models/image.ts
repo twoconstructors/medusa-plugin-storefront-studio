@@ -1,6 +1,6 @@
 import { model } from "@medusajs/framework/utils"
 import { defineModel } from "../columns"
-import { IMAGE_ID_PREFIX } from "../images"
+import { IMAGE_ID_PREFIX } from "../domain/images"
 
 /** An image of the media library. The file itself is in Medusa's File Module. */
 export const StorefrontStudioImage = defineModel("storefront_studio_image", {

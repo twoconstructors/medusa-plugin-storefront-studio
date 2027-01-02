@@ -1,4 +1,4 @@
-import type { Placement } from "../../modules/storefront-studio/placements"
+import type { Placement } from "../../modules/storefront-studio/domain/placements"
 
 /** The data of the event for a placement that was removed. */
 export const removedPlacementData = ({

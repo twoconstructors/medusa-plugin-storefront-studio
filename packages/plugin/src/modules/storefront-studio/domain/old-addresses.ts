@@ -41,10 +41,10 @@ export function nextOldAddresses(
         localesWithOwn(now).map((locale) => ({ locale, slug, stopped_at }))
       ),
     // Of two for one address, the last counts.
-  ].sort((a, b) => timeOf(b) - timeOf(a))
-  const keys = all.map(keyOf)
+  ].sort((a, b) => stoppedAtOf(b) - stoppedAtOf(a))
+  const keys = all.map(addressKeyOf)
   return all.filter(
-    (row, index) => !isSameIn(row, now) && keys.indexOf(keyOf(row)) === index
+    (row, index) => !isSameIn(row, now) && keys.indexOf(addressKeyOf(row)) === index
   )
 }
 
@@ -65,7 +65,7 @@ function stoppedAddresses(
 }
 
 /** A workflow turns the dates of what it undoes into texts. */
-const timeOf = ({ stopped_at }: OldAddressRow): number =>
+const stoppedAtOf = ({ stopped_at }: OldAddressRow): number =>
   new Date(stopped_at).getTime()
 
 const localesWithOwn = ({ translations }: Addresses): string[] =>
@@ -79,7 +79,7 @@ const isSameIn = (
   slug === (locale === null ? addresses.slug : addressIn(addresses, locale))
 
 /** No language has a space in its code, and no address has one. */
-export const keyOf = ({
+export const addressKeyOf = ({
   locale,
   slug,
 }: Pick<OldAddressRow, "locale" | "slug">): string => `${locale ?? ""} ${slug}`
@@ -94,6 +94,6 @@ export const toOldAddresses = (rows: OldAddressRow[]): OldAddress[] =>
     }))
     .sort(
       (a, b) =>
-        timeOf(b) - timeOf(a) ||
-        keyOf(a).localeCompare(keyOf(b))
+        stoppedAtOf(b) - stoppedAtOf(a) ||
+        addressKeyOf(a).localeCompare(addressKeyOf(b))
     )

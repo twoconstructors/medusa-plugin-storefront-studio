@@ -2,7 +2,7 @@ import type {
   MedusaResponse,
   MedusaStoreRequest,
 } from "@medusajs/framework/http"
-import { parseAddress } from "../../../../modules/storefront-studio/redirects"
+import { parseAddress } from "../../../../modules/storefront-studio/domain/redirects"
 import { channelsOf } from "../../../utils/store-channels"
 import { languagesOf } from "../../../utils/store-languages"
 import { notLive } from "../entries/store-entry"

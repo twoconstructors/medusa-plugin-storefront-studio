@@ -9,7 +9,7 @@ import {
 import type {
   ImageEntry,
   ImageUse,
-} from "../../modules/storefront-studio/images"
+} from "../../modules/storefront-studio/domain/images"
 import { messageOf } from "../../workflows/steps/medusa-texts"
 import { mayRead, RECORD_RESOURCES } from "./may-read"
 

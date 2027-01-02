@@ -17,9 +17,9 @@ export async function GET(
   const service = req.scope.resolve<StorefrontStudioService>(
     STOREFRONT_STUDIO_MODULE
   )
-  const { versions, count } = await service.listVersions(req.params.id!, {
-    offset,
-    limit,
+  const [versions, count] = await service.listAndCountVersions(req.params.id!, {
+    skip: offset,
+    take: limit,
   })
   res.json({
     versions: await withPublishers(req.scope, versions),

@@ -1,5 +1,5 @@
 import { z } from "@medusajs/framework/zod"
-import { entryMarks } from "../../../../modules/storefront-studio/entries"
+import { entryMarks } from "../../../../modules/storefront-studio/domain/entries"
 import { oneOrSeveral, searchText } from "../../../utils/filter-query"
 import { pageQuery } from "../../../utils/page-query"
 

@@ -18,9 +18,23 @@ const services: Record<string, object> = {
       collection: "/c/:handle",
       category: "/k/:handle",
     }),
-    findReachableEntries: async () => [
-      { id: "sfentry_1", type: "page", title: "About", slug: "about", is_homepage: false, locale: null },
-      { id: "sfentry_2", type: "page", title: "Home", slug: "home", is_homepage: true, locale: null },
+    listReachableEntries: async () => [
+      {
+        id: "sfentry_1",
+        type: "page",
+        title: "About",
+        slug: "about",
+        is_homepage: false,
+        locale: null,
+      },
+      {
+        id: "sfentry_2",
+        type: "page",
+        title: "Home",
+        slug: "home",
+        is_homepage: true,
+        locale: null,
+      },
     ],
   },
   query: { graph: async () => ({ data: [product] }) },
@@ -50,7 +64,13 @@ it("puts each target where the store's option has its kind", async () => {
     "collection:pcol_1",
     "category:pcat_1",
   ]
-  const targets = await targetsOf(scope, [...links, "/typed"], ["sc_1"], null, null)
+  const targets = await targetsOf(
+    scope,
+    [...links, "/typed"],
+    ["sc_1"],
+    null,
+    null
+  )
   expect(links.map((link) => targets.get(link))).toEqual([
     { url: "/pages/about", name: "About", slug: "about" },
     { url: "/", name: "Home", slug: "home" },

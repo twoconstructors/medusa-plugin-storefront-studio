@@ -9,7 +9,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../../../modules/storefront-studio"
-import { entryMarks } from "../../../../modules/storefront-studio/entries"
+import { entryMarks } from "../../../../modules/storefront-studio/domain/entries"
 import { mayRead } from "../../../utils/may-read"
 import { channelsOfProducts } from "../../../utils/product-visibility"
 import { withSavers } from "../../../utils/saved-by"

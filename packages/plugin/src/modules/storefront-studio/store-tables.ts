@@ -3,7 +3,7 @@ import type { SqlEntityManager } from "@medusajs/framework/mikro-orm/postgresql"
 import type { Context, Logger } from "@medusajs/framework/types"
 import { lowerCaseFirst, MedusaError } from "@medusajs/framework/utils"
 import type { StoreBlock } from "../../definitions/registry"
-import type { LiveRow } from "./live"
+import type { LiveRow } from "./domain/live"
 
 /** What the plugin does with the rows of a live table, its own or a store's. */
 export type LiveTable = {

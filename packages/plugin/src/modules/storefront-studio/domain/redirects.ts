@@ -1,8 +1,8 @@
 import type { InferTypeOf } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
-import { isStorableText } from "../../definitions/storable-text"
+import { isStorableText } from "../../../definitions/storable-text"
 import type { RedirectError } from "./errors"
-import type { StorefrontStudioRedirect } from "./models"
+import type { StorefrontStudioRedirect } from "../models"
 import type { Storefront } from "./options"
 
 export const REDIRECT_ID_PREFIX = "sfredirect"
@@ -81,7 +81,7 @@ export type RedirectFilters = {
 export const wholeAddress = ({ path, query }: Address): string =>
   query === "" ? path : `${path}?${query}`
 
-export const toRedirect = (row: RedirectRow): Redirect => ({
+export const toRedirect = (row: RedirectRow | PreviousRedirect): Redirect => ({
   id: row.id,
   path: wholeAddress(row),
   // Missing, not `null`, on a row that was just created.
@@ -236,6 +236,18 @@ export function ownAddress(
     : parseAddress((pathname.slice(start.length) || "/") + search)
 }
 
+/** The paths of `ownAddress`, for the visitors of any channel. */
+export function pathsTo(url: string | null, sites: Site[]): string[] {
+  const channels = [
+    null,
+    ...sites.flatMap(({ sales_channel_ids }) => sales_channel_ids ?? []),
+  ]
+  const paths = (url?.startsWith("/") ? [null] : channels).flatMap(
+    (channelId) => ownAddress(url, sites, channelId)?.path ?? []
+  )
+  return [...new Set(paths)]
+}
+
 /** Where redirects lead one after the other, for visitors of each channel. */
 export class Ways {
   private readonly byPath = new Map<string, StoredRedirect[]>()
@@ -275,8 +287,11 @@ export class Ways {
    * channels would go around in a circle.
    */
   circleFrom(row: StoredRedirect): StoredRedirect[] | undefined {
+    // Sorted, so that the same way is found whatever was read first.
     const channels =
-      row.sales_channel_id === null ? this.channels : [row.sales_channel_id]
+      row.sales_channel_id === null
+        ? [null, ...[...this.channels].filter((id) => id !== null).sort()]
+        : [row.sales_channel_id]
     for (const channelId of channels) {
       const way = this.wayFrom(row, channelId)
       if (way) {
@@ -301,7 +316,11 @@ export class Ways {
       row =
         next === null
           ? undefined
-          : pickRedirect(this.byPath.get(next.path) ?? [], next.query, channelId)
+          : pickRedirect(
+              this.byPath.get(next.path) ?? [],
+              next.query,
+              channelId
+            )
     }
     return undefined
   }
@@ -336,13 +355,13 @@ export function findConflicts(
   const slots = new Map<string, Set<string>>()
   // Those before too: the database refuses an address that is only about to be free.
   for (const row of [...before, ...after]) {
-    const key = slotOf(row)
+    const key = addressSlotOf(row)
     slots.set(key, (slots.get(key) ?? new Set()).add(row.id))
   }
   const ways = new Ways(after, sites)
 
   return changed.flatMap((row, index): RedirectError[] => {
-    if ((slots.get(slotOf(row))?.size ?? 0) > 1) {
+    if ((slots.get(addressSlotOf(row))?.size ?? 0) > 1) {
       return [
         {
           index,
@@ -366,7 +385,7 @@ export function findConflicts(
 }
 
 /** The address and the channel, which only one redirect can have. */
-export const slotOf = ({
+export const addressSlotOf = ({
   path,
   query,
   sales_channel_id,

@@ -1,5 +1,5 @@
 import { MedusaError } from "@medusajs/framework/utils"
-import type { ContentError } from "../../definitions"
+import type { ContentError } from "../../../definitions"
 import type { ImageEntry } from "./images"
 import type { PlacementSummary } from "./placements"
 

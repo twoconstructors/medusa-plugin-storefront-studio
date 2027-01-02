@@ -10,8 +10,8 @@ import {
   type DraftContent,
   type TranslatedFields,
 } from "../../../../definitions"
-import type { PreviewVersion } from "../../../../modules/storefront-studio/entries"
-import { toLiveRows } from "../../../../modules/storefront-studio/live"
+import type { PreviewVersion } from "../../../../modules/storefront-studio/domain/entries"
+import { toLiveRows } from "../../../../modules/storefront-studio/domain/live"
 import { StorefrontStudioEntry } from "../../../../modules/storefront-studio/models"
 import type { StoreLanguages } from "../../../utils/store-languages"
 import {

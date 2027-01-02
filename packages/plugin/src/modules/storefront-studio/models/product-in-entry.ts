@@ -1,15 +1,19 @@
 import { model } from "@medusajs/framework/utils"
-import { defineModel, entryColumns } from "../columns"
+import { defineModel } from "../columns"
+import { StorefrontStudioEntry } from "./entry"
 
 /**
  * A product of Medusa that a live entry shows, in one of its own fields, of its blocks
- * or of the items in both. The migration has the reference to the entry by hand, so
- * that it is gone with it.
+ * or of the items in both. It is gone with the entry.
  */
 export const StorefrontStudioProductInEntry = defineModel(
   "storefront_studio_product_in_entry",
   {
-    ...entryColumns("sfproductin"),
+    id: model.id({ prefix: "sfproductin" }).primaryKey(),
+    /** As `entry_id`. */
+    entry: model.belongsTo(() => StorefrontStudioEntry, {
+      mappedBy: "products",
+    }),
     /**
      * What the row with the field is, as Medusa's translations name it, such as
      * `storefront_studio_product_grid`. It can be a model of the store.
@@ -32,7 +36,6 @@ export const StorefrontStudioProductInEntry = defineModel(
     on: ["reference", "reference_id", "field", "product_id"],
     unique: true,
   },
-  { on: ["entry_id"] },
   // For the entries that show a product.
   { on: ["product_id"] },
 ])

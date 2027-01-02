@@ -1,5 +1,8 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys, toSnakeCase } from "@medusajs/framework/utils"
+import {
+  ContainerRegistrationKeys,
+  toSnakeCase,
+} from "@medusajs/framework/utils"
 import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
@@ -8,16 +11,15 @@ import {
   imageNotFound,
   type ImageColumns,
   type ImageWithTranslations,
-} from "../../modules/storefront-studio/images"
+} from "../../modules/storefront-studio/domain/images"
 import { StorefrontStudioImage } from "../../modules/storefront-studio/models"
 import {
   textIn,
   type MedusaTexts,
   type TextChange,
-} from "../../modules/storefront-studio/texts"
+} from "../../modules/storefront-studio/domain/texts"
 import {
   messageOf,
-  oneAtATime,
   putBack,
   readMedusa,
   removals,
@@ -27,8 +29,7 @@ import {
 /*
  * The translations of an image's alt text are only in Medusa, and live at once.
  * They are written while the image's row is locked, which takes a second
- * connection to the database, so every change to an image waits for its turn
- * without a connection.
+ * connection to the database.
  */
 
 const reference = toSnakeCase(StorefrontStudioImage.name)
@@ -72,7 +73,7 @@ export async function saveImage(
   const undo: SavedImage = { id, previous: {}, saved: columns, changes: [] }
   let texts: Record<string, string> = {}
   const image = await withTexts(container, (onChange) =>
-    serviceOf(container).changeImage(id, async ({ name, alt }) => {
+    serviceOf(container).updateImage(id, async ({ name, alt }) => {
       undo.previous = { name, alt }
       const medusa = await readMedusa(container, [id], true)
       const before = byLocale(medusa.texts, Object.keys(translations))
@@ -106,16 +107,14 @@ export async function undoSaveImage(
   container: MedusaContainer,
   { id, previous, saved, changes }: SavedImage
 ): Promise<void> {
-  await oneAtATime(() =>
-    serviceOf(container).changeImage(id, async (current) => {
-      await putBackTexts(container, id, changes)
-      return Object.fromEntries(
-        (["name", "alt"] as const)
-          .filter((column) => current[column] === saved[column])
-          .map((column) => [column, previous[column]])
-      )
-    })
-  )
+  await serviceOf(container).updateImage(id, async (current) => {
+    await putBackTexts(container, id, changes)
+    return Object.fromEntries(
+      (["name", "alt"] as const)
+        .filter((column) => current[column] === saved[column])
+        .map((column) => [column, previous[column]])
+    )
+  })
 }
 
 /**
@@ -184,7 +183,7 @@ async function withTexts<Result>(
 ): Promise<Result> {
   const started: SavedImage[] = []
   try {
-    return await oneAtATime(() => run((undo) => started.push(undo)))
+    return await run((undo) => started.push(undo))
   } catch (error) {
     for (const undo of started) {
       await undoSaveImage(container, undo).catch((failure) =>

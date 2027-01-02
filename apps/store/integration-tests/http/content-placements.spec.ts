@@ -20,6 +20,7 @@ import {
   PLACEMENTS,
   helpersOf,
   requestsOf,
+  rowsOf,
   slugLock,
   until,
   type Config,
@@ -380,7 +381,7 @@ medusaIntegrationTestRunner({
       it("refuses what does not exist or is left out", async () => {
         const entry_id = await createLive("Home")
         const body = { role: "homepage", sales_channel_id: null, entry_id }
-        const [other] = await service().createStorefrontStudioEntries([
+        const [other] = await rowsOf(service(), "Entry").create([
           { type: "menu", slug: "menu", published_at: new Date() },
         ])
 
@@ -893,7 +894,7 @@ medusaIntegrationTestRunner({
           placements: [{ sales_channel_id: null }],
         })
         // Nor does undoing its creation delete it.
-        await service().removeCreatedEntry(id)
+        await service().undoCreateEntry(id)
         expect((await entryOf(id)).status).toBe("published")
       })
     })

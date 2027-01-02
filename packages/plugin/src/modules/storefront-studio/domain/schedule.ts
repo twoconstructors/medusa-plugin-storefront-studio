@@ -3,7 +3,7 @@ import type {
   ContentError,
   DraftContent,
   StoredContent,
-} from "../../definitions"
+} from "../../../definitions"
 import type { VersionRow } from "./entries"
 
 /** Why something could not go live, or offline, at its time. */

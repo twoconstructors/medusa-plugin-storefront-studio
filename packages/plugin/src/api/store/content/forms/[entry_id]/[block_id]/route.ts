@@ -12,7 +12,7 @@ import {
   TOO_MANY_MESSAGES,
   type InvalidFormError,
   type TooManyMessagesError,
-} from "../../../../../../modules/storefront-studio/errors"
+} from "../../../../../../modules/storefront-studio/domain/errors"
 import { storefrontStudioSubmitFormWorkflow } from "../../../../../../workflows/submit-form"
 import { channelsOf } from "../../../../../utils/store-channels"
 import { languagesOf } from "../../../../../utils/store-languages"

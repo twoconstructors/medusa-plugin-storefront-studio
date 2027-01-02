@@ -37,7 +37,10 @@ export async function unknownTargetsToPublish(
   content: StoredContent
 ): Promise<ContentError[]> {
   return toErrors(
-    await inUsedLanguages(container, await findUnknown(container, type, content))
+    await inUsedLanguages(
+      container,
+      await findUnknown(container, type, content)
+    )
   )
 }
 
@@ -115,6 +118,6 @@ async function existingEntries(
       ? []
       : await container
           .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-          .findEntryTypes(ids)
+          .listEntryTypes(ids)
   return new Map(entries.map(({ id, type }) => [id, type]))
 }

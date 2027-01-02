@@ -8,7 +8,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../../../../modules/storefront-studio"
-import { INVALID_PREVIEW_TOKEN } from "../../../../../modules/storefront-studio/errors"
+import { INVALID_PREVIEW_TOKEN } from "../../../../../modules/storefront-studio/domain/errors"
 import { previewKeyOf, readPreviewToken } from "../../../../utils/preview-token"
 import { isRecordPreviewable } from "../../../../utils/record-visibility"
 import { channelsOf } from "../../../../utils/store-channels"

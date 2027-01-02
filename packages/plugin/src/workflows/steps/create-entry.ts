@@ -22,7 +22,7 @@ export const createEntryStep = createStep(
         STOREFRONT_STUDIO_MODULE
       )
       await deleteWithTexts(container, id, (removeTexts) =>
-        service.removeCreatedEntry(id, removeTexts)
+        service.undoCreateEntry(id, removeTexts)
       )
     }
   }

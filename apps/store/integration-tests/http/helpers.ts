@@ -91,6 +91,25 @@ export const problems = ({ status, data }: Row): string[] => {
   return data.errors.map(({ path, code }: Row) => `${path} ${code}`)
 }
 
+type Table = {
+  create(data: object[]): Promise<{ id: string }[]>
+  create(data: object): Promise<{ id: string }>
+  update(data: object): Promise<unknown>
+}
+
+/**
+ * Medusa's services for the tables of the plugin, by the model's name without
+ * `StorefrontStudio`. For what a test needs that no route makes: the service of the
+ * plugin refuses the methods that Medusa generates for it.
+ */
+export const rowsOf = (service: object, model: string): Table =>
+  (service as { __container__: Record<string, Table> }).__container__[
+    `storefrontStudio${model}Service`
+  ]!
+
+/** The columns that every version has, for one without blocks. */
+export const NO_IDS = { entry_ids: [], block_ids: [] }
+
 /** What a test makes in Medusa and in the plugin, past the admin API. */
 export function helpersOf({ api, dbConnection, getContainer }: Suite) {
   const service = () =>
@@ -176,7 +195,7 @@ export function helpersOf({ api, dbConnection, getContainer }: Suite) {
     /** An image of the library, without a file. Gives back its id. */
     addImage: async (name = "photo.png", more: object = {}): Promise<string> => {
       const file = name.includes(".") ? name : `${name}.png`
-      const { id } = await service().addImage({
+      const { id } = await service().createImage({
         id: `sfimage_${name}`,
         file_id: `file_${name}`,
         url: `https://files.example.com/${file}`,

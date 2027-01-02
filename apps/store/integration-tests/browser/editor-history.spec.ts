@@ -160,8 +160,8 @@ test("lists the draft and every version, with who and when, and older ones in pa
   )
   await sql(
     `insert into storefront_studio_entry_version
-       (id, entry_id, number, status, revision, title, slug, content, created_at)
-     select id || n, entry_id, n, status, revision, title, slug, content, created_at
+       (id, entry_id, number, status, revision, title, slug, entry_ids, block_ids, content, created_at)
+     select id || n, entry_id, n, status, revision, title, slug, entry_ids, block_ids, content, created_at
      from storefront_studio_entry_version, generate_series(2, 41) as n
      where entry_id = $1 and number = 1`,
     [id]

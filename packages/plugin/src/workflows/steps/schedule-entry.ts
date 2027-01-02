@@ -3,7 +3,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import type { ScheduleEntryInput } from "../../modules/storefront-studio/schedule"
+import type { ScheduleEntryInput } from "../../modules/storefront-studio/domain/schedule"
 
 export const scheduleEntryStep = createStep(
   "schedule-entry",
