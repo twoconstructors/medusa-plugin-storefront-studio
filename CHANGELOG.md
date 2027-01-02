@@ -4,6 +4,8 @@ Each version has what a store notices, and **what an update asks of it** in bold
 
 ## Unreleased
 
+- **Several redirects or form messages can be deleted at once.** Both lists have checkboxes, and a bar that deletes what is selected, up to all that a search finds. In the admin API, `POST /admin/content/redirects/batch` and `POST /admin/content/form-messages/batch` [delete up to 10,000](packages/plugin/README.md#delete-several), all or none, and both lists take `fields=id` with a `limit` of up to 10,000. The new workflow is `storefrontStudioDeleteFormMessagesWorkflow` (D31).
+
 ## 0.3.0 (2027-01-02)
 
 The third release: content that goes live and offline at a chosen time, redirects from any old address, and support for Medusa 2.23 and 2.24.

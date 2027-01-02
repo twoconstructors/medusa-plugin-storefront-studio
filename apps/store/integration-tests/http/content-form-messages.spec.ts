@@ -7,6 +7,7 @@ import { storefrontStudioSubmitFormWorkflow } from "medusa-plugin-storefront-stu
 jest.setTimeout(120 * 1000)
 
 const URL = "/admin/content/form-messages"
+const MANY = 10_000
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, dbConnection, getContainer }) => {
@@ -19,6 +20,17 @@ medusaIntegrationTestRunner({
         .catch(({ response }) => response)
     const remove = async (id: string) =>
       await api.delete(`${URL}/${id}`, admin).catch(({ response }) => response)
+
+    const removeAll = async (body: object) =>
+      await api
+        .post(`${URL}/batch`, body, admin)
+        .catch(({ response }) => response)
+    const stored = async (): Promise<string[]> =>
+      (
+        await dbConnection.raw(
+          "select id from storefront_studio_form_submission order by id"
+        )
+      ).rows.map(({ id }) => id)
 
     /** A message, received at noon on this day of December. Returns its id. */
     const receive = async (
@@ -171,6 +183,8 @@ medusaIntegrationTestRunner({
     it.each([
       { order: "email" },
       { limit: 101 },
+      { limit: MANY + 1, fields: "id" },
+      { fields: "email" },
       { unknown: "1" },
       { q: "a\0" },
       { created_at: { $gte: "yesterday" } },
@@ -200,6 +214,73 @@ medusaIntegrationTestRunner({
       }
     })
 
+    it("is deleted with others, all or none", async () => {
+      const [a, b, c] = [
+        await receive(20, { name: "A" }),
+        await receive(21, { name: "B" }),
+        await receive(22, { name: "C" }),
+      ]
+      for (const gone of ["sfmessage_none", "\0"]) {
+        const { status } = await removeAll({ delete: [a, gone, b] })
+        expect(status).toBe(gone === "\0" ? 400 : 404)
+      }
+      for (const body of [{}, { delete: [] }, { delete: a }, { delete: [1] }]) {
+        expect((await removeAll(body)).status).toBe(400)
+      }
+      expect(await stored()).toHaveLength(3)
+
+      const answer = await removeAll({ delete: [b, a, b] })
+      expect(answer.status).toBe(200)
+      expect(answer.data).toEqual({
+        deleted: { ids: [b, a], object: "form_message", deleted: true },
+      })
+      expect(await stored()).toEqual([c])
+    })
+
+    it("is deleted by only one of two requests that overlap", async () => {
+      const ids: string[] = []
+      for (const day of [20, 21, 22]) {
+        ids.push(await receive(day, { name: "A" }))
+      }
+      const [a, b, c] = ids
+      const answers = await Promise.all([
+        removeAll({ delete: [a, b] }),
+        removeAll({ delete: [c, b] }),
+      ])
+      expect(answers.map(({ status }) => status).sort()).toEqual([200, 404])
+      expect(await stored()).toHaveLength(1)
+    })
+
+    it("is found by its id alone, and deleted with as many as one request takes", async () => {
+      // One more than fits.
+      await dbConnection.raw(
+        `insert into storefront_studio_form_submission
+           (id, entry_id, entry_type, block_id, entry_title, name, email, message)
+         select 'sfmessage_' || lpad(n::text, 26, '0'), 'sfentry_1', 'page',
+           'sfcontact_1', 'Contact us', 'Spam', 'a@example.com', 'Buy'
+         from generate_series(0, ${MANY}) n`
+      )
+      const kept = await receive(20, { name: "Ilze" })
+      const params = { q: "buy", order: "name", fields: "id", limit: MANY }
+
+      const { data } = await get("", params)
+      expect(data).toEqual({
+        form_messages: expect.any(Array),
+        count: MANY + 1,
+        offset: 0,
+        limit: MANY,
+      })
+      expect(data.form_messages[0]).toEqual({ id: expect.any(String) })
+      const ids: string[] = data.form_messages.map(({ id }) => id)
+      expect(new Set(ids).size).toBe(MANY)
+      const rest = await get("", { ...params, offset: MANY })
+      const last = rest.data.form_messages[0].id
+
+      expect((await removeAll({ delete: [...ids, last] })).status).toBe(400)
+      expect((await removeAll({ delete: ids })).status).toBe(200)
+      expect(await stored()).toEqual([kept, last].sort())
+    })
+
     it("is not for anyone without an admin login", async () => {
       const id = await receive(20, { name: "Ilze" })
       admin = { headers: {} }
@@ -207,6 +288,7 @@ medusaIntegrationTestRunner({
         await get(),
         await get(`/${id}`),
         await remove(id),
+        await removeAll({ delete: [id] }),
       ]) {
         expect(answer.status).toBe(401)
         expect(answer.data).toEqual({ message: "Unauthorized" })

@@ -97,6 +97,7 @@ import {
 } from "./errors"
 import { addExtraLocales } from "./extra-locales"
 import {
+  formMessageNotFound,
   toFormMessage,
   type FormMessage,
   type FormMessageFilters,
@@ -3602,31 +3603,50 @@ export default class StorefrontStudioService extends MedusaService({
     page: { order: RedirectOrder; offset: number; limit: number },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ redirects: Redirect[]; count: number }> {
-    return await this.listRedirects_(filters, page, inOneSnapshot(sharedContext))
+    const { rows, count } = await this.readPage_<RedirectRow>(
+      "r.*",
+      redirectsPassing(filters),
+      { ...page, order: redirectsSortedBy[page.order] },
+      inOneSnapshot(sharedContext)
+    )
+    return { redirects: rows.map(toRedirect), count }
   }
 
-  @InjectTransactionManager()
-  protected async listRedirects_(
+  /** As `listRedirects`, but only their ids, so that a page can be much larger. */
+  @InjectManager()
+  async listRedirectIds(
     filters: RedirectFilters,
     page: { order: RedirectOrder; offset: number; limit: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ redirects: Redirect[]; count: number }> {
-    const { conditions, values } = redirectConditions(filters)
-    const from = `from storefront_studio_redirect r
-      where r.deleted_at is null
-        ${conditions.map((condition) => `and ${condition}`).join(" ")}`
+  ): Promise<{ ids: string[]; count: number }> {
+    const { rows, count } = await this.readPage_<{ id: string }>(
+      "r.id",
+      redirectsPassing(filters),
+      { ...page, order: redirectsSortedBy[page.order] },
+      inOneSnapshot(sharedContext)
+    )
+    return { ids: rows.map(({ id }) => id), count }
+  }
+
+  /** A page of what is selected, and the number of rows on all pages. */
+  @InjectTransactionManager()
+  protected async readPage_<Row>(
+    columns: string,
+    { from, values }: Selection,
+    { order, offset, limit }: { order: string; offset: number; limit: number },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ rows: Row[]; count: number }> {
     const [{ count }] = await read<{ count: string }>(
       `select count(*) as count ${from}`,
       values,
       sharedContext
     )
-    const rows = await read<RedirectRow>(
-      `select r.* ${from}
-       order by ${redirectsSortedBy[page.order]}, r.id limit ? offset ?`,
-      [...values, page.limit, page.offset],
+    const rows = await read<Row>(
+      `select ${columns} ${from} order by ${order} limit ? offset ?`,
+      [...values, limit, offset],
       sharedContext
     )
-    return { redirects: rows.map(toRedirect), count: Number(count) }
+    return { rows, count: Number(count) }
   }
 
   /** `undefined` when there is none, or none any more. */
@@ -3996,35 +4016,29 @@ export default class StorefrontStudioService extends MedusaService({
     page: { order: FormMessageOrder; offset: number; limit: number },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ form_messages: FormMessage[]; count: number }> {
-    return await this.listFormMessages_(
-      filters,
-      page,
+    const { rows, count } = await this.readPage_<FormMessageRow>(
+      "m.*",
+      formMessagesPassing(filters),
+      { ...page, order: formMessagesSortedBy[page.order] },
       inOneSnapshot(sharedContext)
     )
+    return { form_messages: rows.map(toFormMessage), count }
   }
 
-  @InjectTransactionManager()
-  protected async listFormMessages_(
+  /** As `listFormMessages`, but only their ids, so that a page can be much larger. */
+  @InjectManager()
+  async listFormMessageIds(
     filters: FormMessageFilters,
     page: { order: FormMessageOrder; offset: number; limit: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ form_messages: FormMessage[]; count: number }> {
-    const { conditions, values } = formMessageConditions(filters)
-    const from = `from storefront_studio_form_submission m
-      where m.deleted_at is null
-        ${conditions.map((condition) => `and ${condition}`).join(" ")}`
-    const [{ count }] = await read<{ count: string }>(
-      `select count(*) as count ${from}`,
-      values,
-      sharedContext
+  ): Promise<{ ids: string[]; count: number }> {
+    const { rows, count } = await this.readPage_<{ id: string }>(
+      "m.id",
+      formMessagesPassing(filters),
+      { ...page, order: formMessagesSortedBy[page.order] },
+      inOneSnapshot(sharedContext)
     )
-    const rows = await read<FormMessageRow>(
-      `select m.* ${from}
-       order by ${formMessagesSortedBy[page.order]}, m.id desc limit ? offset ?`,
-      [...values, page.limit, page.offset],
-      sharedContext
-    )
-    return { form_messages: rows.map(toFormMessage), count: Number(count) }
+    return { ids: rows.map(({ id }) => id), count }
   }
 
   /** `undefined` when there is none, or none any more. */
@@ -4061,22 +4075,36 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<boolean> {
-    // PostgreSQL would fail on it, and no message can have it.
-    if (!isStorableText(id)) {
-      return false
-    }
-    // With a lock, so that of two deletes at once only one finds it.
-    const found = await read(
-      `select id from storefront_studio_form_submission
-       where id = ? and deleted_at is null for update`,
-      [id],
-      sharedContext
-    )
-    if (found.length === 0) {
+    const [found] = await lockFormMessages([id], sharedContext)
+    if (!found) {
       return false
     }
     await this.formMessages_.delete(id, sharedContext)
     return true
+  }
+
+  /** Deletes messages for good, all or none. Returns their ids. */
+  @InjectManager()
+  @EmitEvents()
+  async deleteFormMessages(
+    ids: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string[]> {
+    return await this.deleteFormMessages_([...new Set(ids)], sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async deleteFormMessages_(
+    ids: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string[]> {
+    const found = new Set(await lockFormMessages(ids, sharedContext))
+    const gone = ids.find((id) => !found.has(id))
+    if (gone !== undefined) {
+      throw formMessageNotFound(gone)
+    }
+    await this.formMessages_.delete(ids, sharedContext)
+    return ids
   }
 
   /** Adds an image whose file is stored. The file must have been checked. */
@@ -5062,23 +5090,54 @@ function imageConditions({ q, type, created_at, is_used }: ImageFilters): {
   return { conditions, values }
 }
 
-const formMessagesSortedBy: Record<FormMessageOrder, string> = {
-  name: "lower(m.name)",
-  "-name": "lower(m.name) desc",
-  created_at: "m.created_at",
-  "-created_at": "m.created_at desc",
+/**
+ * The ids of those messages that are there. With a lock, so that of two deletes at once
+ * only one finds a message, and in one order, so that they do not block each other.
+ */
+async function lockFormMessages(
+  ids: string[],
+  sharedContext: Context
+): Promise<string[]> {
+  // PostgreSQL would fail on the others, and no message can have them.
+  const possible = ids.filter(isStorableText)
+  const rows = await read<{ id: string }>(
+    `select id from storefront_studio_form_submission
+     where id = any(${textArray(possible)}) and deleted_at is null
+     order by id for update`,
+    possible,
+    sharedContext
+  )
+  return rows.map(({ id }) => id)
 }
 
-/** The filters in SQL, for the message `m`. */
-function formMessageConditions({
+/** Rows in SQL, from `from` on, with the values for its `?`. */
+type Selection = { from: string; values: string[] }
+
+/** Those of a table that are there and pass every condition. */
+const selection = (
+  table: string,
+  conditions: string[],
+  values: string[]
+): Selection => {
+  const [, alias] = table.split(" ")
+  const passes = [`${alias}.deleted_at is null`, ...conditions]
+  return { from: `from ${table} where ${passes.join(" and ")}`, values }
+}
+
+const formMessagesSortedBy: Record<FormMessageOrder, string> = {
+  name: "lower(m.name), m.id desc",
+  "-name": "lower(m.name) desc, m.id desc",
+  created_at: "m.created_at, m.id desc",
+  "-created_at": "m.created_at desc, m.id desc",
+}
+
+/** The messages that pass the filters, each as `m`. */
+function formMessagesPassing({
   q,
   entry_id,
   sales_channel_id,
   created_at,
-}: FormMessageFilters): {
-  conditions: string[]
-  values: string[]
-} {
+}: FormMessageFilters): Selection {
   const conditions: string[] = []
   const values: string[] = []
   const add = (condition: string, ...itsValues: string[]) => {
@@ -5104,25 +5163,22 @@ function formMessageConditions({
     )
   }
   addDates("m.created_at", created_at, add)
-  return { conditions, values }
+  return selection("storefront_studio_form_submission m", conditions, values)
 }
 
 const redirectsSortedBy: Record<RedirectOrder, string> = {
-  path: "r.path, r.query",
-  "-path": "r.path desc, r.query desc",
-  created_at: "r.created_at",
-  "-created_at": "r.created_at desc",
+  path: "r.path, r.query, r.id",
+  "-path": "r.path desc, r.query desc, r.id",
+  created_at: "r.created_at, r.id",
+  "-created_at": "r.created_at desc, r.id",
 }
 
-/** The filters in SQL, for the redirect `r`. */
-function redirectConditions({
+/** The redirects that pass the filters, each as `r`. */
+function redirectsPassing({
   q,
   sales_channel_id,
   reference,
-}: RedirectFilters): {
-  conditions: string[]
-  values: string[]
-} {
+}: RedirectFilters): Selection {
   const conditions: string[] = []
   const values: string[] = []
   if (q) {
@@ -5145,7 +5201,7 @@ function redirectConditions({
     )
     values.push(...reference)
   }
-  return { conditions, values }
+  return selection("storefront_studio_redirect r", conditions, values)
 }
 
 /** A pattern in SQL that finds the text anywhere. */

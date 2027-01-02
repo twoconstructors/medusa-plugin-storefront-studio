@@ -1096,6 +1096,7 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/redirects/:id` | Returns one as `{ redirect }` |
 | `POST /admin/content/redirects/:id` | Changes what you send of it, at once |
 | `DELETE /admin/content/redirects/:id` | Deletes one for good |
+| `POST /admin/content/redirects/batch` | Deletes [several](#delete-several), for good |
 | `GET /admin/content/definitions` | [Describes the content types and blocks](#content-types-and-blocks), with their fields |
 | `GET /admin/content/images` | [Lists the images](#images) of the media library, with filters, sorting, `offset` and `limit` |
 | `POST /admin/content/images` | Uploads one image |
@@ -1238,7 +1239,17 @@ Post this to `/admin/content/redirects`. The answer is `{ redirect }`, with the 
 - **What is live at an address is not led away from.** The redirect counts when nothing is there any more. Each answer has `hidden_by`: `null`, or what is live at the address in one of the redirect's channels, as `{ type, id, title, sales_channel_ids }`. The last is `null` when that is so in all of the redirect's channels, and has the channels when it is so in some. `GET /admin/content/redirects/address?path=…`, with a `sales_channel_id` for one channel, tells the same of an address that has no redirect yet, and has it as a redirect would in `path`. What a role in Medusa may not see is not told.
 - **The answer to a wrong one** is a `400` with `code: "invalid_redirects"`. `errors` has every problem with its `path`, which is the name of the key, a `code` and a `message`. The codes are `invalid_address`, `homepage_address` for the storefront's `/`, `address_too_long`, `address_in_use`, `invalid_link`, `required`, `circle` for a `url` that leads back in the end, `unknown_channel`, and for a target that does not exist those of [a link](#manage-content).
 
-`GET /admin/content/redirects` returns `{ redirects, count, offset, limit }`. It takes `q`, which looks in the `path` and the `url`, `sales_channel_id` with one value or several, which finds only the channels' own, `reference` with one kind or several, where `address` finds those with a `url`, and `order` with `path` or `created_at`, with a leading `-` for descending. The last one that was added comes first when you leave `order` out.
+`GET /admin/content/redirects` returns `{ redirects, count, offset, limit }`. It takes `q`, which looks in the `path` and the `url`, `sales_channel_id` with one value or several, which finds only the channels' own, `reference` with one kind or several, where `address` finds those with a `url`, and `order` with `path` or `created_at`, with a leading `-` for descending. The last one that was added comes first when you leave `order` out. With `fields=id`, the redirects have only their `id`, and `limit` can be up to 10,000 in place of 100.
+
+#### Delete several
+
+`POST /admin/content/redirects/batch` takes the ids of up to 10,000 redirects, and deletes all or none of them:
+
+```json
+{ "delete": ["sfredirect_01…", "sfredirect_02…"] }
+```
+
+The answer is `{ deleted: { ids, object: "redirect", deleted: true } }`. When one of them is gone already, it is a `404`, and nothing is deleted. `POST /admin/content/form-messages/batch` does the same for [form messages](#form-messages), with the `object` `form_message`.
 
 #### Import redirects from a file
 
@@ -1557,13 +1568,14 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 
 ### Form messages
 
-What visitors sent through a contact form. A role of Medusa needs the permission to read customers for the first two routes, and the one to delete them for the third.
+What visitors sent through a contact form. A role of Medusa needs the permission to read customers for the first two routes, and the one to delete them for the others.
 
 | Route | What it does |
 | --- | --- |
 | `GET /admin/content/form-messages` | Lists the messages, the last one first |
 | `GET /admin/content/form-messages/:id` | Returns one as `{ form_message }` |
 | `DELETE /admin/content/form-messages/:id` | Deletes one for good, and returns `{ id, object: "form_message", deleted: true }` |
+| `POST /admin/content/form-messages/batch` | Deletes [several](#delete-several), for good |
 
 ```json
 {
@@ -1588,7 +1600,7 @@ What visitors sent through a contact form. A role of Medusa needs the permission
 }
 ```
 
-`entry_title` is the page's title when the message was sent, or the product's for a description. The page itself can be gone. `locale` is `null` for the original, and `sales_channel_id` when it is not known. The list takes `q`, which looks in the three texts and the page's title, `entry_id` and `sales_channel_id` with one value or several, `created_at` with `$gte`, `$gt`, `$lte` and `$lt`, `limit`, `offset`, and `order`: `created_at` or `name`, with a leading `-` for descending.
+`entry_title` is the page's title when the message was sent, or the product's for a description. The page itself can be gone. `locale` is `null` for the original, and `sales_channel_id` when it is not known. The list takes `q`, which looks in the three texts and the page's title, `entry_id` and `sales_channel_id` with one value or several, `created_at` with `$gte`, `$gt`, `$lte` and `$lt`, `limit`, `offset`, and `order`: `created_at` or `name`, with a leading `-` for descending. With `fields=id`, the messages have only their `id`, and `limit` can be up to 10,000 in place of 100.
 
 ### Content types and blocks
 
@@ -1756,7 +1768,7 @@ storefrontStudioPublishEntryWorkflow.hooks.validate(async ({ type, content }) =>
 })
 ```
 
-The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow`, `storefrontStudioDeleteImageWorkflow`, `storefrontStudioCreateRedirectsWorkflow`, `storefrontStudioUpdateRedirectsWorkflow`, `storefrontStudioDeleteRedirectsWorkflow`, which each take several at once, `storefrontStudioImportRedirectsWorkflow`, which [waits to be confirmed](#import-redirects-from-a-file), `storefrontStudioDeleteFormMessageWorkflow` and `storefrontStudioSubmitFormWorkflow`, which does not check whether the form is live. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
+The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow`, `storefrontStudioDeleteImageWorkflow`, `storefrontStudioCreateRedirectsWorkflow`, `storefrontStudioUpdateRedirectsWorkflow`, `storefrontStudioDeleteRedirectsWorkflow`, which each take several at once, `storefrontStudioImportRedirectsWorkflow`, which [waits to be confirmed](#import-redirects-from-a-file), `storefrontStudioDeleteFormMessageWorkflow`, `storefrontStudioDeleteFormMessagesWorkflow` for several, and `storefrontStudioSubmitFormWorkflow`, which does not check whether the form is live. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
 
 `storefrontStudioDeleteChannelEntryWorkflow` deletes the [site settings](#site-settings) of a sales channel that is gone. The plugin runs it by itself for each channel that is deleted in Medusa. Run it only for settings that were left over after an error. The server's log then names the channel:
 
