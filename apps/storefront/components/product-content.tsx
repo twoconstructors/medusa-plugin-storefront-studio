@@ -1,7 +1,7 @@
 import { RichText, type ProductEntry } from "medusa-storefront-studio-react"
 import type { PreviewProduct } from "../lib/content"
 import { linksIn } from "../lib/languages"
-import { priceOf, type Product } from "../lib/products"
+import { priceOf, productVersions, type Product } from "../lib/products"
 import { Blocks } from "./blocks"
 import { SiteFrame } from "./site-frame"
 
@@ -28,7 +28,14 @@ export async function ProductContent({
   const linkTo = await linksIn(locale)
   const description = entry?.fields.description
   return (
-    <SiteFrame locale={locale}>
+    <SiteFrame
+      locale={locale}
+      languages={
+        product
+          ? { versions: await productVersions(product, locale), locale }
+          : undefined
+      }
+    >
       <main>
         {product && (
           <header className="product">

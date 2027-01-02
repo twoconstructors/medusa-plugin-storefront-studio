@@ -1,7 +1,8 @@
 import { cache } from "react"
 import { getListingContent } from "./content"
-import { getJson } from "./medusa"
+import { medusa } from "./medusa"
 import { inOneLanguage } from "./one-language"
+import { versionsAt } from "./versions"
 
 /** What has a page that lists its products. */
 export type ListingKind = "collection" | "category"
@@ -10,9 +11,24 @@ export type ListingKind = "collection" | "category"
 export type Listing = {
   id: string
   name: string
+  handle: string
   /** Medusa's own, which is plain text. A collection has none. */
   description: string | null
 }
+
+/** What is before the handle in the address of its page. */
+export const LISTING_PATHS: Record<ListingKind, string> = {
+  collection: "/collections",
+  category: "/categories",
+}
+
+/** Its page in each language of the store. */
+export const listingVersions = (
+  kind: ListingKind,
+  { handle }: Listing,
+  locale: string
+) =>
+  versionsAt(`${LISTING_PATHS[kind]}/${encodeURIComponent(handle)}`, locale)
 
 /*
  * A `locale` below is one that the store has, or `""` for the original.
@@ -56,19 +72,19 @@ async function findListing(
   filter: { handle: string } | { id: string },
   locale: string
 ): Promise<Listing | null> {
-  const query = new URLSearchParams({
-    ...filter,
-    limit: "1",
-    fields: kind === "collection" ? "id,title" : "id,name,description",
-    ...(locale && { locale }),
-  })
+  const query = { ...filter, limit: 1, ...(locale && { locale }) }
   if (kind === "collection") {
-    const { collections } = await getJson(`collections?${query}`)
-    const [found] = collections
-    return found
-      ? { id: found.id, name: found.title, description: null }
-      : null
+    const {
+      collections: [found],
+    } = await medusa().store.collection.list({
+      ...query,
+      fields: "id,title,handle",
+    })
+    return found ? { ...found, name: found.title, description: null } : null
   }
-  const { product_categories } = await getJson(`product-categories?${query}`)
+  const { product_categories } = await medusa().store.category.list({
+    ...query,
+    fields: "id,name,handle,description",
+  })
   return product_categories[0] ?? null
 }

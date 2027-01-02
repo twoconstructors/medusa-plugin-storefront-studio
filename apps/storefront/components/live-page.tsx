@@ -1,45 +1,32 @@
 import { permanentRedirect, redirect } from "next/navigation"
-import {
-  getHomepage,
-  getPage,
-  getSettings,
-  type Page,
-} from "../lib/content"
-import { languageAt, prefixOf } from "../lib/languages"
+import { getHomepage, getPage, getSettings } from "../lib/content"
+import { prefixOf } from "../lib/languages"
 import { pageMetadata } from "../lib/metadata"
 import { movedOrMissing, type Query } from "../lib/moved"
 import { PageContent } from "./page-content"
 
-/** What an address leads to: `["lv", "par-mums"]`, or `[]` for the homepage. */
-async function find(parts: string[]) {
-  const [first, ...others] = parts
-  const locale = first === undefined ? null : await languageAt(first)
-  const slug = (locale === null ? parts : others).join("/")
-  const page = await (slug === ""
-    ? getHomepage(locale ?? "")
-    : getPage(slug, locale ?? ""))
-  return { page, slug, locale: locale ?? "" }
+type Props = {
+  /** The whole address of the page, decoded, or `""` for the homepage. */
+  slug: string
+  /** The language that the visitor is in, or `""` for the original. */
+  locale: string
 }
 
-export async function livePageMetadata(parts: string[]) {
-  const { page, locale } = await find(parts)
-  return pageMetadata(page, await getSettings(locale))
-}
+const find = ({ slug, locale }: Props) =>
+  slug === "" ? getHomepage(locale) : getPage(slug, locale)
 
-/** A page or the homepage, in the language that its address starts with. */
-export async function LivePage({
-  parts,
-  query,
-}: {
-  parts: string[]
-  query: Query
-}) {
-  const { page, slug, locale } = await find(parts)
+export const livePageMetadata = async (props: Props) =>
+  pageMetadata(await find(props), await getSettings(props.locale))
+
+/** A page or the homepage, in the visitor's language. */
+export async function LivePage({ query, ...props }: Props & { query: Query }) {
+  const { slug, locale } = props
+  const page = await find(props)
   if (!page) {
     return await movedOrMissing(`/${slug}`, locale, query)
   }
   // The originals are written in it, and have no language before their address.
-  if (locale !== "" && originalOf(page) === locale) {
+  if (locale !== "" && page.alternates[0]?.locale === locale) {
     permanentRedirect(`/${slug}`)
   }
   if (page.is_homepage && slug !== "") {
@@ -47,5 +34,3 @@ export async function LivePage({
   }
   return <PageContent page={page} locale={locale} />
 }
-
-const originalOf = ({ alternates }: Page) => alternates[0]?.locale

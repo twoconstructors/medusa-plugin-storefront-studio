@@ -5,7 +5,11 @@ import {
 } from "medusa-storefront-studio-react"
 import type { PreviewListing } from "../lib/content"
 import { linksIn } from "../lib/languages"
-import type { Listing, ListingKind } from "../lib/listings"
+import {
+  listingVersions,
+  type Listing,
+  type ListingKind,
+} from "../lib/listings"
 import { getProductsIn } from "../lib/products"
 import { Blocks } from "./blocks"
 import { ProductCards } from "./product-cards"
@@ -38,7 +42,14 @@ export async function ListingContent({
   const products = listing ? await getProductsIn(kind, listing.id, locale) : []
   const description = entry?.fields.description
   return (
-    <SiteFrame locale={locale}>
+    <SiteFrame
+      locale={locale}
+      languages={
+        listing
+          ? { versions: await listingVersions(kind, listing, locale), locale }
+          : undefined
+      }
+    >
       <main>
         {listing && <h1>{listing.name}</h1>}
         {description ? (

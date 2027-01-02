@@ -1,5 +1,5 @@
 import { notFound, permanentRedirect } from "next/navigation"
-import { getRedirect } from "./content"
+import { content } from "./content"
 import { languageAt, linksIn, prefixOf } from "./languages"
 
 /** What is after the `?` of an address, as Next.js gives it to a page. */
@@ -40,15 +40,15 @@ async function nextOf(address: string): Promise<string | null> {
   if (locale !== null) {
     // A redirect can be from the whole address, as an old website had it. What an
     // editor typed for it is a whole address too.
-    const redirect = await getRedirect(address, locale)
+    const redirect = await content.getRedirect(address, { locale })
     if (redirect) {
       const { url, is_typed } = redirect
       return is_typed ? url : (await linksIn(locale))(url)
     }
   }
-  const redirect = await getRedirect(
+  const redirect = await content.getRedirect(
     locale === null ? address : rest.startsWith("/") ? rest : `/${rest}`,
-    locale ?? ""
+    { locale }
   )
   return redirect && (await linksIn(locale ?? ""))(redirect.url)
 }

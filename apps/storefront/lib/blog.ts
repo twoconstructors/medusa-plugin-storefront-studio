@@ -6,7 +6,7 @@ import type {
   PreviewEntry,
 } from "medusa-storefront-studio-react"
 import { cache } from "react"
-import { getEntry, getLive, localeQuery } from "./content"
+import { content } from "./content"
 
 export type Post = Entry<PostFields>
 export type Category = Entry<PostCategoryFields>
@@ -18,13 +18,11 @@ export type PreviewCategory = PreviewEntry<PostCategoryFields> & {
 
 /** `null` when there is none. Asked once for each request and language. */
 export const getPost = cache((slug: string, locale: string) =>
-  getEntry<Post>(`entries/post/${encodeURIComponent(slug)}${localeQuery(locale)}`)
+  content.getEntry<PostFields>("post", slug, { locale })
 )
 
 export const getCategory = cache((slug: string, locale: string) =>
-  getEntry<Category>(
-    `entries/post_category/${encodeURIComponent(slug)}${localeQuery(locale)}`
-  )
+  content.getEntry<PostCategoryFields>("post_category", slug, { locale })
 )
 
 /** How many posts a page of the blog has. */
@@ -35,27 +33,19 @@ export const PAGE_SIZE = 10
  * blocks. Medusa has them in the order of their dates, the newest first.
  */
 export async function getPosts({
-  locale,
-  category,
   page,
+  ...query
 }: {
   locale: string
   category?: string
   page: number
 }): Promise<PostList> {
-  const query = new URLSearchParams({
-    limit: String(PAGE_SIZE),
-    offset: String((page - 1) * PAGE_SIZE),
-    ...(locale !== "" && { locale }),
-    ...(category !== undefined && { category }),
+  const offset = (page - 1) * PAGE_SIZE
+  const posts = await content.listEntries<PostFields>("post", {
+    ...query,
+    limit: PAGE_SIZE,
+    offset,
   })
-  return (
-    (await getLive<PostList>(`entries/post?${query}`)) ?? {
-      // The category went offline a moment ago.
-      entries: [],
-      count: 0,
-      offset: 0,
-      limit: PAGE_SIZE,
-    }
-  )
+  // The category went offline a moment ago.
+  return posts ?? { entries: [], count: 0, offset, limit: PAGE_SIZE }
 }

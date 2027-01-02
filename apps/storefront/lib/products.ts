@@ -1,6 +1,8 @@
+import type { HttpTypes } from "@medusajs/types"
 import type { ProductGridFields } from "medusa-storefront-studio-react"
 import { cache } from "react"
-import { getJson } from "./medusa"
+import { medusa } from "./medusa"
+import { versionsAt } from "./versions"
 
 type Price = { calculated_amount: number | null; currency_code: string | null }
 
@@ -11,8 +13,11 @@ export type Product = {
   /** Medusa's own, which is plain text. */
   description: string | null
   thumbnail: string | null
-  variants?: { calculated_price?: Price | null }[]
+  variants?: { calculated_price?: Price | null }[] | null
 }
+
+/** What Medusa's list of products is narrowed by. */
+type Filter = HttpTypes.StoreProductListParams
 
 const FIELDS = "id,title,handle,description,thumbnail"
 
@@ -23,7 +28,7 @@ const FIELDS = "id,title,handle,description,thumbnail"
 
 /** `null` when visitors cannot see it. */
 export const getProduct = (handle: string, locale: string) =>
-  findProduct({ handle: [handle] }, locale)
+  findProduct({ handle }, locale)
 
 /**
  * The product of a preview. `null` for one that visitors cannot see yet. Never
@@ -34,14 +39,14 @@ export async function getPreviewProduct(
   locale: string
 ): Promise<Product | null> {
   try {
-    return await findProduct({ "id[]": [id] }, locale)
+    return await findProduct({ id }, locale)
   } catch (error) {
     console.error("The product of a preview could not be loaded", error)
     return null
   }
 }
 
-const findProduct = async (filter: Record<string, string[]>, locale: string) =>
+const findProduct = async (filter: Filter, locale: string) =>
   (await listProducts(filter, 1, locale)).at(0) ?? null
 
 /**
@@ -58,13 +63,13 @@ export async function getProducts(
     if (source === "collection") {
       return collection
         ? await listProducts(
-            { "collection_id[]": [collection.id] },
+            { collection_id: collection.id },
             limit,
             locale
           )
         : []
     }
-    const found = await listProducts({ "id[]": chosen }, chosen.length, locale)
+    const found = await listProducts({ id: chosen }, chosen.length, locale)
     const byId = new Map(found.map((product) => [product.id, product]))
     return chosen
       .flatMap((id) => byId.get(id) ?? [])
@@ -88,7 +93,7 @@ export async function getProductsIn(
   locale: string
 ): Promise<Product[]> {
   try {
-    return await listProducts({ [`${kind}_id[]`]: [id] }, ON_A_PAGE, locale)
+    return await listProducts({ [`${kind}_id`]: id }, ON_A_PAGE, locale)
   } catch (error) {
     console.error(`The products of a ${kind} could not be loaded`, error)
     return []
@@ -96,7 +101,7 @@ export async function getProductsIn(
 }
 
 async function listProducts(
-  filter: Record<string, string[]>,
+  filter: Filter,
   limit: number,
   locale: string
 ): Promise<Product[]> {
@@ -104,26 +109,23 @@ async function listProducts(
     return []
   }
   const region = await getRegion()
-  const query = new URLSearchParams({
-    limit: String(limit),
-    fields: FIELDS,
+  const { products } = await medusa().store.product.list({
+    ...filter,
+    limit,
+    fields: region ? `${FIELDS},*variants.calculated_price` : FIELDS,
+    ...(region && { region_id: region }),
+    ...(locale && { locale }),
   })
-  if (region) {
-    query.set("region_id", region)
-    query.set("fields", `${FIELDS},*variants.calculated_price`)
-  }
-  if (locale) {
-    query.set("locale", locale)
-  }
-  for (const [name, values] of Object.entries(filter)) {
-    values.forEach((value) => query.append(name, value))
-  }
-  return (await getJson(`products?${query}`)).products
+  return products
 }
 
+/** Its page in each language of the store. */
+export const productVersions = ({ handle }: Product, locale: string) =>
+  versionsAt(`/products/${encodeURIComponent(handle)}`, locale)
+
 /** The lowest price of its variants, or `null` when none has one. */
-export function priceOf({ variants = [] }: Product): string | null {
-  const [lowest] = variants
+export function priceOf({ variants }: Product): string | null {
+  const [lowest] = (variants ?? [])
     .flatMap(({ calculated_price: price }) =>
       price?.currency_code && price.calculated_amount !== null
         ? { amount: price.calculated_amount, currency: price.currency_code }
@@ -143,6 +145,9 @@ export function priceOf({ variants = [] }: Product): string | null {
  * its visitor choose one. Asked once for each request.
  */
 const getRegion = cache(async (): Promise<string | undefined> => {
-  const { regions } = await getJson("regions?limit=1&order=created_at")
+  const { regions } = await medusa().store.region.list({
+    limit: 1,
+    order: "created_at",
+  })
   return regions[0]?.id
 })

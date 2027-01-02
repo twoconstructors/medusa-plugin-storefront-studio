@@ -11,7 +11,7 @@ A Medusa plugin (`packages/plugin`) and the store it is developed against (`apps
 - **In a cloud session `medusa-dev` is not loaded.** Run `claude plugin marketplace add medusajs/medusa-agent-skills` and `claude plugin install medusa-dev@medusa`, then read the `SKILL.md` you need, and its references, under `~/.claude/plugins/cache/medusa/medusa-dev/`. The docs server answers MCP calls sent with `curl` to `https://docs.medusajs.com/mcp`.
 - **MedusaDocs sends what you write to Medusa:** keep questions general, leave out its optional `context` field, and call `submit_medusa_feedback` only when the owner says yes.
 - **Migrations for the plugin's models:** run `pnpm --filter medusa-plugin-storefront-studio exec medusa plugin:db:generate`, not `/medusa-dev:db-generate`, which runs `db:generate` and is for modules inside a store. It needs `DB_USERNAME` and `DB_PASSWORD`. Apply them with `pnpm db:migrate`, not `/medusa-dev:db-migrate`.
-- Upgrade all `@medusajs/*` packages together, in both `packages/plugin` and `apps/store`.
+- Upgrade all `@medusajs/*` packages together, in `packages/plugin`, `packages/storefront`, `apps/store` and `apps/storefront`.
 - **The plugin supports Medusa from 2.23.0 on.** Before you use something that a newer version brought, look whether it is there, and prove it with `pnpm test:medusa 2.23.0 "pnpm test:browser <file>"`.
 - Scripts must run on Windows too: set variables with `cross-env`, and do not use `*` in file or folder names.
 - Publishing to npm is the owner's decision, and only the owner does it. This repository is public: everything that is pushed can be read by anyone.

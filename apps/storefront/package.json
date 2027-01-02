@@ -13,12 +13,14 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@medusajs/js-sdk": "2.25.9",
     "medusa-storefront-studio-react": "workspace:*",
     "next": "16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@medusajs/types": "2.25.9",
     "@types/node": "^20.12.11",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

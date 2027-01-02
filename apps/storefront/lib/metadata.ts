@@ -5,6 +5,7 @@ import type {
   SettingsEntry,
 } from "medusa-storefront-studio-react"
 import type { Metadata } from "next"
+import { alternatesOf, versionsOf } from "./versions"
 
 /** What a page has of its own for the browser's tab and for a shared link. */
 type OwnTexts = {
@@ -19,7 +20,8 @@ const NOTHING: OwnTexts = { title: "", description: "", image: null }
 /** The site's default texts and image are for what a page does not have. */
 export function metadataOf(
   own: OwnTexts | null,
-  settings: SettingsEntry | null
+  settings: SettingsEntry | null,
+  alternates?: Metadata["alternates"]
 ): Metadata {
   const { title, description, image } = own ?? NOTHING
   const defaults = settings?.fields
@@ -28,6 +30,7 @@ export function metadataOf(
   return {
     // Without any, the one of `app/layout.tsx` stays, which `undefined` removes.
     ...(shownTitle && { title: shownTitle }),
+    alternates,
     description: description || defaults?.seo_description || undefined,
     // Next.js adds the title and the description to it.
     openGraph: shownImage
@@ -44,10 +47,15 @@ export function metadataOf(
 }
 
 /** Also of an entry of another type that has the same fields for search engines. */
-export function pageMetadata(
-  page: Pick<Entry<PageFields>, "title" | "fields"> | null,
-  settings: SettingsEntry | null
-): Metadata {
+export async function pageMetadata(
+  page:
+    | (Pick<Entry<PageFields>, "title" | "fields" | "locale"> &
+        Parameters<typeof versionsOf>[0])
+    | null,
+  settings: SettingsEntry | null,
+  /** Of the list that is on it. */
+  listPage?: number
+): Promise<Metadata> {
   if (!page) {
     return metadataOf(null, settings)
   }
@@ -61,7 +69,8 @@ export function pageMetadata(
         description: seo_description,
         image: seo_image,
       },
-      settings
+      settings,
+      alternatesOf(await versionsOf(page), page.locale ?? "", listPage)
     ),
     robots: hide_from_search ? { index: false } : undefined,
   }

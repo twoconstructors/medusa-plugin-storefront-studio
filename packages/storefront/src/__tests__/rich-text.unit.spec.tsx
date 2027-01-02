@@ -94,6 +94,16 @@ describe("RichText", () => {
     )
   })
 
+  it.each([
+    ["no attributes", { type: "link" }],
+    ["no address", { type: "link", attrs: {} }],
+    ["an address that is no text", { type: "link", attrs: { href: 1 } }],
+  ])("shows the text of a link with %s", (_, mark) => {
+    expect(render(paragraph(text("a", mark as unknown as RichTextMark)))).toBe(
+      "<p>a</p>"
+    )
+  })
+
   it("never renders the HTML in a text", () => {
     expect(render(paragraph(text("<b>a</b>")))).toBe(
       "<p>&lt;b&gt;a&lt;/b&gt;</p>"

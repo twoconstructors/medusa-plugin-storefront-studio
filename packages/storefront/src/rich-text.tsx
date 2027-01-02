@@ -98,7 +98,9 @@ function renderText(node: RichTextNode, index: number): ReactNode {
 
 function linkOf({ marks }: RichTextNode): string | undefined {
   const link = marks?.find((mark) => mark.type === "link")
-  return link && isSafeLink(link.attrs.href) ? link.attrs.href : undefined
+  // The type has it, but a draft or a later version of the plugin may not.
+  const href: unknown = link?.attrs?.href
+  return typeof href === "string" && isSafeLink(href) ? href : undefined
 }
 
 /**

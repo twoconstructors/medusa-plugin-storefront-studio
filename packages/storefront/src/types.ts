@@ -191,6 +191,16 @@ export type EntryList<Fields = FieldValues> = {
   limit: number
 }
 
+/**
+ * Where a visitor goes on who opened an address at which there is nothing, the
+ * `redirect` in the answer of `GET /store/content/redirects`.
+ */
+export type Redirect = {
+  url: string
+  /** Whether an editor typed `url`, so that it is meant exactly as it is. */
+  is_typed: boolean
+}
+
 /** The `fields` of an entry of type `page`. */
 export type PageFields = {
   seo_title: string

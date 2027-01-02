@@ -95,7 +95,12 @@ function main([version, ...command]) {
   )
   console.log(`Medusa ${version} in ${copy}`)
   copyWorkspace(root, copy)
-  for (const dir of ["packages/plugin", "apps/store"]) {
+  for (const dir of [
+    "packages/plugin",
+    "packages/storefront",
+    "apps/store",
+    "apps/storefront",
+  ]) {
     const file = join(copy, dir, "package.json")
     const manifest = JSON.parse(readFileSync(file, "utf8"))
     const changed = onMedusa(manifest, version, dashboard)

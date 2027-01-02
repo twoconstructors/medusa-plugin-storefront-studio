@@ -4,6 +4,8 @@ import { getSettings } from "../lib/content"
 import { metadataOf } from "../lib/metadata"
 import { movedOrMissing, type Query } from "../lib/moved"
 import { getProductPage } from "../lib/product-page"
+import { productVersions } from "../lib/products"
+import { alternatesOf } from "../lib/versions"
 import { ProductContent } from "./product-content"
 
 type Props = {
@@ -27,7 +29,11 @@ export async function productMetadata(props: Props): Promise<Metadata> {
       // Rather than the site's image, which does not show the product.
       image: thumbnail ? { url: thumbnail, alt: title } : null,
     },
-    settings
+    settings,
+    alternatesOf(
+      await productVersions(found.product, found.locale),
+      found.locale
+    )
   )
 }
 
