@@ -1,0 +1,126 @@
+/* A store without pages. Medusa's own has a fixed height and less room. */
+.sfs-no-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 96px 24px 112px;
+  text-align: center;
+}
+
+/* The place for the first images, in a dashed box. */
+.sfs-no-images {
+  padding: 88px 24px;
+}
+
+.sfs-no-pages > svg {
+  width: 20px;
+  height: 20px;
+}
+
+.sfs-no-pages > .flex-col {
+  gap: 2px;
+}
+
+.sfs-title-column {
+  width: 26.4%;
+}
+
+.sfs-address-column {
+  width: 10.2%;
+}
+
+.sfs-status-column {
+  width: 17.25%;
+}
+
+.sfs-translations-column {
+  width: 18.1%;
+}
+
+.sfs-description-column {
+  width: 27%;
+}
+
+.sfs-posts-column {
+  width: 10%;
+}
+
+/* A date with a year needs a second line in it. */
+.sfs-channels-column,
+.sfs-edited-column {
+  width: 11.1%;
+}
+
+/* The name has what the others leave. */
+.sfs-users-column {
+  width: 19.8%;
+}
+
+.sfs-items-column {
+  width: 8.5%;
+}
+
+.sfs-table .sfs-users {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  white-space: normal;
+}
+
+.sfs-table-room {
+  overflow-x: auto;
+}
+
+/* The menu of a row stays in sight when the table moves sideways. */
+.sfs-table .sfs-actions-column {
+  position: sticky;
+  right: 0;
+  width: 5.85%;
+  background: inherit;
+  text-align: right;
+}
+
+.sfs-actions-column button {
+  color: var(--fg-muted);
+}
+
+.sfs-table .sfs-select-column {
+  width: 52px;
+}
+
+.sfs-select-column button {
+  display: flex;
+}
+
+.sfs-selection {
+  white-space: nowrap;
+}
+
+/* So that the bar hides nothing at the end of the list. */
+.sfs-selecting {
+  margin-bottom: 72px;
+}
+
+.sfs-status {
+  padding-right: 6px;
+  white-space: nowrap;
+}
+
+/* Not inline, or the line that they are on would be higher than they are. */
+.sfs-translations-mark,
+.sfs-translations-badge {
+  display: flex;
+  width: fit-content;
+}
+
+.sfs-translations-badge {
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+
+/* A language on the left, and what it needs on the right. */
+.sfs-translations-need {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}

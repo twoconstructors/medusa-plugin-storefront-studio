@@ -1,0 +1,100 @@
+.sfs-preview {
+  flex: 1 1 0;
+  min-width: 0;
+  background: var(--bg-base-hover);
+}
+
+.sfs-preview-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: 49px;
+  padding: 0 16px;
+}
+
+.sfs-preview-address {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.sfs-preview-buttons {
+  display: flex;
+  gap: 2px;
+}
+
+.sfs-preview-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--border-base);
+}
+
+.sfs-preview-divider:has(+ .sfs-preview-address) {
+  margin-right: 4px;
+}
+
+.sfs-preview-bar > button {
+  color: var(--fg-muted);
+}
+
+.sfs-redo-icon {
+  transform: scaleX(-1);
+}
+
+.sfs-preview-bar button[aria-disabled="true"] {
+  background: transparent;
+  cursor: not-allowed;
+}
+
+.sfs-preview-bar button[aria-pressed="true"] {
+  background: var(--bg-base-pressed);
+  color: var(--fg-base);
+}
+
+.sfs-preview-bar button[aria-disabled="true"] > svg {
+  color: var(--fg-disabled);
+}
+
+.sfs-preview-area {
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+  padding: 16px;
+  overflow: hidden;
+}
+
+/*
+ * A sheet on the grey, as wide as a desktop, a tablet or a phone. The storefront
+ * and what is shown in front of it have the same place.
+ */
+.sfs-preview-page {
+  display: block;
+  grid-area: 1 / 1;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 6px;
+}
+
+.sfs-preview-page[data-width="tablet"] {
+  width: 768px;
+}
+
+.sfs-preview-page[data-width="phone"] {
+  width: 390px;
+}
+
+/* White, as a browser shows a page that has no colour of its own. */
+.sfs-preview-frame {
+  background: #fff;
+}
+
+.sfs-preview-frame:is([data-ready="false"], [data-empty="true"]) {
+  visibility: hidden;
+}

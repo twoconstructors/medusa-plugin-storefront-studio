@@ -1,0 +1,75 @@
+.sfs-problems button:hover {
+  text-decoration: underline;
+}
+
+.sfs-field {
+  min-width: 0;
+}
+
+/* It has as many lines as its text, but not fewer than it was drawn with. */
+textarea.sfs-input {
+  field-sizing: content;
+  min-height: calc(var(--sfs-rows) * 20px + 12px);
+  max-height: 320px;
+  line-height: 20px;
+  resize: none;
+}
+
+/* What is translated. It can be a whole article. */
+.sfs-original {
+  max-height: 160px;
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sfs-same-link {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sfs-still-correct {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.sfs-translation-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 12px;
+}
+
+.sfs-translation-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--border-base);
+}
+
+.sfs-translation-bar > div {
+  height: 100%;
+  background: var(--bg-interactive);
+}
+
+.sfs-field-pair {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 12px;
+}
+
+/* `:where`, so that it counts no more than the others, and a phone can undo it. */
+.sfs-field-pair:is(
+    [data-first="select"],
+    [data-first="number"],
+    [data-first="date"],
+    [data-even],
+    :has(:where(input[type="date"]))
+  ) {
+  grid-template-columns: 1fr 1fr;
+}

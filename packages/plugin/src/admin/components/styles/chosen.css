@@ -1,0 +1,151 @@
+/* The chosen products in a form, and the button that opens the list of all. */
+.sfs-chosen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Looks like a field, with what was chosen and the button inside. */
+.sfs-chosen-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 32px;
+  border-radius: 6px;
+  padding: 2px 2px 2px 6px;
+  background: var(--bg-field);
+  box-shadow: var(--borders-base);
+}
+
+.sfs-chosen-box[data-invalid="true"] {
+  box-shadow: var(--borders-error);
+}
+
+.sfs-chosen-box > :is(.sfs-chosen-products, .sfs-chosen-none) {
+  flex: 1 1 0;
+  align-self: center;
+  padding-block: 4px;
+}
+
+.sfs-chosen-none {
+  padding-left: 2px;
+}
+
+/* In the list of all: one more. */
+.sfs-create-category {
+  margin: 4px -4px -4px;
+  padding: 4px;
+}
+
+.sfs-create-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  text-align: left;
+}
+
+/* Where the library could have another image, and has the one of the original. */
+.sfs-plain-image {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* The addresses that lead to this one. */
+.sfs-old-addresses > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 8px 12px;
+}
+
+.sfs-old-addresses > li + li {
+  border-top: 1px solid var(--border-base);
+}
+
+.sfs-old-addresses > li > svg {
+  flex-shrink: 0;
+}
+
+.sfs-old-address {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sfs-chosen-products {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sfs-chosen-products > li {
+  position: relative;
+  max-width: 100%;
+}
+
+.sfs-chosen-products > li[data-dragged] {
+  border-radius: 6px;
+}
+
+.sfs-chosen-category {
+  gap: 2px;
+  max-width: 100%;
+  padding-right: 2px;
+}
+
+/* For a finger too, without more room in the line. */
+.sfs-chosen-category > button {
+  position: relative;
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.sfs-chosen-category > button::after {
+  position: absolute;
+  inset: -5px -4px;
+  content: "";
+}
+
+/* Where the one that is dragged will be, in the middle between two, and over it. */
+.sfs-chosen-products > li[data-drop]::after {
+  position: absolute;
+  z-index: 2;
+  inset-block: 0;
+  width: 2px;
+  background: var(--border-interactive);
+  content: "";
+}
+
+.sfs-chosen-products > li[data-drop="before"]::after {
+  left: -3px;
+}
+
+.sfs-chosen-products > li[data-drop="after"]::after {
+  right: -3px;
+}
+
+/* A finger that holds one drags it, and does not select its name. */
+.sfs-chosen-product {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.sfs-chosen-product > * {
+  max-width: 100%;
+  padding-inline: 6px;
+}
+
+.sfs-chosen-product:is(:hover, [data-state="open"]) > * {
+  border-color: var(--border-strong);
+}

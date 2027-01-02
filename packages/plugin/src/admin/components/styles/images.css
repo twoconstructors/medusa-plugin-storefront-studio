@@ -1,0 +1,64 @@
+/* The images of the library: five beside each other, or fewer without room. */
+.sfs-image-grid {
+  --least: 140px;
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(var(--least), (100% - 65px) / 5), 1fr)
+  );
+  gap: 20px 16px;
+  padding: 20px 24px;
+}
+
+.sfs-image {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+
+.sfs-image-frame {
+  display: block;
+  height: 124px;
+  overflow: hidden;
+}
+
+/* Around the picture only, and not in the place of its shadow. */
+.sfs-image:focus-visible > .sfs-image-frame {
+  outline: 2px solid var(--border-interactive);
+  outline-offset: 2px;
+}
+
+.sfs-image-frame > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sfs-image-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Where files are dropped. Medusa's own has a line that is hard to see. */
+.sfs-drop {
+  border: 1px dashed var(--tag-neutral-icon);
+  border-radius: 8px;
+}
+
+.sfs-drop[data-over="true"],
+button.sfs-drop:is(:hover, :focus-visible) {
+  border-color: var(--border-interactive);
+}
+
+button.sfs-drop {
+  gap: 4px;
+  padding: 56px 24px;
+}
+
+button.sfs-drop:focus-visible {
+  border-style: solid;
+}

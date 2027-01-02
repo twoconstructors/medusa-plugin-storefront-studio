@@ -1,0 +1,23 @@
+.sfs-social-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sfs-social-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.sfs-social-link > .sfs-field {
+  flex: 1 1 0;
+}
+
+.sfs-social-link > .sfs-field:first-child {
+  flex: 0 0 130px;
+}
+
+.sfs-social-link > button {
+  margin-top: 2px;
+}
