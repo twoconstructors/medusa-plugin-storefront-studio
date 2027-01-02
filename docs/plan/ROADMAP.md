@@ -6,7 +6,7 @@ What comes next, in which order, and what can be built at the same time. What is
 
 Everything that the review after 0.4.0 found, except R1 to R10, which are fixed in 0.4.0. The owner asked for all of it in one release on 2027-01-02, as its main goal. So each finding ends in a change of the code, or of the document that it is about, and nothing else is built. The codes M1 to T12 are the review's. What each says is in its document, [Storefront Studio: review after 0.4.0](https://claude.ai/artifact/Biyx5FXSDRHDLYejJ1f6o8), which only the owner can open, so the plan of a lane repeats what it needs.
 
-| | Delivers | Findings | Waits for | Drawn first | Migration |
+| | Delivers | Findings | Waits for | Drawn | Migration |
 | --- | --- | --- | --- | --- | --- |
 | D37 | Documents that are right and easy to find | P6, P7, G5, G12, T10, T11 | R1 to R10 | no | no |
 | D38 | Faster tests, and tests of what nothing proves now | T1, T3, T4, T5, T6, T7, T8, T9, T12, G3 | R1 to R10 | no | no |
@@ -24,11 +24,13 @@ Everything that the review after 0.4.0 found, except R1 to R10, which are fixed 
 | D49 | Forms, images and redirects | G10 | D41, D42, D44 | yes | yes |
 | D50 | A link that shows a draft without a login | G11 | D41, D45 | yes | yes |
 
+**The drawings:** 50 screens on the page "Fifth release" of [Storefront Studio screens](https://claude.ai/artifact/HPEPjJ4Tjkma6XvvsmRors#page-p6), which the owner confirmed on 2027-01-02. Where the text below and a drawing differ, the drawing holds.
+
 **The order:**
 
-1. **Side by side,** as soon as R1 to R10 are merged: D37, D38, D39, D40 and D43. They merge into `development` only once 0.4.0 is in `main`, because its checks run on `development`. The screens are drawn in the same time.
+1. **Side by side,** as soon as R1 to R10 are merged: D37, D38, D39, D40 and D43. They merge into `development` only once 0.4.0 is in `main`, because its checks run on `development`.
 2. **Then** D42, as soon as D37 and D39 are merged, D44 and D51, side by side, as soon as D43 is, D45 after D51, and D41 after D39 and D43.
-3. **Then the new features,** D46 to D50, side by side, once the owner has confirmed their drawings.
+3. **Then the new features,** D46 to D50, side by side, each as soon as the lanes that it waits for are merged.
 4. **Last** a review of everything together, and the run of T4: a store with content from 0.4.0 is updated to the new version.
 
 **What keeps the lanes apart:**
@@ -44,19 +46,20 @@ Each lane writes its plan as `docs/plan/D<n>.md`, which names what became of eac
 
 ### What the owner decides
 
-Recommended is what the lanes plan with until then. On 2027-01-02 the owner answered that all findings are to be fixed and named none of the first five, so these stand unless the owner says otherwise. None of it stops the first five lanes.
+On 2027-01-02 the owner decided 3 to 6. Decisions 1 and 2 are recommendations that the owner has seen and not changed: the lanes plan with them unless the owner says otherwise.
 
 1. **Names of blocks and types (P1, D42).** The review proposes that a store's own block wins over one of the plugin's with the same name. For the names that exist now this would do harm: pages that have the plugin's block would be read with the fields of the store's. Recommended: the names of 0.4.0 stay reserved, and one that the plugin adds from 0.5.0 on gives way to a store's own, with a line in the log.
 2. **GitHub Actions by themselves (T1, D38).** Record [0018](../adr/0018-a-lighter-process.md) has them only by hand, to save minutes, which cost nothing since the repository is public. Recommended: once a week, the gate on the newest Medusa, and `pnpm check` on each push to `main`. Pull requests stay without.
-3. **A link to a draft without a login (G11, D50).** It weakens security on purpose. Recommended: one link for one draft, only to read, which ends after 7 days and can be taken back before.
-4. **Fields of the contact form (G10, D49).** Recommended: a developer defines a store's own fields in code, as for blocks, and editors do not build forms.
-5. **Authors of posts (G8, D48).** Recommended: an author is an entry of a type of its own, with a name, a picture and a text, as a category is. What a post has as its author now stays until an editor chooses one, and the Store API keeps its text `author`.
-
+3. **A link to a draft without a login (G11, D50).** It weakens security on purpose. Decided: one link for one draft, only to read, which ends after 7 days and can be ended before or extended.
+4. **Fields of the contact form (G10, D49).** Decided: a developer defines a store's own fields in code, as for blocks, and editors do not build forms.
+5. **Authors of posts (G8, D48).** Decided: an author is an entry of a type of its own, with a name, a picture and a text, as a category is. What a post has as its author now stays until an editor chooses one, and the Store API keeps its text `author`.
 6. **Forms (U6). Decided by the owner on 2027-01-02:** Medusa's form library everywhere, also in the page editor, the site settings and a menu's page, and not only in forms with a "Save" button, as was recommended. `react-hook-form`, `zod` and what joins them are new dependencies, in the versions of Medusa's dashboard.
 
 Two things only the owner can do, on GitHub: switch on private vulnerability reporting, which `SECURITY.md` will name (G12), and delete the 15 old tags of Slipway (T11).
 
-### What is different from what the owner confirmed or decided
+### What changes of what the owner had confirmed before
+
+The new drawings have all of it.
 
 - **Create menu and Create redirect (U3)** are drawn and confirmed as drawers. Medusa creates in a `FocusModal`. Drawn again Medusa's way, by record [0023](../adr/0023-medusas-patterns-first.md). "Add item" in a menu too. The settings of a sales channel are created from a choice, and their drawing says which fits.
 - **The lists (U5)** are drawn with a status in a badge. Medusa's have a dot and a text, and lower rows. Drawn again Medusa's way, for all lists at once.
@@ -65,7 +68,7 @@ Two things only the owner can do, on GitHub: switch on private vulnerability rep
 - **The width "Desktop" (U20)** is all the room beside the form, by the spec. It becomes a real desktop width that is scaled down, and the editor has tabs in a window below about 1000 pixels.
 - **The import of redirects (U21)** lists the lines that change something that is there. Drawn is only their number.
 
-D44 and D45 build these in their last steps, after the drawings are confirmed, and change the spec and record [0008](../adr/0008-admin-screens.md) with them.
+D44 and D45 build these in their last steps, and change the spec and record [0008](../adr/0008-admin-screens.md) with them.
 
 ### What breaks for a store
 
@@ -175,7 +178,7 @@ Proof: the browser tests of saving, undo, conflicts, restoring and lost answers 
 
 ### D46 to D50. New features
 
-Each is drawn first. What follows is what the drawings start from.
+As drawn. Beside the drawings:
 
 - **D46, content from one store to another (G4).** Medusa's way for products: a file, a summary, a confirmation, and a notification. Images, links, products and sales channels have other ids in the other store, so the file has addresses, handles and names. What is imported is a draft and never goes live by itself.
 - **D47.** One list "Collections and categories" like that of the products (G2). The bar of D31 on pages, posts and images (G7): publish, unpublish and delete, with the number typed for many, and a homepage or an image in use is left out with the reason. An option for how many versions stay, off unless a store sets it (G6). The live version and a scheduled one always stay.
