@@ -9,9 +9,7 @@ import {
 } from "../../../definitions"
 import {
   recordIdsOf,
-  toDraft,
   toDraftSummary,
-  toEntry,
   type Draft,
   type EntryHistory,
   type EntryRow,
@@ -20,25 +18,12 @@ import {
 } from "../entries"
 import {
   EntryChangedError,
-  EntryInUseError,
   InvalidContentError,
   RevisionConflictError,
 } from "../errors"
-import {
-  localeAddresses,
-  toAddresses,
-  translatedRowIds,
-  type Addresses,
-  type LocaleAddress,
-} from "../live"
-import {
-  describeSlot,
-  isDefaultSlot,
-  slotOf,
-  type PlacementSummary,
-} from "../placements"
+import { toAddresses, translatedRowIds, type Addresses } from "../live"
+import { isDefaultSlot, slotOf, type PlacementSummary } from "../placements"
 import type { TextState } from "../texts"
-import { inTurn } from "../turns"
 import { lockAddresses } from "./addresses"
 import {
   checkIds_,
@@ -55,13 +40,7 @@ import {
   lockEntry_,
   notFound,
 } from "./entries"
-import {
-  imageIdsIn,
-  imageIdsOf,
-  lockImages,
-  lockImagesOf,
-  writeImageUse_,
-} from "./images"
+import { lockImages, lockImagesOf, writeImageUse_ } from "./images"
 import type { Internals } from "./internals"
 import { readLive_ } from "./live-rows"
 import {
@@ -69,7 +48,6 @@ import {
   lockSlots,
   placementsOf,
   refusePlaced,
-  slotKey,
   writePlacement_,
 } from "./placements"
 import { lockKeys, read } from "./sql"
@@ -116,40 +94,7 @@ export type SaveDraftInput = {
   user_id: string | null
 }
 
-export async function createEntry(
-  internals: Internals,
-  input: CreateEntryInput,
-  sharedContext: Context
-): Promise<{ entry: EntryWith<Draft>; is_new: boolean }> {
-  const { type, record_id, sales_channel_id = null, place, content } = input
-  const imageIds = content ? imageIdsIn(type, content) : []
-  const slot = slotOf(type, sales_channel_id, place)
-  const created = await inTurn(
-    [
-      ...imageIds,
-      ...(record_id ? [record_id] : []),
-      ...(slot ? [slotKey(slot)] : []),
-    ],
-    () =>
-      internals.inTransaction(
-        (context) => createEntry_(internals, input, imageIds, context),
-        sharedContext
-      )
-  )
-  return "existing" in created
-    ? { entry: created.existing, is_new: false }
-    : {
-        entry: toEntry(
-          created.entry,
-          toDraft(created.version),
-          {},
-          created.placements
-        ),
-        is_new: true,
-      }
-}
-
-async function createEntry_(
+export async function createEntry_(
   internals: Internals,
   input: CreateEntryInput,
   imageIds: string[],
@@ -245,68 +190,13 @@ async function createEntry_(
   }
 }
 
-export async function removeCreatedEntry(
-  internals: Internals,
-  id: string,
-  removeTexts: ((state: TextState) => Promise<void>) | undefined,
-  sharedContext: Context
-): Promise<void> {
-  try {
-    await internals.inTransaction(
-      (context) => deleteEntryRows_(internals, id, removeTexts, true, context),
-      sharedContext
-    )
-  } catch (error) {
-    const reason =
-      error instanceof EntryInUseError
-        ? `it is in use as ${error.placements.map(describeSlot).join(", ")}`
-        : error instanceof EntryChangedError
-          ? "it was saved or published since"
-          : undefined
-    if (reason === undefined) {
-      throw error
-    }
-    internals.logger.warn(
-      `The entry "${id}" stays, although creating it is undone: ${reason}.`
-    )
-  }
-}
-
-export async function deleteEntry(
-  internals: Internals,
-  id: string,
-  removeTexts: ((state: TextState) => Promise<void>) | undefined,
-  sharedContext: Context
-): Promise<
-  RecordIds & {
-    type: string
-    slug: string | null
-    locales: LocaleAddress[]
-  }
-> {
-  const deleted = await internals.inTransaction(
-    (context) => deleteEntryRows_(internals, id, removeTexts, false, context),
-    sharedContext
-  )
-  if (!deleted) {
-    throw notFound(id)
-  }
-  const { type, record, addresses } = deleted
-  return {
-    type,
-    ...record,
-    slug: addresses.slug,
-    locales: localeAddresses(addresses),
-  }
-}
-
 /**
  * Deletes the entry and its rows in every table, under the locks of the entry,
  * its draft and its live addresses. Returns its type, what it describes and its
  * addresses, if there was one. `isUndo` is for undoing its creation, and refuses
  * one that was changed since when a second create would return it.
  */
-async function deleteEntryRows_(
+export async function deleteEntryRows_(
   internals: Internals,
   id: string,
   removeTexts: ((state: TextState) => Promise<void>) | undefined,
@@ -368,28 +258,7 @@ async function deleteEntryRows_(
   return { type, record: recordIdsOf(entry), addresses }
 }
 
-export async function saveDraft(
-  internals: Internals,
-  input: SaveDraftInput,
-  sharedContext: Context
-): Promise<{ entry: EntryWith<Draft>; previous: PreviousDraft }> {
-  const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
-  const { entry, history, version, previous, placements } = await inTurn(
-    imageIds,
-    () =>
-      internals.inTransaction(
-        (context) => saveDraft_(internals, input, imageIds, context),
-        sharedContext
-      )
-  )
-  // Nothing is read after the commit: a failure there could not be undone.
-  return {
-    entry: toEntry(entry, toDraft(version), history, placements),
-    previous,
-  }
-}
-
-async function saveDraft_(
+export async function saveDraft_(
   internals: Internals,
   input: SaveDraftInput,
   imageIds: string[],
@@ -451,25 +320,7 @@ async function saveDraft_(
   }
 }
 
-export async function undoSaveDraft(
-  internals: Internals,
-  previous: PreviousDraft,
-  sharedContext: Context
-): Promise<void> {
-  const imageIds = await imageIdsOf(
-    previous.entry_id,
-    previous.content,
-    sharedContext
-  )
-  await inTurn(imageIds, () =>
-    internals.inTransaction(
-      (context) => undoSaveDraft_(internals, previous, imageIds, context),
-      sharedContext
-    )
-  )
-}
-
-async function undoSaveDraft_(
+export async function undoSaveDraft_(
   internals: Internals,
   previous: PreviousDraft,
   imageIds: string[],

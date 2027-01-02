@@ -103,21 +103,7 @@ export async function removeProduct(
   return removed
 }
 
-export async function removeProductFrom(
-  internals: Internals,
-  entryId: string,
-  productId: string,
-  isThere: () => Promise<boolean>,
-  sharedContext: Context
-): Promise<boolean> {
-  return await internals.inTransaction(
-    (context) =>
-      removeProductFrom_(internals, entryId, productId, isThere, context),
-    sharedContext
-  )
-}
-
-async function removeProductFrom_(
+export async function removeProductFrom_(
   internals: Internals,
   entryId: string,
   productId: string,

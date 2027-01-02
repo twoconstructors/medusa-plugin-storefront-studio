@@ -14,7 +14,6 @@ import type { Internals } from "./internals"
 import {
   addDates,
   containing,
-  inOneSnapshot,
   lockKeys,
   read,
   readPage_,
@@ -25,18 +24,7 @@ import {
 
 /* The messages of visitors. */
 
-export async function addFormMessage(
-  internals: Internals,
-  input: NewFormMessage,
-  sharedContext: Context
-): Promise<string> {
-  return await internals.inTransaction(
-    (context) => addFormMessage_(internals, input, context),
-    sharedContext
-  )
-}
-
-async function addFormMessage_(
+export async function addFormMessage_(
   internals: Internals,
   input: NewFormMessage,
   sharedContext: Context
@@ -54,44 +42,34 @@ async function addFormMessage_(
   return id
 }
 
-export async function listFormMessages(
+export async function listFormMessages_(
   internals: Internals,
   filters: FormMessageFilters,
   page: { order: FormMessageOrder; offset: number; limit: number },
   sharedContext: Context
-): Promise<{ form_messages: FormMessage[]; count: number }> {
-  const { rows, count } = await internals.inTransaction(
-    (context) =>
-      readPage_<FormMessageRow>(
-        internals,
-        "m.*",
-        formMessagesPassing(filters),
-        { ...page, order: formMessagesSortedBy[page.order] },
-        context
-      ),
-    inOneSnapshot(sharedContext)
+): Promise<{ rows: FormMessageRow[]; count: number }> {
+  return await readPage_<FormMessageRow>(
+    internals,
+    "m.*",
+    formMessagesPassing(filters),
+    { ...page, order: formMessagesSortedBy[page.order] },
+    sharedContext
   )
-  return { form_messages: rows.map(toFormMessage), count }
 }
 
-export async function listFormMessageIds(
+export async function listFormMessageIds_(
   internals: Internals,
   filters: FormMessageFilters,
   page: { order: FormMessageOrder; offset: number; limit: number },
   sharedContext: Context
-): Promise<{ ids: string[]; count: number }> {
-  const { rows, count } = await internals.inTransaction(
-    (context) =>
-      readPage_<{ id: string }>(
-        internals,
-        "m.id",
-        formMessagesPassing(filters),
-        { ...page, order: formMessagesSortedBy[page.order] },
-        context
-      ),
-    inOneSnapshot(sharedContext)
+): Promise<{ rows: { id: string }[]; count: number }> {
+  return await readPage_<{ id: string }>(
+    internals,
+    "m.id",
+    formMessagesPassing(filters),
+    { ...page, order: formMessagesSortedBy[page.order] },
+    sharedContext
   )
-  return { ids: rows.map(({ id }) => id), count }
 }
 
 export async function findFormMessage(
@@ -112,18 +90,7 @@ export async function findFormMessage(
   return row && toFormMessage(row)
 }
 
-export async function deleteFormMessage(
-  internals: Internals,
-  id: string,
-  sharedContext: Context
-): Promise<boolean> {
-  return await internals.inTransaction(
-    (context) => deleteFormMessage_(internals, id, context),
-    sharedContext
-  )
-}
-
-async function deleteFormMessage_(
+export async function deleteFormMessage_(
   internals: Internals,
   id: string,
   sharedContext: Context
@@ -136,18 +103,7 @@ async function deleteFormMessage_(
   return true
 }
 
-export async function deleteFormMessages(
-  internals: Internals,
-  ids: string[],
-  sharedContext: Context
-): Promise<string[]> {
-  return await internals.inTransaction(
-    (context) => deleteFormMessages_(internals, [...new Set(ids)], context),
-    sharedContext
-  )
-}
-
-async function deleteFormMessages_(
+export async function deleteFormMessages_(
   internals: Internals,
   ids: string[],
   sharedContext: Context
@@ -161,18 +117,7 @@ async function deleteFormMessages_(
   return ids
 }
 
-export async function deleteOldFormMessages(
-  internals: Internals,
-  limit: number,
-  sharedContext: Context
-): Promise<number> {
-  return await internals.inTransaction(
-    (context) => deleteOldFormMessages_(internals, limit, context),
-    sharedContext
-  )
-}
-
-async function deleteOldFormMessages_(
+export async function deleteOldFormMessages_(
   internals: Internals,
   limit: number,
   sharedContext: Context

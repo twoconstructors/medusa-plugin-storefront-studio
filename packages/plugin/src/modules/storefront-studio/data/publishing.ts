@@ -1,21 +1,12 @@
 import type { Context } from "@medusajs/framework/types"
 import {
   contentTypes,
-  withoutReplaces,
   withoutUsedReplaces,
   type DraftContent,
   type StoredContent,
 } from "../../../definitions"
 import { isSame } from "../../../definitions/is-same"
-import {
-  toDraft,
-  toDraftSummary,
-  toEntry,
-  type Draft,
-  type EntryRow,
-  type EntryWith,
-  type VersionRow,
-} from "../entries"
+import { toDraftSummary, type EntryRow, type VersionRow } from "../entries"
 import {
   InvalidContentError,
   RevisionConflictError,
@@ -45,11 +36,9 @@ import {
 import {
   toDate,
   toScheduledRow,
-  toTimeText,
   type Schedule,
   type ScheduledRow,
 } from "../schedule"
-import { inTurn } from "../turns"
 import {
   changeOldAddresses_,
   checkAddresses,
@@ -64,9 +53,9 @@ import {
   notFound,
   scheduleOf,
 } from "./entries"
-import { imageIdsOf, lockImages, lockImagesOf, writeImageUse_ } from "./images"
+import { lockImages, lockImagesOf, writeImageUse_ } from "./images"
 import type { Internals } from "./internals"
-import { namedEntryIds, readLive_, writeLive_ } from "./live-rows"
+import { readLive_, writeLive_ } from "./live-rows"
 import { placementsOf, refusePlaced } from "./placements"
 import {
   deleteScheduled_,
@@ -91,55 +80,7 @@ export type PublishEntryInput = {
   ends_at?: Date | string | null
 }
 
-export async function publishEntry(
-  internals: Internals,
-  input: PublishEntryInput,
-  sharedContext: Context
-): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive }> {
-  const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
-  const {
-    row,
-    draft,
-    version,
-    live,
-    old_addresses,
-    placements,
-    scheduled,
-    completed,
-  } = await inTurn(
-    [input.id, ...namedEntryIds(input.content), ...imageIds],
-    () =>
-      internals.inTransaction(
-        (context) => publishEntry_(internals, input, imageIds, context),
-        sharedContext
-      )
-  )
-  return {
-    // As `retrieveEntry` returns it once its texts are in Medusa.
-    entry: toEntry(
-      row,
-      // One that was saved since a schedule can have some of its own.
-      draft.revision === version.revision
-        ? withoutReplaces(toDraft(draft))
-        : toDraft(draft),
-      { revision: version.revision, ends_at: toTimeText(version.ends_at) },
-      placements
-    ),
-    previous: {
-      entry_id: input.id,
-      // Set by the commit.
-      changed_at: row.updated_at,
-      version_id: version.id,
-      live,
-      old_addresses,
-      scheduled,
-      ends_at: toTimeText(version.ends_at),
-      completed,
-    },
-  }
-}
-
-async function publishEntry_(
+export async function publishEntry_(
   internals: Internals,
   input: PublishEntryInput,
   imageIds: string[],
@@ -283,33 +224,7 @@ async function writeDraftContent_(
   return await internals.versions.upsert({ id, content }, sharedContext)
 }
 
-export async function unpublishEntry(
-  internals: Internals,
-  id: string,
-  isEnd: boolean,
-  sharedContext: Context
-): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive | null }> {
-  const { row, draft, live, old_addresses, placements, scheduled } =
-    await inTurn([id], () =>
-      internals.inTransaction(
-        (context) => unpublishEntry_(internals, id, isEnd, context),
-        sharedContext
-      )
-    )
-  return {
-    // Nothing is read after the commit: a failure there could not be undone.
-    entry: toEntry(row, toDraft(draft), { scheduled }, placements),
-    previous: live && {
-      entry_id: id,
-      changed_at: row.updated_at,
-      version_id: null,
-      live,
-      old_addresses,
-    },
-  }
-}
-
-async function unpublishEntry_(
+export async function unpublishEntry_(
   internals: Internals,
   id: string,
   isEnd: boolean,
@@ -370,19 +285,7 @@ async function unpublishEntry_(
   return { row, draft, live, old_addresses, placements: [], scheduled }
 }
 
-export async function undoLiveChange(
-  internals: Internals,
-  previous: PreviousLive,
-  changeTexts: ChangeTexts | undefined,
-  sharedContext: Context
-): Promise<void> {
-  await internals.inTransaction(
-    (context) => undoLiveChange_(internals, previous, changeTexts, context),
-    sharedContext
-  )
-}
-
-async function undoLiveChange_(
+export async function undoLiveChange_(
   internals: Internals,
   {
     entry_id: id,

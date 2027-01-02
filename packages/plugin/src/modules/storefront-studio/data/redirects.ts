@@ -32,7 +32,6 @@ import {
 import type { Internals } from "./internals"
 import {
   containing,
-  inOneSnapshot,
   lockKeys,
   read,
   readPage_,
@@ -45,44 +44,34 @@ import {
 
 /* Typed redirects. */
 
-export async function listRedirects(
+export async function listRedirects_(
   internals: Internals,
   filters: RedirectFilters,
   page: { order: RedirectOrder; offset: number; limit: number },
   sharedContext: Context
-): Promise<{ redirects: Redirect[]; count: number }> {
-  const { rows, count } = await internals.inTransaction(
-    (context) =>
-      readPage_<RedirectRow>(
-        internals,
-        "r.*",
-        redirectsPassing(filters),
-        { ...page, order: redirectsSortedBy[page.order] },
-        context
-      ),
-    inOneSnapshot(sharedContext)
+): Promise<{ rows: RedirectRow[]; count: number }> {
+  return await readPage_<RedirectRow>(
+    internals,
+    "r.*",
+    redirectsPassing(filters),
+    { ...page, order: redirectsSortedBy[page.order] },
+    sharedContext
   )
-  return { redirects: rows.map(toRedirect), count }
 }
 
-export async function listRedirectIds(
+export async function listRedirectIds_(
   internals: Internals,
   filters: RedirectFilters,
   page: { order: RedirectOrder; offset: number; limit: number },
   sharedContext: Context
-): Promise<{ ids: string[]; count: number }> {
-  const { rows, count } = await internals.inTransaction(
-    (context) =>
-      readPage_<{ id: string }>(
-        internals,
-        "r.id",
-        redirectsPassing(filters),
-        { ...page, order: redirectsSortedBy[page.order] },
-        context
-      ),
-    inOneSnapshot(sharedContext)
+): Promise<{ rows: { id: string }[]; count: number }> {
+  return await readPage_<{ id: string }>(
+    internals,
+    "r.id",
+    redirectsPassing(filters),
+    { ...page, order: redirectsSortedBy[page.order] },
+    sharedContext
   )
-  return { ids: rows.map(({ id }) => id), count }
 }
 
 export async function findRedirect(
@@ -150,20 +139,7 @@ export async function findRedirectFrom(
   return first
 }
 
-export async function createRedirects(
-  internals: Internals,
-  input: NewRedirect[],
-  sharedContext: Context
-): Promise<Redirect[]> {
-  const rows = await internals.inTransaction(
-    (context) => createRedirects_(internals, input, context),
-    sharedContext
-  )
-  // After the commit, which sets the times.
-  return rows.map(toRedirect)
-}
-
-async function createRedirects_(
+export async function createRedirects_(
   internals: Internals,
   input: NewRedirect[],
   sharedContext: Context
@@ -177,19 +153,7 @@ async function createRedirects_(
   return await internals.redirects.create(added, sharedContext)
 }
 
-export async function updateRedirects(
-  internals: Internals,
-  changes: RedirectChange[],
-  sharedContext: Context
-): Promise<{ redirects: Redirect[]; previous: PreviousRedirect[] }> {
-  const { rows, previous } = await internals.inTransaction(
-    (context) => updateRedirects_(internals, changes, context),
-    sharedContext
-  )
-  return { redirects: rows.map(toRedirect), previous }
-}
-
-async function updateRedirects_(
+export async function updateRedirects_(
   internals: Internals,
   changes: RedirectChange[],
   sharedContext: Context
@@ -231,30 +195,7 @@ export async function previewRedirectImport(
   return summaryOf(planImport_(internals, redirects, before), others)
 }
 
-export async function importRedirects(
-  internals: Internals,
-  redirects: ImportedRedirect[],
-  others: LeftOut[],
-  sharedContext: Context
-): Promise<{
-  summary: ImportSummary
-  created: Redirect[]
-  updated: Redirect[]
-  previous: PreviousRedirect[]
-}> {
-  const { plan, created, updated, previous } = await internals.inTransaction(
-    (context) => importRedirects_(internals, redirects, context),
-    sharedContext
-  )
-  return {
-    summary: summaryOf(plan, others),
-    created: created.map(toRedirect),
-    updated: updated.map(toRedirect),
-    previous,
-  }
-}
-
-async function importRedirects_(
+export async function importRedirects_(
   internals: Internals,
   redirects: ImportedRedirect[],
   sharedContext: Context
@@ -294,18 +235,7 @@ function planImport_(
   )
 }
 
-export async function deleteRedirects(
-  internals: Internals,
-  ids: string[],
-  sharedContext: Context
-): Promise<PreviousRedirect[]> {
-  return await internals.inTransaction(
-    (context) => deleteRedirects_(internals, ids, context),
-    sharedContext
-  )
-}
-
-async function deleteRedirects_(
+export async function deleteRedirects_(
   internals: Internals,
   ids: string[],
   sharedContext: Context
@@ -326,18 +256,7 @@ async function deleteRedirects_(
   return deleted
 }
 
-export async function undoRedirectChange(
-  internals: Internals,
-  change: { left: Redirect[]; previous: PreviousRedirect[] },
-  sharedContext: Context
-): Promise<void> {
-  await internals.inTransaction(
-    (context) => undoRedirectChange_(internals, change, context),
-    sharedContext
-  )
-}
-
-async function undoRedirectChange_(
+export async function undoRedirectChange_(
   internals: Internals,
   { left, previous }: { left: Redirect[]; previous: PreviousRedirect[] },
   sharedContext: Context

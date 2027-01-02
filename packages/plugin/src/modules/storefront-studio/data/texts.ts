@@ -13,7 +13,7 @@ import type { TextState } from "../texts"
 import { findEntry, lockEntry_ } from "./entries"
 import type { Internals } from "./internals"
 import { readLive_ } from "./live-rows"
-import { inOneSnapshot, read, timeOf } from "./sql"
+import { read, timeOf } from "./sql"
 
 /* The texts of entries in Medusa, and the counts of their translations. */
 
@@ -69,17 +69,7 @@ export async function writeTranslationCounts_(
   await internals.translations.upsert(rows, sharedContext)
 }
 
-export async function addTranslationCounts(
-  internals: Internals,
-  sharedContext: Context
-): Promise<number> {
-  return await internals.inTransaction(
-    (context) => addTranslationCounts_(internals, context),
-    sharedContext
-  )
-}
-
-async function addTranslationCounts_(
+export async function addTranslationCounts_(
   internals: Internals,
   sharedContext: Context
 ): Promise<number> {
@@ -107,18 +97,7 @@ async function addTranslationCounts_(
   return drafts.length
 }
 
-export async function readTextState(
-  internals: Internals,
-  id: string,
-  sharedContext: Context
-): Promise<TextState> {
-  return await internals.inTransaction(
-    (context) => readTextState_(internals, id, context),
-    inOneSnapshot(sharedContext)
-  )
-}
-
-async function readTextState_(
+export async function readTextState_(
   internals: Internals,
   id: string,
   sharedContext: Context
@@ -130,21 +109,7 @@ async function readTextState_(
   return await textState_(internals, entry, live, [], sharedContext)
 }
 
-export async function changeTexts(
-  internals: Internals,
-  change: LiveChange,
-  changeTexts: ChangeTexts,
-  sharedContext: Context
-): Promise<Date | null> {
-  const row = await internals.inTransaction(
-    (context) => lockAndChangeTexts_(internals, change, changeTexts, context),
-    sharedContext
-  )
-  // Set by the commit.
-  return row?.updated_at ?? null
-}
-
-async function lockAndChangeTexts_(
+export async function lockAndChangeTexts_(
   internals: Internals,
   { entry_id, changed_at, row_ids }: LiveChange,
   changeTexts: ChangeTexts,
