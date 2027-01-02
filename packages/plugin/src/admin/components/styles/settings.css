@@ -1,0 +1,116 @@
+/* The site settings: a form in groups, each with what it is for at its side. */
+.sfs-settings-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px;
+}
+
+.sfs-settings-title {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.sfs-settings-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sfs-settings-notices {
+  padding: 0 24px;
+}
+
+/* Whose settings they are, in a store with several sales channels. */
+.sfs-settings-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+}
+
+.sfs-settings-choice {
+  width: 220px;
+}
+
+.sfs-settings-usage {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.sfs-settings-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 16px 40px;
+  padding: 24px;
+}
+
+.sfs-settings-group-title {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.sfs-settings-group-title + p {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.sfs-settings-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.sfs-settings-failure {
+  display: flex;
+  min-height: 320px;
+}
+
+/* Which version of the plugin there is, below the settings. */
+.sfs-plugin-version {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+
+.sfs-plugin-version-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.sfs-plugin-version-row > div {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sfs-plugin-version-row p {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.sfs-plugin-version-row > a {
+  flex-shrink: 0;
+}
+
+.sfs-plugin-version-number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+
+/* During a publish. */
+.sfs-settings > [inert] {
+  opacity: 0.6;
+}

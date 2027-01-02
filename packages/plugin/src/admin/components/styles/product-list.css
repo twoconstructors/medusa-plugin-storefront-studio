@@ -1,0 +1,32 @@
+/* Medusa's products: a row has room for its picture, or for two lines of a text. */
+.sfs-product-table th {
+  height: 49px;
+}
+
+.sfs-product-table td {
+  height: 61px;
+}
+
+.sfs-product-column {
+  width: 22.2%;
+}
+
+.sfs-plain-column {
+  width: 25.5%;
+}
+
+.sfs-product-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sfs-product-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sfs-product-name > .sfs-product-picture {
+  width: 32px;
+  height: 32px;
+}

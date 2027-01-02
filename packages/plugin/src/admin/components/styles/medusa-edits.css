@@ -1,0 +1,61 @@
+/* Quieter than what is wrong: with a line at its side, and grey. */
+.sfs-edits-notice {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px;
+}
+
+.sfs-edits-bar {
+  flex: 0 0 4px;
+  border-radius: 2px;
+  background: var(--tag-orange-icon);
+}
+
+.sfs-other-edits {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+/* The two versions of a text that was edited in Medusa. */
+.sfs-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sfs-version {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--bg-base);
+  box-shadow: var(--borders-base);
+}
+
+.sfs-version-value {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sfs-version-text {
+  flex: 1 1 0;
+  min-width: 0;
+  max-height: 160px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* What the draft has and no control shows. Each part is as high as its text. */
+.sfs-kept :is(.sfs-change, .sfs-version-text) {
+  flex: none;
+}
+
+.sfs-field > .sfs-kept {
+  margin-bottom: 4px;
+}

@@ -1,0 +1,48 @@
+/* What goes live or offline by itself. Red only when it did not. */
+.sfs-schedule-waiting {
+  border-color: var(--tag-blue-border);
+  background: color-mix(in srgb, var(--tag-blue-bg) 50%, var(--bg-base));
+  color: var(--tag-blue-text);
+}
+
+.sfs-schedule-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* In a list, when something happens by itself, below the mark. */
+.sfs-timed-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+/* Side by side where there is room, with their hint below both. */
+.sfs-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.sfs-times > .sfs-hint {
+  grid-column: 1 / -1;
+}
+
+.sfs-time {
+  min-width: 0;
+}
+
+.sfs-remove-schedule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 20px;
+}
+
+.sfs-remove-button {
+  color: var(--tag-red-text);
+}

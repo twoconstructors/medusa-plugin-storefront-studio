@@ -1,0 +1,83 @@
+/* An image in a form: its picture, what it is called, and what can be done. */
+.sfs-image-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 6px;
+  padding: 8px;
+  background: var(--bg-field);
+  box-shadow: var(--borders-base);
+}
+
+.sfs-image-card[data-invalid="true"] {
+  box-shadow: var(--borders-error);
+}
+
+.sfs-image-card > .sfs-image-text {
+  flex: 1 1 0;
+}
+
+/* An icon has room around it already, and the text needs the rest. */
+.sfs-image-card > .sfs-image-bin {
+  margin-left: -12px;
+  margin-right: -4px;
+}
+
+.sfs-image-line {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.sfs-phone-text {
+  display: none;
+}
+
+.sfs-image-picture {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.sfs-image-picture > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sfs-add-image {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  border: 1px dashed var(--tag-neutral-icon);
+  border-radius: 6px;
+  padding: 0 8px;
+  background: var(--bg-field);
+  color: var(--fg-subtle);
+}
+
+.sfs-add-image:is(:hover, :focus-visible) {
+  border-color: var(--border-interactive);
+}
+
+.sfs-add-image[data-invalid="true"] {
+  border-color: var(--border-error);
+}
+
+/* Where the library could have another image, and has the one of the original. */
+.sfs-plain-image {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

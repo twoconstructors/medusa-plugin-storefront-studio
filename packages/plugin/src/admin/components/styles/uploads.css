@@ -1,0 +1,46 @@
+/* The uploads that go on, or that failed, while their drawer is closed. */
+.sfs-uploads-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 24px;
+}
+
+.sfs-uploads-notice > button {
+  flex-shrink: 0;
+}
+
+.sfs-uploads {
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.sfs-upload {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--border-base);
+  padding: 10px 12px;
+}
+
+.sfs-upload > :is(svg, button) {
+  flex-shrink: 0;
+}
+
+.sfs-upload-done {
+  color: var(--tag-green-icon);
+}
+
+.sfs-upload-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sfs-upload-again {
+  align-self: flex-start;
+  margin-top: 4px;
+}

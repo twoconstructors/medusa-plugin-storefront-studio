@@ -1,0 +1,50 @@
+/* What visitors sent. */
+.sfs-message-table {
+  min-width: 860px;
+}
+
+.sfs-message-name {
+  width: 16%;
+}
+
+.sfs-message-email {
+  width: 18%;
+}
+
+.sfs-message-page {
+  width: 11%;
+}
+
+.sfs-message-channel {
+  width: 13%;
+}
+
+.sfs-message-received {
+  width: 14%;
+}
+
+.sfs-message-text {
+  font-size: 14px;
+  line-height: 22px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sfs-message-facts {
+  padding-top: 16px;
+}
+
+.sfs-message-note {
+  display: flex;
+  gap: 12px;
+  border: 1px solid var(--border-base);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.sfs-message-note > span {
+  flex: none;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--fg-muted);
+}

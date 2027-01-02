@@ -1,0 +1,21 @@
+.sfs-side-drawer kbd {
+  display: none;
+}
+
+/*
+ * Medusa gives it a duration for how it slides in, which would also hold back
+ * that it is seen again, and nothing in it could get the focus until then.
+ */
+.sfs-side-drawer {
+  transition: none;
+}
+
+/* The cross that closes it. */
+.sfs-side-drawer > div:first-child button {
+  color: var(--fg-muted);
+}
+
+/* Kept as it is, while a dialog has its place. */
+.sfs-out-of-sight {
+  visibility: hidden;
+}
