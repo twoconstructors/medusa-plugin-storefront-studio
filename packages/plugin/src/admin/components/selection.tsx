@@ -73,13 +73,23 @@ export const SelectionBar = ({
 }) => {
   const { t } = useTranslation()
   const errorText = useErrorText()
+  const allId = useId()
   const deleteId = useId()
+  const bar = useRef<HTMLDivElement>(null)
   /** Those that the question is about. */
   const [asked, setAsked] = useState<string[]>()
   const isDone = useRef(false)
+  const isGone = useRef(false)
   const all = useMutation({
-    mutationFn: findAll,
-    onSuccess: selection.selectAll,
+    // The list can be another one when they are there.
+    mutationFn: async (foundFor: string) => ({ ids: await findAll(), foundFor }),
+    onSuccess: ({ ids, foundFor }) => {
+      selection.selectAll(ids, foundFor)
+      // The button goes, and the focus would go with it.
+      if (document.activeElement?.id === allId) {
+        document.getElementById(deleteId)?.focus()
+      }
+    },
     onError: (error) =>
       toast.error(t("storefrontStudio.selection.allFailed"), {
         description: errorText(error),
@@ -92,6 +102,11 @@ export const SelectionBar = ({
   // takes only the key away when it is disabled.
   const isOff =
     isPaused || selected === 0 || asked !== undefined || all.isPending
+  /** The bar's keys are those of letters, which also lead through a menu. */
+  const isMenuOpen = () =>
+    [...document.querySelectorAll("[role=menu], [role=dialog]")].some(
+      (element) => !element.contains(bar.current)
+    )
 
   return (
     <>
@@ -99,11 +114,12 @@ export const SelectionBar = ({
         <CommandBar.Bar
           className="sfs-selection"
           // Medusa's bar is a dialog, which needs a name.
-          ref={(bar) =>
-            bar
+          ref={(element) => {
+            bar.current = element
+            element
               ?.closest("[role=dialog]")
               ?.setAttribute("aria-label", t("storefrontStudio.selection.label"))
-          }
+          }}
         >
           <CommandBar.Value role="status">
             {t("storefrontStudio.selection.count", { count: selected })}
@@ -112,7 +128,12 @@ export const SelectionBar = ({
             <>
               <CommandBar.Seperator />
               <CommandBar.Command
-                action={() => !isOff && all.mutate()}
+                id={allId}
+                action={() => {
+                  if (!isOff && !isMenuOpen()) {
+                    all.mutate(selection.shownFor)
+                  }
+                }}
                 label={t(
                   count > MAX_BATCH
                     ? "storefrontStudio.selection.first"
@@ -129,8 +150,9 @@ export const SelectionBar = ({
           <CommandBar.Command
             id={deleteId}
             action={() => {
-              if (!isOff) {
+              if (!isOff && !isMenuOpen()) {
                 isDone.current = false
+                isGone.current = false
                 setAsked(selection.ids)
               }
             }}
@@ -147,7 +169,12 @@ export const SelectionBar = ({
           description={<p>{t(`${texts}.text`, { count: asked.length })}</p>}
           action={t("storefrontStudio.selection.delete")}
           isDangerous
-          change={() => remove(asked)}
+          change={() =>
+            remove(asked).catch((error) => {
+              isGone.current = isMissing(error)
+              throw error
+            })
+          }
           reason={(error) =>
             isMissing(error)
               ? t("storefrontStudio.selection.gone")
@@ -158,7 +185,15 @@ export const SelectionBar = ({
             isDone.current = true
             selection.clear()
           }}
-          onClose={() => setAsked(undefined)}
+          onClose={() => {
+            setAsked(undefined)
+            // On this page, what is gone is not selected any more. Of the others,
+            // nobody knows which it is.
+            if (isGone.current && selection.isFromAll) {
+              isDone.current = true
+              selection.clear()
+            }
+          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
             // The bar goes after a delete, but not at once.
