@@ -1,17 +1,10 @@
-import type {
-  Context,
-  InferTypeOf,
-  Logger,
-  ModulesSdkTypes,
-} from "@medusajs/framework/types"
-import type { SqlEntityManager } from "@medusajs/framework/mikro-orm/postgresql"
+import type { Context, Logger } from "@medusajs/framework/types"
 import { MedusaModule } from "@medusajs/framework/modules-sdk"
 import {
   EmitEvents,
   generateEntityId,
   InjectManager,
   InjectTransactionManager,
-  lowerCaseFirst,
   MedusaContext,
   MedusaError,
   MedusaService,
@@ -25,7 +18,6 @@ import {
   describeContentType,
   describeDefinition,
   idPrefixOf,
-  imageReferences,
   itemsIn,
   listNamed,
   listsIn,
@@ -51,15 +43,14 @@ import { POST } from "../../definitions/content-types/post"
 import { POST_CATEGORY } from "../../definitions/content-types/post-category"
 import { isSame } from "../../definitions/is-same"
 import { isStorableText } from "../../definitions/storable-text"
-import {
-  storeBlocksNow,
-  storeTypesNow,
-  type StoreBlock,
-} from "../../definitions/registry"
+import { storeBlocksNow, storeTypesNow } from "../../definitions/registry"
 import {
   registerStoreDefinitions,
   reportClashes,
 } from "../../definitions/store-definitions"
+import * as data from "./data"
+import type { Dependencies, Internals, PlacementRow } from "./data"
+import { makeInternals } from "./data/internals"
 import {
   recordIdsOf,
   toDraft,
@@ -67,7 +58,6 @@ import {
   toEntry,
   toVersion,
   toVersionSummary,
-  type DateFilter,
   type Draft,
   type EntryFilters,
   type EntryHistory,
@@ -88,42 +78,29 @@ import {
 import {
   EntryChangedError,
   EntryInUseError,
-  ImageInUseError,
   InvalidContentError,
-  InvalidRedirectsError,
   RevisionConflictError,
   SALES_CHANNEL_REQUIRED,
   ScheduleChangedError,
-  TooManyMessagesError,
 } from "./errors"
 import { addExtraLocales } from "./extra-locales"
-import {
-  formMessageNotFound,
-  toFormMessage,
-  type FormMessage,
-  type FormMessageFilters,
-  type FormMessageOrder,
-  type FormMessageRow,
-  type NewFormMessage,
+import type {
+  FormMessage,
+  FormMessageFilters,
+  FormMessageOrder,
+  NewFormMessage,
 } from "./form-messages"
-import {
-  imageNotFound,
-  toImage,
-  toImageDetails,
-  type Image,
-  type ImageColumns,
-  type ImageDetails,
-  type ImageEntry,
-  type ImageFilters,
-  type ImageOrder,
-  type ImageRow,
-  type ImageUse,
-  type LiveImageEntry,
-  type NewImage,
+import type {
+  Image,
+  ImageColumns,
+  ImageDetails,
+  ImageFilters,
+  ImageOrder,
+  LiveImageEntry,
+  NewImage,
 } from "./images"
 import {
   addressIn,
-  liveModels,
   productFilter,
   productModel,
   localeAddresses,
@@ -179,32 +156,20 @@ import {
   type PreviousPlacement,
 } from "./placements"
 import { installedVersion, isNewer, UpdateCheck } from "./plugin-version"
-import {
-  findConflicts,
-  ownAddress,
-  pickRedirect,
-  REDIRECT_ID_PREFIX,
-  redirectNotFound,
-  toRedirect,
-  TYPED_ADDRESS,
-  wholeAddress,
-  type Address,
-  type NewRedirect,
-  type Redirect,
-  type RedirectChange,
-  type RedirectFilters,
-  type RedirectOrder,
-  type PreviousRedirect,
-  type RedirectRow,
-  type StoredRedirect,
+import type {
+  Address,
+  NewRedirect,
+  Redirect,
+  RedirectChange,
+  RedirectFilters,
+  RedirectOrder,
+  PreviousRedirect,
+  StoredRedirect,
 } from "./redirects"
-import {
-  planImport,
-  summaryOf,
-  type ImportedRedirect,
-  type ImportPlan,
-  type ImportSummary,
-  type LeftOut,
+import type {
+  ImportedRedirect,
+  ImportSummary,
+  LeftOut,
 } from "./redirect-import"
 import {
   nothingScheduled,
@@ -220,136 +185,9 @@ import {
   type ScheduledRow,
   type ScheduleEntryInput,
 } from "./schedule"
-import {
-  reportMissingTables,
-  storeTables,
-  type LiveTable,
-} from "./store-tables"
+import { reportMissingTables } from "./store-tables"
 import type { TextState } from "./texts"
 import { inTurn } from "./turns"
-
-/** The parts of content that have blocks and items of lists. */
-type ContentWithIds = Pick<StoredContent, "fields" | "blocks">
-
-/** What a save replaced, so that the save can be undone. */
-export type PreviousDraft = {
-  entry_id: string
-  /** The revision the save made. */
-  saved_revision: number
-  content: StoredContent
-  updated_by: string | null
-}
-
-export type CreateEntryInput = {
-  type: string
-  /** What the entry describes, for a type that describes records of Medusa. */
-  record_id?: string | null
-  /** For a type with a role: whose entry it is. `null` for the default. */
-  sales_channel_id?: string | null
-  /** For a type with places: the one that it is for, such as `header`. */
-  place?: string | null
-  /**
-   * `null` when it was to be a copy, and there is nothing to copy: then only an
-   * entry that is there already can be returned.
-   */
-  content: DraftContent | null
-  user_id: string | null
-}
-
-export type SaveDraftInput = {
-  id: string
-  /** The one that the change is based on. */
-  revision: number
-  content: DraftContent
-  /**
-   * In a restore, the content of the version. Its blocks and items count as stored
-   * in place of the draft's, so their ids stay.
-   */
-  restored?: ContentWithIds
-  user_id: string | null
-}
-
-export type PublishEntryInput = {
-  id: string
-  /** Of the draft. Not looked at with `scheduled_id`. */
-  revision: number
-  content: DraftContent
-  user_id: string | null
-  scheduled_id?: string
-  /** When it goes offline. `null` for never. */
-  ends_at?: Date | string | null
-}
-
-/** A change to what is live, for the texts in Medusa that follow it. */
-export type LiveChange = {
-  entry_id: string
-  /** The `updated_at` that the change gave the entry's row. */
-  changed_at: Date | string | null
-  /** The rows with texts that were live before it. */
-  row_ids: string[]
-}
-
-/**
- * Changes the texts in Medusa while the entry is locked, or reads them. The
- * second argument tells whether the entry is still as the change left it; for an
- * undo, whether the change was undone. Returns whether Medusa has the texts of
- * the live version now.
- */
-export type ChangeTexts = (
-  state: TextState,
-  isExpected: boolean
-) => Promise<boolean>
-
-/** What an entry has, or is about to have, that others cannot have too. */
-type EntryAddresses = { id: string; type: string } & Addresses &
-  Pick<DraftContent, "sales_channel_ids">
-
-type InternalService<Row extends object = object> =
-  ModulesSdkTypes.IMedusaInternalService<Row>
-
-type Dependencies = {
-  logger: Logger
-  /** Medusa gives it to every module, but not when a module is tested alone. */
-  configModule?: { modules?: Record<string, unknown> }
-  baseRepository: { serialize<Result>(data: unknown): Promise<Result> }
-  storefrontStudioEntryService: InternalService<EntryRow>
-  storefrontStudioEntryVersionService: InternalService<
-    InferTypeOf<typeof models.StorefrontStudioEntryVersion>
-  >
-  storefrontStudioFormSubmissionService: InternalService<FormMessageRow>
-  storefrontStudioImageService: InternalService<ImageRow>
-  storefrontStudioImageUsageService: InternalService<
-    InferTypeOf<typeof models.StorefrontStudioImageUsage>
-  >
-  storefrontStudioOldAddressService: InternalService<
-    InferTypeOf<typeof models.StorefrontStudioOldAddress>
-  >
-  storefrontStudioPlacementService: InternalService<PlacementRow>
-  storefrontStudioRedirectService: InternalService<RedirectRow>
-  storefrontStudioEntryTranslationService: InternalService<
-    InferTypeOf<typeof models.StorefrontStudioEntryTranslation>
-  >
-}
-
-type PlacementRow = InferTypeOf<typeof models.StorefrontStudioPlacement>
-
-/** The drafts that `addTranslationCounts` locks at once. */
-const DRAFTS_AT_ONCE = 100
-
-/** The largest number that the column can hold. */
-const MAX_INTEGER = 2 ** 31 - 1
-
-/**
- * The names of the models whose rows belong to an entry. The messages of visitors
- * do not, although they say which entry they were sent from.
- */
-const ownedModels = Object.values(models)
-  .filter(
-    (model) =>
-      "entry_id" in model.parse().schema &&
-      model !== models.StorefrontStudioFormSubmission
-  )
-  .map((model) => model.name)
 
 /** Where a storefront has the entries of a store's own types, by the type. */
 const pathsOfStore = (): Record<string, string> =>
@@ -360,6 +198,9 @@ const pathsOfStore = (): Record<string, string> =>
   )
 
 /*
+ * Each public method is one of the module's, with Medusa's decorators on it. What it
+ * does in the database is in the function with its name in `data`.
+ *
  * Inside a transaction, rows are written with the internal services. A
  * generated method emits all events collected so far when it returns, which is
  * before the commit; the public method's `@EmitEvents()` emits them after it.
@@ -369,40 +210,16 @@ export default class StorefrontStudioService extends MedusaService({
 }) {
   protected readonly logger_: Logger
   private readonly updateCheck_ = new UpdateCheck()
-  protected readonly repository_: Dependencies["baseRepository"]
-  protected readonly entries_: Dependencies["storefrontStudioEntryService"]
-
-  /** Its `upsert` replaces `content` whole; a generated update merges it. */
-  protected readonly versions_: Dependencies["storefrontStudioEntryVersionService"]
-
-  protected readonly formMessages_: Dependencies["storefrontStudioFormSubmissionService"]
-
-  protected readonly images_: Dependencies["storefrontStudioImageService"]
-
-  protected readonly imageUsage_: Dependencies["storefrontStudioImageUsageService"]
-
-  protected readonly oldAddresses_: Dependencies["storefrontStudioOldAddressService"]
-
-  protected readonly placements_: Dependencies["storefrontStudioPlacementService"]
-
-  protected readonly redirects_: Dependencies["storefrontStudioRedirectService"]
-
-  protected readonly translations_: Dependencies["storefrontStudioEntryTranslationService"]
-
-  /** The table of one of the plugin's own models. */
-  protected readonly ownTable_: (model: string) => LiveTable
-
   protected readonly options_: PluginOptions
+
+  /** What the functions in `data` use of this service. */
+  protected readonly internals_: Internals
 
   /** Medusa runs these, once every module is loaded. */
   __hooks = {
     onApplicationStart: async (): Promise<void> => {
-      const defined = [...storeTypesNow(), ...this.storeBlocks_]
-      reportClashes(
-        defined,
-        MedusaModule.getAllJoinerConfigs(),
-        this.logger_
-      )
+      const defined = [...storeTypesNow(), ...storeBlocksNow()]
+      reportClashes(defined, MedusaModule.getAllJoinerConfigs(), this.logger_)
       await reportMissingTables(defined, this.logger_)
       await addExtraLocales(this.options_.extraLocales, this.logger_)
     },
@@ -417,51 +234,24 @@ export default class StorefrontStudioService extends MedusaService({
     this.options_ = parseOptions(options)
     registerStoreDefinitions(options, container.configModule?.modules ?? {})
     this.logger_ = container.logger
-    this.repository_ = container.baseRepository
-    this.entries_ = container.storefrontStudioEntryService
-    this.versions_ = container.storefrontStudioEntryVersionService
-    this.formMessages_ = container.storefrontStudioFormSubmissionService
-    this.images_ = container.storefrontStudioImageService
-    this.imageUsage_ = container.storefrontStudioImageUsageService
-    this.oldAddresses_ = container.storefrontStudioOldAddressService
-    this.placements_ = container.storefrontStudioPlacementService
-    this.redirects_ = container.storefrontStudioRedirectService
-    this.translations_ = container.storefrontStudioEntryTranslationService
-    this.ownTable_ = (model) =>
-      container[`${lowerCaseFirst(model)}Service`] as LiveTable
+    this.internals_ = makeInternals(container, {
+      service: this,
+      options: () => this.options_,
+      inTransaction: (work, sharedContext) =>
+        this.inTransaction_(work, sharedContext),
+    })
   }
 
-  /*
-   * These read the registry each time, as whatever makes and reads live rows does:
-   * with a list of their own, a row could have a definition and no table.
+  /**
+   * Runs `work` in the transaction of the context, or in a new one. The functions in
+   * `data` cannot have the decorator themselves, which Medusa has only for methods.
    */
-
-  protected get storeBlocks_(): readonly StoreBlock[] {
-    return storeBlocksNow()
-  }
-
-  /** The tables of the store's own blocks and content types, by their model. */
-  protected get ofStore_(): Map<string, LiveTable> {
-    return storeTables([...storeTypesNow(), ...this.storeBlocks_])
-  }
-
-  /** Every table that carries `entry_id`, those of the store too. */
-  protected get owned_(): Pick<LiveTable, "delete">[] {
-    return [
-      ...ownedModels.map(this.ownTable_),
-      ...this.ofStore_.values(),
-    ]
-  }
-
-  /** The live tables but the entry's own, by the model's name. */
-  protected get live_(): Map<string, LiveTable> {
-    const ofStore = this.ofStore_
-    return new Map(
-      liveModels().map((name) => [
-        name,
-        ofStore.get(name) ?? this.ownTable_(name),
-      ])
-    )
+  @InjectTransactionManager()
+  protected async inTransaction_<Result>(
+    work: (context: Context) => Promise<Result>,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Result> {
+    return await work(sharedContext)
   }
 
   /** The code of the language that originals are in, if the store named it. */
@@ -547,7 +337,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; is_new: boolean }> {
     const { type, record_id, sales_channel_id = null, place, content } = input
-    const imageIds = content ? imageIdsIn(type, content) : []
+    const imageIds = content ? data.imageIdsIn(type, content) : []
     const slot = slotOf(type, sales_channel_id, place)
     const created = await inTurn(
       [
@@ -580,15 +370,18 @@ export default class StorefrontStudioService extends MedusaService({
     | { existing: EntryWith<Draft> }
   > {
     const { type, record_id = null, sales_channel_id = null, place } = input
-    if ((contentTypes.get(type)?.record !== undefined) !== (record_id !== null)) {
+    if (
+      (contentTypes.get(type)?.record !== undefined) !==
+      (record_id !== null)
+    ) {
       throw new MedusaError(
         MedusaError.Types.UNEXPECTED_STATE,
         `An entry of the type "${type}" ${record_id === null ? "needs" : "cannot have"} a record that it describes.`
       )
     }
-    const images = await lockImages(imageIds, sharedContext)
+    const images = await data.lockImages(imageIds, sharedContext)
     if (record_id !== null) {
-      await lockKeys(
+      await data.lockKeys(
         [`storefront_studio_record:${type}:${record_id}`],
         sharedContext
       )
@@ -628,7 +421,10 @@ export default class StorefrontStudioService extends MedusaService({
     // There is no earlier draft that an id could come from.
     refuseIds(type, input.content, () => true)
     const content = withIds(type, input.content)
-    const entry = await this.entries_.create({ type, record_id }, sharedContext)
+    const entry = await this.internals_.entries.create(
+      { type, record_id },
+      sharedContext
+    )
     const placement =
       slot &&
       (await this.writePlacement_(
@@ -636,7 +432,7 @@ export default class StorefrontStudioService extends MedusaService({
         undefined,
         sharedContext
       ))
-    const version = await this.versions_.upsert(
+    const version = await this.internals_.versions.upsert(
       {
         entry_id: entry.id,
         status: "draft",
@@ -650,46 +446,18 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     await this.writeTranslationCounts_(entry, content, sharedContext)
-    await this.writeImageUse_(entry.id, version.id, images, sharedContext)
+    await data.writeImageUse_(
+      this.internals_,
+      entry.id,
+      version.id,
+      images,
+      sharedContext
+    )
     return {
       entry,
       version,
       placements: placement && slot ? [{ id: placement.id, ...slot }] : [],
     }
-  }
-
-  /**
-   * Replaces the images that a version names with these, in the transaction that
-   * writes the version. `lockImages` must have returned them.
-   */
-  @InjectTransactionManager()
-  protected async writeImageUse_(
-    entryId: string,
-    versionId: string,
-    imageIds: string[],
-    @MedusaContext() sharedContext: Context = {}
-  ): Promise<void> {
-    const current = await this.imageUsage_.list(
-      { version_id: versionId },
-      {},
-      sharedContext
-    )
-    const named = new Set(imageIds)
-    await this.imageUsage_.delete(
-      current.flatMap(({ id, image_id }) => (named.has(image_id) ? [] : [id])),
-      sharedContext
-    )
-    const known = new Set(current.map(({ image_id }) => image_id))
-    await this.imageUsage_.upsert(
-      imageIds
-        .filter((id) => !known.has(id))
-        .map((image_id) => ({
-          image_id,
-          entry_id: entryId,
-          version_id: versionId,
-        })),
-      sharedContext
-    )
   }
 
   /**
@@ -702,7 +470,7 @@ export default class StorefrontStudioService extends MedusaService({
     content: StoredContent,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
-    const current = await this.translations_.list(
+    const current = await this.internals_.translations.list(
       { entry_id },
       {},
       sharedContext
@@ -714,11 +482,11 @@ export default class StorefrontStudioService extends MedusaService({
       blockTypes: [...blockTypesOf(type).values()].map(describeDefinition),
     }).map((counts) => ({ ...counts, id: ids.get(counts.locale), entry_id }))
     const kept = new Set(rows.map(({ id }) => id))
-    await this.translations_.delete(
+    await this.internals_.translations.delete(
       current.flatMap(({ id }) => (kept.has(id) ? [] : [id])),
       sharedContext
     )
-    await this.translations_.upsert(rows, sharedContext)
+    await this.internals_.translations.upsert(rows, sharedContext)
   }
 
   /**
@@ -738,7 +506,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<number> {
     // With a lock, which gives the content that the last save left.
-    const drafts = await read<{
+    const drafts = await data.read<{
       id: string
       type: string
       content: StoredContent
@@ -868,8 +636,7 @@ export default class StorefrontStudioService extends MedusaService({
     isUndo: boolean,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<
-    | { type: string; record: RecordIds; addresses: Addresses }
-    | undefined
+    { type: string; record: RecordIds; addresses: Addresses } | undefined
   > {
     const entry = await this.lockEntry_(id, sharedContext)
     if (!entry) {
@@ -882,11 +649,7 @@ export default class StorefrontStudioService extends MedusaService({
       role === undefined ? [] : await placementsOf(id, sharedContext)
     if (role === undefined) {
       await refusePlaced(id, sharedContext)
-    } else if (
-      !isUndo &&
-      !canLoseDefault &&
-      placements.some(isDefaultSlot)
-    ) {
+    } else if (!isUndo && !canLoseDefault && placements.some(isDefaultSlot)) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
         "This is used wherever there is nothing else, so it cannot be deleted."
@@ -917,14 +680,14 @@ export default class StorefrontStudioService extends MedusaService({
       await refuseChanged(id, sharedContext)
     }
     // Someone who deletes one of its images deletes the same rows of its use.
-    await lockImagesOf(id, sharedContext)
+    await data.lockImagesOf(id, sharedContext)
     await lockAddresses(type, [addresses], sharedContext)
     // A create for one of them waits, and then makes a new entry.
     await lockSlots(placements, sharedContext)
-    for (const table of this.owned_) {
+    for (const table of this.internals_.owned) {
       await table.delete({ entry_id: id }, sharedContext)
     }
-    await this.entries_.delete(id, sharedContext)
+    await this.internals_.entries.delete(id, sharedContext)
     return { type, record: recordIdsOf(entry), addresses }
   }
 
@@ -943,7 +706,11 @@ export default class StorefrontStudioService extends MedusaService({
     input: PublishEntryInput,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive }> {
-    const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
+    const imageIds = await data.imageIdsOf(
+      input.id,
+      input.content,
+      sharedContext
+    )
     const {
       row,
       draft,
@@ -998,7 +765,7 @@ export default class StorefrontStudioService extends MedusaService({
     completed: PreviousLive["completed"]
   }> {
     const { id, content, user_id, scheduled_id } = input
-    const images = await lockImages(imageIds, sharedContext)
+    const images = await data.lockImages(imageIds, sharedContext)
     const entry = await this.lockEntry_(id, sharedContext)
     let draft = entry && (await this.lockDraft_(id, sharedContext))
     if (!entry || !draft) {
@@ -1054,7 +821,7 @@ export default class StorefrontStudioService extends MedusaService({
       content: draft.content,
     }
     const taken = scheduled && toScheduledRow(scheduled)
-    const version = await this.versions_.upsert(
+    const version = await this.internals_.versions.upsert(
       {
         entry_id: id,
         status: "published",
@@ -1071,7 +838,13 @@ export default class StorefrontStudioService extends MedusaService({
       },
       sharedContext
     )
-    await this.writeImageUse_(id, version.id, images, sharedContext)
+    await data.writeImageUse_(
+      this.internals_,
+      id,
+      version.id,
+      images,
+      sharedContext
+    )
     if (taken) {
       await this.deleteScheduled_(taken.id, sharedContext)
     }
@@ -1095,8 +868,7 @@ export default class StorefrontStudioService extends MedusaService({
     )
     const old_addresses = await this.changeOldAddresses_(
       entry,
-      (rows) =>
-        nextOldAddresses(rows, toAddresses(live), content, publishedAt),
+      (rows) => nextOldAddresses(rows, toAddresses(live), content, publishedAt),
       sharedContext
     )
     return {
@@ -1121,7 +893,7 @@ export default class StorefrontStudioService extends MedusaService({
     content: StoredContent,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<VersionRow> {
-    return await this.versions_.upsert({ id, content }, sharedContext)
+    return await this.internals_.versions.upsert({ id, content }, sharedContext)
   }
 
   /** The scheduled version of an entry, which must be locked before a change to it. */
@@ -1130,7 +902,7 @@ export default class StorefrontStudioService extends MedusaService({
     entryId: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<VersionRow | undefined> {
-    const [scheduled] = await this.versions_.list(
+    const [scheduled] = await this.internals_.versions.list(
       { entry_id: entryId, status: "scheduled" },
       {},
       sharedContext
@@ -1143,8 +915,11 @@ export default class StorefrontStudioService extends MedusaService({
     versionId: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
-    await this.imageUsage_.delete({ version_id: versionId }, sharedContext)
-    await this.versions_.delete(versionId, sharedContext)
+    await this.internals_.imageUsage.delete(
+      { version_id: versionId },
+      sharedContext
+    )
+    await this.internals_.versions.delete(versionId, sharedContext)
   }
 
   /**
@@ -1157,11 +932,11 @@ export default class StorefrontStudioService extends MedusaService({
     row: Omit<ScheduledRow, "id"> & { id?: string },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<VersionRow> {
-    const images = await lockImages(
-      imageIdsIn(type, row.content),
+    const images = await data.lockImages(
+      data.imageIdsIn(type, row.content),
       sharedContext
     )
-    const version = await this.versions_.upsert(
+    const version = await this.internals_.versions.upsert(
       {
         ...row,
         entry_id,
@@ -1177,7 +952,13 @@ export default class StorefrontStudioService extends MedusaService({
       },
       sharedContext
     )
-    await this.writeImageUse_(entry_id, version.id, images, sharedContext)
+    await data.writeImageUse_(
+      this.internals_,
+      entry_id,
+      version.id,
+      images,
+      sharedContext
+    )
     return version
   }
 
@@ -1210,7 +991,11 @@ export default class StorefrontStudioService extends MedusaService({
     input: ScheduleEntryInput,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousSchedule }> {
-    const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
+    const imageIds = await data.imageIdsOf(
+      input.id,
+      input.content,
+      sharedContext
+    )
     const { entry, version, previous, publishedId } = await inTurn(
       [input.id, ...imageIds],
       () => this.scheduleEntry_(input, imageIds, sharedContext)
@@ -1239,7 +1024,7 @@ export default class StorefrontStudioService extends MedusaService({
   }> {
     const { id, scheduled_id, ends_at } = input
     // Before the other locks, as in a save.
-    await lockImages(imageIds, sharedContext)
+    await data.lockImages(imageIds, sharedContext)
     const { row, entry, scheduled, publishedId } = await this.lockSchedule_(
       id,
       sharedContext
@@ -1358,7 +1143,8 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
     const entry = await this.lockEntry_(entry_id, sharedContext)
-    const current = entry && (await this.findScheduled_(entry_id, sharedContext))
+    const current =
+      entry && (await this.findScheduled_(entry_id, sharedContext))
     const last = entry && (await lastVersion(entry_id, sharedContext))
     if (
       !entry ||
@@ -1406,7 +1192,7 @@ export default class StorefrontStudioService extends MedusaService({
     if (endsAt !== null) {
       await refuseEnd(row, sharedContext)
     }
-    await this.versions_.upsert(
+    await this.internals_.versions.upsert(
       { id: last.id, ends_at: toDate(endsAt), refusal: null },
       sharedContext
     )
@@ -1441,11 +1227,11 @@ export default class StorefrontStudioService extends MedusaService({
     const last = await lastVersion(entry_id, sharedContext)
     if (
       last?.id !== version_id ||
-      timeOf(last.ends_at) !== timeOf(changed_to)
+      data.timeOf(last.ends_at) !== data.timeOf(changed_to)
     ) {
       return
     }
-    await this.versions_.upsert(
+    await this.internals_.versions.upsert(
       { id: version_id, ends_at: toDate(ends_at), refusal },
       sharedContext
     )
@@ -1460,7 +1246,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ starts: Due[]; ends: Due[] }> {
     const list = async (column: string, condition: string) => {
-      const rows = await read<Due>(
+      const rows = await data.read<Due>(
         `select v.entry_id, v.id as version_id, v.revision, v.${column} as due_at,
            v.starts_on, v.created_by
          from storefront_studio_entry_version v
@@ -1479,7 +1265,10 @@ export default class StorefrontStudioService extends MedusaService({
     }
     return {
       starts: await list("starts_at", "v.status = 'scheduled'"),
-      ends: await list("ends_at", `v.ends_at is not null and ${isLiveVersion}`),
+      ends: await list(
+        "ends_at",
+        `v.ends_at is not null and ${data.isLiveVersion}`
+      ),
     }
   }
 
@@ -1519,7 +1308,10 @@ export default class StorefrontStudioService extends MedusaService({
     if (!due || due.refusal) {
       return false
     }
-    await this.versions_.upsert({ id: versionId, refusal }, sharedContext)
+    await this.internals_.versions.upsert(
+      { id: versionId, refusal },
+      sharedContext
+    )
     return true
   }
 
@@ -1579,7 +1371,7 @@ export default class StorefrontStudioService extends MedusaService({
       const placements = await placementsOf(id, sharedContext)
       // Marks the row, so that the undo of an earlier unpublish sees that
       // someone else wants the entry offline too.
-      const row = await this.entries_.update(
+      const row = await this.internals_.entries.update(
         { id, updated_at: new Date() },
         sharedContext
       )
@@ -1643,7 +1435,7 @@ export default class StorefrontStudioService extends MedusaService({
   ): Promise<void> {
     const entry = await this.lockEntry_(id, sharedContext)
     // Every publish, unpublish and undo of one writes the entry's row.
-    if (!entry || timeOf(entry.updated_at) !== timeOf(changed_at)) {
+    if (!entry || data.timeOf(entry.updated_at) !== data.timeOf(changed_at)) {
       return
     }
     const { type } = entry
@@ -1676,7 +1468,7 @@ export default class StorefrontStudioService extends MedusaService({
 
     // Otherwise an image that is only in the old version could be deleted while
     // this makes it live again. One that is gone already stays gone.
-    await lockImagesOf(id, sharedContext)
+    await data.lockImagesOf(id, sharedContext)
     const old = toAddresses(live)
     await lockAddresses(type, [toAddresses(current), old], sharedContext)
     const taken = await takenLanguages(
@@ -1705,14 +1497,15 @@ export default class StorefrontStudioService extends MedusaService({
     )
     if (version_id !== null) {
       const undone = await lastVersion(id, sharedContext)
-      await this.versions_.delete(version_id, sharedContext)
-      await this.imageUsage_.delete({ version_id }, sharedContext)
+      await this.internals_.versions.delete(version_id, sharedContext)
+      await this.internals_.imageUsage.delete({ version_id }, sharedContext)
       const isEndChanged =
-        undone?.id === version_id && timeOf(undone.ends_at) !== timeOf(ends_at)
+        undone?.id === version_id &&
+        data.timeOf(undone.ends_at) !== data.timeOf(ends_at)
       const last = isEndChanged && (await lastVersion(id, sharedContext))
       // Someone has chosen it for the entry meanwhile, not for this version.
       if (last && next.published_at !== null) {
-        await this.versions_.upsert(
+        await this.internals_.versions.upsert(
           {
             id: last.id,
             ends_at: toDate(undone.ends_at),
@@ -1766,12 +1559,14 @@ export default class StorefrontStudioService extends MedusaService({
       row.id !== undefined && !kept.has(row.id) ? [row.id] : []
     )
     const known = new Set(rows.map((row) => row.id))
-    const added = next.filter((row) => row.id === undefined || !known.has(row.id))
+    const added = next.filter(
+      (row) => row.id === undefined || !known.has(row.id)
+    )
     if (removed.length > 0) {
-      await this.oldAddresses_.delete(removed, sharedContext)
+      await this.internals_.oldAddresses.delete(removed, sharedContext)
     }
     if (added.length > 0) {
-      await this.oldAddresses_.create(
+      await this.internals_.oldAddresses.create(
         added.map((row) => ({
           ...row,
           entry_id: id,
@@ -1814,7 +1609,7 @@ export default class StorefrontStudioService extends MedusaService({
     after: string | null,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string | null> {
-    const [next] = await read<{ id: string }>(
+    const [next] = await data.read<{ id: string }>(
       `select id from storefront_studio_entry
        where id > ? and deleted_at is null order by id limit 1`,
       [after ?? ""],
@@ -1828,7 +1623,7 @@ export default class StorefrontStudioService extends MedusaService({
     // while it waits, and the rest would be left out.
     await this.lockEntry_(id, sharedContext)
     // Read after the lock, so this is what the last change left.
-    const [entry] = await read<
+    const [entry] = await data.read<
       Pick<EntryRow, "id" | "type" | "updated_at"> & {
         is_live: boolean
         slug: string | null
@@ -1845,7 +1640,7 @@ export default class StorefrontStudioService extends MedusaService({
       [id],
       sharedContext
     )
-    const versions = await read<{
+    const versions = await data.read<{
       created_at: Date | string
       slug: string
       locales: Record<string, string>
@@ -1863,7 +1658,10 @@ export default class StorefrontStudioService extends MedusaService({
     if (!entry || versions.length === 0) {
       return id
     }
-    const addresses = ({ slug, locales }: Pick<typeof entry, "slug" | "locales">) => ({
+    const addresses = ({
+      slug,
+      locales,
+    }: Pick<typeof entry, "slug" | "locales">) => ({
       slug,
       translations: Object.fromEntries(
         Object.entries(locales).map(([locale, slug]) => [locale, { slug }])
@@ -1899,7 +1697,7 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<TextState> {
-    return await this.readTextState_(id, inOneSnapshot(sharedContext))
+    return await this.readTextState_(id, data.inOneSnapshot(sharedContext))
   }
 
   @InjectTransactionManager()
@@ -1947,7 +1745,8 @@ export default class StorefrontStudioService extends MedusaService({
       {
         row_ids,
         isExpected:
-          entry !== undefined && timeOf(entry.updated_at) === timeOf(changed_at),
+          entry !== undefined &&
+          data.timeOf(entry.updated_at) === data.timeOf(changed_at),
       },
       changeTexts,
       sharedContext
@@ -1972,7 +1771,7 @@ export default class StorefrontStudioService extends MedusaService({
     const state = await this.textState_(entry, live, row_ids, sharedContext)
     const isWritten = await changeTexts(state, isExpected)
     return isWritten && state.live
-      ? await this.entries_.update(
+      ? await this.internals_.entries.update(
           {
             id: state.live.id,
             texts_version_id: state.live.version_id,
@@ -2001,7 +1800,7 @@ export default class StorefrontStudioService extends MedusaService({
       return state
     }
     const findVersion = async (filters: object) => {
-      const [version] = await this.versions_.list(
+      const [version] = await this.internals_.versions.list(
         { entry_id: entry.id, status: "published", ...filters },
         { order: { number: "DESC" }, take: 1 },
         sharedContext
@@ -2042,7 +1841,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveState> {
     const rows: LiveRows = {}
-    for (const [model, table] of this.live_) {
+    for (const [model, table] of this.internals_.live) {
       const found = await table.list(
         {
           entry_id: entry.id,
@@ -2052,7 +1851,8 @@ export default class StorefrontStudioService extends MedusaService({
         sharedContext
       )
       // A copy, because the write that follows changes the rows it finds.
-      const copies = await this.repository_.serialize<LiveRow[]>(found)
+      const copies =
+        await this.internals_.repository.serialize<LiveRow[]>(found)
       rows[model] = copies.map(
         ({ updated_at: _updated, deleted_at: _deleted, ...row }) => row
       )
@@ -2074,7 +1874,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<EntryRow> {
     const nextRows = await withoutGone(next.rows, sharedContext)
-    for (const [model, table] of this.live_) {
+    for (const [model, table] of this.internals_.live) {
       const rows = (nextRows[model] ?? []).map((row) => toRowData(row))
       const kept = new Set(rows.map((row) => row.id))
       const removed = (current[model] ?? []).flatMap((row) =>
@@ -2083,7 +1883,7 @@ export default class StorefrontStudioService extends MedusaService({
       await table.delete(removed, sharedContext)
       await table.upsert(rows, sharedContext)
     }
-    return await this.entries_.update(
+    return await this.internals_.entries.update(
       {
         id,
         title: next.title,
@@ -2106,11 +1906,15 @@ export default class StorefrontStudioService extends MedusaService({
     input: SaveDraftInput,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousDraft }> {
-    const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
-    const { entry, history, version, previous, placements } =
-      await inTurn(imageIds, () =>
-        this.saveDraft_(input, imageIds, sharedContext)
-      )
+    const imageIds = await data.imageIdsOf(
+      input.id,
+      input.content,
+      sharedContext
+    )
+    const { entry, history, version, previous, placements } = await inTurn(
+      imageIds,
+      () => this.saveDraft_(input, imageIds, sharedContext)
+    )
     // Nothing is read after the commit: a failure there could not be undone.
     return {
       entry: toEntry(entry, toDraft(version), history, placements),
@@ -2130,7 +1934,7 @@ export default class StorefrontStudioService extends MedusaService({
     previous: PreviousDraft
     placements: PlacementSummary[]
   }> {
-    const images = await lockImages(imageIds, sharedContext)
+    const images = await data.lockImages(imageIds, sharedContext)
     const draft = await this.lockDraft_(input.id, sharedContext)
     const entry = await findEntry(this, input.id, sharedContext)
     if (!draft || !entry) {
@@ -2151,7 +1955,7 @@ export default class StorefrontStudioService extends MedusaService({
     const isWritten = await hasWrittenTexts(entry, draft, sharedContext)
     const content = withIds(entry.type, input.content)
     const revision = draft.revision + 1
-    const version = await this.versions_.upsert(
+    const version = await this.internals_.versions.upsert(
       {
         id: draft.id,
         revision,
@@ -2163,7 +1967,13 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     await this.writeTranslationCounts_(entry, content, sharedContext)
-    await this.writeImageUse_(entry.id, version.id, images, sharedContext)
+    await data.writeImageUse_(
+      this.internals_,
+      entry.id,
+      version.id,
+      images,
+      sharedContext
+    )
     return {
       entry,
       history,
@@ -2190,7 +2000,7 @@ export default class StorefrontStudioService extends MedusaService({
     previous: PreviousDraft,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
-    const imageIds = await imageIdsOf(
+    const imageIds = await data.imageIdsOf(
       previous.entry_id,
       previous.content,
       sharedContext
@@ -2206,13 +2016,13 @@ export default class StorefrontStudioService extends MedusaService({
     imageIds: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
-    const images = await lockImages(imageIds, sharedContext)
+    const images = await data.lockImages(imageIds, sharedContext)
     const draft = await this.lockDraft_(previous.entry_id, sharedContext)
     const entry = await findEntry(this, previous.entry_id, sharedContext)
     if (!entry || draft?.revision !== previous.saved_revision) {
       return
     }
-    await this.versions_.upsert(
+    await this.internals_.versions.upsert(
       {
         id: draft.id,
         revision: previous.saved_revision + 1,
@@ -2224,7 +2034,13 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     await this.writeTranslationCounts_(entry, previous.content, sharedContext)
-    await this.writeImageUse_(entry.id, draft.id, images, sharedContext)
+    await data.writeImageUse_(
+      this.internals_,
+      entry.id,
+      draft.id,
+      images,
+      sharedContext
+    )
   }
 
   /**
@@ -2236,7 +2052,7 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<EntryWith<Draft>> {
-    return await this.retrieveEntry_(id, inOneSnapshot(sharedContext))
+    return await this.retrieveEntry_(id, data.inOneSnapshot(sharedContext))
   }
 
   @InjectTransactionManager()
@@ -2349,7 +2165,7 @@ export default class StorefrontStudioService extends MedusaService({
       id,
       number,
       channelIds,
-      inOneSnapshot(sharedContext)
+      data.inOneSnapshot(sharedContext)
     )
   }
 
@@ -2424,7 +2240,7 @@ export default class StorefrontStudioService extends MedusaService({
       filters,
       page,
       locales,
-      inOneSnapshot(sharedContext)
+      data.inOneSnapshot(sharedContext)
     )
   }
 
@@ -2438,7 +2254,7 @@ export default class StorefrontStudioService extends MedusaService({
     const { conditions, values } = entryConditions(filters, locales)
     const from = draftsWith(conditions)
 
-    const [{ count }] = await read<{ count: string }>(
+    const [{ count }] = await data.read<{ count: string }>(
       `select count(*) as count ${from}`,
       values,
       sharedContext
@@ -2446,11 +2262,12 @@ export default class StorefrontStudioService extends MedusaService({
     const listing = [...contentTypes.values()].flatMap(({ type, listed }) =>
       listed ? [type] : []
     )
-    const rows = await read<
-      { id: string; type: string; fields: DraftContent["fields"] | null } & Pick<
-        ListedDraft,
-        "sales_channel_ids" | "item_count"
-      >
+    const rows = await data.read<
+      {
+        id: string
+        type: string
+        fields: DraftContent["fields"] | null
+      } & Pick<ListedDraft, "sales_channel_ids" | "item_count">
     >(
       `select e.id, e.type, v.content->'sales_channel_ids' as sales_channel_ids,
          (
@@ -2458,7 +2275,7 @@ export default class StorefrontStudioService extends MedusaService({
            from jsonb_each(v.content->'fields')
            where jsonb_typeof(value) = 'array'
          ) as item_count,
-         case when e.type = any(${textArray(listing)})
+         case when e.type = any(${data.textArray(listing)})
            then v.content->'fields' end as fields ${from}
        order by ${sortedBy[page.order]}, v.id desc limit ? offset ?`,
       [...listing, ...values, page.limit, page.offset],
@@ -2481,7 +2298,10 @@ export default class StorefrontStudioService extends MedusaService({
         return imageId ? [[id, imageId]] : []
       })
     )
-    const imageUrls = await urlsOfImages([...imageIds.values()], sharedContext)
+    const imageUrls = await data.urlsOfImages(
+      [...imageIds.values()],
+      sharedContext
+    )
     const drafts = await this.listStorefrontStudioEntryVersions(
       { entry_id: ids, status: "draft" },
       {
@@ -2531,7 +2351,9 @@ export default class StorefrontStudioService extends MedusaService({
                 ),
                 translation_status: statuses.get(id) ?? [],
                 post_count:
-                  entry.type === POST_CATEGORY ? (postCounts.get(id) ?? 0) : null,
+                  entry.type === POST_CATEGORY
+                    ? (postCounts.get(id) ?? 0)
+                    : null,
                 image_url: imageUrls.get(imageIds.get(id) ?? "") ?? null,
               },
             ]
@@ -2550,8 +2372,11 @@ export default class StorefrontStudioService extends MedusaService({
     statuses: EntryMark[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string[]> {
-    const { conditions, values } = entryConditions({ type, status: statuses }, [])
-    const rows = await read<{ record_id: string }>(
+    const { conditions, values } = entryConditions(
+      { type, status: statuses },
+      []
+    )
+    const rows = await data.read<{ record_id: string }>(
       `select e.record_id ${draftsWith(conditions)} and e.record_id is not null`,
       values,
       sharedContext
@@ -2574,7 +2399,7 @@ export default class StorefrontStudioService extends MedusaService({
       type,
       recordIds,
       locales,
-      inOneSnapshot(sharedContext)
+      data.inOneSnapshot(sharedContext)
     )
   }
 
@@ -2593,7 +2418,7 @@ export default class StorefrontStudioService extends MedusaService({
     )
     const ids = entries.map(({ id }) => id)
     // Not the whole content, which has every translation and block.
-    const contents = await read<
+    const contents = await data.read<
       { entry_id: string } & Pick<
         RecordEntry["draft"],
         "fields" | "block_types"
@@ -2602,7 +2427,7 @@ export default class StorefrontStudioService extends MedusaService({
       `select entry_id, content->'fields' as fields,
          jsonb_path_query_array(content, '$.blocks[*].type') as block_types
        from storefront_studio_entry_version
-       where entry_id = any(${textArray(ids)}) and status = 'draft'
+       where entry_id = any(${data.textArray(ids)}) and status = 'draft'
          and deleted_at is null`,
       ids,
       sharedContext
@@ -2637,7 +2462,7 @@ export default class StorefrontStudioService extends MedusaService({
       slug,
       channelIds,
       locale,
-      inOneSnapshot(sharedContext)
+      data.inOneSnapshot(sharedContext)
     )
   }
 
@@ -2661,12 +2486,7 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     const homepageId = await findHomepageId(channelIds, sharedContext)
-    return await this.readLiveEntry_(
-      id,
-      homepageId,
-      locale,
-      sharedContext
-    )
+    return await this.readLiveEntry_(id, homepageId, locale, sharedContext)
   }
 
   /**
@@ -2710,7 +2530,7 @@ export default class StorefrontStudioService extends MedusaService({
       slug,
       channelIds,
       locale,
-      inOneSnapshot(sharedContext)
+      data.inOneSnapshot(sharedContext)
     )
   }
 
@@ -2733,14 +2553,14 @@ export default class StorefrontStudioService extends MedusaService({
       return undefined
     }
     // No language has an empty code, so the original finds no row of one.
-    const [found] = await read<{ id: string }>(
+    const [found] = await data.read<{ id: string }>(
       `select e.id from storefront_studio_old_address a
        join storefront_studio_entry e
          on e.id = a.entry_id and e.deleted_at is null
        where a.slug = ? and (a.locale is null or a.locale = ?)
          and a.deleted_at is null
          and e.type = ? and e.published_at is not null
-         and ${isInChannels(channelIds)}
+         and ${data.isInChannels(channelIds)}
          and not exists (
            select 1 from storefront_studio_entry_locale l
            where l.entry_id = e.id and l.locale = ? and not l.is_enabled
@@ -2770,7 +2590,7 @@ export default class StorefrontStudioService extends MedusaService({
       id,
       channelIds,
       locale,
-      inOneSnapshot(sharedContext)
+      data.inOneSnapshot(sharedContext)
     )
   }
 
@@ -2785,9 +2605,9 @@ export default class StorefrontStudioService extends MedusaService({
     if (!isStorableText(id)) {
       return undefined
     }
-    const [found] = await read<{ id: string }>(
+    const [found] = await data.read<{ id: string }>(
       `select e.id from storefront_studio_entry e
-       where e.id = ? and e.deleted_at is null and ${isInChannels(channelIds)}`,
+       where e.id = ? and e.deleted_at is null and ${data.isInChannels(channelIds)}`,
       [id, ...channelIds],
       sharedContext
     )
@@ -2818,7 +2638,7 @@ export default class StorefrontStudioService extends MedusaService({
       type,
       recordId,
       locale,
-      inOneSnapshot(sharedContext)
+      data.inOneSnapshot(sharedContext)
     )
   }
 
@@ -2858,7 +2678,7 @@ export default class StorefrontStudioService extends MedusaService({
     return await this.findHomepage_(
       channelIds,
       locale,
-      inOneSnapshot(sharedContext)
+      data.inOneSnapshot(sharedContext)
     )
   }
 
@@ -2874,9 +2694,9 @@ export default class StorefrontStudioService extends MedusaService({
     }
     // A placement should not lead outside its channel. If one ever does, the
     // page stays hidden, as it is at its own address.
-    const [found] = await read<{ id: string }>(
+    const [found] = await data.read<{ id: string }>(
       `select e.id from storefront_studio_entry e
-       where e.id = ? and e.deleted_at is null and ${isInChannels(channelIds)}`,
+       where e.id = ? and e.deleted_at is null and ${data.isInChannels(channelIds)}`,
       [homepageId, ...channelIds],
       sharedContext
     )
@@ -2908,7 +2728,7 @@ export default class StorefrontStudioService extends MedusaService({
       channelIds,
       locale,
       place,
-      inOneSnapshot(sharedContext)
+      data.inOneSnapshot(sharedContext)
     )
   }
 
@@ -2927,14 +2747,14 @@ export default class StorefrontStudioService extends MedusaService({
     if (role === undefined) {
       return undefined
     }
-    const single = singleChannel(channelIds)
-    const [found] = await read<{ id: string }>(
+    const single = data.singleChannel(channelIds)
+    const [found] = await data.read<{ id: string }>(
       `select e.id from storefront_studio_placement p
        join storefront_studio_entry e
          on e.id = p.entry_id and e.deleted_at is null
        where p.role = ? and p.deleted_at is null and e.published_at is not null
          and (p.sales_channel_id is null
-           or p.sales_channel_id = any(${textArray(single)}))
+           or p.sales_channel_id = any(${data.textArray(single)}))
        order by p.sales_channel_id nulls last limit 1`,
       [role, ...single],
       sharedContext
@@ -2986,7 +2806,7 @@ export default class StorefrontStudioService extends MedusaService({
       channelIds,
       locale,
       page,
-      inOneSnapshot(sharedContext)
+      data.inOneSnapshot(sharedContext)
     )
   }
 
@@ -3032,7 +2852,7 @@ export default class StorefrontStudioService extends MedusaService({
           : ""
       }
       where e.type = ? and e.published_at is not null and e.deleted_at is null
-        and ${isInChannels(channelIds)} ${isOn}
+        and ${data.isInChannels(channelIds)} ${isOn}
         ${
           category
             ? `and exists (
@@ -3048,12 +2868,12 @@ export default class StorefrontStudioService extends MedusaService({
       ...(locale === null ? [] : [locale]),
       ...(category ? [category.id] : []),
     ]
-    const [{ count }] = await read<{ count: string }>(
+    const [{ count }] = await data.read<{ count: string }>(
       `select count(*) as count ${from}`,
       values,
       sharedContext
     )
-    const found = await read<{ id: string }>(
+    const found = await data.read<{ id: string }>(
       `select e.id ${from}
        order by ${isPosts ? "p.date" : "e.published_at"} desc, e.id desc
        limit ? offset ?`,
@@ -3078,20 +2898,20 @@ export default class StorefrontStudioService extends MedusaService({
     const rowsByEntry = new Map<unknown, LiveRows>(
       ids.map((id) => [
         id,
-        Object.fromEntries(shown.map((model): [string, LiveRow[]] => [model, []])),
+        Object.fromEntries(
+          shown.map((model): [string, LiveRow[]] => [model, []])
+        ),
       ])
     )
     for (const model of shown) {
-      const rows = await this.live_
-        .get(model)
-        ?.list(
-          {
-            entry_id: ids,
-            ...(model === productModel && productFilter(definition)),
-          },
-          {},
-          sharedContext
-        )
+      const rows = await this.internals_.live.get(model)?.list(
+        {
+          entry_id: ids,
+          ...(model === productModel && productFilter(definition)),
+        },
+        {},
+        sharedContext
+      )
       rows?.forEach((row) => rowsByEntry.get(row.entry_id)?.[model].push(row))
     }
     const homepageId = await findHomepageId(channelIds, sharedContext)
@@ -3101,7 +2921,8 @@ export default class StorefrontStudioService extends MedusaService({
       entries: ids.flatMap((id) => {
         const entry = entryById.get(id)
         const rows = rowsByEntry.get(id)
-        const live = entry && rows && toLiveEntry(entry, rows, homepageId, locale)
+        const live =
+          entry && rows && toLiveEntry(entry, rows, homepageId, locale)
         return live ?? []
       }),
     }
@@ -3118,7 +2939,7 @@ export default class StorefrontStudioService extends MedusaService({
     isThere: () => Promise<boolean>,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string[]> {
-    const found = await read<{ entry_id: string }>(
+    const found = await data.read<{ entry_id: string }>(
       `select distinct entry_id from storefront_studio_product_in_entry
        where product_id = ? and deleted_at is null order by entry_id`,
       [productId],
@@ -3164,10 +2985,9 @@ export default class StorefrontStudioService extends MedusaService({
     if (await isThere()) {
       return false
     }
-    await this.ownTable_(productModel).delete(
-      { entry_id: entryId, product_id: productId },
-      sharedContext
-    )
+    await this.internals_
+      .ownTable(productModel)
+      .delete({ entry_id: entryId, product_id: productId }, sharedContext)
     return true
   }
 
@@ -3200,7 +3020,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<DraftContent | undefined> {
     const [found] = isStorableText(id)
-      ? await read<{ id: string }>(
+      ? await data.read<{ id: string }>(
           `select id from storefront_studio_entry
            where id = ? and type = ? and deleted_at is null`,
           [id, type],
@@ -3244,7 +3064,7 @@ export default class StorefrontStudioService extends MedusaService({
     const draft = copyOf(type, current)
     // The addresses in every language together: an entry without one of its own
     // in a language has the original's there.
-    const found = await read<{ slug: string }>(
+    const found = await data.read<{ slug: string }>(
       `select slug from (
          select e.type, v.slug from storefront_studio_entry_version v
            join storefront_studio_entry e on e.id = v.entry_id and e.deleted_at is null
@@ -3334,12 +3154,12 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ placements: Placement[]; count: number }> {
     const from = "from storefront_studio_placement where deleted_at is null"
-    const [{ count }] = await read<{ count: string }>(
+    const [{ count }] = await data.read<{ count: string }>(
       `select count(*) as count ${from}`,
       [],
       sharedContext
     )
-    const placements = await read<Placement>(
+    const placements = await data.read<Placement>(
       `select id, role, sales_channel_id, entry_id ${from}
        order by role, sales_channel_id nulls first limit ? offset ?`,
       [page.limit, page.offset],
@@ -3506,7 +3326,7 @@ export default class StorefrontStudioService extends MedusaService({
     placements: Placement[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<Placement[]> {
-    await this.placements_.delete(
+    await this.internals_.placements.delete(
       placements.map(({ id }) => id),
       sharedContext
     )
@@ -3541,13 +3361,13 @@ export default class StorefrontStudioService extends MedusaService({
     const entry = old && (await this.lockEntry_(old.entry_id, sharedContext))
     await lockSlots([previous], sharedContext)
     const current = await this.findPlacement_(previous, sharedContext)
-    if (timeOf(current?.updated_at) !== timeOf(changed_at)) {
+    if (data.timeOf(current?.updated_at) !== data.timeOf(changed_at)) {
       return
     }
 
     if (!old) {
       if (current) {
-        await this.placements_.delete(current.id, sharedContext)
+        await this.internals_.placements.delete(current.id, sharedContext)
       }
       return
     }
@@ -3576,11 +3396,11 @@ export default class StorefrontStudioService extends MedusaService({
     if (current && current.id !== placement.id) {
       // Runs at once, and the write below on the commit: the unique indexes
       // never see two.
-      await this.placements_.delete(current.id, sharedContext)
+      await this.internals_.placements.delete(current.id, sharedContext)
     }
     // The time also when nothing else changes: someone wants this placement now,
     // and the undo of an earlier change has to see that.
-    return await this.placements_.upsert(
+    return await this.internals_.placements.upsert(
       { ...placement, updated_at: new Date() },
       sharedContext
     )
@@ -3591,7 +3411,7 @@ export default class StorefrontStudioService extends MedusaService({
     { role, sales_channel_id }: PlacementSlot,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<PlacementRow | undefined> {
-    const [row] = await this.placements_.list(
+    const [row] = await this.internals_.placements.list(
       { role, sales_channel_id },
       {},
       sharedContext
@@ -3609,13 +3429,12 @@ export default class StorefrontStudioService extends MedusaService({
     page: { order: RedirectOrder; offset: number; limit: number },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ redirects: Redirect[]; count: number }> {
-    const { rows, count } = await this.readPage_<RedirectRow>(
-      "r.*",
-      redirectsPassing(filters),
-      { ...page, order: redirectsSortedBy[page.order] },
-      inOneSnapshot(sharedContext)
+    return await data.listRedirects(
+      this.internals_,
+      filters,
+      page,
+      sharedContext
     )
-    return { redirects: rows.map(toRedirect), count }
   }
 
   /** As `listRedirects`, but only their ids, so that a page can be much larger. */
@@ -3625,34 +3444,12 @@ export default class StorefrontStudioService extends MedusaService({
     page: { order: RedirectOrder; offset: number; limit: number },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ ids: string[]; count: number }> {
-    const { rows, count } = await this.readPage_<{ id: string }>(
-      "r.id",
-      redirectsPassing(filters),
-      { ...page, order: redirectsSortedBy[page.order] },
-      inOneSnapshot(sharedContext)
-    )
-    return { ids: rows.map(({ id }) => id), count }
-  }
-
-  /** A page of what is selected, and the number of rows on all pages. */
-  @InjectTransactionManager()
-  protected async readPage_<Row>(
-    columns: string,
-    { from, values }: Selection,
-    { order, offset, limit }: { order: string; offset: number; limit: number },
-    @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ rows: Row[]; count: number }> {
-    const [{ count }] = await read<{ count: string }>(
-      `select count(*) as count ${from}`,
-      values,
+    return await data.listRedirectIds(
+      this.internals_,
+      filters,
+      page,
       sharedContext
     )
-    const rows = await read<Row>(
-      `select ${columns} ${from} order by ${order} limit ? offset ?`,
-      [...values, limit, offset],
-      sharedContext
-    )
-    return { rows, count: Number(count) }
   }
 
   /** `undefined` when there is none, or none any more. */
@@ -3661,17 +3458,7 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<Redirect | undefined> {
-    // PostgreSQL would fail on it, and no redirect can have it.
-    if (!isStorableText(id)) {
-      return undefined
-    }
-    const [row] = await read<RedirectRow>(
-      `select * from storefront_studio_redirect
-       where id = ? and deleted_at is null`,
-      [id],
-      sharedContext
-    )
-    return row && toRedirect(row)
+    return await data.findRedirect(this.internals_, id, sharedContext)
   }
 
   /** The ids of the redirects that are only for this channel. */
@@ -3680,13 +3467,11 @@ export default class StorefrontStudioService extends MedusaService({
     channelId: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string[]> {
-    const rows = await read<{ id: string }>(
-      `select id from storefront_studio_redirect
-       where sales_channel_id = ? and deleted_at is null`,
-      [channelId],
+    return await data.listChannelRedirectIds(
+      this.internals_,
+      channelId,
       sharedContext
     )
-    return rows.map(({ id }) => id)
   }
 
   /**
@@ -3701,35 +3486,12 @@ export default class StorefrontStudioService extends MedusaService({
     channelIds: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<StoredRedirect | undefined> {
-    const [channelId = null] = singleChannel(channelIds)
-    const seen = new Map<string, StoredRedirect>()
-    let next: Address | null = address
-    while (next !== null) {
-      const parameters: string[] = next.query.split("&")
-      const redirects: StoredRedirect[] = await read<StoredRedirect>(
-        // Old shops have thousands of pages at one path.
-        `select ${redirectColumns} from storefront_studio_redirect
-         where path = ? and deleted_at is null
-           and string_to_array(query, '&') <@ ${textArray(parameters)}`,
-        [next.path, ...parameters],
-        sharedContext
-      )
-      const found = pickRedirect(redirects, next.query, channelId)
-      if (!found) {
-        break
-      }
-      if (seen.has(found.id)) {
-        return undefined
-      }
-      seen.set(found.id, found)
-      next = ownAddress(
-        found.url,
-        this.options_.storefronts,
-        channelId
-      )
-    }
-    const [first] = seen.values()
-    return first
+    return await data.findRedirectFrom(
+      this.internals_,
+      address,
+      channelIds,
+      sharedContext
+    )
   }
 
   /**
@@ -3742,23 +3504,7 @@ export default class StorefrontStudioService extends MedusaService({
     input: NewRedirect[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<Redirect[]> {
-    const rows = await this.createRedirects_(input, sharedContext)
-    // After the commit, which sets the times.
-    return rows.map(toRedirect)
-  }
-
-  @InjectTransactionManager()
-  protected async createRedirects_(
-    input: NewRedirect[],
-    @MedusaContext() sharedContext: Context = {}
-  ): Promise<RedirectRow[]> {
-    const before = await lockRedirects(sharedContext)
-    const added = input.map((redirect) => ({
-      id: generateEntityId(undefined, REDIRECT_ID_PREFIX),
-      ...redirect,
-    }))
-    this.refuseConflicts_(added, before)
-    return await this.redirects_.create(added, sharedContext)
+    return await data.createRedirects(this.internals_, input, sharedContext)
   }
 
   /** Changes redirects, as `createRedirects` adds them. Also returns the old ones. */
@@ -3768,43 +3514,7 @@ export default class StorefrontStudioService extends MedusaService({
     changes: RedirectChange[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ redirects: Redirect[]; previous: PreviousRedirect[] }> {
-    const { rows, previous } = await this.updateRedirects_(
-      changes,
-      sharedContext
-    )
-    return { redirects: rows.map(toRedirect), previous }
-  }
-
-  @InjectTransactionManager()
-  protected async updateRedirects_(
-    changes: RedirectChange[],
-    @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ rows: RedirectRow[]; previous: PreviousRedirect[] }> {
-    const before = await lockRedirects(sharedContext)
-    const byId = new Map(before.map((redirect) => [redirect.id, redirect]))
-    if (new Set(changes.map(({ id }) => id)).size < changes.length) {
-      throw new MedusaError(
-        MedusaError.Types.INVALID_DATA,
-        "A redirect can be changed only once at the same time."
-      )
-    }
-    const previous = changes.map(({ id }) => {
-      const redirect = byId.get(id)
-      if (!redirect) {
-        throw redirectNotFound(id)
-      }
-      return redirect
-    })
-    const changed = changes.map((change, index) => ({
-      ...previous[index],
-      ...change,
-    }))
-    this.refuseConflicts_(changed, before)
-    const rows = await this.redirects_.update(
-      changed.map((redirect) => ({ ...redirect, updated_at: new Date() })),
-      sharedContext
-    )
-    return { rows, previous }
+    return await data.updateRedirects(this.internals_, changes, sharedContext)
   }
 
   /** What an import of these redirects would do now. It changes nothing. */
@@ -3814,8 +3524,12 @@ export default class StorefrontStudioService extends MedusaService({
     others: LeftOut[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<ImportSummary> {
-    const before = await readRedirects(sharedContext)
-    return summaryOf(this.planImport_(redirects, before), others)
+    return await data.previewRedirectImport(
+      this.internals_,
+      redirects,
+      others,
+      sharedContext
+    )
   }
 
   /**
@@ -3834,54 +3548,11 @@ export default class StorefrontStudioService extends MedusaService({
     updated: Redirect[]
     previous: PreviousRedirect[]
   }> {
-    const { plan, created, updated, previous } = await this.importRedirects_(
+    return await data.importRedirects(
+      this.internals_,
       redirects,
+      others,
       sharedContext
-    )
-    return {
-      summary: summaryOf(plan, others),
-      created: created.map(toRedirect),
-      updated: updated.map(toRedirect),
-      previous,
-    }
-  }
-
-  @InjectTransactionManager()
-  protected async importRedirects_(
-    redirects: ImportedRedirect[],
-    @MedusaContext() sharedContext: Context = {}
-  ): Promise<{
-    plan: ImportPlan
-    created: RedirectRow[]
-    updated: RedirectRow[]
-    previous: PreviousRedirect[]
-  }> {
-    const before = await lockRedirects(sharedContext)
-    const plan = this.planImport_(redirects, before)
-    const changedIds = new Set(plan.updated.map(({ id }) => id))
-    return {
-      plan,
-      created:
-        plan.created.length > 0
-          ? await this.redirects_.create(plan.created, sharedContext)
-          : [],
-      updated:
-        plan.updated.length > 0
-          ? await this.redirects_.update(
-              plan.updated.map((row) => ({ ...row, updated_at: new Date() })),
-              sharedContext
-            )
-          : [],
-      previous: before.filter(({ id }) => changedIds.has(id)),
-    }
-  }
-
-  protected planImport_(
-    redirects: ImportedRedirect[],
-    before: StoredRedirect[]
-  ): ImportPlan {
-    return planImport(redirects, before, this.options_.storefronts, () =>
-      generateEntityId(undefined, REDIRECT_ID_PREFIX)
     )
   }
 
@@ -3892,28 +3563,7 @@ export default class StorefrontStudioService extends MedusaService({
     ids: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<PreviousRedirect[]> {
-    return await this.deleteRedirects_(ids, sharedContext)
-  }
-
-  @InjectTransactionManager()
-  protected async deleteRedirects_(
-    ids: string[],
-    @MedusaContext() sharedContext: Context = {}
-  ): Promise<PreviousRedirect[]> {
-    const before = await lockRedirects(sharedContext)
-    const byId = new Map(before.map((redirect) => [redirect.id, redirect]))
-    const deleted = [...new Set(ids)].map((id) => {
-      const redirect = byId.get(id)
-      if (!redirect) {
-        throw redirectNotFound(id)
-      }
-      return redirect
-    })
-    await this.redirects_.delete(
-      deleted.map(({ id }) => id),
-      sharedContext
-    )
-    return deleted
+    return await data.deleteRedirects(this.internals_, ids, sharedContext)
   }
 
   /**
@@ -3928,65 +3578,7 @@ export default class StorefrontStudioService extends MedusaService({
     change: { left: Redirect[]; previous: PreviousRedirect[] },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
-    await this.undoRedirectChange_(change, sharedContext)
-  }
-
-  @InjectTransactionManager()
-  protected async undoRedirectChange_(
-    { left, previous }: { left: Redirect[]; previous: PreviousRedirect[] },
-    @MedusaContext() sharedContext: Context = {}
-  ): Promise<void> {
-    const before = await lockRedirects(sharedContext)
-    const nowById = new Map(before.map((redirect) => [redirect.id, redirect]))
-    const leftById = new Map(left.map((redirect) => [redirect.id, redirect]))
-    const isUntouched = (id: string) =>
-      timeOf(nowById.get(id)?.updated_at) ===
-      timeOf(leftById.get(id)?.updated_at)
-
-    const previousIds = new Set(previous.map(({ id }) => id))
-    const added = left.flatMap(({ id }) =>
-      !previousIds.has(id) && nowById.has(id) && isUntouched(id) ? [id] : []
-    )
-    if (added.length > 0) {
-      await this.redirects_.delete(added, sharedContext)
-    }
-
-    const wanted = previous.filter(({ id }) => isUntouched(id))
-    const conflicts = new Map(
-      findConflicts(wanted, before, this.options_.storefronts).map((error) => [
-        error.index,
-        error.message,
-      ])
-    )
-    const putBack = wanted.filter((redirect, index) => {
-      const problem = conflicts.get(index)
-      if (problem !== undefined) {
-        this.logger_.warn(
-          `The redirect from "${wholeAddress(redirect)}" is not put back, although the change is undone. ${problem}`
-        )
-      }
-      return problem === undefined
-    })
-    if (putBack.length > 0) {
-      await this.redirects_.upsert(
-        putBack.map(({ created_at, ...redirect }) => ({
-          ...redirect,
-          created_at: new Date(created_at),
-          updated_at: new Date(),
-        })),
-        sharedContext
-      )
-    }
-  }
-
-  protected refuseConflicts_(
-    changed: StoredRedirect[],
-    before: StoredRedirect[]
-  ): void {
-    const errors = findConflicts(changed, before, this.options_.storefronts)
-    if (errors.length > 0) {
-      throw new InvalidRedirectsError(errors)
-    }
+    await data.undoRedirectChange(this.internals_, change, sharedContext)
   }
 
   /**
@@ -3999,25 +3591,7 @@ export default class StorefrontStudioService extends MedusaService({
     input: NewFormMessage,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string> {
-    return await this.addFormMessage_(input, sharedContext)
-  }
-
-  @InjectTransactionManager()
-  protected async addFormMessage_(
-    input: NewFormMessage,
-    @MedusaContext() sharedContext: Context = {}
-  ): Promise<string> {
-    await refuseTooManyMessages(
-      input.block_id,
-      this.options_.forms.maxPerHour,
-      sharedContext
-    )
-    const { id } = await this.formMessages_.create(
-      // In the form that a search looks for, as the visitor's texts are.
-      { ...input, entry_title: input.entry_title.normalize("NFC") },
-      sharedContext
-    )
-    return id
+    return await data.addFormMessage(this.internals_, input, sharedContext)
   }
 
   /**
@@ -4030,13 +3604,12 @@ export default class StorefrontStudioService extends MedusaService({
     page: { order: FormMessageOrder; offset: number; limit: number },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ form_messages: FormMessage[]; count: number }> {
-    const { rows, count } = await this.readPage_<FormMessageRow>(
-      "m.*",
-      formMessagesPassing(filters),
-      { ...page, order: formMessagesSortedBy[page.order] },
-      inOneSnapshot(sharedContext)
+    return await data.listFormMessages(
+      this.internals_,
+      filters,
+      page,
+      sharedContext
     )
-    return { form_messages: rows.map(toFormMessage), count }
   }
 
   /** As `listFormMessages`, but only their ids, so that a page can be much larger. */
@@ -4046,13 +3619,12 @@ export default class StorefrontStudioService extends MedusaService({
     page: { order: FormMessageOrder; offset: number; limit: number },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ ids: string[]; count: number }> {
-    const { rows, count } = await this.readPage_<{ id: string }>(
-      "m.id",
-      formMessagesPassing(filters),
-      { ...page, order: formMessagesSortedBy[page.order] },
-      inOneSnapshot(sharedContext)
+    return await data.listFormMessageIds(
+      this.internals_,
+      filters,
+      page,
+      sharedContext
     )
-    return { ids: rows.map(({ id }) => id), count }
   }
 
   /** `undefined` when there is none, or none any more. */
@@ -4061,17 +3633,7 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<FormMessage | undefined> {
-    // PostgreSQL would fail on it, and no message can have it.
-    if (!isStorableText(id)) {
-      return undefined
-    }
-    const [row] = await read<FormMessageRow>(
-      `select * from storefront_studio_form_submission
-       where id = ? and deleted_at is null`,
-      [id],
-      sharedContext
-    )
-    return row && toFormMessage(row)
+    return await data.findFormMessage(this.internals_, id, sharedContext)
   }
 
   /** Deletes a message for good. Returns whether there was one. */
@@ -4081,20 +3643,7 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<boolean> {
-    return await this.deleteFormMessage_(id, sharedContext)
-  }
-
-  @InjectTransactionManager()
-  protected async deleteFormMessage_(
-    id: string,
-    @MedusaContext() sharedContext: Context = {}
-  ): Promise<boolean> {
-    const [found] = await lockFormMessages([id], sharedContext)
-    if (!found) {
-      return false
-    }
-    await this.formMessages_.delete(id, sharedContext)
-    return true
+    return await data.deleteFormMessage(this.internals_, id, sharedContext)
   }
 
   /** Deletes messages for good, all or none. Returns their ids. */
@@ -4104,21 +3653,7 @@ export default class StorefrontStudioService extends MedusaService({
     ids: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string[]> {
-    return await this.deleteFormMessages_([...new Set(ids)], sharedContext)
-  }
-
-  @InjectTransactionManager()
-  protected async deleteFormMessages_(
-    ids: string[],
-    @MedusaContext() sharedContext: Context = {}
-  ): Promise<string[]> {
-    const found = new Set(await lockFormMessages(ids, sharedContext))
-    const gone = ids.find((id) => !found.has(id))
-    if (gone !== undefined) {
-      throw formMessageNotFound(gone)
-    }
-    await this.formMessages_.delete(ids, sharedContext)
-    return ids
+    return await data.deleteFormMessages(this.internals_, ids, sharedContext)
   }
 
   /**
@@ -4131,33 +3666,11 @@ export default class StorefrontStudioService extends MedusaService({
     limit: number,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<number> {
-    return await this.deleteOldFormMessages_(limit, sharedContext)
-  }
-
-  @InjectTransactionManager()
-  protected async deleteOldFormMessages_(
-    limit: number,
-    @MedusaContext() sharedContext: Context = {}
-  ): Promise<number> {
-    const { keepDays } = this.options_.forms
-    if (keepDays === null) {
-      return 0
-    }
-    // Leaves out what someone else is deleting now, so nobody waits for anybody.
-    const old = await read<{ id: string }>(
-      `select id from storefront_studio_form_submission
-       where deleted_at is null and created_at < now() - ? * interval '1 day'
-       order by created_at, id limit ? for update skip locked`,
-      [keepDays, limit],
+    return await data.deleteOldFormMessages(
+      this.internals_,
+      limit,
       sharedContext
     )
-    if (old.length > 0) {
-      await this.formMessages_.delete(
-        old.map(({ id }) => id),
-        sharedContext
-      )
-    }
-    return old.length
   }
 
   /** Adds an image whose file is stored. The file must have been checked. */
@@ -4167,18 +3680,7 @@ export default class StorefrontStudioService extends MedusaService({
     input: NewImage,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<ImageDetails> {
-    return toImageDetails(await this.addImage_(input, sharedContext), {
-      used_in: [],
-      earlier_versions: [],
-    })
-  }
-
-  @InjectTransactionManager()
-  protected async addImage_(
-    input: NewImage,
-    @MedusaContext() sharedContext: Context = {}
-  ): Promise<ImageRow> {
-    return await this.images_.create({ ...input, alt: "" }, sharedContext)
+    return await data.addImage(this.internals_, input, sharedContext)
   }
 
   /**
@@ -4191,38 +3693,7 @@ export default class StorefrontStudioService extends MedusaService({
     page: { order: ImageOrder; offset: number; limit: number },
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ images: Image[]; count: number }> {
-    return await this.listImages_(filters, page, inOneSnapshot(sharedContext))
-  }
-
-  @InjectTransactionManager()
-  protected async listImages_(
-    filters: ImageFilters,
-    page: { order: ImageOrder; offset: number; limit: number },
-    @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ images: Image[]; count: number }> {
-    const { conditions, values } = imageConditions(filters)
-    const from = `from storefront_studio_image i
-      where i.deleted_at is null
-        ${conditions.map((condition) => `and ${condition}`).join(" ")}`
-    const [{ count }] = await read<{ count: string }>(
-      `select count(*) as count ${from}`,
-      values,
-      sharedContext
-    )
-    const rows = await read<ImageRow>(
-      `select i.* ${from}
-       order by ${imagesSortedBy[page.order]}, i.id desc limit ? offset ?`,
-      [...values, page.limit, page.offset],
-      sharedContext
-    )
-    const usageCounts = await countImageUse(
-      rows.map(({ id }) => id),
-      sharedContext
-    )
-    return {
-      images: rows.map((row) => toImage(row, usageCounts.get(row.id) ?? 0)),
-      count: Number(count),
-    }
+    return await data.listImages(this.internals_, filters, page, sharedContext)
   }
 
   @InjectManager()
@@ -4230,19 +3701,7 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<ImageDetails> {
-    return await this.retrieveImage_(id, inOneSnapshot(sharedContext))
-  }
-
-  @InjectTransactionManager()
-  protected async retrieveImage_(
-    id: string,
-    @MedusaContext() sharedContext: Context = {}
-  ): Promise<ImageDetails> {
-    const row = await findImage(id, "", sharedContext)
-    if (!row) {
-      throw imageNotFound(id)
-    }
-    return toImageDetails(row, await findImageUse(id, sharedContext))
+    return await data.retrieveImage(this.internals_, id, sharedContext)
   }
 
   /** The type's own fields of the last version that was published. */
@@ -4253,7 +3712,7 @@ export default class StorefrontStudioService extends MedusaService({
   ): Promise<Record<string, unknown> | undefined> {
     const last = await lastVersion(id, sharedContext)
     const [version] = last
-      ? await read<{ fields: Record<string, unknown> }>(
+      ? await data.read<{ fields: Record<string, unknown> }>(
           `select content->'fields' as fields
            from storefront_studio_entry_version where id = ?`,
           [last.id],
@@ -4269,7 +3728,7 @@ export default class StorefrontStudioService extends MedusaService({
     ids: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ id: string; type: string }[]> {
-    return await read<{ id: string; type: string }>(
+    return await data.read<{ id: string; type: string }>(
       `select id, type from storefront_studio_entry
        where id in (select jsonb_array_elements_text(?::jsonb))
          and deleted_at is null`,
@@ -4290,7 +3749,7 @@ export default class StorefrontStudioService extends MedusaService({
     locale: string | null,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<ReachableEntry[]> {
-    const entries = await read<ReachableEntry & { is_enabled: boolean }>(
+    const entries = await data.read<ReachableEntry & { is_enabled: boolean }>(
       `select e.id, e.type, e.title, coalesce(l.slug, e.slug) as slug,
               coalesce(l.is_enabled, true) as is_enabled
        from storefront_studio_entry e
@@ -4298,7 +3757,7 @@ export default class StorefrontStudioService extends MedusaService({
          on l.entry_id = e.id and l.locale = ? and l.deleted_at is null
        where e.id in (select jsonb_array_elements_text(?::jsonb))
          and e.published_at is not null
-         and e.deleted_at is null and ${isInChannels(channelIds)}`,
+         and e.deleted_at is null and ${data.isInChannels(channelIds)}`,
       // No language has an empty code, so the original finds no row of one.
       [locale ?? "", JSON.stringify(ids), ...channelIds],
       sharedContext
@@ -4321,7 +3780,7 @@ export default class StorefrontStudioService extends MedusaService({
     ids: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LinkedEntry[]> {
-    const entries = await read<
+    const entries = await data.read<
       Omit<LinkedEntry, "locales"> & { translations: unknown }
     >(
       `select e.id, e.type, e.published_at is not null as is_live,
@@ -4393,7 +3852,7 @@ export default class StorefrontStudioService extends MedusaService({
     if (addresses.length === 0) {
       return []
     }
-    return await read<{ type: string; slug: string; id: string }>(
+    return await data.read<{ type: string; slug: string; id: string }>(
       `select distinct a.type, a.slug, e.id
        from jsonb_to_recordset(?::jsonb) as a(type text, slug text)
        join storefront_studio_entry e
@@ -4416,7 +3875,7 @@ export default class StorefrontStudioService extends MedusaService({
     ids: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string[]> {
-    return await existingImages(ids, "", sharedContext)
+    return await data.findImageIds(this.internals_, ids, sharedContext)
   }
 
   /** What a storefront gets of these images, for those that exist. */
@@ -4425,13 +3884,7 @@ export default class StorefrontStudioService extends MedusaService({
     ids: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<(StoreImage & { id: string })[]> {
-    return await read<StoreImage & { id: string }>(
-      `select id, url, alt, width, height from storefront_studio_image
-       where id in (select jsonb_array_elements_text(?::jsonb))
-         and deleted_at is null`,
-      [JSON.stringify(ids)],
-      sharedContext
-    )
+    return await data.findStoreImages(this.internals_, ids, sharedContext)
   }
 
   /**
@@ -4443,29 +3896,7 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveImageEntry[]> {
-    const entries = await read<
-      Pick<EntryRow, "id" | "type" | "record_id" | "slug"> & {
-        locale_rows: LiveRow[]
-      }
-    >(
-      `select e.id, e.type, e.record_id, e.slug, coalesce((
-         select json_agg(json_build_object('locale', l.locale, 'slug', l.slug))
-         from storefront_studio_entry_locale l
-         where l.entry_id = e.id and l.deleted_at is null
-       ), '[]') as locale_rows
-       from ${imageUse}
-       where u.image_id = ? and u.deleted_at is null and ${isLiveVersion}
-       order by e.id`,
-      [id],
-      sharedContext
-    )
-    return entries.map(({ locale_rows, record_id, ...entry }) => ({
-      ...entry,
-      ...recordIdsOf({ ...entry, record_id }),
-      locales: localeAddresses(
-        toAddresses({ slug: entry.slug, rows: { [localeModel]: locale_rows } })
-      ),
-    }))
+    return await data.findLiveImageEntries(this.internals_, id, sharedContext)
   }
 
   /**
@@ -4480,31 +3911,7 @@ export default class StorefrontStudioService extends MedusaService({
     change: (image: Required<ImageColumns>) => Promise<ImageColumns>,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<ImageDetails | undefined> {
-    const changed = await this.changeImage_(id, change, sharedContext)
-    return changed && toImageDetails(changed.row, changed.use)
-  }
-
-  @InjectTransactionManager()
-  protected async changeImage_(
-    id: string,
-    change: (image: Required<ImageColumns>) => Promise<ImageColumns>,
-    @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ row: ImageRow; use: ImageUse } | undefined> {
-    // Not `for update`, so that content that uses the image can still be saved.
-    const row = await findImage(id, "for no key update", sharedContext)
-    if (!row) {
-      return undefined
-    }
-    // Not after the commit: a failure there could not be undone.
-    const use = await findImageUse(id, sharedContext)
-    const columns = await change({ name: row.name, alt: row.alt })
-    return {
-      row:
-        Object.keys(columns).length > 0
-          ? await this.images_.update({ id, ...columns }, sharedContext)
-          : row,
-      use,
-    }
+    return await data.changeImage(this.internals_, id, change, sharedContext)
   }
 
   /**
@@ -4521,29 +3928,12 @@ export default class StorefrontStudioService extends MedusaService({
     removeTexts: (fileId: string) => Promise<void>,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string | undefined> {
-    return await this.deleteImage_(id, removeTexts, sharedContext)
-  }
-
-  @InjectTransactionManager()
-  protected async deleteImage_(
-    id: string,
-    removeTexts: (fileId: string) => Promise<void>,
-    @MedusaContext() sharedContext: Context = {}
-  ): Promise<string | undefined> {
-    const row = await findImage(id, "for update", sharedContext)
-    if (!row) {
-      return undefined
-    }
-    // After the lock, so this has what the last save left.
-    const { used_in } = await findImageUse(id, sharedContext)
-    if (used_in.length > 0) {
-      throw new ImageInUseError(used_in)
-    }
-    await removeTexts(row.file_id)
-    // Those of earlier versions.
-    await this.imageUsage_.delete({ image_id: id }, sharedContext)
-    await this.images_.delete(id, sharedContext)
-    return row.file_id
+    return await data.deleteImage(
+      this.internals_,
+      id,
+      removeTexts,
+      sharedContext
+    )
   }
 
   /**
@@ -4557,7 +3947,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<EntryRow | undefined> {
     if (isStorableText(id)) {
-      await read(
+      await data.read(
         "select id from storefront_studio_entry where id = ? and deleted_at is null for update",
         [id],
         sharedContext
@@ -4573,7 +3963,7 @@ export default class StorefrontStudioService extends MedusaService({
     entryId: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<VersionRow | undefined> {
-    await read(
+    await data.read(
       `select id from storefront_studio_entry_version
        where entry_id = ? and status = 'draft' and deleted_at is null
        for update`,
@@ -4620,13 +4010,13 @@ export default class StorefrontStudioService extends MedusaService({
       return
     }
     // Two entries that add one id at once must not both find it free.
-    await lockKeys(
+    await data.lockKeys(
       added.map((id) => `storefront_studio_block:${id}`),
       sharedContext
     )
     // Of the blocks, and of the items in their lists and in the entry's own. A
     // field that is not a list has nothing with an id in it.
-    const taken = await read<{ id: string }>(
+    const taken = await data.read<{ id: string }>(
       `select distinct ids.id #>> '{}' as id
        from storefront_studio_entry_version v,
          lateral (
@@ -4637,7 +4027,7 @@ export default class StorefrontStudioService extends MedusaService({
            select jsonb_path_query(v.content, '$.fields.*[*].id')
          ) ids
        where v.entry_id <> ? and v.deleted_at is null
-         and ids.id #>> '{}' = any(${textArray(added)})`,
+         and ids.id #>> '{}' = any(${data.textArray(added)})`,
       [entryId, ...added],
       sharedContext
     )
@@ -4653,12 +4043,97 @@ export default class StorefrontStudioService extends MedusaService({
   }
 }
 
+/** The parts of content that have blocks and items of lists. */
+type ContentWithIds = Pick<StoredContent, "fields" | "blocks">
+
+/** What a save replaced, so that the save can be undone. */
+export type PreviousDraft = {
+  entry_id: string
+  /** The revision the save made. */
+  saved_revision: number
+  content: StoredContent
+  updated_by: string | null
+}
+
+export type CreateEntryInput = {
+  type: string
+  /** What the entry describes, for a type that describes records of Medusa. */
+  record_id?: string | null
+  /** For a type with a role: whose entry it is. `null` for the default. */
+  sales_channel_id?: string | null
+  /** For a type with places: the one that it is for, such as `header`. */
+  place?: string | null
+  /**
+   * `null` when it was to be a copy, and there is nothing to copy: then only an
+   * entry that is there already can be returned.
+   */
+  content: DraftContent | null
+  user_id: string | null
+}
+
+export type SaveDraftInput = {
+  id: string
+  /** The one that the change is based on. */
+  revision: number
+  content: DraftContent
+  /**
+   * In a restore, the content of the version. Its blocks and items count as stored
+   * in place of the draft's, so their ids stay.
+   */
+  restored?: ContentWithIds
+  user_id: string | null
+}
+
+export type PublishEntryInput = {
+  id: string
+  /** Of the draft. Not looked at with `scheduled_id`. */
+  revision: number
+  content: DraftContent
+  user_id: string | null
+  scheduled_id?: string
+  /** When it goes offline. `null` for never. */
+  ends_at?: Date | string | null
+}
+
+/** A change to what is live, for the texts in Medusa that follow it. */
+export type LiveChange = {
+  entry_id: string
+  /** The `updated_at` that the change gave the entry's row. */
+  changed_at: Date | string | null
+  /** The rows with texts that were live before it. */
+  row_ids: string[]
+}
+
+/**
+ * Changes the texts in Medusa while the entry is locked, or reads them. The
+ * second argument tells whether the entry is still as the change left it; for an
+ * undo, whether the change was undone. Returns whether Medusa has the texts of
+ * the live version now.
+ */
+export type ChangeTexts = (
+  state: TextState,
+  isExpected: boolean
+) => Promise<boolean>
+
+/** What an entry has, or is about to have, that others cannot have too. */
+type EntryAddresses = { id: string; type: string } & Addresses &
+  Pick<DraftContent, "sales_channel_ids">
+
+/** The drafts that `addTranslationCounts` locks at once. */
+const DRAFTS_AT_ONCE = 100
+
+/** The largest number that the column can hold. */
+const MAX_INTEGER = 2 ** 31 - 1
+
 /** The same entry or block without the lists that its definition does not have. */
 const withDefinedLists = <Owner extends Pick<StoredContent, "fields">>(
   owner: Owner,
   definition: Definition | undefined
 ): Owner =>
-  withListsOf(owner, definition ? listsOf(definition).map(([name]) => name) : [])
+  withListsOf(
+    owner,
+    definition ? listsOf(definition).map(([name]) => name) : []
+  )
 
 /**
  * The content of a draft for another entry, in which blocks and items get ids of
@@ -4800,11 +4275,7 @@ function placesIn(
 function refuseIds(
   type: string,
   content: DraftContent,
-  isRefused: (
-    id: string,
-    prefix: string | undefined,
-    place: IdPlace
-  ) => boolean
+  isRefused: (id: string, prefix: string | undefined, place: IdPlace) => boolean
 ): void {
   const errors: ContentError[] = []
   /** Returns the path of what has the id. */
@@ -4825,7 +4296,8 @@ function refuseIds(
     errors.push({
       path: `${path}.id`,
       code: "invalid_id",
-      message: "This id cannot be used here. Leave it out to add something new.",
+      message:
+        "This id cannot be used here. Leave it out to add something new.",
     })
     return path
   }
@@ -4899,15 +4371,6 @@ function rowPrefixOf(
   return model === undefined ? undefined : idPrefixOf(model)
 }
 
-/**
- * For a transaction whose queries all see one moment. By default each sees what
- * is committed when it starts, so a publish in between would give a visitor the
- * old title with the new blocks.
- */
-function inOneSnapshot(sharedContext: Context): Context {
-  return { ...sharedContext, isolationLevel: "repeatable read" }
-}
-
 /** In SQL, a column of the last published version of `v`'s entry. */
 const lastPublished = (column: "revision" | "refusal") => `(
   select p.${column} from storefront_studio_entry_version p
@@ -4958,13 +4421,6 @@ const sortedBy: Record<EntryOrder, string> = {
   "-date": `${dateOfDraft} desc, e.created_at desc`,
 }
 
-const comparisons: Record<keyof DateFilter, string> = {
-  $gte: ">=",
-  $gt: ">",
-  $lte: "<=",
-  $lt: "<",
-}
-
 /**
  * In SQL, the `TranslationState` of `v`'s entry over these languages, with a
  * place for each of them. The row without a language counts when at least one of
@@ -4983,7 +4439,7 @@ function translationState(locales: string[]): string {
       when bool_and(t.total > 0 and t.missing = t.total) then 'not_started'
       else 'incomplete'
     end
-    from (select ${textArray(locales)} as locales) store
+    from (select ${data.textArray(locales)} as locales) store
     join storefront_studio_entry_translation t
       on t.entry_id = v.entry_id and t.is_enabled and t.deleted_at is null
         and (t.locale = any(store.locales) or (t.locale is null and (
@@ -5031,21 +4487,21 @@ function entryConditions(
     add("e.type = ?", type)
   }
   if (record_id) {
-    add(`e.record_id = any(${textArray(record_id)})`, ...record_id)
+    add(`e.record_id = any(${data.textArray(record_id)})`, ...record_id)
   }
   if (q) {
-    const pattern = containing(q)
+    const pattern = data.containing(q)
     add("(v.title ilike ? or v.slug ilike ?)", pattern, pattern)
   }
   if (id) {
-    add(`e.id = any(${textArray(id)})`, ...id)
+    add(`e.id = any(${data.textArray(id)})`, ...id)
   }
   if (role) {
     add(
       `exists (
         select 1 from storefront_studio_placement p
         where p.entry_id = e.id and p.deleted_at is null
-          and p.role = any(${textArray(role)})
+          and p.role = any(${data.textArray(role)})
       )`,
       ...role
     )
@@ -5059,7 +4515,7 @@ function entryConditions(
     add(
       `(coalesce(v.content->'sales_channel_ids', 'null') = 'null'
         or v.content->'sales_channel_ids' @> any(
-          select to_jsonb(channel) from unnest(${textArray(sales_channel_id)}) channel
+          select to_jsonb(channel) from unnest(${data.textArray(sales_channel_id)}) channel
         ))`,
       ...sales_channel_id
     )
@@ -5067,7 +4523,7 @@ function entryConditions(
   if (category_id) {
     add(
       `(e.type = ? and v.content->'fields'->'categories' @> any(
-        select to_jsonb(category) from unnest(${textArray(category_id)}) category
+        select to_jsonb(category) from unnest(${data.textArray(category_id)}) category
       ))`,
       POST,
       ...category_id
@@ -5075,204 +4531,14 @@ function entryConditions(
   }
   if (translations) {
     add(
-      `${translationState(locales)} = any(${textArray(translations)})`,
+      `${translationState(locales)} = any(${data.textArray(translations)})`,
       ...locales,
       ...translations
     )
   }
-  addDates("e.created_at", filters.created_at, add)
-  addDates("v.updated_at", filters.updated_at, add)
+  data.addDates("e.created_at", filters.created_at, add)
+  data.addDates("v.updated_at", filters.updated_at, add)
   return { conditions, values }
-}
-
-const imagesSortedBy: Record<ImageOrder, string> = {
-  name: "lower(i.name)",
-  "-name": "lower(i.name) desc",
-  created_at: "i.created_at",
-  "-created_at": "i.created_at desc",
-}
-
-/** In SQL, each use `u` of an image by a version `v` of the entry `e`. */
-const imageUse = `storefront_studio_image_usage u
-  join storefront_studio_entry_version v
-    on v.id = u.version_id and v.deleted_at is null
-  join storefront_studio_entry e on e.id = u.entry_id and e.deleted_at is null`
-
-/** The condition in SQL that the version `v` of the entry `e` is what is live. */
-const isLiveVersion = `(
-  v.status = 'published' and e.published_at is not null and not exists (
-    select 1 from storefront_studio_entry_version newer
-    where newer.entry_id = v.entry_id and newer.status = 'published'
-      and newer.number > v.number and newer.deleted_at is null
-  )
-)`
-
-/**
- * The same that it keeps its images from being deleted: the draft does too, and what
- * is to go live.
- */
-const needsItsImages = `(v.status in ('draft', 'scheduled') or ${isLiveVersion})`
-
-/** The filters in SQL, for the image `i`. */
-function imageConditions({ q, type, created_at, is_used }: ImageFilters): {
-  conditions: string[]
-  values: string[]
-} {
-  const conditions: string[] = []
-  const values: string[] = []
-  const add = (condition: string, ...itsValues: string[]) => {
-    conditions.push(condition)
-    values.push(...itsValues)
-  }
-  if (q) {
-    // As names are stored.
-    add("i.name ilike ?", containing(q.normalize("NFC")))
-  }
-  if (type) {
-    add(`i.type = any(${textArray(type)})`, ...type)
-  }
-  if (is_used !== undefined) {
-    add(
-      `${is_used ? "" : "not "}exists (
-        select 1 from ${imageUse}
-        where u.image_id = i.id and u.deleted_at is null and ${needsItsImages}
-      )`
-    )
-  }
-  addDates("i.created_at", created_at, add)
-  return { conditions, values }
-}
-
-/**
- * The ids of those messages that are there. With a lock, so that of two deletes at once
- * only one finds a message, and in one order, so that they do not block each other.
- */
-async function lockFormMessages(
-  ids: string[],
-  sharedContext: Context
-): Promise<string[]> {
-  // PostgreSQL would fail on the others, and no message can have them.
-  const possible = ids.filter(isStorableText)
-  const rows = await read<{ id: string }>(
-    `select id from storefront_studio_form_submission
-     where id = any(${textArray(possible)}) and deleted_at is null
-     order by id for update`,
-    possible,
-    sharedContext
-  )
-  return rows.map(({ id }) => id)
-}
-
-/** Rows in SQL, from `from` on, with the values for its `?`. */
-type Selection = { from: string; values: string[] }
-
-/** Those of a table that are there and pass every condition. */
-const selection = (
-  table: string,
-  conditions: string[],
-  values: string[]
-): Selection => {
-  const [, alias] = table.split(" ")
-  const passes = [`${alias}.deleted_at is null`, ...conditions]
-  return { from: `from ${table} where ${passes.join(" and ")}`, values }
-}
-
-const formMessagesSortedBy: Record<FormMessageOrder, string> = {
-  name: "lower(m.name), m.id desc",
-  "-name": "lower(m.name) desc, m.id desc",
-  created_at: "m.created_at, m.id desc",
-  "-created_at": "m.created_at desc, m.id desc",
-}
-
-/** The messages that pass the filters, each as `m`. */
-function formMessagesPassing({
-  q,
-  entry_id,
-  sales_channel_id,
-  created_at,
-}: FormMessageFilters): Selection {
-  const conditions: string[] = []
-  const values: string[] = []
-  const add = (condition: string, ...itsValues: string[]) => {
-    conditions.push(condition)
-    values.push(...itsValues)
-  }
-  if (q) {
-    // As the texts are stored.
-    const pattern = containing(q.normalize("NFC"))
-    const columns = ["name", "email", "message", "entry_title"]
-    add(
-      `(${columns.map((column) => `m.${column} ilike ?`).join(" or ")})`,
-      ...columns.map(() => pattern)
-    )
-  }
-  if (entry_id) {
-    add(`m.entry_id = any(${textArray(entry_id)})`, ...entry_id)
-  }
-  if (sales_channel_id) {
-    add(
-      `m.sales_channel_id = any(${textArray(sales_channel_id)})`,
-      ...sales_channel_id
-    )
-  }
-  addDates("m.created_at", created_at, add)
-  return selection("storefront_studio_form_submission m", conditions, values)
-}
-
-const redirectsSortedBy: Record<RedirectOrder, string> = {
-  path: "r.path, r.query, r.id",
-  "-path": "r.path desc, r.query desc, r.id",
-  created_at: "r.created_at, r.id",
-  "-created_at": "r.created_at desc, r.id",
-}
-
-/** The redirects that pass the filters, each as `r`. */
-function redirectsPassing({
-  q,
-  sales_channel_id,
-  reference,
-}: RedirectFilters): Selection {
-  const conditions: string[] = []
-  const values: string[] = []
-  if (q) {
-    // As the addresses are stored.
-    const pattern = containing(q.normalize("NFC"))
-    conditions.push(
-      // 63 is "?", which would be taken for the place of a value.
-      `(r.path || case r.query when '' then '' else chr(63) || r.query end ilike ?
-        or r.url ilike ?)`
-    )
-    values.push(pattern, pattern)
-  }
-  if (sales_channel_id) {
-    conditions.push(`r.sales_channel_id = any(${textArray(sales_channel_id)})`)
-    values.push(...sales_channel_id)
-  }
-  if (reference) {
-    conditions.push(
-      `coalesce(r.reference, '${TYPED_ADDRESS}') = any(${textArray(reference)})`
-    )
-    values.push(...reference)
-  }
-  return selection("storefront_studio_redirect r", conditions, values)
-}
-
-/** A pattern in SQL that finds the text anywhere. */
-function containing(text: string): string {
-  return `%${text.replace(/[\\%_]/g, "\\$&")}%`
-}
-
-function addDates(
-  column: string,
-  filter: DateFilter | undefined,
-  add: (condition: string, value: string) => void
-): void {
-  for (const [operator, comparison] of Object.entries(comparisons)) {
-    const date = filter?.[operator as keyof DateFilter]
-    if (date) {
-      add(`${column} ${comparison} ?::timestamptz`, date.toISOString())
-    }
-  }
 }
 
 /** What each entry has of its last published version and its scheduled one. */
@@ -5283,7 +4549,7 @@ async function historiesOf(
   if (entryIds.length === 0) {
     return new Map()
   }
-  const rows = await read<
+  const rows = await data.read<
     { entry_id: string; status: "published" | "scheduled" } & Parameters<
       typeof toSchedule
     >[0]
@@ -5336,11 +4602,11 @@ async function translationStatuses(
   if (locales.length === 0) {
     return new Map()
   }
-  const rows = await read<{ entry_id: string } & LanguageCounts>(
+  const rows = await data.read<{ entry_id: string } & LanguageCounts>(
     `select entry_id, locale, is_enabled, total, missing, outdated
      from storefront_studio_entry_translation
-     where entry_id = any(${textArray(entryIds)}) and deleted_at is null
-       and (locale is null or locale = any(${textArray(locales)}))`,
+     where entry_id = any(${data.textArray(entryIds)}) and deleted_at is null
+       and (locale is null or locale = any(${data.textArray(locales)}))`,
     [...entryIds, ...locales],
     sharedContext
   )
@@ -5371,7 +4637,7 @@ async function hasWrittenTexts(
   if (!texts_version_id) {
     return false
   }
-  const versions = await read<{ revision: number }>(
+  const versions = await data.read<{ revision: number }>(
     `select revision from storefront_studio_entry_version
      where id = ? and deleted_at is null`,
     [texts_version_id],
@@ -5390,7 +4656,7 @@ async function findPlacements(
   if (!values.every(isStorableText)) {
     return []
   }
-  return await read<Placement>(
+  return await data.read<Placement>(
     `select id, role, sales_channel_id, entry_id
      from storefront_studio_placement
      where ${condition} and deleted_at is null
@@ -5406,7 +4672,7 @@ async function placementsByEntry(
   sharedContext: Context
 ): Promise<Map<string, PlacementSummary[]>> {
   const found = await findPlacements(
-    `entry_id = any(${textArray(entryIds)})`,
+    `entry_id = any(${data.textArray(entryIds)})`,
     entryIds,
     sharedContext
   )
@@ -5425,10 +4691,6 @@ async function placementsOf(
   return placements.get(entryId) ?? []
 }
 
-/** The channel whose own placements count. None for several, which get the default. */
-const singleChannel = (channelIds: string[]): string[] =>
-  channelIds.length === 1 ? channelIds : []
-
 /**
  * The id of the homepage that an answer for these channels has: the own one of a
  * single channel, or else the default. It can be offline: see `undoLiveChange`.
@@ -5437,10 +4699,10 @@ async function findHomepageId(
   channelIds: string[],
   sharedContext: Context
 ): Promise<string | undefined> {
-  const single = singleChannel(channelIds)
+  const single = data.singleChannel(channelIds)
   const placements = await findPlacements(
     `role = ? and (sales_channel_id is null
-       or sales_channel_id = any(${textArray(single)}))`,
+       or sales_channel_id = any(${data.textArray(single)}))`,
     [HOMEPAGE, ...single],
     sharedContext
   )
@@ -5483,7 +4745,7 @@ async function refuseChanged(
   entryId: string,
   sharedContext: Context
 ): Promise<void> {
-  const changed = await read(
+  const changed = await data.read(
     `select 1 from storefront_studio_entry_version
      where entry_id = ? and deleted_at is null
        and (status <> 'draft' or revision > 1) limit 1`,
@@ -5510,7 +4772,7 @@ async function placementProblem(
   }
   const channels = entry.all_channels
     ? null
-    : await read<{ sales_channel_id: string }>(
+    : await data.read<{ sales_channel_id: string }>(
         `select sales_channel_id from storefront_studio_entry_channel
          where entry_id = ? and deleted_at is null`,
         [entry.id],
@@ -5556,15 +4818,15 @@ async function findLiveAddress(
 ): Promise<string | undefined> {
   const found =
     locale === null
-      ? await read<{ id: string }>(
+      ? await data.read<{ id: string }>(
           `select e.id from storefront_studio_entry e
            where e.type = ? and e.slug = ? and e.deleted_at is null
-             and ${isInChannels(channelIds)}
+             and ${data.isInChannels(channelIds)}
            limit 2`,
           [type, slug, ...channelIds],
           sharedContext
         )
-      : await read<{ id: string }>(
+      : await data.read<{ id: string }>(
           `select e.id from storefront_studio_entry e
            where e.id in (
                -- Its own address in the language.
@@ -5583,7 +4845,7 @@ async function findLiveAddress(
                  )
              )
              and e.type = ? and e.deleted_at is null
-             and ${isInChannels(channelIds)}
+             and ${data.isInChannels(channelIds)}
            limit 2`,
           [slug, locale, type, slug, locale, type, ...channelIds],
           sharedContext
@@ -5602,7 +4864,7 @@ async function readOldAddresses(
   entryId: string,
   sharedContext: Context
 ): Promise<OldAddressRow[]> {
-  return await read<OldAddressRow>(
+  return await data.read<OldAddressRow>(
     `select id, locale, slug, stopped_at from storefront_studio_old_address
      where entry_id = ? and deleted_at is null`,
     [entryId],
@@ -5615,167 +4877,13 @@ async function findRecordEntry(
   recordId: string,
   sharedContext: Context
 ): Promise<string | undefined> {
-  const [entry] = await read<{ id: string }>(
+  const [entry] = await data.read<{ id: string }>(
     `select id from storefront_studio_entry
      where type = ? and record_id = ? and deleted_at is null`,
     [type, recordId],
     sharedContext
   )
   return entry?.id
-}
-
-/** The images that content names, also those that do not exist. */
-function imageIdsIn(type: string, content: StoredContent): string[] {
-  return [...new Set(imageReferences(type, content).map(({ id }) => id))]
-}
-
-/** The same for an entry's content. None when there is no such entry. */
-async function imageIdsOf(
-  entryId: string,
-  content: StoredContent,
-  sharedContext: Context
-): Promise<string[]> {
-  if (!isStorableText(entryId)) {
-    return []
-  }
-  const [entry] = await read<{ type: string }>(
-    `select type from storefront_studio_entry
-     where id = ? and deleted_at is null`,
-    [entryId],
-    sharedContext
-  )
-  return entry ? imageIdsIn(entry.type, content) : []
-}
-
-/** The ones of these images that exist. `lock` is SQL. */
-async function existingImages(
-  ids: string[],
-  lock: "" | "for key share",
-  sharedContext: Context
-): Promise<string[]> {
-  if (ids.length === 0) {
-    return []
-  }
-  const rows = await read<{ id: string }>(
-    `select id from storefront_studio_image
-     where id in (select jsonb_array_elements_text(?::jsonb))
-       and deleted_at is null
-     order by id ${lock}`,
-    // One value, because a draft can name more than a query takes values.
-    [JSON.stringify(ids)],
-    sharedContext
-  )
-  return rows.map(({ id }) => id)
-}
-
-/**
- * Before a version that names these images is written: returns the ones that
- * exist, which nobody can delete until the transaction ends. Others can still use
- * them, and change their name and alt text. They are locked in sorted order and
- * before anything else, because whoever deletes one can take a while, and the
- * entry and its draft stay free then.
- */
-async function lockImages(
-  ids: string[],
-  sharedContext: Context
-): Promise<string[]> {
-  return await existingImages(ids, "for key share", sharedContext)
-}
-
-/** Locks the images of an entry's draft and of all its versions in the same way. */
-async function lockImagesOf(
-  entryId: string,
-  sharedContext: Context
-): Promise<void> {
-  await read(
-    `select id from storefront_studio_image
-     where id in (
-         select image_id from storefront_studio_image_usage
-         where entry_id = ? and deleted_at is null
-       ) and deleted_at is null
-     order by id for key share`,
-    [entryId],
-    sharedContext
-  )
-}
-
-/** The entries that name an image, by title. */
-async function findImageUse(
-  id: string,
-  sharedContext: Context
-): Promise<ImageUse> {
-  const rows = await read<
-    Omit<ImageEntry, keyof RecordIds> &
-      Pick<EntryRow, "record_id"> & { is_used: boolean; count: number }
-  >(
-    `select e.id, e.type, e.record_id, draft.title, coalesce((
-         select json_agg(
-           json_build_object(
-             'id', p.id, 'role', p.role, 'sales_channel_id', p.sales_channel_id
-           ) order by p.role, p.sales_channel_id nulls first
-         )
-         from storefront_studio_placement p
-         where p.entry_id = e.id and p.deleted_at is null
-       ), '[]') as placements,
-       bool_or(${needsItsImages}) as is_used, count(*)::int as count
-     from ${imageUse}
-     join storefront_studio_entry_version draft
-       on draft.entry_id = e.id and draft.status = 'draft'
-         and draft.deleted_at is null
-     where u.image_id = ? and u.deleted_at is null
-     group by e.id, e.type, e.record_id, draft.title
-     order by lower(draft.title), e.id`,
-    [id],
-    sharedContext
-  )
-  const entries = rows.map(({ record_id, ...entry }) => ({
-    ...entry,
-    ...recordIdsOf({ ...entry, record_id }),
-  }))
-  return {
-    used_in: entries.flatMap(({ is_used, count: _count, ...entry }) =>
-      is_used ? [entry] : []
-    ),
-    earlier_versions: entries.flatMap(({ is_used, ...entry }) =>
-      is_used ? [] : [entry]
-    ),
-  }
-}
-
-/** The number of entries that use each image, for those that have some. */
-async function countImageUse(
-  ids: string[],
-  sharedContext: Context
-): Promise<Map<string, number>> {
-  const rows = await read<{ image_id: string; count: number }>(
-    `select u.image_id, count(distinct u.entry_id)::int as count
-     from ${imageUse}
-     where u.image_id = any(${textArray(ids)}) and u.deleted_at is null
-       and ${needsItsImages}
-     group by u.image_id`,
-    ids,
-    sharedContext
-  )
-  return new Map(rows.map(({ image_id, count }) => [image_id, count]))
-}
-
-/** `lock` is SQL, for a transaction that changes or deletes the image. */
-async function findImage(
-  id: string,
-  lock: "" | "for no key update" | "for update",
-  sharedContext: Context
-): Promise<ImageRow | undefined> {
-  // PostgreSQL would fail on it, and no image can have it.
-  if (!isStorableText(id)) {
-    return undefined
-  }
-  const [row] = await read<ImageRow>(
-    `select * from storefront_studio_image
-     where id = ? and deleted_at is null ${lock}`,
-    [id],
-    sharedContext
-  )
-  return row
 }
 
 /** How many drafts of posts are in each of these entries, without those with none. */
@@ -5786,7 +4894,7 @@ async function countPosts(
   if (ids.length === 0) {
     return new Map()
   }
-  const counts = await read<{ id: string; count: string }>(
+  const counts = await data.read<{ id: string; count: string }>(
     `select category.id, count(*) as count
      from storefront_studio_entry_version v
      join storefront_studio_entry e
@@ -5794,7 +4902,7 @@ async function countPosts(
      cross join lateral
        jsonb_array_elements_text(v.content->'fields'->'categories') category(id)
      where v.status = 'draft' and v.deleted_at is null
-       and category.id = any(${textArray(ids)})
+       and category.id = any(${data.textArray(ids)})
      group by category.id`,
     [POST, ...ids],
     sharedContext
@@ -5813,23 +4921,6 @@ function listedImageOf(
   )
   const value = name === undefined ? undefined : fields?.[name]
   return typeof value === "string" && value !== "" ? value : undefined
-}
-
-/** Without those that do not exist any more. */
-async function urlsOfImages(
-  ids: string[],
-  sharedContext: Context
-): Promise<Map<string, string>> {
-  if (ids.length === 0) {
-    return new Map()
-  }
-  const images = await read<{ id: string; url: string }>(
-    `select id, url from storefront_studio_image
-     where id = any(${textArray(ids)}) and deleted_at is null`,
-    ids,
-    sharedContext
-  )
-  return new Map(images.map(({ id, url }) => [id, url]))
 }
 
 type LastVersion = { id: string; number: number } & Pick<
@@ -5851,7 +4942,7 @@ async function lastVersion(
   entryId: string,
   sharedContext: Context
 ): Promise<LastVersion | undefined> {
-  const [version] = await read<LastVersion>(
+  const [version] = await data.read<LastVersion>(
     `select id, number, ends_at, refusal from storefront_studio_entry_version
      where entry_id = ? and status = 'published' and deleted_at is null
      order by number desc limit 1`,
@@ -5885,14 +4976,14 @@ async function takenLanguages(
   }
   const locales = own.map(({ locale }) => locale)
   const slugs = own.map((address) => address.slug)
-  const rows = await read<{
+  const rows = await data.read<{
     locale: string | null
     id: string
     title: string
     channel_ids: string[] | null
   }>(
     `with own as (
-       select * from unnest(${textArray(locales)}, ${textArray(slugs)})
+       select * from unnest(${data.textArray(locales)}, ${data.textArray(slugs)})
          as addresses(locale, slug)
      ), found as (
        -- The same original.
@@ -5930,7 +5021,7 @@ async function takenLanguages(
      from found
      join storefront_studio_entry e on e.id = found.entry_id
      where e.type = ? and e.id <> ? and e.deleted_at is null
-       ${sales_channel_ids ? `and ${isInChannels(sales_channel_ids)}` : ""}
+       ${sales_channel_ids ? `and ${data.isInChannels(sales_channel_ids)}` : ""}
      order by found.locale nulls first, e.published_at, e.id`,
     [
       ...locales,
@@ -5971,7 +5062,7 @@ async function lockAddresses(
     slug,
     ...Object.values(translations).map((translation) => translation.slug),
   ])
-  await lockKeys(
+  await data.lockKeys(
     slugs.flatMap((slug) =>
       slug ? [`storefront_studio_slug:${type}:${slug}`] : []
     ),
@@ -5979,99 +5070,16 @@ async function lockAddresses(
   )
 }
 
-const redirectColumns =
-  "id, path, query, reference, reference_id, url, sales_channel_id, created_at, updated_at"
-
-/**
- * Makes others wait who are about to change any redirect, and returns all there are:
- * two that are saved at the same time could make a circle together.
- */
-async function lockRedirects(
-  sharedContext: Context
-): Promise<PreviousRedirect[]> {
-  await lockKeys(["storefront_studio_redirects"], sharedContext)
-  return await readRedirects(sharedContext)
-}
-
-async function readRedirects(
-  sharedContext: Context
-): Promise<PreviousRedirect[]> {
-  return await read<PreviousRedirect>(
-    `select ${redirectColumns} from storefront_studio_redirect
-     where deleted_at is null`,
-    [],
-    sharedContext
-  )
-}
-
-/** One message waits for the other, or many at once would all be let in. */
-async function refuseTooManyMessages(
-  blockId: string,
-  maxPerHour: number,
-  sharedContext: Context
-): Promise<void> {
-  if (maxPerHour === 0) {
-    return
-  }
-  await lockKeys([`storefront_studio_form:${blockId}`], sharedContext)
-  const [{ count }] = await read<{ count: string }>(
-    `select count(*) as count from storefront_studio_form_submission
-     where block_id = ? and deleted_at is null
-       and created_at > now() - interval '1 hour'`,
-    [blockId],
-    sharedContext
-  )
-  if (Number(count) >= maxPerHour) {
-    throw new TooManyMessagesError()
-  }
-}
-
 /** Makes others wait who are about to change one of these placements. */
 async function lockSlots(
   slots: PlacementSlot[],
   sharedContext: Context
 ): Promise<void> {
-  await lockKeys(slots.map(slotKey), sharedContext)
+  await data.lockKeys(slots.map(slotKey), sharedContext)
 }
 
 const slotKey = ({ role, sales_channel_id }: PlacementSlot): string =>
   `storefront_studio_placement:${role}:${sales_channel_id ?? ""}`
-
-/**
- * Locks the keys until the transaction ends, on all servers. They are taken in
- * sorted order, so that two transactions never wait for each other.
- */
-async function lockKeys(
-  keys: string[],
-  sharedContext: Context
-): Promise<void> {
-  const sorted = [...new Set(keys)].sort()
-  if (sorted.length > 0) {
-    await read(
-      `select pg_advisory_xact_lock(hashtextextended(key, 0))
-       from unnest(${textArray(sorted)}) as keys(key)`,
-      sorted,
-      sharedContext
-    )
-  }
-}
-
-/**
- * The condition in SQL that the entry `e` is live in one of the channels, with a
- * place for each of their ids.
- */
-function isInChannels(channelIds: string[]): string {
-  return `(e.all_channels or exists (
-    select 1 from storefront_studio_entry_channel c
-    where c.entry_id = e.id and c.deleted_at is null
-      and c.sales_channel_id = any(${textArray(channelIds)})
-  ))`
-}
-
-/** A list in SQL, also an empty one, with a place for each of its texts. */
-function textArray(texts: string[]): string {
-  return `array[${texts.map(() => "?").join(", ")}]::text[]`
-}
 
 /**
  * The rows without those of a join table that name an entry that is gone, which an
@@ -6090,7 +5098,7 @@ async function withoutGone(
       if (ids.length === 0) {
         continue
       }
-      const found = await read<{ id: string }>(
+      const found = await data.read<{ id: string }>(
         `select id from storefront_studio_entry
          where id in (${ids.map(() => "?").join(", ")}) and type = ?
            and deleted_at is null
@@ -6122,21 +5130,6 @@ function toRowData({ created_at, ...row }: LiveRow): LiveRow {
   return created_at === undefined
     ? row
     : { ...row, created_at: new Date(created_at as string | Date) }
-}
-
-function timeOf(date: Date | string | null | undefined): number | undefined {
-  return date ? new Date(date).getTime() : undefined
-}
-
-/** For reading and locking only: raw SQL would not emit Medusa's events. */
-async function read<Row>(
-  sql: string,
-  values: (string | number)[],
-  sharedContext: Context
-): Promise<Row[]> {
-  const manager = (sharedContext.transactionManager ??
-    sharedContext.manager) as SqlEntityManager
-  return await manager.execute(sql, values)
 }
 
 function notFound(id: string): MedusaError {
