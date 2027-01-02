@@ -24,7 +24,7 @@ export const StorefrontStudioEntryVersion = defineModel(
     slug: model.text(),
     /** `null` for all channels. */
     sales_channel_ids: model.array().nullable(),
-    /** The day of a post. `null` when it has none yet. */
+    /** Its field `date`, such as the day of a post. `null` when it has none yet. */
     date: model.text().nullable(),
     /** The entries that its own fields name, such as a post's categories. */
     entry_ids: model.array(),

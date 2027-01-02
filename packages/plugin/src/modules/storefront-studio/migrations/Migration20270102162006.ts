@@ -15,21 +15,21 @@ export class Migration20270102162006 extends Migration {
     this.addSql(`update "storefront_studio_entry_version" v set
       "sales_channel_ids" = case when jsonb_typeof(v."content"->'sales_channel_ids') = 'array'
         then array(select jsonb_array_elements_text(v."content"->'sales_channel_ids')) end,
-      "date" = case when e."type" = 'post' then nullif(v."content"->'fields'->>'date', '') end,
+      "date" = case when jsonb_typeof(v."content"->'fields'->'date') = 'string' then nullif(v."content"->'fields'->>'date', '') end,
       "entry_ids" = case when e."type" = 'post' and jsonb_typeof(v."content"->'fields'->'categories') = 'array'
         then array(select distinct jsonb_array_elements_text(v."content"->'fields'->'categories')) else '{}' end,
       "block_ids" = array(
         select distinct part->>'id'
         from (
-          select b as owner, b as part from jsonb_array_elements(v."content"->'blocks') b
+          select b as owner, b as part from jsonb_array_elements(case when jsonb_typeof(v."content"->'blocks') = 'array' then v."content"->'blocks' else '[]' end) b
           union all
           select o.owner, i
           from (
             select v."content" as owner
             union all
-            select b from jsonb_array_elements(v."content"->'blocks') b
+            select b from jsonb_array_elements(case when jsonb_typeof(v."content"->'blocks') = 'array' then v."content"->'blocks' else '[]' end) b
           ) o
-          cross join lateral jsonb_each(o.owner->'fields') f
+          cross join lateral jsonb_each(case when jsonb_typeof(o.owner->'fields') = 'object' then o.owner->'fields' else '{}' end) f
           cross join lateral jsonb_array_elements(case when jsonb_typeof(f.value) = 'array' then f.value else '[]' end) i
         ) parts
         where jsonb_typeof(part) = 'object' and part->>'id' is not null

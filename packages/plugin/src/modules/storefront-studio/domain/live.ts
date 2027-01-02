@@ -178,7 +178,7 @@ export const productFilter = (type?: Definition): { reference: string[] } => ({
 })
 
 /** The names of the models of join tables, such as that of a post's categories. */
-const joinModels = (types = [...contentTypes.values()]): string[] =>
+export const joinModels = (types = [...contentTypes.values()]): string[] =>
   types.flatMap((type) => joinsOf(type).map(([, { model }]) => model))
 
 /**

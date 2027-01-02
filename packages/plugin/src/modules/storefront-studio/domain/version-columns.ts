@@ -17,25 +17,16 @@ export function withColumns<Content extends StoredContent>(
     title,
     slug,
     sales_channel_ids,
-    date: publishDayOf(type, content),
+    date: dateOf(content),
     entry_ids: entryIdsIn(type, content),
     block_ids: [...pathsById(content).keys()],
     content,
   }
 }
 
-/** The day that a post has, or `null` before its first publish. */
-function publishDayOf(type: string, { fields }: ContentWithIds): string | null {
-  for (const [name, field] of Object.entries(
-    contentTypes.get(type)?.fields ?? {}
-  )) {
-    const day = fields[name]
-    if (field.kind === "date" && field.isPublishDay && day) {
-      return String(day)
-    }
-  }
-  return null
-}
+/** What lists order by: the field `date` of a post, and of a store's type with one. */
+const dateOf = ({ fields: { date } }: ContentWithIds): string | null =>
+  typeof date === "string" && date !== "" ? date : null
 
 /** The ids of the entries that its own fields name, such as a post's categories. */
 function entryIdsIn(type: string, { fields }: ContentWithIds): string[] {

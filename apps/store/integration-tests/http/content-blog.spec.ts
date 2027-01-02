@@ -946,7 +946,7 @@ medusaIntegrationTestRunner({
         })
         const stored = async () => {
           const { rows: versions } = await dbConnection.raw(
-            `select e.type, v.status, v.sales_channel_ids, v.date, v.entry_ids,
+            `select v.id, e.type, v.status, v.sales_channel_ids, v.date, v.entry_ids,
                array(select unnest(v.block_ids) order by 1) as block_ids
              from storefront_studio_entry_version v
              join storefront_studio_entry e on e.id = v.entry_id
@@ -976,9 +976,38 @@ medusaIntegrationTestRunner({
         )
 
         await run(toColumns, "down")
+        // Content that no version of the plugin writes does not stop the update.
+        await dbConnection.raw(
+          `insert into storefront_studio_entry_version
+             (id, entry_id, status, number, revision, title, slug, content)
+           select 'odd_' || n, ?, 'published', 100 + n, 1, '', '', content::jsonb
+           from unnest(?::text[]) with ordinality odd(content, n)`,
+          [
+            post.id,
+            [
+              "{}",
+              '{"blocks":null,"fields":null,"sales_channel_ids":null}',
+              '{"blocks":[null,{"id":"kept","fields":{"date":1,"a":["x"]}}],"fields":{"categories":"x","date":1}}',
+            ],
+          ]
+        )
         await run(toColumns, "up")
 
-        expect(await stored()).toEqual(before)
+        const after = await stored()
+        const empty = { sales_channel_ids: null, date: null, entry_ids: [] }
+        expect(
+          after.versions.filter(({ id }: Row) => id.startsWith("odd_"))
+        ).toMatchObject([
+          { ...empty, block_ids: [] },
+          { ...empty, block_ids: [] },
+          { ...empty, block_ids: ["kept"] },
+        ])
+        expect({
+          ...after,
+          versions: after.versions.filter(
+            ({ id }: Row) => !id.startsWith("odd_")
+          ),
+        }).toEqual(before)
       })
 
       it("has the description of a category", async () => {

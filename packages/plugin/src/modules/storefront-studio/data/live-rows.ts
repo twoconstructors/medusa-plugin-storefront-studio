@@ -7,6 +7,7 @@ import {
 } from "../../../definitions"
 import type { EntryRow } from "../domain/entries"
 import {
+  joinModels,
   liveModels,
   NOT_LIVE,
   productFilter,
@@ -39,6 +40,7 @@ export async function readRows_(
     ])
   )
   const tables = internals.live
+  const joins = new Set([productModel, ...joinModels()])
   for (const model of modelNames) {
     const rows = await tables.get(model)?.list(
       {
@@ -50,14 +52,12 @@ export async function readRows_(
     )
     const copies = await internals.repository.serialize<LiveRow[]>(rows ?? [])
     for (const copy of copies) {
-      const {
-        updated_at: _updated,
-        deleted_at: _deleted,
-        // The relations of a join table, whose ids it has too.
-        entry: _entry,
-        category: _category,
-        ...row
-      } = copy
+      const { updated_at: _updated, deleted_at: _deleted, ...row } = copy
+      if (joins.has(model)) {
+        // Its relations, whose ids it has too. A store can give a field these names.
+        delete row.entry
+        delete row.category
+      }
       result.get(String(row.entry_id))?.[model].push(row)
     }
   }

@@ -287,8 +287,11 @@ export class Ways {
    * channels would go around in a circle.
    */
   circleFrom(row: StoredRedirect): StoredRedirect[] | undefined {
+    // Sorted, so that the same way is found whatever was read first.
     const channels =
-      row.sales_channel_id === null ? this.channels : [row.sales_channel_id]
+      row.sales_channel_id === null
+        ? [null, ...[...this.channels].filter((id) => id !== null).sort()]
+        : [row.sales_channel_id]
     for (const channelId of channels) {
       const way = this.wayFrom(row, channelId)
       if (way) {
