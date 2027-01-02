@@ -4,7 +4,9 @@ What comes next, in which order, and what can be built at the same time. What is
 
 ## Fourth release, 0.4.0
 
-All of it, D29 to D34, is built and in `development`. What is left is the release itself, which the owner asks for.
+D29 to D34 are built and in `development`. What is left is D35, and then the release itself, which the owner asks for.
+
+- **D35. The Settings tab follows the chosen language:** it shows the address, "show in this language" and the texts for search engines of that language only. No migration. Its plan is `docs/plan/D35.md`.
 
 Left out of what the audit before 0.3.0 suggested, and why:
 
