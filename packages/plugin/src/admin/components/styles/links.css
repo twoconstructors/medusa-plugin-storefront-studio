@@ -1,0 +1,113 @@
+/* What a link can lead to, in the form itself. */
+.sfs-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sfs-targets > .sfs-hint:empty {
+  display: none;
+}
+
+.sfs-target-list {
+  max-height: 313px;
+  overflow-y: auto;
+}
+
+.sfs-target-list > li + li {
+  border-top: 1px solid var(--border-base);
+}
+
+.sfs-target {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.sfs-target:hover {
+  background: var(--bg-base-hover);
+}
+
+.sfs-target[aria-pressed="true"] {
+  background: var(--bg-highlight);
+}
+
+/* Inside, because the list cuts off what is around it. */
+.sfs-target:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--border-interactive);
+}
+
+.sfs-target-name {
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.sfs-target-mark {
+  display: flex;
+  flex-shrink: 0;
+  width: 15px;
+}
+
+/* The icon of a kind, and its name. */
+.sfs-kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* As wide as the field that it opens from. */
+.sfs-collections {
+  width: max(var(--radix-popover-trigger-width), 220px);
+}
+
+.sfs-collection-list {
+  max-height: 240px;
+  margin-top: 4px;
+  overflow-y: auto;
+}
+
+.sfs-collection-note:not(:empty) {
+  padding: 6px 8px;
+}
+
+/* A link to what was chosen, or an address with the button to choose something. */
+.sfs-link-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  border-radius: 6px;
+  padding: 0 2px 0 8px;
+}
+
+.sfs-link-card[data-invalid="true"] {
+  box-shadow: 0 0 0 1px var(--border-error);
+}
+
+.sfs-link-target {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sfs-link-typed {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sfs-link-typed > :first-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sfs-remove-link {
+  margin-right: auto;
+}

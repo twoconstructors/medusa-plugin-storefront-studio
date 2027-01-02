@@ -1,0 +1,38 @@
+/* A day in words, until someone types in its field. */
+.sfs-date {
+  position: relative;
+}
+
+.sfs-date > :is(.sfs-date-text, .sfs-date-icon) {
+  display: none;
+}
+
+/* Only where the button of the field can be told from its text. */
+@supports selector(::-webkit-calendar-picker-indicator) {
+  .sfs-date > .sfs-date-icon {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    display: block;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .sfs-date input::-webkit-calendar-picker-indicator {
+    opacity: 0;
+  }
+
+  .sfs-date[data-shown]:not(:focus-within) input::-webkit-datetime-edit {
+    opacity: 0;
+  }
+
+  .sfs-date[data-shown]:not(:focus-within) > .sfs-date-text {
+    position: absolute;
+    inset: 0 32px 0 8px;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+}

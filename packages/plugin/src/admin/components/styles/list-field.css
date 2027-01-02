@@ -1,0 +1,107 @@
+/* A list in a block, such as the questions of an FAQ. */
+.sfs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* One card, with a line between its rows. The focus of a row can go around it. */
+.sfs-item-card {
+  background: var(--bg-base);
+}
+
+.sfs-item-card :is(.sfs-item, .sfs-add-row) {
+  border-radius: inherit;
+}
+
+.sfs-list-items {
+  border-radius: inherit;
+}
+
+.sfs-item + .sfs-item,
+.sfs-add-row {
+  border-top: 1px solid var(--border-base);
+}
+
+.sfs-item + .sfs-item,
+.sfs-item:not(:last-child),
+.sfs-item-card > ol:not(:last-child) > .sfs-item {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.sfs-item + .sfs-item,
+.sfs-item-card > .sfs-add-row {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.sfs-item-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 4px 6px 4px 8px;
+}
+
+.sfs-item-name {
+  min-width: 0;
+}
+
+.sfs-item-value {
+  flex: 0 1 auto;
+  max-width: 50%;
+  margin-left: auto;
+}
+
+/* All of the row opens it. This only shows that it does. */
+.sfs-item-chevron {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 28px;
+  cursor: pointer;
+}
+
+.sfs-add-row > .sfs-add-item {
+  width: 100%;
+  min-height: 36px;
+}
+
+.sfs-item-title {
+  display: flex;
+  flex: 1 1 0;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 28px;
+}
+
+/* In a language, it has no button at its sides. */
+.sfs-item-title:first-child {
+  padding-left: 6px;
+}
+
+/* All of the row between its buttons. */
+.sfs-item-title > button {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sfs-item-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: inherit;
+  padding: 4px 12px 12px;
+}
+
+/* Open, it is on a ground of its own. */
+.sfs-item[data-open] {
+  background: var(--bg-subtle);
+}

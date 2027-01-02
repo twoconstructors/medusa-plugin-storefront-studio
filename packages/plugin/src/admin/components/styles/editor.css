@@ -1,0 +1,230 @@
+/* The full-screen editor: a header, and below it the form beside the preview. */
+/* The editor takes the clicks of everything outside it, so also of a message. */
+body:has(.sfs-editor) [data-sonner-toast] {
+  pointer-events: auto;
+}
+
+/* The message that a page is live. */
+.sfs-live-message {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  padding: 12px 12px 12px 14px;
+}
+
+.sfs-live-message > :is(a, button) {
+  flex-shrink: 0;
+}
+
+.sfs-live-message-text {
+  flex: 1 1 200px;
+  width: 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sfs-editor-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: 49px;
+  padding: 0 16px;
+}
+
+.sfs-editor-title {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-left: 4px;
+}
+
+.sfs-editor-title > :not(.sfs-cut) {
+  flex-shrink: 0;
+}
+
+.sfs-editor-esc {
+  padding-inline: 5px;
+}
+
+.sfs-editor-progress {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  margin-right: 2px;
+}
+
+.sfs-editor-line {
+  display: none;
+}
+
+/* As Medusa's own disabled buttons, but this one can keep the focus. */
+.sfs-action[aria-disabled="true"] {
+  background: var(--bg-disabled);
+  color: var(--fg-muted);
+  cursor: not-allowed;
+}
+
+.sfs-action[aria-disabled="true"]:not(:focus-visible) {
+  box-shadow: 0 0 0 1px var(--border-base);
+}
+
+.sfs-action[aria-disabled="true"]::after {
+  display: none;
+}
+
+.sfs-editor-storefront {
+  flex-shrink: 0;
+  width: 160px;
+  margin-right: 2px;
+}
+
+.sfs-editor-language {
+  flex-shrink: 0;
+  width: 176px;
+  margin-right: 2px;
+}
+
+.sfs-language-menu {
+  width: 270px;
+  max-width: calc(100vw - 16px);
+}
+
+/* The name of a language on the left, and its state on the right. */
+.sfs-language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sfs-language-note {
+  padding: 4px 8px;
+}
+
+.sfs-language-switches {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* All of it can be clicked. */
+.sfs-language-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 20px;
+  cursor: pointer;
+}
+
+.sfs-language-switch > .sfs-cut {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sfs-storefront-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sfs-storefront-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sfs-editor-main {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.sfs-editor-views,
+.sfs-editor-tabs {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sfs-editor-panel {
+  display: flex;
+  flex: 0 0 440px;
+  flex-direction: column;
+  min-width: 0;
+  border-right: 1px solid var(--border-base);
+}
+
+.sfs-editor-tab-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 49px;
+  padding: 0 16px;
+}
+
+/* Only a phone has no room for the form beside the preview. */
+.sfs-view-bar,
+.sfs-preview-storefront {
+  display: none;
+}
+
+.sfs-editor-tab-bar [role="tablist"] {
+  gap: 4px;
+}
+
+.sfs-editor-tab-bar [role="tab"] {
+  height: 28px;
+  border: 0;
+}
+
+.sfs-editor-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+/* Only to switch off what is inside, for a role that may not change content. */
+.sfs-draft-fields {
+  display: contents;
+}
+
+/* Dragging does not ask whether a button is off. */
+.sfs-draft-fields:disabled button {
+  pointer-events: none;
+}
+
+.sfs-read-only {
+  margin-bottom: 12px;
+}
+
+/* During a publish. */
+.sfs-editor-body > [inert],
+.sfs-editor-body > .sfs-draft-fields > [inert] {
+  opacity: 0.6;
+}
+
+.sfs-editor-form[data-state="active"],
+.sfs-editor-form:not([data-state]) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sfs-editor-line-between {
+  margin: 4px 0;
+}
+
+/* From one side of the panel to the other. */
+.sfs-section + .sfs-section {
+  margin: 6px -16px 0;
+  border-top: 1px solid var(--border-base);
+  padding: 18px 16px 0;
+}

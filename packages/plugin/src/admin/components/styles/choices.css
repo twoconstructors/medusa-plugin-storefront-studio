@@ -1,0 +1,28 @@
+/* Two cards to choose from, such as for all sales channels and for some. */
+.sfs-choice {
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px 10px 9px;
+}
+
+.sfs-choice[data-state="unchecked"] {
+  background: var(--bg-field);
+}
+
+.sfs-choice span {
+  color: var(--fg-muted);
+  line-height: 20px;
+}
+
+.sfs-channel {
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+/* A sales channel with the homepage that it has. The box has room around it. */
+.sfs-homepage-channel {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 12px 12px 10px;
+}

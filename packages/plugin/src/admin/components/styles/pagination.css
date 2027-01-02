@@ -1,0 +1,18 @@
+/* Lower than Medusa's, as it was drawn. Its buttons have the room between them. */
+.sfs-pagination {
+  padding-block: 8px;
+}
+
+.sfs-pagination > :last-child {
+  gap: 0;
+}
+
+.sfs-pagination button:disabled {
+  color: var(--fg-muted);
+}
+
+/* The dash between two numbers. */
+.sfs-pagination svg {
+  margin-inline: -2px;
+  color: inherit;
+}

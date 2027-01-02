@@ -1,0 +1,72 @@
+/* Our section on Medusa's own page of a product, with the measures of that page. */
+.sfs-record-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+}
+
+.sfs-record-section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sfs-record-section-text,
+.sfs-record-section-row {
+  border-top: 1px solid var(--border-base);
+  color: var(--fg-subtle);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.sfs-record-section-text {
+  padding: 16px 24px;
+}
+
+.sfs-text-start {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.sfs-text-start strong {
+  color: var(--fg-base);
+  font-weight: 500;
+}
+
+.sfs-record-section-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding: 14px 24px;
+}
+
+.sfs-record-section-row > dt {
+  font-weight: 500;
+}
+
+.sfs-record-section-line {
+  width: 70%;
+  height: 12px;
+  margin-block: 4px;
+}
+
+.sfs-record-section-line:last-child {
+  width: 45%;
+}
+
+.sfs-record-section-word {
+  width: 96px;
+  height: 12px;
+  margin-block: 4px;
+}
+
+.sfs-record-section-notice {
+  margin-bottom: 0;
+}
