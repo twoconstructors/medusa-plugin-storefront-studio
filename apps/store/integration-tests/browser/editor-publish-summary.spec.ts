@@ -143,8 +143,6 @@ test("a first publish says that the page goes live, and waits for a click", asyn
 
 test.describe("with other languages", () => {
   test.beforeEach(({ get, post }) => setLocales(get, post, DE, LV))
-  test.afterEach(({ get, post }) => setLocales(get, post))
-
   test("there is a line for each block and setting that is different", async ({
     page,
     createLive,
@@ -650,8 +648,6 @@ test("channels that are ticked again are not a change", async ({
 test.describe("on a phone", () => {
   test.use({ hasTouch: true, viewport: PHONE })
   test.beforeEach(({ get, post }) => setLocales(get, post, DE, LV))
-  test.afterEach(({ get, post }) => setLocales(get, post))
-
   test("a save that fails on a live page leads from the preview to the reason", async ({
     page,
     createLive,

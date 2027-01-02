@@ -6,21 +6,16 @@ import {
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
-import {
-  STOREFRONT_STUDIO_MODULE,
-  type StorefrontStudioService,
-} from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import {
   storefrontStudioCreateEntryWorkflow,
   storefrontStudioPublishEntryWorkflow,
   storefrontStudioSaveDraftWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import { ENTRIES, helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
 const IMAGES = "/admin/content/images"
 
 /** What happens between a change and the later step that fails. */
@@ -78,44 +73,32 @@ const failingUnpublishWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      medusa,
+      addImage,
+      signIn,
+      setStoreLocales,
+      untilWaiting,
+    } = helpersOf(suite)
 
-    const service = () =>
-      getContainer().resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    const medusa = () => getContainer().resolve(Modules.TRANSLATION)
+    let admin: Config
 
     /** The answer to a request, also when it is an error. */
     const get = async (path: string, params: object = {}) =>
       await api
         .get(path, { ...admin, params })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const post = async (path: string, body: object = {}) =>
-      await api.post(path, body, admin).catch(({ response }) => response)
+      await api.post(path, body, admin).catch(({ response }: Row) => response)
     const remove = async (path: string) =>
-      await api.delete(path, admin).catch(({ response }) => response)
+      await api.delete(path, admin).catch(({ response }: Row) => response)
     /** The answer to a request that has to succeed. */
     const ok = async (request: Promise<any>): Promise<Row> => {
       const { status, data } = await request
       expect({ status, data }).toMatchObject({ status: 200 })
       return data
-    }
-
-    /** Adds an image without a file: this is not about files. */
-    const addImage = async (name = "photo.png") => {
-      const { id } = await service().addImage({
-        id: `sfimage_${name}`,
-        file_id: `file_${name}`,
-        url: `https://files.example.com/${name}`,
-        name,
-        type: "image/png",
-        size: 70,
-        width: 1,
-        height: 1,
-        created_by: null,
-      })
-      return id
     }
     const deleteImage = async (id: string) => await remove(`${IMAGES}/${id}`)
     const readImage = async (id: string) =>
@@ -182,25 +165,6 @@ medusaIntegrationTestRunner({
     const codes = (errors: Row[]) =>
       errors.map(({ path, code }) => [path, code]).sort()
 
-    const until = async (isDone: () => boolean | Promise<boolean>) => {
-      for (let tries = 0; tries < 200; tries++) {
-        if (await isDone()) {
-          return
-        }
-        await new Promise((resolve) => setTimeout(resolve, 25))
-      }
-      throw new Error("It did not happen")
-    }
-    /** Waits until this many requests wait for a lock in the database. */
-    const untilWaiting = async (count: number) =>
-      await until(async () => {
-        const { rows } = await dbConnection.raw(
-          `select count(*)::int as count from pg_stat_activity
-           where datname = current_database() and wait_event_type = 'Lock'`
-        )
-        return rows[0].count === count
-      })
-
     /**
      * Stops the next change of an image when it has the lock on the image, and
      * is about to read its translations. `reached` tells when that is.
@@ -228,27 +192,9 @@ medusaIntegrationTestRunner({
       jest
         .spyOn(container.resolve(Modules.FILE), "deleteFiles")
         .mockResolvedValue(undefined)
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
+      admin = await signIn("Anna")
       // The language of the original is `en-US`.
-      await stores.updateStores(id, {
-        supported_locales: ["de-DE", "en-US"].map((locale_code) => ({
-          locale_code,
-        })),
-      })
+      await setStoreLocales("de-DE", "en-US")
     })
 
     afterEach(() => {
@@ -495,7 +441,7 @@ medusaIntegrationTestRunner({
           { title, description: "Soft." },
         ])
         const { entry } = await ok(
-          post(ENTRIES, { type: "product", product_id: product.id })
+          post(ENTRIES, { type: "product", product_id: product!.id })
         )
         const { saved_at: _at, saved_by: _by, ...draft } = entry.draft
         await ok(
@@ -503,7 +449,7 @@ medusaIntegrationTestRunner({
         )
         return {
           id: entry.id as string,
-          product_id: product.id,
+          product_id: product!.id,
           collection_id: null,
           category_id: null,
         }

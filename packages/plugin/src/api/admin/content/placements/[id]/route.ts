@@ -11,7 +11,7 @@ export async function DELETE(
   const { result } = await storefrontStudioRemovePlacementWorkflow(
     req.scope
   ).run({
-    input: { id: req.params.id },
+    input: { id: req.params.id! },
   })
   res.json({ id: result.id, object: "placement", deleted: true })
 }

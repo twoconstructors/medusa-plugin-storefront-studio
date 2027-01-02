@@ -9,21 +9,22 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
-import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import { storefrontStudioPublishEntryWorkflow } from "medusa-plugin-storefront-studio/workflows"
+import {
+  DE,
+  ENTRIES,
+  answer,
+  helpersOf,
+  requestsOf,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
-const DE = "de-DE"
 const DAY = "2026-12-12"
 
 type Updates = Record<"up" | "down", () => Promise<void>>
@@ -57,32 +58,26 @@ const failingPublishWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    type Config = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      signIn,
+      setStoreLocales,
+      createChannels,
+      untilWaiting,
+      createStorefront,
+    } = helpersOf(suite)
+    const {
+      post,
+      change,
+      publishEntry: publish,
+    } = requestsOf(suite, () => admin)
+
     let admin: Config
     let webshopKey: string
     let bothKey: string
     let webshop: string
     let outlet: string
-
-    /** An error of axios cannot be sent from a worker, and would hide the test. */
-    const answer = async (request: Promise<Row>): Promise<Row> =>
-      await request.catch(({ response }) => response)
-    const post = async (path: string, body: object = {}): Promise<Row> =>
-      await answer(api.post(`${ENTRIES}${path}`, body, admin))
-    /** A change that has to succeed. Gives back the entry. */
-    const change = async (path: string, body: object = {}): Promise<Row> => {
-      const { status, data } = await post(path, body)
-      expect({ path, status, errors: data.errors ?? data.message }).toEqual({
-        path,
-        status: 200,
-        errors: undefined,
-      })
-      return data.entry
-    }
-    const publish = async ({ id, draft }: Row, more: object = {}) =>
-      await change(`/${id}/publish`, { revision: draft.revision, ...more })
     const save = async ({ id, draft }: Row, changes: Row) => {
       const { title, slug, sales_channel_ids, fields, translations, blocks } =
         draft
@@ -136,7 +131,7 @@ medusaIntegrationTestRunner({
             ...(locale && { "x-medusa-locale": locale }),
           },
         })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const slugs = async (
       query = "",
       options: Parameters<typeof visit>[1] = {}
@@ -149,50 +144,15 @@ medusaIntegrationTestRunner({
     const list = async (query: string): Promise<Row> =>
       (await answer(api.get(`${ENTRIES}?${query}`, admin))).data
 
+    const keyOf = async (...channels: string[]) =>
+      (await createStorefront(...channels)).headers["x-publishable-api-key"]!
+
     beforeEach(async () => {
-      const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({
-        input: { salesChannelsData: [{ name: "Webshop" }, { name: "Outlet" }] },
-      })
-      webshop = channels[0].id
-      outlet = channels[1].id
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: ["Webshop", "Both"].map((title) => ({
-            title,
-            type: "publishable" as const,
-            created_by: "",
-          })),
-        },
-      })
-      const keyOf = (title: string) => keys.find((key) => key.title === title)!
-      webshopKey = keyOf("Webshop").token
-      bothKey = keyOf("Both").token
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keyOf("Webshop").id, add: [webshop] },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keyOf("Both").id, add: [webshop, outlet] },
-      })
-
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, { supported_locales: [{ locale_code: DE }] })
+      ;[webshop, outlet] = await createChannels("Webshop", "Outlet")
+      webshopKey = await keyOf(webshop)
+      bothKey = await keyOf(webshop, outlet)
+      admin = await signIn("Anna")
+      await setStoreLocales(DE)
     })
 
     it("has what it needs in the answer for a post, in two languages", async () => {
@@ -490,19 +450,6 @@ medusaIntegrationTestRunner({
         (await visit("/post/one")).data.entry.fields.categories.map(
           ({ slug }: Row) => slug
         )
-      /** Waits until one change waits for a lock in the database. */
-      const untilOneWaits = async () => {
-        let count = 0
-        for (let tries = 0; count !== 1 && tries < 100; tries++) {
-          await new Promise((resolve) => setTimeout(resolve, 50))
-          const { rows } = await dbConnection.raw(
-            `select count(*)::int as count from pg_stat_activity
-             where datname = current_database() and wait_event_type = 'Lock'`
-          )
-          count = rows[0].count
-        }
-        expect(count).toBe(1)
-      }
       /** The table: a post, a category and its place. */
       const stored = async (): Promise<[string, string, number][]> => {
         const { rows } = await dbConnection.raw(
@@ -612,7 +559,7 @@ medusaIntegrationTestRunner({
         )
         // It has seen that the category is there, and waits for it.
         const publishing = publish(one)
-        await untilOneWaits()
+        await untilWaiting()
         await holder.raw("delete from storefront_studio_entry where id = ?", [
           care.id,
         ])

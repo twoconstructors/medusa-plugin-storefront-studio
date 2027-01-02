@@ -20,6 +20,8 @@ import {
   tab,
   toggle as bar,
   watchChanges,
+  waitPastSave,
+  waitPastRetry,
 } from "./editor"
 import { expect, fillLogin, openAdmin, PHONE, signIn, test, titles } from "./test"
 
@@ -176,7 +178,7 @@ test("a save without a name says so, and nothing is sent any more", async ({
   )
   await expect(button(page, "Try again")).toBeHidden()
   await field(page, "Title").fill("Mine too")
-  await page.waitForTimeout(1_000)
+  await waitPastSave(page)
   expect(sent).toHaveLength(1)
   await expect(progress(page)).toHaveText("Not saved")
 
@@ -223,7 +225,7 @@ test("a lost connection that comes back needs no click", async ({
   await expect(progress(page)).toHaveText("Not saved")
   await expect(alert(page)).toContainText("Saving is tried again by itself.")
   await field(page, "Title").fill("All about us")
-  await page.waitForTimeout(1_000)
+  await waitPastSave(page)
   await expect(progress(page)).toHaveText("Not saved")
   await expect(field(page, "Title")).toHaveValue("All about us")
   await expect(field(page, "Title")).toBeFocused()
@@ -311,8 +313,7 @@ test("a create whose answer is lost is not repeated unseen", async ({
 
   await expect(alert(page)).toContainText("it may exist already")
   await field(page, "Title").fill("Contact us")
-  // Longer than the first wait for a connection.
-  await page.waitForTimeout(3_000)
+  await waitPastRetry(page)
   expect(sent).toHaveLength(1)
   expect((await get(ENTRIES)).count).toBe(1)
 

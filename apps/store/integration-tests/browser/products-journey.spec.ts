@@ -21,8 +21,6 @@ import { expect, openAdmin, setLocales } from "./test"
 const DE = "de-DE"
 
 test.beforeEach(({ get, post }) => setLocales(get, post, DE))
-test.afterEach(({ get, post }) => setLocales(get, post))
-
 test("a product is described, translated and published, and then deleted", async ({
   page,
   context,

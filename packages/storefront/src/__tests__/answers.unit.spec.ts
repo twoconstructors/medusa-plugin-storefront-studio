@@ -324,7 +324,7 @@ describe("the types of the answers", () => {
 
   it("have every network of a social link", () => {
     const { social_links } = contentTypes.get("settings")!.fields
-    const { network } = social_links.kind === "list" ? social_links.fields : {}
+    const { network } = social_links!.kind === "list" ? social_links!.fields : {}
     expect(network?.options?.map(({ value }) => value)).toEqual(
       Object.keys(networks)
     )

@@ -30,7 +30,14 @@ import {
   type LiveRow,
 } from "../live"
 import type { Internals } from "./internals"
-import { addDates, containing, isLiveVersion, read, textArray } from "./sql"
+import {
+  addDates,
+  containing,
+  countOf,
+  isLiveVersion,
+  read,
+  textArray,
+} from "./sql"
 
 /* The library of images, and where an image is used. */
 
@@ -86,11 +93,7 @@ export async function listImages_(
   const from = `from storefront_studio_image i
     where i.deleted_at is null
       ${conditions.map((condition) => `and ${condition}`).join(" ")}`
-  const [{ count }] = await read<{ count: string }>(
-    `select count(*) as count ${from}`,
-    values,
-    sharedContext
-  )
+  const count = await countOf(from, values, sharedContext)
   const rows = await read<ImageRow>(
     `select i.* ${from}
      order by ${imagesSortedBy[page.order]}, i.id desc limit ? offset ?`,
@@ -103,7 +106,7 @@ export async function listImages_(
   )
   return {
     images: rows.map((row) => toImage(row, usageCounts.get(row.id) ?? 0)),
-    count: Number(count),
+    count,
   }
 }
 

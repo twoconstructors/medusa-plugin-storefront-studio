@@ -22,7 +22,7 @@ export async function GET(
   )
   const entry = await toAdminEntry(
     req.scope,
-    await service.retrieveEntry(req.params.id)
+    await service.retrieveEntry(req.params.id!)
   )
   res.json({ entry })
 }
@@ -35,7 +35,7 @@ export async function POST(
     const { result } = await storefrontStudioSaveDraftWorkflow(req.scope).run({
       input: {
         ...req.validatedBody,
-        id: req.params.id,
+        id: req.params.id!,
         user_id: userIdOf(req),
       },
     })
@@ -52,7 +52,7 @@ export async function DELETE(
     const { result } = await storefrontStudioDeleteEntryWorkflow(
       req.scope
     ).run({
-      input: { id: req.params.id },
+      input: { id: req.params.id! },
     })
     res.json({ id: result.id, object: "entry", deleted: true })
   })

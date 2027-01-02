@@ -1,7 +1,6 @@
 /** "Open page" after a publish, and "Open live page" in the list's menu. */
 import type { Page } from "@playwright/test"
 import {
-  button,
   close,
   editor,
   ENTRIES,

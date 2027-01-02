@@ -1,25 +1,25 @@
 /** The questions of an FAQ block: a list whose items have rows of their own. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { MedusaError, Modules } from "@medusajs/framework/utils"
+import { MedusaError } from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
 import { storefrontStudioPublishEntryWorkflow } from "medusa-plugin-storefront-studio/workflows"
+import {
+  DE,
+  ENTRIES,
+  FR,
+  helpersOf,
+  problems,
+  requestsOf,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
-
-const ENTRIES = "/admin/content/entries"
-const DE = "de-DE"
-const FR = "fr-FR"
 
 const failStep = createStep(
   "test-fail-lists",
@@ -38,29 +38,19 @@ const failingPublishWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    type Config = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      medusa,
+      signIn,
+      setStoreLocales,
+      createChannels,
+      createStorefront,
+    } = helpersOf(suite)
+    const { post, change, read: get, publish } = requestsOf(suite, () => admin)
+
     let admin: Config
     let storefront: Config
-
-    const medusa = () => getContainer().resolve(Modules.TRANSLATION)
-
-    const post = async (path: string, body: object = {}): Promise<any> =>
-      await api
-        .post(`${ENTRIES}${path}`, body, admin)
-        .catch(({ response }) => response)
-    /** A change that has to succeed. Gives back the entry. */
-    const change = async (path: string, body: object = {}): Promise<Row> => {
-      const { status, data } = await post(path, body)
-      expect({ path, status, errors: data.errors }).toEqual({
-        path,
-        status: 200,
-      })
-      return data.entry
-    }
-    const get = async (id: string): Promise<Row> =>
-      (await api.get(`${ENTRIES}/${id}`, admin)).data.entry
 
     const HELP = { title: "Help", slug: "help" }
     const create = async (...blocks: object[]) =>
@@ -73,16 +63,6 @@ medusaIntegrationTestRunner({
     })
     const save = async (id: string, revision: number, ...blocks: object[]) =>
       await change(`/${id}`, draft(revision, ...blocks))
-    const publish = async (id: string, revision = 1) =>
-      await change(`/${id}/publish`, { revision })
-    /** The path and the code of each error of an answer. */
-    const problems = ({ status, data }: Row): string[] => {
-      expect({ status, code: data.code }).toEqual({
-        status: 400,
-        code: "invalid_content",
-      })
-      return data.errors.map(({ path, code }: Row) => `${path} ${code}`)
-    }
 
     const question = (text: string, more: object = {}) => ({
       fields: { question: text, answer: `${text} Yes.` },
@@ -127,45 +107,17 @@ medusaIntegrationTestRunner({
       })
       const { status } = await api.post(
         "/admin/translations/batch",
-        { update: [{ id: found.id, translations }] },
+        { update: [{ id: found!.id, translations }] },
         admin
       )
       expect(status).toBe(200)
     }
 
     beforeEach(async () => {
-      const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({ input: { salesChannelsData: [{ name: "Webshop" }] } })
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [channels[0].id] },
-      })
-      storefront = { headers: { "x-publishable-api-key": keys[0].token } }
-
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: [{ locale_code: DE }, { locale_code: FR }],
-      })
+      const [channel] = await createChannels("Webshop")
+      storefront = await createStorefront(channel)
+      admin = await signIn("Anna")
+      await setStoreLocales(DE, FR)
     })
 
     describe("the id of a question", () => {
@@ -186,27 +138,27 @@ medusaIntegrationTestRunner({
             [DE]: { question: { value: "A auf Deutsch?", original: "A?" } },
           },
         })
-        expect(new Set(idsOf([a, b, c])).size).toBe(3)
+        expect(new Set(idsOf([a!, b!, c!])).size).toBe(3)
 
         // Down, and into another block.
         const saved = await save(
           entry.id,
           1,
-          withQuestions(first, [b]),
-          withQuestions(second, [question("New?"), c, a])
+          withQuestions(first, [b!]),
+          withQuestions(second, [question("New?"), c!, a!])
         )
         expect(questionsOf(saved)).toEqual([b])
         const [added, ...others] = questionsOf(saved, 1)
         expect(others).toEqual([c, a])
-        expect(added.id).toMatch(/^sffaqitem_/)
-        expect(idsOf([a, b, c])).not.toContain(added.id)
+        expect(added!.id).toMatch(/^sffaqitem_/)
+        expect(idsOf([a!, b!, c!])).not.toContain(added!.id)
       })
 
       it("comes back with a removal that is undone", async () => {
         const entry = await create(faq([question("A?"), question("B?")]))
         const [block] = entry.draft.blocks
         const [a] = questionsOf(entry)
-        await save(entry.id, 1, withQuestions(block, [a]))
+        await save(entry.id, 1, withQuestions(block, [a!]))
         const undone = await save(entry.id, 2, block)
         expect(undone.draft.blocks).toEqual([block])
 
@@ -231,7 +183,7 @@ medusaIntegrationTestRunner({
 
         expect(
           await refusal(
-            a,
+            a!,
             { ...b, id: "sffaq_1" },
             { ...b, id: "sffaqitem" },
             { ...b, id: "sfhero_1" }
@@ -241,15 +193,15 @@ medusaIntegrationTestRunner({
           `${list}.2.id invalid_id`,
           `${list}.3.id invalid_id`,
         ])
-        expect(await refusal(a, b, { ...b, fields: {} })).toEqual([
-          `${list}.${b.id}.id duplicate_id`,
+        expect(await refusal(a!, b!, { ...b, fields: {} })).toEqual([
+          `${list}.${b!.id}.id duplicate_id`,
         ])
         // The block's id is one of a question here, and a question's of a block.
         expect(
           problems(
             await post(
               `/${entry.id}`,
-              draft(1, { ...faq([{ id: block.id }]), id: a.id })
+              draft(1, { ...faq([{ id: block.id }]), id: a!.id })
             )
           )
         ).toEqual([
@@ -258,7 +210,7 @@ medusaIntegrationTestRunner({
         ])
         expect(
           problems(
-            await post("", { type: "page", blocks: [faq([question("C?"), a])] })
+            await post("", { type: "page", blocks: [faq([question("C?"), a!])] })
           )
         ).toEqual(["blocks.0.fields.questions.1.id invalid_id"])
         expect(await get(entry.id)).toEqual(entry)
@@ -278,16 +230,16 @@ medusaIntegrationTestRunner({
         const [block] = entry.draft.blocks
         const answer = await post(
           `/${entry.id}`,
-          draft(1, withQuestions(block, [question("New?"), taken]))
+          draft(1, withQuestions(block, [question("New?"), taken!]))
         )
         expect(problems(answer)).toEqual([
-          `blocks.${block.id}.fields.questions.${taken.id}.id duplicate_id`,
+          `blocks.${block.id}.fields.questions.${taken!.id}.id duplicate_id`,
         ])
         // In a block without an id, which its position stands for.
         expect(
-          problems(await post(`/${entry.id}`, draft(1, faq([taken]))))
+          problems(await post(`/${entry.id}`, draft(1, faq([taken!]))))
         ).toEqual([
-          `blocks.0.fields.questions.${taken.id}.id duplicate_id`,
+          `blocks.0.fields.questions.${taken!.id}.id duplicate_id`,
         ])
         expect(await get(entry.id)).toEqual(entry)
       })
@@ -311,12 +263,12 @@ medusaIntegrationTestRunner({
           {
             id: first.id,
             type: "faq",
-            fields: { heading: "Questions", questions: live(a, b, c) },
+            fields: { heading: "Questions", questions: live(a!, b!, c!) },
           },
           {
             id: second.id,
             type: "faq",
-            fields: { heading: "Questions", questions: live(d) },
+            fields: { heading: "Questions", questions: live(d!) },
           },
         ])
         const itsRows = async (blockId: string) =>
@@ -324,7 +276,7 @@ medusaIntegrationTestRunner({
             .filter(({ block_id }) => block_id === blockId)
             .map(({ id, entry_id, rank }) => ({ id, entry_id, rank }))
         expect(await itsRows(first.id)).toEqual(
-          [a, b, c].map(({ id }, rank) => ({ id, entry_id: entry.id, rank }))
+          [a!, b!, c!].map(({ id }, rank) => ({ id, entry_id: entry.id, rank }))
         )
 
         // B is removed, and A goes to the other block.
@@ -333,16 +285,16 @@ medusaIntegrationTestRunner({
           entry.id,
           1,
           withQuestions(first, [changed, question("New?")]),
-          withQuestions(second, [d, a])
+          withQuestions(second, [d!, a!])
         )
-        expect((await visit())[0].fields.questions).toEqual(live(a, b, c))
+        expect((await visit())[0]!.fields.questions).toEqual(live(a!, b!, c!))
         await publish(entry.id, 2)
         const [, added] = questionsOf(saved)
         const [now, other] = await visit()
-        expect(now.fields.questions).toEqual(live(changed, added))
-        expect(other.fields.questions).toEqual(live(d, a))
+        expect(now!.fields.questions).toEqual(live(changed, added!))
+        expect(other!.fields.questions).toEqual(live(d!, a!))
         expect(idsOf(await rows()).sort()).toEqual(
-          idsOf([changed, added, d, a]).sort()
+          idsOf([changed, added!, d!, a!]).sort()
         )
       })
 
@@ -358,7 +310,7 @@ medusaIntegrationTestRunner({
           original: await visit(),
           german: await visit(`?locale=${DE}`),
           rows: (await rows()).map(({ updated_at: _time, ...row }) => row),
-          texts: await inMedusa(a.id),
+          texts: await inMedusa(a!.id),
         })
         const before = await live()
         expect(before.rows).toHaveLength(3)
@@ -370,7 +322,7 @@ medusaIntegrationTestRunner({
         await save(
           entry.id,
           1,
-          withQuestions(block, [c, question("New?"), { id: a.id, ...other }])
+          withQuestions(block, [c!, question("New?"), { id: a!.id, ...other }])
         )
         await expect(
           failingPublishWorkflow(getContainer()).run({
@@ -383,8 +335,8 @@ medusaIntegrationTestRunner({
         await publish(entry.id, (await get(entry.id)).draft.revision)
         const texts = ({ fields }: Row) =>
           fields.questions.map(({ fields }: Row) => fields.question)
-        expect(texts((await visit())[0])).toEqual(["C?", "New?", "Aa?"])
-        expect(texts((await visit(`?locale=${DE}`))[0])).toEqual([
+        expect(texts((await visit())[0]!)).toEqual(["C?", "New?", "Aa?"])
+        expect(texts((await visit(`?locale=${DE}`))[0]!)).toEqual([
           "C?",
           "New?",
           "Anders?",
@@ -406,9 +358,9 @@ medusaIntegrationTestRunner({
         const path = `blocks.${block.id}.fields.questions`
         expect(problems(answer)).toEqual([
           `blocks.${empty.id}.fields.questions required`,
-          `${path}.${b.id}.fields.answer required`,
-          `${path}.${c.id}.fields.question required`,
-          `${path}.${c.id}.fields.answer required`,
+          `${path}.${b!.id}.fields.answer required`,
+          `${path}.${c!.id}.fields.question required`,
+          `${path}.${c!.id}.fields.answer required`,
         ])
         expect((await get(entry.id)).status).toBe("draft")
         expect(await rows()).toEqual([])
@@ -465,18 +417,18 @@ medusaIntegrationTestRunner({
               heading: "Fragen",
               questions: [
                 {
-                  id: a.id,
+                  id: a!.id,
                   fields: { question: "A auf Deutsch?", answer: "Ja." },
                 },
-                { id: b.id, fields: { question: "B?", answer: "Nein." } },
-                { id: c.id, fields: c.fields },
+                { id: b!.id, fields: { question: "B?", answer: "Nein." } },
+                { id: c!.id, fields: c!.fields },
               ],
             },
           },
         ])
-        expect((await visit(`?locale=${FR}`))[0].fields.questions[0]).toEqual({
-          id: a.id,
-          fields: a.fields,
+        expect((await visit(`?locale=${FR}`))[0]!.fields.questions[0]).toEqual({
+          id: a!.id,
+          fields: a!.fields,
         })
         expect(await visit()).toHaveLength(2)
       })
@@ -549,7 +501,8 @@ medusaIntegrationTestRunner({
           ])
         )
         block = entry.draft.blocks[0]
-        ;[a, b] = questionsOf(entry)
+        a = questionsOf(entry)[0]!
+        b = questionsOf(entry)[1]!
         await publish(entry.id)
         await edit(a.id, { question: "Wirklich A?", answer: "Doch." })
       })
@@ -596,12 +549,12 @@ medusaIntegrationTestRunner({
           answer: "Ja.",
         })
         // It is used up.
-        expect(questionsOf(published)[1].translations[DE].answer).toEqual({
+        expect(questionsOf(published)[1]!.translations[DE].answer).toEqual({
           value: "Ja.",
           original: "A? Yes.",
         })
         expect(
-          (await visit(`?locale=${DE}`))[0].fields.questions[1].fields
+          (await visit(`?locale=${DE}`))[0]!.fields.questions[1].fields
         ).toEqual({ question: "Wirklich A?", answer: "Ja." })
       })
 
@@ -654,7 +607,7 @@ medusaIntegrationTestRunner({
         })
         expect(questionsOf(restored)).toEqual([a, b])
         await publish(entry.id, 3)
-        expect(idsOf((await visit())[0].fields.questions)).toEqual(idsOf([a, b]))
+        expect(idsOf((await visit())[0]!.fields.questions)).toEqual(idsOf([a!, b!]))
       })
 
       it.each([
@@ -671,14 +624,14 @@ medusaIntegrationTestRunner({
         const [a] = questionsOf(entry)
         await publish(entry.id)
         expect(await rows()).toHaveLength(2)
-        expect(await inMedusa(a.id)).toMatchObject({
+        expect(await inMedusa(a!.id)).toMatchObject({
           question: "A auf Deutsch?",
         })
 
         await act(entry.id)
 
         expect(await rows()).toEqual([])
-        expect(await inMedusa(a.id)).toBeUndefined()
+        expect(await inMedusa(a!.id)).toBeUndefined()
       })
 
       it("shows the questions of the draft in the preview", async () => {
@@ -691,7 +644,7 @@ medusaIntegrationTestRunner({
           1,
           withQuestions(block, [
             { ...b, ...inGerman({ answer: { value: "Ja, B." } }) },
-            { ...a, fields: { ...a.fields, answer: "" } },
+            { ...a, fields: { ...a!.fields, answer: "" } },
           ])
         )
         const { data } = await api.post(
@@ -710,12 +663,12 @@ medusaIntegrationTestRunner({
           ).data.entry.blocks[0].fields.questions
 
         expect(await preview()).toEqual([
-          { id: b.id, fields: b.fields },
-          { id: a.id, fields: { question: "A?", answer: "" } },
+          { id: b!.id, fields: b!.fields },
+          { id: a!.id, fields: { question: "A?", answer: "" } },
         ])
         expect(await preview(`?locale=${DE}`)).toEqual([
-          { id: b.id, fields: { question: "B?", answer: "Ja, B." } },
-          { id: a.id, fields: { question: "A auf Deutsch?", answer: "" } },
+          { id: b!.id, fields: { question: "B?", answer: "Ja, B." } },
+          { id: a!.id, fields: { question: "A auf Deutsch?", answer: "" } },
         ])
       })
     })

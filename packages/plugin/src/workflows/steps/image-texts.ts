@@ -82,7 +82,7 @@ export async function saveImage(
           reference_id: id,
           locale,
           field: FIELD,
-          from: before[locale],
+          from: before[locale] ?? "",
           to,
         }))
         .filter(({ from, to }) => from !== to)

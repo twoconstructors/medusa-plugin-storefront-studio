@@ -79,46 +79,42 @@ test("old addresses say their language, and that they lead nowhere offline", asy
   create,
 }) => {
   await setLocales(get, post, DE)
-  try {
-    const id = await create({ translations: { [DE]: { slug: "wir" } } })
-    await post(`${ENTRIES}/${id}`, {
-      revision: 1,
-      title: "About",
-      slug: "about-us",
-      translations: { [DE]: { slug: "firma" } },
-    })
-    await post(`${ENTRIES}/${id}/publish`, { revision: 2 })
-    await openAdmin(page, `${PATH}/${id}`)
-    await tab(page, "Settings").click()
-    await expect(oldAddresses(page)).toHaveText(["/aboutEvery language"])
-    await editor(page).getByRole("combobox", { name: "Language" }).click()
-    await page.getByRole("option", { name: /^German/ }).click()
-    await expect(oldAddresses(page)).toHaveText(["/wirGerman"])
+  const id = await create({ translations: { [DE]: { slug: "wir" } } })
+  await post(`${ENTRIES}/${id}`, {
+    revision: 1,
+    title: "About",
+    slug: "about-us",
+    translations: { [DE]: { slug: "firma" } },
+  })
+  await post(`${ENTRIES}/${id}/publish`, { revision: 2 })
+  await openAdmin(page, `${PATH}/${id}`)
+  await tab(page, "Settings").click()
+  await expect(oldAddresses(page)).toHaveText(["/aboutEvery language"])
+  await editor(page).getByRole("combobox", { name: "Language" }).click()
+  await page.getByRole("option", { name: /^German/ }).click()
+  await expect(oldAddresses(page)).toHaveText(["/wirGerman"])
 
-    await post(`${ENTRIES}/${id}/unpublish`, {})
-    await page.reload()
-    await tab(page, "Settings").click()
-    await expect(
-      editor(page).getByText(
-        "They lead to the address above once this is published again."
-      )
-    ).toBeVisible()
+  await post(`${ENTRIES}/${id}/unpublish`, {})
+  await page.reload()
+  await tab(page, "Settings").click()
+  await expect(
+    editor(page).getByText(
+      "They lead to the address above once this is published again."
+    )
+  ).toBeVisible()
 
-    // Without the language, its old address leads nowhere.
-    await setLocales(get, post)
-    await page.reload()
-    await tab(page, "Settings").click()
-    await expect(oldAddresses(page)).toHaveText(["/about-us", "/about"])
-    await page.route(`**${ENTRIES}/${id}`, async (route) => {
-      const { entry } = await (await route.fetch()).json()
-      await route.fulfill({ json: { entry: { ...entry, old_addresses: null } } })
-    })
-    await page.reload()
-    await tab(page, "Settings").click()
-    await expect(
-      editor(page).getByText("The old addresses could not be loaded.")
-    ).toBeVisible()
-  } finally {
-    await setLocales(get, post)
-  }
+  // Without the language, its old address leads nowhere.
+  await setLocales(get, post)
+  await page.reload()
+  await tab(page, "Settings").click()
+  await expect(oldAddresses(page)).toHaveText(["/about-us", "/about"])
+  await page.route(`**${ENTRIES}/${id}`, async (route) => {
+    const { entry } = await (await route.fetch()).json()
+    await route.fulfill({ json: { entry: { ...entry, old_addresses: null } } })
+  })
+  await page.reload()
+  await tab(page, "Settings").click()
+  await expect(
+    editor(page).getByText("The old addresses could not be loaded.")
+  ).toBeVisible()
 })

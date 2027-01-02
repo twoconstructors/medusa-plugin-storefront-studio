@@ -1,9 +1,8 @@
 /** What an admin sees of the messages from contact forms, and deletes. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
 import deleteOldFormMessages from "medusa-plugin-storefront-studio/jobs/storefront-studio-old-form-messages"
 import { storefrontStudioSubmitFormWorkflow } from "medusa-plugin-storefront-studio/workflows"
+import { helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -11,27 +10,30 @@ const URL = "/admin/content/form-messages"
 const MANY = 10_000
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const { signIn } = helpersOf(suite)
+
+    let admin: Config
 
     /** The answer to a request, also when it is an error. */
     const get = async (path = "", params: object = {}) =>
       await api
         .get(`${URL}${path}`, { ...admin, params })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const remove = async (id: string) =>
-      await api.delete(`${URL}/${id}`, admin).catch(({ response }) => response)
+      await api.delete(`${URL}/${id}`, admin).catch(({ response }: Row) => response)
 
     const removeAll = async (body: object) =>
       await api
         .post(`${URL}/batch`, body, admin)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const stored = async (): Promise<string[]> =>
       (
         await dbConnection.raw(
           "select id from storefront_studio_form_submission order by id"
         )
-      ).rows.map(({ id }) => id)
+      ).rows.map(({ id }: Row) => id)
 
     /** A message, received at noon on this day of December. Returns its id. */
     const receive = async (
@@ -66,26 +68,11 @@ medusaIntegrationTestRunner({
     const names = async (params: object) => {
       const { status, data } = await get("", params)
       expect({ status, message: data.message }).toEqual({ status: 200 })
-      return [data.count, data.form_messages.map(({ name }) => name)]
+      return [data.count, data.form_messages.map(({ name }: Row) => name)]
     }
 
     beforeEach(async () => {
-      const email = "anna@example.com"
-      const password = "supersecret"
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: { email, password } })
-      await createUserAccountWorkflow(getContainer()).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email, first_name: "Anna" },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password,
-      })
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
+      admin = await signIn("Anna")
     })
 
     it("is read with where it came from", async () => {
@@ -331,7 +318,7 @@ medusaIntegrationTestRunner({
         limit: MANY,
       })
       expect(data.form_messages[0]).toEqual({ id: expect.any(String) })
-      const ids: string[] = data.form_messages.map(({ id }) => id)
+      const ids: string[] = data.form_messages.map(({ id }: Row) => id)
       expect(new Set(ids).size).toBe(MANY)
       const rest = await get("", { ...params, offset: MANY })
       const last = rest.data.form_messages[0].id

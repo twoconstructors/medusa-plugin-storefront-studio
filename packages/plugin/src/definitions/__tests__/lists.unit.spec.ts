@@ -86,7 +86,7 @@ describe("a list in a draft", () => {
       { type: "faq" },
       { type: "faq", fields: { questions: null } },
     ])
-    expect(blocks[0].fields).toEqual({
+    expect(blocks[0]!.fields).toEqual({
       heading: "Help",
       questions: [
         {
@@ -100,8 +100,8 @@ describe("a list in a draft", () => {
         { fields: { question: "", answer: "" }, translations: {} },
       ],
     })
-    expect(blocks[1].fields.questions).toEqual([])
-    expect(blocks[2].fields.questions).toEqual([])
+    expect(blocks[1]!.fields.questions).toEqual([])
+    expect(blocks[2]!.fields.questions).toEqual([])
   })
 
   it("is refused with the path of what is wrong, in a publish too", () => {
@@ -288,7 +288,7 @@ describe("what goes through content", () => {
       { id: "img_1", path: "blocks.g.fields.slides.1.fields.image", locale: null },
     ])
     // Its type is not there any more, so nobody shows its images.
-    const gone = { ...content.blocks[0], type: "gone" }
+    const gone = { ...content.blocks[0]!, type: "gone" }
     expect(imageReferences("page", { ...content, blocks: [gone] })).toEqual([])
   })
 
@@ -404,18 +404,18 @@ describe("what goes through content", () => {
         "de-DE": { question: { value: "Warum?", original: "Why?" } },
       },
     }
-    expect(block.fields.questions).toEqual([item])
+    expect(block!.fields.questions).toEqual([item])
 
     const { id: _id, ...copy } = item
-    expect(withoutIds(block)).toEqual({
+    expect(withoutIds(block!)).toEqual({
       type: "faq",
       locales: null,
       fields: { heading: "Help", questions: [copy] },
       translations: {},
     })
     // The original is as it was.
-    expect(block.id).toBe("faq_1")
-    expect(block.fields.questions).toEqual([item])
+    expect(block!.id).toBe("faq_1")
+    expect(block!.fields.questions).toEqual([item])
   })
 })
 
@@ -455,7 +455,7 @@ describe("a list in a content type", () => {
   it("shares its ids with the blocks", () => {
     const type: ContentTypeDefinition = {
       ...page,
-      fields: { links: settings.fields.social_links },
+      fields: { links: settings.fields.social_links! },
     }
     const { errors } = checkDraft(type, {
       fields: { links: [link("a"), link("b")] },
@@ -491,7 +491,7 @@ describe("a list in a content type", () => {
   it("is counted, and loses what was decided about Medusa's texts", () => {
     const type: ContentTypeDefinition = {
       ...page,
-      fields: { questions: blockTypes.get("faq")!.fields.questions },
+      fields: { questions: blockTypes.get("faq")!.fields.questions! },
     }
     const { content } = checkDraft(type, {
       title: "Help",

@@ -16,7 +16,7 @@ const getCodes = cache(async (): Promise<string[]> => {
   return locales.map(({ code }) => code)
 })
 
-const shortOf = (code: string) => code.split("-")[0].toLowerCase()
+const shortOf = (code: string) => code.replace(/-.*/, "").toLowerCase()
 
 /** `lv` for `lv-LV`, or the whole code when there is another Latvian. */
 const partOf = (code: string, codes: string[]) =>

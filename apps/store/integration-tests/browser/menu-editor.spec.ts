@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test"
 import { changesDialog, ENTRIES, liveMessage, prompt, publishSummary, putFinger, startingWith, summary, tapHeight } from "./editor"
 import { DE, item, PATH, test, toast } from "./menus"
 import { tooWide } from "./settings"
-import { expect, openAdmin, PHONE } from "./test"
+import { expect, openAdmin, PHONE, type Row } from "./test"
 
 const form = (page: Page) => page.locator(".sfs-menu-editor")
 const button = (page: Page, name: string) =>
@@ -62,7 +62,7 @@ async function pick(page: Page, field: string, value: string, title?: string) {
 const storedTree =
   (get: (path: string) => Promise<any>, id: string) => async () =>
     (await get(`${ENTRIES}/${id}`)).entry.draft.fields.items.map(
-      ({ fields }) => ">".repeat(fields.depth) + fields.label
+      ({ fields }: Row) => ">".repeat(fields.depth) + fields.label
     )
 
 const SHOP = [

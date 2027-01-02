@@ -96,31 +96,27 @@ test("an old address leads to the page in its language", async ({
   post,
 }) => {
   await setLocales(get, post, DE)
-  try {
-    const id = await create({
-      slug: "about",
-      translations: { [DE]: { slug: "wir" } },
-    })
-    await move(id, {
-      slug: "about-us",
-      translations: { [DE]: { slug: "firma/wir" } },
-    })
+  const id = await create({
+    slug: "about",
+    translations: { [DE]: { slug: "wir" } },
+  })
+  await move(id, {
+    slug: "about-us",
+    translations: { [DE]: { slug: "firma/wir" } },
+  })
 
-    expectRedirect(await ask("/de/wir"), "/de/firma/wir")
-    expectRedirect(await ask("/de/about"), "/de/firma/wir")
-    expectRedirect(await ask("/about"), "/about-us")
-    expect((await ask("/wir")).status()).toBe(404)
+  expectRedirect(await ask("/de/wir"), "/de/firma/wir")
+  expectRedirect(await ask("/de/about"), "/de/firma/wir")
+  expectRedirect(await ask("/about"), "/about-us")
+  expect((await ask("/wir")).status()).toBe(404)
 
-    // The storefront takes `de` for the language, and would go round in circles.
-    const first = await create({ slug: "kontakt" })
-    const second = await create({ slug: "team" })
-    await move(first, { slug: "de/team" })
-    await move(second, { slug: "de/kontakt" })
-    for (const path of ["/de/kontakt", "/de/team", "/kontakt"]) {
-      expect((await ask(path)).status(), path).toBe(404)
-    }
-  } finally {
-    await setLocales(get, post)
+  // The storefront takes `de` for the language, and would go round in circles.
+  const first = await create({ slug: "kontakt" })
+  const second = await create({ slug: "team" })
+  await move(first, { slug: "de/team" })
+  await move(second, { slug: "de/kontakt" })
+  for (const path of ["/de/kontakt", "/de/team", "/kontakt"]) {
+    expect((await ask(path)).status(), path).toBe(404)
   }
 })
 
@@ -245,38 +241,34 @@ test("a typed redirect is for every language, or for an address with one", async
   post,
 }) => {
   await setLocales(get, post, DE)
-  try {
-    const page = await create({
-      slug: "typed-about",
-      translations: { [DE]: { slug: "typed-ueber" } },
-    })
-    const target = { reference: "page", reference_id: page }
-    await post(REDIRECTS, { path: "/old-about", ...target })
-    await post(REDIRECTS, { path: "/de/alt.html", ...target })
-    await post(REDIRECTS, { path: "/old-path", url: "/new-path" })
-    await post(REDIRECTS, { path: "/old-german", url: "/de/typed-ueber" })
-    await post(REDIRECTS, { path: "/de/english", url: "/english" })
+  const page = await create({
+    slug: "typed-about",
+    translations: { [DE]: { slug: "typed-ueber" } },
+  })
+  const target = { reference: "page", reference_id: page }
+  await post(REDIRECTS, { path: "/old-about", ...target })
+  await post(REDIRECTS, { path: "/de/alt.html", ...target })
+  await post(REDIRECTS, { path: "/old-path", url: "/new-path" })
+  await post(REDIRECTS, { path: "/old-german", url: "/de/typed-ueber" })
+  await post(REDIRECTS, { path: "/de/english", url: "/english" })
 
-    expectRedirect(await ask("/old-about"), "/typed-about")
-    expectRedirect(await ask("/de/old-about"), "/de/typed-ueber")
-    expectRedirect(await ask("/de/alt.html"), "/de/typed-ueber")
-    expect((await ask("/alt.html")).status()).toBe(404)
-    expectRedirect(await ask("/de/old-path"), "/de/new-path")
-    expectRedirect(await ask("/old-german"), "/de/typed-ueber")
-    expectRedirect(await ask("/de/english"), "/english")
+  expectRedirect(await ask("/old-about"), "/typed-about")
+  expectRedirect(await ask("/de/old-about"), "/de/typed-ueber")
+  expectRedirect(await ask("/de/alt.html"), "/de/typed-ueber")
+  expect((await ask("/alt.html")).status()).toBe(404)
+  expectRedirect(await ask("/de/old-path"), "/de/new-path")
+  expectRedirect(await ask("/old-german"), "/de/typed-ueber")
+  expectRedirect(await ask("/de/english"), "/english")
 
-    // The store cannot know that these come back with a language.
-    for (const [path, url] of [
-      ["/self", "/de/self"],
-      ["/eins", "/de/zwei"],
-      ["/zwei", "/eins"],
-    ]) {
-      await post(REDIRECTS, { path, url })
-    }
-    for (const path of ["/self", "/de/self", "/eins", "/de/zwei", "/de/eins"]) {
-      expect((await ask(path)).status(), path).toBe(404)
-    }
-  } finally {
-    await setLocales(get, post)
+  // The store cannot know that these come back with a language.
+  for (const [path, url] of [
+    ["/self", "/de/self"],
+    ["/eins", "/de/zwei"],
+    ["/zwei", "/eins"],
+  ]) {
+    await post(REDIRECTS, { path, url })
+  }
+  for (const path of ["/self", "/de/self", "/eins", "/de/zwei", "/de/eins"]) {
+    expect((await ask(path)).status(), path).toBe(404)
   }
 })

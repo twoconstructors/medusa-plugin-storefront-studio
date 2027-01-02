@@ -67,7 +67,7 @@ async function openInFrame(page: Page, site: string, address: string) {
     send: (message: object) =>
       page.evaluate(
         ([data, origin]) =>
-          window.frames[0].postMessage(
+          window.frames[0]!.postMessage(
             { source: "storefront-studio", ...(data as object) },
             origin as string
           ),
@@ -258,8 +258,8 @@ test("the preview page shows a draft only with a good token", async ({
     [(await previewOf(id)).replace(/&token=.*/, ""), expired],
     [(await previewOf(id)).replace(/\?.*/, ""), gone],
   ]) {
-    const answer = await page.goto(address)
-    await expect(page.getByRole("main")).toContainText(text)
+    const answer = await page.goto(address!)
+    await expect(page.getByRole("main")).toContainText(text!)
     // Whatever it shows, so that the editor can bring it back.
     const headers = answer!.headers()
     expect(headers["content-security-policy"]).toBe(
@@ -297,24 +297,24 @@ test("the editor's site can show the preview, and refresh it", async ({
   await expect.poll(messages).toEqual([{ data: ready, origin: storefront }])
 
   // A link in a block does not lead away.
-  const address = frame.url()
+  const address = frame!.url()
   await content.getByRole("link", { name: "Contact" }).click()
   await content.getByRole("link", { name: "Read more" }).click()
   await expect(content.getByRole("heading")).toHaveText("Before")
-  expect(frame.url()).toBe(address)
+  expect(frame!.url()).toBe(address)
 
   // The click on the last line has scrolled down.
-  const scrolled = await frame.evaluate(() => window.scrollY)
+  const scrolled = await frame!.evaluate(() => window.scrollY)
   expect(scrolled).toBeGreaterThan(300)
   await post(`${ENTRIES}/${id}`, {
     revision: 1,
     blocks: [hero("After"), blocks[1]],
   })
-  await frame.evaluate(() => (document.body.dataset.isSame = "true"))
+  await frame!.evaluate(() => (document.body.dataset.isSame = "true"))
   await send({ type: "refresh" })
   await expect(content.getByRole("heading")).toHaveText("After")
   await expect(content.locator("body")).toHaveAttribute("data-is-same", "true")
-  expect(await frame.evaluate(() => window.scrollY)).toBeGreaterThan(300)
+  expect(await frame!.evaluate(() => window.scrollY)).toBeGreaterThan(300)
 })
 
 test("a new token brings back a preview that has expired", async ({
@@ -337,7 +337,7 @@ test("a new token brings back a preview that has expired", async ({
   await send({ type: "token", token })
 
   await expect(content.getByRole("heading")).toHaveText("Before")
-  await expect.poll(() => frame.url()).toBe(await previewOf(id, token))
+  await expect.poll(() => frame!.url()).toBe(await previewOf(id, token))
 
   // It is used from now on, and the page is still the same.
   await post(`${ENTRIES}/${id}`, { revision: 1, blocks: [hero("After")] })
@@ -364,6 +364,6 @@ test("another site cannot show the preview", async ({
   )
 
   await refused
-  await expect.poll(() => frame.url()).toMatch(/^chrome-error:/)
+  await expect.poll(() => frame!.url()).toMatch(/^chrome-error:/)
   await expect(content.getByText("Not published yet")).toHaveCount(0)
 })

@@ -133,6 +133,6 @@ export function labelOf(
   { fields }: { fields: Record<string, { label?: string }> },
   name: string
 ): string {
-  const label = fields[name].label ?? name.replace(/_/g, " ")
+  const label = fields[name]?.label ?? name.replace(/_/g, " ")
   return label.charAt(0).toUpperCase() + label.slice(1)
 }

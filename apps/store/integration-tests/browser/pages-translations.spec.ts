@@ -68,8 +68,6 @@ test.describe("with two languages", () => {
   test.beforeEach(({ get, post }) =>
     setLocales(get, post, "fr-FR", "de-DE", "en-US")
   )
-  test.afterEach(({ get, post }) => setLocales(get, post))
-
   test("the column sums up the languages that are on", async ({
     page,
     post,
@@ -95,7 +93,7 @@ test.describe("with two languages", () => {
       ["French off", "All ready"],
       ["All off", "All ready"],
     ]) {
-      await expect(cells(page, title).nth(3)).toHaveText(text, {
+      await expect(cells(page, title!).nth(3)).toHaveText(text!, {
         useInnerText: true,
       })
     }
@@ -432,11 +430,7 @@ test("a language added meanwhile is seen without a reload", async ({
   // The address changes first. A Back before the screen does would not load the list again.
   await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible()
   await setLocales(get, post, "de-DE")
-  try {
-    await page.goBack()
-    await expect(columns(page).nth(3)).toHaveText("Translations")
-    await expect(mark(page, "Untouched")).toHaveText("Not started")
-  } finally {
-    await setLocales(get, post)
-  }
+  await page.goBack()
+  await expect(columns(page).nth(3)).toHaveText("Translations")
+  await expect(mark(page, "Untouched")).toHaveText("Not started")
 })

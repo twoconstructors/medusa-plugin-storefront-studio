@@ -31,6 +31,20 @@ export function timeOf(
   return date ? new Date(date).getTime() : undefined
 }
 
+/** How many rows there are, `from` being the SQL from that word on. */
+export async function countOf(
+  from: string,
+  values: (string | number)[],
+  sharedContext: Context
+): Promise<number> {
+  const [row] = await read<{ count: string }>(
+    `select count(*) as count ${from}`,
+    values,
+    sharedContext
+  )
+  return Number(row?.count)
+}
+
 /** A page of what is selected, and the number of rows on all pages. */
 export async function readPage_<Row>(
   internals: Internals,
@@ -39,17 +53,13 @@ export async function readPage_<Row>(
   { order, offset, limit }: { order: string; offset: number; limit: number },
   sharedContext: Context
 ): Promise<{ rows: Row[]; count: number }> {
-  const [{ count }] = await read<{ count: string }>(
-    `select count(*) as count ${from}`,
-    values,
-    sharedContext
-  )
+  const count = await countOf(from, values, sharedContext)
   const rows = await read<Row>(
     `select ${columns} ${from} order by ${order} limit ? offset ?`,
     [...values, limit, offset],
     sharedContext
   )
-  return { rows, count: Number(count) }
+  return { rows, count }
 }
 
 /** Rows in SQL, from `from` on, with the values for its `?`. */

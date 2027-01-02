@@ -112,7 +112,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **The local file provider** adds only the time in milliseconds to a file's name, so two uploads with one name at the same moment overwrite each other. Give each file a name of its own.
 - **The address of a local file** starts with `http://localhost:9000/static`, unless the provider's `backend_url` says otherwise. On another port, as in the browser tests, an image is stored but not shown, so a test that looks at one answers that request itself.
 - **A file's `content`** is read as base64 only when it is written exactly as Node writes it. With line breaks, without padding or as base64url, its characters are stored instead.
-- **`deleteFiles`** with the S3 provider logs a failure and does not throw, so nobody else learns that a file is left over.
+- **`deleteFiles`** with the S3 provider logs a failure. From Medusa 2.25.9 on it throws too, except for a file that is not there; before, nobody else learned that a file is left over.
 - **`multer`** reads a file's name as Latin-1 unless `defParamCharset` is `"utf8"`. Its errors are no HTTP errors, so Medusa would answer them with a `500`. When it refuses a file, it reads the rest of the request without keeping it, and answers after that.
 
 - **`/admin/uploads`** does not check what a file is. Use our own route with `multer` and a size limit, read the type and size from the bytes, and refuse an SVG with scripts.

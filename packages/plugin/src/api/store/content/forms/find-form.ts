@@ -80,6 +80,8 @@ function onlyOne(
   ofRequest: string[],
   ofForm: string[] | null
 ): string | null {
-  const possible = ofRequest.filter((id) => !ofForm || ofForm.includes(id))
-  return possible.length === 1 ? possible[0] : null
+  const [only, ...others] = ofRequest.filter(
+    (id) => !ofForm || ofForm.includes(id)
+  )
+  return only !== undefined && others.length === 0 ? only : null
 }

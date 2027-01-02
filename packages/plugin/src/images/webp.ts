@@ -31,7 +31,7 @@ export function readWebpSize(file: Buffer): Size | null {
       if (!size) {
         return null
       }
-      isAnimated = isExtended && (chunk.data[0] & ANIMATED) !== 0
+      isAnimated = isExtended && (chunk.data.readUInt8(0) & ANIMATED) !== 0
       hasPixels = !isExtended
     } else if (isAnimated && chunk.type === "ANMF") {
       if (!isFrameOf(size, chunk.data)) {

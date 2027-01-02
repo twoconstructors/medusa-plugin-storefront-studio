@@ -16,7 +16,7 @@ export function readGifSize(file: Buffer): Size | null {
   let width = file.readUInt16LE(6)
   let height = file.readUInt16LE(8)
   let hasFrame = false
-  let at = 13 + colorTableLength(file[10])
+  let at = 13 + colorTableLength(file.readUInt8(10))
 
   while (at < file.length) {
     if (file[at] === END) {
@@ -34,7 +34,7 @@ export function readGifSize(file: Buffer): Size | null {
       }
       hasFrame = true
       // One byte of settings stands between the colors and the pixels.
-      at = skipBlocks(file, at + 10 + colorTableLength(file[at + 9]) + 1)
+      at = skipBlocks(file, at + 10 + colorTableLength(file.readUInt8(at + 9)) + 1)
     } else {
       return null
     }
@@ -50,7 +50,7 @@ function colorTableLength(flags: number): number {
 function skipBlocks(file: Buffer, start: number): number {
   let at = start
   while (at < file.length) {
-    const length = file[at]
+    const length = file.readUInt8(at)
     at += 1 + length
     if (length === 0) {
       return at

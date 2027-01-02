@@ -6,7 +6,7 @@
 import type { Locator, Page } from "@playwright/test"
 import { addUser, answerOf, button, changesDialog, editor, ENTRIES, expectLive, field, holdChanges, PATH, prompt, publishPage, startingWith, tapHeight, toggle } from "./editor"
 import { picker, pickerButton, storeImage, tile } from "./images"
-import { expect, openAdmin, PHONE, setLocales, test } from "./test"
+import { expect, openAdmin, PHONE, setLocales, test, type Row } from "./test"
 
 const DE = "de-DE"
 const NO_FIT =
@@ -196,7 +196,7 @@ test("a Testimonial and a Team are built with the mouse", async ({
   ])
   const ids = saved
     .slice(0, 2)
-    .flatMap(({ id, fields }) => [id, ...fields.members.map(({ id }) => id)])
+    .flatMap(({ id, fields }: Row) => [id, ...fields.members.map(({ id }: Row) => id)])
   expect(new Set(ids).size).toBe(6)
 
   await menu(page, "Team: Who we are").nth(1).click()
@@ -295,7 +295,7 @@ test("a Testimonial and a Team are built with the keyboard", async ({
   await expect(progress(page)).toHaveText("Saved")
 
   const { draft } = (await get(`${ENTRIES}/${entry.id}`)).entry
-  expect(draft.blocks.map(({ fields }) => fields)).toMatchObject([
+  expect(draft.blocks.map(({ fields }: Row) => fields)).toMatchObject([
     { members: [{ fields: { name: "Linus" } }, { fields: { name: "Grace" } }] },
     { quote: "Lovely linen.", author: "Ada", photo: "" },
   ])
@@ -307,55 +307,51 @@ test("both have texts in a language, and say what is missing", async ({
   post,
 }) => {
   await setLocales(get, post, DE)
-  try {
-    const { entry } = await post(
-      ENTRIES,
-      about(testimonial("Lovely linen."), team("Grace"))
-    )
-    await openAdmin(page, `${PATH}/${entry.id}`)
-    await chooseLanguage(page, /^German/)
-    // It has the same blocks in the same order.
-    await expect(addButton(page)).toHaveCount(0)
-    await expect(menu(page, "Team: Who we are")).toHaveCount(0)
-    await toggle(page, "Testimonial: Lovely linen.").click()
-    await expect(editor(page).getByText("Lovely linen.").last()).toBeVisible()
-    await field(page, "Quote").fill("Schönes Leinen.")
-    await field(page, "Name").fill("Ada L.")
-    await toggle(page, "Testimonial: Schönes Leinen.").click()
-    await toggle(page, "Team: Who we are").click()
-    await field(page, "Heading").fill("Wir")
-    await member(page, "Grace").click()
-    await field(page, "Name").fill("Grazia")
-    await expect(progress(page)).toHaveText("Saved")
+  const { entry } = await post(
+    ENTRIES,
+    about(testimonial("Lovely linen."), team("Grace"))
+  )
+  await openAdmin(page, `${PATH}/${entry.id}`)
+  await chooseLanguage(page, /^German/)
+  // It has the same blocks in the same order.
+  await expect(addButton(page)).toHaveCount(0)
+  await expect(menu(page, "Team: Who we are")).toHaveCount(0)
+  await toggle(page, "Testimonial: Lovely linen.").click()
+  await expect(editor(page).getByText("Lovely linen.").last()).toBeVisible()
+  await field(page, "Quote").fill("Schönes Leinen.")
+  await field(page, "Name").fill("Ada L.")
+  await toggle(page, "Testimonial: Schönes Leinen.").click()
+  await toggle(page, "Team: Who we are").click()
+  await field(page, "Heading").fill("Wir")
+  await member(page, "Grace").click()
+  await field(page, "Name").fill("Grazia")
+  await expect(progress(page)).toHaveText("Saved")
 
-    const { draft } = (await get(`${ENTRIES}/${entry.id}`)).entry
-    expect(draft.blocks).toMatchObject([
-      {
-        translations: {
-          [DE]: {
-            quote: { value: "Schönes Leinen.", original: "Lovely linen." },
-            author: { value: "Ada L.", original: "Ada" },
-          },
+  const { draft } = (await get(`${ENTRIES}/${entry.id}`)).entry
+  expect(draft.blocks).toMatchObject([
+    {
+      translations: {
+        [DE]: {
+          quote: { value: "Schönes Leinen.", original: "Lovely linen." },
+          author: { value: "Ada L.", original: "Ada" },
         },
       },
-      {
-        fields: {
-          members: [
-            {
-              translations: {
-                [DE]: { name: { value: "Grazia", original: "Grace" } },
-              },
+    },
+    {
+      fields: {
+        members: [
+          {
+            translations: {
+              [DE]: { name: { value: "Grazia", original: "Grace" } },
             },
-          ],
-        },
-        translations: {
-          [DE]: { heading: { value: "Wir", original: "Who we are" } },
-        },
+          },
+        ],
       },
-    ])
-  } finally {
-    await setLocales(get, post)
-  }
+      translations: {
+        [DE]: { heading: { value: "Wir", original: "Who we are" } },
+      },
+    },
+  ])
 })
 
 test("a refused publish leads to what each of them needs", async ({
@@ -487,90 +483,86 @@ test("a field that is gone can be copied and taken out, also of a member", async
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   await setLocales(get, post, DE)
-  try {
-    const { entry } = await post(
-      ENTRIES,
-      about(testimonial("Lovely"), team("Grace"))
-    )
-    const stored = async () =>
-      (await get(`${ENTRIES}/${entry.id}`)).entry.draft.blocks
-    const before = await stored()
-    await changeDraft(sql, entry.id, (blocks) => {
-      Object.assign(blocks[0].fields, { company: "Linen & Co", rating: 5, old: "" })
-      blocks[0].translations = {
-        [DE]: { company: { value: "Leinen & Co", original: "Linen & Co" } },
-      }
-      blocks[1].fields.members[0].fields.phone = "123"
-    })
-    await openAdmin(page, `${PATH}/${entry.id}`)
-    await toggle(page, "Testimonial: Lovely").click()
-    // They do not stop a publish, so they are nothing to fix.
-    await expect(editor(page).getByText(/\d to fix/)).toHaveCount(0)
-    await expect(left(page, "Company")).toContainText("Linen & Co")
-    await expect(left(page, "Company")).toContainText("Leinen & Co")
-    await expect(left(page, "Company")).toHaveAccessibleDescription(
-      "This field no longer exists. What is in it stays here, but isn’t published."
-    )
-    await expect(left(page, "Rating")).toContainText("5")
-    await expect(left(page, "Old")).toHaveCount(0)
-    await button(page, "Copy Company").click()
-    await expect(left(page, "Company").getByRole("status")).toHaveText(
-      "Copied: Company"
-    )
-    expect(await copied(page)).toMatch(
-      /^Original\nLinen & Co\n\nGerman.*\nLeinen & Co$/
-    )
+  const { entry } = await post(
+    ENTRIES,
+    about(testimonial("Lovely"), team("Grace"))
+  )
+  const stored = async () =>
+    (await get(`${ENTRIES}/${entry.id}`)).entry.draft.blocks
+  const before = await stored()
+  await changeDraft(sql, entry.id, (blocks) => {
+    Object.assign(blocks[0].fields, { company: "Linen & Co", rating: 5, old: "" })
+    blocks[0].translations = {
+      [DE]: { company: { value: "Leinen & Co", original: "Linen & Co" } },
+    }
+    blocks[1].fields.members[0].fields.phone = "123"
+  })
+  await openAdmin(page, `${PATH}/${entry.id}`)
+  await toggle(page, "Testimonial: Lovely").click()
+  // They do not stop a publish, so they are nothing to fix.
+  await expect(editor(page).getByText(/\d to fix/)).toHaveCount(0)
+  await expect(left(page, "Company")).toContainText("Linen & Co")
+  await expect(left(page, "Company")).toContainText("Leinen & Co")
+  await expect(left(page, "Company")).toHaveAccessibleDescription(
+    "This field no longer exists. What is in it stays here, but isn’t published."
+  )
+  await expect(left(page, "Rating")).toContainText("5")
+  await expect(left(page, "Old")).toHaveCount(0)
+  await button(page, "Copy Company").click()
+  await expect(left(page, "Company").getByRole("status")).toHaveText(
+    "Copied: Company"
+  )
+  expect(await copied(page)).toMatch(
+    /^Original\nLinen & Co\n\nGerman.*\nLeinen & Co$/
+  )
 
-    // A save leaves it where it is.
-    await field(page, "Name").fill("Ada L.")
-    await expect(progress(page)).toHaveText("Saved")
-    expect((await stored())[0].fields).toMatchObject({
-      author: "Ada L.",
-      company: "Linen & Co",
-      rating: 5,
-    })
+  // A save leaves it where it is.
+  await field(page, "Name").fill("Ada L.")
+  await expect(progress(page)).toHaveText("Saved")
+  expect((await stored())[0].fields).toMatchObject({
+    author: "Ada L.",
+    company: "Linen & Co",
+    rating: 5,
+  })
 
-    await takeOut(page, "Company").focus()
-    await page.keyboard.press("Enter")
-    await isAsked(page, "Take this out?")
-    await page.keyboard.press("Escape")
-    await expect(takeOut(page, "Company")).toBeFocused()
-    await page.keyboard.press("Enter")
-    await prompt(page).getByRole("button", { name: "Take out" }).click()
-    await expect(left(page, "Company")).toHaveCount(0)
-    // On to the next one, and after the last one to the block's own button.
-    await expect(takeOut(page, "Rating")).toBeFocused()
-    await page.keyboard.press("Enter")
-    await prompt(page).getByRole("button", { name: "Take out" }).click()
-    await expect(toggle(page, "Testimonial: Lovely")).toBeFocused()
-    await toggle(page, "Testimonial: Lovely").click()
+  await takeOut(page, "Company").focus()
+  await page.keyboard.press("Enter")
+  await isAsked(page, "Take this out?")
+  await page.keyboard.press("Escape")
+  await expect(takeOut(page, "Company")).toBeFocused()
+  await page.keyboard.press("Enter")
+  await prompt(page).getByRole("button", { name: "Take out" }).click()
+  await expect(left(page, "Company")).toHaveCount(0)
+  // On to the next one, and after the last one to the block's own button.
+  await expect(takeOut(page, "Rating")).toBeFocused()
+  await page.keyboard.press("Enter")
+  await prompt(page).getByRole("button", { name: "Take out" }).click()
+  await expect(toggle(page, "Testimonial: Lovely")).toBeFocused()
+  await toggle(page, "Testimonial: Lovely").click()
 
-    await toggle(page, "Team: Who we are").click()
-    await member(page, "Grace").click()
-    await expect(left(page, "Phone")).toContainText("123")
-    // A copy has only what a new member can have.
-    await choose(page, "Team: Who we are", "Duplicate")
-    await takeOut(page, "Phone").click()
-    await prompt(page).getByRole("button", { name: "Take out" }).click()
-    await expect(member(page, "Grace").first()).toBeFocused()
-    await expect(progress(page)).toHaveText("Saved")
+  await toggle(page, "Team: Who we are").click()
+  await member(page, "Grace").click()
+  await expect(left(page, "Phone")).toContainText("123")
+  // A copy has only what a new member can have.
+  await choose(page, "Team: Who we are", "Duplicate")
+  await takeOut(page, "Phone").click()
+  await prompt(page).getByRole("button", { name: "Take out" }).click()
+  await expect(member(page, "Grace").first()).toBeFocused()
+  await expect(progress(page)).toHaveText("Saved")
 
-    const [quote, people, copy] = await stored()
-    expect(quote.fields).toEqual({
-      ...before[0].fields,
-      author: "Ada L.",
-      old: "",
-    })
-    expect(quote.translations[DE] ?? {}).toEqual({})
-    expect(people).toEqual(before[1])
-    expect(copy.fields.members[0].fields).toEqual(
-      before[1].fields.members[0].fields
-    )
-    await publishPage(page)
-    await expectLive(page, "About")
-  } finally {
-    await setLocales(get, post)
-  }
+  const [quote, people, copy] = await stored()
+  expect(quote.fields).toEqual({
+    ...before[0].fields,
+    author: "Ada L.",
+    old: "",
+  })
+  expect(quote.translations[DE] ?? {}).toEqual({})
+  expect(people).toEqual(before[1])
+  expect(copy.fields.members[0].fields).toEqual(
+    before[1].fields.members[0].fields
+  )
+  await publishPage(page)
+  await expectLive(page, "About")
 })
 
 test("a value from when a field was of another kind can be replaced or taken out", async ({
@@ -671,7 +663,7 @@ test("a value from when a field was of another kind can be replaced or taken out
     "Product grid: choose at least one product",
   ])
   await expect(progress(page)).toHaveText("Saved")
-  expect((await stored()).map(({ fields }) => fields)).toMatchObject([
+  expect((await stored()).map(({ fields }: Row) => fields)).toMatchObject([
     { quote: "Lovely linen.", author: "" },
     { members: [{ fields: { name: "Linus" } }] },
     { members: [{ fields: { name: "Grace", role: "Weaver" } }] },
@@ -705,7 +697,7 @@ test("a copy is without what no longer fits, but with what was just typed", asyn
   await expect
     .poll(async () =>
       (await get(`${ENTRIES}/${entry.id}`)).entry.draft.blocks.map(
-        ({ fields: { source, limit } }) => [source, limit]
+        ({ fields: { source, limit } }: Row) => [source, limit]
       )
     )
     .toEqual([
@@ -719,8 +711,8 @@ test("a number below zero is sent as a number", async ({ page, post }) => {
   await page.route("**/admin/content/definitions", async (route) => {
     const answer = await route.fetch()
     const json = await answer.json()
-    const grid = json.block_types.find(({ type }) => type === "product_grid")
-    grid.fields.find(({ name }) => name === "limit").min = -10
+    const grid = json.block_types.find(({ type }: Row) => type === "product_grid")
+    grid.fields.find(({ name }: Row) => name === "limit").min = -10
     await route.fulfill({ response: answer, json })
   })
   const { entry } = await post(
@@ -746,61 +738,57 @@ test("a translation that no longer fits is where it can be settled", async ({
   post,
 }) => {
   await setLocales(get, post, DE)
-  try {
-    const { entry } = await post(
-      ENTRIES,
-      about(
-        { type: "rich_text" },
-        { type: "product_grid", fields: { heading: "New" } }
-      )
+  const { entry } = await post(
+    ENTRIES,
+    about(
+      { type: "rich_text" },
+      { type: "product_grid", fields: { heading: "New" } }
     )
-    const texts = { value: "Vier", original: "Four" }
-    await changeDraft(sql, entry.id, (blocks) => {
-      blocks[0].fields.content = "Since 1990"
-      blocks[0].translations = {
-        [DE]: { content: { value: "Seit 1990", original: "Since 1990" } },
-      }
-      blocks[1].fields.heading = ""
-      blocks[1].translations = { [DE]: { limit: texts } }
-    })
-    await openAdmin(page, `${PATH}/${entry.id}`)
-    // Its translation is told of in its language.
-    await expect(
-      toggle(page, "Rich text")
-    ).toHaveAccessibleDescription("1 to fix")
-    await toggle(page, "Rich text").click()
-    await expect(kept(page)).toContainText("Since 1990")
-    await toggle(page, "Rich text").click()
+  )
+  const texts = { value: "Vier", original: "Four" }
+  await changeDraft(sql, entry.id, (blocks) => {
+    blocks[0].fields.content = "Since 1990"
+    blocks[0].translations = {
+      [DE]: { content: { value: "Seit 1990", original: "Since 1990" } },
+    }
+    blocks[1].fields.heading = ""
+    blocks[1].translations = { [DE]: { limit: texts } }
+  })
+  await openAdmin(page, `${PATH}/${entry.id}`)
+  // Its translation is told of in its language.
+  await expect(
+    toggle(page, "Rich text")
+  ).toHaveAccessibleDescription("1 to fix")
+  await toggle(page, "Rich text").click()
+  await expect(kept(page)).toContainText("Since 1990")
+  await toggle(page, "Rich text").click()
 
-    await publishPage(page)
-    await expect(problems(page).getByRole("listitem")).toContainText([
-      `Rich text, Text: ${NO_FIT}`,
-      /^Product grid: choose at least one product/,
-      /^Product grid, Limit \(German.*\): This is the same in every language now. Take out the translations.$/,
-      /^Rich text, Text \(German.*\): What it has now/,
-    ])
-    await problems(page).getByRole("button", { name: /Limit/ }).click()
-    await expect(takeOut(page, "Limit")).toBeFocused()
-    await expect(left(page, "Limit")).toContainText("Vier")
-    await page.keyboard.press("Enter")
-    await prompt(page).getByRole("button", { name: "Take out" }).click()
-    await expect(left(page, "Limit")).toHaveCount(0)
-    await expect(problems(page).getByRole("listitem")).toHaveCount(3)
+  await publishPage(page)
+  await expect(problems(page).getByRole("listitem")).toContainText([
+    `Rich text, Text: ${NO_FIT}`,
+    /^Product grid: choose at least one product/,
+    /^Product grid, Limit \(German.*\): This is the same in every language now. Take out the translations.$/,
+    /^Rich text, Text \(German.*\): What it has now/,
+  ])
+  await problems(page).getByRole("button", { name: /Limit/ }).click()
+  await expect(takeOut(page, "Limit")).toBeFocused()
+  await expect(left(page, "Limit")).toContainText("Vier")
+  await page.keyboard.press("Enter")
+  await prompt(page).getByRole("button", { name: "Take out" }).click()
+  await expect(left(page, "Limit")).toHaveCount(0)
+  await expect(problems(page).getByRole("listitem")).toHaveCount(3)
 
-    await problems(page).getByRole("button", { name: /Text \(German/ }).click()
-    const box = editor(page).getByRole("textbox", { name: "Text", exact: true })
-    await expect(box).toBeFocused()
-    await expect(kept(page)).toContainText("Seit 1990")
-    await page.keyboard.type("Seit 1990")
-    await expect(kept(page)).toHaveCount(0)
-    await expect(problems(page).getByRole("listitem")).toHaveCount(2)
-    await expect(progress(page)).toHaveText("Saved")
-    const [text, grid] = (await get(`${ENTRIES}/${entry.id}`)).entry.draft.blocks
-    expect(JSON.parse(text.translations[DE].content.value).type).toBe("doc")
-    expect(grid.translations[DE] ?? {}).toEqual({})
-  } finally {
-    await setLocales(get, post)
-  }
+  await problems(page).getByRole("button", { name: /Text \(German/ }).click()
+  const box = editor(page).getByRole("textbox", { name: "Text", exact: true })
+  await expect(box).toBeFocused()
+  await expect(kept(page)).toContainText("Seit 1990")
+  await page.keyboard.type("Seit 1990")
+  await expect(kept(page)).toHaveCount(0)
+  await expect(problems(page).getByRole("listitem")).toHaveCount(2)
+  await expect(progress(page)).toHaveText("Saved")
+  const [text, grid] = (await get(`${ENTRIES}/${entry.id}`)).entry.draft.blocks
+  expect(JSON.parse(text.translations[DE].content.value).type).toBe("doc")
+  expect(grid.translations[DE] ?? {}).toEqual({})
 })
 
 test("the list of unsaved changes names what was taken out", async ({
@@ -859,7 +847,7 @@ test("a block that is switched off is not offered, and works where it is", async
     for (const block of definitions.block_types) {
       block.is_enabled = !off.has(block.type)
     }
-    types = definitions.block_types.map(({ type }) => type)
+    types = definitions.block_types.map(({ type }: Row) => type)
     await route.fulfill({ response: answer, json: definitions })
   })
   const { entry } = await post(

@@ -1,4 +1,4 @@
-import { expect, openAdmin, test, titles } from "./test"
+import { expect, fillLogin, test, titles } from "./test"
 
 /** All of the Pages list in one go, from Medusa's menu to what visitors get. */
 test("an editor replaces the homepage and cleans up", async ({
@@ -42,7 +42,8 @@ test("an editor replaces the homepage and cleans up", async ({
   const dialog = page.getByRole("dialog")
   const prompt = page.getByRole("alertdialog")
 
-  await openAdmin(page, "/login")
+  await page.goto("/app/login")
+  await fillLogin(page)
   await page
     .getByRole("complementary")
     .getByRole("link", { name: "Storefront" })

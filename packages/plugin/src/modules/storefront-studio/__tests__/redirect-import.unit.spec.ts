@@ -3,13 +3,13 @@ import { parseAddress, wholeAddress, type StoredRedirect } from "../redirects"
 
 /** `/a?x=1 -> /b`, for all channels or one, as `/a -> /b @web`. */
 const redirect = (text: string) => {
-  const [way, channel = null] = text.split(" @")
+  const [way = "", channel = null] = text.split(" @")
   const [from, url] = way.split(" -> ")
   return {
-    ...parseAddress(from)!,
+    ...parseAddress(from!)!,
     reference: null,
     reference_id: null,
-    url,
+    url: url!,
     sales_channel_id: channel,
   }
 }

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test"
-import { expect, openAdmin, PHONE, test } from "./test"
+import { expect, fillLogin, openAdmin, PHONE, test } from "./test"
 
 const LIST = "**/admin/content/entries?*"
 const SECTIONS = [
@@ -27,8 +27,20 @@ const sectionButton = (page: Page) =>
 const rows = (page: Page) => page.locator("tbody").getByRole("row")
 const columns = (page: Page) => page.getByRole("columnheader")
 
+test("signing in leads to the screen that was asked for", async ({ page }) => {
+  await page.goto("/app/storefront/menus")
+  await expect(page).toHaveURL(/\/app\/login/)
+  await fillLogin(page)
+  await expect(page).toHaveURL(/\/app\/storefront\/menus$/)
+  await expect(
+    page.getByRole("heading", { name: "Menus", exact: true })
+  ).toBeVisible()
+})
+
 test("the menu item leads to the pages", async ({ page }) => {
-  await openAdmin(page, "/login")
+  // On Medusa's own screen, which opens its list of orders.
+  await page.goto("/app/login")
+  await fillLogin(page)
   await expect(page).toHaveURL(/\/app\/orders$/)
 
   await medusaMenu(page).click()

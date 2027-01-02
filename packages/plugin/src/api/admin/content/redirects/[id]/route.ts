@@ -17,7 +17,7 @@ export async function GET(
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse
 ): Promise<void> {
-  const { id } = req.params
+  const id = req.params.id!
   const redirect = await req.scope
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
     .findRedirect(id)
@@ -36,7 +36,7 @@ export async function POST(
     const { result } = await storefrontStudioUpdateRedirectsWorkflow(
       req.scope
     ).run({
-      input: { redirects: [{ ...req.validatedBody, id: req.params.id }] },
+      input: { redirects: [{ ...req.validatedBody, id: req.params.id! }] },
     })
     const [redirect] = await withHiddenBy(req, result.redirects)
     res.json({ redirect })
@@ -47,7 +47,7 @@ export async function DELETE(
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse
 ): Promise<void> {
-  const { id } = req.params
+  const id = req.params.id!
   await storefrontStudioDeleteRedirectsWorkflow(req.scope).run({
     input: { ids: [id] },
   })

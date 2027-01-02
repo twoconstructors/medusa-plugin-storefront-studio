@@ -92,7 +92,7 @@ export async function withHiddenBy(
   const hiddenBy = await findHiddenBy(req, redirects)
   return redirects.map((redirect, index) => ({
     ...redirect,
-    hidden_by: hiddenBy[index],
+    hidden_by: hiddenBy[index] ?? null,
   }))
 }
 

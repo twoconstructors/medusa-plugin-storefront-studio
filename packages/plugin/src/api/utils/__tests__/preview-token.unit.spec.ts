@@ -54,7 +54,7 @@ describe("a preview token", () => {
       `${token}, ${token}`,
       ` ${token}`,
     ]) {
-      expect(readPreviewToken(key, wrong)).toBeUndefined()
+      expect(readPreviewToken(key, wrong!)).toBeUndefined()
     }
   })
 
@@ -64,7 +64,7 @@ describe("a preview token", () => {
 
     const [content] = createPreviewToken(key, draft).token.split(".")
     const signature = createHmac("sha256", "supersecret")
-      .update(content)
+      .update(content!)
       .digest("base64url")
     expect(readPreviewToken(key, `${content}.${signature}`)).toBeUndefined()
   })

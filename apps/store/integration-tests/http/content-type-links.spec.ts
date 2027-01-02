@@ -1,48 +1,34 @@
 /** Links to the entries of a store's own content type. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
-import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
 import {
   fillRegistry,
   storeBlocksNow,
   storeTypesNow,
 } from "medusa-plugin-storefront-studio/definitions/registry"
+import { DE, helpersOf, requestsOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
 const TYPE = "shop_location"
-const DE = "de-DE"
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, getContainer }) => {
-    type Row = Record<string, any>
-    type Config = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api } = suite
+    const {
+      signIn,
+      setStoreLocales,
+      createChannels,
+      createStorefront,
+    } = helpersOf(suite)
+    const { post, publish, save } = requestsOf(suite, () => admin)
+
     let admin: Config
     let storefront: Config
     let outlet: string
-
-    const post = async (path: string, body: object = {}): Promise<Row> =>
-      await api
-        .post(`${ENTRIES}${path}`, body, admin)
-        .catch(({ response }) => response)
     const add = async (body: object): Promise<Row> => {
       const { status, data } = await post("", body)
       expect({ status, errors: data.errors }).toEqual({ status: 200 })
       return data
-    }
-    const publish = async (id: string, revision = 1) => {
-      const { status, data } = await post(`/${id}/publish`, { revision })
-      expect({ status, errors: data.errors }).toEqual({ status: 200 })
-    }
-    const save = async (id: string, revision: number, body: object) => {
-      const { status, data } = await post(`/${id}`, { revision, ...body })
-      expect({ status, errors: data.errors }).toEqual({ status: 200 })
     }
     const riga = (more: object = {}) => ({
       title: "Riga",
@@ -86,39 +72,11 @@ medusaIntegrationTestRunner({
         .data.links
 
     beforeEach(async () => {
-      const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({
-        input: { salesChannelsData: [{ name: "Webshop" }, { name: "Outlet" }] },
-      })
-      outlet = channels[1].id
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [channels[0].id] },
-      })
-      storefront = { headers: { "x-publishable-api-key": keys[0].token } }
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: [{ locale_code: DE }],
-      })
+      const [webshop, other] = await createChannels("Webshop", "Outlet")
+      outlet = other
+      storefront = await createStorefront(webshop)
+      admin = await signIn("Anna")
+      await setStoreLocales(DE)
     })
 
     it("lead to the type's path, in each language, and follow the address", async () => {

@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test"
 import { ENTRIES } from "./editor"
 import { hero, paragraph, previewAddress, textBlock } from "./preview"
 import { test as base } from "./products"
-import { expect, setLocales } from "./test"
+import { expect } from "./test"
 
 const DE = "de-DE"
 const LV = "lv-LV"
@@ -18,7 +18,6 @@ const test = base.extend<{
   publish: (entry: object, content?: object) => Promise<string>
   /** Publishes a page with a heading, which can have a German address. */
   publishPage: (slug: string, german?: string, more?: object) => Promise<string>
-  setLanguages: (...codes: string[]) => Promise<void>
 }>({
   visit: async ({ page }, use) => {
     await use(async (path) =>
@@ -50,10 +49,6 @@ const test = base.extend<{
         }
       )
     )
-  },
-  setLanguages: async ({ get, post }, use) => {
-    await use((...codes) => setLocales(get, post, ...codes))
-    await setLocales(get, post)
   },
 })
 
@@ -116,7 +111,7 @@ test("the header and the footer have their menus, in the visitor's language", as
   ]) {
     await expect(menu(page).getByRole("link", { name })).toHaveAttribute(
       "href",
-      href
+      href!
     )
   }
   await expect(menu(page, "More").getByRole("link")).toHaveText(["Typed"])
@@ -189,8 +184,8 @@ test("each page is at the address of its language", async ({
     ["/en", "/"],
     ["/en/about", "/about"],
   ]) {
-    await visit(path)
-    await expectAt(page, address)
+    await visit(path!)
+    await expectAt(page, address!)
   }
 })
 

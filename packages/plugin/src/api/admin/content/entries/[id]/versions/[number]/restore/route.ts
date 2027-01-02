@@ -17,7 +17,7 @@ export async function POST(
       req.scope
     ).run({
       input: {
-        id: req.params.id,
+        id: req.params.id!,
         number: Number(req.params.number),
         revision: req.validatedBody.revision,
         user_id: userIdOf(req),

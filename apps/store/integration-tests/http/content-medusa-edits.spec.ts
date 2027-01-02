@@ -1,11 +1,9 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { storefrontStudioPublishEntryWorkflow } from "medusa-plugin-storefront-studio/workflows"
+import { helpersOf, requestsOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
-
-const URL = "/admin/content/entries"
 
 /** What happens between a publish's check and its writes. */
 let afterCheck: () => Promise<unknown> = async () => undefined
@@ -15,32 +13,15 @@ storefrontStudioPublishEntryWorkflow.hooks.validate(async () => {
 })
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const { medusa, signIn } = helpersOf(suite)
+    const { get, post, save, publish } = requestsOf(suite, () => admin)
 
-    const medusa = () => getContainer().resolve(Modules.TRANSLATION)
-
-    /** The answer to a request, also when it is an error. */
-    const get = async (path: string) =>
-      await api.get(`${URL}${path}`, admin).catch(({ response }) => response)
-    const post = async (path: string, body: object = {}) =>
-      await api
-        .post(`${URL}${path}`, body, admin)
-        .catch(({ response }) => response)
+    let admin: Config
 
     const editsOf = async (id: string): Promise<Row[]> =>
       (await get(`/${id}`)).data.entry.medusa_edits
-    const save = async (id: string, revision: number, content: object) => {
-      const { status, data } = await post(`/${id}`, { revision, ...content })
-      expect({ status, errors: data.errors }).toEqual({ status: 200 })
-      return data.entry as Row
-    }
-    const publish = async (id: string, revision: number) => {
-      const { status, data } = await post(`/${id}/publish`, { revision })
-      expect({ status, errors: data.errors }).toEqual({ status: 200 })
-      return data.entry as Row
-    }
     /** The paths at which a publish is refused for an edit. */
     const refusal = async (id: string, revision: number): Promise<string[]> => {
       const { status, data } = await post(`/${id}/publish`, { revision })
@@ -165,19 +146,7 @@ medusaIntegrationTestRunner({
 
     beforeEach(async () => {
       afterCheck = async () => undefined
-      const email = "anna@example.com"
-      const password = "supersecret"
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: { email, password } })
-      await createUserAccountWorkflow(getContainer()).run({
-        input: { authIdentityId: authIdentity!.id, userData: { email } },
-      })
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password,
-      })
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
+      admin = await signIn("Anna")
 
       heroId = richId = ""
       const created = await post("", { type: "page", ...content(published) })
@@ -470,15 +439,15 @@ medusaIntegrationTestRunner({
           entity_type: "storefront_studio_hero",
         })
         const switchTo = async (fields: string[]) =>
-          await medusa().updateTranslationSettings({ id: settings.id, fields })
-        await switchTo(settings.fields.filter((name) => name !== "heading"))
+          await medusa().updateTranslationSettings({ id: settings!.id, fields })
+        await switchTo(settings!.fields.filter((name) => name !== "heading"))
 
         expect(await editsOf(id)).toEqual([])
         await save(id, 1, content({ ...published, heading: text("Servus") }))
         await publish(id, 2)
 
         // The edit is not lost: it is back with the field.
-        await switchTo(settings.fields)
+        await switchTo(settings!.fields)
         expect(await editsOf(id)).toEqual([
           {
             path: headingPath(),

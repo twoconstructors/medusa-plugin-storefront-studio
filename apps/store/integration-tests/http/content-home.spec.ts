@@ -1,16 +1,11 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
-import {
   storefrontStudioCreateEntryWorkflow,
-  storefrontStudioPublishEntryWorkflow,
   storefrontStudioRemovePlacementWorkflow,
   storefrontStudioSaveDraftWorkflow,
   storefrontStudioSetPlacementWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import { helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -18,20 +13,27 @@ const HOME = "/store/content/home"
 const PAGES = "/store/content/entries/page"
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Storefront = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      runPublish: publish,
+      createStorefront,
+      createChannels,
+      untilWaiting,
+    } = helpersOf(suite)
+
     /** The ids of three sales channels. */
     let webshop: string
     let outlet: string
     let wholesale: string
     /** Its key has the webshop only. */
-    let storefront: Storefront
+    let storefront: Config
     /** Its key has the webshop and the outlet. */
-    let several: Storefront
+    let several: Config
 
     /** The answer to a request, also when it is an error. */
     const get = async (path: string, config: object = storefront) =>
-      await api.get(path, config).catch(({ response }) => response)
+      await api.get(path, config).catch(({ response }: Row) => response)
     const inChannel = (id: string) => `?sales_channel_id=${id}`
 
     /** The id of a page that is live, at an address like its title. */
@@ -49,10 +51,6 @@ medusaIntegrationTestRunner({
       await publish(id, 1)
       return id
     }
-    const publish = async (id: string, revision: number) =>
-      await storefrontStudioPublishEntryWorkflow(getContainer()).run({
-        input: { id, revision, user_id: null },
-      })
     /** Makes a page the homepage of a channel, or the default one. */
     const place = async (entry_id: string, sales_channel_id: string | null) => {
       const { result } = await storefrontStudioSetPlacementWorkflow(
@@ -64,7 +62,7 @@ medusaIntegrationTestRunner({
     }
 
     /** The title of the homepage, or the error's status. */
-    const home = async (from: Storefront, query = "") => {
+    const home = async (from: Config, query = "") => {
       const { status, data } = await get(`${HOME}${query}`, from)
       if (status !== 200) {
         return status
@@ -75,7 +73,7 @@ medusaIntegrationTestRunner({
       return data.entry.title
     }
     /** The titles of the pages in the list that say they are the homepage. */
-    const marked = async (from: Storefront, query = "") => {
+    const marked = async (from: Config, query = "") => {
       const { status, data } = await get(`${PAGES}${query}`, from)
       expect(status).toBe(200)
       return data.entries
@@ -84,21 +82,6 @@ medusaIntegrationTestRunner({
           return is_homepage
         })
         .map(({ title }: { title: string }) => title)
-    }
-
-    const createStorefront = async (channelIds: string[]) => {
-      const container = getContainer()
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      if (channelIds.length > 0) {
-        await linkSalesChannelsToApiKeyWorkflow(container).run({
-          input: { id: keys[0].id, add: channelIds },
-        })
-      }
-      return { headers: { "x-publishable-api-key": keys[0].token } }
     }
 
     /**
@@ -113,37 +96,23 @@ medusaIntegrationTestRunner({
       const editor = await dbConnection.transaction()
       await editor.raw("lock table ?? in access exclusive mode", [table])
       const started = request()
-      let waiting = 0
-      for (let tries = 0; waiting < 1 && tries < 100; tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-        const { rows } = await dbConnection.raw(
-          `select count(*)::int as count from pg_stat_activity
-           where datname = current_database() and wait_event_type = 'Lock'`
-        )
-        waiting = rows[0].count
-      }
+      await untilWaiting()
       for (const [sql, values] of changes) {
         await editor.raw(sql, values)
       }
       await editor.commit()
       const { data } = await started
-      expect(waiting).toBe(1)
       return data.entry
     }
 
     beforeEach(async () => {
-      const { result } = await createSalesChannelsWorkflow(getContainer()).run({
-        input: {
-          salesChannelsData: ["Webshop", "Outlet", "Wholesale"].map(
-            (name) => ({ name })
-          ),
-        },
-      })
-      ;[webshop, outlet, wholesale] = ["Webshop", "Outlet", "Wholesale"].map(
-        (name) => result.find((channel) => channel.name === name)!.id
+      ;[webshop, outlet, wholesale] = await createChannels(
+        "Webshop",
+        "Outlet",
+        "Wholesale"
       )
-      storefront = await createStorefront([webshop])
-      several = await createStorefront([webshop, outlet])
+      storefront = await createStorefront(webshop)
+      several = await createStorefront(webshop, outlet)
     })
 
     it("is a whole entry, with its blocks and its own address", async () => {
@@ -197,7 +166,7 @@ medusaIntegrationTestRunner({
         await createLive("Own", { sales_channel_ids: [webshop] }),
         webshop
       )
-      const other = await createStorefront([outlet])
+      const other = await createStorefront(outlet)
 
       expect(await home(storefront)).toBe("Own")
       expect(await home(storefront, inChannel(webshop))).toBe("Own")
@@ -220,7 +189,7 @@ medusaIntegrationTestRunner({
       await place(await createLive("Outlet"), outlet)
       expect((await get(HOME)).data).toEqual(unknown.data)
       expect(await marked(storefront)).toEqual([])
-      expect(await home(await createStorefront([outlet]))).toBe("Outlet")
+      expect(await home(await createStorefront(outlet))).toBe("Outlet")
     })
 
     it("does not fall back to the default when the channel's own is offline", async () => {
@@ -236,7 +205,7 @@ medusaIntegrationTestRunner({
 
       expect(await home(storefront)).toBe(404)
       expect(await marked(storefront)).toEqual([])
-      expect(await home(await createStorefront([outlet]))).toBe("Default")
+      expect(await home(await createStorefront(outlet))).toBe("Default")
     })
 
     it("is never a page of another channel, also when a placement is wrong", async () => {
@@ -265,7 +234,7 @@ medusaIntegrationTestRunner({
 
       await lead(defaultId)
       expect(await home(several)).toBe(404)
-      expect(await home(await createStorefront([wholesale]))).toBe("Outside")
+      expect(await home(await createStorefront(wholesale))).toBe("Outside")
     })
 
     it("is the default for a key with several channels that names none", async () => {
@@ -326,7 +295,7 @@ medusaIntegrationTestRunner({
       await place(await createLive("Start"), null)
 
       expect((await get(HOME, {})).status).toBe(400)
-      expect((await get(HOME, await createStorefront([]))).data).toEqual({
+      expect((await get(HOME, await createStorefront())).data).toEqual({
         type: "invalid_data",
         message: "The publishable key has no sales channel.",
       })

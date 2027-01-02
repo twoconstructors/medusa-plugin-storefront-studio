@@ -2,7 +2,6 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import {
   ContainerRegistrationKeys,
   MedusaError,
-  Modules,
 } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -10,21 +9,15 @@ import {
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
-import {
-  STOREFRONT_STUDIO_MODULE,
-  type StorefrontStudioService,
-} from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import {
   storefrontStudioCreateEntryWorkflow,
   storefrontStudioDeleteEntryWorkflow,
   storefrontStudioPublishEntryWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import { helpersOf, requestsOf, until, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
-
-const URL = "/admin/content/entries"
 
 /** What happens between a change and the later step that fails. */
 let meanwhile: (id: string) => Promise<unknown> = async () => undefined
@@ -76,39 +69,19 @@ const failingCreateWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const { service, medusa, signIn } = helpersOf(suite)
+    const {
+      get,
+      post,
+      remove,
+      createPage: create,
+      save,
+      publish,
+    } = requestsOf(suite, () => admin)
 
-    const service = () =>
-      getContainer().resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    const medusa = () => getContainer().resolve(Modules.TRANSLATION)
-
-    /** The answer to a request, also when it is an error. */
-    const get = async (path: string) =>
-      await api.get(`${URL}${path}`, admin).catch(({ response }) => response)
-    const post = async (path: string, body: object = {}) =>
-      await api
-        .post(`${URL}${path}`, body, admin)
-        .catch(({ response }) => response)
-    const remove = async (path: string) =>
-      await api.delete(`${URL}${path}`, admin).catch(({ response }) => response)
-
-    const create = async (content: object) => {
-      const { status, data } = await post("", { type: "page", ...content })
-      expect({ status, errors: data.errors }).toEqual({ status: 200 })
-      return data.entry as Row
-    }
-    const save = async (id: string, revision: number, content: object) => {
-      const { status, data } = await post(`/${id}`, { revision, ...content })
-      expect({ status, errors: data.errors }).toEqual({ status: 200 })
-      return data.entry as Row
-    }
-    const publish = async (id: string, revision = 1) => {
-      const { status, data } = await post(`/${id}/publish`, { revision })
-      expect({ status, errors: data.errors }).toEqual({ status: 200 })
-      return data.entry as Row
-    }
+    let admin: Config
     const createLive = async (content: object) =>
       await publish((await create(content)).id)
 
@@ -189,14 +162,8 @@ medusaIntegrationTestRunner({
 
     /** Switches fields of a model on in Medusa's settings, and the others off. */
     const switchOn = async (entity_type: string, fields: string[]) => {
-      const [{ id }] = await medusa().listTranslationSettings({ entity_type })
+      const { id } = (await medusa().listTranslationSettings({ entity_type }))[0]!
       await medusa().updateTranslationSettings({ id, fields })
-    }
-
-    const until = async (isDone: () => Promise<boolean>) => {
-      for (let tries = 0; tries < 100 && !(await isDone()); tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-      }
     }
 
     /** Runs a workflow whose last step fails. */
@@ -211,19 +178,7 @@ medusaIntegrationTestRunner({
 
     beforeEach(async () => {
       meanwhile = async () => undefined
-      const email = "anna@example.com"
-      const password = "supersecret"
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: { email, password } })
-      await createUserAccountWorkflow(getContainer()).run({
-        input: { authIdentityId: authIdentity!.id, userData: { email } },
-      })
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password,
-      })
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
+      admin = await signIn("Anna")
     })
 
     afterEach(() => {
@@ -248,7 +203,7 @@ medusaIntegrationTestRunner({
 
         await publish(entry.id)
 
-        const [{ id: pageId }] = await service().listStorefrontStudioPages()
+        const { id: pageId } = (await service().listStorefrontStudioPages())[0]!
         const [{ id: heroId }] = entry.draft.blocks
         expect(await stored()).toMatchObject([
           {
