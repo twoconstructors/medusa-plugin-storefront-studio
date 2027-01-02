@@ -47,7 +47,7 @@ import { editsOf } from "../lib/medusa-edits"
 import { MENU } from "../lib/menus"
 import { losesOutdated, outdatedPaths } from "../lib/outdated"
 import type { Place } from "../lib/places"
-import { errorsByPath, problemsOf } from "../lib/problems"
+import { errorsByPath, problemsOf, type Problem } from "../lib/problems"
 import type { ScheduledTimes } from "../lib/schedule"
 import { listPath } from "../lib/sections"
 import { useScheduledAt } from "../lib/use-edited-at"
@@ -409,18 +409,22 @@ function missingImages({
 /** Above the form: why the draft is not saved or not live, with links to the fields. */
 export const EditorNotices = ({
   editor,
+  elsewhere = [],
   languageName,
   onGoTo,
   onRestoreAgain,
 }: {
   editor: DraftEditor
+  /** What else has to be solved, whose field is not in sight. */
+  elsewhere?: Problem[]
   /** Of a language by its code, also of one that the store does not have. */
   languageName: (code: string) => string
   onGoTo: (place: Place) => void
   onRestoreAgain: () => void
 }) => {
   const { t } = useTranslation()
-  const { store, state, problems, blockTypes } = editor
+  const { store, state, blockTypes } = editor
+  const problems = [...editor.problems, ...elsewhere]
   const { failure } = state
   const { reasonNotTo } = useContentPermissions()
   return (

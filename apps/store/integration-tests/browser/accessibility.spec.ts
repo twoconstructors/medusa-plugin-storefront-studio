@@ -294,6 +294,11 @@ test("the editor", async ({ page, request, post, makeProducts }) => {
   await german.click()
   await expect(field(page, "Title")).toHaveValue("Über uns")
   await check("a language", button(page, "Next missing"))
+  await tab(page, "Settings").click()
+  await check(
+    "the settings of a language",
+    editor(page).getByRole("switch", { name: "Show this page in German" })
+  )
 })
 
 test("what is scheduled", async ({ page, post, sql }) => {

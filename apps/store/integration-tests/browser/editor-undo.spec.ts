@@ -407,14 +407,16 @@ test.describe("with another language", () => {
     await toggle(page, "Hero: One").click()
     await field(page, "Heading").fill("Eins")
     await tab(page, "Settings").click()
-    await editor(page).getByRole("switch", { name: "German" }).click()
+    await editor(page).getByRole("switch", { name: "Show this page in German" }).click()
     await chooseLanguage(page, /^Original/)
     await tab(page, "Content").click()
     expect((await stored(id)).translations[DE].is_enabled).toBe(false)
 
     await field(page, "Title").press("ControlOrMeta+z")
     await expect(tab(page, "Settings")).toHaveAttribute("aria-selected", "true")
-    const germanSwitch = editor(page).getByRole("switch", { name: "German" })
+    const germanSwitch = editor(page).getByRole("switch", {
+      name: "Show this page in German",
+    })
     await expect(germanSwitch).toBeChecked()
     await expect(germanSwitch).toBeFocused()
     await pressUndo(page)

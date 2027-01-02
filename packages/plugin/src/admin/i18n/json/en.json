@@ -1763,16 +1763,16 @@
           "failed": "The old addresses could not be loaded.",
           "everywhere": "Every language"
         },
+        "elsewhere_one": "{{count}} address has to be changed before you can publish. It is listed above the form.",
+        "elsewhere_other": "{{count}} addresses have to be changed before you can publish. They are listed above the form.",
         "nested": "Use slashes to group pages, such as /about/team"
       },
       "languages": {
         "title": "Translations",
-        "text": "A language that is off gets “page not found”.",
-        "text_product": "A language that is off shows Medusa’s plain description.",
-        "text_record": "A language that is off shows none of it, only what Medusa has.",
-        "text_settings": "A language that is off shows the original settings.",
-        "text_menu": "A language that is off shows the original menu.",
-        "text_homepage": "A language that is off gets “page not found” at this page’s address. As the homepage, it still shows there, in the original."
+        "show": "Show this page in {{language}}",
+        "show_entry": "Show this {{entry}} in {{language}}",
+        "text": "When it is off, visitors get “page not found” in {{language}}.",
+        "text_homepage": "When it is off, visitors get “page not found” at this page’s address in {{language}}. As the homepage, it still shows there, in the original."
       },
       "channels": {
         "title": "Sales channels",
@@ -1783,6 +1783,16 @@
         "someText": "Choose which storefronts show this page",
         "deletedText": "It no longer exists in Medusa. Untick it to take it out.",
         "someText_entry": "Choose which storefronts show this {{entry}}"
+      },
+      "same": {
+        "title": "The same in every language",
+        "setting": "{{label}}: {{value}}.",
+        "allChannels": "all",
+        "none": "none",
+        "yes": "yes",
+        "no": "no",
+        "change_one": "Change it in the original",
+        "change_other": "Change them in the original"
       },
       "search": {
         "title": "Search engines and sharing",
@@ -1851,8 +1861,9 @@
         "notShownText": "This block isn’t shown in {{language}}, so its texts don’t count.",
         "sameAddress": "Same address as in {{language}}",
         "sameAddress_unnamed": "Same address as in the original",
-        "addressInContent": "Until the first publish, the address in {{language}} is under Content, below the original title.",
-        "addressInContent_unnamed": "Until the first publish, the original address is under Content, below the original title.",
+        "addressHint": "Leave it empty to use the same address as in {{language}}",
+        "addressHint_unnamed": "Leave it empty to use the same address as in the original",
+        "addressInUse": "Address in use",
         "sameForAll_one": "{{fields}} is the same in every language.",
         "sameForAll_other": "{{fields}} are the same in every language.",
         "categoryNames": "Category names are translated in the category."

@@ -262,9 +262,9 @@ test.describe("with other languages", () => {
     await expect(tab(page, "Settings")).toHaveAttribute("aria-selected", "true")
     await expect(field(page, "Title")).toBeFocused()
     await page.keyboard.type("Alles über uns")
-    // Of the original, only what is the same in every language.
+    // Nothing of the original, such as "Hide from search engines".
     await expect(field(page, "Title")).toHaveCount(1)
-    await expect(editor(page).getByRole("switch")).toHaveCount(2)
+    await expect(editor(page).getByRole("switch")).toHaveCount(1)
 
     // From the top again, and past the one that is translated now.
     await next(page).click()
