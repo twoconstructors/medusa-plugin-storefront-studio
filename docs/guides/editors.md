@@ -210,6 +210,8 @@ At the bottom is the version of Storefront Studio. When it says that a newer one
 
 A message is personal data. Delete it when you no longer need it. Nothing else deletes it, not even deleting the page. To delete several at once, tick them in the list and click **Delete** in the bar below. **Select all** there takes all that your search and filters find, on every page.
 
+A form takes only so many messages in an hour, 60 unless your developer chose another number. Visitors are then asked to try again later. When spam has used that up, deleting it makes room again.
+
 ## When something is in the way
 
 | What you see | What it means |

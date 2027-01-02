@@ -4,6 +4,7 @@ Each version has what a store notices, and **what an update asks of it** in bold
 
 ## Unreleased
 
+- **A contact form takes at most 60 messages in an hour.** Before, a script could send any number and fill your database and your mailbox. Choose another number with [the option `forms`](packages/plugin/README.md#the-limit-of-a-form), or `0` for no limit. **Run `npx medusa db:migrate`,** which adds an index. **If your storefront has a contact form of its own,** let it handle the new answer `429` with the code `too_many_messages`: ask the visitor to try again later.
 - **Several redirects or form messages can be deleted at once.** Both lists have checkboxes, and a bar that deletes what is selected, up to all that a search finds. In the admin API, `POST /admin/content/redirects/batch` and `POST /admin/content/form-messages/batch` [delete up to 10,000](packages/plugin/README.md#delete-several), all or none, and both lists take `fields=id` with a `limit` of up to 10,000. The new workflow is `storefrontStudioDeleteFormMessagesWorkflow` (D31).
 
 ## 0.3.0 (2027-01-02)

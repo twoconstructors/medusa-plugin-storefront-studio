@@ -6,7 +6,9 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { isRecord } from "../../../../../../definitions/is-record"
 import {
   INVALID_FORM,
+  TOO_MANY_MESSAGES,
   type InvalidFormError,
+  type TooManyMessagesError,
 } from "../../../../../../modules/storefront-studio/errors"
 import { storefrontStudioSubmitFormWorkflow } from "../../../../../../workflows/submit-form"
 import { channelsOf } from "../../../../../utils/store-channels"
@@ -55,6 +57,17 @@ export async function POST(
       input: { place, fields },
     })
   } catch (error) {
+    if (isTooMany(error)) {
+      req.scope
+        .resolve(ContainerRegistrationKeys.LOGGER)
+        .warn(
+          `A message to the contact form "${block_id}" was refused, because the form is at its limit for an hour.`
+        )
+      // Medusa has no type of error for this status.
+      const { type, code, message } = error
+      res.status(429).json({ type, code, message })
+      return
+    }
     if (!isInvalidForm(error)) {
       throw error
     }
@@ -69,6 +82,9 @@ export async function POST(
 /** People do not see the field, so they leave it empty. */
 const isFilled = (value: unknown): boolean =>
   value !== undefined && value !== null && value !== ""
+
+const isTooMany = (error: unknown): error is TooManyMessagesError =>
+  isRecord(error) && error.code === TOO_MANY_MESSAGES
 
 const isInvalidForm = (error: unknown): error is InvalidFormError =>
   isRecord(error) && error.code === INVALID_FORM

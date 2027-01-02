@@ -448,7 +448,7 @@ The storefront reads content through the public routes below. Admin routes cover
 | `GET /store/content/preview/:id` | A draft or an earlier version, only with a valid preview token and never cached |
 | `POST /store/content/forms/:entry_id/:block_id` | Accepts a contact form submission |
 
-**Contact form.** Visitors fill in a name, an email address and a message. A submission is validated, stored and announced as a Medusa event, and appears in the admin. If an email provider is set up in Medusa, the plugin can also notify an address set in its options. A hidden trap field catches simple bots. Submissions contain personal data, so admins can delete them. They are listed under Form messages, where an admin reads one, starts a reply in their own mail program, or deletes it for good. Several can be selected in the list and deleted at once, and so can redirects.
+**Contact form.** Visitors fill in a name, an email address and a message. A submission is validated, stored and announced as a Medusa event, and appears in the admin. If an email provider is set up in Medusa, the plugin can also notify an address set in its options. A hidden trap field catches simple bots, and each form takes at most 60 messages in an hour, or the number in the option `forms`. Submissions contain personal data, so admins can delete them. They are listed under Form messages, where an admin reads one, starts a reply in their own mail program, or deletes it for good. Several can be selected in the list and deleted at once, and so can redirects.
 
 **Storefront package.** A small React package maps each block type to a component you own:
 
@@ -477,7 +477,7 @@ The design holds. On 22 December 2026 a rough version of the plugin was installe
 | Languages | Built-in blocks, custom blocks, FAQ items and rich text; edits made through Medusa’s translation API are detected |
 | Editor | Medusa’s components, rich text, mouse and keyboard reordering, and a custom block with no admin code |
 | Live preview | A Next.js storefront on another address, without reloading or losing the scroll position; other sites cannot show it in a frame |
-| Contact form | Validation, storage, the event and the trap field |
+| Contact form | Validation, storage, the event, the trap field and the limit for an hour |
 
 **Rules the build must follow**
 
@@ -568,7 +568,7 @@ The plugin is developed on its own, without any real store. The repository uses 
 
 - **Preview in a frame** depends on each storefront’s security headers and hosting. It worked between two addresses on one machine, and on 2026-12-30 with the example storefront on Vercel and the store behind a public tunnel. Other hosting services are not tested.
 - **Medusa updates** can affect admin extensions, so the test store should run against each new release.
-- **Form spam** may get past a trap field. A rate limit or captcha may be needed before a public launch.
+- **Form spam** may get past a trap field. The limit for an hour stops a flood, but not a few messages, for which a captcha may be needed.
 - Mostra moves fast: it published 14 npm releases in its first month, and translations and preview are already specified there.
 
 ## Open questions

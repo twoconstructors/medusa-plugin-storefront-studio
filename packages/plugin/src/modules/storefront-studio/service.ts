@@ -94,6 +94,7 @@ import {
   RevisionConflictError,
   SALES_CHANNEL_REQUIRED,
   ScheduleChangedError,
+  TooManyMessagesError,
 } from "./errors"
 import { addExtraLocales } from "./extra-locales"
 import {
@@ -3983,7 +3984,10 @@ export default class StorefrontStudioService extends MedusaService({
     }
   }
 
-  /** Stores what a visitor sent. It must have been checked. Returns its id. */
+  /**
+   * Stores what a visitor sent. It must have been checked. Returns its id, or
+   * refuses it when the form is at the limit of the option `forms`.
+   */
   @InjectManager()
   @EmitEvents()
   async addFormMessage(
@@ -3998,12 +4002,35 @@ export default class StorefrontStudioService extends MedusaService({
     input: NewFormMessage,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string> {
+    await this.refuseTooManyMessages_(input.block_id, sharedContext)
     const { id } = await this.formMessages_.create(
       // In the form that a search looks for, as the visitor's texts are.
       { ...input, entry_title: input.entry_title.normalize("NFC") },
       sharedContext
     )
     return id
+  }
+
+  /** One message waits for the other, or many at once would all be let in. */
+  protected async refuseTooManyMessages_(
+    blockId: string,
+    sharedContext: Context
+  ): Promise<void> {
+    const { maxPerHour } = this.options_.forms
+    if (maxPerHour === 0) {
+      return
+    }
+    await lockKeys([`storefront_studio_form:${blockId}`], sharedContext)
+    const [{ count }] = await read<{ count: string }>(
+      `select count(*) as count from storefront_studio_form_submission
+       where block_id = ? and deleted_at is null
+         and created_at > now() - interval '1 hour'`,
+      [blockId],
+      sharedContext
+    )
+    if (Number(count) >= maxPerHour) {
+      throw new TooManyMessagesError()
+    }
   }
 
   /**

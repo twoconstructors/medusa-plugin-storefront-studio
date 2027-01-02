@@ -28,6 +28,8 @@ It has `entry_id` and is still not one of the entry's tables: deleting a page, u
 
 **The trap** is `website`, a field that people do not see. When there is anything in it, the answer is the same as for a message that was stored, but nothing is stored, sent or announced. The server's log says that it happened, without what was written.
 
+**The limit** is 60 messages in the last hour for each form, or the number in the option `forms: { maxPerHour }`, with `0` for none. Over it, the answer is `429 too_many_messages`, and nothing is stored, sent or announced. The messages in the table are counted, in the transaction that stores the next one and under a lock on the form, so it holds on several servers and keeps nothing about a visitor. Amended 2027-01-02 (D29).
+
 **The event** is `storefront_studio.form.submitted` with `{ id, entry_id, entry_type, block_id, locale, sales_channel_id }`, after the commit. What the visitor wrote is not in it, because an event bus keeps its events. A subscriber reads the message by its id.
 
 **A notification** is sent when the option `formNotifications: { to, template }` has an address. A subscriber gives it to Medusa's Notification Module for the channel `email`, with a finished subject, text and HTML as `content`. The `data` that Medusa stores with a notification has only ids and the page's title, so that deleting a message leaves nothing of it in Medusa. `template`, by default `storefront-studio-form-message`, is for providers that need a name. A notification that fails is logged and does not touch the message. The log says whether a provider is missing or failed, and never repeats what the provider said, which can quote the message. An event that arrives twice sends one email. Amended 2026-12-29 (D15.2).
@@ -40,7 +42,7 @@ It has `entry_id` and is still not one of the entry's tables: deleting a page, u
 
 - A message can be read without the page that it came from.
 - A form with other fields needs a further column or table, and a way to define them.
-- Someone who writes against the route directly gets past the trap. A rate limit or a captcha stays a candidate of the roadmap.
+- Someone who writes against the route directly gets past the trap, and can use up the limit, which keeps real visitors out for that time. A limit for each visitor's address belongs in front of the server. A captcha stays a candidate of the roadmap. Amended 2027-01-02 (D29).
 - An email that was sent is outside of the store, and deleting the message does not reach it.
 - Messages are kept until someone deletes them. The screen says so.
 

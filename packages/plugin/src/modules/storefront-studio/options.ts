@@ -47,6 +47,12 @@ export type FormNotifications = {
   template: string
 }
 
+/** The limits of contact forms. */
+export type FormLimits = {
+  /** The most messages that one form takes in an hour. 0 for no limit. */
+  maxPerHour: number
+}
+
 export type PluginOptions = {
   /** The language that the originals are in. */
   defaultLocale: string | null
@@ -58,6 +64,7 @@ export type PluginOptions = {
   menus: MenuPlace[]
   /** `null` when nobody gets an email. */
   formNotifications: FormNotifications | null
+  forms: FormLimits
   /** Whether npm is asked for a newer version of the plugin. */
   updateCheck: boolean
 }
@@ -129,6 +136,7 @@ export function parseOptions(
     paths,
     menus: parseMenus(options.menus ?? DEFAULT_MENUS),
     formNotifications: parseFormNotifications(options.formNotifications ?? null),
+    forms: parseForms(options.forms ?? {}),
     updateCheck: parseUpdateCheck(options.updateCheck ?? true),
   }
 }
@@ -139,6 +147,26 @@ function parseUpdateCheck(value: unknown): boolean {
     throw malformed("updateCheck", "true or false")
   }
   return value
+}
+
+function parseForms(value: unknown): FormLimits {
+  const path = "forms"
+  if (!isRecord(value)) {
+    throw malformed(path, "an object with a number as its maxPerHour")
+  }
+  const unknown = Object.keys(value).find((key) => key !== "maxPerHour")
+  if (unknown !== undefined) {
+    throw malformed(`${path}.${unknown}`, "left out: there is only maxPerHour")
+  }
+  const maxPerHour = value.maxPerHour ?? 60
+  if (
+    typeof maxPerHour !== "number" ||
+    !Number.isSafeInteger(maxPerHour) ||
+    maxPerHour < 0
+  ) {
+    throw malformed(`${path}.maxPerHour`, "a whole number, or 0 for no limit")
+  }
+  return { maxPerHour }
 }
 
 function parseFormNotifications(value: unknown): FormNotifications | null {

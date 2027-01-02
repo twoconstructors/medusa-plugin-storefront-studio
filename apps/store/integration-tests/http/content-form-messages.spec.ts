@@ -257,7 +257,7 @@ medusaIntegrationTestRunner({
         `insert into storefront_studio_form_submission
            (id, entry_id, entry_type, block_id, entry_title, name, email, message)
          select 'sfmessage_' || lpad(n::text, 26, '0'), 'sfentry_1', 'page',
-           'sfcontact_1', 'Contact us', 'Spam', 'a@example.com', 'Buy'
+           'sfcontact_spam', 'Contact us', 'Spam', 'a@example.com', 'Buy'
          from generate_series(0, ${MANY}) n`
       )
       const kept = await receive(20, { name: "Ilze" })
