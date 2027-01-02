@@ -560,6 +560,12 @@ test.describe("with a finger", () => {
     await expect(page.getByRole("menu")).toBeHidden()
     await expect(chosenProducts(page)).toHaveText(chosen)
 
+    // While the list still glides, a tap only stops it, and the browser sends no click.
+    await expect(async () => {
+      const at = await scrolled(page)
+      await page.waitForTimeout(100)
+      expect(await scrolled(page)).toBe(at)
+    }).toPass()
     await chosenProduct(page, "Sheet").tap()
     await expect(page.getByRole("menuitem", { name: "Remove" })).toBeVisible()
     await page.keyboard.press("Escape")

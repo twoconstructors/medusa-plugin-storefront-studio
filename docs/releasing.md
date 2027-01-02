@@ -16,7 +16,8 @@ On a branch:
 
 1. Give both `packages/plugin/package.json` and `packages/storefront/package.json` the new version. A test compares them.
 2. In `CHANGELOG.md`, put the version and the day above what is under "Unreleased", as `## 0.2.0 (2027-01-31)`, and leave an empty "Unreleased" above it.
-3. Merge it.
+3. If the version has migrations, its row in the table of [the guide for developers](guides/developers.md#go-back-a-version) says how many and what going back deletes. A test compares the numbers.
+4. Merge it.
 
 ## 2. Check
 
@@ -64,7 +65,7 @@ The check takes a few minutes, and longer while Cloudflare is [slow to publish t
 pnpm -r --filter "./packages/*" publish --dry-run
 ```
 
-It builds both packages and lists their files. There should be no tests, no `.env` and nothing that you do not know. Use `pnpm publish` and never `npm publish`.
+It builds both packages and lists their files. There should be no tests, no `.env` and nothing that you do not know. While a package is packed, the links in its README lead to the tag of its version, so that npm's page of a version has the documents of that version. Afterwards `git status` must print nothing. If it lists a README, a pack was cut off: run `git checkout` on that file. Use `pnpm publish` and never `npm publish`.
 
 ## 4. Publish
 
@@ -84,6 +85,8 @@ npm view medusa-storefront-studio-react version
 ```
 
 ## 5. Tag
+
+Do this at once: until the tag is there, the links on npm's pages lead nowhere.
 
 ```sh
 git tag v0.1.0
