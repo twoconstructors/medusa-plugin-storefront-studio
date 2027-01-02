@@ -27,6 +27,7 @@ paths:
 
 The numbers at the end of a rule are its records in `docs/adr`. Open one when the line is not enough. The library of images has its rules in [images.md](images.md).
 
+- **The service's files.** Keep each public method in `service.ts`, with Medusa's decorators and the comment on it, and what it does in the function with its name in `data/`, in the file of its subject. End the name of a function that needs its caller's transaction with `_`, and call it from outside one only through `internals.inTransaction`. (D33)
 - **Entry tables.** Every table that belongs to an entry carries `entry_id`, list items included. The names of the plugin's own models start with `StorefrontStudio`; those of a store's blocks do not. Each model has an id prefix of its own. Define the plugin's own with `defineModel`, never with `model.define`. (0002, 0012)
 - **Drafts stay private.** Public routes read the live tables, never a version's `content`; only the preview with its token may. (0002)
 - **One draft.** An entry has exactly one `draft` version, saved whole. A save keeps the version row's `title` and `slug` equal to its `content` and raises `revision` by one. (0002)
