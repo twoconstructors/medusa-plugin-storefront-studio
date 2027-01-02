@@ -1,4 +1,3 @@
-import { getActorPermissions } from "@medusajs/framework/http"
 import { MedusaModule } from "@medusajs/framework/modules-sdk"
 import { adminEntriesMiddlewares } from "../../admin/content/entries/middlewares"
 import { adminLinksMiddlewares } from "../../admin/content/links/middlewares"
@@ -8,11 +7,6 @@ import { mayRead } from "../may-read"
 
 // Medusa's roles and permissions are a licensed feature, so the API tests run
 // without them. This runs what a route asks Medusa to check.
-
-jest.mock("@medusajs/framework/http", () => ({
-  ...jest.requireActual("@medusajs/framework/http"),
-  getActorPermissions: jest.fn(),
-}))
 
 /** What a check of a route says to a role with these permissions. */
 async function answerOf(
@@ -98,7 +92,7 @@ describe("the permission of creating an entry", () => {
   )
   /** The first refusal of the checks that come after that of the body. */
   const ask = async (type: string, permissions: string[]) => {
-    for (const check of route?.middlewares?.slice(1) ?? []) {
+    for (const check of route?.middlewares?.slice(2) ?? []) {
       const answer = await answerOf(check, permissions, { type })
       if (answer !== "allowed") {
         return answer
@@ -142,27 +136,30 @@ describe("the permission of creating an entry", () => {
   })
 })
 
-describe("the permissions of the route for links", () => {
-  /** What `mayRead` says after the route's middleware. */
-  const ask = async (): Promise<boolean> => {
-    const [load] = adminLinksMiddlewares[0].middlewares ?? []
-    const req: any = { auth_context: { actor_id: "user_1" }, scope: {} }
+describe("the permissions that the check of a route leaves on the request", () => {
+  /** What `mayRead` says after the check of the route for links. */
+  const ask = async (permissions: string[]): Promise<boolean> => {
+    const [check] = adminLinksMiddlewares[0].middlewares ?? []
+    const req: any = {
+      auth_context: { actor_id: "user_1" },
+      rbac_context: { role_ids: ["role_1"], permissions },
+    }
     let isAsked = false
-    await (load as Function)(req, {}, () => (isAsked = true))
+    await (check as Function)(req, {}, () => (isAsked = true))
     expect(isAsked).toBe(true)
     return mayRead(req, "product")
   }
 
-  it("are those of the user, and refuse nobody", async () => {
+  it("say what the answer may tell", async () => {
     hasRoles(true)
-    jest.mocked(getActorPermissions).mockResolvedValueOnce(new Set(["product:read"]))
-    expect(await ask()).toBe(true)
-    jest.mocked(getActorPermissions).mockResolvedValueOnce(new Set(["file:read"]))
-    expect(await ask()).toBe(false)
+
+    expect(await ask(["storefront_content:read", "product:read"])).toBe(true)
+    expect(await ask(["storefront_content:read", "file:read"])).toBe(false)
   })
 
-  it("are not asked for in a store without roles", async () => {
+  it("leave nothing out in a store without roles", async () => {
     hasRoles(false)
-    expect(await ask()).toBe(true)
+
+    expect(await ask([])).toBe(true)
   })
 })

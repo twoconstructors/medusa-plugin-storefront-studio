@@ -1,0 +1,23 @@
+/* A store without pages. Medusa's own has a fixed height and less room. */
+.sfs-no-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 96px 24px 112px;
+  text-align: center;
+}
+
+/* The place for the first images, in a dashed box. */
+.sfs-no-images {
+  padding: 88px 24px;
+}
+
+.sfs-no-pages > svg {
+  width: 20px;
+  height: 20px;
+}
+
+.sfs-no-pages > .flex-col {
+  gap: 2px;
+}

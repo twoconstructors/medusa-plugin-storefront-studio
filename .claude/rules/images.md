@@ -3,6 +3,7 @@ paths:
   - "packages/plugin/src/images/**"
   - "packages/plugin/src/definitions/images.ts"
   - "packages/plugin/src/modules/storefront-studio/service.ts"
+  - "packages/plugin/src/modules/storefront-studio/data/images.ts"
   - "packages/plugin/src/modules/storefront-studio/images.ts"
   - "packages/plugin/src/modules/storefront-studio/models/image*.ts"
   - "packages/plugin/src/workflows/**"

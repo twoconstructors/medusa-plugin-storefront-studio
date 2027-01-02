@@ -1,0 +1,275 @@
+/* Also on a small laptop, where the menu would leave the table too little. */
+@container sfs-screen (max-width: 960px) {
+  .sfs-layout {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .sfs-menu {
+    display: none;
+  }
+
+  .sfs-selector {
+    display: block;
+  }
+}
+
+/* A phone: a row is one cell, with the status below the title. */
+@container sfs-screen (max-width: 700px) {
+  .sfs-selector {
+    display: none;
+  }
+
+  .sfs-section-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 44px;
+    padding: 0 12px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .sfs-list-header,
+  .sfs-settings-header {
+    padding: 12px 12px 12px 16px;
+  }
+
+  .sfs-settings-notices {
+    padding: 0 12px;
+  }
+
+  .sfs-settings-bar {
+    padding: 12px 16px;
+  }
+
+  .sfs-settings-choice {
+    width: 100%;
+  }
+
+  .sfs-settings-usage {
+    flex-basis: 100%;
+  }
+
+  .sfs-menu-facts,
+  .sfs-menu-header {
+    padding: 12px 16px;
+  }
+
+  .sfs-menu-tree {
+    --sfs-step: 16px;
+  }
+
+  .sfs-menu-row {
+    gap: 4px;
+    padding-right: 4px;
+    padding-left: calc(8px + var(--sfs-depth) * var(--sfs-step));
+  }
+
+  .sfs-menu-row[data-off] {
+    padding-left: calc(16px + var(--sfs-depth) * var(--sfs-step));
+  }
+
+  .sfs-menu-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sfs-menu-item-marks {
+    justify-content: flex-start;
+  }
+
+  .sfs-settings-group {
+    padding: 16px;
+  }
+
+  /* Drawn smaller than a finger needs, so it also takes the room around it. */
+  :is(.sfs-list-header, .sfs-list-buttons) > :is(a, button) {
+    position: relative;
+    overflow: visible;
+    padding: 8px 14px;
+  }
+
+  :is(.sfs-list-header, .sfs-list-buttons) > :is(a, button)::after {
+    border-radius: inherit;
+  }
+
+  :is(.sfs-list-header, .sfs-list-buttons) > :is(a, button)::before {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
+  }
+
+  .sfs-table,
+  .sfs-message-table {
+    min-width: 0;
+  }
+
+  /* For a finger: up to the title, which opens the page, and to the row's end. */
+  .sfs-translations-mark {
+    position: relative;
+  }
+
+  .sfs-translations-mark::before {
+    position: absolute;
+    inset: -5px 0 -12px;
+    content: "";
+  }
+
+  .sfs-wide {
+    display: none;
+  }
+
+  .sfs-narrow {
+    display: block;
+    padding-top: 6px;
+  }
+
+  .sfs-redirect-table .sfs-narrow {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 2px;
+  }
+
+  .sfs-entry {
+    align-items: flex-start;
+  }
+
+  .sfs-entry-picture {
+    width: 48px;
+    height: 48px;
+  }
+
+  .sfs-below {
+    display: none;
+  }
+
+  .sfs-below-phone {
+    display: block;
+  }
+
+  .sfs-title {
+    flex-wrap: wrap;
+  }
+
+  .sfs-title > .sfs-narrow {
+    display: flex;
+    padding-top: 0;
+  }
+
+  .sfs-title > a,
+  .sfs-product-title {
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  /* All of the row opens the editor, but not its marks and its menu. */
+  .sfs-title > a::after,
+  a.sfs-product-title::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+
+  .sfs-table td {
+    position: relative;
+    height: auto;
+    padding: 12px 4px 12px 16px;
+  }
+
+  /* It has no actions beside it. */
+  .sfs-message-table td {
+    padding-right: 16px;
+  }
+
+  /* Its middle is where an arrow was drawn. */
+  .sfs-table .sfs-actions-column {
+    width: 48px;
+    padding-left: 0;
+  }
+
+  /* With filters on, search and sorting go below them. */
+  .sfs-list-bar {
+    flex-wrap: wrap;
+    padding: 0 12px 12px 16px;
+    border-top-width: 0;
+  }
+
+  .sfs-uploads-notice {
+    padding-inline: 16px 12px;
+  }
+
+  .sfs-uploads-notice + .sfs-list-bar {
+    padding-top: 12px;
+    border-top-width: 1px;
+  }
+
+  .sfs-search {
+    width: 150px;
+  }
+
+  /* As drawn, where two buttons are beside it. */
+  .sfs-redirects-text {
+    display: none;
+  }
+
+  /* Two beside each other. */
+  .sfs-image-grid {
+    --least: 130px;
+    padding-inline: 16px;
+  }
+
+  /* Drawn without it, where there is only one page. */
+  .sfs-only-page,
+  .sfs-image-pages:has(> .sfs-only-page) {
+    display: none;
+  }
+
+  /* Then the last row is the end of the card. */
+  .sfs-table-room:has(+ .sfs-only-page) {
+    border-radius: 0 0 8px 8px;
+  }
+
+  .sfs-table-room:has(+ .sfs-only-page) :is(tbody, tr:last-child) {
+    border-bottom: 0;
+  }
+
+  /* How many there are, and below it the pages with their buttons. */
+  .sfs-pagination {
+    flex-wrap: wrap;
+    padding: 12px 0 12px 4px;
+    white-space: nowrap;
+  }
+
+  .sfs-image-picker .sfs-pagination {
+    padding-inline: 12px;
+  }
+
+  .sfs-pagination > :last-child {
+    flex: 1 0 auto;
+    gap: 8px;
+  }
+
+  .sfs-pagination > :last-child > :first-child {
+    margin-right: auto;
+  }
+
+  /* Large enough for a finger. */
+  .sfs-actions-column button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .sfs-select-column button::before {
+    position: absolute;
+    inset: 0;
+    min-height: 44px;
+    content: "";
+  }
+
+  .sfs-table .sfs-select-column + td {
+    padding-left: 0;
+  }
+}

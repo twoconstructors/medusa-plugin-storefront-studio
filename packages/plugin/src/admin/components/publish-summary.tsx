@@ -30,6 +30,7 @@ import {
   type EditedContent,
 } from "../lib/draft-parts"
 import { contentBeside } from "../lib/draft-store"
+import { useChannelNames } from "../lib/channel-names"
 import { recordTexts, type EditedRecord } from "../lib/described-records"
 import { useTypeTexts } from "../lib/type-texts"
 import {
@@ -41,7 +42,6 @@ import { POST } from "../lib/edited-type"
 import { isSame } from "../lib/is-same"
 import type { Languages } from "../lib/languages"
 import { useCategoryNames, usePostCategories } from "../lib/post-categories"
-import { useSalesChannels } from "../lib/sales-channels"
 import type { LanguageStatus } from "../lib/translation-status"
 import { useAddressOf } from "../lib/use-address-of"
 import { toDay } from "../lib/date-filter"
@@ -881,22 +881,4 @@ const Channels = ({ ids }: { ids: string[] | null }) => {
       values={{ channels: names }}
     />
   )
-}
-
-/** "Web store and Wholesale". `null` is for all of them. */
-const useChannelNames = (ids: string[] | null): string => {
-  const { t } = useTranslation()
-  const listOf = useWordList()
-  const { data: channels } = useSalesChannels({ enabled: ids !== null })
-  return ids === null
-    ? t("storefrontStudio.editor.publish.summary.allChannels")
-    : channels
-      ? listOf(
-          ids.map(
-            (id) =>
-              channels.find((channel) => channel.id === id)?.name ??
-              t("storefrontStudio.channels.deleted")
-          )
-        )
-      : t("storefrontStudio.channels.number", { count: ids.length })
 }

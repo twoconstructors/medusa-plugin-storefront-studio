@@ -1,11 +1,13 @@
 import { useRef, useState, type FocusEvent } from "react"
 import { countTexts } from "../../definitions/translation-counts"
+import { addressesInUse } from "../lib/address-problems"
 import { localeOf } from "../lib/draft-parts"
 import type { Edit } from "../lib/medusa-edits"
 import { nextMissing, type Place } from "../lib/places"
 import type { LanguageStatus } from "../lib/translation-status"
 import type { useEditorLanguages } from "../lib/use-editor-languages"
 import type { DraftEditor } from "./draft-editor"
+import { DraftFields } from "./draft-fields"
 import { EditsNotice, OtherEdits, UnknownEdits } from "./edits-notice"
 import { LanguageSelect, LoadLanguages } from "./language-select"
 import type { Translating } from "./translation-fields"
@@ -108,6 +110,10 @@ export const LanguageChoice = ({
       languages={languages}
       status={statuses}
       refusedIn={new Set(Object.keys(editor.state.refused).map(localeOf))}
+      inUseIn={addressesInUse(
+        editor.errors,
+        languages.languages.map(({ code }) => code)
+      )}
       current={language?.code}
       onChoose={setLocale}
     />
@@ -157,15 +163,17 @@ export const LanguageNotices = ({
         />
       )}
       {!query.isPending && (
-        <OtherEdits
-          edits={edited.otherEdits}
-          content={state.content}
-          blockTypes={editor.blockTypes}
-          languageName={nameOf}
-          originalName={languages?.original?.name}
-          inert={isInert}
-          onSettle={editor.settle}
-        />
+        <DraftFields isReadOnly={editor.isReadOnly}>
+          <OtherEdits
+            edits={edited.otherEdits}
+            content={state.content}
+            blockTypes={editor.blockTypes}
+            languageName={nameOf}
+            originalName={languages?.original?.name}
+            inert={isInert}
+            onSettle={editor.settle}
+          />
+        </DraftFields>
       )}
       {language && status && (
         <TranslationSummary

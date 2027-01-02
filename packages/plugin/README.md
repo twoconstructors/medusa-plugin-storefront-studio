@@ -121,9 +121,35 @@ Medusa needs [a notification provider](https://docs.medusajs.com/resources/infra
 - **The email has the whole message,** in English around the visitor's words. The provider gets a finished subject, text and HTML as the notification's `content`. Medusa itself keeps only ids and the page's title of it, so nothing of a message stays in Medusa when you delete it. The email in your mailbox does.
 - **`template`** is for a provider that cannot do without the name of a template. It is `storefront-studio-form-message` when you leave it out. The template gets `form_message_id`, `entry_id`, `entry_title`, `locale` and `sales_channel_id`, and not the message.
 
-Each message sends an email, so a script that sends many fills the mailbox too. [A rate limit](#post-storecontentformsentry_idblock_id) in front of the route holds for both.
+Each message sends an email, so [the limit of a form](#the-limit-of-a-form) is also one for the mailbox.
 
 For anything else, such as an address for each sales channel, leave the option out and write a subscriber for [the event](#when-a-message-arrives).
+
+### The limit of a form
+
+Each Contact form takes at most 60 messages in an hour, whoever sends them. Another number suits a shop that gets more, and `0` is for no limit:
+
+```ts
+options: {
+  forms: { maxPerHour: 200 },
+}
+```
+
+Over the limit, a message is refused and not stored, [the route](#post-storecontentformsentry_idblock_id) answers with a `429`, and the server's log says so. The hour is always the last 60 minutes, and a message that an admin deletes does not count any more.
+
+The limit protects your database and your mailbox. It does not tell one visitor from another, so a script can use it up and keep real visitors out for that time. A limit for each visitor's address belongs in front of your server, in a proxy or your hosting service. A captcha goes into [a check of your own](#check-a-form-message-before-it-is-stored).
+
+### How long messages are kept
+
+Form messages are personal data, and stay until someone deletes them. To have the old ones deleted by themselves, say after how many days:
+
+```ts
+options: {
+  forms: { keepDays: 365 },
+}
+```
+
+**This is permanent, and holds for the messages that you have already:** the first run deletes all that are older. A scheduled job of Medusa does it once a day, at 3:00 in the time of the server, which has to run then in [the worker mode](https://docs.medusajs.com/learn/production/worker-mode) `shared`, which is the default, or `worker`. What a run misses, the next one deletes. Above the list, the admin says how long messages are kept. An email that you got about a message stays in your mailbox.
 
 ### Newer versions
 
@@ -455,6 +481,23 @@ A homepage has a house beside its title that names its sales channels. It can be
 
 The texts are in English.
 
+### Roles and permissions
+
+In a store without Medusa's roles, every admin user can do everything here. In a store with them, a user's role needs the permission `storefront_content` for pages, the blog, your own content types, menus, redirects, site settings, and what describes a product, a collection or a category:
+
+| Permission | Allows |
+| --- | --- |
+| `storefront_content:read` | To open the content, its preview and its history |
+| `storefront_content:create` | To duplicate content, add a redirect, and begin something new, which needs `update` too |
+| `storefront_content:update` | To change, publish, schedule, unpublish and restore content, and to choose the homepage |
+| `storefront_content:delete` | To delete content and redirects. Without it, the redirects have no checkboxes |
+
+An import of redirects needs `create` and `update`. Images need Medusa's permissions for files, and form messages those for customers. The names of products, collections, categories and sales channels need Medusa's permissions to read those.
+
+**To set it up,** run `npx medusa db:migrate`, which adds the four permissions. A store that gets roles later runs it again then. After that, add the permissions to your roles in Medusa's settings. Medusa's super admin has them all after the migration. Load the admin again to see the change.
+
+Without `read`, the sections of content are not in the menu, and their addresses say "Access denied". Without the others, the buttons for them are disabled and say which permission is missing, and without `update` an editor can only be read. A user who may only see images or form messages still finds them under **Storefront**. To translate the alt text of an image, a role needs `storefront_content:read` as well. A role that may see images also sees the titles of the content that uses them, also of drafts.
+
 ### The blog
 
 **Posts** and **Categories** are in the menu under **Blog**. Both have a list like that of the pages, and are written in [the editor](#the-editor) with drafts, translations, sales channels, the preview and history. There is nothing to set up: a store without a blog leaves both lists empty.
@@ -478,7 +521,7 @@ Your storefront needs a page for a post, one for a category and a list: [the fie
 
 **On a product's own page in Medusa,** the section **Storefront description** shows the status of the rich description, the start of its text, its blocks, its translations, and who edited it when. **Edit** opens the editor, and closing that leads back to the product's page, or to the list when the product is gone or the description was deleted before the editor could load it. When there is no rich description yet, **Write description** begins one there. The section is at the bottom of the page. Like the other parts of the page, it can be moved with Medusa's own means of arranging it.
 
-A user needs Medusa's permission to read products to see the list and what is in the section.
+In a store with Medusa's roles, a user needs Medusa's permission to read products, and [`storefront_content:read`](#roles-and-permissions), to see the list and the section.
 
 A description opens in [the editor](#the-editor) of the pages, with these differences:
 
@@ -498,7 +541,7 @@ The editor is the one of [a product's description](#product-descriptions), with 
 - **The preview** is on every storefront, because Medusa gives a collection and a category no sales channels. Its address comes from [`paths`](#paths).
 - **A category that is not active or is internal,** or is below one that is, can have its content published already. The form says so, and visitors see it once they can see the category.
 
-A user needs Medusa's permission to read collections or categories to see the section.
+In a store with Medusa's roles, a user needs Medusa's permission to read collections or categories, and [`storefront_content:read`](#roles-and-permissions), to see the section.
 
 ### Menus in the admin
 
@@ -553,13 +596,13 @@ These are the default settings. They apply to every sales channel that has no se
 The editor changes a page's draft, in the original and in the [languages](#languages) of your store. Visitors see nothing of it until the page is published.
 
 - **It saves by itself,** about half a second after you stop typing, and says so at the top. A new page is stored at the first change. When you close the editor, it saves first, and asks only if that fails. When you close the browser tab, the browser asks while something is not saved.
-- **The language** is chosen at the top, in a store that has more than one. The list says for each how many texts are missing or out of date, that it is translated, or that it is off for the page. Blocks, and the questions of an FAQ, are the same in every language, so they are added, moved, duplicated and removed in the original. What is not a text, a link or an image is chosen there too, such as the side that an image is on and the products of a grid. A country is part of a language's name only where your store has the same language twice.
+- **The language** is chosen at the top, in a store that has more than one. The list says for each how many texts are missing or out of date, that it is translated, or that it is off for the page. **Content** and **Settings** follow it. Blocks, and the questions of an FAQ, are the same in every language, so they are added, moved, duplicated and removed in the original. What is not a text, a link or an image is chosen there too, such as the side that an image is on and the products of a grid. A country is part of a language's name only where your store has the same language twice.
 - **In a language,** each text has its original above it and says whether it is translated, missing or out of date. What is missing shows in the original on your storefront. **Next missing** leads to the next text without a translation, also in a closed block, in a closed question and under **Settings**. Emptying a translation removes it. A link and an image are the same as in the original until you choose **Change**, and count as neither missing nor out of date.
 - **When you change an original,** its translations are out of date, but stay live with the next publish. The language shows the new wording and the old one. Change the translation, or click **Still correct** to keep it.
 - **A text that was changed in Medusa,** under Settings → Translations, is live already but not in the draft. The editor counts these texts above the form, and **Next change** leads from one to the next. In place of its field, each shows the text **In this draft** and the one that is **Live now**. **Keep the draft** puts the draft's text in the place of Medusa's with the next publish, and **Use the live text** takes Medusa's into the draft, as a translation of the original as it is now. An image is shown with its picture and its name. What is not valid, such as broken rich text, an unsafe link or an image that does not exist, cannot be taken. The page can be published when all of them are settled, also those in a language that your store does not have any more: the original shows these above its form.
 - **An entry of [your store's own types](#your-own-content-types)** has its fields between the title and the blocks, and a list among them works like the questions of an FAQ. Everything else is as for a page.
 - **The address** is below the title and follows it until you change it yourself or the page is published. From the first publish on, it is under **Settings**, also when the page is unpublished later. That of a post is there from the start. It can have slashes, such as `/about/team`.
-- **Old addresses** are listed there too, once the page has had another one. Visitors who open one are sent to the page, if [your storefront asks for it](#get-storecontentredirectstypeslug).
+- **Old addresses** are listed there too, once the page has had another one, each in its language. Visitors who open one are sent to the page, if [your storefront asks for it](#get-storecontentredirectstypeslug).
 - **Blocks** are listed below the title, each closed with its first text below its name, or with what it needs when it has none. Click it to edit its fields. **Add block** opens a drawer with a small drawing of each block and a search, and puts the new one at the end. The blocks that [your store defines](#your-own-blocks) are under **Your blocks**, and work like the others. A block that is [switched off](#switch-off-change-or-remove-a-block) is not in the drawer and cannot be duplicated, but can be edited where it is.
 - **Blocks, questions and chosen products can be dragged,** with the mouse or a finger: a block and a question by the handle at its left, and a product by itself. With the keyboard on it, <kbd>Space</kbd> picks it up, the arrow keys move it, <kbd>Space</kbd> puts it down and <kbd>Escape</kbd> puts it back.
 - **A block's menu** duplicates it with its translations, moves it up or down, or removes it. In a store with several languages, **Show in languages** limits it to some of them, and its row then names them. Removing one asks first when it has any content. With the keyboard on the button that opens a block or on its menu button, <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> moves it too.
@@ -575,8 +618,8 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 - **An image** shows its picture, its name and its alt text. **Add image** or **Replace** opens the library of [Media](#media) beside the form, with the same search, filters and sorting. Choose an image and click **Use image**. **Upload** adds new ones there, or drop them on the library; the first of them is then chosen. The bin takes the image off the page and keeps it in the library.
 - **The alt text** of the chosen image can be changed there too. It is saved with the image when you click **Use image**, so it is live at once wherever the image is used. In another language, the field still has the original's alt text; translate it in Media.
 - **An image that was deleted** shows as "Missing image", for example after an earlier version was restored, and its field and its closed block say so. The page cannot be published until you choose another one or remove it.
-- **Settings** has the address of a page that was ever published, the sales channels, and the title, the description and the image for search engines and shared links. The channels are left out in a store that has only one. In a store with several languages, it also has the address in each of them and a switch for each. All of it is the same whichever language you chose at the top, except what is for search engines and sharing, which is in that language.
-- **An address in another language** is the original's while its field is empty, and the field shows which one that is.
+- **Settings** has the address of a page that was ever published, the sales channels, and the title, the description and the image for search engines and shared links. The channels are left out in a store that has only one. In another language, it has what that language has of its own: a switch that shows the page there or not, its address, and its texts and image for search engines and sharing. Below them it names what is the same in every language, and a link leads there.
+- **An address in another language** is the original's while its field is empty, and the field shows which one that is. When another page has it, the list of languages at the top says **Address in use**, and the other languages have a link to it above the form.
 - **A language that is switched off** gives "page not found" for the page, from the next publish on. Its translations are kept, and so is its address: no other page in the same sales channels can have it in that language. A homepage that is off in a language still opens at `/`, in the original.
 - **A value that cannot be saved,** such as an address with a space or a link to `example.com` without `https://`, is marked at its field, and at its block while that is closed. The rest is saved without it.
 - **Undo and Redo** are above the preview. They take back what was changed since the page was opened, one change at a time, in every tab and language, and lead to where it was. <kbd>Ctrl</kbd> or <kbd>Cmd</kbd> with <kbd>Z</kbd> undoes, and with <kbd>Shift</kbd> too, or <kbd>Ctrl</kbd> with <kbd>Y</kbd>, redoes. An undo changes the draft, also after a publish, and never what is live. What this store no longer allows cannot come back: the editor asks before it is taken out.
@@ -623,7 +666,7 @@ Click an image to open it. It has an address of its own, such as `/app/storefron
 - **Find messages** by searching names, email addresses and texts, by filtering on sales channel and date, and by sorting. All of it is in the address.
 - **Click a name** to read the message. It has an address of its own, such as `/app/storefront/messages/sfmessage_01…`.
 - **Reply by email** opens your own mail program with the visitor's address. The plugin does not send or keep your answer.
-- **Delete** removes a message for good, also from the database. Nothing else does: a message stays when its page is changed or deleted. It is personal data, so delete it when you no longer need it.
+- **Delete** removes a message for good, also from the database. A message stays when its page is changed or deleted. It is personal data, so delete it when you no longer need it, or have the old ones [deleted by themselves](#how-long-messages-are-kept).
 - **In a store with Medusa's roles,** a user needs the permission to read customers to see the messages, and the one to delete customers to delete them.
 
 You can also get [an email about each message](#emails-about-form-messages).
@@ -1047,18 +1090,22 @@ Sends what a visitor wrote in a Contact form. `:entry_id` is the `id` of the pag
 
 All three texts are required. A `name` can have 200 characters, an `email` 254 and a `message` 5000. The answer is `{ "success": true }`: show the block's `success_message` then.
 
-- **`website` is a trap for bots.** Add a field with this name that people do not see and cannot reach with the keyboard, and send what is in it. When it is filled in, the answer is the same, but the message is dropped, and the server's log says so without its texts. It stops simple bots only. To limit how much anyone can send, set a rate limit on this route in front of your server.
+- **`website` is a trap for bots.** Add a field with this name that people do not see and cannot reach with the keyboard, and send what is in it. When it is filled in, the answer is the same, but the message is dropped, and the server's log says so without its texts. It stops simple bots only.
+- **A form that is at [its limit](#the-limit-of-a-form)** answers with a `429` with `code: "too_many_messages"`, and the message is not stored. Ask the visitor to try again later, and keep what they wrote.
 - **When a field is wrong,** the answer is a `400` with `code: "invalid_form"` and all that is wrong as `errors`, each with the field as its `path`, a `code` and a `message` in English. The codes are `required`, `too_long`, `invalid_email`, `invalid_type`, `invalid_text` for characters that cannot be saved, and `unknown_field`. Translate them by their code.
+- **`additional_data`** is optional, and goes to [a check of your own](#check-a-form-message-before-it-is-stored), such as the token of a captcha. It is not stored. When your check refuses the message, the answer has the `type` and the `message` of its error, and by default the status `400`.
 - **The form has to be one that the visitor can see:** the page is published and in one of the request's channels, and the block is shown in the language. Anything else gives the usual `404`, so a form in [a preview](#preview-a-draft) cannot be sent.
 - **Send `locale` in the same way** as for the page, so that the message says in which language it was written, and `sales_channel_id` if you use it there. A key with several channels and no `sales_channel_id` leaves the channel of the message unknown, unless the page is in only one of them.
 
 A message is personal data. It is stored with the page's title of that moment, and stays when the page is changed, taken offline or deleted.
 
-[`apps/storefront`](../../apps/storefront/components/contact-form.tsx) has a form as an example. It sends the message by way of its server, says at each field what is wrong, and cannot be sent in a preview.
+[`apps/storefront`](../../apps/storefront/components/contact-form.tsx) has a form as an example. It sends the message by way of its server, says at each field what is wrong and when the form is at its limit, and cannot be sent in a preview.
 
 ## Manage content
 
 These routes are for a signed-in admin user, and are the same for every content type.
+
+**In a store with Medusa's roles,** these routes ask for the permission [`storefront_content`](#roles-and-permissions): a `GET` and a token for the preview for `read`, a create, a duplicate and a new redirect for `create`, a delete, of one or several, for `delete`, and everything else for `update`. The answer to a create or a change has the content, also for a role without `read`. An import of redirects asks for `create` and `update`. A role without it gets a `403`. A secret API key has the roles of the user who made it, so give that user's role what your script needs.
 
 | Route | Does |
 | --- | --- |
@@ -1094,6 +1141,7 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/redirects/:id` | Returns one as `{ redirect }` |
 | `POST /admin/content/redirects/:id` | Changes what you send of it, at once |
 | `DELETE /admin/content/redirects/:id` | Deletes one for good |
+| `POST /admin/content/redirects/batch` | Deletes [several](#delete-several), for good |
 | `GET /admin/content/definitions` | [Describes the content types and blocks](#content-types-and-blocks), with their fields |
 | `GET /admin/content/images` | [Lists the images](#images) of the media library, with filters, sorting, `offset` and `limit` |
 | `POST /admin/content/images` | Uploads one image |
@@ -1236,7 +1284,17 @@ Post this to `/admin/content/redirects`. The answer is `{ redirect }`, with the 
 - **What is live at an address is not led away from.** The redirect counts when nothing is there any more. Each answer has `hidden_by`: `null`, or what is live at the address in one of the redirect's channels, as `{ type, id, title, sales_channel_ids }`. The last is `null` when that is so in all of the redirect's channels, and has the channels when it is so in some. `GET /admin/content/redirects/address?path=…`, with a `sales_channel_id` for one channel, tells the same of an address that has no redirect yet, and has it as a redirect would in `path`. What a role in Medusa may not see is not told.
 - **The answer to a wrong one** is a `400` with `code: "invalid_redirects"`. `errors` has every problem with its `path`, which is the name of the key, a `code` and a `message`. The codes are `invalid_address`, `homepage_address` for the storefront's `/`, `address_too_long`, `address_in_use`, `invalid_link`, `required`, `circle` for a `url` that leads back in the end, `unknown_channel`, and for a target that does not exist those of [a link](#manage-content).
 
-`GET /admin/content/redirects` returns `{ redirects, count, offset, limit }`. It takes `q`, which looks in the `path` and the `url`, `sales_channel_id` with one value or several, which finds only the channels' own, `reference` with one kind or several, where `address` finds those with a `url`, and `order` with `path` or `created_at`, with a leading `-` for descending. The last one that was added comes first when you leave `order` out.
+`GET /admin/content/redirects` returns `{ redirects, count, offset, limit }`. It takes `q`, which looks in the `path` and the `url`, `sales_channel_id` with one value or several, which finds only the channels' own, `reference` with one kind or several, where `address` finds those with a `url`, and `order` with `path` or `created_at`, with a leading `-` for descending. The last one that was added comes first when you leave `order` out. With `fields=id`, the redirects have only their `id`, and `limit` can be up to 10,000 in place of 100.
+
+#### Delete several
+
+`POST /admin/content/redirects/batch` takes the ids of up to 10,000 redirects, and deletes all or none of them:
+
+```json
+{ "delete": ["sfredirect_01…", "sfredirect_02…"] }
+```
+
+The answer is `{ deleted: { ids, object: "redirect", deleted: true } }`. When one of them is gone already, it is a `404`, and nothing is deleted. `POST /admin/content/form-messages/batch` does the same for [form messages](#form-messages), with the `object` `form_message`.
 
 #### Import redirects from a file
 
@@ -1258,9 +1316,9 @@ An entry of the type `product`, `collection` or `category` is for one record of 
 - **Each record has one entry at most.** When there is one already, it is returned as it is.
 - **Its name and address are Medusa's,** and so are the sales channels of a product. A save with a `title`, a `slug` or `sales_channel_ids` is refused with the code `belongs_to_product`, `belongs_to_collection` or `belongs_to_category`. It cannot be duplicated either.
 - **When the record is deleted** in Medusa, its entry is too, for good, also if Medusa restores the record later.
-- **A role** needs Medusa's permission to read products, collections or categories, whichever it is, to create one.
+- **A role** needs Medusa's permission to read products, collections or categories, whichever it is, and `storefront_content:create` to create one.
 
-`GET /admin/content/collections/:id` returns `{ collection: { id, title, handle, entry } }`, and `GET /admin/content/categories/:id` returns `{ category: { id, name, handle, description, status, entry } }`. `entry` is as in [the list of products](#list-products-with-their-descriptions), `null` when there is none. `status` says whether visitors see the category: `available`, `inactive` or `inactive_above`, as for [a link](#write-a-link). In a store with Medusa's roles and permissions, they need `product_collection:read` or `product_category:read`.
+`GET /admin/content/collections/:id` returns `{ collection: { id, title, handle, entry } }`, and `GET /admin/content/categories/:id` returns `{ category: { id, name, handle, description, status, entry } }`. `entry` is as in [the list of products](#list-products-with-their-descriptions), `null` when there is none. `status` says whether visitors see the category: `available`, `inactive` or `inactive_above`, as for [a link](#write-a-link). In a store with Medusa's roles and permissions, they need `product_collection:read` or `product_category:read`, and `storefront_content:read`.
 
 ### Site settings through the API
 
@@ -1386,7 +1444,7 @@ The parameters have the form of [those for entries](#list-entries):
 | `id` | These products |
 | `status` | Products whose description is `draft`, `published`, `changed`, `scheduled` or `schedule_failed`, as [for entries](#list-entries), or `none` for those without one |
 
-`id` and `status` also take a list. `order` is `title` or `created_at`, with a `-` before it for descending, and the last created comes first when you leave it out. In a store with Medusa's roles and permissions, a role needs `product:read`, and `sales_channel:read` to get the `sales_channel_ids`.
+`id` and `status` also take a list. `order` is `title` or `created_at`, with a `-` before it for descending, and the last created comes first when you leave it out. In a store with Medusa's roles and permissions, a role needs `product:read` and `storefront_content:read`, and `sales_channel:read` to get the `sales_channel_ids`.
 
 ### Translations
 
@@ -1555,13 +1613,14 @@ In a store with Medusa's roles and permissions, a role needs Medusa's permission
 
 ### Form messages
 
-What visitors sent through a contact form. A role of Medusa needs the permission to read customers for the first two routes, and the one to delete them for the third.
+What visitors sent through a contact form. A role of Medusa needs the permission to read customers for the first two routes, and the one to delete them for the others.
 
 | Route | What it does |
 | --- | --- |
 | `GET /admin/content/form-messages` | Lists the messages, the last one first |
 | `GET /admin/content/form-messages/:id` | Returns one as `{ form_message }` |
 | `DELETE /admin/content/form-messages/:id` | Deletes one for good, and returns `{ id, object: "form_message", deleted: true }` |
+| `POST /admin/content/form-messages/batch` | Deletes [several](#delete-several), for good |
 
 ```json
 {
@@ -1582,11 +1641,12 @@ What visitors sent through a contact form. A role of Medusa needs the permission
   ],
   "count": 1,
   "offset": 0,
-  "limit": 20
+  "limit": 20,
+  "keep_days": null
 }
 ```
 
-`entry_title` is the page's title when the message was sent, or the product's for a description. The page itself can be gone. `locale` is `null` for the original, and `sales_channel_id` when it is not known. The list takes `q`, which looks in the three texts and the page's title, `entry_id` and `sales_channel_id` with one value or several, `created_at` with `$gte`, `$gt`, `$lte` and `$lt`, `limit`, `offset`, and `order`: `created_at` or `name`, with a leading `-` for descending.
+`keep_days` is [after how many days](#how-long-messages-are-kept) messages are deleted, or `null` for never. `entry_title` is the page's title when the message was sent, or the product's for a description. The page itself can be gone. `locale` is `null` for the original, and `sales_channel_id` when it is not known. The list takes `q`, which looks in the three texts and the page's title, `entry_id` and `sales_channel_id` with one value or several, `created_at` with `$gte`, `$gt`, `$lte` and `$lt`, `limit`, `offset`, and `order`: `created_at` or `name`, with a leading `-` for descending. With `fields=id`, the messages have only their `id`, and `limit` can be up to 10,000 in place of 100.
 
 ### Content types and blocks
 
@@ -1754,7 +1814,28 @@ storefrontStudioPublishEntryWorkflow.hooks.validate(async ({ type, content }) =>
 })
 ```
 
-The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow`, `storefrontStudioDeleteImageWorkflow`, `storefrontStudioCreateRedirectsWorkflow`, `storefrontStudioUpdateRedirectsWorkflow`, `storefrontStudioDeleteRedirectsWorkflow`, which each take several at once, `storefrontStudioImportRedirectsWorkflow`, which [waits to be confirmed](#import-redirects-from-a-file), `storefrontStudioDeleteFormMessageWorkflow` and `storefrontStudioSubmitFormWorkflow`, which does not check whether the form is live. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
+## Check a form message before it is stored
+
+`storefrontStudioSubmitFormWorkflow` has a hook `validate` too, for a captcha or a rule of your own. It gets the `place` of the form, with its `entry_id` and `block_id`, the `fields` with the visitor's `name`, `email` and `message`, and the `additional_data` that your storefront sent beside them. Throw a `MedusaError` to refuse the message: nothing is stored, and the storefront gets the error's message, so leave out of it what a visitor should not read. What the trap caught and what has wrong fields does not reach the hook. [The limit of the form](#the-limit-of-a-form) is counted after it, so a visitor who gets a `429` has used the token of a captcha and needs a new one to send again.
+
+```ts
+// src/workflows/hooks/validate-form-message.ts
+import { MedusaError } from "@medusajs/framework/utils"
+import { storefrontStudioSubmitFormWorkflow } from "medusa-plugin-storefront-studio/workflows"
+import { isSolved } from "../../lib/captcha"
+
+storefrontStudioSubmitFormWorkflow.hooks.validate(async ({ additional_data }) => {
+  if (!(await isSolved(additional_data?.captcha))) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Solve the captcha first.")
+  }
+})
+```
+
+`isSolved` is your own code, which asks the captcha's service. To have the shape of `additional_data` checked before the hook, name it with [`additionalDataValidator`](https://docs.medusajs.com/learn/fundamentals/api-routes/additional-data) for the route `/store/content/forms/:entry_id/:block_id`, as for Medusa's own routes.
+
+## Other workflows
+
+The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow`, `storefrontStudioDeleteImageWorkflow`, `storefrontStudioCreateRedirectsWorkflow`, `storefrontStudioUpdateRedirectsWorkflow`, `storefrontStudioDeleteRedirectsWorkflow`, which each take several at once, `storefrontStudioImportRedirectsWorkflow`, which [waits to be confirmed](#import-redirects-from-a-file), `storefrontStudioDeleteFormMessageWorkflow`, `storefrontStudioDeleteFormMessagesWorkflow` for several, `storefrontStudioDeleteOldFormMessagesWorkflow`, which deletes what is past [`keepDays`](#how-long-messages-are-kept), and `storefrontStudioSubmitFormWorkflow`, which does not check whether the form is live. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
 
 `storefrontStudioDeleteChannelEntryWorkflow` deletes the [site settings](#site-settings) of a sales channel that is gone. The plugin runs it by itself for each channel that is deleted in Medusa. Run it only for settings that were left over after an error. The server's log then names the channel:
 

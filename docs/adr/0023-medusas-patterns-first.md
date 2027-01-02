@@ -42,6 +42,8 @@ The categories of a post were first a list of ids in the post's own row ([0022](
 | The newest version on npm is kept in the server's memory, not with the Caching Module (D27) | That module is off unless a store turns it on, so most stores would ask npm each time |
 | A draft and a version are one JSON document | They are snapshots, which nothing joins ([0002](0002-entries-drafts-and-versions.md)) |
 
+Amended 2027-01-02: the exception for `inTransaction_` of the service (D33) is gone. It saved lines and nothing else, so the service has a protected method for each action, as Medusa's Order module does.
+
 ## Consequences
 
 - A plan takes a little longer, and a reviewer can check it against Medusa.

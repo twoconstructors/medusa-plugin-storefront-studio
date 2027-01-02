@@ -3,7 +3,8 @@ import {
   validateAndTransformQuery,
   type MiddlewareRoute,
 } from "@medusajs/framework/http"
-import { loadPermissions } from "../../../utils/may-read"
+import { AdminBatchDelete, batchBodyParser } from "../../../utils/batch-delete"
+import { mayDoContent } from "../../../utils/may-do"
 import { uploadReader } from "../../../utils/read-upload"
 import {
   AdminCheckAddress,
@@ -14,32 +15,43 @@ import {
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024
 
-// What the answers tell of products and the like depends on the role.
 export const adminRedirectsMiddlewares: MiddlewareRoute[] = [
   {
     method: ["GET"],
     matcher: "/admin/content/redirects",
-    middlewares: [loadPermissions, validateAndTransformQuery(AdminListRedirects, {})],
+    middlewares: [
+      mayDoContent("read"),
+      validateAndTransformQuery(AdminListRedirects, {}),
+    ],
   },
   {
     method: ["GET"],
     matcher: "/admin/content/redirects/address",
-    middlewares: [loadPermissions, validateAndTransformQuery(AdminCheckAddress, {})],
+    middlewares: [
+      mayDoContent("read"),
+      validateAndTransformQuery(AdminCheckAddress, {}),
+    ],
   },
   {
     method: ["POST"],
     matcher: "/admin/content/redirects",
-    middlewares: [loadPermissions, validateAndTransformBody(AdminCreateRedirect)],
+    middlewares: [
+      mayDoContent("create"),
+      validateAndTransformBody(AdminCreateRedirect),
+    ],
   },
   {
     method: ["GET"],
     matcher: "/admin/content/redirects/:id",
-    middlewares: [loadPermissions],
+    middlewares: [mayDoContent("read")],
   },
   {
     method: ["POST"],
     matcher: "/admin/content/redirects/imports",
+    // Before the file is read, so that nobody else can fill the memory.
     middlewares: [
+      // An import also changes redirects that are there.
+      mayDoContent("create", "update"),
       uploadReader({
         maxSize: MAX_FILE_SIZE,
         tooLarge: {
@@ -52,7 +64,29 @@ export const adminRedirectsMiddlewares: MiddlewareRoute[] = [
   },
   {
     method: ["POST"],
+    matcher: "/admin/content/redirects/batch",
+    bodyParser: batchBodyParser,
+    middlewares: [
+      mayDoContent("delete"),
+      validateAndTransformBody(AdminBatchDelete),
+    ],
+  },
+  {
+    method: ["POST"],
     matcher: "/admin/content/redirects/:id",
-    middlewares: [loadPermissions, validateAndTransformBody(AdminUpdateRedirect)],
+    middlewares: [
+      mayDoContent("update"),
+      validateAndTransformBody(AdminUpdateRedirect),
+    ],
+  },
+  {
+    method: ["POST"],
+    matcher: "/admin/content/redirects/imports/:transaction_id/confirm",
+    middlewares: [mayDoContent("create", "update")],
+  },
+  {
+    method: ["DELETE"],
+    matcher: "/admin/content/redirects/:id",
+    middlewares: [mayDoContent("delete")],
   },
 ]

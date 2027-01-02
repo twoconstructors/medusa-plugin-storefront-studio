@@ -109,7 +109,7 @@ Your store needs more than one language for this. Otherwise the admin shows noth
 3. Under **Settings**, give the page an address in that language, and a title and a description for search engines.
 4. Publish.
 
-- **What you leave empty** shows in the original. You can publish a page that is half translated, or switch the language off in the summary until it is ready.
+- **What you leave empty** shows in the original. You can publish a page that is half translated, or switch the language off until it is ready, under **Settings** in that language or in the summary.
 - **When the original changes,** its translations are marked as out of date and stay live. Change them, or click **Still correct**.
 - **Blocks are added, moved and removed in the original.** To show one in some languages only, use **Show in languages** in its menu.
 
@@ -167,6 +167,8 @@ When a page here gets another address, its old one leads there by itself. **Stor
 
 **For many addresses at once,** click **Import** and choose a CSV file, which Excel, Numbers and Google Sheets can save. **redirects-template.csv** in the same place shows how to arrange it. You see first how many redirects are added and changed, and which lines are left out and why. Nothing changes until you click **Import** below. You can correct the lines in the file and import it again.
 
+**To delete several,** tick them in the list and click **Delete** in the bar below. **Select all** there takes all that your search and filters find, on every page.
+
 | Status | What it means |
 | --- | --- |
 | **Active** | Visitors are sent on |
@@ -206,7 +208,11 @@ At the bottom is the version of Storefront Studio. When it says that a newer one
 
 **Form messages** has what people sent through a contact form. Click a name to read a message. **Reply by email** opens your mail program.
 
-A message is personal data. Delete it when you no longer need it. Nothing else deletes it, not even deleting the page.
+A message is personal data. Delete it when you no longer need it. Deleting the page does not delete it. Your developer can have old messages deleted by themselves, and the list then says after how many days.
+
+To delete several at once, tick them in the list and click **Delete** in the bar below. **Select all** there takes all that your search and filters find, on every page.
+
+A form takes only so many messages in an hour, 60 unless your developer chose another number. Visitors are then asked to try again later. When spam has used that up, deleting it makes room again.
 
 ## When something is in the way
 
@@ -220,5 +226,5 @@ A message is personal data. Delete it when you no longer need it. Nothing else d
 | An address is in use | Another published page has it. The message names that page |
 | "Missing image" | The image was deleted. Choose another one, or remove it |
 | A text shows "In this draft" and "Live now" | Someone changed the text in Medusa's own translation screen. Choose which one stays |
-| A page is live, but its link gives "page not found" | It may be switched off in that language, or not be in that sales channel. Look under **Settings** |
+| A page is live, but its link gives "page not found" | It may be switched off in that language, or not be in that sales channel. Choose the language at the top and look under **Settings**; the sales channels are there in the original |
 | No preview | A new page needs a block first. Otherwise the place of the preview says what to ask your developer |

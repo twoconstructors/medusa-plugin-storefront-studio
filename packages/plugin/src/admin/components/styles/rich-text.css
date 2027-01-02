@@ -1,0 +1,76 @@
+/* Looks like one of Medusa's text areas, with the buttons inside. */
+.sfs-rich-text {
+  border-radius: 6px;
+  background: var(--bg-field);
+  box-shadow: var(--borders-base);
+}
+
+.sfs-rich-text:has([role="textbox"]:focus) {
+  box-shadow: var(--borders-interactive-with-active);
+}
+
+.sfs-rich-text[data-invalid="true"] {
+  box-shadow: var(--borders-error);
+}
+
+.sfs-rich-text-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px 4px;
+}
+
+.sfs-rich-text-toolbar button[aria-pressed="true"] {
+  background: var(--bg-base-pressed);
+  color: var(--fg-base);
+}
+
+.sfs-rich-text [role="textbox"] {
+  min-height: 150px;
+  padding: 8px 10px;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+
+/* A description, which is most of its form, and not one text of a block. */
+.sfs-editor-form > .sfs-draft-fields > .sfs-field .sfs-rich-text [role="textbox"] {
+  min-height: 180px;
+}
+
+.sfs-rich-text h2,
+.sfs-rich-text h3 {
+  font-weight: 600;
+}
+
+.sfs-rich-text h2 {
+  font-size: 15px;
+}
+
+.sfs-rich-text strong {
+  font-weight: 700;
+}
+
+.sfs-rich-text ul,
+.sfs-rich-text ol {
+  margin-top: 6px;
+  padding-left: 18px;
+}
+
+.sfs-rich-text ul {
+  list-style: disc;
+}
+
+.sfs-rich-text ol {
+  list-style: decimal;
+}
+
+.sfs-rich-text a {
+  color: var(--fg-interactive-hover);
+  text-decoration: underline;
+}
+
+.sfs-link-form {
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 12px;
+}

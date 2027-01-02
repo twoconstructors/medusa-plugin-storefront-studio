@@ -10,10 +10,14 @@ export type FormPlace = {
   locale: string | null
 }
 
-/** `failed` when it is not known that the message has arrived. */
+/**
+ * `too_many` when the form takes no more messages for now, and `failed` when it is
+ * not known that the message has arrived.
+ */
 export type SendResult =
   | { status: "sent" }
   | { status: "refused"; errors: FormError[] }
+  | { status: "too_many" }
   | { status: "failed" }
 
 /** A visitor waits for it, so not for as long as the server would. */
@@ -46,6 +50,9 @@ export async function sendMessage(
     const { code, errors } = await answer.json()
     if (code === "invalid_form") {
       return { status: "refused", errors }
+    }
+    if (code === "too_many_messages") {
+      return { status: "too_many" }
     }
     console.error(`Medusa answered ${answer.status} for a contact form`)
   } catch (error) {

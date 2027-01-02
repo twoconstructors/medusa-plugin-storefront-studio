@@ -23,8 +23,9 @@ A store owner installs one Medusa plugin, runs migrations, and builds a homepage
 
 - **Second release:** blog posts with categories, custom content types defined in code, content attached to Medusa’s categories and collections, redirects from old slugs, and addresses with slashes
 - **Third release:** Medusa 2.23 and 2.24, scheduled publishing, redirects that an editor types, a note about newer versions, and a join table for the products of a grid
+- **Fourth release:** what the audit before 0.3.0 found: a limit and an end date for form messages, deleting several redirects or messages at once, a permission for content in stores with Medusa’s roles, and smaller files in the code
 - **After that:** content in Medusa’s store search, and blocks nested inside other blocks
-- **Permissions:** at first, every admin user can edit content. Medusa’s own roles need a Medusa license key, so the plugin will support them but never require them.
+- **Permissions:** in a store with Medusa’s roles, a role needs the permission `storefront_content` to open and change content, from 0.4.0 on. Medusa’s own roles need a Medusa license key, so the plugin supports them but never requires them.
 
 The target is Medusa 2.23 or later, whose admin runs on React 19. Releases are tested on the newest version, 2.23.0 and 2.24.1.
 
@@ -374,7 +375,7 @@ Pages, posts, product descriptions and custom types share one full-screen editor
 
 - **For a product,** Content starts with a box that names it, says that its name, price and photos stay in Medusa, and opens it there in a new tab. Below are the description and the optional blocks. Languages are switched in the summary before a publish, which therefore also opens for a live description without changes: one that is off shows Medusa’s plain description. A product that is not published in Medusa says so, and its description can be published already.
 - **Content** of a page starts with the title, which menus and search results also use, and then the blocks. Until a page is published for the first time, its address is here, below the title.
-- **Settings** holds the address in each language, the languages that are on, the sales channels and the SEO fields. The original’s address moves here from Content with the first publish, and stays here when the page is unpublished, so it is never in both. Below it are the addresses that the page had before.
+- **Settings** follows the language that is chosen at the top, as Content does. The original has its address, the sales channels and the SEO fields. Another language has a switch that shows the page there or not, its address and its SEO texts, each with the original’s above it, and names what is the same in every language, with a link to it in the original. The list of languages says where a language is off or its address is in use, and an address that cannot be published in a language that is not open is listed above the form, with a link. The original’s address moves here from Content with the first publish, and stays here when the page is unpublished, so it is never in both. Below an address are those that the page had before in that language.
 - **Adding a block** always opens the same drawer on the right, also on an empty page.
 - **The link of a button** is an address that is typed, or a page, a product, a collection or a product category that is chosen in a drawer. The field then shows its name and its kind, and says when visitors cannot see it, and why. In another language, the link is the original’s until it is changed there.
 - **Undo and Redo** sit above the preview. They cover changes made since the page was opened, in Content, Settings and every language, and each one saves the draft again, also after a publish. Ctrl or Cmd with Z undoes, and with Shift and Z, or Ctrl with Y, redoes. Typing in one field without a long pause is one change. An undo opens the place where the change was. What the store no longer allows, such as a block that is switched off, cannot come back: the editor asks before it is taken out, and the list of changes starts again. So does it with someone else’s version, and with one that is restored. History covers older versions. The phone editor leaves the buttons out.
@@ -447,7 +448,7 @@ The storefront reads content through the public routes below. Admin routes cover
 | `GET /store/content/preview/:id` | A draft or an earlier version, only with a valid preview token and never cached |
 | `POST /store/content/forms/:entry_id/:block_id` | Accepts a contact form submission |
 
-**Contact form.** Visitors fill in a name, an email address and a message. A submission is validated, stored and announced as a Medusa event, and appears in the admin. If an email provider is set up in Medusa, the plugin can also notify an address set in its options. A hidden trap field catches simple bots. Submissions contain personal data, so admins can delete them. They are listed under Form messages, where an admin reads one, starts a reply in their own mail program, or deletes it for good.
+**Contact form.** Visitors fill in a name, an email address and a message. A submission is validated, stored and announced as a Medusa event, and appears in the admin. If an email provider is set up in Medusa, the plugin can also notify an address set in its options. A hidden trap field catches simple bots, and each form takes at most 60 messages in an hour, or the number in the option `forms`. Submissions contain personal data, so admins can delete them, and the option `forms.keepDays` deletes old ones by itself. A store can check a message itself before it is stored, such as with a captcha. They are listed under Form messages, where an admin reads one, starts a reply in their own mail program, or deletes it for good. Several can be selected in the list and deleted at once, and so can redirects.
 
 **Storefront package.** A small React package maps each block type to a component you own:
 
@@ -476,7 +477,7 @@ The design holds. On 22 December 2026 a rough version of the plugin was installe
 | Languages | Built-in blocks, custom blocks, FAQ items and rich text; edits made through Medusa’s translation API are detected |
 | Editor | Medusa’s components, rich text, mouse and keyboard reordering, and a custom block with no admin code |
 | Live preview | A Next.js storefront on another address, without reloading or losing the scroll position; other sites cannot show it in a frame |
-| Contact form | Validation, storage, the event and the trap field |
+| Contact form | Validation, storage, the event, the trap field and the limit for an hour |
 
 **Rules the build must follow**
 
@@ -545,7 +546,8 @@ When this order was made, the preview had not run on real hosting, so a rough ve
 6. **Contact form:** submissions, notification and spam trap.
 7. **First release:** guides for developers and editors, accessibility checks, and the first npm release.
 8. **Second release:** redirects and nested addresses, custom content types, and content on Medusa’s categories and collections, then the blog.
-9. **Third release:** Medusa 2.23 and 2.24, scheduled publishing, typed redirects, the version note and a join table for the products of a grid. The order and the steps are in the [roadmap](plan/ROADMAP.md).
+9. **Third release:** Medusa 2.23 and 2.24, scheduled publishing, typed redirects, the version note and a join table for the products of a grid.
+10. **Fourth release:** a limit, an end date and a check of a store’s own for form messages, deleting several redirects or messages at once, and a permission for content. What comes after it is in the [roadmap](plan/ROADMAP.md).
 
 ## Development setup
 
@@ -567,7 +569,7 @@ The plugin is developed on its own, without any real store. The repository uses 
 
 - **Preview in a frame** depends on each storefront’s security headers and hosting. It worked between two addresses on one machine, and on 2026-12-30 with the example storefront on Vercel and the store behind a public tunnel. Other hosting services are not tested.
 - **Medusa updates** can affect admin extensions, so the test store should run against each new release.
-- **Form spam** may get past a trap field. A rate limit or captcha may be needed before a public launch.
+- **Form spam** may get past a trap field. The limit for an hour stops a flood, but not a few messages, for which a captcha may be needed.
 - Mostra moves fast: it published 14 npm releases in its first month, and translations and preview are already specified there.
 
 ## Open questions

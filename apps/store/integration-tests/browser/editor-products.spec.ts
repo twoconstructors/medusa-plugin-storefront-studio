@@ -557,7 +557,7 @@ test("names and lists that cannot be loaded lose no choice", async ({
     "Unknown product",
   ])
   await expect(alert(page)).toHaveText(
-    "The names of the products could not be loaded. Not for your role"
+    "The names of the products could not be loaded. Your role in Medusa may not do this. Ask whoever manages the roles."
   )
   await field(page, "Heading").fill("Newer")
   await expect(progress(page)).toHaveText("Saved")
@@ -586,7 +586,7 @@ test("names and lists that cannot be loaded lose no choice", async ({
   await expect(collectionField(page, "Unknown collection")).toBeVisible()
   await collectionField(page, "Unknown collection").click()
   await expect(collections(page)).toContainText(
-    "The collections could not be loaded. Not for your role"
+    "The collections could not be loaded. Your role in Medusa may not do this. Ask whoever manages the roles."
   )
   isRefused = false
   await collections(page).getByRole("button", { name: "Try again" }).click()

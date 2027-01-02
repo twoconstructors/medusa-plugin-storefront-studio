@@ -1,5 +1,6 @@
 import { EyeSlash, Trash } from "@medusajs/icons"
 import { useTranslation } from "react-i18next"
+import { useContentPermissions } from "../lib/content-permissions"
 import { recordTexts, type DescribedRecord } from "../lib/described-records"
 import type { EntryInList } from "../lib/entries"
 import { usePageTitle } from "../lib/use-page-title"
@@ -24,6 +25,7 @@ export const RecordActions = ({
 }) => {
   const { t } = useTranslation()
   const texts = recordTexts(kind)
+  const { reasonNotTo } = useContentPermissions()
   const shownTitle = usePageTitle()(title)
 
   return (
@@ -36,13 +38,17 @@ export const RecordActions = ({
           <MenuAction
             icon={<EyeSlash />}
             label={t(`${texts}.actions.unpublish`)}
-            reason={entry.live ? undefined : t(`${texts}.unpublish.notLive`)}
+            reason={
+              reasonNotTo("update") ??
+              (entry.live ? undefined : t(`${texts}.unpublish.notLive`))
+            }
             onSelect={afterwards(() => onOpen("unpublish"))}
           />
           <MenuAction
             icon={<Trash />}
             label={t(`${texts}.actions.delete`)}
             isDangerous
+            reason={reasonNotTo("delete")}
             onSelect={afterwards(() => onOpen("delete"))}
           />
         </>

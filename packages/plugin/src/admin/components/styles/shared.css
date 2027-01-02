@@ -1,0 +1,127 @@
+.sfs-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.sfs-title {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.sfs-title > .sfs-cut {
+  min-width: 0;
+}
+
+.sfs-house {
+  color: var(--fg-interactive-hover);
+}
+
+/* It names sales channels, so it can need more than one line. */
+.sfs-homepage-badge {
+  gap: 4px;
+  height: auto;
+  min-height: 20px;
+  padding-inline: 6px;
+  line-height: 18px;
+}
+
+.sfs-homepage-badge > svg {
+  flex-shrink: 0;
+  width: 13px;
+  height: 13px;
+  color: inherit;
+}
+
+.sfs-cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sfs-narrow {
+  display: none;
+}
+
+/* The red of a text. Medusa has it for a border only, and there not for dark. */
+.sfs-error {
+  color: var(--border-danger);
+}
+
+.dark .sfs-error {
+  color: var(--fg-error);
+}
+
+/*
+ * Two of Medusa's colours are too faint for a text: the muted grey in its dark theme
+ * and on the grey area of the preview, and the blue of links in its light one. They
+ * are others in all that has a class of ours or is in it, and not in the rest of the
+ * admin.
+ */
+.dark [class*="sfs-"],
+.sfs-no-preview {
+  --fg-muted: var(--fg-subtle);
+}
+
+html:not(.dark) [class*="sfs-"] {
+  --fg-interactive: var(--fg-interactive-hover);
+}
+
+/* A hint and an error below a field, and a description. */
+.sfs-hint {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.sfs-hint > svg {
+  margin-top: 1.5px;
+}
+
+/* Every menu that opens: white, and with one line between its parts. */
+.sfs-dropdown,
+.sfs-dropdown [role^="menuitem"]:not(:focus) {
+  background: var(--bg-base);
+}
+
+.sfs-dropdown [role="separator"] {
+  height: 1px;
+  border: 0;
+  background: var(--border-base);
+}
+
+.sfs-dropdown [role="menuitem"]:not([data-disabled], .sfs-error) > svg {
+  color: var(--fg-muted);
+}
+
+/* What is chosen has a dot, and is not bold as well. */
+.sfs-dropdown [role="menuitemradio"] {
+  font-weight: 400;
+}
+
+.sfs-dropdown [role="menuitemradio"] > :first-child svg {
+  transform: scale(1.5);
+}
+
+/* The keys, and what a direction means. */
+.sfs-dropdown [role^="menuitem"] > span:last-child {
+  color: var(--fg-muted);
+  font-size: 12px;
+  letter-spacing: normal;
+}
+
+/* These have a shadow, and were drawn without a border around them. */
+.sfs-editor,
+.sfs-drawer,
+.sfs-side-drawer,
+.sfs-sheet,
+.sfs-confirm,
+.sfs-changes,
+.sfs-ask {
+  border: 0;
+}
+
+.sfs-ask {
+  max-width: min(420px, calc(100% - 32px));
+}

@@ -21,6 +21,10 @@ describe("the permissions of the routes for form messages", () => {
         [{ resource: "customer", operation: "read" }],
       ],
       [
+        "POST /admin/content/form-messages/batch",
+        [{ resource: "customer", operation: "delete" }],
+      ],
+      [
         "DELETE /admin/content/form-messages/:id",
         [{ resource: "customer", operation: "delete" }],
       ],

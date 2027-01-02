@@ -1,0 +1,78 @@
+/* Old addresses, and where they lead: a row has room for two lines. */
+.sfs-redirect-table td {
+  height: 67px;
+}
+
+.sfs-redirect-address {
+  width: 23.8%;
+}
+
+.sfs-redirect-channel {
+  width: 14.1%;
+}
+
+.sfs-redirect-status {
+  width: 20%;
+}
+
+.sfs-redirect-target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sfs-redirect-leads {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* An address without a space has to break somewhere. */
+.sfs-long {
+  overflow-wrap: anywhere;
+}
+
+/* The import of redirects: a heading, what it is about, and what is there. */
+.sfs-import-part {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sfs-import-numbers {
+  display: flex;
+  padding: 10px 0;
+}
+
+.sfs-import-numbers > div {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding: 2px 12px;
+}
+
+.sfs-import-numbers > div + div {
+  border-left: 1px solid var(--border-base);
+}
+
+.sfs-import-numbers dd {
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.sfs-left-out > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+}
+
+.sfs-left-out > li + li {
+  border-top: 1px solid var(--border-base);
+}
+
+.sfs-left-out > li > :first-child {
+  flex: 0 0 auto;
+  min-width: 54px;
+}

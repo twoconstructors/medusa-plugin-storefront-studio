@@ -47,6 +47,14 @@ export type FormNotifications = {
   template: string
 }
 
+/** What holds for contact forms and their messages. */
+export type FormOptions = {
+  /** The most messages that one form takes in an hour. 0 for no limit. */
+  maxPerHour: number
+  /** After how many days a message is deleted. `null` for never. */
+  keepDays: number | null
+}
+
 export type PluginOptions = {
   /** The language that the originals are in. */
   defaultLocale: string | null
@@ -58,6 +66,7 @@ export type PluginOptions = {
   menus: MenuPlace[]
   /** `null` when nobody gets an email. */
   formNotifications: FormNotifications | null
+  forms: FormOptions
   /** Whether npm is asked for a newer version of the plugin. */
   updateCheck: boolean
 }
@@ -129,6 +138,7 @@ export function parseOptions(
     paths,
     menus: parseMenus(options.menus ?? DEFAULT_MENUS),
     formNotifications: parseFormNotifications(options.formNotifications ?? null),
+    forms: parseForms(options.forms ?? {}),
     updateCheck: parseUpdateCheck(options.updateCheck ?? true),
   }
 }
@@ -139,6 +149,50 @@ function parseUpdateCheck(value: unknown): boolean {
     throw malformed("updateCheck", "true or false")
   }
   return value
+}
+
+const FORM_KEYS = ["maxPerHour", "keepDays"]
+
+/** A hundred years. Far more than that is no date in the database any more. */
+const MAX_KEEP_DAYS = 36_500
+
+function parseForms(value: unknown): FormOptions {
+  const path = "forms"
+  if (!isRecord(value)) {
+    throw malformed(path, "an object with maxPerHour, keepDays")
+  }
+  const unknown = Object.keys(value).find(
+    (key) => !FORM_KEYS.includes(key)
+  )
+  if (unknown !== undefined) {
+    throw malformed(
+      `${path}.${unknown}`,
+      `left out: there are only ${FORM_KEYS.join(", ")}`
+    )
+  }
+  const maxPerHour = value.maxPerHour ?? 60
+  if (
+    typeof maxPerHour !== "number" ||
+    !Number.isSafeInteger(maxPerHour) ||
+    maxPerHour < 0
+  ) {
+    throw malformed(`${path}.maxPerHour`, "a whole number, or 0 for no limit")
+  }
+  const keepDays = value.keepDays ?? null
+  // Not 0, which could mean at once or never.
+  if (
+    keepDays !== null &&
+    (typeof keepDays !== "number" ||
+      !Number.isInteger(keepDays) ||
+      keepDays < 1 ||
+      keepDays > MAX_KEEP_DAYS)
+  ) {
+    throw malformed(
+      `${path}.keepDays`,
+      `a whole number of days from 1 to ${MAX_KEEP_DAYS}, or left out to keep messages`
+    )
+  }
+  return { maxPerHour, keepDays }
 }
 
 function parseFormNotifications(value: unknown): FormNotifications | null {

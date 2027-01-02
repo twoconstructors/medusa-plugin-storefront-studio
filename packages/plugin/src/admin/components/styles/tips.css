@@ -1,0 +1,67 @@
+/* What can be done next, with a grey line at its side. */
+.sfs-tip {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+}
+
+.sfs-tip-bar {
+  flex: 0 0 4px;
+  border-radius: 2px;
+  background: var(--tag-neutral-icon);
+}
+
+/* Below a field. */
+.sfs-input + .sfs-tip {
+  margin-top: 6px;
+}
+
+/* Before something that visitors will notice. */
+.sfs-warning-bar {
+  background: var(--tag-orange-icon);
+}
+
+.sfs-described-record {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* What is somewhere else, with the way there. */
+.sfs-info-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.sfs-info-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sfs-info-card > :is(a, button) {
+  flex-shrink: 0;
+}
+
+/* What a language has from the original, and why it is not in the form. */
+.sfs-same-for-all {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  line-height: 20px;
+}
+
+.sfs-same-for-all > svg {
+  margin-top: 2px;
+}
+
+/* A value that can be saved, and that is likely not what was meant. */
+.sfs-input[data-warning] {
+  box-shadow:
+    0 0 0 1px var(--tag-orange-icon),
+    0 0 0 3px var(--tag-orange-bg);
+}

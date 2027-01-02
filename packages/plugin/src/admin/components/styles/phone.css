@@ -1,0 +1,381 @@
+/*
+ * A phone, which the editor fills. The buttons are drawn smaller than a finger
+ * needs, so each one also takes the room around it.
+ */
+@media (max-width: 760px) {
+  /* A phone has no keys. */
+  .sfs-selection kbd.inline-flex {
+    display: none;
+  }
+
+  .sfs-editor {
+    inset: 0;
+    border-radius: 0;
+    background: var(--bg-subtle);
+    box-shadow: none;
+  }
+
+  .sfs-editor-header {
+    gap: 4px;
+    height: auto;
+    padding: 4px 12px 4px 4px;
+  }
+
+  .sfs-editor-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* A phone has no such key. */
+  .sfs-editor-esc,
+  .sfs-editor-title > :not(h1, .sfs-editor-line),
+  .sfs-editor-progress,
+  .sfs-editor-storefront,
+  .sfs-preview:not([data-state]) {
+    display: none;
+  }
+
+  /* Drawn without the bar. Only the choice of a storefront is kept of it. */
+  .sfs-preview-bar > :not(.sfs-preview-storefront),
+  .sfs-preview-bar:not(:has(.sfs-preview-storefront)) {
+    display: none;
+  }
+
+  .sfs-preview {
+    background: transparent;
+  }
+
+  /* One over the other. The hidden one keeps where it was scrolled to. */
+  .sfs-editor-main {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .sfs-editor-main > * {
+    grid-area: 1 / 1;
+    min-height: 0;
+  }
+
+  .sfs-editor-main > [data-state="inactive"] {
+    visibility: hidden;
+  }
+
+  .sfs-preview-storefront {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .sfs-preview-storefront button {
+    height: 44px;
+  }
+
+  .sfs-preview-bar {
+    height: auto;
+    border-bottom: 0;
+    padding: 12px 12px 0;
+    background: transparent;
+  }
+
+  .sfs-preview-area {
+    padding: 12px;
+  }
+
+  .sfs-preview-page[data-width] {
+    width: 100%;
+    border-radius: 8px;
+  }
+
+  .sfs-no-preview button,
+  .sfs-version-bar button,
+  .sfs-older-versions,
+  .sfs-ask button {
+    min-height: 44px;
+  }
+
+  .sfs-version-bar {
+    margin: 12px 12px 0;
+    border: 1px solid var(--tag-blue-border);
+    border-radius: 8px;
+    padding: 8px 8px 8px 12px;
+  }
+
+  .sfs-editor-title {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    margin-left: 0;
+  }
+
+  .sfs-editor-line {
+    display: block;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .sfs-publish {
+    padding: 8px 14px;
+  }
+
+  /* Only its icon, which has a colour while the form is in a language. */
+  .sfs-editor-language {
+    width: 44px;
+    margin-right: 0;
+  }
+
+  .sfs-editor-language button {
+    justify-content: center;
+    height: 44px;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .sfs-editor-language .sfs-storefront-name > span,
+  .sfs-editor-language button > svg {
+    display: none;
+  }
+
+  .sfs-editor-language[data-translating="true"] svg {
+    color: var(--fg-interactive);
+  }
+
+  .sfs-block-languages [role="menuitemcheckbox"] {
+    min-height: 44px;
+    padding-block: 12px;
+  }
+
+  .sfs-block-languages [role="menuitemcheckbox"] > span:first-child {
+    top: 14.5px;
+  }
+
+  .sfs-language-menu [role="option"],
+  .sfs-options [role="option"],
+  .sfs-language-switch {
+    min-height: 44px;
+  }
+
+  .sfs-translation-summary button,
+  .sfs-same-link + button,
+  .sfs-still-correct,
+  .sfs-edits-notice button,
+  .sfs-edit button,
+  .sfs-kept button,
+  .sfs-described-record button,
+  .sfs-info-card > :is(a, button) {
+    min-height: 44px;
+  }
+
+  .sfs-editor-panel {
+    flex: 1 1 0;
+    border-right: 0;
+  }
+
+  .sfs-editor-tab-bar {
+    display: flex;
+    height: auto;
+    border-bottom: 0;
+    padding: 12px 12px 0;
+  }
+
+  .sfs-editor-panel .sfs-editor-tab-bar {
+    padding-top: 8px;
+  }
+
+  .sfs-editor-tab-bar [role="tablist"] {
+    flex: 1 1 0;
+    border-radius: 10px;
+    padding: 4px;
+    background: var(--bg-base-hover);
+  }
+
+  .sfs-editor-tab-bar [role="tab"] {
+    flex: 1 1 0;
+    height: 36px;
+    border-radius: 7px;
+    font-size: 14px;
+  }
+
+  .sfs-editor-body {
+    padding: 12px;
+  }
+
+  .sfs-section + .sfs-section {
+    margin-inline: -12px;
+    padding-inline: 12px;
+  }
+
+  .sfs-input {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  /* The icon of a search. */
+  .sfs-input + div {
+    height: 44px;
+  }
+
+  .sfs-date > .sfs-date-text {
+    font-size: 16px;
+  }
+
+  textarea.sfs-input {
+    height: auto;
+    min-height: 78px;
+    line-height: 22px;
+  }
+
+  .sfs-field-pair,
+  .sfs-field-pair[data-first] {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .sfs-history-button,
+  .sfs-social-link > button {
+    width: 44px;
+    height: 44px;
+    margin-top: 0;
+  }
+
+  .sfs-item-bar > button,
+  .sfs-item-title > button,
+  .sfs-add-row > .sfs-add-item,
+  .sfs-add-item,
+  .sfs-chosen-product,
+  .sfs-choose,
+  .sfs-names-again,
+  .sfs-collection-bin,
+  .sfs-link-card > button,
+  .sfs-link-button,
+  .sfs-link-drawer > form > :last-child button,
+  .sfs-link-drawer > :last-child button,
+  .sfs-collections button,
+  .sfs-item-chevron,
+  .sfs-product-picker > :last-child button,
+  .sfs-publish-summary section > div > button,
+  .sfs-publish-summary > :last-child button,
+  .sfs-settings-history > :last-child button,
+  .sfs-settings-bar button,
+  .sfs-plugin-version-row > a,
+  .sfs-menu-row > button,
+  .sfs-add-settings form button:not([role="radio"]) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .sfs-wide-text {
+    display: none;
+  }
+
+  .sfs-phone-text {
+    display: inline;
+  }
+
+  .sfs-add-image {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .sfs-link-card {
+    height: 44px;
+  }
+
+  .sfs-publish,
+  .sfs-add-block,
+  .sfs-block-bar > button,
+  .sfs-image-card > button,
+  .sfs-editor-tab-bar [role="tab"] {
+    position: relative;
+    overflow: visible;
+  }
+
+  .sfs-publish::after,
+  .sfs-add-block::after,
+  .sfs-image-card > button::after {
+    border-radius: inherit;
+  }
+
+  .sfs-publish::before,
+  .sfs-add-block::before,
+  .sfs-block-bar > button::before,
+  .sfs-image-card > button::before,
+  .sfs-editor-tab-bar [role="tab"]::before {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
+  }
+
+  .sfs-add-block::before {
+    inset-block: -6px;
+  }
+
+  .sfs-block-bar > button::before {
+    inset: -8px -4px;
+  }
+
+  /* Up to the edge of the block, and over its icon. */
+  .sfs-block-bar > .sfs-handle::before {
+    inset-inline: -10px -15px;
+  }
+
+  .sfs-image-card > button::before {
+    inset-block: -8px;
+  }
+
+  .sfs-changes button,
+  .sfs-same-settings button,
+  .sfs-problems button,
+  .sfs-live-message > :is(a, button),
+  .sfs-notice[role="alert"] :is(a, button),
+  .sfs-schedule-buttons > :is(a, button),
+  .sfs-remove-button {
+    min-height: 44px;
+  }
+
+  .sfs-rich-text-toolbar button,
+  .sfs-upload > button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .sfs-image-language button {
+    height: 44px;
+  }
+
+  .sfs-upload-again,
+  .sfs-uploads-notice > button,
+  .sfs-image-form button,
+  .sfs-message-actions :is(a, button),
+  .sfs-picker-upload,
+  .sfs-picker-upload ~ button,
+  .sfs-image-uses a {
+    min-height: 44px;
+  }
+
+  /* As in the header of a list: with the room around it, it is large enough. */
+  .sfs-record-section-actions > :is(a, button) {
+    position: relative;
+    overflow: visible;
+    padding: 8px 14px;
+  }
+
+  .sfs-record-section-actions > :is(a, button)::after {
+    border-radius: inherit;
+  }
+
+  .sfs-record-section-actions > :is(a, button)::before {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
+  }
+
+  .sfs-record-section-row .sfs-translations-mark {
+    position: relative;
+  }
+
+  .sfs-record-section-row .sfs-translations-mark::before {
+    position: absolute;
+    inset: -12px 0;
+    content: "";
+  }
+}

@@ -27,6 +27,7 @@ paths:
 
 The numbers at the end of a rule are its records in `docs/adr`. Open one when the line is not enough. The library of images has its rules in [images.md](images.md).
 
+- **The service's files.** Keep each public method in `service.ts`, with Medusa's decorators and the comment on it, and for a transaction a protected one whose name ends with `_`, with `@InjectTransactionManager()`. What they do is in the function with the same name in `data/`, in the file of its subject. Call a function there whose name ends with `_`, or that takes a lock, only from such a method or from another such function: without a transaction, the lock is gone at once and nothing says so. (0023, D33)
 - **Entry tables.** Every table that belongs to an entry carries `entry_id`, list items included. The names of the plugin's own models start with `StorefrontStudio`; those of a store's blocks do not. Each model has an id prefix of its own. Define the plugin's own with `defineModel`, never with `model.define`. (0002, 0012)
 - **Drafts stay private.** Public routes read the live tables, never a version's `content`; only the preview with its token may. (0002)
 - **One draft.** An entry has exactly one `draft` version, saved whole. A save keeps the version row's `title` and `slug` equal to its `content` and raises `revision` by one. (0002)
@@ -80,7 +81,7 @@ The numbers at the end of a rule are its records in `docs/adr`. Open one when th
 - **Links to content.** Store the target of a link as `page:`, `product:`, `collection:` or `category:` and its id, and look for its address on each request with the option `paths`. Return `null` for one that the visitor cannot reach, and never its id. (0015, 0004)
 - **Menu trees.** Keep a tree as an ordered list with depths, and change the place and the depth of an item together with all that is below it. Leave an item that cannot be reached out of an answer with everything below it. (0015, 0004)
 - **Menu places.** Give a menu the role `menu:<place>` with a placement made with its entry, by the rules for settings; only its default can be deleted too. (0015, 0014)
-- **Messages stay.** Leave form messages out of whatever deletes or replaces an entry's rows. Only the delete of a message removes it, for good. (0016, 0002)
+- **Messages stay.** Leave form messages out of whatever deletes or replaces an entry's rows. Only the delete of a message, or the daily job when a store sets `forms.keepDays`, removes it, for good. (0016, 0002)
 - **Personal data.** Never put what a visitor wrote in a form into an event, a log, an answer of the Store API or the `data` of a Medusa notification. Ask for the permission on customers where an admin route returns or deletes it. (0016)
 - **Content types of a store.** Read a type's name, path, fields and blocks from the registry, and never fix a list of types. Let a store's type have all that a page has except the homepage, and keep `content-types` as its only entry point, by the rule for custom blocks. (0020, 0012)
 - **Links to entries.** Store a link to an entry of a store's type as `<type>:<entry id>`, and keep every name that can stand before a colon in a link out of the names of types. (0020, 0015)

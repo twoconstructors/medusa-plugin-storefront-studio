@@ -180,7 +180,9 @@ const CardButton = ({
     type="button"
     size="small"
     variant="secondary"
-    disabled={editor.isInert || editor.isPreparing}
+    disabled={
+      editor.isInert || editor.isPreparing || editor.forbidden !== undefined
+    }
     onClick={onClick}
   >
     {children}

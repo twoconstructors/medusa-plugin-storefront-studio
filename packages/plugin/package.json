@@ -1,6 +1,6 @@
 {
   "name": "medusa-plugin-storefront-studio",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Content pages, a blog, navigation menus, site settings and rich product descriptions for Medusa, managed in the Medusa admin.",
   "author": "twoconstructors",
   "license": "MIT",

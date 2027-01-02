@@ -4,6 +4,23 @@ Each version has what a store notices, and **what an update asks of it** in bold
 
 ## Unreleased
 
+## 0.4.0 (2027-01-02)
+
+The fourth release: limits and cleaning up for contact forms, deleting several redirects or messages at once, settings that follow the chosen language, and a permission for content in stores with Medusa's roles.
+
+**To update from 0.3.0,** install this version of both packages, run `npx medusa db:migrate` once, and build the admin again. Then look at two things:
+
+- **Breaking in a store with Medusa's roles: a role needs the new permission `storefront_content` to open and change content.** Until now, every admin user could, whatever their role was. **Run `npx medusa db:migrate`,** which adds `storefront_content:read`, `:create`, `:update` and `:delete`, **and give them to the roles of your editors** ([what each allows](packages/plugin/README.md#roles-and-permissions)). Until the migration has run, nobody can open the content in the admin, not even Medusa's super admin, who needs nothing else after it. An admin that is open needs to be loaded again. The routes under `/admin/content` answer other roles with a `403`, **also for a secret API key,** which has the roles of the user who made it. The storefront is not affected, and nothing changes in a store without roles. Images and form messages keep Medusa's permissions. The admin disables what a role may not do and says which permission is missing (D32).
+- **A contact form takes at most 60 messages in an hour.** Before, a script could send any number and fill your database and your mailbox. Choose another number with [the option `forms`](packages/plugin/README.md#the-limit-of-a-form), or `0` for no limit. **Run `npx medusa db:migrate`,** which adds an index. **If your storefront has a contact form of its own,** let it handle the new answer `429` with the code `too_many_messages`: ask the visitor to try again later.
+
+What is new:
+
+- **Old form messages can be deleted by themselves.** Say after how many days with [`forms: { keepDays }`](packages/plugin/README.md#how-long-messages-are-kept). Without it, nothing changes, and messages stay until someone deletes them.
+- **A check of your own for the contact form,** such as a captcha: [the hook `validate`](packages/plugin/README.md#check-a-form-message-before-it-is-stored) gets each message and the `additional_data` from your storefront before it is stored, and can refuse it.
+- **Several redirects or form messages can be deleted at once.** Both lists have checkboxes, and a bar that deletes what is selected, up to all that a search finds. In the admin API, `POST /admin/content/redirects/batch` and `POST /admin/content/form-messages/batch` [delete up to 10,000](packages/plugin/README.md#delete-several), all or none, and both lists take `fields=id` with a `limit` of up to 10,000. The new workflow is `storefrontStudioDeleteFormMessagesWorkflow` (D31).
+- **The Settings tab of the editor follows the language that is chosen at the top.** Before, it had the address and a switch for every language at once. Now the original has its address, the sales channels and what is for search engines, and each other language has its own switch, address and texts. The list of languages also says where an address is in use. The summary before a publish still has the switches of all languages (D35).
+- **Fixed: the list of blocks jumped by one row** after the first block in sight was dragged to another place, when the list was scrolled.
+
 ## 0.3.0 (2027-01-02)
 
 The third release: content that goes live and offline at a chosen time, redirects from any old address, and support for Medusa 2.23 and 2.24.

@@ -28,6 +28,7 @@ import { useTranslation } from "react-i18next"
 import {
   buttonOf,
   insideList,
+  keepScroll,
   KeySensor,
   MouseOnlySensor,
   placeInColumn,
@@ -155,6 +156,9 @@ export const Sortable = ({
         if (to < 0 || from < 0 || to === from) {
           putBack(key, button)
         } else {
+          if (isColumn) {
+            keepScroll(button?.closest("ol"))
+          }
           onMove(key, to - from, button?.id ?? "")
         }
       }}

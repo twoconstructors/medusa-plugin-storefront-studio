@@ -66,6 +66,12 @@ const failingSubmitWorkflow = createWorkflow(
   }
 )
 
+/** What the hook was given, and what it does. */
+const checkedByStore = jest.fn<Promise<void>, [unknown]>()
+storefrontStudioSubmitFormWorkflow.hooks.validate(async (input) => {
+  await checkedByStore(input)
+})
+
 medusaIntegrationTestRunner({
   testSuite: ({ api, dbConnection, getContainer }) => {
     type Row = Record<string, any>
@@ -179,6 +185,7 @@ medusaIntegrationTestRunner({
         })),
       })
 
+      checkedByStore.mockReset().mockResolvedValue(undefined)
       events = []
       container
         .resolve(Modules.EVENT_BUS)
@@ -483,6 +490,158 @@ medusaIntegrationTestRunner({
         sales_channel_id: webshop,
       }
       expect(await messages()).toMatchObject([expected, expected])
+    })
+
+    describe("a store's own check", () => {
+      it("gets the message and what came beside it, which is not stored", async () => {
+        const { id, block, path } = await createLive()
+        const additional_data = { captcha: "token-123" }
+
+        expect(await send(path, { ...ILZE, additional_data })).toEqual(sent)
+        expect(await send(path)).toEqual(sent)
+
+        expect(checkedByStore.mock.calls).toMatchObject([
+          [
+            {
+              place: { entry_id: id, block_id: block.id },
+              fields: ILZE,
+              additional_data,
+            },
+          ],
+          [{ fields: ILZE }],
+        ])
+        const stored = await messages()
+        expect(stored).toHaveLength(2)
+        await until(() => events.length > 1)
+        expect(JSON.stringify([stored, events, logged])).not.toContain(
+          "token-123"
+        )
+      })
+
+      it("is given only what the store's middlewares allow", async () => {
+        const { path } = await createLive()
+        expect(
+          await send(path, { ...ILZE, additional_data: { captcha: 5 } })
+        ).toEqual({
+          status: 400,
+          data: {
+            type: "invalid_data",
+            message: expect.stringContaining("additional_data.captcha"),
+          },
+        })
+        expect(checkedByStore).not.toHaveBeenCalled()
+      })
+
+      it("refuses a message with words of its own, and nothing is stored", async () => {
+        const { path } = await createLive()
+        checkedByStore.mockRejectedValue(
+          new MedusaError(
+            MedusaError.Types.NOT_ALLOWED,
+            "The captcha is not solved."
+          )
+        )
+
+        expect(await send(path)).toEqual({
+          status: 400,
+          data: { type: "not_allowed", message: "The captcha is not solved." },
+        })
+        expect(await messages()).toEqual([])
+        expect(events).toEqual([])
+      })
+
+      it("is not asked about the trap or about wrong fields", async () => {
+        const { path } = await createLive()
+        checkedByStore.mockRejectedValue(new Error("Never called"))
+
+        expect(
+          await send(path, { ...ILZE, website: "x", additional_data: 5 })
+        ).toEqual(sent)
+        expect((await send(path, {})).data.code).toBe("invalid_form")
+        expect((await send(path, { ...ILZE, additional_data: 5 })).status).toBe(
+          400
+        )
+        expect(checkedByStore).not.toHaveBeenCalled()
+        expect(await messages()).toEqual([])
+      })
+    })
+
+    describe("the limit of a form", () => {
+      const TOO_MANY = {
+        status: 429,
+        data: {
+          type: "not_allowed",
+          code: "too_many_messages",
+          message: "This form has received too many messages. Try again later.",
+        },
+      }
+      /** Messages that the form has received before, this long ago. */
+      const receive = async (count: number, blockId: string, ago: string) =>
+        await dbConnection.raw(
+          `insert into storefront_studio_form_submission
+             (id, entry_id, entry_type, block_id, name, email, message, created_at)
+           select 'sfmessage_' || gen_random_uuid(), 'sfentry_x', 'page', ?,
+             'A', 'a@example.com', 'Hi', now() - ?::interval
+           from generate_series(1, ?)`,
+          [blockId, ago, count]
+        )
+      const setMaxPerHour = (maxPerHour: number) => {
+        const service = getContainer().resolve<any>("storefrontStudio")
+        jest.replaceProperty(service, "options_", {
+          ...service.options_,
+          forms: { ...service.options_.forms, maxPerHour },
+        })
+      }
+
+      it("is 60 messages in an hour, for each form on its own", async () => {
+        const { block, path } = await createLive()
+        const other = await createLive({ slug: "other" })
+        await receive(59, block.id, "59 minutes")
+        await receive(5, block.id, "61 minutes")
+
+        expect(await send(path)).toEqual(sent)
+        expect(await send(path)).toEqual(TOO_MANY)
+        expect(await send(other.path)).toEqual(sent)
+        // What is wrong with a message, and the trap, are told as before.
+        expect((await send(path, {})).status).toBe(400)
+        expect(await send(path, { ...ILZE, website: "x" })).toEqual(sent)
+
+        expect(await messages()).toHaveLength(66)
+        await until(() => events.length > 1)
+        expect(events).toHaveLength(2)
+        expect(logged.filter((line) => line.includes("limit"))).toHaveLength(1)
+        expect(logged.join("\n")).not.toMatch(/ilze|cushion/i)
+
+        // An admin who deletes one makes room.
+        await dbConnection.raw(
+          `delete from storefront_studio_form_submission where id in (
+             select id from storefront_studio_form_submission
+             where block_id = ? and created_at > now() - interval '1 hour' limit 1)`,
+          [block.id]
+        )
+        expect(await send(path)).toEqual(sent)
+      })
+
+      it("holds when many messages arrive at once", async () => {
+        const { path } = await createLive()
+        setMaxPerHour(3)
+        const answers = await Promise.all(
+          Array.from({ length: 12 }, async () => await send(path))
+        )
+        expect(
+          answers.filter(({ status }) => status === 200)
+        ).toHaveLength(3)
+        expect(
+          answers.filter(({ status }) => status === 429)
+        ).toHaveLength(9)
+        expect(await messages()).toHaveLength(3)
+      })
+
+      it("can be switched off", async () => {
+        const { block, path } = await createLive()
+        await receive(100, block.id, "1 minute")
+        setMaxPerHour(0)
+        expect(await send(path)).toEqual(sent)
+      })
     })
 
     it("stays when its page is deleted", async () => {
