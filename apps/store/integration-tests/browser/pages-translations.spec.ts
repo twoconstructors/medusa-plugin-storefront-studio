@@ -429,7 +429,8 @@ test("a language added meanwhile is seen without a reload", async ({
   await expect(columns(page)).toHaveCount(5)
 
   await page.getByRole("link", { name: "Orders" }).click()
-  await expect(page).toHaveURL(/\/app\/orders$/)
+  // The address changes first. A Back before the screen does would not load the list again.
+  await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible()
   await setLocales(get, post, "de-DE")
   try {
     await page.goBack()

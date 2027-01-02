@@ -50,7 +50,7 @@ jobs:
 
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       # One failed shard does not hide what the others find.
       fail-fast: false

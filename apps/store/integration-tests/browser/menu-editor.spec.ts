@@ -261,6 +261,8 @@ test("the keyboard moves an item in the same way", async ({
   await expectTree(page, "Shop", ">Shirts", ">Table", ">>Cloths", ">>About", ">Bath")
   await page.keyboard.press("ControlOrMeta+z")
   await expectTree(page, "Shop", ">Shirts", ">Table", ">>Cloths", ">Bath", "About")
+  // Otherwise the undo can take the focus from the next button.
+  await expect(button(page, "Edit About")).toBeFocused()
 
   // Escape, and leaving the button, put it back.
   await handle(page, "Shirts").focus()
