@@ -85,3 +85,5 @@ The long components of the audit's C1 are split when a deliverable next changes 
 - Blocks nested inside other blocks
 - The admin in other languages, when a store's editors need one (U2 of the audit)
 - A captcha for forms that the plugin brings itself, if the limit and the hook are not enough
+- Anonymous usage telemetry that a store can switch off, and that respects Medusa's own `MEDUSA_DISABLE_TELEMETRY`
+- A link "Using this in a store? Tell us" in the README
