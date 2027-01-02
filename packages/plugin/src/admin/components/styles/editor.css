@@ -106,12 +106,6 @@ body:has(.sfs-editor) [data-sonner-toast] {
   padding: 4px 8px;
 }
 
-.sfs-language-switches {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
 /* All of it can be clicked. */
 .sfs-language-switch {
   display: flex;
@@ -121,9 +115,16 @@ body:has(.sfs-editor) [data-sonner-toast] {
   cursor: pointer;
 }
 
-.sfs-language-switch > .sfs-cut {
+.sfs-language-switch-text {
+  display: flex;
   flex: 1 1 0;
+  flex-direction: column;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sfs-same-settings {
+  overflow-wrap: anywhere;
 }
 
 .sfs-storefront-name {

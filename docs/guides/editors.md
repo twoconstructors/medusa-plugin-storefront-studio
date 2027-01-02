@@ -109,7 +109,7 @@ Your store needs more than one language for this. Otherwise the admin shows noth
 3. Under **Settings**, give the page an address in that language, and a title and a description for search engines.
 4. Publish.
 
-- **What you leave empty** shows in the original. You can publish a page that is half translated, or switch the language off in the summary until it is ready.
+- **What you leave empty** shows in the original. You can publish a page that is half translated, or switch the language off until it is ready, under **Settings** in that language or in the summary.
 - **When the original changes,** its translations are marked as out of date and stay live. Change them, or click **Still correct**.
 - **Blocks are added, moved and removed in the original.** To show one in some languages only, use **Show in languages** in its menu.
 
@@ -226,5 +226,5 @@ A form takes only so many messages in an hour, 60 unless your developer chose an
 | An address is in use | Another published page has it. The message names that page |
 | "Missing image" | The image was deleted. Choose another one, or remove it |
 | A text shows "In this draft" and "Live now" | Someone changed the text in Medusa's own translation screen. Choose which one stays |
-| A page is live, but its link gives "page not found" | It may be switched off in that language, or not be in that sales channel. Look under **Settings** |
+| A page is live, but its link gives "page not found" | It may be switched off in that language, or not be in that sales channel. Choose the language at the top and look under **Settings**; the sales channels are there in the original |
 | No preview | A new page needs a block first. Otherwise the place of the preview says what to ask your developer |

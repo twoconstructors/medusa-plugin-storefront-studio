@@ -5,6 +5,7 @@ import { useHref, useLocation, useNavigate } from "react-router-dom"
 import type { FieldDescription } from "../../definitions"
 import { isRecordKind, recordIn, recordKinds } from "../../definitions/records"
 import { suggestSlug } from "../../definitions/slug"
+import { addressesElsewhere } from "../lib/address-problems"
 import { itemsOf, keyNear } from "../lib/blocks"
 import {
   blockFieldPath,
@@ -66,6 +67,7 @@ import { ChannelsField } from "./channels-field"
 import { DefinitionFields } from "./definition-fields"
 import { PostsInCategory } from "./posts-in-category"
 import { SameForAll } from "./same-for-all"
+import { SameSettings } from "./same-settings"
 import { DescribedRecordNotice } from "./described-record"
 import { DraftFields } from "./draft-fields"
 import {
@@ -83,7 +85,7 @@ import { EditorHeader, EditorState } from "./editor-header"
 import { EditorViews } from "./editor-views"
 import { focusField, focusOn, focusUndone, FormField } from "./form-field"
 import { History, type ChosenVersion } from "./history"
-import { LanguageSwitches } from "./language-switches"
+import { LanguageSwitch } from "./language-switch"
 import { Leftovers } from "./kept-value"
 import { itemButton, ListField } from "./list-field"
 import { LivePageMessage, LiveRecordMessage } from "./live-message"
@@ -403,10 +405,7 @@ const Editor = ({
         (item !== undefined || !isForSearch(field.name))) ||
       originalPath(path) === "title" ||
       (path === "slug" && !isAddressInSettings)
-    // The addresses and the channels in Settings are there in every language.
-    if (isInContent || field) {
-      setLocale(locale)
-    }
+    setLocale(locale)
     openTab(isInContent ? "content" : "settings")
     if (block) {
       openBlock(block.key, true)
@@ -566,6 +565,15 @@ const Editor = ({
       store={store}
     />
   )
+  const elsewhere = isPage
+    ? addressesElsewhere({
+        content,
+        errors,
+        listed: editor.problems,
+        codes,
+        shown: language?.code,
+      })
+    : []
   const searchFields = isPage
     ? definition.fields.filter(({ name }) => isForSearch(name))
     : []
@@ -681,6 +689,7 @@ const Editor = ({
             >
               <EditorNotices
                 editor={editor}
+                elsewhere={tab === HISTORY ? [] : elsewhere}
                 languageName={languageName}
                 onGoTo={goTo}
                 onRestoreAgain={restore.restoreAgain}
@@ -814,10 +823,25 @@ const Editor = ({
                   inert={isInert}
                 >
                   <DraftFields isReadOnly={isReadOnly}>
+                    {language && (
+                      <LanguageSwitch
+                        key={`switch-${language.code}`}
+                        language={language}
+                        isOn={
+                          content.translations[language.code]?.is_enabled ?? true
+                        }
+                        isHomepage={isHome}
+                        onChange={(isOn) =>
+                          store.change({
+                            [translationPath("is_enabled", language.code)]: isOn,
+                          })
+                        }
+                      />
+                    )}
                     <AddressSettings
                       content={content}
+                      language={language}
                       languages={languages}
-                      languageName={languageName}
                       oldAddresses={entry ? entry.old_addresses : []}
                       isLive={isLive}
                       hasOriginal={isAddressInSettings}
@@ -830,24 +854,15 @@ const Editor = ({
                         store.change({ [path]: slug }, true)
                       }}
                     />
-                    <LanguageSwitches
-                      languages={languages?.languages ?? []}
-                      status={edited.statuses}
-                      isHomepage={isHome}
-                      onChange={(code, isOn) =>
-                        store.change({
-                          [translationPath("is_enabled", code)]: isOn,
-                        })
-                      }
-                    />
-                    <ChannelsField
-                      ids={content.sales_channel_ids}
-                      error={errors.sales_channel_ids}
-                      onChange={(sales_channel_ids) =>
-                        store.change({ sales_channel_ids })
-                      }
-                    />
-                    {/* Only these follow the language that is chosen. */}
+                    {!language && (
+                      <ChannelsField
+                        ids={content.sales_channel_ids}
+                        error={errors.sales_channel_ids}
+                        onChange={(sales_channel_ids) =>
+                          store.change({ sales_channel_ids })
+                        }
+                      />
+                    )}
                     {searchFields.length > 0 && (
                       <SettingsSection
                         key={`search-${language?.code}`}
@@ -856,6 +871,14 @@ const Editor = ({
                       >
                         {ownFields(searchFields, searchHints, searchPlaceholders)}
                       </SettingsSection>
+                    )}
+                    {language && (
+                      <SameSettings
+                        content={content}
+                        definition={definition}
+                        searchFields={searchFields}
+                        onGoTo={goTo}
+                      />
                     )}
                   </DraftFields>
                 </Tabs.Content>

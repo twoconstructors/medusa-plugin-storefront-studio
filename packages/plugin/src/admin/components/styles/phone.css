@@ -154,10 +154,6 @@
     min-height: 44px;
   }
 
-  .sfs-language-switches {
-    gap: 0;
-  }
-
   .sfs-translation-summary button,
   .sfs-same-link + button,
   .sfs-still-correct,
@@ -327,6 +323,7 @@
   }
 
   .sfs-changes button,
+  .sfs-same-settings button,
   .sfs-problems button,
   .sfs-live-message > :is(a, button),
   .sfs-notice[role="alert"] :is(a, button),

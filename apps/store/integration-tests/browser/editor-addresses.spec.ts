@@ -90,13 +90,10 @@ test("old addresses say their language, and that they lead nowhere offline", asy
     await post(`${ENTRIES}/${id}/publish`, { revision: 2 })
     await openAdmin(page, `${PATH}/${id}`)
     await tab(page, "Settings").click()
-    await expect(oldAddresses(page)).toHaveCount(2)
-    await expect(oldAddresses(page).filter({ hasText: "/about" })).toHaveText(
-      "/aboutEvery language"
-    )
-    await expect(oldAddresses(page).filter({ hasText: "/wir" })).toHaveText(
-      "/wirGerman"
-    )
+    await expect(oldAddresses(page)).toHaveText(["/aboutEvery language"])
+    await editor(page).getByRole("combobox", { name: "Language" }).click()
+    await page.getByRole("option", { name: /^German/ }).click()
+    await expect(oldAddresses(page)).toHaveText(["/wirGerman"])
 
     await post(`${ENTRIES}/${id}/unpublish`, {})
     await page.reload()

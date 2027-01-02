@@ -17,6 +17,7 @@ export const LanguageSelect = ({
   languages: { languages, original },
   status = [],
   refusedIn = new Set(),
+  inUseIn = new Set(),
   current,
   className = "sfs-editor-language",
   align = "end",
@@ -28,6 +29,8 @@ export const LanguageSelect = ({
   status?: LanguageStatus[]
   /** Where a value is not saved. `undefined` stands for the original. */
   refusedIn?: ReadonlySet<string | undefined>
+  /** The same for where another page has the address. */
+  inUseIn?: ReadonlySet<string | undefined>
   /** The code of a language. Missing for the original. */
   current: string | undefined
   className?: string
@@ -43,6 +46,13 @@ export const LanguageSelect = ({
   if (languages.length === 0) {
     return null
   }
+  /** What has to be solved first, before how far the language is matters. */
+  const wrongIn = (code: string | undefined) =>
+    refusedIn.has(code) ? (
+      <Wrong>{t("storefrontStudio.editor.blocks.invalid")}</Wrong>
+    ) : inUseIn.has(code) ? (
+      <Wrong>{t("storefrontStudio.editor.translate.addressInUse")}</Wrong>
+    ) : undefined
   const originalLabel = originalText("original")
   const name =
     languages.find(({ code }) => code === current)?.name ?? originalLabel
@@ -81,7 +91,7 @@ export const LanguageSelect = ({
           <Select.Item value={ORIGINAL}>
             <span className="sfs-language">
               <span className="sfs-cut">{originalLabel}</span>
-              {refusedIn.has(undefined) && <NotSaved />}
+              {wrongIn(undefined)}
             </span>
           </Select.Item>
           <Select.Separator />
@@ -89,9 +99,7 @@ export const LanguageSelect = ({
             <Select.Item key={code} value={code}>
               <span className="sfs-language">
                 <span className="sfs-cut">{name}</span>{" "}
-                {refusedIn.has(code) ? (
-                  <NotSaved />
-                ) : (
+                {wrongIn(code) ?? (
                   <LanguageState
                     status={status.find(({ locale }) => locale === code)}
                   />
@@ -109,14 +117,11 @@ export const LanguageSelect = ({
   )
 }
 
-const NotSaved = () => {
-  const { t } = useTranslation()
-  return (
-    <Badge size="2xsmall" color="red" className="sfs-translations-badge">
-      {t("storefrontStudio.editor.blocks.invalid")}
-    </Badge>
-  )
-}
+const Wrong = ({ children }: { children: string }) => (
+  <Badge size="2xsmall" color="red" className="sfs-translations-badge">
+    {children}
+  </Badge>
+)
 
 /** What a language needs, that it is translated, or that the page is off in it. */
 export const LanguageState = ({

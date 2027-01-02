@@ -1,5 +1,6 @@
 import { useRef, useState, type FocusEvent } from "react"
 import { countTexts } from "../../definitions/translation-counts"
+import { addressesInUse } from "../lib/address-problems"
 import { localeOf } from "../lib/draft-parts"
 import type { Edit } from "../lib/medusa-edits"
 import { nextMissing, type Place } from "../lib/places"
@@ -109,6 +110,10 @@ export const LanguageChoice = ({
       languages={languages}
       status={statuses}
       refusedIn={new Set(Object.keys(editor.state.refused).map(localeOf))}
+      inUseIn={addressesInUse(
+        editor.errors,
+        languages.languages.map(({ code }) => code)
+      )}
       current={language?.code}
       onChoose={setLocale}
     />

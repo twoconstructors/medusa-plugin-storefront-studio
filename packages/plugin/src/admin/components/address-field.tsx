@@ -23,6 +23,7 @@ export const AddressField = ({
   placeholder,
   error,
   hint,
+  original,
   isLabelHidden,
   onChange,
 }: {
@@ -33,6 +34,8 @@ export const AddressField = ({
   placeholder: string | undefined
   error: ContentError | undefined
   hint?: string
+  /** In a language: the original's, above its own. */
+  original?: string
   isLabelHidden?: boolean
   onChange: (slug: string) => void
 }) => (
@@ -41,6 +44,7 @@ export const AddressField = ({
     path={path}
     error={error}
     hint={hint}
+    original={original}
     isLabelHidden={isLabelHidden}
   >
     {(control) => (
@@ -69,13 +73,13 @@ export const AddressField = ({
 )
 
 /**
- * The address of the original, once the page was published, and the one in each
- * language of the store. Without either, there is nothing to show.
+ * The address in the language that the form is in, and those that the page had there.
+ * Without one here, there is nothing to show.
  */
 export const AddressSettings = ({
   content,
+  language,
   languages,
-  languageName,
   oldAddresses,
   isLive,
   hasOriginal,
@@ -84,9 +88,10 @@ export const AddressSettings = ({
   onChange,
 }: {
   content: EditedContent
+  /** Missing for the original. */
+  language: Language | undefined
   /** Missing while they are not known. */
   languages: Languages | undefined
-  languageName: (code: string) => string
   /** `null` when they could not be loaded. */
   oldAddresses: OldAddress[] | null
   isLive: boolean
@@ -102,88 +107,87 @@ export const AddressSettings = ({
   const originalText = useOriginalText(languages?.original?.name)
   const examples = useExamples()
   const id = useId()
-  const others = languages?.languages ?? []
-  if (!hasOriginal && others.length === 0) {
+  if (!language && !hasOriginal) {
     return null
   }
+  const hasOthers = Boolean(languages?.languages.length)
+  const title = t("storefrontStudio.editor.address.title")
+  const path = language ? translationPath("slug", language.code) : "slug"
+  const slug = String(partOf(content, path))
 
   return (
     <SettingsSection
       id={id}
-      title={t("storefrontStudio.editor.address.title")}
-      text={
-        hasOriginal
-          ? t("storefrontStudio.editor.address.text")
-          : originalText("addressInContent")
-      }
+      title={title}
+      text={t("storefrontStudio.editor.address.text")}
     >
-      {hasOriginal && (
+      {language ? (
+        <AddressField
+          key={language.code}
+          label={language.name}
+          path={path}
+          slug={slug}
+          // What an empty one means.
+          placeholder={asAddress(content.slug)}
+          error={errors[path]}
+          original={
+            content.slug === ""
+              ? originalText("empty")
+              : originalText("text", { text: asAddress(content.slug) })
+          }
+          hint={originalText(slug === "" ? "sameAddress" : "addressHint")}
+          onChange={(slug) => onChange(path, slug)}
+        />
+      ) : (
         <AddressField
           // The heading says it when there is no other.
-          isLabelHidden={others.length === 0}
+          isLabelHidden={!hasOthers}
           label={
-            others.length === 0
-              ? t("storefrontStudio.editor.address.title")
-              : (languages?.original?.name ?? originalText("original"))
+            hasOthers
+              ? (languages?.original?.name ?? originalText("original"))
+              : title
           }
-          slug={content.slug}
+          slug={slug}
           placeholder={examples.address}
           error={errors.slug}
           hint={hint}
           onChange={(slug) => onChange("slug", slug)}
         />
       )}
-      {others.map(({ code, name }) => {
-        const path = translationPath("slug", code)
-        const slug = String(partOf(content, path))
-        return (
-          <AddressField
-            key={code}
-            label={name}
-            path={path}
-            slug={slug}
-            // What an empty one means.
-            placeholder={asAddress(content.slug)}
-            error={errors[path]}
-            hint={slug === "" ? originalText("sameAddress") : undefined}
-            onChange={(slug) => onChange(path, slug)}
-          />
-        )
-      })}
       <OldAddresses
         addresses={oldAddresses}
         isLive={isLive}
-        languages={languages?.languages}
-        languageName={languageName}
+        language={language}
+        hasOthers={hasOthers}
       />
     </SettingsSection>
   )
 }
 
-/** The addresses that the page had, to read only. */
+/** The addresses that the page had in the language of the form, to read only. */
 const OldAddresses = ({
   addresses,
   isLive,
-  languages,
-  languageName,
+  language,
+  hasOthers,
 }: {
   addresses: OldAddress[] | null
   isLive: boolean
-  /** Missing while they are not known. */
-  languages: Language[] | undefined
-  languageName: (code: string) => string
+  /** Missing for the original. */
+  language: Language | undefined
+  /** Whether the store has more languages than the original's. */
+  hasOthers: boolean
 }) => {
   const { t } = useTranslation()
   const id = useId()
-  const shown = addresses?.filter(
-    ({ locale, slug }) =>
-      locale === null ||
-      // One of a language that the store does not have any more leads nowhere,
-      // and one of the original counts in every language.
-      ((!languages || languages.some(({ code }) => code === locale)) &&
+  const shown = addresses?.filter(({ locale, slug }) =>
+    language
+      ? locale === language.code &&
+        // One of the original counts in every language, and is shown there.
         !addresses.some(
           (other) => other.locale === null && other.slug === slug
-        ))
+        )
+      : locale === null
   )
   if (shown?.length === 0) {
     return null
@@ -206,11 +210,10 @@ const OldAddresses = ({
               <span className="sfs-old-address">
                 {asAddress(slug)}
               </span>
-              {(locale !== null || Boolean(languages?.length)) && (
+              {hasOthers && (
                 <span className="sfs-hint text-ui-fg-muted">
-                  {locale === null
-                    ? t("storefrontStudio.editor.address.old.everywhere")
-                    : languageName(locale)}
+                  {language?.name ??
+                    t("storefrontStudio.editor.address.old.everywhere")}
                 </span>
               )}
             </li>
