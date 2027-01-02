@@ -469,6 +469,8 @@ A homepage has a house beside its title that names its sales channels. It can be
 
 The texts are in English.
 
+**In a store with Medusa's roles,** every admin user can edit and publish content, and change the site settings, the menus and the redirects, whatever their role is. Images, form messages, and what describes a product, a collection or a category ask for Medusa's permissions on those.
+
 ### The blog
 
 **Posts** and **Categories** are in the menu under **Blog**. Both have a list like that of the pages, and are written in [the editor](#the-editor) with drafts, translations, sales channels, the preview and history. There is nothing to set up: a store without a blog leaves both lists empty.
