@@ -12,6 +12,10 @@ export const isRefusal = (
   error.status !== undefined &&
   error.status < 500
 
+/** Whether the user's role may not do it. Medusa's own text is for developers. */
+export const isForbidden = (error: unknown): boolean =>
+  isRefusal(error) && error.status === 403
+
 /** Whether what was asked for does not exist, or not any more. */
 export const isMissing = (error: unknown): boolean =>
   isRefusal(error) && error.status === 404
@@ -28,7 +32,9 @@ export const useErrorText = () => {
     if (!isRefusal(error)) {
       return t("storefrontStudio.errors.connection")
     }
-    return codeText(error) || t("storefrontStudio.errors.unknown")
+    return isForbidden(error)
+      ? t("storefrontStudio.permissions.refused")
+      : codeText(error) || t("storefrontStudio.errors.unknown")
   }
 }
 

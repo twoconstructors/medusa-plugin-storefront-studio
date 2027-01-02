@@ -1,5 +1,5 @@
 import { DocumentText } from "@medusajs/icons"
-import { Button, clx, Container, Heading, Table, Text } from "@medusajs/ui"
+import { clx, Container, Heading, Table, Text } from "@medusajs/ui"
 import { use, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import {
@@ -8,6 +8,7 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router-dom"
+import { useContentPermissions } from "../lib/content-permissions"
 import { useEntries, type EntryInList, type ListedEntry } from "../lib/entries"
 import { EditedTypeContext, POST, POST_CATEGORY } from "../lib/edited-type"
 import { useLanguages, type Language } from "../lib/languages"
@@ -36,6 +37,7 @@ import { DeleteDialog, UnpublishDialog } from "./entry-dialogs"
 import { HomepageDialog } from "./homepage-dialog"
 import { EntryPicture } from "./entry-picture"
 import { HomepageMark } from "./homepage-mark"
+import { LinkButton } from "./link-button"
 import { ListBar } from "./list-bar"
 import {
   EmptyList,
@@ -188,15 +190,16 @@ const List = ({ type, title, subtitle }: ListProps) => {
 const CreateButton = ({ children }: { children: ReactNode }) => {
   const { search } = useLocation()
   const path = listPath(use(EditedTypeContext))
+  const { reasonNotTo } = useContentPermissions()
   return (
-    <Button size="small" variant="secondary" asChild>
-      <Link
-        id={CREATE_BUTTON_ID}
-        to={{ pathname: `${path}/${NEW_ENTRY}`, search }}
-      >
-        {children}
-      </Link>
-    </Button>
+    <LinkButton
+      id={CREATE_BUTTON_ID}
+      to={{ pathname: `${path}/${NEW_ENTRY}`, search }}
+      // It is stored first, and then saved like any other.
+      reason={reasonNotTo("create", "update")}
+    >
+      {children}
+    </LinkButton>
   )
 }
 

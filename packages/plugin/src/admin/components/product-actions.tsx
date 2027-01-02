@@ -7,6 +7,7 @@ import {
 import { DropdownMenu } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
 import { useLocation, useNavigate } from "react-router-dom"
+import { useContentPermissions } from "../lib/content-permissions"
 import type { DescribedProduct } from "../lib/product-descriptions"
 import { editorPath, PRODUCTS_PATH } from "../lib/sections"
 import { liveRecordOf, visibilityOfProduct } from "../lib/storefronts"
@@ -47,6 +48,7 @@ export const ProductActions = ({
     useStorefronts().data
   )
   const edit = useEdit(product, title)
+  const { reasonNotTo } = useContentPermissions()
 
   const none = product.entry
     ? undefined
@@ -67,6 +69,9 @@ export const ProductActions = ({
             label={t(
               `storefrontStudio.products.actions.${product.entry ? "edit" : "write"}`
             )}
+            reason={
+              product.entry ? undefined : reasonNotTo("create", "update")
+            }
             onSelect={afterwards(() => {
               // The editor gives the focus back to what has it now.
               focusRowMenu(product.id)
@@ -85,14 +90,14 @@ export const ProductActions = ({
           <MenuAction
             icon={<EyeSlash />}
             label={t("storefrontStudio.products.actions.unpublish")}
-            reason={none ?? notLive}
+            reason={reasonNotTo("update") ?? none ?? notLive}
             onSelect={afterwards(() => onOpen("unpublish"))}
           />
           <MenuAction
             icon={<Trash />}
             label={t("storefrontStudio.products.actions.delete")}
             isDangerous
-            reason={none}
+            reason={reasonNotTo("delete") ?? none}
             onSelect={afterwards(() => onOpen("delete"))}
           />
         </>

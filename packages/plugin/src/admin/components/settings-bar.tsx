@@ -2,6 +2,7 @@ import { BuildingStorefront, Plus, Trash } from "@medusajs/icons"
 import { Select } from "@medusajs/ui"
 import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
+import { useContentPermissions } from "../lib/content-permissions"
 import type { Entry } from "../lib/entries"
 import { takeReturnedFocus } from "../lib/return-focus"
 import type { SalesChannel } from "../lib/sales-channels"
@@ -61,6 +62,7 @@ export const SettingsBar = ({
 }) => {
   const { t } = useTranslation()
   const text = (key: string) => t(`storefrontStudio.settings.sets.${key}`)
+  const { reasonNotTo } = useContentPermissions()
   const trigger = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (takeReturnedFocus(path) && document.activeElement === document.body) {
@@ -132,13 +134,14 @@ export const SettingsBar = ({
         id={ADD_BUTTON_ID}
         variant="secondary"
         reason={
-          problem === "forbidden"
+          reasonNotTo("create", "update") ??
+          (problem === "forbidden"
             ? text("add.forbidden")
             : problem
               ? text("add.failed")
               : hasEveryOwn
                 ? text("add.none")
-                : undefined
+                : undefined)
         }
         onClick={onAdd}
       >
@@ -151,7 +154,11 @@ export const SettingsBar = ({
             icon={<Trash />}
             label={text("delete.action")}
             isDangerous
-            reason={channelId === null ? text("delete.default") : undefined}
+            reason={
+              channelId === null
+                ? text("delete.default")
+                : reasonNotTo("delete")
+            }
             onSelect={afterwards(onDelete)}
           />
         )}

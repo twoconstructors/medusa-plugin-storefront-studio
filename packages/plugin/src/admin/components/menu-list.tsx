@@ -1,6 +1,5 @@
 import { ListBullet, PencilSquare, Trash } from "@medusajs/icons"
 import {
-  Button,
   clx,
   Container,
   DropdownMenu,
@@ -11,6 +10,7 @@ import {
 import { useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
+import { useContentPermissions } from "../lib/content-permissions"
 import { useEntries, type EntryInList } from "../lib/entries"
 import { useLanguages, type Language } from "../lib/languages"
 import {
@@ -33,6 +33,7 @@ import {
   type ListQuery,
 } from "../lib/use-list-query"
 import { asShown } from "../lib/use-page-title"
+import { ActionButton } from "./action-button"
 import { CreateMenuDrawer } from "./create-menu-drawer"
 import { DeleteMenuDialog } from "./delete-menu-dialog"
 import { ListBar } from "./list-bar"
@@ -85,16 +86,17 @@ export const MenuList = () => {
   // Not in the row, which can leave the list while its dialog is open.
   const [deleted, setDeleted] = useState<KnownMenu>()
   const heading = useRef<HTMLDivElement>(null)
+  const { reasonNotTo } = useContentPermissions()
   const createButton = (label: string) => (
-    <Button
+    <ActionButton
       id={CREATE_BUTTON_ID}
-      type="button"
-      size="small"
       variant="secondary"
+      // It is empty first, and then edited.
+      reason={reasonNotTo("create", "update")}
       onClick={() => setCreating(true)}
     >
       {label}
-    </Button>
+    </ActionButton>
   )
 
   return (
@@ -281,6 +283,7 @@ const MenuTable = ({
   const menuTitle = useMenuTitle()
   const navigate = useNavigate()
   const { search } = useLocation()
+  const { reasonNotTo } = useContentPermissions()
   // With one sales channel, there is nothing to tell apart.
   const hasUsers =
     known.channels.data?.length !== 1 ||
@@ -407,6 +410,7 @@ const MenuTable = ({
                         icon={<Trash />}
                         label={t("storefrontStudio.pages.actions.delete")}
                         isDangerous
+                        reason={reasonNotTo("delete")}
                         onSelect={afterwards(() => onDelete(toKnown(entry)))}
                       />
                     </>

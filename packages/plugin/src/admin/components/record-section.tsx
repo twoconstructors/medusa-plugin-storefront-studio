@@ -9,6 +9,7 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
+import { useContentPermissions } from "../lib/content-permissions"
 import { labelFromName, useDefinitionTexts } from "../lib/definitions"
 import {
   recordTexts,
@@ -30,6 +31,7 @@ import { useEditedAt, useWordList } from "../lib/use-edited-at"
 import { isRefusal, useErrorText } from "../lib/use-error-text"
 import { usePageTitle } from "../lib/use-page-title"
 import { useWriteFor } from "../lib/use-write-for"
+import { ActionButton } from "./action-button"
 import { Notice } from "./notice"
 import { RecordActions, type RecordDialog } from "./record-actions"
 import { recordDialogs } from "./record-dialogs"
@@ -48,7 +50,11 @@ type PageRecord = Pick<DescribedRecord, "kind" | "id" | "title"> & {
  * The plugin's section on Medusa's own page of a product, a collection or a category:
  * how the entry is that describes it, and the way to the editor.
  */
-export const RecordSection = ({ record }: { record: PageRecord }) => {
+export const RecordSection = ({ record }: { record: PageRecord }) =>
+  // Whose role may not read content has nothing to see here.
+  useContentPermissions().missing("read") ? null : <Section record={record} />
+
+const Section = ({ record }: { record: PageRecord }) => {
   const { t } = useTranslation()
   const headingId = useId()
   const texts = recordTexts(record.kind)
@@ -234,12 +240,12 @@ const WriteButton = ({
     (entry, location) =>
       void navigate(editorPath(entry), { state: openedFromState(location) })
   )
+  const { reasonNotTo } = useContentPermissions()
   return (
-    <Button
+    <ActionButton
       ref={ref}
-      type="button"
-      size="small"
       variant="secondary"
+      reason={reasonNotTo("create", "update")}
       isLoading={isWriting}
       onClick={() => {
         // It is disabled meanwhile, and so loses the focus.
@@ -248,7 +254,7 @@ const WriteButton = ({
       }}
     >
       {t(`${recordTexts(kind)}.actions.write`)}
-    </Button>
+    </ActionButton>
   )
 }
 

@@ -4,16 +4,18 @@ import { PolicyOperation } from "@medusajs/framework/utils"
 import { CONTENT_RESOURCE } from "../../constants"
 
 /**
- * Asks for a role's permission on content. Lets every admin through in a store
+ * Asks for a role's permissions on content, for all of them when there are several. Lets every admin through in a store
  * without Medusa's roles. Before the check of the query or the body, as in Medusa's
  * own routes: that reads which permissions were asked for.
  */
 export const mayDoContent = (
-  operation: "read" | "create" | "update" | "delete"
+  ...operations: ("read" | "create" | "update" | "delete")[]
 ) =>
-  authorize({
-    // To add to the list of names that Medusa's type allows, the plugin would need
-    // one more dependency, `@medusajs/types`.
-    resource: CONTENT_RESOURCE as PolicyAction["resource"],
-    operation: PolicyOperation[operation],
-  })
+  authorize(
+    operations.map((operation) => ({
+      // To add to the list of names that Medusa's type allows, the plugin would need
+      // one more dependency, `@medusajs/types`.
+      resource: CONTENT_RESOURCE as PolicyAction["resource"],
+      operation: PolicyOperation[operation],
+    }))
+  )

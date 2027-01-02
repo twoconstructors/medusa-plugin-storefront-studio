@@ -2,6 +2,7 @@ import { CheckMini, Plus, XMarkMini } from "@medusajs/icons"
 import { Badge, Button, Input, Popover, Text } from "@medusajs/ui"
 import { useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { useContentPermissions } from "../lib/content-permissions"
 import {
   useCategoryNames,
   useCreateCategory,
@@ -188,6 +189,8 @@ const Choices = ({
   const search = useRef<HTMLInputElement>(null)
   const createId = useId()
   const setNextFocus = useNextFocus()
+  const { reasonNotTo } = useContentPermissions()
+  const notToCreate = reasonNotTo("create")
   const found = (data ?? [])
     .map((category) => ({ ...category, title: pageTitle(category.title) }))
     .filter(({ title }) => isFoundBy(text, title))
@@ -239,7 +242,11 @@ const Choices = ({
         </Text>
       </div>
       <div className="sfs-create-category border-t">
-        {isNaming ? (
+        {notToCreate !== undefined ? (
+          <Text size="small" className="sfs-collection-note text-ui-fg-muted">
+            {notToCreate}
+          </Text>
+        ) : isNaming ? (
           <NewCategory
             // What was looked for and is not there is what is to be made.
             suggestion={found.length === 0 ? text.trim() : ""}

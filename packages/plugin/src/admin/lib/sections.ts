@@ -1,6 +1,7 @@
 import type { Location } from "react-router-dom"
 import type { RecordKind } from "../../definitions/records"
 import { isRecord } from "../../definitions/is-record"
+import { READ_CONTENT } from "../../constants"
 
 export const PAGES_PATH = "/storefront/pages"
 
@@ -123,7 +124,12 @@ export function openedFromIn(state: unknown): OpenedFrom | undefined {
 
 export type SectionGroup = {
   label: string
-  sections: { label: string; path: string }[]
+  sections: {
+    label: string
+    path: string
+    /** Medusa's permissions that a role needs to open it. That on content is the default. */
+    permissions?: string[]
+  }[]
 }
 
 /**
@@ -137,8 +143,12 @@ export const sectionGroups: SectionGroup[] = [
       { label: "storefrontStudio.pages.title", path: PAGES_PATH },
       { label: "storefrontStudio.menus.title", path: MENUS_PATH },
       { label: "storefrontStudio.redirects.title", path: REDIRECTS_PATH },
-      { label: "storefrontStudio.media.title", path: MEDIA_PATH },
-      { label: "storefrontStudio.messages.title", path: MESSAGES_PATH },
+      { label: "storefrontStudio.media.title", path: MEDIA_PATH, permissions: ["file:read"] },
+      {
+        label: "storefrontStudio.messages.title",
+        path: MESSAGES_PATH,
+        permissions: ["customer:read"],
+      },
     ],
   },
   {
@@ -151,7 +161,11 @@ export const sectionGroups: SectionGroup[] = [
   {
     label: "storefrontStudio.menu.store",
     sections: [
-      { label: "storefrontStudio.products.title", path: PRODUCTS_PATH },
+      {
+        label: "storefrontStudio.products.title",
+        path: PRODUCTS_PATH,
+        permissions: ["product:read", READ_CONTENT],
+      },
     ],
   },
   {

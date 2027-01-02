@@ -9,6 +9,7 @@ import {
 import { DropdownMenu, toast } from "@medusajs/ui"
 import { useMutation } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
+import { useContentPermissions } from "../lib/content-permissions"
 import { useTextsOf } from "../lib/type-texts"
 import { duplicateEntry, useRefresh, type ListedEntry } from "../lib/entries"
 import { useErrorText } from "../lib/use-error-text"
@@ -35,6 +36,7 @@ export const EntryActions = ({
   const duplicate = useDuplicate(title)
 
   const about = useTextsOf()(entry.type)
+  const { reasonNotTo } = useContentPermissions()
 
   const notLive = !entry.live
   const inUse =
@@ -62,6 +64,7 @@ export const EntryActions = ({
           <MenuAction
             icon={<SquareTwoStack />}
             label={t("storefrontStudio.pages.actions.duplicate")}
+            reason={reasonNotTo("create")}
             onSelect={() => duplicate.mutate(entry.id)}
           />
           <DropdownMenu.Separator />
@@ -70,9 +73,10 @@ export const EntryActions = ({
               icon={<House />}
               label={t("storefrontStudio.pages.actions.homepage")}
               reason={
-                notLive
+                reasonNotTo("update") ??
+                (notLive
                   ? t("storefrontStudio.pages.homepage.notLive")
-                  : undefined
+                  : undefined)
               }
               onSelect={afterwards(() => onOpen("homepage"))}
             />
@@ -81,9 +85,10 @@ export const EntryActions = ({
             icon={<EyeSlash />}
             label={t("storefrontStudio.pages.actions.unpublish")}
             reason={
-              notLive
+              reasonNotTo("update") ??
+              (notLive
                 ? t("storefrontStudio.pages.unpublish.notLive", about)
-                : inUse
+                : inUse)
             }
             onSelect={afterwards(() => onOpen("unpublish"))}
           />
@@ -92,7 +97,7 @@ export const EntryActions = ({
             icon={<Trash />}
             label={t("storefrontStudio.pages.actions.delete")}
             isDangerous
-            reason={inUse}
+            reason={reasonNotTo("delete") ?? inUse}
             onSelect={afterwards(() => onOpen("delete"))}
           />
         </>

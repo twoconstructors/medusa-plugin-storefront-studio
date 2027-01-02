@@ -12,6 +12,7 @@ import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { useHref } from "react-router-dom"
 import type { ContentError } from "../../definitions"
+import { useContentPermissions } from "../lib/content-permissions"
 import { withEveryField } from "../lib/definitions"
 import {
   addressAt,
@@ -63,6 +64,7 @@ import { Notice } from "./notice"
 import { ProblemList } from "./problem-list"
 import { SCHEDULE_BUTTON_ID } from "./schedule-card"
 import { ScheduleDrawer } from "./schedule-drawer"
+import { Tip, TipTitle } from "./tip"
 import { UndoneMessage, type UndoKind } from "./undo-buttons"
 import { useTypeTexts } from "../lib/type-texts"
 
@@ -277,7 +279,10 @@ export function useDraftEditor({
     }
   }
   const [isChangingTime, setChangingTime] = useState(false)
-  const reason = reasonNotToPublish(state)
+  const { missing } = useContentPermissions()
+  /** What the user may not do that each change needs: store the entry, or save it. */
+  const forbidden = entry ? missing("update") : missing("create", "update")
+  const reason = forbidden ? "forbidden" : reasonNotToPublish(state)
 
   /** What gives the focus to the place that was asked for. */
   const [target, setTarget] = useState<{ focus: () => void }>()
@@ -341,6 +346,8 @@ export function useDraftEditor({
     errors,
     /** What is typed while the draft may be replaced would be lost. */
     isInert: isGoingLive || state.isRestoring,
+    /** What the user's role may not do, so that the form can only be read. */
+    forbidden,
     /** The key of why the summary cannot be opened now, if it cannot. */
     reason: reason === "unchanged" && isSwitchedInSummary ? undefined : reason,
     showRefusal,
@@ -410,10 +417,18 @@ export const EditorNotices = ({
   onGoTo: (place: Place) => void
   onRestoreAgain: () => void
 }) => {
+  const { t } = useTranslation()
   const { store, state, problems, blockTypes } = editor
   const { failure } = state
+  const { reasonNotTo } = useContentPermissions()
   return (
     <>
+      {editor.forbidden && (
+        <Tip className="sfs-read-only">
+          <TipTitle>{t("storefrontStudio.permissions.readOnly")}</TipTitle>{" "}
+          {reasonNotTo(editor.forbidden)}
+        </Tip>
+      )}
       {/* The dialog says the same, and offers the same. */}
       {failure &&
         !(editor.isShowingChanges && failure.reason === "conflict") && (

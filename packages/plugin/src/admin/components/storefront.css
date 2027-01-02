@@ -1218,6 +1218,20 @@ body:has(.sfs-editor) [data-sonner-toast] {
   padding: 16px;
 }
 
+/* Only to switch off what is inside, for a role that may not change content. */
+.sfs-draft-fields {
+  display: contents;
+}
+
+/* Dragging does not ask whether a button is off. */
+.sfs-draft-fields:disabled button {
+  pointer-events: none;
+}
+
+.sfs-read-only {
+  margin-bottom: 12px;
+}
+
 /* During a publish. */
 .sfs-editor-body > [inert] {
   opacity: 0.6;
@@ -2867,7 +2881,7 @@ button.sfs-drop:focus-visible {
 }
 
 /* A description, which is most of its form, and not one text of a block. */
-.sfs-editor-form > .sfs-field .sfs-rich-text [role="textbox"] {
+.sfs-editor-form > .sfs-draft-fields > .sfs-field .sfs-rich-text [role="textbox"] {
   min-height: 180px;
 }
 

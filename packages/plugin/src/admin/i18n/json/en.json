@@ -1,5 +1,13 @@
 {
   "storefrontStudio": {
+    "permissions": {
+      "read": "Your role in Medusa may not open content. It needs the permission {{permission}}.",
+      "create": "Your role in Medusa may not create content. It needs the permission {{permission}}.",
+      "update": "Your role in Medusa may not change content. It needs the permission {{permission}}.",
+      "delete": "Your role in Medusa may not delete content. It needs the permission {{permission}}.",
+      "readOnly": "You can only read this.",
+      "refused": "Your role in Medusa may not do this. Ask whoever manages the roles."
+    },
     "menu": {
       "title": "Storefront",
       "selector": "Storefront section",
@@ -1153,6 +1161,7 @@
         "done": "{{title}} is live",
         "reasons": {
           "empty": "There is nothing to publish yet.",
+          "forbidden": "Your role in Medusa may not change content.",
           "unchanged": "Nothing has changed since the last publish.",
           "refused": "A value has an error and is not saved. Correct it first.",
           "notSaved": "Your last changes are not saved.",

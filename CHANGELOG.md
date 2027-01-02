@@ -4,6 +4,8 @@ Each version has what a store notices, and **what an update asks of it** in bold
 
 ## Unreleased
 
+- **Breaking in a store with Medusa's roles: a role needs the new permission `storefront_content` to open and change content.** Until now, every admin user could, whatever their role was. **Run `npx medusa db:migrate`,** which adds `storefront_content:read`, `:create`, `:update` and `:delete`, **and give them to the roles of your editors** ([what each allows](packages/plugin/README.md#roles-and-permissions)). Until then, only Medusa's super admin can open the content in the admin. The routes under `/admin/content` answer other roles with a `403`, **also for a secret API key,** which has the roles of the user who made it. The storefront is not affected, and nothing changes in a store without roles. Images and form messages keep Medusa's permissions. The admin disables what a role may not do and says which permission is missing (D32).
+
 ## 0.3.0 (2027-01-02)
 
 The third release: content that goes live and offline at a chosen time, redirects from any old address, and support for Medusa 2.23 and 2.24.

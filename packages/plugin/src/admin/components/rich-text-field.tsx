@@ -8,6 +8,7 @@ import {
   type Editor,
 } from "@tiptap/react"
 import {
+  use,
   useEffect,
   useRef,
   useState,
@@ -18,6 +19,7 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 import { parseLink } from "../../definitions/links"
+import { ReadOnlyContext } from "../lib/read-only"
 import {
   richTextExtensions,
   toDocument,
@@ -48,7 +50,10 @@ export const RichTextField = ({
   /** What the editor has. It is ahead of `value` for a moment. */
   const shown = useRef(value)
 
+  const isReadOnly = use(ReadOnlyContext)
+
   const editor = useEditor({
+    editable: !isReadOnly,
     extensions: richTextExtensions,
     content: toDocument(value),
     editorProps: {
@@ -87,6 +92,7 @@ export const RichTextField = ({
     },
   })
 
+  useEffect(() => editor.setEditable(!isReadOnly, false), [isReadOnly])
   useEffect(() => {
     if (value !== shown.current) {
       shown.current = value

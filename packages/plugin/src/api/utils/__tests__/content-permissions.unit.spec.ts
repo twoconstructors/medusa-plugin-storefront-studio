@@ -99,9 +99,10 @@ describe("the permissions of the admin routes", () => {
       "POST /admin/content/placements": "storefront_content:update",
       "POST /admin/content/redirects": "storefront_content:create",
       "POST /admin/content/redirects/:id": "storefront_content:update",
-      "POST /admin/content/redirects/imports": "storefront_content:create",
+      "POST /admin/content/redirects/imports":
+        "storefront_content:create storefront_content:update",
       "POST /admin/content/redirects/imports/:transaction_id/confirm":
-        "storefront_content:create",
+        "storefront_content:create storefront_content:update",
     })
     for (const route of adminRoutes) {
       expect([route, policiesOf(askedOf(route)[0])]).not.toEqual([route, []])

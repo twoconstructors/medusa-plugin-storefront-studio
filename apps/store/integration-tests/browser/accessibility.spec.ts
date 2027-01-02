@@ -10,6 +10,7 @@ import { CATEGORIES, makeCategory, makePost, POSTS } from "./blog"
 import { fileOf, picker, storeImage } from "./images"
 import { item, test } from "./menus"
 import { setStorefronts } from "./preview"
+import { actAs, MEDUSAS } from "./roles"
 import { collectionField, collections, productPicker, source } from "./products"
 import { inDays, note, refuse } from "./schedules"
 import { makeShop, SHOP, SHOPS } from "./shops"
@@ -629,6 +630,24 @@ test("redirects", async ({ page, post }) => {
     buffer: Buffer.from("/a,/b\n/c,/c"),
   })
   await check("what a file would do", page.getByText("It leads to itself"))
+})
+
+test("for a role that may only read", async ({ page, request, post, makeProducts, makeMenu }) => {
+  const image = await storeImage(request, "loom.png", { alt: "A loom" })
+  const [product] = await makeProducts({ title: "Linen shirt" })
+  const id = await makePage(post, { image, product })
+  const menu = await makeMenu("Main menu", { items: [item("Shop"), item("Shirts", "/shirts", 1)] })
+  await actAs(page, ["storefront_content:read", ...MEDUSAS])
+  await openAdmin(page, "/storefront/pages")
+  await page.getByRole("button", { name: /^Actions for/ }).click()
+  await check("what it may not do with a page", menuItem(page, "Delete"))
+  const readOnly = page.getByText("You can only read this.")
+  await page.goto(`/app/storefront/pages/${id}`)
+  await check("a page to read", readOnly)
+  await page.goto(`/app/storefront/menus/${menu}`)
+  await check("a menu to read", readOnly)
+  await page.goto("/app/storefront/settings")
+  await check("site settings to read", readOnly)
 })
 
 test("the example storefront", async ({ page, request, post, get, makeProducts, makeMenu }) => {

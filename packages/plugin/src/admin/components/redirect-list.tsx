@@ -5,7 +5,6 @@ import {
   Trash,
 } from "@medusajs/icons"
 import {
-  Button,
   Container,
   DropdownMenu,
   Heading,
@@ -17,6 +16,7 @@ import {
 import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
+import { useContentPermissions } from "../lib/content-permissions"
 import { linkIconOf, useLinkKinds } from "../lib/link-kinds"
 import { useLinkTargets, type LinkTargets } from "../lib/link-targets"
 import {
@@ -36,6 +36,7 @@ import {
   type ListQuery,
 } from "../lib/use-list-query"
 import { ConfirmDialog } from "./confirm-dialog"
+import { LinkButton } from "./link-button"
 import { ListBar } from "./list-bar"
 import {
   EmptyList,
@@ -108,18 +109,23 @@ export const RedirectList = () => {
     !list.isNarrowed
 
   const { search } = useLocation()
+  const { reasonNotTo } = useContentPermissions()
   // Not in the row, which can leave the list while its dialog is open.
   const [deleted, setDeleted] = useState<Redirect>()
   const openButton = (drawer: string, label: string) => (
-    <Button size="small" variant="secondary" asChild>
-      <Link
-        id={buttonId(drawer)}
-        // The list's search and filters go along, for the way back.
-        to={{ pathname: `${REDIRECTS_PATH}/${drawer}`, search }}
-      >
-        {label}
-      </Link>
-    </Button>
+    <LinkButton
+      id={buttonId(drawer)}
+      // The list's search and filters go along, for the way back.
+      to={{ pathname: `${REDIRECTS_PATH}/${drawer}`, search }}
+      reason={
+        // An import also changes redirects that are there.
+        drawer === IMPORT
+          ? reasonNotTo("create", "update")
+          : reasonNotTo("create")
+      }
+    >
+      {label}
+    </LinkButton>
   )
 
   return (
@@ -291,6 +297,7 @@ const RedirectTable = ({
     t(`storefrontStudio.redirects.${key}`, values)
   const navigate = useNavigate()
   const { search } = useLocation()
+  const { reasonNotTo } = useContentPermissions()
   const targets = useLinkTargets(redirects.map(linkOfRedirect))
   // With one sales channel, there is nothing to tell apart.
   const hasChannels =
@@ -410,6 +417,7 @@ const RedirectTable = ({
                         icon={<Trash />}
                         label={t("storefrontStudio.pages.actions.delete")}
                         isDangerous
+                        reason={reasonNotTo("delete")}
                         onSelect={afterwards(() => onDelete(redirect))}
                       />
                     </>

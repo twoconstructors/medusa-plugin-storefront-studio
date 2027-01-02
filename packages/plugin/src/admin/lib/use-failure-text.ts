@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next"
 import type { DraftState } from "./draft-store"
 import { useTypeTexts } from "./type-texts"
-import { useCodeText } from "./use-error-text"
+import { isForbidden, useCodeText } from "./use-error-text"
 
 /**
  * Why the draft in the editor is not saved or not published, and what to do about
@@ -22,7 +22,9 @@ export const useFailureText = () => {
     }
   ): string => {
     if (failure.reason === "refused") {
-      return codeText(failure.error) || t("storefrontStudio.errors.unknown")
+      return isForbidden(failure.error)
+        ? t("storefrontStudio.permissions.refused")
+        : codeText(failure.error) || t("storefrontStudio.errors.unknown")
     }
     // The one of a publish says that the changes are saved.
     const isOfSave = failed === "save" || (failed === "publish" && isBlocked)

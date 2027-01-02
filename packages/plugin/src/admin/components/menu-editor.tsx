@@ -20,6 +20,7 @@ import {
   newItem,
   type EditedItem,
 } from "../lib/blocks"
+import { useContentPermissions } from "../lib/content-permissions"
 import { itemDefinition } from "../lib/definitions"
 import {
   itemPath,
@@ -80,6 +81,7 @@ import { LanguagesContext } from "../lib/use-readable"
 import { ActionButton } from "./action-button"
 import { AskPrompt } from "./ask-prompt"
 import { DeleteMenuDialog } from "./delete-menu-dialog"
+import { DraftFields } from "./draft-fields"
 import {
   EditorDialogs,
   EditorNotices,
@@ -245,6 +247,8 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
   })
   const { store, state, errors, isInert, setTarget } = editor
   const { entry, content, progress } = state
+  const isReadOnly = editor.forbidden !== undefined
+  const { reasonNotTo } = useContentPermissions()
   const edited = useEditedLanguage(editor, known)
   const { language, setLocale, translating } = edited
   const restore = useRestore(editor, {
@@ -388,6 +392,7 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
                   <MenuAction
                     icon={<PencilSquare />}
                     label={text("actions.rename")}
+                    reason={reasonNotTo("update")}
                     onSelect={afterwards(() => setAsked({ kind: "rename" }))}
                   />
                   <MenuAction
@@ -400,6 +405,7 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
                     icon={<Trash />}
                     label={text("actions.delete")}
                     isDangerous
+                    reason={reasonNotTo("delete")}
                     onSelect={afterwards(() => setAsked({ kind: "delete" }))}
                   />
                 </>
@@ -414,61 +420,65 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
               onRestoreAgain={restore.restoreAgain}
             />
             <ScheduleCard editor={editor} />
-            <LanguageNotices
-              editor={editor}
-              known={known}
-              edited={edited}
-              onGoTo={goTo}
-            />
+            <DraftFields isReadOnly={isReadOnly}>
+              <LanguageNotices
+                editor={editor}
+                known={known}
+                edited={edited}
+                onGoTo={goTo}
+              />
+            </DraftFields>
           </div>
           <Facts entry={saved} menu={menu} known={menus} />
         </Container>
         <Container className="p-0">
           {/* What is said of a drag in one language stays there. */}
           <div key={language?.code} inert={isInert}>
-            <div className="sfs-menu-header">
-              <div>
-                <Heading level="h2">{text("items.title")}</Heading>
+            <DraftFields isReadOnly={isReadOnly}>
+              <div className="sfs-menu-header">
+                <div>
+                  <Heading level="h2">{text("items.title")}</Heading>
+                  {!language && (
+                    <p className="text-ui-fg-muted">{text("items.text")}</p>
+                  )}
+                </div>
                 {!language && (
-                  <p className="text-ui-fg-muted">{text("items.text")}</p>
+                  <ActionButton
+                    id={ADD_ITEM_ID}
+                    variant="secondary"
+                    reason={
+                      items.length >= MAX_ITEMS
+                        ? t("storefrontStudio.editor.items.full", {
+                            count: MAX_ITEMS,
+                          })
+                        : undefined
+                    }
+                    onClick={() => setAsked({ kind: "add" })}
+                  >
+                    <Plus aria-hidden />
+                    {text("items.add")}
+                  </ActionButton>
                 )}
               </div>
-              {!language && (
-                <ActionButton
-                  id={ADD_ITEM_ID}
-                  variant="secondary"
-                  reason={
-                    items.length >= MAX_ITEMS
-                      ? t("storefrontStudio.editor.items.full", {
-                          count: MAX_ITEMS,
-                        })
-                      : undefined
-                  }
-                  onClick={() => setAsked({ kind: "add" })}
-                >
-                  <Plus aria-hidden />
-                  {text("items.add")}
-                </ActionButton>
-              )}
-            </div>
-            <Items
-              rows={rows}
-              itemType={itemType}
-              translating={translating}
-              statusOf={statusOf}
-              listPath={listPath}
-              errors={errors}
-              names={names}
-              nameOf={itemNameOf}
-              menu={menu}
-              known={menus}
-              currentKey={asked?.kind === "edit" ? asked.key : undefined}
-              onMove={(moved, key) =>
-                change(() => itemsWith(moved, depthField), key)
-              }
-              onEdit={(key) => setAsked({ kind: "edit", key })}
-              onRemove={(key) => setAsked({ kind: "remove", key })}
-            />
+              <Items
+                rows={rows}
+                itemType={itemType}
+                translating={translating}
+                statusOf={statusOf}
+                listPath={listPath}
+                errors={errors}
+                names={names}
+                nameOf={itemNameOf}
+                menu={menu}
+                known={menus}
+                currentKey={asked?.kind === "edit" ? asked.key : undefined}
+                onMove={(moved, key) =>
+                  change(() => itemsWith(moved, depthField), key)
+                }
+                onEdit={(key) => setAsked({ kind: "edit", key })}
+                onRemove={(key) => setAsked({ kind: "remove", key })}
+              />
+            </DraftFields>
           </div>
         </Container>
         <div aria-live="polite" className="sr-only">

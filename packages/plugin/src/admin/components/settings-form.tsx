@@ -57,6 +57,7 @@ import {
   LastStep,
   useDraftEditor,
 } from "./draft-editor"
+import { DraftFields } from "./draft-fields"
 import {
   LanguageChoice,
   LanguageNotices,
@@ -205,6 +206,7 @@ const Form = ({
   })
   const { store, state, errors, isInert, setTarget } = editor
   const { entry, content, progress } = state
+  const isReadOnly = editor.forbidden !== undefined
   const edited = useEditedLanguage(editor, known)
   const { language, setLocale, translating } = edited
   const restore = useRestore(editor, {
@@ -291,12 +293,14 @@ const Form = ({
             onRestoreAgain={restore.restoreAgain}
           />
           <ScheduleCard editor={editor} />
-          <LanguageNotices
-            editor={editor}
-            known={known}
-            edited={edited}
-            onGoTo={goTo}
-          />
+          <DraftFields isReadOnly={isReadOnly}>
+            <LanguageNotices
+              editor={editor}
+              known={known}
+              edited={edited}
+              onGoTo={goTo}
+            />
+          </DraftFields>
         </div>
         {hasSettingsChoice(knownSets) && (
           <SettingsBar
@@ -311,56 +315,58 @@ const Form = ({
         )}
         {/* Each language has its own, and what is done there stays there. */}
         <div key={language?.code} inert={isInert}>
-          {SETTINGS_GROUPS.map(({ name, fields }) => {
-            const own = definition.fields.filter(
-              (field) =>
-                fields.some((name) => name === field.name) && isShown(field)
-            )
-            if (own.length === 0) {
-              return null
-            }
-            const shown = {
-              group: "content_types",
-              definition: { ...definition, fields: own },
-              pathOf: ownFieldPath,
-              labels,
-              hints,
-              rows: ROWS,
-              listOf,
-            } as const
-            const title = t(`storefrontStudio.settings.groups.${name}.title`)
-            const text = t(`storefrontStudio.settings.groups.${name}.text`, {
-              defaultValue: "",
-            })
-            return (
-              <section
-                key={name}
-                aria-labelledby={`${id}-${name}`}
-                className="sfs-settings-group border-t"
-              >
-                <div>
-                  <h2 id={`${id}-${name}`} className="sfs-settings-group-title">
-                    {title}
-                  </h2>
-                  {text && <p className="text-ui-fg-muted">{text}</p>}
-                </div>
-                <div className="sfs-settings-fields">
-                  {translating ? (
-                    <TranslationFields {...shown} translating={translating} />
-                  ) : (
-                    <DefinitionFields
-                      {...shown}
-                      values={content.fields}
-                      errors={errors}
-                      onChange={(name, value, isTyped) =>
-                        store.change({ [ownFieldPath(name)]: value }, isTyped)
-                      }
-                    />
-                  )}
-                </div>
-              </section>
-            )
-          })}
+          <DraftFields isReadOnly={isReadOnly}>
+            {SETTINGS_GROUPS.map(({ name, fields }) => {
+              const own = definition.fields.filter(
+                (field) =>
+                  fields.some((name) => name === field.name) && isShown(field)
+              )
+              if (own.length === 0) {
+                return null
+              }
+              const shown = {
+                group: "content_types",
+                definition: { ...definition, fields: own },
+                pathOf: ownFieldPath,
+                labels,
+                hints,
+                rows: ROWS,
+                listOf,
+              } as const
+              const title = t(`storefrontStudio.settings.groups.${name}.title`)
+              const text = t(`storefrontStudio.settings.groups.${name}.text`, {
+                defaultValue: "",
+              })
+              return (
+                <section
+                  key={name}
+                  aria-labelledby={`${id}-${name}`}
+                  className="sfs-settings-group border-t"
+                >
+                  <div>
+                    <h2 id={`${id}-${name}`} className="sfs-settings-group-title">
+                      {title}
+                    </h2>
+                    {text && <p className="text-ui-fg-muted">{text}</p>}
+                  </div>
+                  <div className="sfs-settings-fields">
+                    {translating ? (
+                      <TranslationFields {...shown} translating={translating} />
+                    ) : (
+                      <DefinitionFields
+                        {...shown}
+                        values={content.fields}
+                        errors={errors}
+                        onChange={(name, value, isTyped) =>
+                          store.change({ [ownFieldPath(name)]: value }, isTyped)
+                        }
+                      />
+                    )}
+                  </div>
+                </section>
+              )
+            })}
+          </DraftFields>
         </div>
         <div aria-live="polite" className="sr-only">
           <LastStep editor={editor} languageName={languageName} />

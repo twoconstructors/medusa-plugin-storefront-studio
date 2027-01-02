@@ -10,6 +10,7 @@ import {
 } from "@medusajs/ui"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
+import { useContentPermissions } from "../lib/content-permissions"
 import { useRefresh } from "../lib/entries"
 import {
   checkRedirectFile,
@@ -47,11 +48,14 @@ export const RedirectImportDrawer = () => {
 
   const nothingToDo =
     checked && checked.summary.created + checked.summary.updated === 0
-  const reason = !checked
-    ? t(`${text}.needsFile`)
-    : nothingToDo
-      ? t(`${text}.nothing`)
-      : undefined
+  // It also changes redirects that are there.
+  const reason =
+    useContentPermissions().reasonNotTo("create", "update") ??
+    (!checked
+      ? t(`${text}.needsFile`)
+      : nothingToDo
+        ? t(`${text}.nothing`)
+        : undefined)
 
   return (
     <Drawer open onOpenChange={() => !isImporting && close()}>

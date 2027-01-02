@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { useLocation, useNavigate } from "react-router-dom"
 import { parseTarget, withoutDomain } from "../../definitions/links"
+import { useContentPermissions } from "../lib/content-permissions"
 import { useRefresh } from "../lib/entries"
 import { kindKey } from "../lib/link-kinds"
 import { useLinkTargets } from "../lib/link-targets"
@@ -76,6 +77,7 @@ export const RedirectDrawer = ({ id }: { id: string | undefined }) => {
   const deleteButton = useRef<HTMLButtonElement>(null)
   const hidden = deleting ? "sfs-out-of-sight" : undefined
   const isNew = id === undefined
+  const notToDelete = useContentPermissions().reasonNotTo("delete")
   // Then it stays, also while the channels are loaded again.
   const [isReady, setReady] = useState(false)
   if (!isReady && (isNew || redirect) && !channels.isPending) {
@@ -118,17 +120,16 @@ export const RedirectDrawer = ({ id }: { id: string | undefined }) => {
             onClose={close}
             deleteButton={
               redirect && (
-                <Button
+                <ActionButton
                   ref={deleteButton}
-                  type="button"
-                  size="small"
                   variant="transparent"
                   className="sfs-remove-link sfs-error"
+                  reason={notToDelete}
                   disabled={isBusy}
                   onClick={() => setDeleting(redirect)}
                 >
                   {t(`${text}.delete`)}
-                </Button>
+                </ActionButton>
               )
             }
           />
@@ -224,15 +225,20 @@ const RedirectForm = ({
     networkMode: "always",
   })
   const { isPending } = save
+  const notToSave = useContentPermissions().reasonNotTo(
+    redirect ? "update" : "create"
+  )
+  const isDisabled = isPending || notToSave !== undefined
   const isForField =
     save.isError && Object.keys(refusedFields(save.error)).length > 0
 
   const reason =
-    address === ""
+    notToSave ??
+    (address === ""
       ? t(`${text}.needsAddress`)
       : value === ""
         ? t(missingKey(kind), textsOf(kind))
-        : undefined
+        : undefined)
 
   const submit = () => {
     if (reason !== undefined || isPending) {
@@ -294,7 +300,7 @@ const RedirectForm = ({
               spellCheck={false}
               inputMode="url"
               placeholder={t(`${text}.addressExample`)}
-              disabled={isPending}
+              disabled={isDisabled}
               value={path}
               onChange={(event) => {
                 withoutRefusal("address")
@@ -307,7 +313,7 @@ const RedirectForm = ({
         <LinkChoiceFields
           label={t(`${text}.target`)}
           isCompact
-          isDisabled={isPending}
+          isDisabled={isDisabled}
           choice={choice}
           isRefused={false}
           error={refused.target}
@@ -334,7 +340,7 @@ const RedirectForm = ({
           channels={channels}
           value={channelId}
           error={refused.channel}
-          isDisabled={isPending}
+          isDisabled={isDisabled}
           onChange={(id) => {
             // The same address can be free in another channel.
             setRefused({})

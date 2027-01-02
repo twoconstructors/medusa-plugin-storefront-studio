@@ -50,7 +50,7 @@ It has `entry_id` and is still not one of the entry's tables: deleting a page, u
 - Deleting a page's messages with the page: declined in the spec.
 - Keeping what the trap caught, marked as spam: declined; it stores personal data that nobody asked for.
 - The message in the event, or in the `data` of the notification: declined, because copies stay there when the message is deleted.
-- A permission of the plugin's own: declined, because Medusa's roles could not give it without a change to the store.
+- A permission of the plugin's own: declined, because Medusa's roles could not give it without a change to the store. Medusa can do that now, and content has such a permission ([0026](0026-a-permission-for-content.md)). Messages keep the one for customers, because they are the same kind of data. Amended 2027-01-02 (D32).
 
 ## Rules
 

@@ -49,7 +49,8 @@ export const adminRedirectsMiddlewares: MiddlewareRoute[] = [
     matcher: "/admin/content/redirects/imports",
     // Before the file is read, so that nobody else can fill the memory.
     middlewares: [
-      mayDoContent("create"),
+      // An import also changes redirects that are there.
+      mayDoContent("create", "update"),
       uploadReader({
         maxSize: MAX_FILE_SIZE,
         tooLarge: {
@@ -71,7 +72,7 @@ export const adminRedirectsMiddlewares: MiddlewareRoute[] = [
   {
     method: ["POST"],
     matcher: "/admin/content/redirects/imports/:transaction_id/confirm",
-    middlewares: [mayDoContent("create")],
+    middlewares: [mayDoContent("create", "update")],
   },
   {
     method: ["DELETE"],
