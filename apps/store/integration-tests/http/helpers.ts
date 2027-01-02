@@ -141,11 +141,15 @@ export function helpersOf({ api, dbConnection, getContainer }: Suite) {
       }
     },
     /** Makes sales channels, and gives back their ids in the same order. */
-    createChannels: async (...names: string[]): Promise<string[]> => {
+    createChannels: async <Names extends string[]>(
+      ...names: Names
+    ): Promise<{ [Place in keyof Names]: string }> => {
       const { result } = await createSalesChannelsWorkflow(getContainer()).run({
         input: { salesChannelsData: names.map((name) => ({ name })) },
       })
-      return names.map((name) => result.find((made) => made.name === name)!.id)
+      return names.map(
+        (name) => result.find((made) => made.name === name)!.id
+      ) as { [Place in keyof Names]: string }
     },
     /** The requests of a storefront whose key has these channels. */
     createStorefront: async (...channelIds: string[]): Promise<Config> => {
@@ -156,15 +160,15 @@ export function helpersOf({ api, dbConnection, getContainer }: Suite) {
       })
       if (channelIds.length > 0) {
         await linkSalesChannelsToApiKeyWorkflow(getContainer()).run({
-          input: { id: keys[0].id, add: channelIds },
+          input: { id: keys[0]!.id, add: channelIds },
         })
       }
-      return { headers: { "x-publishable-api-key": keys[0].token } }
+      return { headers: { "x-publishable-api-key": keys[0]!.token } }
     },
     /** Chooses the store's languages. A new store has none. */
     setStoreLocales: async (...codes: string[]): Promise<void> => {
       const stores = getContainer().resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
+      const { id } = (await stores.listStores())[0]!
       await stores.updateStores(id, {
         supported_locales: codes.map((locale_code) => ({ locale_code })),
       })

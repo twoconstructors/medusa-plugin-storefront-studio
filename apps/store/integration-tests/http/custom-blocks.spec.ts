@@ -275,9 +275,9 @@ medusaIntegrationTestRunner({
 
         // Field by field, with the original where there is no translation.
         const german = structuredClone(inEnglish) as Row[]
-        german[0].fields.quote = "Herrlich"
-        german[1].fields.heading = "Unser Team"
-        german[1].fields.members[0].fields.role = "Weberin"
+        german[0]!.fields.quote = "Herrlich"
+        german[1]!.fields.heading = "Unser Team"
+        german[1]!.fields.members[0].fields.role = "Weberin"
         expect((await visit(`?locale=${DE}`)).blocks).toEqual(german)
       })
 
@@ -310,7 +310,7 @@ medusaIntegrationTestRunner({
               id: quote.id,
               rank: 2,
               quote: "Changed",
-              created_at: before.testimonial[0].created_at,
+              created_at: before.testimonial![0]!.created_at,
             },
           ],
           team: [{ id: people.id, rank: 0 }],
@@ -634,7 +634,7 @@ medusaIntegrationTestRunner({
       expect(blocks.map(({ id }) => id)).toEqual(
         draft.blocks.map(({ id }: Row) => id)
       )
-      expect(blocks[0].fields.members).toEqual([
+      expect(blocks[0]!.fields.members).toEqual([
         {
           id: draft.blocks[0].fields.members[0].id,
           fields: { name: "Dora", role: "Dora's role", photo: null },
@@ -645,8 +645,8 @@ medusaIntegrationTestRunner({
         },
       ])
       const german = await preview(`?locale=${DE}`)
-      expect(german[0].fields.heading).toBe("Unser Team")
-      expect(german[2].fields.quote).toBe("Herrlich")
+      expect(german[0]!.fields.heading).toBe("Unser Team")
+      expect(german[2]!.fields.quote).toBe("Herrlich")
       // It writes nothing.
       expect((await visit()).blocks[0].fields.quote).toBe("Lovely")
     })
@@ -664,7 +664,7 @@ medusaIntegrationTestRunner({
         })
         const { status } = await api.post(
           "/admin/translations/batch",
-          { update: [{ id: found.id, translations: texts }] },
+          { update: [{ id: found!.id, translations: texts }] },
           admin
         )
         expect(status).toBe(200)
@@ -710,7 +710,7 @@ medusaIntegrationTestRunner({
       const remove = async (name: string): Promise<Row> =>
         await api
           .delete(`${IMAGES}/sfimage_${name}`, admin)
-          .catch(({ response }) => response)
+          .catch(({ response }: Row) => response)
       const expectKept = async () => {
         for (const name of ["quote", "member"]) {
           const { status, data } = await remove(name)

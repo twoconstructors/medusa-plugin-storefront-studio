@@ -191,35 +191,31 @@ test("its texts are translated, also those in its list", async ({
   get,
 }) => {
   await setLocales(get, post, DE)
-  try {
-    const id = await makeShop(post, "Riga", {
-      fields: {
-        summary: "By the park",
-        hours: [{ fields: { days: "Mon", hours: "10 to 18" } }],
+  const id = await makeShop(post, "Riga", {
+    fields: {
+      summary: "By the park",
+      hours: [{ fields: { days: "Mon", hours: "10 to 18" } }],
+    },
+  })
+  await openAdmin(page, `${SHOPS}/${id}`)
+  await chooseLanguage(page, /^German/)
+  // An address and a date are the same in every language.
+  await expect(since(page)).toHaveCount(0)
+  await field(page, "Title").fill("Riga (Laden)")
+  await field(page, "Summary").fill("Am Park")
+  await rows(page).first().click()
+  await field(page, "Days").fill("Mo")
+  await expect(rows(page)).toHaveText(["Mo"])
+  await expect(progress(page)).toHaveText("Saved")
+  expect(await draftOf(get, page)).toMatchObject({
+    translations: {
+      [DE]: {
+        title: { value: "Riga (Laden)" },
+        fields: { summary: { value: "Am Park" } },
       },
-    })
-    await openAdmin(page, `${SHOPS}/${id}`)
-    await chooseLanguage(page, /^German/)
-    // An address and a date are the same in every language.
-    await expect(since(page)).toHaveCount(0)
-    await field(page, "Title").fill("Riga (Laden)")
-    await field(page, "Summary").fill("Am Park")
-    await rows(page).first().click()
-    await field(page, "Days").fill("Mo")
-    await expect(rows(page)).toHaveText(["Mo"])
-    await expect(progress(page)).toHaveText("Saved")
-    expect(await draftOf(get, page)).toMatchObject({
-      translations: {
-        [DE]: {
-          title: { value: "Riga (Laden)" },
-          fields: { summary: { value: "Am Park" } },
-        },
-      },
-      fields: { hours: [{ translations: { [DE]: { days: { value: "Mo" } } } }] },
-    })
-  } finally {
-    await setLocales(get, post)
-  }
+    },
+    fields: { hours: [{ translations: { [DE]: { days: { value: "Mo" } } } }] },
+  })
 })
 
 test("links and menus lead to an entry, by the name of its type", async ({

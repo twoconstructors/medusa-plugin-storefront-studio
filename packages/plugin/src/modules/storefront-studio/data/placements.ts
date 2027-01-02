@@ -19,7 +19,7 @@ import {
 } from "../placements"
 import { historyOf, lockEntry_, notFound } from "./entries"
 import type { Internals, PlacementRow } from "./internals"
-import { lockKeys, read, singleChannel, textArray, timeOf } from "./sql"
+import { countOf, lockKeys, read, singleChannel, textArray, timeOf } from "./sql"
 
 /* Where entries are used. */
 
@@ -43,18 +43,14 @@ export async function listPlacements(
   sharedContext: Context
 ): Promise<{ placements: Placement[]; count: number }> {
   const from = "from storefront_studio_placement where deleted_at is null"
-  const [{ count }] = await read<{ count: string }>(
-    `select count(*) as count ${from}`,
-    [],
-    sharedContext
-  )
+  const count = await countOf(from, [], sharedContext)
   const placements = await read<Placement>(
     `select id, role, sales_channel_id, entry_id ${from}
      order by role, sales_channel_id nulls first limit ? offset ?`,
     [page.limit, page.offset],
     sharedContext
   )
-  return { placements, count: Number(count) }
+  return { placements, count }
 }
 
 export async function setPlacement_(

@@ -391,7 +391,7 @@ medusaIntegrationTestRunner({
           [{ sales_channel_id: "\0" }, 400],
           // Not the default by mistake.
           [{ sales_channel_id: undefined }, 400],
-          [{ entry_id: other.id }, 400],
+          [{ entry_id: other!.id }, 400],
           [{ entry_id: undefined }, 400],
           [{ entry_id: "nope" }, 404],
           [{ entry_id: "\0" }, 404],
@@ -413,7 +413,7 @@ medusaIntegrationTestRunner({
         )
 
         expect(answers.map(({ status }) => status)).toEqual([200, 200])
-        expect(await placed()).toEqual([answers[1].data.placement])
+        expect(await placed()).toEqual([answers[1]!.data.placement])
         expect(await homepages()).toEqual(new Map([[webshop, second]]))
         expect(await eventsSoFar()).toMatchObject([
           { entry_id: first, previous_entry_id: null },
@@ -467,9 +467,9 @@ medusaIntegrationTestRunner({
           ]
         )
 
-        expect(set.status).toBe(200)
-        expect(removed.status).toBe(404)
-        expect(await placed()).toEqual([set.data.placement])
+        expect(set!.status).toBe(200)
+        expect(removed!.status).toBe(404)
+        expect(await placed()).toEqual([set!.data.placement])
       })
 
       it("of a whole channel takes one that replaces it at the same moment", async () => {
@@ -605,8 +605,8 @@ medusaIntegrationTestRunner({
           ]
         )
 
-        expect(unpublished.status).toBe(200)
-        expect(set.status).toBe(400)
+        expect(unpublished!.status).toBe(200)
+        expect(set!.status).toBe(400)
         expect(await entryOf(id)).toMatchObject({
           status: "draft",
           placements: [],
@@ -625,8 +625,8 @@ medusaIntegrationTestRunner({
           ]
         )
 
-        expect(set.status).toBe(200)
-        for (const { status, data } of [unpublished, deleted]) {
+        expect(set!.status).toBe(200)
+        for (const { status, data } of [unpublished!, deleted!]) {
           expect(status).toBe(400)
           expect(data.code).toBe("entry_in_use")
         }
@@ -649,9 +649,9 @@ medusaIntegrationTestRunner({
           ]
         )
 
-        expect(set.status).toBe(200)
-        expect(published.status).toBe(400)
-        expect(published.data.errors).toMatchObject([{ code: "entry_in_use" }])
+        expect(set!.status).toBe(200)
+        expect(published!.status).toBe(400)
+        expect(published!.data.errors).toMatchObject([{ code: "entry_in_use" }])
         expect((await entryOf(id)).status).toBe("changed")
       })
     })
@@ -687,7 +687,7 @@ medusaIntegrationTestRunner({
 
         // The change had been committed.
         expect(between).toMatchObject([{ entry_id: next }, own])
-        expect(between[0].id).not.toBe(byDefault.id)
+        expect(between[0]!.id).not.toBe(byDefault.id)
         expect(await placed()).toEqual([byDefault, own])
 
         await failToSet(next, webshop)
@@ -789,8 +789,8 @@ medusaIntegrationTestRunner({
       }
       /** The live title and channels, and the number of published versions. */
       const liveOf = async (id: string) => {
-        const [{ title, all_channels }] =
-          await service().listStorefrontStudioEntries({ id })
+        const { title, all_channels } =
+          (await service().listStorefrontStudioEntries({ id }))[0]!
         const { count } = (await get(`${ENTRIES}/${id}/versions`)).data
         return { title, all_channels, count }
       }

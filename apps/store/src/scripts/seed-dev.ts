@@ -77,7 +77,7 @@ async function addLanguages({ container }: ExecArgs) {
     .resolve(Modules.STORE)
     .listStores({}, { relations: ["supported_locales"] })
 
-  if (store.supported_locales?.length) {
+  if (!store || store.supported_locales?.length) {
     logger.info("The store has languages already.")
     return
   }

@@ -439,15 +439,15 @@ medusaIntegrationTestRunner({
           entity_type: "storefront_studio_hero",
         })
         const switchTo = async (fields: string[]) =>
-          await medusa().updateTranslationSettings({ id: settings.id, fields })
-        await switchTo(settings.fields.filter((name) => name !== "heading"))
+          await medusa().updateTranslationSettings({ id: settings!.id, fields })
+        await switchTo(settings!.fields.filter((name) => name !== "heading"))
 
         expect(await editsOf(id)).toEqual([])
         await save(id, 1, content({ ...published, heading: text("Servus") }))
         await publish(id, 2)
 
         // The edit is not lost: it is back with the field.
-        await switchTo(settings.fields)
+        await switchTo(settings!.fields)
         expect(await editsOf(id)).toEqual([
           {
             path: headingPath(),

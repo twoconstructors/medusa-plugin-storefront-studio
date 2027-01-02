@@ -36,7 +36,7 @@ medusaIntegrationTestRunner({
     const get = async (path: string, headers: Record<string, string> = {}) =>
       await api
         .get(path, { headers: { ...storefront.headers, ...headers } })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     /** The entry at a page's address or on the homepage. */
     const visit = async (path: string): Promise<Row> => {
       const { status, data } = await get(path)
@@ -56,8 +56,8 @@ medusaIntegrationTestRunner({
         locale_code: "de-DE",
       })
       await medusa().updateTranslations({
-        id: found.id,
-        reference: found.reference,
+        id: found!.id,
+        reference: found!.reference,
         translations,
       })
     }
@@ -283,11 +283,11 @@ medusaIntegrationTestRunner({
         const { id, draft } = await createLive(about)
         const [hero, content] = draft.blocks
         await editInMedusa(id, { title: "  " })
-        await editInMedusa(hero.id!, {
+        await editInMedusa(hero.id, {
           heading: "Moin",
           button_link: "javascript:alert(1)",
         })
-        await editInMedusa(content.id!, { content: "<p>Seit 1990</p>" })
+        await editInMedusa(content.id, { content: "<p>Seit 1990</p>" })
 
         const entry = await visit(`${PAGES}/ueber-uns${german}`)
 
@@ -319,9 +319,9 @@ medusaIntegrationTestRunner({
 
       it("gives the original for a field that is switched off there", async () => {
         await createLive(about)
-        const [{ id }] = await medusa().listTranslationSettings({
+        const { id } = (await medusa().listTranslationSettings({
           entity_type: "storefront_studio_hero",
-        })
+        }))[0]!
         await medusa().updateTranslationSettings({ id, fields: ["heading"] })
 
         const { blocks } = await visit(`${PAGES}/ueber-uns${german}`)

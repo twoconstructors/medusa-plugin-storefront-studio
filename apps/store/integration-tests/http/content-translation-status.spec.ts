@@ -8,7 +8,7 @@ import {
 } from "@medusajs/framework/workflows-sdk"
 import countTranslations from "medusa-plugin-storefront-studio/migration-scripts/storefront-studio-translation-counts"
 import { storefrontStudioSaveDraftWorkflow } from "medusa-plugin-storefront-studio/workflows"
-import { ENTRIES, helpersOf, type Config } from "./helpers"
+import { ENTRIES, helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -46,11 +46,11 @@ medusaIntegrationTestRunner({
     const get = async (path: string, params: Record<string, unknown> = {}) =>
       await api
         .get(path, { ...admin, params })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const post = async (path: string, body: object = {}) => {
       const { status, data } = await api
         .post(`${ENTRIES}${path}`, body, admin)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
       expect({ status, errors: data.errors }).toEqual({ status: 200 })
       return data.entry
     }
@@ -65,7 +65,7 @@ medusaIntegrationTestRunner({
       const { status, data } = await get(ENTRIES, { id })
       expect(status).toBe(200)
       return data.entries[0].translation_status.map(
-        ({ locale, total, missing, outdated, is_enabled, ...rest }) => {
+        ({ locale, total, missing, outdated, is_enabled, ...rest }: Row) => {
           expect(rest).toEqual({})
           return [
             locale,
@@ -86,7 +86,7 @@ medusaIntegrationTestRunner({
         ...params,
       })
       expect({ status, message: data.message }).toEqual({ status: 200 })
-      return [data.count, data.entries.map(({ draft }) => draft.title)]
+      return [data.count, data.entries.map(({ draft }: Row) => draft.title)]
     }
 
     /** The stored rows of an entry, or of all. */
@@ -307,7 +307,7 @@ medusaIntegrationTestRunner({
 
         const { response } = await api
           .post(`${ENTRIES}/${id}`, { revision: 7, title: "", slug: "" }, admin)
-          .catch((error) => error)
+          .catch((error: Row) => error)
 
         expect(response.status).toBe(409)
         expect(await rowsOf(id)).toEqual(before)
@@ -600,7 +600,7 @@ medusaIntegrationTestRunner({
           const { data } = await get(LANGUAGES)
 
           expect(data.original).toBeNull()
-          expect(data.languages.map(({ code }) => code)).toEqual([
+          expect(data.languages.map(({ code }: Row) => code)).toEqual([
             "de-DE",
             "en-US",
             "fr-FR",

@@ -72,8 +72,6 @@ function watchSaves(page: Page): unknown[] {
 }
 
 // Also after a test that failed.
-test.afterEach(({ get, post }) => setLocales(get, post))
-
 test("a new name and alt text are saved, and nothing else is sent", async ({
   page,
   request,
@@ -522,7 +520,7 @@ test("the dialog names the pages whose earlier versions would have a gap", async
   ]
   /** Publishes a page with each of the images, one after the other. */
   const publish = async (title: string, slug: string, ...images: string[]) => {
-    let { entry } = await post(ENTRIES, pageWith(title, slug, images[0]))
+    let { entry } = await post(ENTRIES, pageWith(title, slug, images[0]!))
     for (const [index, seo_image] of images.entries()) {
       if (index > 0) {
         ;({ entry } = await post(`${ENTRIES}/${entry.id}`, {

@@ -44,7 +44,7 @@ medusaIntegrationTestRunner({
     ): Promise<Row> =>
       await api
         .get(path, { headers: { ...headers, ...more } })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     /** The settings that a storefront gets, which have to be there. */
     const visit = async (query = "", from = storefront): Promise<Row> => {
       const { status, data } = await get(`${SETTINGS}${query}`, from)
@@ -92,10 +92,10 @@ medusaIntegrationTestRunner({
       reference_id: string,
       translations: Record<string, string>
     ) => {
-      const [{ id, reference }] = await medusa().listTranslations({
+      const { id, reference } = (await medusa().listTranslations({
         reference_id,
         locale_code: DE,
-      })
+      }))[0]!
       await medusa().updateTranslations({ id, reference, translations })
     }
 
@@ -175,11 +175,11 @@ medusaIntegrationTestRunner({
             announcement: "",
             social_links: [
               {
-                id: first.id,
+                id: first!.id,
                 fields: { network: "x", link: { url: "https://x.example.com" } },
               },
               {
-                id: second.id,
+                id: second!.id,
                 fields: { network: "other", link: { url: "/blog" } },
               },
             ],
@@ -199,8 +199,8 @@ medusaIntegrationTestRunner({
       await publish(entry.id, 3)
       const { fields } = await visit()
       expect(fields.social_links.map(({ id }: Row) => id)).toEqual([
-        second.id,
-        first.id,
+        second!.id,
+        first!.id,
       ])
       expect(fields.logo).toBeNull()
     })
@@ -440,7 +440,7 @@ medusaIntegrationTestRunner({
           footer_text: "Seit 1990",
           logo: "sfimage_unknown",
         })
-        await editInMedusa(social.id, { link: "javascript:alert(1)" })
+        await editInMedusa(social!.id, { link: "javascript:alert(1)" })
 
         const german = await visit(GERMAN)
 
@@ -458,11 +458,11 @@ medusaIntegrationTestRunner({
         // The empty form only when the original does not pass either.
         await dbConnection.raw(
           "update storefront_studio_social_link set link = ? where id = ?",
-          ["javascript:alert(2)", social.id]
+          ["javascript:alert(2)", social!.id]
         )
         const links = (await visit(GERMAN)).fields.social_links
         expect(links[0]).toEqual({
-          id: social.id,
+          id: social!.id,
           fields: { network: "x", link: null },
         })
       })

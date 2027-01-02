@@ -1,5 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { helpersOf, type Config } from "./helpers"
+import { helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -21,8 +21,8 @@ medusaIntegrationTestRunner({
     /** What a visitor gets at an address: the entry, or the error's status. */
     const visit = async (slug: string) =>
       await api.get(`${STORE}/page/${slug}`, storefront).then(
-        ({ data }) => data.entry,
-        ({ response }) => response.status
+        ({ data }: Row) => data.entry,
+        ({ response }: Row) => response.status
       )
     const liveSlugs = async () => {
       const { data } = await api.get(`${STORE}/page`, storefront)
@@ -150,8 +150,8 @@ medusaIntegrationTestRunner({
       await post(`/${copy.id}/publish`, { revision: copy.draft.revision })
       expect(await liveSlugs()).toEqual([copy.draft.slug, "about-us"])
       const copied = await visit(copy.draft.slug)
-      expect(copied.blocks.map(({ fields }) => fields)).toEqual(
-        first.blocks.map(({ fields }) => fields)
+      expect(copied.blocks.map(({ fields }: Row) => fields)).toEqual(
+        first.blocks.map(({ fields }: Row) => fields)
       )
       expect(copied.blocks[0].id).not.toBe(hero.id)
 

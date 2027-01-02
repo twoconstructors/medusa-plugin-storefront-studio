@@ -10,6 +10,9 @@ import { ADMIN, startStore } from "./start-store"
 
 export { ADMIN, expect }
 
+/** An object in an answer of an API. */
+export type Row = Record<string, any>
+
 export const PHONE = { width: 390, height: 844 }
 
 type Fixtures = {
@@ -19,15 +22,40 @@ type Fixtures = {
   get: (path: string) => Promise<any>
   /** Runs a query in the store's database, and gives back its rows. */
   sql: (query: string, values?: unknown[]) => Promise<any[]>
-  /** Every test starts with no content and with one sales channel. */
+  /** Chooses the store's languages, as `setLocales` does. */
+  setLanguages: (...codes: string[]) => Promise<void>
+  /**
+   * Every test starts with no content, with one sales channel and without languages,
+   * whatever the one before left.
+   */
   emptyStore: void
+}
+
+/**
+ * Of this worker's store, by the email address. Each worker is a process of its own,
+ * and a login holds for a day.
+ */
+const tokens = new Map<string, Promise<string>>()
+
+/** Signs in without the browser once, and gives back the token from then on. */
+async function tokenOf(request: APIRequestContext, user = ADMIN) {
+  const login = async () => {
+    const answer = await request.post("/auth/user/emailpass", { data: user })
+    expect(answer.ok(), await answer.text()).toBe(true)
+    return (await answer.json()).token as string
+  }
+  const token = tokens.get(user.email) ?? login()
+  tokens.set(user.email, token)
+  // One that failed is not kept for the tests that follow.
+  return await token.catch((error) => {
+    tokens.delete(user.email)
+    throw error
+  })
 }
 
 /** Signs in without the browser, and gives back the headers for a request. */
 export async function signIn(request: APIRequestContext, user = ADMIN) {
-  const login = await request.post("/auth/user/emailpass", { data: user })
-  const { token } = await login.json()
-  return { authorization: `Bearer ${token}` }
+  return { authorization: `Bearer ${await tokenOf(request, user)}` }
 }
 
 /**
@@ -101,8 +129,11 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     await use(async (query, values) => (await client.query(query, values)).rows)
     await client.end()
   },
+  setLanguages: async ({ get, post }, use) => {
+    await use((...codes) => setLocales(get, post, ...codes))
+  },
   emptyStore: [
-    async ({ sql }, use) => {
+    async ({ sql, setLanguages }, use) => {
       const [{ tables }] = await sql(
         `select string_agg(format('%I', tablename), ', ') as tables
          from pg_tables
@@ -112,6 +143,9 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
       await sql(
         "delete from sales_channel where name <> 'Default Sales Channel'"
       )
+      if ((await sql("select id from store_locale where deleted_at is null limit 1")).length > 0) {
+        await setLanguages()
+      }
       await use()
     },
     { auto: true },
@@ -119,8 +153,8 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
 })
 
 /**
- * Chooses the store's languages, as an admin does in Medusa. The tests start
- * without any, so one that chooses some takes them out again.
+ * Chooses the store's languages, as an admin does in Medusa. The next test starts
+ * without any again.
  */
 export async function setLocales(
   get: Fixtures["get"],
@@ -143,13 +177,15 @@ export async function fillLogin(page: Page, user = ADMIN): Promise<void> {
   await page.getByRole("button", { name: "Continue with Email" }).click()
 }
 
-/** Signs in on Medusa's own screen, which then opens `path`. */
+/** Opens `path` in the admin as someone who has signed in. */
 export async function openAdmin(page: Page, path: string): Promise<void> {
+  const { origin } = new URL(process.env.BROWSER_TEST_URL!)
+  // Where Medusa's admin keeps its login with this store's `ADMIN_AUTH_TYPE=jwt`.
+  const name = "medusa_auth_token"
+  const value = await tokenOf(page.request)
+  await page.context().setStorageState({
+    cookies: [],
+    origins: [{ origin, localStorage: [{ name, value }] }],
+  })
   await page.goto(`/app${path}`)
-  await fillLogin(page)
-  if (path.includes("?")) {
-    // Medusa's login forgets the query.
-    await expect(page).toHaveURL(`/app${path.replace(/\?.*/, "")}`)
-    await page.goto(`/app${path}`)
-  }
 }

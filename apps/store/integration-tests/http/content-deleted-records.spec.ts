@@ -79,7 +79,7 @@ medusaIntegrationTestRunner({
 
       it("is deleted with all that it has, and nothing else is", async () => {
         const [first, second, other] = await add("First", "Second", "Other")
-        const { id } = await create(first)
+        const { id } = await create(first!)
         await storefrontStudioSaveDraftWorkflow(getContainer()).run({
           input: {
             id,
@@ -97,12 +97,12 @@ medusaIntegrationTestRunner({
         await storefrontStudioPublishEntryWorkflow(getContainer()).run({
           input: { id, revision: 2, user_id: null },
         })
-        await create(second)
-        const { id: otherId } = await create(other)
+        await create(second!)
+        const { id: otherId } = await create(other!)
 
-        await remove(first, second)
+        await remove(first!, second!)
 
-        await untilDescribed(other)
+        await untilDescribed(other!)
         await until(() => events.length === 2)
         expect(events.map((data) => data[`${type}_id`]).sort()).toEqual(
           [first, second].sort()
@@ -132,14 +132,14 @@ medusaIntegrationTestRunner({
 
       it("stays while the record is there, or is there again", async () => {
         const [id] = await add("First")
-        const entry = await create(id)
+        const entry = await create(id!)
         const run = () =>
           storefrontStudioDeleteRecordEntryWorkflow(getContainer()).run({
-            input: { type, record_id: id },
+            input: { type, record_id: id! },
           })
         expect((await run()).result.deleted).toBeNull()
 
-        await removeQuietly(id)
+        await removeQuietly(id!)
         const holder = await dbConnection.transaction()
         await holder.raw(
           "select id from storefront_studio_entry where id = ? for update",
@@ -149,7 +149,7 @@ medusaIntegrationTestRunner({
         const deleting = run()
         await untilWaiting()
         await (type === "collection"
-          ? products().restoreProductCollections([id])
+          ? products().restoreProductCollections([id!])
           : // Medusa's own method does not find a category that is deleted.
             dbConnection.raw(
               "update product_category set deleted_at = null where id = ?",
@@ -160,7 +160,7 @@ medusaIntegrationTestRunner({
         expect((await deleting).result.deleted).toBeNull()
         expect(await described()).toEqual([id])
 
-        await removeQuietly(id)
+        await removeQuietly(id!)
         expect((await run()).result.deleted).toMatchObject({
           id: entry.id,
           [`${type}_id`]: id,
@@ -177,9 +177,9 @@ medusaIntegrationTestRunner({
         )
 
         // It has read the record, and waits for the lock.
-        const creating = create(id).catch((error) => error)
+        const creating = create(id!).catch((error) => error)
         await untilWaiting()
-        await removeQuietly(id)
+        await removeQuietly(id!)
         await holder.commit()
 
         expect(await creating).toMatchObject({

@@ -17,6 +17,7 @@ import {
   tapHeight,
   toggle,
   watchChanges,
+  waitPastSave,
 } from "./editor"
 import {
   chooseProducts,
@@ -59,8 +60,6 @@ const shop = (...blocks: object[]) => ({
 })
 
 // Also after a test that failed.
-test.afterEach(({ get, post }) => setLocales(get, post))
-
 test("products are chosen, moved and taken out", async ({
   page,
   get,
@@ -287,7 +286,7 @@ test("a drawer that is cancelled changes nothing, and asks nothing", async ({
     await expect(chosenProducts(page)).toHaveText(["Sheet"])
     await expect(editProducts(page)).toBeFocused()
   }
-  await page.waitForTimeout(1_000)
+  await waitPastSave(page)
   expect(sent).toEqual([])
 })
 

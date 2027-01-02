@@ -244,7 +244,7 @@ medusaIntegrationTestRunner({
           slug: "new",
           content: { title: "New", slug: "new" },
         })
-        expect(version.created_by).not.toBe(version.updated_by)
+        expect(version!.created_by).not.toBe(version!.updated_by)
       })
 
       it("keeps the ids of blocks and gives new ones an id", async () => {
@@ -263,7 +263,7 @@ medusaIntegrationTestRunner({
         })
         const blocks = saved.data.entry.draft.blocks
 
-        expect(blocks.map((block) => block.id)).toEqual([
+        expect(blocks.map((block: Row) => block.id)).toEqual([
           b.id,
           expect.stringMatching(/^sfrich_/),
           a.id,
@@ -367,7 +367,7 @@ medusaIntegrationTestRunner({
           message: expect.any(String),
           errors: expect.any(Array),
         })
-        expect(data.errors.map(({ path, code }) => [path, code])).toEqual([
+        expect(data.errors.map(({ path, code }: Row) => [path, code])).toEqual([
           ["extra", "unknown_field"],
           ["slug", "invalid_slug"],
           ["fields.seo_title", "invalid_type"],
@@ -506,7 +506,7 @@ medusaIntegrationTestRunner({
             api_keys: [{ title: "Import", type: "secret", created_by: "test" }],
           },
         })
-        const auth = { username: result[0].token, password: "" }
+        const auth = { username: result[0]!.token, password: "" }
 
         const saved = await post(`/${id}`, { revision: 1 }, { auth })
         const late = await post(`/${id}`, { revision: 1 })
@@ -616,12 +616,12 @@ medusaIntegrationTestRunner({
         })
         expect(second.data.entry.draft.slug).toBe("about-copy-2")
 
-        const withoutId = ({ id: _id, ...block }) => block
+        const withoutId = ({ id: _id, ...block }: Row) => block
         expect(entry.draft.blocks.map(withoutId)).toEqual(
           original.draft.blocks.map(withoutId)
         )
         const ids = [original, entry, second.data.entry].flatMap(({ draft }) =>
-          draft.blocks.map(({ id }) => id)
+          draft.blocks.map(({ id }: Row) => id)
         )
         expect(new Set(ids).size).toBe(6)
         expect((await get(`/${original.id}`)).data.entry).toEqual(original)
@@ -637,7 +637,7 @@ medusaIntegrationTestRunner({
         const { data } = await get("")
 
         expect(data).toMatchObject({ count: 2, offset: 0, limit: 20 })
-        expect(data.entries.map(({ id }) => id)).toEqual([first.id, second.id])
+        expect(data.entries.map(({ id }: Row) => id)).toEqual([first.id, second.id])
         expect(data.entries[0]).toEqual({
           id: first.id,
           type: "page",
@@ -676,7 +676,7 @@ medusaIntegrationTestRunner({
         await create({ title: "Contact", slug: "talk-to-us" })
         const titles = async (query: string) => {
           const { data } = await get(`?${query}`)
-          return [data.count, data.entries.map(({ draft }) => draft.title)]
+          return [data.count, data.entries.map(({ draft }: Row) => draft.title)]
         }
 
         expect(await titles("q=ABOUT")).toEqual([1, ["About us"]])

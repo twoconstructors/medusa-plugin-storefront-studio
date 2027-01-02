@@ -5,6 +5,11 @@ import type {
   DraftContent,
 } from "../../../definitions"
 import {
+  FIRST_RETRY_DELAY,
+  LAST_RETRY_DELAY,
+  SAVE_DELAY,
+} from "../../../definitions/pauses"
+import {
   copyOf,
   itemsOf,
   moved,
@@ -24,9 +29,6 @@ import {
 import {
   contentBeside,
   DraftStore,
-  FIRST_RETRY_DELAY,
-  LAST_RETRY_DELAY,
-  SAVE_DELAY,
   type SaveFailure,
   type StoredDraft,
 } from "../draft-store"

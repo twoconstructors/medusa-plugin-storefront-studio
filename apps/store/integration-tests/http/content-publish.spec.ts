@@ -374,7 +374,7 @@ medusaIntegrationTestRunner({
           code: "invalid_content",
           message: expect.any(String),
         })
-        expect(data.errors.map(({ path, code }) => [path, code])).toEqual([
+        expect(data.errors.map(({ path, code }: Row) => [path, code])).toEqual([
           ["slug", "slug_in_use"],
           ["title", "required"],
           [`blocks.${first.id}.fields.heading`, "required"],
@@ -656,7 +656,7 @@ medusaIntegrationTestRunner({
         // Waits for the whole table, so nothing gets to read it between the
         // unpublish's commit and this delete.
         const deleteNext = async () =>
-          await dbConnection.transaction(async (transaction) => {
+          await dbConnection.transaction(async (transaction: Row) => {
             await transaction.raw(
               "lock table storefront_studio_entry in access exclusive mode"
             )

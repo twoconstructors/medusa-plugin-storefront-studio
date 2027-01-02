@@ -13,7 +13,7 @@ export async function POST(
   const { result } = await storefrontStudioDuplicateEntryWorkflow(
     req.scope
   ).run({
-    input: { id: req.params.id, user_id: userIdOf(req) },
+    input: { id: req.params.id!, user_id: userIdOf(req) },
   })
   const entry = await toAdminEntry(req.scope, result.entry)
   res.json({ entry })

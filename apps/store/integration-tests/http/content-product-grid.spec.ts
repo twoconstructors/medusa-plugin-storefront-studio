@@ -86,9 +86,11 @@ medusaIntegrationTestRunner({
         { title: "Cap", status: "published" },
         { title: "Secret", status: "draft" },
       ])
-      ;[shirt, cap, secret] = ["Shirt", "Cap", "Secret"].map(
-        (title) => made.find((product) => product.title === title)!.id
-      )
+      const idOf = (title: string) =>
+        made.find((product) => product.title === title)!.id
+      shirt = idOf("Shirt")
+      cap = idOf("Cap")
+      secret = idOf("Secret")
       summer = (await products().createProductCollections({ title: "Summer" }))
         .id
     })
@@ -147,7 +149,7 @@ medusaIntegrationTestRunner({
         const { entry } = await create(grid(both))
         const [block] = entry.draft.blocks
         await publish(entry.id)
-        expect((await visit())[0].fields).toMatchObject({
+        expect((await visit())[0]!.fields).toMatchObject({
           source: "products",
           products: [{ id: shirt }, { id: cap }],
           collection: null,
@@ -163,7 +165,7 @@ medusaIntegrationTestRunner({
           source: "collection",
         })
         await publish(entry.id, 2)
-        expect((await visit())[0].fields).toMatchObject({
+        expect((await visit())[0]!.fields).toMatchObject({
           source: "collection",
           products: [],
           collection: { id: summer },
@@ -176,7 +178,7 @@ medusaIntegrationTestRunner({
         // And back again.
         await save(entry.id, 2, block)
         await publish(entry.id, 3)
-        expect((await visit())[0].fields).toMatchObject({
+        expect((await visit())[0]!.fields).toMatchObject({
           products: [{ id: shirt }, { id: cap }],
           collection: null,
         })
@@ -202,7 +204,7 @@ medusaIntegrationTestRunner({
           { id: cap },
           { id: secret },
         ])
-        expect((await visit())[0].fields.products).toEqual([{ id: shirt }])
+        expect((await visit())[0]!.fields.products).toEqual([{ id: shirt }])
       })
     })
 
@@ -351,19 +353,19 @@ medusaIntegrationTestRunner({
         )
         await publish(entry.id)
         const before = await visit()
-        expect(before[0].fields.products).toEqual([{ id: shirt }, { id: cap }])
+        expect(before[0]!.fields.products).toEqual([{ id: shirt }, { id: cap }])
         await remove(`products/${cap}`)
         await remove(`collections/${summer}`)
         // The product goes from the grid a moment later.
         for (let tries = 0; tries < 200; tries++) {
-          if ((await rows())[0].products.length === 1) {
+          if ((await rows())[0]!.products.length === 1) {
             break
           }
           await new Promise((resolve) => setTimeout(resolve, 25))
         }
         const [first, second] = before
         expect(await visit()).toEqual([
-          withFields(first, { products: [{ id: shirt }] }),
+          withFields(first!, { products: [{ id: shirt }] }),
           second,
         ])
       })
@@ -373,7 +375,7 @@ medusaIntegrationTestRunner({
       const { entry, warnings } = await create(grid({ products: [secret] }))
       expect(warnings).toEqual([])
       await publish(entry.id)
-      expect((await visit())[0].fields.products).toEqual([{ id: secret }])
+      expect((await visit())[0]!.fields.products).toEqual([{ id: secret }])
     })
 
     it("a delete of the page leaves no row", async () => {

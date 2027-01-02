@@ -7,7 +7,7 @@ import {
   storefrontStudioDeleteFormMessageWorkflow,
   storefrontStudioSubmitFormWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
-import { until } from "./helpers"
+import { until, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -50,7 +50,7 @@ medusaIntegrationTestRunner({
         await dbConnection.raw(
           "select id from storefront_studio_form_submission"
         )
-      ).rows.map(({ id }) => id)
+      ).rows.map(({ id }: Row) => id)
     const setOption = (option: { to: string; template: string } | null) =>
       jest
         .spyOn(

@@ -133,7 +133,7 @@ medusaIntegrationTestRunner({
           { type: "page" },
         ])
         await service().createStorefrontStudioEntryVersions({
-          entry_id: entry.id,
+          entry_id: entry!.id,
           status: "draft",
           revision: 1,
           title: "Old",
@@ -142,16 +142,16 @@ medusaIntegrationTestRunner({
         })
         await publish((await createAbout("New", [webshop])).id)
 
-        const { draft } = (await get(`/${entry.id}`)).data.entry
+        const { draft } = (await get(`/${entry!.id}`)).data.entry
         expect(draft.sales_channel_ids).toBeNull()
-        const { data } = await post(`/${entry.id}/duplicate`)
+        const { data } = await post(`/${entry!.id}/duplicate`)
         expect(data.entry.draft.sales_channel_ids).toBeNull()
 
         // It shares the other page's channel.
-        expect(await refusal(entry.id)).toEqual(["slug slug_in_use"])
-        await post(`/${entry.id}`, { revision: 1, title: "Old", slug: "old" })
-        await publish(entry.id, 2)
-        expect(await liveChannels(entry.id)).toBeNull()
+        expect(await refusal(entry!.id)).toEqual(["slug slug_in_use"])
+        await post(`/${entry!.id}`, { revision: 1, title: "Old", slug: "old" })
+        await publish(entry!.id, 2)
+        expect(await liveChannels(entry!.id)).toBeNull()
       })
 
       it("keeps its channels in the history, a restore and a copy", async () => {

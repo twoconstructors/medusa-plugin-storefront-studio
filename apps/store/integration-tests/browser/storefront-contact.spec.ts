@@ -224,40 +224,36 @@ test("a message has the language of the form", async ({
     ],
   })
   await setLocales(get, post, "en-US", DE)
-  try {
-    const { entry } = await post(ENTRIES, { type: "product", product_id })
-    await post(`${ENTRIES}/${entry.id}`, {
-      revision: 1,
-      fields: {
-        description: JSON.stringify({
-          type: "doc",
-          content: [
-            { type: "paragraph", content: [{ type: "text", text: "Soft" }] },
-          ],
-        }),
-      },
-      blocks: [
-        form({
-          translations: {
-            [DE]: { success_message: { value: "Vielen Dank." } },
-          },
-        }),
-      ],
-    })
-    await post(`${ENTRIES}/${entry.id}/publish`, { revision: 2 })
+  const { entry } = await post(ENTRIES, { type: "product", product_id })
+  await post(`${ENTRIES}/${entry.id}`, {
+    revision: 1,
+    fields: {
+      description: JSON.stringify({
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "Soft" }] },
+        ],
+      }),
+    },
+    blocks: [
+      form({
+        translations: {
+          [DE]: { success_message: { value: "Vielen Dank." } },
+        },
+      }),
+    ],
+  })
+  await post(`${ENTRIES}/${entry.id}/publish`, { revision: 2 })
 
-    await page.goto(
-      `${process.env.BROWSER_TEST_STOREFRONT_URL}/de/products/towel`
-    )
-    await fillIn(page)
-    await send(page).click()
-    await expect(page.getByText("Vielen Dank.")).toBeVisible()
-    expect(await messages()).toMatchObject([
-      { locale: DE, entry_type: "product", entry_title: "Towel" },
-    ])
-  } finally {
-    await setLocales(get, post)
-  }
+  await page.goto(
+    `${process.env.BROWSER_TEST_STOREFRONT_URL}/de/products/towel`
+  )
+  await fillIn(page)
+  await send(page).click()
+  await expect(page.getByText("Vielen Dank.")).toBeVisible()
+  expect(await messages()).toMatchObject([
+    { locale: DE, entry_type: "product", entry_title: "Towel" },
+  ])
 })
 
 test("the preview shows the form, which cannot be sent there", async ({

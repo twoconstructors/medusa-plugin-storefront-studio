@@ -64,7 +64,7 @@ medusaIntegrationTestRunner({
     const get = async (path: string, headers: Config["headers"] = {}) => {
       const { status, data } = await api
         .get(path, { headers: { ...storefront.headers, ...headers } })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
       expect({ path, status, message: data.message }).toEqual({
         path,
         status: 200,
@@ -76,7 +76,7 @@ medusaIntegrationTestRunner({
     const describeImage = async (id: string, body: object) => {
       const { status } = await api
         .post(`${IMAGES}/${id}`, body, admin)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
       expect(status).toBe(200)
     }
     const createLive = async (content: object) =>
@@ -97,10 +97,10 @@ medusaIntegrationTestRunner({
       referenceId: string,
       translations: Record<string, string>
     ) => {
-      const [{ id }] = await medusa().listTranslations({
+      const { id } = (await medusa().listTranslations({
         reference_id: referenceId,
         locale_code: "de-DE",
-      })
+      }))[0]!
       const { status } = await api.post(
         "/admin/translations/batch",
         { update: [{ id, translations }] },
@@ -204,7 +204,7 @@ medusaIntegrationTestRunner({
           expect(heroImage(entry)).toEqual(shownImage("linen", alt))
           expect(entry.fields.seo_image).toEqual(shownImage("wool", "Wool"))
           expect(await visit(`${HOME}${query}`)).toEqual(entry)
-          expect(await preview(query)).toEqual(entry)
+          expect(await preview(query!)).toEqual(entry)
           const { blocks: _blocks, ...listed } = entry
           expect((await get(`${PAGES}${query}`)).entries).toEqual([listed])
         }
@@ -255,7 +255,7 @@ medusaIntegrationTestRunner({
         const image = await addImage("linen")
         const german = await addImage("leinen")
         const { draft } = await createLive(about({ image }, { image: german }))
-        const hero = draft.blocks[0].id!
+        const hero = draft.blocks[0].id
         const imageIn = async (query: string) =>
           heroImage(await visit(`${PAGES}/about${query}`))
         expect(await imageIn(GERMAN)).toEqual(shownImage("leinen"))
@@ -290,9 +290,9 @@ medusaIntegrationTestRunner({
         expect(await altIn(GERMAN)).toBe("Linen")
         await editInMedusa(image, { alt: "Tuch" })
 
-        const [{ id }] = await medusa().listTranslationSettings({
+        const { id } = (await medusa().listTranslationSettings({
           entity_type: "storefront_studio_image",
-        })
+        }))[0]!
         await medusa().updateTranslationSettings({ id, fields: [] })
 
         expect(await altIn(GERMAN)).toBe("Linen")
@@ -328,7 +328,7 @@ medusaIntegrationTestRunner({
         expect(read).toHaveBeenCalledTimes(1)
         await visit(`${PAGES}/about${GERMAN}`)
         expect(read).toHaveBeenCalledTimes(2)
-        expect([...read.mock.calls[1][0]].sort()).toEqual([image, other])
+        expect([...read.mock.calls[1]![0]].sort()).toEqual([image, other])
       })
     })
 
@@ -429,7 +429,8 @@ medusaIntegrationTestRunner({
 
         await describeImage(image, { alt: "Linen" })
 
-        const [{ id, entries }, ...others] = await newEvents()
+        const [event, ...others] = await newEvents()
+        const { id, entries } = event!
         expect(others).toEqual([])
         expect(id).toBe(image)
         const bySlug = [...entries].sort((a: Row, b: Row) =>

@@ -2,7 +2,7 @@
 import type { Page } from "@playwright/test"
 import { ENTRIES } from "./editor"
 import { test as base } from "./products"
-import { setLocales } from "./test"
+import {  } from "./test"
 
 export const PATH = "/storefront/menus"
 export const DE = "de-DE"
@@ -23,7 +23,6 @@ export const test = base.extend<{
   makeMenu: (title: string, input?: MenuInput) => Promise<string>
   /** The menus that are stored, by title. */
   storedMenus: () => Promise<any[]>
-  setLanguages: (...codes: string[]) => Promise<void>
 }>({
   makeChannel: async ({ post }, use) => {
     await use(
@@ -51,10 +50,6 @@ export const test = base.extend<{
     await use(
       async () => (await get(`${ENTRIES}?type=menu&order=title`)).entries
     )
-  },
-  setLanguages: async ({ get, post }, use) => {
-    await use((...codes) => setLocales(get, post, ...codes))
-    await setLocales(get, post)
   },
 })
 

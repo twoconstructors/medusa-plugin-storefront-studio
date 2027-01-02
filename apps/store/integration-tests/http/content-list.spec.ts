@@ -1,6 +1,6 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { createSalesChannelsWorkflow } from "@medusajs/medusa/core-flows"
-import { ENTRIES, helpersOf, type Config } from "./helpers"
+import { ENTRIES, helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -15,11 +15,11 @@ medusaIntegrationTestRunner({
     const list = async (params: Record<string, unknown> = {}) =>
       await api
         .get(ENTRIES, { ...admin, params })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const post = async (path: string, body: object) => {
       const { status, data } = await api
         .post(`${ENTRIES}${path}`, body, admin)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
       expect({ status, errors: data.errors }).toEqual({ status: 200 })
       return data.entry
     }
@@ -36,7 +36,7 @@ medusaIntegrationTestRunner({
     const titles = async (params: Record<string, unknown>) => {
       const { status, data } = await list(params)
       expect({ status, message: data.message }).toEqual({ status: 200 })
-      return [data.count, data.entries.map(({ draft }) => draft.title)]
+      return [data.count, data.entries.map(({ draft }: Row) => draft.title)]
     }
 
     /** Gives a page's times, which a request cannot choose. */
@@ -250,7 +250,7 @@ medusaIntegrationTestRunner({
           ["nope", ["All", "Older than channels"]],
         ]) {
           expect(await titles({ sales_channel_id, order: "title" })).toEqual([
-            found.length,
+            found!.length,
             found,
           ])
         }
@@ -261,7 +261,7 @@ medusaIntegrationTestRunner({
 
         const { data } = await list({ order: "title" })
         expect(
-          data.entries.map(({ draft }) => [draft.title, draft.sales_channel_ids])
+          data.entries.map(({ draft }: Row) => [draft.title, draft.sales_channel_ids])
         ).toEqual([
           ["All", null],
           ["Both", [web, shop]],
@@ -296,7 +296,7 @@ medusaIntegrationTestRunner({
           ["Second", "2026-01-02T10:00:00.000Z", "2026-03-02T10:00:00.000Z"],
           ["Third", "2026-01-03T10:00:00.000Z", "2026-03-01T10:00:00.000Z"],
         ]) {
-          await setTimes((await create(title)).id, created, saved)
+          await setTimes((await create(title!)).id, created!, saved!)
         }
         const second = "2026-01-02T10:00:00.000Z"
         const created = async (filter: object, more: object = {}) =>
@@ -416,7 +416,7 @@ medusaIntegrationTestRunner({
         ]) {
           const pageOf = async (offset: number) =>
             (await list({ order, limit: 3, offset })).data.entries.map(
-              ({ id }) => id
+              ({ id }: Row) => id
             )
           const pages = [...(await pageOf(0)), ...(await pageOf(3))]
           expect([...pages].sort()).toEqual([...ids].sort())

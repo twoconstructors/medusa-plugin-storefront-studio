@@ -53,14 +53,14 @@ medusaIntegrationTestRunner({
       channelIds = [webshop],
       status: ProductStatus = PUBLISHED
     ): Promise<string> => {
-      const [{ id }] = await products().createProducts([
+      const { id } = (await products().createProducts([
         {
           title: "Shirt",
           handle: `shirt-${++productCount}`,
           status,
           description: "Medusa's own.",
         },
-      ])
+      ]))[0]!
       await setChannels(id, channelIds)
       return id
     }
@@ -101,7 +101,7 @@ medusaIntegrationTestRunner({
 
     /** The answer to a request, also when it is an error. */
     const get = async (path: string, from = storefront): Promise<Row> =>
-      await api.get(path, from).catch(({ response }) => response)
+      await api.get(path, from).catch(({ response }: Row) => response)
     /** The entry for a product. `path` can have a query. */
     const visit = async (path: string, from?: Config): Promise<Row> => {
       const { status, data } = await get(`${PRODUCTS}/${path}`, from)

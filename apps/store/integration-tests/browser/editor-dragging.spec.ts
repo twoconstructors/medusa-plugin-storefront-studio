@@ -13,6 +13,7 @@ import {
   tapHeight,
   toggle,
   watchChanges,
+  waitPastSave,
 } from "./editor"
 import { chosenProduct, chosenProducts, test } from "./products"
 import { expect, openAdmin, PHONE, setLocales } from "./test"
@@ -63,8 +64,6 @@ async function dragTo(page: Page, from: Locator, to: Locator) {
 }
 
 // Also after a test that failed.
-test.afterEach(({ get, post }) => setLocales(get, post))
-
 test("a block is dragged with the mouse, as one change, and stays open", async ({
   page,
   get,
@@ -84,8 +83,7 @@ test("a block is dragged with the mouse, as one change, and stays open", async (
   await page.mouse.down()
   await page.mouse.move(start.x, start.y + 60, { steps: 5 })
   await expect(told(page, "Hero: B would be 3 of 3.")).toBeAttached()
-  // Longer than the pause that starts a save.
-  await page.waitForTimeout(1_000)
+  await waitPastSave(page)
   expect(sent).toEqual([])
   await expect(order(page)).toHaveText([/A$/, /^Hero$/, /C$/])
   await page.mouse.up()
@@ -176,7 +174,7 @@ test("a block that is put back changes nothing, and the editor stays open", asyn
   await expect(field(page, "Title")).toBeFocused()
   await expect(order(page)).toHaveText([/A$/, /B$/, /C$/])
 
-  await page.waitForTimeout(1_000)
+  await waitPastSave(page)
   expect(sent).toEqual([])
   // Without a drag, the key closes the editor as before.
   await page.keyboard.press("Escape")
@@ -205,7 +203,7 @@ test("a block is moved with the keyboard, and Alt and the arrows still work", as
   await expect(told(page, "Hero: A would be 3 of 3.")).toBeAttached()
   // There is no place after the last one.
   await page.keyboard.press("ArrowDown")
-  await page.waitForTimeout(1_000)
+  await waitPastSave(page)
   expect(sent).toEqual([])
   await page.keyboard.press("Space")
   await expect(order(page)).toHaveText([/B$/, /C$/, /^Hero$/])
@@ -488,7 +486,7 @@ test.describe("with a finger", () => {
     await swipe.lift()
     await expect.poll(() => scrolled(page)).toBeGreaterThan(100)
     await expect(order(page).first()).toHaveText(/N1$/)
-    await page.waitForTimeout(1_000)
+    await waitPastSave(page)
     expect(sent).toEqual([])
 
     await handle(page, "Hero: N1").scrollIntoViewIfNeeded()

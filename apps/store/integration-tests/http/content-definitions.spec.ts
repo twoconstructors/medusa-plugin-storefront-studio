@@ -1,5 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { helpersOf, type Config } from "./helpers"
+import { helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -770,7 +770,7 @@ medusaIntegrationTestRunner({
     it("refuses anyone without an admin login", async () => {
       const { status, data } = await api
         .get(URL)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
 
       expect(status).toBe(401)
       expect(data).not.toHaveProperty("content_types")

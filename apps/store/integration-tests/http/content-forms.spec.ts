@@ -125,7 +125,7 @@ medusaIntegrationTestRunner({
     ): Promise<{ status: number; data: Row }> => {
       const { status, data } = await api
         .post(`/store/content/forms/${path}`, body, from)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
       return { status, data }
     }
     const sent = { status: 200, data: { success: true } }
@@ -195,7 +195,7 @@ medusaIntegrationTestRunner({
       await until(() => events.length > 0)
       expect(events).toEqual([
         {
-          id: message.id,
+          id: message!.id,
           entry_id: id,
           entry_type: "page",
           block_id: block.id,
@@ -403,9 +403,9 @@ medusaIntegrationTestRunner({
 
     it("can be sent from a product's description, while the product is there", async () => {
       const products = getContainer().resolve(Modules.PRODUCT)
-      const [{ id: product_id }] = await products.createProducts([
+      const { id: product_id } = (await products.createProducts([
         { title: "Linen shirt", status: ProductStatus.PUBLISHED },
-      ])
+      ]))[0]!
       const {
         result: { entry },
       } = await storefrontStudioCreateEntryWorkflow(getContainer()).run({
@@ -427,7 +427,7 @@ medusaIntegrationTestRunner({
       } = await storefrontStudioPublishEntryWorkflow(getContainer()).run({
         input: { id: entry.id, revision: 2, user_id: null },
       })
-      const path = `${entry.id}/${live.draft.blocks[0].id}`
+      const path = `${entry.id}/${live.draft.blocks[0]!.id}`
 
       expect(await send(path)).toEqual(NOT_LIVE)
       await linkProductsToSalesChannelWorkflow(getContainer()).run({

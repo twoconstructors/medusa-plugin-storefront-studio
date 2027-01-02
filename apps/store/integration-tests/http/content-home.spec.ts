@@ -5,7 +5,7 @@ import {
   storefrontStudioSaveDraftWorkflow,
   storefrontStudioSetPlacementWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
-import { helpersOf, type Config } from "./helpers"
+import { helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -33,7 +33,7 @@ medusaIntegrationTestRunner({
 
     /** The answer to a request, also when it is an error. */
     const get = async (path: string, config: object = storefront) =>
-      await api.get(path, config).catch(({ response }) => response)
+      await api.get(path, config).catch(({ response }: Row) => response)
     const inChannel = (id: string) => `?sales_channel_id=${id}`
 
     /** The id of a page that is live, at an address like its title. */

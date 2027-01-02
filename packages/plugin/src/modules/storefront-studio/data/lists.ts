@@ -25,7 +25,7 @@ import { historiesOf } from "./entries"
 import { urlsOfImages } from "./images"
 import type { Internals } from "./internals"
 import { placementsByEntry } from "./placements"
-import { addDates, containing, read, textArray } from "./sql"
+import { addDates, containing, countOf, read, textArray } from "./sql"
 
 /* The lists of the admin. */
 
@@ -39,11 +39,7 @@ export async function listEntries_(
   const { conditions, values } = entryConditions(filters, locales)
   const from = draftsWith(conditions)
 
-  const [{ count }] = await read<{ count: string }>(
-    `select count(*) as count ${from}`,
-    values,
-    sharedContext
-  )
+  const count = await countOf(from, values, sharedContext)
   const listing = [...contentTypes.values()].flatMap(({ type, listed }) =>
     listed ? [type] : []
   )
@@ -106,7 +102,7 @@ export async function listEntries_(
   const entryById = new Map(entries.map((entry) => [entry.id, entry]))
   const draftById = new Map(drafts.map((draft) => [draft.entry_id, draft]))
   return {
-    count: Number(count),
+    count,
     entries: rows.flatMap(({ id, sales_channel_ids, item_count, fields }) => {
       const entry = entryById.get(id)
       const draft = draftById.get(id)

@@ -131,7 +131,7 @@ medusaIntegrationTestRunner({
             ...(locale && { "x-medusa-locale": locale }),
           },
         })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const slugs = async (
       query = "",
       options: Parameters<typeof visit>[1] = {}
@@ -145,7 +145,7 @@ medusaIntegrationTestRunner({
       (await answer(api.get(`${ENTRIES}?${query}`, admin))).data
 
     const keyOf = async (...channels: string[]) =>
-      (await createStorefront(...channels)).headers["x-publishable-api-key"]
+      (await createStorefront(...channels)).headers["x-publishable-api-key"]!
 
     beforeEach(async () => {
       ;[webshop, outlet] = await createChannels("Webshop", "Outlet")

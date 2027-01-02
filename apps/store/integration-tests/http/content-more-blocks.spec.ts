@@ -197,7 +197,7 @@ medusaIntegrationTestRunner({
         {
           ...inStore[0],
           fields: {
-            ...inStore[0].fields,
+            ...inStore[0]!.fields,
             image_side: "right",
             button_label: "About us",
             button_link: { url: "/about" },
@@ -298,13 +298,13 @@ medusaIntegrationTestRunner({
       await publish(id)
 
       const [original, call] = await visit()
-      expect(original.fields).toMatchObject({
+      expect(original!.fields).toMatchObject({
         image: shownImage("loom"),
         button_label: "About",
         button_link: { url: "/about" },
       })
       const [german, germanCall] = await visit(`?locale=${DE}`)
-      expect(german.fields).toEqual({
+      expect(german!.fields).toEqual({
         image: shownImage("webstuhl"),
         // Not translated.
         heading: "Our workshop",
@@ -313,8 +313,8 @@ medusaIntegrationTestRunner({
         button_label: "Über uns",
         button_link: { url: "/ueber-uns" },
       })
-      expect(germanCall.fields).toEqual({
-        ...call.fields,
+      expect(germanCall!.fields).toEqual({
+        ...call!.fields,
         button_label: "Kontakt",
       })
     })

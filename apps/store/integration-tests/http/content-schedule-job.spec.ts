@@ -272,9 +272,9 @@ medusaIntegrationTestRunner({
       // An edit in Medusa that nobody has seen stops it, as it stops a publish.
       await save(id, 3, german("Räumung"));
       await schedule(id, { revision: 4, starts_at: inHours(1) });
-      const [{ id: translationId }] = await medusa.listTranslations({
+      const { id: translationId } = (await medusa.listTranslations({
         reference_id: id,
-      });
+      }))[0]!;
       await medusa.updateTranslations({
         id: translationId,
         translations: { title: "Von Hand" },
@@ -299,7 +299,7 @@ medusaIntegrationTestRunner({
       const edit = async () => {
         const [row] = await medusa.listTranslations({ reference_id: id });
         await medusa.updateTranslations({
-          id: row.id,
+          id: row!.id,
           translations: { title: "Von Hand" },
         });
       };

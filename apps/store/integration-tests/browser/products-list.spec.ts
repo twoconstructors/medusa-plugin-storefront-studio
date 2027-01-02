@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test"
 import { ENTRIES, tapHeight } from "./editor"
 import { paragraph, setStorefronts, type Storefront } from "./preview"
 import { test as base } from "./products"
-import { expect, openAdmin, PHONE, setLocales } from "./test"
+import { expect, openAdmin, PHONE, type Row } from "./test"
 
 const PATH = "/storefront/products"
 const LIST = "**/admin/content/products?*"
@@ -28,8 +28,6 @@ const test = base.extend<{
     status?: Status,
     more?: { product?: object; translations?: object }
   ) => Promise<string>
-  /** Chooses the store's languages, which the test's end takes out again. */
-  setLanguages: (...codes: string[]) => Promise<void>
 }>({
   noProducts: [
     async ({ sql }, use) => {
@@ -74,10 +72,6 @@ const test = base.extend<{
       }
       return product_id
     })
-  },
-  setLanguages: async ({ get, post }, use) => {
-    await use((...codes) => setLocales(get, post, ...codes))
-    await setLocales(get, post)
   },
 })
 
@@ -191,7 +185,7 @@ test("the translations of a description are summed up as those of a page", async
     ["Tablecloth", "Not started"],
     ["Cushion", "–"],
   ]) {
-    await expect(cells(page, title).nth(3)).toHaveText(text, {
+    await expect(cells(page, title!).nth(3)).toHaveText(text!, {
       useInnerText: true,
     })
   }
@@ -228,8 +222,8 @@ test("the filter finds each status, also after a reload and on the way back", as
     ["Published", "published", "Shirt"],
     ["Unpublished changes", "changed", "Towel"],
   ]) {
-    await filterBy(page, option)
-    await expect(names(page)).toHaveText([title])
+    await filterBy(page, option!)
+    await expect(names(page)).toHaveText([title!])
     await expect(chip(page)).toHaveText(`Rich descriptionis${option}`)
     expect(query(page)).toEqual({ status })
     await page
@@ -425,14 +419,14 @@ test("the menu leads to the product on the storefront", async ({
     ["Towel", "Medusa's text of Towel"],
     ["Shirt", "Rich text of Shirt"],
   ]) {
-    await actions(page, title).click()
+    await actions(page, title!).click()
     const opened = context.waitForEvent("page")
     await openLive(page).click()
     const site = await opened
     await expect(site).toHaveURL(
-      `${process.env.BROWSER_TEST_STOREFRONT_URL}/products/${title.toLowerCase()}`
+      `${process.env.BROWSER_TEST_STOREFRONT_URL}/products/${title!.toLowerCase()}`
     )
-    await expect(site.getByText(text)).toBeVisible()
+    await expect(site.getByText(text!)).toBeVisible()
     await site.close()
   }
 })
@@ -447,7 +441,7 @@ test("the menu follows the option, and says why a product cannot be opened", asy
     await post("/admin/sales-channels", { name: "Outlet" })
   ).sales_channel.id
   const { sales_channels } = await get("/admin/sales-channels")
-  const own = sales_channels.find(({ id }) => id !== outlet).id
+  const own = sales_channels.find(({ id }: Row) => id !== outlet).id
   const site = (channel: string, product_path: string): Storefront => ({
     name: channel,
     url: `http://localhost:9/${channel === own ? "own" : "outlet"}`,

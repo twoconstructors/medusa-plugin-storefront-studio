@@ -62,13 +62,13 @@ medusaIntegrationTestRunner({
 
     /** The answer to a request, also when it is an error. */
     const get = async (path: string): Promise<Row> =>
-      await api.get(path, admin).catch(({ response }) => response)
+      await api.get(path, admin).catch(({ response }: Row) => response)
     const hero = (heading: string, fields: object = {}) => ({
       type: "hero",
       fields: { heading, ...fields },
     })
-    const record = async ({ name, data }: { name: string; data: Row }) => {
-      events.push({ name, data })
+    const record = async ({ name, data }: { name: string; data: unknown }) => {
+      events.push({ name, data: data as Row })
     }
 
     beforeEach(async () => {
@@ -92,12 +92,12 @@ medusaIntegrationTestRunner({
     })
 
     const addCollection = async (title: string): Promise<string> =>
-      (await products().createProductCollections([{ title }]))[0].id
+      (await products().createProductCollections([{ title }]))[0]!.id
     const addCategory = async (
       name: string,
       description?: string
     ): Promise<string> =>
-      (await products().createProductCategories([{ name, description }]))[0].id
+      (await products().createProductCategories([{ name, description }]))[0]!.id
 
     it("of a category starts from Medusa's text, in the store's languages", async () => {
       const category = await addCategory("Shirts", "All shirts.\n\nOf linen.")
@@ -105,7 +105,7 @@ medusaIntegrationTestRunner({
       for (const [locale_code, description] of [
         [DE, "Alle Hemden."],
         [FR, "Toutes."],
-      ]) {
+      ] as const) {
         await medusa().createTranslations({
           reference: "product_category",
           reference_id: category,
@@ -308,9 +308,9 @@ medusaIntegrationTestRunner({
           live: { title: "", slug: "" },
         })
         const [row] = await rows(table)
-        expect(row.description).toBe(rich("New"))
+        expect(row!.description).toBe(rich("New"))
         expect(
-          await medusa().listTranslations({ reference_id: row.id })
+          await medusa().listTranslations({ reference_id: row!.id })
         ).toMatchObject([
           { locale_code: DE, translations: { description: rich("Neu") } },
         ])

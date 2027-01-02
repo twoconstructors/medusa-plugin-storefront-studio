@@ -6,6 +6,7 @@ import {
   helpersOf,
   requestsOf,
   type Config,
+  type Row,
 } from "./helpers"
 
 jest.setTimeout(120 * 1000)
@@ -60,11 +61,11 @@ medusaIntegrationTestRunner({
     /** What a visitor sees: the page's title, or the error's code or status. */
     const visit = async (from: Config, path: string) =>
       await api.get(`${STORE}${path}`, from).then(
-        ({ data }) => {
+        ({ data }: Row) => {
           expect(data.entry.blocks).toHaveLength(1)
           return data.entry.title
         },
-        ({ response }) => response.data.code ?? response.status
+        ({ response }: Row) => response.data.code ?? response.status
       )
     /** The titles in the list, with a star at the homepage. */
     const sitemap = async (from: Config, query = "") => {

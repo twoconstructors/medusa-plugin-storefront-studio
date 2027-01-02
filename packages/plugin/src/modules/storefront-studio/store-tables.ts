@@ -86,13 +86,16 @@ async function inModule<Result>(
     .fork({ freshEventManager: true }) as SqlEntityManager
   manager.setTransactionContext(transaction)
   const serviceOf = (model: string) => {
-    if (!hasService(services, model)) {
+    const service = hasService(services, model)
+      ? services[serviceKey(model)]
+      : undefined
+    if (!service) {
       throw new MedusaError(
         MedusaError.Types.UNEXPECTED_STATE,
         missingService(name, model)
       )
     }
-    return services[serviceKey(model)]
+    return service
   }
   const result = await work(serviceOf, {
     ...sharedContext,

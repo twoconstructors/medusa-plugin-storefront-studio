@@ -59,7 +59,7 @@ medusaIntegrationTestRunner({
     ) =>
       await api
         .post(`${ENTRIES}/${id}/preview-token`, body, config)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const tokenFor = async (id: string, body?: object): Promise<string> => {
       const { status, data } = await postToken(id, body)
       expect(status).toBe(200)
@@ -70,7 +70,7 @@ medusaIntegrationTestRunner({
     const get = async (path: string, headers: Headers = {}) =>
       await api
         .get(path, { headers: { ...storefront, ...headers } })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     /** `path` is the entry's id, and can have a query. */
     const getPreview = async (
       path: string,
@@ -241,11 +241,11 @@ medusaIntegrationTestRunner({
           const answers = [
             await api
               .get("/admin/content/storefronts", { headers })
-              .catch(({ response }) => response),
+              .catch(({ response }: Row) => response),
             await postToken(id, {}, { headers }),
             await api
               .get(`${ENTRIES}/${id}`, { headers })
-              .catch(({ response }) => response),
+              .catch(({ response }: Row) => response),
           ]
           for (const { status, data } of answers) {
             expect(status).toBe(401)
@@ -521,7 +521,7 @@ medusaIntegrationTestRunner({
           const [settings] = await medusa.listTranslationSettings({
             entity_type,
           })
-          await medusa.updateTranslationSettings({ id: settings.id, fields })
+          await medusa.updateTranslationSettings({ id: settings!.id, fields })
         }
         const german = `${id}?locale=de-DE`
 
@@ -658,9 +658,9 @@ medusaIntegrationTestRunner({
         handle = "shirt"
       ) => {
         const container = getContainer()
-        const [{ id: productId }] = await product().createProducts([
+        const { id: productId } = (await product().createProducts([
           { title: "Shirt", handle, status: ProductStatus.DRAFT },
-        ])
+        ]))[0]!
         for (const id of channelIds) {
           await linkProductsToSalesChannelWorkflow(container).run({
             input: { id, add: [productId] },
@@ -818,7 +818,7 @@ medusaIntegrationTestRunner({
         const other = await create({ title: "Other" })
         const token = await tokenFor(id)
         const [content, signature] = token.split(".")
-        const forOther = Buffer.from(content, "base64url")
+        const forOther = Buffer.from(content!, "base64url")
           .toString()
           .replace(id, other.id)
 
@@ -842,7 +842,7 @@ medusaIntegrationTestRunner({
 
       it("cannot be an admin's login", async () => {
         const { id } = await create(about)
-        const login = admin.headers.authorization.replace("Bearer ", "")
+        const login = admin.headers.authorization!.replace("Bearer ", "")
         await expectRefused(id, login)
         const { status } = await getPreview(id, undefined, {
           ...admin.headers,
@@ -882,7 +882,7 @@ medusaIntegrationTestRunner({
           .get(`${PREVIEW}/${id}`, {
             headers: { [TOKEN_HEADER]: await tokenFor(id) },
           })
-          .catch(({ response }) => response)
+          .catch(({ response }: Row) => response)
 
         // Medusa's own answer, before the plugin's middleware.
         expect(status).toBe(400)

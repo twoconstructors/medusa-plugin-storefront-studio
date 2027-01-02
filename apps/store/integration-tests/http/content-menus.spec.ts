@@ -45,7 +45,7 @@ medusaIntegrationTestRunner({
     ): Promise<Row> =>
       await api
         .request({ method, url, data, ...admin })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const tryToCreate = async (more: object = {}) =>
       await post("", { type: "menu", role: "header", title: "Main", ...more })
     const create = async (more: object = {}): Promise<Row> => {
@@ -115,7 +115,7 @@ medusaIntegrationTestRunner({
           Array.from({ length: 6 }, () => tryToCreate())
         )
         expect(new Set(answers.map(({ data }) => data.entry.id)).size).toBe(1)
-        const byDefault = answers[0].data.entry.id
+        const byDefault = answers[0]!.data.entry.id
         const others = await Promise.all([
           create({ role: "footer" }),
           create({ sales_channel_id: webshop }),
@@ -284,16 +284,16 @@ medusaIntegrationTestRunner({
         await publish(id)
         const [a, b, c] = itemsOf(first)
         const moved = await save(id, [
-          { ...b, fields: { ...b.fields, depth: 0 } },
-          { ...c, fields: { ...c.fields, depth: 1 } },
-          { ...a, fields: { ...a.fields, depth: 2 } },
+          { ...b, fields: { ...b!.fields, depth: 0 } },
+          { ...c, fields: { ...c!.fields, depth: 1 } },
+          { ...a, fields: { ...a!.fields, depth: 2 } },
         ])
-        expect(itemsOf(moved).map((row) => row.id)).toEqual([b.id, c.id, a.id])
+        expect(itemsOf(moved).map((row) => row.id)).toEqual([b!.id, c!.id, a!.id])
         await publish(id)
         expect((await rows("menu_item", "rank")).map((row) => row.id)).toEqual([
-          b.id,
-          c.id,
-          a.id,
+          b!.id,
+          c!.id,
+          a!.id,
         ])
         expect(await liveItems()).toEqual([
           ["B", 0],
@@ -308,7 +308,7 @@ medusaIntegrationTestRunner({
         const { id } = await create({ title: "" })
         const entry = await save(id, [item("A"), item("")], { title: " " })
         expect(problems(await tryPublish(id)).sort()).toEqual([
-          `fields.items.${itemsOf(entry)[1].id}.fields.label required`,
+          `fields.items.${itemsOf(entry)[1]!.id}.fields.label required`,
           "title required",
         ])
       })
@@ -345,7 +345,7 @@ medusaIntegrationTestRunner({
         await publish(id)
         const [found] = await getContainer()
           .resolve(Modules.TRANSLATION)
-          .listTranslations({ reference_id: itemsOf(entry)[0].id })
+          .listTranslations({ reference_id: itemsOf(entry)[0]!.id })
         expect(found).toMatchObject({
           reference: "storefront_studio_menu_item",
           locale_code: DE,
@@ -379,7 +379,7 @@ medusaIntegrationTestRunner({
         await publish((await create()).id)
         const { response } = await api
           .get("/store/content/entries/menu", storefront)
-          .catch((error) => error)
+          .catch((error: Row) => error)
         expect(response.status).toBe(404)
       })
     })

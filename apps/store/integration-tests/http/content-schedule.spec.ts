@@ -325,7 +325,7 @@ medusaIntegrationTestRunner({
         const removeImage = async () =>
           await api
             .delete(`${images}/${imageId}`, anna)
-            .catch(({ response }) => response);
+            .catch(({ response }: Row) => response);
 
         expect((await removeImage()).data.code).toBe("image_in_use");
 

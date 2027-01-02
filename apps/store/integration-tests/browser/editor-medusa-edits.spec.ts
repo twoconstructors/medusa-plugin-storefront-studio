@@ -149,8 +149,6 @@ async function choose(page: Page, name: string | RegExp) {
 }
 
 test.beforeEach(({ get, post }) => setLocales(get, post, DE, LV))
-test.afterEach(({ get, post }) => setLocales(get, post))
-
 test("the draft's text is kept, and takes the place of Medusa's", async ({
   page,
   createLive,

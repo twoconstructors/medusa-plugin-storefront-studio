@@ -11,6 +11,7 @@ import {
   prompt,
   tab,
   watchChanges,
+  waitPastSave,
 } from "./editor"
 import { expect, openAdmin, PHONE, test, titles } from "./test"
 
@@ -91,8 +92,7 @@ test("nothing typed during a slow create or a slow save is lost", async ({
   await expect.poll(changes.count).toBe(1)
   await expect(progress(page)).toHaveText("Saving…")
   await field(page, "Title").pressSequentially(" two")
-  // Longer than the pause that starts a save.
-  await page.waitForTimeout(1_000)
+  await waitPastSave(page)
   expect(changes.count()).toBe(1)
   await changes.letOneThrough()
 
@@ -100,7 +100,7 @@ test("nothing typed during a slow create or a slow save is lost", async ({
   await expect(page).toHaveURL(OWN_ADDRESS)
   await expect.poll(changes.count).toBe(2)
   await field(page, "Title").pressSequentially(" three")
-  await page.waitForTimeout(1_000)
+  await waitPastSave(page)
   expect(changes.count()).toBe(2)
   await changes.letOneThrough()
   await changes.letOneThrough()

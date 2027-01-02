@@ -173,15 +173,15 @@ medusaIntegrationTestRunner({
 
     it("names an item after what it leads to, in each language", async () => {
       const about = await page("about", german("ueber-uns", "Über uns"))
-      const [{ id: shirt }] = await products().createProducts([
+      const { id: shirt } = (await products().createProducts([
         { title: "Shirt", handle: "shirt", status: ProductStatus.PUBLISHED },
-      ])
+      ]))[0]!
       await linkProductsToSalesChannelWorkflow(getContainer()).run({
         input: { id: webshop, add: [shirt] },
       })
-      const [{ id: linen }] = await products().createProductCategories([
+      const { id: linen } = (await products().createProductCategories([
         { name: "Linen", handle: "linen", is_active: true },
-      ])
+      ]))[0]!
       await translate("product", shirt, { title: "Hemd" })
       await translate("product_category", linen, { name: "Leinen" })
       await liveMenu([

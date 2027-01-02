@@ -133,7 +133,8 @@ async function withoutGone(
   const result = { ...rows }
   for (const type of contentTypes.values()) {
     for (const [, { model, column, entryType }] of joinsOf(type)) {
-      const ids = (rows[model] ?? []).map((row) => String(row[column]))
+      const joined = rows[model] ?? []
+      const ids = joined.map((row) => String(row[column]))
       if (ids.length === 0) {
         continue
       }
@@ -146,7 +147,7 @@ async function withoutGone(
         sharedContext
       )
       const known = new Set<unknown>(found.map(({ id }) => id))
-      result[model] = rows[model].filter((row) => known.has(row[column]))
+      result[model] = joined.filter((row) => known.has(row[column]))
     }
   }
   return result

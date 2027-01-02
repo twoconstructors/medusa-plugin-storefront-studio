@@ -105,9 +105,9 @@ medusaIntegrationTestRunner({
       status: ProductStatus = ProductStatus.PUBLISHED,
       channelId = webshop
     ): Promise<string> => {
-      const [{ id }] = await products().createProducts([
+      const { id } = (await products().createProducts([
         { title: handle, handle, status },
-      ])
+      ]))[0]!
       await linkProductsToSalesChannelWorkflow(getContainer()).run({
         input: { id: channelId, add: [id] },
       })
@@ -117,9 +117,9 @@ medusaIntegrationTestRunner({
       handle: string,
       more: object = {}
     ): Promise<string> => {
-      const [{ id }] = await products().createProductCategories([
+      const { id } = (await products().createProductCategories([
         { name: handle, handle, is_active: true, is_internal: false, ...more },
-      ])
+      ]))[0]!
       return id
     }
 
@@ -133,9 +133,9 @@ medusaIntegrationTestRunner({
     it("lead to each kind of target, and never name its id", async () => {
       const page = await addPage("about")
       const product = await addProduct("shirt")
-      const [{ id: collection }] = await products().createProductCollections([
+      const { id: collection } = (await products().createProductCollections([
         { title: "Summer", handle: "summer" },
-      ])
+      ]))[0]!
       const category = await addCategory("linen")
       await addButtons(
         `page:${page}`,

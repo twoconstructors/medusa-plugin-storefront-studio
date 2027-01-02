@@ -106,7 +106,7 @@ medusaIntegrationTestRunner({
     ): Promise<Row> =>
       await api
         .request({ method, url, data, ...admin })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const tryToCreate = async (
       sales_channel_id: string | null,
       more: object = {}
@@ -223,8 +223,8 @@ medusaIntegrationTestRunner({
       data: { id, type: "settings", product_id: null, collection_id: null, category_id: null, slug: null, locales: [] },
     })
 
-    const record = async ({ name, data }: { name: string; data: Row }) => {
-      events.push({ name, data })
+    const record = async ({ name, data }: { name: string; data: unknown }) => {
+      events.push({ name, data: data as Row })
     }
 
     beforeEach(async () => {
@@ -404,14 +404,14 @@ medusaIntegrationTestRunner({
         // Each has rows of its own when both are live.
         await publish(entry.id)
         const live = await everything()
-        expect(live.settings.map(({ entry_id }) => entry_id).sort()).toEqual(
+        expect(live.settings!.map(({ entry_id }) => entry_id).sort()).toEqual(
           [id, entry.id].sort()
         )
         expect(
-          live.social_link.filter(({ entry_id }) => entry_id === id)
+          live.social_link!.filter(({ entry_id }) => entry_id === id)
         ).toHaveLength(1)
         expect(
-          live.social_link.filter(({ entry_id }) => entry_id === entry.id)
+          live.social_link!.filter(({ entry_id }) => entry_id === entry.id)
         ).toHaveLength(2)
       })
 
@@ -467,8 +467,8 @@ medusaIntegrationTestRunner({
         expect(await sets()).toEqual(
           new Map([
             [null, id],
-            [webshop, ofChannel(webshop)[0].id],
-            [outlet, ofChannel(outlet)[0].id],
+            [webshop, ofChannel(webshop)[0]!.id],
+            [outlet, ofChannel(outlet)[0]!.id],
           ])
         )
         expect(await rows("storefront_studio_entry")).toHaveLength(3)
@@ -685,7 +685,7 @@ medusaIntegrationTestRunner({
         const { result } = await createSalesChannelsWorkflow(
           getContainer()
         ).run({ input: { salesChannelsData: [{ name: "Wholesale" }] } })
-        const kept = await copy(result[0].id)
+        const kept = await copy(result[0]!.id)
         await publish(kept.id)
         const before = await everything()
 

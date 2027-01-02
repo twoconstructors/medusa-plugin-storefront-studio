@@ -2,7 +2,7 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import deleteOldFormMessages from "medusa-plugin-storefront-studio/jobs/storefront-studio-old-form-messages"
 import { storefrontStudioSubmitFormWorkflow } from "medusa-plugin-storefront-studio/workflows"
-import { helpersOf, type Config } from "./helpers"
+import { helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -20,20 +20,20 @@ medusaIntegrationTestRunner({
     const get = async (path = "", params: object = {}) =>
       await api
         .get(`${URL}${path}`, { ...admin, params })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const remove = async (id: string) =>
-      await api.delete(`${URL}/${id}`, admin).catch(({ response }) => response)
+      await api.delete(`${URL}/${id}`, admin).catch(({ response }: Row) => response)
 
     const removeAll = async (body: object) =>
       await api
         .post(`${URL}/batch`, body, admin)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const stored = async (): Promise<string[]> =>
       (
         await dbConnection.raw(
           "select id from storefront_studio_form_submission order by id"
         )
-      ).rows.map(({ id }) => id)
+      ).rows.map(({ id }: Row) => id)
 
     /** A message, received at noon on this day of December. Returns its id. */
     const receive = async (
@@ -68,7 +68,7 @@ medusaIntegrationTestRunner({
     const names = async (params: object) => {
       const { status, data } = await get("", params)
       expect({ status, message: data.message }).toEqual({ status: 200 })
-      return [data.count, data.form_messages.map(({ name }) => name)]
+      return [data.count, data.form_messages.map(({ name }: Row) => name)]
     }
 
     beforeEach(async () => {
@@ -318,7 +318,7 @@ medusaIntegrationTestRunner({
         limit: MANY,
       })
       expect(data.form_messages[0]).toEqual({ id: expect.any(String) })
-      const ids: string[] = data.form_messages.map(({ id }) => id)
+      const ids: string[] = data.form_messages.map(({ id }: Row) => id)
       expect(new Set(ids).size).toBe(MANY)
       const rest = await get("", { ...params, offset: MANY })
       const last = rest.data.form_messages[0].id

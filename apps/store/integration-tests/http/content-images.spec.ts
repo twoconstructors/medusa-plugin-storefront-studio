@@ -118,17 +118,17 @@ medusaIntegrationTestRunner({
     const get = async (path = "", params: Record<string, unknown> = {}) =>
       await api
         .get(`${URL}${path}`, { ...admin, params })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const post = async (path: string, body: unknown, headers: object = {}) =>
       await api
         .post(`${URL}${path}`, body, {
           headers: { ...admin.headers, ...headers },
         })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const remove = async (id: string) =>
       await api
         .delete(`${URL}/${id}`, admin)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
 
     const send = async (
       parts: { file?: Buffer | string; name?: string; field?: string }[]
@@ -338,7 +338,7 @@ medusaIntegrationTestRunner({
 
         expect(image.size).toBe(MAX_SIZE)
         const [name] = await newFiles()
-        expect((await files().getAsBuffer(name)).length).toBe(MAX_SIZE)
+        expect((await files().getAsBuffer(name!)).length).toBe(MAX_SIZE)
       })
 
       it.each([
@@ -431,9 +431,9 @@ medusaIntegrationTestRunner({
 
         const [image, ...others] = await rows()
         expect(others).toEqual([])
-        expect(await newFiles()).toEqual([image.file_id])
+        expect(await newFiles()).toEqual([image!.file_id])
         expect(error).toHaveBeenCalledWith(
-          expect.stringContaining(image.file_id)
+          expect.stringContaining(image!.file_id)
         )
       })
 
@@ -466,7 +466,7 @@ medusaIntegrationTestRunner({
           .spyOn(logger(), "warn")
           .mockImplementation(() => undefined as never)
         meanwhile = async () => {
-          const [{ id }] = await rows()
+          const { id } = (await rows())[0]!
           await storefrontStudioCreateEntryWorkflow(getContainer()).run({
             input: {
               type: "page",
@@ -487,8 +487,8 @@ medusaIntegrationTestRunner({
         ).rejects.toMatchObject({ message: "A later step" })
 
         const [image] = await rows()
-        expect(await newFiles()).toEqual([image.file_id])
-        expect(warn).toHaveBeenCalledWith(expect.stringContaining(image.id))
+        expect(await newFiles()).toEqual([image!.file_id])
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining(image!.id))
       })
 
       it("is checked in the workflow too, which other code can run", async () => {
@@ -770,7 +770,7 @@ medusaIntegrationTestRunner({
         const [row] = await medusa().listTranslations({ reference_id: id })
         const { status } = await api.post(
           "/admin/translations/batch",
-          { update: [{ id: row.id, translations: { alt: "Tuch" } }] },
+          { update: [{ id: row!.id, translations: { alt: "Tuch" } }] },
           admin
         )
         expect(status).toBe(200)

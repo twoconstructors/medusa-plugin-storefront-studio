@@ -105,8 +105,6 @@ test("a store without other languages has none to choose", async ({
 
 test.describe("with other languages", () => {
   test.beforeEach(({ get, post }) => setLocales(get, post, DE, LV))
-  test.afterEach(({ get, post }) => setLocales(get, post))
-
   test("a text, a link and an image are translated, beside their originals", async ({
     page,
     request,

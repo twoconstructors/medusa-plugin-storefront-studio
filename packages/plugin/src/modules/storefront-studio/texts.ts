@@ -281,7 +281,8 @@ function describe({
     fields: Object.keys(fields).filter((name) => isTranslatable(model, name)),
     normalize: (name, text) => {
       const field = fields[name]
-      const parsed = field.kind === "list" ? undefined : field.parse(text)
+      const parsed =
+        field && field.kind !== "list" ? field.parse(text) : undefined
       return parsed && "value" in parsed ? String(parsed.value) : undefined
     },
   }

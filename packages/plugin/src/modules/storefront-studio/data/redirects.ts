@@ -173,9 +173,9 @@ export async function updateRedirects_(
     }
     return redirect
   })
-  const changed = changes.map((change, index) => ({
-    ...previous[index],
-    ...change,
+  const changed = previous.map((redirect, index) => ({
+    ...redirect,
+    ...changes[index],
   }))
   refuseConflicts_(internals, changed, before)
   const rows = await internals.redirects.update(

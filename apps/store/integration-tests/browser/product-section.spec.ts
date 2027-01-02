@@ -102,8 +102,6 @@ test("without Medusa's description either, visitors see none", async ({
 
 test.describe("with other languages", () => {
   test.beforeEach(({ get, post }) => setLocales(get, post, DE, FR))
-  test.afterEach(({ get, post }) => setLocales(get, post))
-
   test("a description is summed up", async ({
     page,
     request,

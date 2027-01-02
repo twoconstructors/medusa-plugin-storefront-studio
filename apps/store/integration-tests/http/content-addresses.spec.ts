@@ -177,7 +177,7 @@ medusaIntegrationTestRunner({
         expect(await localesOf(id)).toEqual([german, french])
         await publish(id, 2)
 
-        const { id: rowId, created_at } = german
+        const { id: rowId, created_at } = german!
         expect(await localesOf(id)).toMatchObject([
           { id: rowId, created_at, locale: "de-DE", slug: "wir" },
           { locale: "it-IT", slug: "noi", is_enabled: true },
@@ -264,12 +264,12 @@ medusaIntegrationTestRunner({
         const [web, outlet] = result.map(({ id }) => id)
         const inChannel = (slug: string, german: string, channel: string) =>
           page(slug, { "de-DE": german }, { sales_channel_ids: [channel] })
-        await createLive(inChannel("about", "ueber-uns", web))
+        await createLive(inChannel("about", "ueber-uns", web!))
 
-        await createLive(inChannel("team", "ueber-uns", outlet))
-        await createLive(inChannel("shop", "about", outlet))
+        await createLive(inChannel("team", "ueber-uns", outlet!))
+        await createLive(inChannel("shop", "about", outlet!))
 
-        expect(await refusal(inChannel("jobs", "ueber-uns", web))).toEqual([
+        expect(await refusal(inChannel("jobs", "ueber-uns", web!))).toEqual([
           "translations.de-DE.slug slug_in_use",
         ])
         expect(await refusal(page("jobs", { "de-DE": "ueber-uns" }))).toEqual([

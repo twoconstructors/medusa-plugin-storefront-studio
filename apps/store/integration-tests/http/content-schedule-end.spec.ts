@@ -100,7 +100,7 @@ medusaIntegrationTestRunner({
           { role: "homepage", sales_channel_id: null, entry_id },
           anna,
         )
-        .catch(({ response }) => response);
+        .catch(({ response }: Row) => response);
 
     beforeEach(async () => {
       anna = await signIn("Anna");

@@ -14,9 +14,9 @@ export async function GET(
   res: MedusaResponse<{ redirect: { url: string } }>
 ): Promise<void> {
   const channelIds = channelsOf(req, req.validatedQuery as StoreGetRedirect)
-  const { type } = addressedTypeOf(req.params.type)
+  const { type } = addressedTypeOf(req.params.type!)
   const { locale } = await languagesOf(req)
-  const { slug } = req.params
+  const slug = req.params.slug!
   const url = await movedTo(req.scope, { type, slug }, channelIds, locale)
   if (url === undefined) {
     throw notLive()

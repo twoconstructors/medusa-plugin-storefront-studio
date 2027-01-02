@@ -162,7 +162,7 @@ medusaIntegrationTestRunner({
 
     /** Switches fields of a model on in Medusa's settings, and the others off. */
     const switchOn = async (entity_type: string, fields: string[]) => {
-      const [{ id }] = await medusa().listTranslationSettings({ entity_type })
+      const { id } = (await medusa().listTranslationSettings({ entity_type }))[0]!
       await medusa().updateTranslationSettings({ id, fields })
     }
 
@@ -203,7 +203,7 @@ medusaIntegrationTestRunner({
 
         await publish(entry.id)
 
-        const [{ id: pageId }] = await service().listStorefrontStudioPages()
+        const { id: pageId } = (await service().listStorefrontStudioPages())[0]!
         const [{ id: heroId }] = entry.draft.blocks
         expect(await stored()).toMatchObject([
           {

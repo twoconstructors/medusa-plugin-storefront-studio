@@ -82,13 +82,13 @@ medusaIntegrationTestRunner({
     const post = async (body: object): Promise<Row> =>
       await api
         .post("/admin/content/entries", body, admin)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
 
     describe("the content type of the example store", () => {
       it("is described after the plugin's own", async () => {
         const { data } = await api.get("/admin/content/definitions", admin)
 
-        expect(data.content_types.map(({ type }) => type)).toEqual([
+        expect(data.content_types.map(({ type }: Row) => type)).toEqual([
           "page",
           "product",
           "collection",
@@ -143,7 +143,7 @@ medusaIntegrationTestRunner({
         })
         expect(refused.status).toBe(400)
         expect(
-          refused.data.errors.map(({ path, code }) => [path, code])
+          refused.data.errors.map(({ path, code }: Row) => [path, code])
         ).toEqual([
           ["fields.city", "unknown_field"],
           ["fields.opened_on", "invalid_date"],
@@ -159,7 +159,7 @@ medusaIntegrationTestRunner({
         reportClashes(types, MedusaModule.getAllJoinerConfigs(), logger)
         expect(logger.error).not.toHaveBeenCalled()
 
-        const [{ definition }] = types
+        const { definition } = types[0]!
         const models = [typeModel({}, "product", "event")]
         reportClashes(
           [{ definition, module: "locations", models }],
@@ -272,7 +272,7 @@ describe("the option contentTypes", () => {
       is_named: false,
       has_blocks: false,
     })
-    expect(two.has_blocks).toBe(true)
+    expect(two!.has_blocks).toBe(true)
   })
 
   it("can have the name of a block, and share its module with it", () => {
@@ -361,7 +361,7 @@ describe("the option contentTypes", () => {
     try {
       register(types, more)()
     } catch (error) {
-      message = error.message
+      message = (error as Error).message
     }
 
     expect(message).toMatch(
@@ -416,13 +416,13 @@ it("loads neither a service nor a screen with the entry point", () => {
     )
   )
 
-  expect(names.sort()).toEqual([
+  expect(names!.sort()).toEqual([
     "defineContentType",
     "entryColumns",
     "entryItemColumns",
     "field",
   ])
-  const own = files
+  const own = files!
     .map((name) => name.replace(/\\/g, "/").split("/.medusa/server/src/")[1])
     .filter((name) => name !== undefined)
   expect(own).toContain("content-types.js")

@@ -83,7 +83,7 @@ const stored: DraftContent = {
     },
   ],
 }
-const [storedCard] = stored.blocks
+const storedCard = stored.blocks[0]!
 const FIELDS = { heading: field.text(), text: field.text() }
 const LINE = { question: field.text(), answer: field.text() }
 
@@ -301,7 +301,7 @@ describe("a translation", () => {
     const { errors, warnings, blocks } = save([
       withFields(fields, { translations: inGerman({ text: translation }) }),
     ])
-    return { errors, warnings, sent: blocks?.[0].translations["de-DE"].text }
+    return { errors, warnings, sent: blocks?.[0]!.translations["de-DE"]!.text }
   }
   const PATH = "blocks.card_1.translations.de-DE.text"
 

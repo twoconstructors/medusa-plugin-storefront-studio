@@ -83,7 +83,7 @@ medusaIntegrationTestRunner({
     const visit = async (path = `/${TYPE}/riga`): Promise<Row> =>
       await api
         .get(`/store/content/entries${path}`, storefront)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
 
     const inGerman = (texts: Record<string, string>) => ({
       [DE]: Object.fromEntries(
@@ -159,8 +159,8 @@ medusaIntegrationTestRunner({
     const startWith = (...types: StoreType[]) =>
       fillRegistry([...storeBlocksNow()], [], types)
     const changed = (more: Partial<ContentTypeDefinition>): StoreType => ({
-      ...ofStore[0],
-      definition: { ...ofStore[0].definition, ...more },
+      ...ofStore[0]!,
+      definition: { ...ofStore[0]!.definition, ...more },
     })
 
     beforeEach(async () => {
@@ -342,7 +342,7 @@ medusaIntegrationTestRunner({
           { role: "homepage", sales_channel_id: null, entry_id: whole.id },
           admin
         )
-        .catch((error) => error)
+        .catch((error: Row) => error)
       expect(response.status).toBe(400)
     })
 
@@ -364,10 +364,10 @@ medusaIntegrationTestRunner({
       await publish(id, 2)
       const after = await everything()
       expect(after.shop_location).toMatchObject([
-        { id: before.shop_location[0].id, address: "Elsewhere" },
+        { id: before.shop_location![0]!.id, address: "Elsewhere" },
       ])
-      expect(after.opening_hours.map((row) => row.id)).toContain(saturday.id)
-      expect(after.opening_hours.map((row) => row.id)).not.toContain(weekdays.id)
+      expect(after.opening_hours!.map((row) => row.id)).toContain(saturday.id)
+      expect(after.opening_hours!.map((row) => row.id)).not.toContain(weekdays.id)
       expect(await translated()).not.toContain(
         "opening_hours.days: Montag bis Freitag"
       )
@@ -479,7 +479,7 @@ medusaIntegrationTestRunner({
       const { id } = await create({ fields: { photo: "sfimage_shop" } })
       const { response } = await api
         .delete("/admin/content/images/sfimage_shop", admin)
-        .catch((error) => error)
+        .catch((error: Row) => error)
       expect(response.data).toMatchObject({
         code: "image_in_use",
         used_in: [{ id, type: TYPE }],

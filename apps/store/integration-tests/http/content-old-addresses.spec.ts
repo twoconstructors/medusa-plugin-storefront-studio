@@ -360,7 +360,7 @@ medusaIntegrationTestRunner({
         const key = await getContainer()
           .resolve(Modules.API_KEY)
           .listApiKeys({ type: "publishable" })
-        const headers = { "x-publishable-api-key": key[0].token }
+        const headers = { "x-publishable-api-key": key[0]!.token }
         const read = async (path: string) =>
           (
             await api

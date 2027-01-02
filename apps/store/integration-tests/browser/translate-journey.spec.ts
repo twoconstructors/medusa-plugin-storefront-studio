@@ -27,8 +27,6 @@ const row = (page: Page) =>
   page.locator("tbody").getByRole("row").filter({ hasText: "Contact" })
 
 test.beforeEach(({ get, post }) => setLocales(get, post, DE))
-test.afterEach(({ get, post }) => setLocales(get, post))
-
 test("a page is written, translated and published, and kept up to date", async ({
   page,
   request,

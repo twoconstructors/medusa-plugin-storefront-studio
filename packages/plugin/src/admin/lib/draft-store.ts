@@ -1,5 +1,10 @@
 import type { ContentError, DraftContent } from "../../definitions"
 import { isItems, listsIn } from "../../definitions/items"
+import {
+  FIRST_RETRY_DELAY,
+  LAST_RETRY_DELAY,
+  SAVE_DELAY,
+} from "../../definitions/pauses"
 import { withoutReplaces } from "../../definitions/replaces"
 import {
   idsByKey,
@@ -34,16 +39,6 @@ import type { MedusaEdit } from "./medusa-edits"
 import type { ScheduledTimes } from "./schedule"
 import { isSameDraft } from "./same-draft"
 import { UndoList } from "./undo"
-
-/** How long a pause in typing starts a save, in milliseconds. */
-export const SAVE_DELAY = 500
-
-/**
- * How long after a lost connection saving is tried again, in milliseconds. Each
- * time it is lost again, it is twice as long, up to the last one.
- */
-export const FIRST_RETRY_DELAY = 2_000
-export const LAST_RETRY_DELAY = 30_000
 
 /** A draft that the server has. A save is based on its revision. */
 export type StoredDraft = DraftContent & {

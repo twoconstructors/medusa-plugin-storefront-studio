@@ -111,9 +111,10 @@ medusaIntegrationTestRunner({
           status: "published" as const,
         })),
       );
-      [shirt, cap] = ["Shirt", "Cap"].map(
-        (title) => made.find((product) => product.title === title)!.id,
-      );
+      const idOf = (title: string) =>
+        made.find((product) => product.title === title)!.id;
+      shirt = idOf("Shirt");
+      cap = idOf("Cap");
     });
 
     it("a redirect and the products follow a page from its start to its end", async () => {

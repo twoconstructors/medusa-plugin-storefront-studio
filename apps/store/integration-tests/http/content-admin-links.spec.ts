@@ -47,7 +47,7 @@ medusaIntegrationTestRunner({
         await products().createProducts([
           { title, handle: title.toLowerCase(), status },
         ])
-      )[0].id
+      )[0]!.id
     const addCategory = async (
       name: string,
       more: object = {}
@@ -62,7 +62,7 @@ medusaIntegrationTestRunner({
             ...more,
           },
         ])
-      )[0].id
+      )[0]!.id
     const translate = async (
       reference: string,
       reference_id: string,
@@ -177,9 +177,9 @@ medusaIntegrationTestRunner({
       await translate("product", shirt, { title: "Hemd" })
       const draft = await addProduct("Draft", ProductStatus.DRAFT)
       const alone = await addProduct("Alone")
-      const [{ id: summer }] = await products().createProductCollections([
+      const { id: summer } = (await products().createProductCollections([
         { title: "Summer", handle: "summer" },
-      ])
+      ]))[0]!
       const linen = await addCategory("Linen")
       await translate("product_category", linen, { name: "Leinen" })
       const off = await addCategory("Off", { is_active: false })
@@ -254,7 +254,7 @@ medusaIntegrationTestRunner({
       }
 
       const [ofPage, ...ofMedusa] = await answerFor()
-      expect([ofPage.status, ofPage.name]).toEqual(["available", "About"])
+      expect([ofPage!.status, ofPage!.name]).toEqual(["available", "About"])
       expect(ofMedusa).toEqual(
         // Not whether they exist either.
         link.slice(1).map((link) => ({

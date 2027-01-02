@@ -36,8 +36,8 @@ medusaIntegrationTestRunner({
       await api
         .get(`${STORE}${path}${locale ? `?locale=${locale}` : ""}`, storefront)
         .then(
-          ({ data }) => data.entry,
-          ({ response }) => response.status
+          ({ data }: Row) => data.entry,
+          ({ response }: Row) => response.status
         )
     const page = (slug: string) => `/entries/page/${slug}`
     /** The addresses in the list, and what it says is their number. */

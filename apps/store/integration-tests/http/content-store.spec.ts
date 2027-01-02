@@ -2,7 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import {
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
-import { helpersOf, shownImage, type Config } from "./helpers"
+import { helpersOf, shownImage, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -30,7 +30,7 @@ medusaIntegrationTestRunner({
 
     /** The answer to a request, also when it is an error. */
     const get = async (path: string, config: object = storefront) =>
-      await api.get(`${URL}${path}`, config).catch(({ response }) => response)
+      await api.get(`${URL}${path}`, config).catch(({ response }: Row) => response)
     /** A page that is live. */
     const createLive = async (title: string, slug: string, content = {}) =>
       await publish((await createDraft({ title, slug, ...content })).id)
@@ -215,7 +215,7 @@ medusaIntegrationTestRunner({
         for (const answer of answers) {
           expect(answer).toEqual({
             status: 404,
-            data: { type: "not_found", message: answers[0].data.message },
+            data: { type: "not_found", message: answers[0]!.data.message },
           })
         }
       })

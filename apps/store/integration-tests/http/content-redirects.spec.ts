@@ -149,7 +149,7 @@ medusaIntegrationTestRunner({
           ],
         },
       })
-      return result[0].id
+      return result[0]!.id
     }
 
     beforeAll(() => {
@@ -740,7 +740,7 @@ medusaIntegrationTestRunner({
           },
           throwOnError: false,
         })
-        expect((errors[0].error as unknown as Row).errors).toEqual([
+        expect((errors[0]!.error as unknown as Row).errors).toEqual([
           expect.objectContaining({ index: 1, code: "invalid_address" }),
         ])
         expect(await all()).toEqual([])

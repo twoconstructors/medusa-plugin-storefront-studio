@@ -40,16 +40,16 @@ medusaIntegrationTestRunner({
 
     const addRecord = async (kind: Kind): Promise<string> =>
       kind === "collection"
-        ? (await products().createProductCollections([{ title: "Summer" }]))[0]
+        ? (await products().createProductCollections([{ title: "Summer" }]))[0]!
             .id
         : await addCategory("Shirts")
     const addCategory = async (
       name: string,
       parent_category_id?: string
     ): Promise<string> => {
-      const [{ id }] = await products().createProductCategories([
+      const { id } = (await products().createProductCategories([
         { name, parent_category_id, is_active: true },
-      ])
+      ]))[0]!
       return id
     }
 
@@ -81,7 +81,7 @@ medusaIntegrationTestRunner({
     const get = async (path: string, from = storefront): Promise<Row> =>
       await api
         .get(`${CONTENT}/${path}`, from)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const visit = async (path: string, from?: Config): Promise<Row> => {
       const { status, data } = await get(path, from)
       expect({ path, status }).toEqual({ path, status: 200 })
@@ -297,8 +297,8 @@ medusaIntegrationTestRunner({
             { name: "Ilze", email: "ilze@example.com", message: "Hello" },
             storefront
           )
-          .then(({ status }) => status)
-          .catch(({ response }) => response.status)
+          .then(({ status }: Row) => status)
+          .catch(({ response }: Row) => response.status)
       const ofCategory = await addForm("category", shirts)
       const ofCollection = await addForm("collection", summer)
 

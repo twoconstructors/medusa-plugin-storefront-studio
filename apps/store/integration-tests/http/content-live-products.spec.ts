@@ -184,9 +184,11 @@ medusaIntegrationTestRunner({
       const made = await products().createProducts(
         titles.map((title) => ({ title, status: "published" as const }))
       )
-      ;[shirt, cap, belt] = titles.map(
-        (title) => made.find((product) => product.title === title)!.id
-      )
+      const idOf = (title: string) =>
+        made.find((product) => product.title === title)!.id
+      shirt = idOf("Shirt")
+      cap = idOf("Cap")
+      belt = idOf("Belt")
     })
 
     describe("the rows", () => {

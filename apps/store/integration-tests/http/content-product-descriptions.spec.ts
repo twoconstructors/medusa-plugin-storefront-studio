@@ -178,8 +178,8 @@ medusaIntegrationTestRunner({
       await until(() => events.some(isMarker))
       return events.filter((event) => !isMarker(event))
     }
-    const record = async ({ name, data }: { name: string; data: Row }) => {
-      events.push({ name, data })
+    const record = async ({ name, data }: { name: string; data: unknown }) => {
+      events.push({ name, data: data as Row })
     }
 
     beforeEach(async () => {
@@ -198,7 +198,7 @@ medusaIntegrationTestRunner({
           description: "Soft linen.\n\nMade in Riga.",
         },
       ])
-      shirt = made.id
+      shirt = made!.id
       await translate(shirt, DE, "Weiches Leinen.\n\nAus Riga.")
       await translate(shirt, FR, "Lin doux.")
 
@@ -331,7 +331,7 @@ medusaIntegrationTestRunner({
         expect(answers.map(({ status }) => status)).toEqual(
           Array(8).fill(200)
         )
-        const [{ data }] = answers
+        const { data } = answers[0]!
         for (const answer of answers) {
           expect(answer.data).toEqual(data)
         }
@@ -381,9 +381,9 @@ medusaIntegrationTestRunner({
       })
 
       it("answers 404 for a product that there is not", async () => {
-        const [{ id: deleted }] = await products().createProducts([
+        const { id: deleted } = (await products().createProducts([
           { title: "Gone", description: "Gone" },
-        ])
+        ]))[0]!
         await products().softDeleteProducts([deleted])
 
         // PostgreSQL cannot take the second one.
@@ -477,20 +477,20 @@ medusaIntegrationTestRunner({
 
         const mine = { fields: { description: rich("Mine") } }
         expect(
-          await failAfter(cap.id, async (entry) => await save(entry, mine))
+          await failAfter(cap!.id, async (entry) => await save(entry, mine))
         ).toMatchObject([{ status: "draft" }])
-        expect((await create(cap.id)).draft).toMatchObject({
+        expect((await create(cap!.id)).draft).toMatchObject({
           revision: 2,
           ...mine,
         })
 
         expect(
-          await failAfter(scarf.id, async ({ id }) => await publish(id))
+          await failAfter(scarf!.id, async ({ id }) => await publish(id))
         ).toMatchObject([{ status: "published" }])
 
         // Offline again, but with a history.
         expect(
-          await failAfter(belt.id, async ({ id }) => {
+          await failAfter(belt!.id, async ({ id }) => {
             await publish(id)
             await change(`/${id}/unpublish`)
           })
@@ -624,7 +624,7 @@ medusaIntegrationTestRunner({
           { locale: DE, slug: null, is_enabled: true },
         ])
         expect(await texts()).toEqual([
-          `${row.id} ${DE} description ${rich("Weiches Leinen.", "Aus Riga.")}`,
+          `${row!.id} ${DE} description ${rich("Weiches Leinen.", "Aus Riga.")}`,
         ])
 
         // The same row a second time.
@@ -648,9 +648,9 @@ medusaIntegrationTestRunner({
       })
 
       it("needs a description", async () => {
-        const [{ id: plain }] = await products().createProducts([
+        const { id: plain } = (await products().createProducts([
           { title: "Plain" },
-        ])
+        ]))[0]!
         const { id } = await create(plain)
 
         expect(problems(await post(`/${id}/publish`, { revision: 1 }))).toEqual(
@@ -661,9 +661,9 @@ medusaIntegrationTestRunner({
       })
 
       it("works for two products, which have no address to share", async () => {
-        const [{ id: cap }] = await products().createProducts([
+        const { id: cap } = (await products().createProducts([
           { title: "Cap", description: "Warm." },
-        ])
+        ]))[0]!
 
         await publish((await create()).id)
         const { entry, warnings } = await change("", {
@@ -698,10 +698,10 @@ medusaIntegrationTestRunner({
         await publish(id)
         const [row] = await rows("storefront_studio_product_description")
         const [stored] = await medusa().listTranslations({
-          reference_id: row.id,
+          reference_id: row!.id,
         })
         await medusa().updateTranslations({
-          id: stored.id,
+          id: stored!.id,
           translations: { description: rich("Anders") },
         })
 
@@ -818,7 +818,7 @@ medusaIntegrationTestRunner({
     })
 
     it("is named where an image of it is in use", async () => {
-      const [{ id: image }] = await service().createStorefrontStudioImages([
+      const { id: image } = (await service().createStorefrontStudioImages([
         {
           file_id: "linen.png",
           url: "https://example.com/linen.png",
@@ -830,7 +830,7 @@ medusaIntegrationTestRunner({
           alt: "",
           created_by: null,
         },
-      ])
+      ]))[0]!
       const { id } = await save(await create(), {
         blocks: [hero("Care", { image })],
       })
@@ -902,7 +902,7 @@ medusaIntegrationTestRunner({
       const visit = async (path: string) =>
         await api
           .get(`/store/content/entries/${path}`, storefront)
-          .catch(({ response }) => response)
+          .catch(({ response }: Row) => response)
       expect((await visit("page")).data).toMatchObject({
         count: 1,
         entries: [{ id: page.id }],

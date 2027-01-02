@@ -132,7 +132,7 @@ test("without redirects, the list says what they are for", async ({ page }) => {
     ["Create redirect", "Create redirect"],
   ]) {
     await page.getByRole("link", { name }).click()
-    await expect(drawer(page, title)).toBeVisible()
+    await expect(drawer(page, title!)).toBeVisible()
     await button(page, "Cancel").click()
     await expect(page).toHaveURL(`/app${PATH}`)
     await expect(page.getByRole("link", { name })).toBeFocused()

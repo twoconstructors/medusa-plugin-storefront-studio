@@ -1,5 +1,5 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { helpersOf, requestsOf, type Config } from "./helpers"
+import { helpersOf, requestsOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -136,7 +136,7 @@ medusaIntegrationTestRunner({
           type: "invalid_data",
           code: "invalid_content",
         })
-        expect(data.errors.map(({ path, code }) => [path, code])).toEqual([
+        expect(data.errors.map(({ path, code }: Row) => [path, code])).toEqual([
           ["translations.de-DE.slug", "invalid_slug"],
           ["translations.de-DE.fields.hide_from_search", "not_translatable"],
           [`blocks.${id}.translations.de-DE.button_link`, "invalid_link"],
@@ -179,8 +179,8 @@ medusaIntegrationTestRunner({
              || jsonb_build_object('blocks', jsonb_build_array(
                   (content->'blocks'->0) - 'translations'))`
         )
-        const [{ content }] =
-          await service().listStorefrontStudioEntryVersions()
+        const { content } =
+          (await service().listStorefrontStudioEntryVersions())[0]!
         expect(content).not.toHaveProperty("translations")
         expect(content.blocks[0]).not.toHaveProperty("translations")
 

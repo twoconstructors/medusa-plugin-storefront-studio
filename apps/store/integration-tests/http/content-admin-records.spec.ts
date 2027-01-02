@@ -14,7 +14,7 @@ medusaIntegrationTestRunner({
     const get = async (path: string, config: object = admin): Promise<Row> =>
       await api
         .get(`/admin/content/${path}`, config)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const post = async (path: string, body: object): Promise<Row> =>
       (await api.post(`/admin/content/entries${path}`, body, admin)).data.entry
 

@@ -1,6 +1,6 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { version } from "medusa-plugin-storefront-studio/package.json"
-import { helpersOf, type Config } from "./helpers"
+import { helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -34,7 +34,7 @@ medusaIntegrationTestRunner({
     })
 
     it("tells an admin the version and a newer one, and asks npm once", async () => {
-      const { status } = await api.get(URL).catch(({ response }) => response)
+      const { status } = await api.get(URL).catch(({ response }: Row) => response)
       expect(status).toBe(401)
       await api.get("/admin/content/storefronts", admin)
       expect(asked).toBe(0)

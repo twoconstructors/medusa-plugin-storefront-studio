@@ -146,7 +146,7 @@ medusaIntegrationTestRunner({
          values (?, 'linen', 'https://example.com/linen.png', 'linen.png', 'image/png', 1, 1, 1, '')`,
         [image]
       )
-      const { id, draft } = await create(shirt)
+      const { id, draft } = await create(shirt!)
       const { saved_at: _at, saved_by: _by, ...content } = draft
       const hero = (heading: string) => ({
         type: "hero",
@@ -192,7 +192,7 @@ medusaIntegrationTestRunner({
         admin
       )
       expect(data.deleted).toBe(true)
-      expect((await tryToCreate(shirt)).status).toBe(404)
+      expect((await tryToCreate(shirt!)).status).toBe(404)
     })
 
     it("goes for several at once, and no other one does", async () => {
@@ -202,9 +202,9 @@ medusaIntegrationTestRunner({
         "Plain",
         "Belt"
       )
-      await publish(await create(shirt))
-      await create(cap)
-      const kept = await publish(await create(belt))
+      await publish(await create(shirt!))
+      await create(cap!)
+      const kept = await publish(await create(belt!))
       const page = await change("", {
         type: "page",
         title: "About",
@@ -212,7 +212,7 @@ medusaIntegrationTestRunner({
       })
 
       // One of them has no description.
-      await deleteProducts(shirt, plain, cap)
+      await deleteProducts(shirt!, plain!, cap!)
 
       await until(() => events.length === 2)
       expect(events.map(({ product_id }) => product_id).sort()).toEqual(
@@ -226,12 +226,12 @@ medusaIntegrationTestRunner({
 
     it("does not stop the others when one fails", async () => {
       const [shirt, cap, belt] = await addProducts("Shirt", "Cap", "Belt")
-      const entry = await publish(await create(shirt))
-      await publish(await create(cap))
-      await publish(await create(belt))
-      const [{ id: rowId }] = (
+      const entry = await publish(await create(shirt!))
+      await publish(await create(cap!))
+      await publish(await create(belt!))
+      const { id: rowId } = (
         await rows("storefront_studio_product_description")
-      ).filter(({ entry_id }) => entry_id === entry.id)
+      ).filter(({ entry_id }) => entry_id === entry.id)[0]!
       const textsOf = async () =>
         (await medusa().listTranslations({ reference_id: rowId })).map(
           ({ translations }) => translations
@@ -246,17 +246,17 @@ medusaIntegrationTestRunner({
       jest
         .spyOn(medusa(), "deleteTranslations")
         .mockImplementation(async (ids: any, ...rest: any[]) => {
-          if ([ids].flat().includes(stored.id)) {
+          if ([ids].flat().includes(stored!.id)) {
             failures++
             throw new Error("Medusa is down")
           }
           return await (remove as any)(ids, ...rest)
         })
-      await deleteProducts(shirt, cap, belt)
+      await deleteProducts(shirt!, cap!, belt!)
 
       // They are deleted in any order.
       await until(() => failures === 1 && events.length === 2)
-      await untilDescribed(shirt)
+      await untilDescribed(shirt!)
       expect(await textsOf()).toEqual(texts)
       expect(await rows("storefront_studio_entry_version")).toHaveLength(2)
 
@@ -266,7 +266,7 @@ medusaIntegrationTestRunner({
         (
           await storefrontStudioDeleteProductDescriptionWorkflow(
             getContainer()
-          ).run({ input: { product_id: shirt } })
+          ).run({ input: { product_id: shirt! } })
         ).result.deleted
       expect(await run()).toMatchObject({ id: entry.id, product_id: shirt })
       expect(await everything()).toEqual(NOTHING)
@@ -276,36 +276,36 @@ medusaIntegrationTestRunner({
 
     it("stays when the delete is undone, or the product is there again", async () => {
       const [shirt, cap] = await addProducts("Shirt", "Cap")
-      const entry = await publish(await create(shirt))
-      await create(cap)
-      const before = (await everything()).storefront_studio_entry_version.filter(
+      const entry = await publish(await create(shirt!))
+      await create(cap!)
+      const before = (await everything()).storefront_studio_entry_version!.filter(
         ({ entry_id }) => entry_id === entry.id
       )
 
       await expect(
-        failingDeleteWorkflow(getContainer()).run({ input: { ids: [shirt] } })
+        failingDeleteWorkflow(getContainer()).run({ input: { ids: [shirt!] } })
       ).rejects.toMatchObject({ message: "A later step" })
-      expect((await products().retrieveProduct(shirt)).title).toBe("Shirt")
+      expect((await products().retrieveProduct(shirt!)).title).toBe("Shirt")
       // An event that comes late.
       await getContainer()
         .resolve(Modules.EVENT_BUS)
         .emit({ name: "product.deleted", data: { id: shirt } })
       // The events before this one have been handled then.
-      await deleteProducts(cap)
+      await deleteProducts(cap!)
 
-      await untilDescribed(shirt)
+      await untilDescribed(shirt!)
       await until(() => events.length > 0)
       expect(events).toMatchObject([{ product_id: cap }])
       expect(await rows("storefront_studio_entry_version")).toEqual(before)
-      expect(await create(shirt)).toEqual(entry)
+      expect(await create(shirt!)).toEqual(entry)
     })
 
     it("stays when the product is restored while the delete waits", async () => {
       const [shirt] = await addProducts("Shirt")
-      const entry = await publish(await create(shirt))
+      const entry = await publish(await create(shirt!))
       const before = await everything()
       // Without the event, so that only the run below is about it.
-      await products().softDeleteProducts([shirt])
+      await products().softDeleteProducts([shirt!])
       const holder = await dbConnection.transaction()
       await holder.raw(
         "select id from storefront_studio_entry where id = ? for update",
@@ -315,20 +315,20 @@ medusaIntegrationTestRunner({
       // It has seen that the product is gone, and waits for the entry.
       const deleting = storefrontStudioDeleteProductDescriptionWorkflow(
         getContainer()
-      ).run({ input: { product_id: shirt } })
+      ).run({ input: { product_id: shirt! } })
       await untilWaiting()
-      await products().restoreProducts([shirt])
+      await products().restoreProducts([shirt!])
       await holder.commit()
 
       expect((await deleting).result.deleted).toBeNull()
       expect(await everything()).toEqual(before)
-      expect(await create(shirt)).toEqual(entry)
+      expect(await create(shirt!)).toEqual(entry)
     })
 
     describe("a create at the same moment", () => {
       it("is refused when the product goes before it is stored", async () => {
         const [shirt, cap] = await addProducts("Shirt", "Cap")
-        await create(cap)
+        await create(cap!)
         const holder = await dbConnection.transaction()
         await holder.raw(
           "select pg_advisory_xact_lock(hashtextextended(?, 0))",
@@ -336,9 +336,9 @@ medusaIntegrationTestRunner({
         )
 
         // It has read the product, and waits for the lock.
-        const creating = tryToCreate(shirt)
+        const creating = tryToCreate(shirt!)
         await untilWaiting()
-        await deleteProducts(shirt, cap)
+        await deleteProducts(shirt!, cap!)
         // Nobody looks for the description of the first one again after this.
         await untilDescribed()
         await holder.commit()

@@ -89,11 +89,11 @@ medusaIntegrationTestRunner({
     const get = async (path: string, params: object = {}) =>
       await api
         .get(path, { ...admin, params })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const post = async (path: string, body: object = {}) =>
-      await api.post(path, body, admin).catch(({ response }) => response)
+      await api.post(path, body, admin).catch(({ response }: Row) => response)
     const remove = async (path: string) =>
-      await api.delete(path, admin).catch(({ response }) => response)
+      await api.delete(path, admin).catch(({ response }: Row) => response)
     /** The answer to a request that has to succeed. */
     const ok = async (request: Promise<any>): Promise<Row> => {
       const { status, data } = await request
@@ -441,7 +441,7 @@ medusaIntegrationTestRunner({
           { title, description: "Soft." },
         ])
         const { entry } = await ok(
-          post(ENTRIES, { type: "product", product_id: product.id })
+          post(ENTRIES, { type: "product", product_id: product!.id })
         )
         const { saved_at: _at, saved_by: _by, ...draft } = entry.draft
         await ok(
@@ -449,7 +449,7 @@ medusaIntegrationTestRunner({
         )
         return {
           id: entry.id as string,
-          product_id: product.id,
+          product_id: product!.id,
           collection_id: null,
           category_id: null,
         }
