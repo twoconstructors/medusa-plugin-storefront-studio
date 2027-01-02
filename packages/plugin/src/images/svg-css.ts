@@ -16,14 +16,14 @@ export function findUnsafeCss(css: string): string | null {
   if (css.includes("\\")) {
     return "\\"
   }
-  for (const [rule, name] of css.matchAll(/@([\w-]*)/g)) {
+  for (const [rule, name = ""] of css.matchAll(/@([\w-]*)/g)) {
     if (!CSS_RULES.has(name.toLowerCase())) {
       return rule
     }
   }
   for (let at = css.indexOf("("); at !== -1; at = css.indexOf("(", at + 1)) {
     let start = at
-    while (start > 0 && NAME_CHARACTER.test(css[start - 1])) {
+    while (start > 0 && NAME_CHARACTER.test(css.charAt(start - 1))) {
       start -= 1
     }
     // `@media(` is a rule, which was checked above, and not a function.

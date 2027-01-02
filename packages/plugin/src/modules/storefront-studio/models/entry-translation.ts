@@ -2,7 +2,8 @@ import { model } from "@medusajs/framework/utils"
 import { defineModel, entryColumns } from "../columns"
 
 /**
- * How far the translations of an entry's draft are in a language, for lists. A
+ * How far the translations of an entry's draft are in a language, and its address
+ * there, for lists and for what looks at many drafts. A
  * language that the draft does not name has no row of its own.
  */
 export const StorefrontStudioEntryTranslation = defineModel(
@@ -11,6 +12,8 @@ export const StorefrontStudioEntryTranslation = defineModel(
     ...entryColumns("sftrans"),
     /** `null` for every language without a row. */
     locale: model.text().nullable(),
+    /** The address that the draft has in the language. `""` for the original's. */
+    slug: model.text().default(""),
     /** The texts that are filled in in the original. */
     total: model.number(),
     missing: model.number(),

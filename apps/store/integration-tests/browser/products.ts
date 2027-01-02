@@ -18,7 +18,9 @@ type NewProduct = {
 /** With products and collections of the test's own, which are gone after it. */
 export const test = base.extend<{
   /** Makes products in Medusa, and gives back their ids. */
-  makeProducts: (...products: (string | NewProduct)[]) => Promise<string[]>
+  makeProducts: <Products extends (string | NewProduct)[]>(
+    ...products: Products
+  ) => Promise<{ [Place in keyof Products]: string }>
   makeCollection: (title: string) => Promise<string>
   /** Deletes what is at the path of an admin route. */
   remove: (path: string) => Promise<void>
@@ -39,7 +41,7 @@ export const test = base.extend<{
         idOf(typeof product === "string" ? product : product.title)
       )
       made.push(...ids)
-      return ids
+      return ids as { [Place in keyof typeof products]: string }
     })
     if (made.length > 0) {
       await post("/admin/products/batch", { delete: made })

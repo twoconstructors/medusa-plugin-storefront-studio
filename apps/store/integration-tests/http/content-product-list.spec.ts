@@ -5,30 +5,28 @@ import { MedusaModule } from "@medusajs/framework/modules-sdk"
 import { Modules, ProductStatus } from "@medusajs/framework/utils"
 import {
   createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
   linkProductsToSalesChannelWorkflow,
 } from "@medusajs/medusa/core-flows"
 import { GET } from "medusa-plugin-storefront-studio/api/admin/content/products/route"
+import { DE, ENTRIES, helpersOf, rich, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
 const PRODUCTS = "/admin/content/products"
-const ENTRIES = "/admin/content/entries"
-const DE = "de-DE"
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    let admin: { headers: Record<string, string> }
-    let userId: string
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const { products, setStoreLocales, signIn } = helpersOf(suite)
 
-    const products = () => getContainer().resolve(Modules.PRODUCT)
+    let admin: Config
+    let userId: string
 
     /** The answer to a request, also when it is an error. */
     const list = async (params: object = {}): Promise<Row> =>
       await api
         .get(PRODUCTS, { ...admin, params })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     /** The answer to a request that has to succeed. */
     const found = async (params: object = {}): Promise<Row> => {
       const { status, data } = await list(params)
@@ -41,12 +39,12 @@ medusaIntegrationTestRunner({
     /** The titles in the answer, with the number of products on all pages. */
     const titles = async (params: object) => {
       const { count, products } = await found(params)
-      return [count, products.map(({ title }) => title)]
+      return [count, products.map(({ title }: Row) => title)]
     }
     const post = async (path: string, body: object = {}): Promise<Row> => {
       const { status, data } = await api
         .post(`${ENTRIES}${path}`, body, admin)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
       expect({ path, status, errors: data.errors }).toEqual({
         path,
         status: 200,
@@ -56,7 +54,7 @@ medusaIntegrationTestRunner({
 
     let productCount = 0
     const addProduct = async (title: string, more: object = {}) => {
-      const [{ id }] = await products().createProducts([
+      const { id } = (await products().createProducts([
         {
           title,
           // No two products can share one.
@@ -64,14 +62,9 @@ medusaIntegrationTestRunner({
           description: "Medusa's own.",
           ...more,
         },
-      ])
+      ]))[0]!
       return id
     }
-    const rich = (text: string) =>
-      JSON.stringify({
-        type: "doc",
-        content: [{ type: "paragraph", content: [{ type: "text", text }] }],
-      })
     const describeProduct = async (product_id: string): Promise<Row> =>
       await post("", { type: "product", product_id })
     const save = async (id: string, revision: number, content: object = {}) =>
@@ -102,33 +95,10 @@ medusaIntegrationTestRunner({
       ])
 
     beforeEach(async () => {
-      const email = "anna@example.com"
-      const password = "supersecret"
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: { email, password } })
-      const { result: user } = await createUserAccountWorkflow(
-        getContainer()
-      ).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email, first_name: "Anna" },
-        },
-      })
-      userId = user.id
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password,
-      })
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = getContainer().resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: ["en-US", DE].map((locale_code) => ({
-          locale_code,
-        })),
-      })
+      const anna = await signIn("Anna")
+      admin = anna
+      userId = anna.userId
+      await setStoreLocales("en-US", DE)
     })
 
     afterEach(() => {
@@ -175,7 +145,7 @@ medusaIntegrationTestRunner({
               description: "Medusa's own.",
               thumbnail: "https://example.com/shirt.jpg",
               status: "published",
-              created_at: new Date(medusas.created_at).toISOString(),
+              created_at: new Date(medusas!.created_at).toISOString(),
               sales_channel_ids: channels.map(({ id }) => id).sort(),
               entry: {
                 id,
@@ -348,7 +318,7 @@ medusaIntegrationTestRunner({
           expect([q, ...(await titles({ q, order: "title" }))]).toEqual([
             q,
             data.count,
-            data.products.map(({ title }) => title),
+            data.products.map(({ title }: Row) => title),
           ])
         }
         expect(await titles({ q: "linen", order: "title" })).toEqual([
@@ -412,7 +382,7 @@ medusaIntegrationTestRunner({
           ["Cherry", "2026-01-01"],
           ["Apple", "2026-01-03"],
         ]) {
-          await setCreated(await addProduct(title), created)
+          await setCreated(await addProduct(title!), created!)
         }
 
         for (const [order, expected] of [
@@ -451,7 +421,7 @@ medusaIntegrationTestRunner({
                 offset,
               })
               expect(count).toBe(6)
-              return products.map(({ id }) => id)
+              return products.map(({ id }: Row) => id)
             }
             const pages = [...(await pageOf(0)), ...(await pageOf(3))]
             expect([...pages].sort()).toEqual([...ids].sort())
@@ -534,7 +504,7 @@ medusaIntegrationTestRunner({
       const shirt = await addProduct("Shirt")
       await addProduct("Towel")
       await linkProductsToSalesChannelWorkflow(getContainer()).run({
-        input: { id: channels[0].id, add: [shirt] },
+        input: { id: channels[0]!.id, add: [shirt] },
       })
       /** What the route answers after Medusa's check of the role's permissions. */
       const channelsFor = async (permissions?: string[]) => {
@@ -553,7 +523,7 @@ medusaIntegrationTestRunner({
         ])
       }
       const all = [
-        ["Shirt", [channels[0].id]],
+        ["Shirt", [channels[0]!.id]],
         ["Towel", []],
       ]
       // A store without roles.
@@ -595,13 +565,13 @@ medusaIntegrationTestRunner({
       )
       await dbConnection.raw(
         `insert into storefront_studio_entry_version
-           (id, entry_id, number, status, revision, title, slug, content)
+           (id, entry_id, number, status, revision, title, slug, entry_ids, block_ids, content)
          select 'sfver_' || n || '_' || number, 'sfentry_' || n,
            nullif(number, 0),
            case when number = 0 then 'draft' else 'published' end,
            -- The draft of every third one was saved after its last publish.
            case when number = 0 then 3 + (n % 3 = 2)::int else number end,
-           '', '', ?::jsonb
+           '', '', '{}', '{}', ?::jsonb
          from generate_series(1, 10000) n, generate_series(0, 3) number
          where number = 0 or n % 3 > 0`,
         [
@@ -622,16 +592,17 @@ medusaIntegrationTestRunner({
         published: 3_334,
         changed: 3_333,
       }
-      const statuses = Object.keys(counts)
+      const statuses = Object.keys(counts) as (keyof typeof counts)[]
       const slow: object[] = []
-      for (const status of [
+      const filters: (typeof statuses | undefined)[] = [
         undefined,
         ...statuses.map((status) => [status]),
         ["draft", "none"],
         ["published", "changed"],
         ["draft", "published", "changed"],
         statuses,
-      ]) {
+      ]
+      for (const status of filters) {
         const wanted = status ?? statuses
         const count = wanted.reduce((sum, status) => sum + counts[status], 0)
         for (const more of [

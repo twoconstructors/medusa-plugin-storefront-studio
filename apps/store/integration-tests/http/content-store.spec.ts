@@ -1,29 +1,28 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
-import {
-  STOREFRONT_STUDIO_MODULE,
-  type StorefrontStudioService,
-} from "medusa-plugin-storefront-studio/modules/storefront-studio"
-import {
-  storefrontStudioCreateEntryWorkflow,
-  storefrontStudioPublishEntryWorkflow,
-  storefrontStudioSaveDraftWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import { helpersOf, shownImage, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
 const URL = "/store/content/entries"
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Storefront = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      runCreate: createDraft,
+      runSave: save,
+      runPublish: publish,
+      createStorefront,
+      createChannels,
+      untilWaiting,
+      addImage,
+    } = helpersOf(suite)
+
     /** Its key has the webshop only. */
-    let storefront: Storefront
+    let storefront: Config
     /** The ids of three sales channels. */
     let webshop: string
     let outlet: string
@@ -31,53 +30,11 @@ medusaIntegrationTestRunner({
 
     /** The answer to a request, also when it is an error. */
     const get = async (path: string, config: object = storefront) =>
-      await api.get(`${URL}${path}`, config).catch(({ response }) => response)
-
-    const createDraft = async (content: object) => {
-      const { result } = await storefrontStudioCreateEntryWorkflow(
-        getContainer()
-      ).run({
-        input: { type: "page", content, user_id: null },
-      })
-      return result.entry
-    }
-    const save = async (id: string, revision: number, content: object) =>
-      await storefrontStudioSaveDraftWorkflow(getContainer()).run({
-        input: { id, revision, content, user_id: null },
-      })
-    const publish = async (id: string, revision = 1) => {
-      const { result } = await storefrontStudioPublishEntryWorkflow(
-        getContainer()
-      ).run({
-        input: { id, revision, user_id: null },
-      })
-      return result.entry
-    }
+      await api.get(`${URL}${path}`, config).catch(({ response }: Row) => response)
     /** A page that is live. */
     const createLive = async (title: string, slug: string, content = {}) =>
       await publish((await createDraft({ title, slug, ...content })).id)
 
-    const addImage = async (id: string) =>
-      await getContainer()
-        .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-        .addImage({
-          id,
-          file_id: `${id}.png`,
-          url: `https://files.example.com/${id}.png`,
-          name: `${id}.png`,
-          type: "image/png",
-          size: 70,
-          width: 1,
-          height: 1,
-          created_by: null,
-        })
-    /** The same image in an answer. */
-    const imageOf = (id: string) => ({
-      url: `https://files.example.com/${id}.png`,
-      alt: "",
-      width: 1,
-      height: 1,
-    })
 
     const hero = (heading: string, fields: object = {}) => ({
       type: "hero",
@@ -103,34 +60,13 @@ medusaIntegrationTestRunner({
       fields: { content: JSON.stringify(document) },
     })
 
-    /** The requests of a storefront whose key has these channels. */
-    const createStorefront = async (channelIds: string[]) => {
-      const container = getContainer()
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      if (channelIds.length > 0) {
-        await linkSalesChannelsToApiKeyWorkflow(container).run({
-          input: { id: keys[0].id, add: channelIds },
-        })
-      }
-      return { headers: { "x-publishable-api-key": keys[0].token } }
-    }
-
     beforeEach(async () => {
-      const { result } = await createSalesChannelsWorkflow(getContainer()).run({
-        input: {
-          salesChannelsData: ["Webshop", "Outlet", "Wholesale"].map(
-            (name) => ({ name })
-          ),
-        },
-      })
-      ;[webshop, outlet, wholesale] = ["Webshop", "Outlet", "Wholesale"].map(
-        (name) => result.find((channel) => channel.name === name)!.id
+      ;[webshop, outlet, wholesale] = await createChannels(
+        "Webshop",
+        "Outlet",
+        "Wholesale"
       )
-      storefront = await createStorefront([webshop])
+      storefront = await createStorefront(webshop)
     })
 
     it("refuses a request without a publishable key", async () => {
@@ -152,8 +88,8 @@ medusaIntegrationTestRunner({
     describe("one entry", () => {
       it("has its fields and its blocks in order", async () => {
         const document = paragraph("Read this", "https://example.com/a")
-        await addImage("image_1")
-        await addImage("image_2")
+        await addImage("image_1", { id: "image_1" })
+        await addImage("image_2", { id: "image_2" })
         const entry = await createLive("About us", "about-us", {
           fields: {
             seo_title: "About",
@@ -192,7 +128,7 @@ medusaIntegrationTestRunner({
             fields: {
               seo_title: "About",
               seo_description: "",
-              seo_image: imageOf("image_1"),
+              seo_image: shownImage("image_1"),
               hide_from_search: true,
             },
             blocks: [
@@ -202,7 +138,7 @@ medusaIntegrationTestRunner({
                 fields: {
                   heading: "Hello",
                   text: "Welcome",
-                  image: imageOf("image_2"),
+                  image: shownImage("image_2"),
                   button_label: "Contact",
                   button_link: { url: "/contact" },
                 },
@@ -279,7 +215,7 @@ medusaIntegrationTestRunner({
         for (const answer of answers) {
           expect(answer).toEqual({
             status: 404,
-            data: { type: "not_found", message: answers[0].data.message },
+            data: { type: "not_found", message: answers[0]!.data.message },
           })
         }
       })
@@ -334,15 +270,7 @@ medusaIntegrationTestRunner({
           "lock table storefront_studio_hero in access exclusive mode"
         )
         const request = get("/page/about")
-        let waiting = 0
-        for (let tries = 0; waiting < 1 && tries < 100; tries++) {
-          await new Promise((resolve) => setTimeout(resolve, 50))
-          const { rows } = await dbConnection.raw(
-            `select count(*)::int as count from pg_stat_activity
-             where datname = current_database() and wait_event_type = 'Lock'`
-          )
-          waiting = rows[0].count
-        }
+        await untilWaiting()
         await publisher.raw(
           "update storefront_studio_entry set title = 'New' where id = ?",
           [id]
@@ -355,7 +283,6 @@ medusaIntegrationTestRunner({
 
         const { data } = await request
 
-        expect(waiting).toBe(1)
         expect(data.entry).toMatchObject({
           title: "Old",
           blocks: [{ fields: { heading: "Old" } }],
@@ -369,7 +296,7 @@ medusaIntegrationTestRunner({
 
     describe("the list", () => {
       it("has the live entries without blocks, the last published first", async () => {
-        await addImage("image_1")
+        await addImage("image_1", { id: "image_1" })
         const first = await createLive("First", "first", {
           fields: { seo_title: "One", seo_image: "image_1" },
           blocks: [hero("A")],
@@ -418,7 +345,7 @@ medusaIntegrationTestRunner({
               fields: {
                 seo_title: "One",
                 seo_description: "",
-                seo_image: imageOf("image_1"),
+                seo_image: shownImage("image_1"),
                 hide_from_search: false,
               },
             },
@@ -474,14 +401,14 @@ medusaIntegrationTestRunner({
 
     describe("sales channels", () => {
       /** The titles in a list, whose `count` has to agree. */
-      const titles = async (from: Storefront, query = "") => {
+      const titles = async (from: Config, query = "") => {
         const { status, data } = await get(`/page${query}`, from)
         expect(status).toBe(200)
         expect(data.count).toBe(data.entries.length)
         return data.entries.map(({ title }: { title: string }) => title)
       }
       /** The title of the page at an address, or the error's status. */
-      const visit = async (from: Storefront, path: string) => {
+      const visit = async (from: Config, path: string) => {
         const { status, data } = await get(`/page/${path}`, from)
         return status === 200 ? data.entry.title : status
       }
@@ -507,7 +434,7 @@ medusaIntegrationTestRunner({
           expect((await get(`/page/${slug}`)).status).toBe(200)
         }
 
-        const other = await createStorefront([outlet])
+        const other = await createStorefront(outlet)
         expect(await titles(other)).toEqual(["Everywhere", "Both", "Outlet"])
         expect(await visit(other, "outlet")).toBe("Outlet")
         expect(await visit(other, "webshop")).toBe(404)
@@ -517,7 +444,7 @@ medusaIntegrationTestRunner({
         const { id } = await createLive("About", "about", {
           sales_channel_ids: [webshop],
         })
-        const other = await createStorefront([outlet])
+        const other = await createStorefront(outlet)
 
         await save(id, 1, {
           title: "About",
@@ -538,7 +465,7 @@ medusaIntegrationTestRunner({
         await createLive("Outlet", "about", { sales_channel_ids: [outlet] })
 
         expect(await visit(storefront, "about")).toBe("Webshop")
-        expect(await visit(await createStorefront([outlet]), "about")).toBe(
+        expect(await visit(await createStorefront(outlet), "about")).toBe(
           "Outlet"
         )
       })
@@ -569,7 +496,7 @@ medusaIntegrationTestRunner({
 
       it("are needed on the key", async () => {
         await createLive("Everywhere", "everywhere")
-        const without = await createStorefront([])
+        const without = await createStorefront()
 
         for (const path of [
           "/page",
@@ -586,7 +513,7 @@ medusaIntegrationTestRunner({
       })
 
       it("of one key are listed together, each page once", async () => {
-        const several = await createStorefront([webshop, outlet])
+        const several = await createStorefront(webshop, outlet)
         await createLive("Both", "both", {
           sales_channel_ids: [webshop, outlet],
         })
@@ -617,7 +544,7 @@ medusaIntegrationTestRunner({
       })
 
       it("of one key have to be told apart where an address has two pages", async () => {
-        const several = await createStorefront([webshop, outlet])
+        const several = await createStorefront(webshop, outlet)
         await createLive("Webshop", "about", { sales_channel_ids: [webshop] })
         await createLive("Outlet", "about", { sales_channel_ids: [outlet] })
         await createLive("Both", "both", {
@@ -638,12 +565,12 @@ medusaIntegrationTestRunner({
         // One page in both channels is not two.
         expect(await visit(several, "both")).toBe("Both")
         // The other page is in no channel of this key.
-        const other = await createStorefront([webshop, wholesale])
+        const other = await createStorefront(webshop, wholesale)
         expect(await visit(other, "about")).toBe("Webshop")
       })
 
       it("are in no answer", async () => {
-        const several = await createStorefront([webshop, outlet])
+        const several = await createStorefront(webshop, outlet)
         await createLive("Webshop", "about", { sales_channel_ids: [webshop] })
         await createLive("Outlet", "about", { sales_channel_ids: [outlet] })
         await createLive("Both", "both", {

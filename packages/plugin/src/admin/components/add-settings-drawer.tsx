@@ -1,3 +1,5 @@
+import { touched } from "../lib/api/query-keys"
+import { useRefresh } from "../lib/api/request"
 import {
   Button,
   Drawer,
@@ -13,10 +15,9 @@ import { useTranslation } from "react-i18next"
 import {
   createSettings,
   loadSettingsSets,
-  useRefreshSets,
   type SettingsSets,
-} from "../lib/settings-sets"
-import { useErrorText } from "../lib/use-error-text"
+} from "../lib/api/settings-sets"
+import { useErrorText } from "../lib/texts/use-error-text"
 import { Failure } from "./failure"
 import { focusAddSettings } from "./settings-bar"
 
@@ -46,7 +47,7 @@ export const AddSettingsDrawer = ({
   const text = (key: string, values: Record<string, unknown> = {}) =>
     t(`storefrontStudio.settings.sets.add.${key}`, values)
   const errorText = useErrorText()
-  const refresh = useRefreshSets()
+  const refresh = useRefresh(touched.settings)
   const id = useId()
 
   const options = known.channels.map((channel) => ({

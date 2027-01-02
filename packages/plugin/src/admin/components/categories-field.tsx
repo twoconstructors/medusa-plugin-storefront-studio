@@ -1,16 +1,16 @@
 import { CheckMini, Plus, XMarkMini } from "@medusajs/icons"
 import { Badge, Button, Input, Popover, Text } from "@medusajs/ui"
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useContentPermissions } from "../lib/content-permissions"
+import { useContentPermissions } from "../lib/api/content-permissions"
 import {
   useCategoryNames,
   useCreateCategory,
   usePostCategories,
-} from "../lib/post-categories"
-import { useErrorText } from "../lib/use-error-text"
-import { useNextFocus } from "../lib/use-next-focus"
-import { asShown, usePageTitle } from "../lib/use-page-title"
+} from "../lib/api/post-categories"
+import { useErrorText } from "../lib/texts/use-error-text"
+import { useNextFocus } from "../lib/hooks/use-next-focus"
+import { asShown, usePageTitle } from "../lib/texts/use-page-title"
 import { ActionButton } from "./action-button"
 import { ErrorHint, type ControlProps } from "./form-field"
 import { isFoundBy, moveWithArrows, Option } from "./list-filters"
@@ -41,7 +41,9 @@ export const CategoriesField = ({
   // A category is there only a while after it was asked for. Until then others can be
   // chosen, and the list or even the whole form can be closed.
   const latest = useRef({ value, onChange })
-  latest.current = { value, onChange }
+  useLayoutEffect(() => {
+    latest.current = { value, onChange }
+  })
   const createAndChoose = async (title: string): Promise<boolean> => {
     const id = await create(title)
     if (id !== undefined) {

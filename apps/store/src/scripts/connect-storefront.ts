@@ -28,7 +28,7 @@ export default async function connectStorefront({ container }: ExecArgs) {
     logger.warn("The store has no publishable API key for the storefront.")
     return
   }
-  if (tokens.includes(KEY.exec(content)?.[1].trim() ?? "")) {
+  if (tokens.includes(KEY.exec(content)?.[1]?.trim() ?? "")) {
     logger.info("The storefront has a publishable API key already.")
     return
   }

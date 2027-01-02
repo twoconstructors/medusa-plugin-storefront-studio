@@ -9,3 +9,8 @@ export const CONTENT_RESOURCE = "storefront_content"
 
 /** What a role needs to open content at all. */
 export const READ_CONTENT = `${CONTENT_RESOURCE}:read`
+
+/** And for the library, the form messages and the products, which are Medusa's own. */
+export const READ_IMAGES = "file:read"
+export const READ_MESSAGES = "customer:read"
+export const READ_PRODUCTS = ["product:read", READ_CONTENT]

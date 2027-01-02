@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test"
 import { ENTRIES } from "./editor"
 import { hero, paragraph, previewAddress } from "./preview"
 import { test as base } from "./products"
-import { expect, setLocales } from "./test"
+import { expect } from "./test"
 
 const DE = "de-DE"
 /** The language of the originals, which is the store's `defaultLocale`. */
@@ -20,8 +20,6 @@ const test = base.extend<{
   /** Creates a product's description, saves it, and gives back its entry's id. */
   describe: (productId: string, draft: Draft) => Promise<string>
   previewOf: (id: string, locale?: string) => Promise<string>
-  /** Chooses the store's languages, which the test's end takes out again. */
-  setLanguages: (...codes: string[]) => Promise<void>
   /** Translates a product in Medusa. */
   translate: (id: string, locale: string, texts: object) => Promise<void>
 }>({
@@ -69,10 +67,6 @@ const test = base.extend<{
         ...(locale && { locale }),
       })
     })
-  },
-  setLanguages: async ({ get, post }, use) => {
-    await use((...codes) => setLocales(get, post, ...codes))
-    await setLocales(get, post)
   },
   translate: async ({ post }, use) => {
     await use(async (reference_id, locale_code, translations) => {

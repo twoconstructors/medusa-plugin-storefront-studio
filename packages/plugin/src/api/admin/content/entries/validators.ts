@@ -5,7 +5,7 @@ import {
   entryMarks,
   entryOrders,
   translationStates,
-} from "../../../../modules/storefront-studio/entries"
+} from "../../../../modules/storefront-studio/domain/entries"
 import { dateFilter, oneOrSeveral, searchText } from "../../../utils/filter-query"
 import { pageQuery } from "../../../utils/page-query"
 

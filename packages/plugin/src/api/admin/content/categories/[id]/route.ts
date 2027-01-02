@@ -8,9 +8,10 @@ import { entryOf } from "../../records/record-entry"
 
 /** A product category of Medusa, with a summary of its content. */
 export async function GET(
-  { params: { id }, scope }: AuthenticatedMedusaRequest,
+  { params, scope }: AuthenticatedMedusaRequest,
   res: MedusaResponse
 ): Promise<void> {
+  const id = params.id!
   const [described] = await describeCategories(scope, [id])
   const [category] = await scope
     .resolve(Modules.PRODUCT)

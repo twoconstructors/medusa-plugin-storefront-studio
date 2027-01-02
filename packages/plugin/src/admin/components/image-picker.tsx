@@ -3,28 +3,30 @@ import { Button, Drawer, Heading, Input } from "@medusajs/ui"
 import {
   useContext,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ComponentProps,
 } from "react"
 import { useTranslation } from "react-i18next"
-import { useFirstQuestion } from "../lib/first-question"
+import { useFirstQuestion } from "../lib/hooks/first-question"
 import { ImageSavedContext } from "../lib/image-saved"
+import { useContentPermissions } from "../lib/api/content-permissions"
 import {
   mediaUploads,
   useImages,
   useImageUploads,
   useSaveImage,
   type ListedImage,
-} from "../lib/images"
-import { useLanguages } from "../lib/languages"
-import { withShortNames } from "../lib/short-names"
-import type { ChosenFile } from "../lib/upload-queue"
-import { isMissing } from "../lib/use-error-text"
-import { useImageFailureText } from "../lib/use-image-failure-text"
-import { useDialogListQuery } from "../lib/use-list-query"
-import { useOriginalText } from "../lib/use-original-text"
-import { asShown } from "../lib/use-page-title"
+} from "../lib/api/images"
+import { useLanguages } from "../lib/api/languages"
+import { withShortNames } from "../lib/texts/short-names"
+import type { ChosenFile } from "../lib/api/upload-queue"
+import { isMissing } from "../lib/api/errors"
+import { useImageFailureText } from "../lib/texts/use-image-failure-text"
+import { useDialogListQuery } from "../lib/hooks/use-list-query"
+import { useOriginalText } from "../lib/texts/use-original-text"
+import { asShown } from "../lib/texts/use-page-title"
 import { ActionButton } from "./action-button"
 import { AskPrompt } from "./ask-prompt"
 import { useFileDrop } from "./file-drop"
@@ -65,6 +67,9 @@ export const ImagePicker = ({
 }) => {
   const { t } = useTranslation()
   const failureText = useImageFailureText()
+  const { reasonNotTo } = useContentPermissions("file")
+  const notToUpload = reasonNotTo("create")
+  const notToSave = reasonNotTo("update")
   const onImageSaved = useContext(ImageSavedContext)
   const languages = useLanguages().data
   const originalText = useOriginalText(
@@ -143,7 +148,7 @@ export const ImagePicker = ({
     // A new image is the first one then.
     list.reset()
   }
-  useEffect(() => {
+  const takeFirst = useEffectEvent(() => {
     // In the order of the files, and not of who is done first.
     const first = awaited
       .map((id) => own.find((upload) => upload.id === id))
@@ -156,9 +161,14 @@ export const ImagePicker = ({
         })
       )
     }
-  }, [uploads, awaited])
+  })
+  // The queue is outside of React, and tells of an upload when it is done.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => takeFirst(), [uploads, awaited])
   useEffect(() => () => mediaUploads.clearDone(), [])
-  const { isOver, target, input, choose: chooseFiles } = useFileDrop(upload)
+  const { isOver, target, input, choose: chooseFiles } = useFileDrop(upload, {
+    isOff: notToUpload !== undefined,
+  })
 
   const use = () => {
     if (!chosen || save.isPending || isGone) {
@@ -245,7 +255,9 @@ export const ImagePicker = ({
             images={images}
             empty={
               <div className="sfs-drop sfs-no-pages sfs-no-images">
-                <NoImagesText text={t("storefrontStudio.media.picker.empty")} />
+                <NoImagesText
+                  text={notToUpload ?? t("storefrontStudio.media.picker.empty")}
+                />
               </div>
             }
           >
@@ -288,7 +300,7 @@ export const ImagePicker = ({
                     : t("storefrontStudio.media.image.alt")
                 }
                 error={undefined}
-                hint={t("storefrontStudio.media.picker.altHint")}
+                hint={notToSave ?? t("storefrontStudio.media.picker.altHint")}
               >
                 {(control) => (
                   <Input
@@ -296,7 +308,7 @@ export const ImagePicker = ({
                     className="sfs-input"
                     autoComplete="off"
                     placeholder={t("storefrontStudio.media.image.altExample")}
-                    readOnly={save.isPending || isGone}
+                    readOnly={save.isPending || isGone || notToSave !== undefined}
                     value={typed ?? chosen.alt}
                     onChange={(event) => {
                       setAwaited([])
@@ -310,17 +322,16 @@ export const ImagePicker = ({
         </Drawer.Body>
         <Drawer.Footer>
           {input}
-          <Button
+          <ActionButton
             ref={uploadButton}
-            type="button"
-            size="small"
             variant="secondary"
             className="sfs-picker-upload"
+            reason={notToUpload}
             onClick={chooseFiles}
           >
             <ArrowUpTray aria-hidden />
             {t("storefrontStudio.media.upload")}
-          </Button>
+          </ActionButton>
           <Button
             type="button"
             size="small"

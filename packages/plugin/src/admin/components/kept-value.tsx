@@ -2,27 +2,27 @@ import { Button } from "@medusajs/ui"
 import { use, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError, DefinitionDescription } from "../../definitions"
-import type { EditedBlock } from "../lib/blocks"
+import type { EditedBlock } from "../lib/draft/blocks"
 import {
   labelFromName,
   useDefinitionTexts,
   type DefinitionGroup,
-} from "../lib/definitions"
-import { leftoverPath, type DraftParts } from "../lib/draft-parts"
-import { useTypeTexts } from "../lib/type-texts"
+} from "../lib/texts/definitions"
+import { leftoverPath, type DraftParts } from "../lib/draft/draft-parts"
+import { useTypeTexts } from "../lib/texts/type-texts"
 import {
   leftoversOf,
   withoutLeftover,
   type LeftoverOwner,
-} from "../lib/leftovers"
-import { useContentErrorText } from "../lib/use-content-error-text"
-import { useCopy } from "../lib/use-copy"
+} from "../lib/draft/leftovers"
+import { useContentErrorText } from "../lib/texts/use-content-error-text"
+import { useCopy } from "../lib/hooks/use-copy"
 import {
   joinParts,
   LanguagesContext,
   useReadable,
   type Part,
-} from "../lib/use-readable"
+} from "../lib/texts/use-readable"
 import { AskPrompt } from "./ask-prompt"
 import { controlAt, ErrorHint } from "./form-field"
 
@@ -113,7 +113,7 @@ export const KeptValue = ({
               name: label,
             })}
             onClick={() =>
-              copy(
+              void copy(
                 joinParts(parts),
                 t("storefrontStudio.editor.changes.copied", { name: label })
               )

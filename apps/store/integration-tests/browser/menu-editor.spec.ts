@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test"
 import { changesDialog, ENTRIES, liveMessage, prompt, publishSummary, putFinger, startingWith, summary, tapHeight } from "./editor"
 import { DE, item, PATH, test, toast } from "./menus"
 import { tooWide } from "./settings"
-import { expect, openAdmin, PHONE } from "./test"
+import { expect, openAdmin, PHONE, type Row } from "./test"
 
 const form = (page: Page) => page.locator(".sfs-menu-editor")
 const button = (page: Page, name: string) =>
@@ -62,7 +62,7 @@ async function pick(page: Page, field: string, value: string, title?: string) {
 const storedTree =
   (get: (path: string) => Promise<any>, id: string) => async () =>
     (await get(`${ENTRIES}/${id}`)).entry.draft.fields.items.map(
-      ({ fields }) => ">".repeat(fields.depth) + fields.label
+      ({ fields }: Row) => ">".repeat(fields.depth) + fields.label
     )
 
 const SHOP = [
@@ -469,8 +469,13 @@ test("a menu is renamed and deleted from its page", async ({
   const actions = button(page, "Menu actions")
   await actions.click()
   await page.getByRole("menuitem", { name: "Rename" }).click()
-  await prompt(page).getByRole("textbox").fill("Top menu")
-  await prompt(page).getByRole("button", { name: "Rename" }).click()
+  const name = prompt(page).getByRole("textbox", { name: "Name" })
+  const rename = prompt(page).getByRole("button", { name: "Rename" })
+  await expect(name).toHaveValue("Main menu")
+  await name.fill("  ")
+  await expect(rename).toBeDisabled()
+  await name.fill(" Top menu ")
+  await rename.click()
   await expect(page.getByRole("heading", { name: "Top menu" })).toBeVisible()
   await expect(actions).toBeFocused()
   await expect(progress(page)).toHaveText("Saved")

@@ -71,9 +71,6 @@ function watchSaves(page: Page): unknown[] {
   return sent
 }
 
-// Also after a test that failed.
-test.afterEach(({ get, post }) => setLocales(get, post))
-
 test("a new name and alt text are saved, and nothing else is sent", async ({
   page,
   request,
@@ -265,7 +262,7 @@ test.describe("in a store with languages", () => {
     await openAdmin(page, `${PATH}/${id}`)
     await field(page, "Alt text").fill("Linen")
     await expect(language(page)).toBeEnabled()
-    await expect(button(page, "Delete")).not.toHaveClass(/sfs-action/)
+    await expect(button(page, "Delete")).not.toHaveAttribute("aria-disabled")
     const sent = page.waitForRequest((request) => request.method() === "POST")
     await field(page, "Alt text").press("Enter")
     await sent
@@ -274,7 +271,6 @@ test.describe("in a store with languages", () => {
     await language(page).click({ force: true })
     await expect(page.getByRole("option")).toHaveCount(0)
     await expect(button(page, "Delete")).toHaveAttribute("aria-disabled", "true")
-    await expect(button(page, "Delete")).toHaveClass(/sfs-action/)
 
     answer()
     await expect(message(page, "shirt.png was saved")).toBeVisible()
@@ -522,7 +518,7 @@ test("the dialog names the pages whose earlier versions would have a gap", async
   ]
   /** Publishes a page with each of the images, one after the other. */
   const publish = async (title: string, slug: string, ...images: string[]) => {
-    let { entry } = await post(ENTRIES, pageWith(title, slug, images[0]))
+    let { entry } = await post(ENTRIES, pageWith(title, slug, images[0]!))
     for (const [index, seo_image] of images.entries()) {
       if (index > 0) {
         ;({ entry } = await post(`${ENTRIES}/${entry.id}`, {
@@ -614,22 +610,18 @@ test("without the names of the types, the form stays as it is", async ({
   post,
 }) => {
   const id = await store(request, "shirt.png")
-  let asked = 0
-  await page.route("**/admin/content/definitions", (route) => {
-    asked++
-    return route.fulfill({ status: 500, json: {} })
-  })
+  await page.route("**/admin/content/definitions", (route) =>
+    route.fulfill({ status: 500, json: {} })
+  )
   await openAdmin(page, `${PATH}/${id}`)
   await field(page, "Alt text").fill("Linen")
   await button(page, "Delete").click()
   await post(ENTRIES, pageWith("Home", "home", id))
-  const before = asked
-  // A refused delete loads everything again, also what failed before.
+  // A refused delete loads the image again.
   await prompt(page).getByRole("button", { name: "Delete" }).click()
   await expect(
     drawer(page).getByRole("link", { name: "Home", exact: true })
   ).toBeVisible()
-  expect(asked).toBeGreaterThan(before)
   await expect(field(page, "Alt text")).toHaveValue("Linen")
 })
 

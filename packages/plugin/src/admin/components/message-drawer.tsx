@@ -3,8 +3,10 @@ import { Button, clx, Drawer, Heading, Skeleton, Text, toast } from "@medusajs/u
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useLocation, useNavigate } from "react-router-dom"
-import { useRefresh } from "../lib/entries"
-import { useLanguages } from "../lib/languages"
+import { useContentPermissions } from "../lib/api/content-permissions"
+import { touched } from "../lib/api/query-keys"
+import { useRefresh } from "../lib/api/request"
+import { useLanguages } from "../lib/api/languages"
 import {
   deleteMessage,
   replyLink,
@@ -12,12 +14,13 @@ import {
   useForbidden,
   useMessage,
   type Message,
-} from "../lib/messages"
-import { useSalesChannels } from "../lib/sales-channels"
+} from "../lib/api/messages"
+import { useSalesChannels } from "../lib/api/sales-channels"
 import { MESSAGES_PATH } from "../lib/sections"
-import { useWholeDate } from "../lib/use-edited-at"
-import { isMissing } from "../lib/use-error-text"
-import { usePageTitle } from "../lib/use-page-title"
+import { useWholeDate } from "../lib/texts/use-edited-at"
+import { isMissing } from "../lib/api/errors"
+import { usePageTitle } from "../lib/texts/use-page-title"
+import { ActionButton } from "./action-button"
 import { ConfirmDialog } from "./confirm-dialog"
 import { LoadFailure } from "./load-failure"
 import { MESSAGES_HEADING_ID, messageLinkId } from "./message-list"
@@ -32,7 +35,8 @@ export const MessageDrawer = ({ messageId }: { messageId: string }) => {
   const deleteForbidden = useForbidden(
     "storefrontStudio.messages.message.confirmDelete.forbidden"
   )
-  const refresh = useRefresh()
+  const notToDelete = useContentPermissions("customer").reasonNotTo("delete")
+  const refresh = useRefresh(touched.messages)
   const languages = useLanguages()
   const channels = useSalesChannels()
   const isLoading = [languages, channels].some(({ isFetched }) => !isFetched)
@@ -45,7 +49,7 @@ export const MessageDrawer = ({ messageId }: { messageId: string }) => {
   const hidden = deleting ? "sfs-out-of-sight" : undefined
 
   const close = () =>
-    navigate({ pathname: MESSAGES_PATH, search }, { replace: true })
+    void navigate({ pathname: MESSAGES_PATH, search }, { replace: true })
 
   return (
     <Drawer open onOpenChange={close}>
@@ -83,16 +87,15 @@ export const MessageDrawer = ({ messageId }: { messageId: string }) => {
             />
             <Drawer.Footer className="sfs-message-actions">
               <div className="sfs-image-delete">
-                <Button
+                <ActionButton
                   ref={deleteButton}
-                  type="button"
-                  size="small"
-                  variant="transparent"
-                  className="sfs-error"
+                  variant={notToDelete ? "secondary" : "transparent"}
+                  className={notToDelete ? undefined : "sfs-error"}
+                  reason={notToDelete}
                   onClick={() => setDeleting(message)}
                 >
                   {t("storefrontStudio.messages.message.delete")}
-                </Button>
+                </ActionButton>
               </div>
               <Button size="small" asChild>
                 <a href={replyLink(message.email)}>
@@ -137,6 +140,7 @@ export const MessageDrawer = ({ messageId }: { messageId: string }) => {
           }
           action={t("storefrontStudio.messages.message.delete")}
           isDangerous
+          touches={touched.messages}
           change={() => deleteMessage(messageId)}
           reason={deleteForbidden}
           onDone={() => {

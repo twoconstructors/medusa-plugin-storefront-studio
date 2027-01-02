@@ -39,33 +39,29 @@ test("its entries are found, sorted and filtered, without the pages", async ({
   post,
 }) => {
   await setLocales(get, post, "de-DE")
-  try {
-    await makeShop(post, "Riga", { isLive: true })
-    await makeShop(post, "Tallinn")
-    await post(ENTRIES, { type: "page", title: "Riga, our city", slug: "riga" })
-    await openAdmin(page, SHOPS)
+  await makeShop(post, "Riga", { isLive: true })
+  await makeShop(post, "Tallinn")
+  await post(ENTRIES, { type: "page", title: "Riga, our city", slug: "riga" })
+  await openAdmin(page, SHOPS)
 
-    await expect(titles(page)).toHaveText(["Tallinn", "Riga"])
-    const riga = page.getByRole("row").filter({ has: actions(page, "Riga") })
-    await expect(riga).toContainText("/locations/riga")
-    await expect(riga).toContainText("Published")
-    await expect(riga).toContainText("Not started")
+  await expect(titles(page)).toHaveText(["Tallinn", "Riga"])
+  const riga = page.getByRole("row").filter({ has: actions(page, "Riga") })
+  await expect(riga).toContainText("/locations/riga")
+  await expect(riga).toContainText("Published")
+  await expect(riga).toContainText("Not started")
 
-    await page.getByRole("searchbox").fill("rig")
-    await expect(titles(page)).toHaveText(["Riga"])
-    await page.getByRole("searchbox").fill("")
-    await page.goto(`/app${SHOPS}?status=draft`)
-    await expect(titles(page)).toHaveText(["Tallinn"])
+  await page.getByRole("searchbox").fill("rig")
+  await expect(titles(page)).toHaveText(["Riga"])
+  await page.getByRole("searchbox").fill("")
+  await page.goto(`/app${SHOPS}?status=draft`)
+  await expect(titles(page)).toHaveText(["Tallinn"])
 
-    // The editor opens over the list, which is as it was after it.
-    await titles(page).first().click()
-    await expect(page).toHaveURL(/sfentry_\w+\?status=draft$/)
-    await page.getByRole("button", { name: "Close editor" }).click()
-    await expect(page).toHaveURL(`/app${SHOPS}?status=draft`)
-    await expect(titles(page).first()).toBeFocused()
-  } finally {
-    await setLocales(get, post)
-  }
+  // The editor opens over the list, which is as it was after it.
+  await titles(page).first().click()
+  await expect(page).toHaveURL(/sfentry_\w+\?status=draft$/)
+  await page.getByRole("button", { name: "Close editor" }).click()
+  await expect(page).toHaveURL(`/app${SHOPS}?status=draft`)
+  await expect(titles(page).first()).toBeFocused()
 })
 
 test("an entry has the actions of a page, except the homepage", async ({

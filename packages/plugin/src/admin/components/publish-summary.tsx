@@ -21,29 +21,29 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
 import { withoutReplaces } from "../../definitions/replaces"
-import { changesOf, withoutAddedParts, type Change } from "../lib/changes"
+import { changesOf, withoutAddedParts, type Change } from "../lib/draft/changes"
 import {
   partsOf,
   translationPath,
   withParts,
   type DraftParts,
   type EditedContent,
-} from "../lib/draft-parts"
-import { contentBeside } from "../lib/draft-store"
+} from "../lib/draft/draft-parts"
+import { contentBeside } from "../lib/draft/draft-store"
 import { useChannelNames } from "../lib/channel-names"
-import { recordTexts, type EditedRecord } from "../lib/described-records"
-import { useTypeTexts } from "../lib/type-texts"
+import { recordTexts, type EditedRecord } from "../lib/api/described-records"
+import { useTypeTexts } from "../lib/texts/type-texts"
 import {
   useLiveVersion,
   type Entry,
   type PublishedVersion,
-} from "../lib/entries"
-import { POST } from "../lib/edited-type"
-import { isSame } from "../lib/is-same"
-import type { Languages } from "../lib/languages"
-import { useCategoryNames, usePostCategories } from "../lib/post-categories"
-import type { LanguageStatus } from "../lib/translation-status"
-import { useAddressOf } from "../lib/use-address-of"
+} from "../lib/api/entries"
+import { POST } from "../lib/draft/edited-type"
+import { isSame } from "../lib/draft/is-same"
+import type { Languages } from "../lib/api/languages"
+import { useCategoryNames, usePostCategories } from "../lib/api/post-categories"
+import type { LanguageStatus } from "../lib/draft/translation-status"
+import { useAddressOf } from "../lib/hooks/use-address-of"
 import { toDay } from "../lib/date-filter"
 import {
   isToCome,
@@ -56,9 +56,9 @@ import {
   useScheduledAt,
   useSince,
   useWordList,
-} from "../lib/use-edited-at"
-import { useErrorText } from "../lib/use-error-text"
-import { useSummaryLines, type SummaryLine } from "../lib/use-summary-lines"
+} from "../lib/texts/use-edited-at"
+import { useErrorText } from "../lib/texts/use-error-text"
+import { useSummaryLines, type SummaryLine } from "../lib/texts/use-summary-lines"
 import { ActionButton } from "./action-button"
 import { TypeIcon } from "./block-picture"
 import { PUBLISH_BUTTON_ID } from "./editor-header"
@@ -113,7 +113,7 @@ export const PublishSummary = ({
   /** Whether it can go offline by itself. */
   canEnd: boolean
   /** With the languages that were switched, as parts of the draft, and when. */
-  onPublish: (switched: DraftParts, times?: ScheduledTimes) => void
+  onPublish: (switched: DraftParts, times?: ScheduledTimes) => Promise<void>
   onClose: () => void
 }) => {
   const { t } = useTranslation()
@@ -343,13 +343,16 @@ export const PublishSummary = ({
                 : problem && text(`problems.${problem}`)
             }
             onClick={() =>
-              isLater && start
-                ? onPublish(toChange, {
-                    starts_at: start.toISOString(),
-                    day: toDay(start),
-                    ...(canEnd && { ends_at: end?.toISOString() ?? null }),
-                  })
-                : onPublish(toChange)
+              void onPublish(
+                toChange,
+                isLater && start
+                  ? {
+                      starts_at: start.toISOString(),
+                      day: toDay(start),
+                      ...(canEnd && { ends_at: end?.toISOString() ?? null }),
+                    }
+                  : undefined
+              )
             }
           >
             {isLater
@@ -758,8 +761,9 @@ const useStateText = (originalName: string | undefined) => {
       isSwitched &&
         t(`storefrontStudio.editor.changes.${is_enabled ? "on" : "off"}`),
     ].filter((sentence) => sentence !== false)
-    return sentences.length === 1
-      ? sentences[0]
+    const [first, ...others] = sentences
+    return first !== undefined && others.length === 0
+      ? first
       : sentences.map((sentence) => `${sentence}.`).join(" ")
   }
 }
@@ -851,6 +855,7 @@ const Emphasized = ({
 }) => {
   const { t } = useTranslation()
   const names = Object.keys(values)
+  const shown = Object.values(values)
   const marked = Object.fromEntries(
     names.map((name, index) => [name, `${PLACE}${index}${PLACE}`])
   )
@@ -864,7 +869,7 @@ const Emphasized = ({
           key={index}
           className="txt-compact-small-plus text-ui-fg-base"
         >
-          {values[names[Number(part)]]}
+          {shown[Number(part)]}
         </strong>
       )
     )

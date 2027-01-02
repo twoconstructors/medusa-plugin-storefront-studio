@@ -7,7 +7,7 @@ import {
   type StorefrontStudioService,
 } from "../../../../modules/storefront-studio"
 import { storefrontStudioUploadImageWorkflow } from "../../../../workflows/upload-image"
-import { userIdOf, withUploaders } from "../../../utils/saved-by"
+import { userIdOf, withUploader, withUploaders } from "../../../utils/saved-by"
 import { storeLanguages } from "../../../utils/store-languages"
 import type { AdminListImages } from "./validators"
 
@@ -17,9 +17,9 @@ export async function GET(
 ): Promise<void> {
   const { order, offset, limit, ...filters } =
     req.validatedQuery as AdminListImages
-  const { images, count } = await req.scope
+  const [images, count] = await req.scope
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    .listImages(filters, { order, offset, limit })
+    .listAndCountImages(filters, { order, skip: offset, take: limit })
   res.json({
     images: await withUploaders(req.scope, images),
     count,
@@ -42,7 +42,7 @@ export async function POST(
       user_id: userIdOf(req),
     },
   })
-  const [image] = await withUploaders(req.scope, [result.image])
+  const image = await withUploader(req.scope, result.image)
   res.json({
     image: {
       ...image,

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next"
-import { useSalesChannels } from "./sales-channels"
-import { useWordList } from "./use-edited-at"
+import { useSalesChannels } from "./api/sales-channels"
+import { useWordList } from "./texts/use-edited-at"
 
 /** "Web store and Wholesale". `null` is for all of them. */
 export const useChannelNames = (ids: string[] | null): string => {

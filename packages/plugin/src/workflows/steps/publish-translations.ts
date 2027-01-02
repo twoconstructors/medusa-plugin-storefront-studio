@@ -1,6 +1,6 @@
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
-import type { PreviousLive } from "../../modules/storefront-studio/live"
-import type { TextChange } from "../../modules/storefront-studio/texts"
+import type { PreviousLive } from "../../modules/storefront-studio/domain/live"
+import type { TextChange } from "../../modules/storefront-studio/domain/texts"
 import {
   messageOf,
   undoLiveChange,

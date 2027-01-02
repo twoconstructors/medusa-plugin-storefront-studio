@@ -12,7 +12,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import type { Paths } from "../../modules/storefront-studio/options"
+import type { Paths } from "../../modules/storefront-studio/domain/options"
 import {
   categoryStatus,
   describeCategories,
@@ -152,35 +152,37 @@ async function findEntries(
   }
   const entries = await scope
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    .findLinkedEntries(ids)
-  return entries.filter(({ type }) => isAddressed(type)).map((entry) => {
-    const urlOf = (slug: string) =>
-      entry.is_homepage
-        ? "/"
-        : slug === ""
-          ? null
-          : withSlug(paths[entry.type], slug)
-    return {
-      kind: entry.type,
-      id: entry.id,
-      status: entry.is_live ? "available" : "not_live",
-      name: entry.title,
-      nameField: "title",
-      url: urlOf(entry.slug),
-      sales_channel_ids: entry.sales_channel_ids,
-      own: Object.fromEntries(
-        entry.locales.map(({ locale, is_enabled, slug, title }) => [
-          locale,
-          {
-            // A homepage is there in every language, if need be in the original.
-            is_enabled: is_enabled || entry.is_homepage,
-            url: urlOf(slug || entry.slug),
-            ...(title.trim() !== "" && { name: title }),
-          },
-        ])
-      ),
-    }
-  })
+    .listLinkedEntries(ids)
+  return entries
+    .filter(({ type }) => isAddressed(type))
+    .map((entry) => {
+      const urlOf = (slug: string) =>
+        entry.is_homepage
+          ? "/"
+          : slug === ""
+            ? null
+            : withSlug(paths[entry.type]!, slug)
+      return {
+        kind: entry.type,
+        id: entry.id,
+        status: entry.is_live ? "available" : "not_live",
+        name: entry.title,
+        nameField: "title",
+        url: urlOf(entry.slug),
+        sales_channel_ids: entry.sales_channel_ids,
+        own: Object.fromEntries(
+          entry.locales.map(({ locale, is_enabled, slug, title }) => [
+            locale,
+            {
+              // A homepage is there in every language, if need be in the original.
+              is_enabled: is_enabled || entry.is_homepage,
+              url: urlOf(slug || entry.slug),
+              ...(title.trim() !== "" && { name: title }),
+            },
+          ])
+        ),
+      }
+    })
 }
 
 async function findProducts(

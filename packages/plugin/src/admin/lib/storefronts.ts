@@ -1,5 +1,5 @@
-import type { DescribedRecord } from "./described-records"
-import type { DescribedProduct } from "./product-descriptions"
+import type { DescribedRecord } from "./api/described-records"
+import type { DescribedProduct } from "./api/product-descriptions"
 
 /** A site that can show a draft, as the plugin's option names it. */
 export type Storefront = {
@@ -18,7 +18,7 @@ export type Storefront = {
    * The same for an entry of any type, and for a collection and a category, by the
    * name of the type.
    */
-  paths: Record<string, string>
+  paths: Record<string, string> & Record<"collection" | "category", string>
 }
 
 /** Which entry is the homepage of a channel, or the default with `null`. */
@@ -56,7 +56,7 @@ export function isHomepageOf(
   const homepageOf = (channelId: string | null) =>
     homepages.find(({ sales_channel_id }) => sales_channel_id === channelId)
   const homepage =
-    (channels?.length === 1 ? homepageOf(channels[0]) : undefined) ??
+    homepageOf(channels?.length === 1 ? (channels[0] ?? null) : null) ??
     homepageOf(null)
   return homepage?.entry_id === entryId
 }

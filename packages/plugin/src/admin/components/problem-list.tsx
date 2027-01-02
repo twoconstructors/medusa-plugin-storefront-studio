@@ -7,14 +7,14 @@ import {
   partOf,
   translationOf,
   type EditedContent,
-} from "../lib/draft-parts"
-import { useImageNames } from "../lib/images"
-import type { Place } from "../lib/places"
-import type { Problem } from "../lib/problems"
-import { useReferenceNames } from "../lib/products"
+} from "../lib/draft/draft-parts"
+import { useImageNames } from "../lib/api/images"
+import type { Place } from "../lib/draft/places"
+import type { Problem } from "../lib/draft/problems"
+import { useReferenceNames } from "../lib/api/products"
 import { idsIn, type ReferenceKind } from "../lib/references"
-import { useContentErrorText } from "../lib/use-content-error-text"
-import { useFieldName } from "../lib/use-field-name"
+import { useContentErrorText } from "../lib/texts/use-content-error-text"
+import { useFieldName } from "../lib/texts/use-field-name"
 import { Notice } from "./notice"
 
 /** Why the page was not published, all of it at once, with links to the fields. */

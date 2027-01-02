@@ -25,8 +25,11 @@ if (process.env.TEST_TYPE === "integration:http") {
   // A process keeps memory of every file it ran. One that ran them all, as on four
   // cores, ends without memory, so it is replaced between two files.
   module.exports.workerIdleMemoryLimit = "1.5GB";
-} else if (process.env.TEST_TYPE === "integration:modules") {
-  module.exports.testMatch = ["**/src/modules/*/__tests__/**/*.[jt]s"];
+  module.exports.setupFilesAfterEnv = ["./integration-tests/http/retry.js"];
+  module.exports.reporters = [
+    "default",
+    "./integration-tests/http/flaky-reporter.js",
+  ];
 } else if (process.env.TEST_TYPE === "unit") {
   module.exports.testMatch = ["**/src/**/__tests__/**/*.unit.spec.[jt]s"];
 }

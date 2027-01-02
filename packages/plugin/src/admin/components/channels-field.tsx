@@ -9,10 +9,10 @@ import {
 import { useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
-import { useSalesChannels } from "../lib/sales-channels"
-import { useTypeTexts } from "../lib/type-texts"
-import { useContentErrorText } from "../lib/use-content-error-text"
-import { useErrorText } from "../lib/use-error-text"
+import { useSalesChannels } from "../lib/api/sales-channels"
+import { useTypeTexts } from "../lib/texts/type-texts"
+import { useContentErrorText } from "../lib/texts/use-content-error-text"
+import { useErrorText } from "../lib/texts/use-error-text"
 import { ErrorHint } from "./form-field"
 import { SettingsSection } from "./settings-section"
 
@@ -105,7 +105,7 @@ export const ChannelsField = ({
             size="small"
             variant="secondary"
             isLoading={channels.isFetching}
-            onClick={() => channels.refetch()}
+            onClick={() => void channels.refetch()}
           >
             {t("storefrontStudio.list.tryAgain")}
           </Button>

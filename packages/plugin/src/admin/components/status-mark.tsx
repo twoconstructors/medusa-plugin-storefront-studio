@@ -1,8 +1,8 @@
 import { StatusBadge } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
-import type { ListedEntry } from "../lib/entries"
+import type { ListedEntry } from "../lib/api/entries"
 import { markOf, nextChangeOf, type EntryMark } from "../lib/schedule"
-import { useEditedAt } from "../lib/use-edited-at"
+import { useEditedAt } from "../lib/texts/use-edited-at"
 
 export const statusColors = {
   draft: "grey",

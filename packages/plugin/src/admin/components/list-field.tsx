@@ -12,23 +12,23 @@ import type {
   DefinitionDescription,
   FieldDescription,
 } from "../../definitions"
-import { itemsOf, moved, type EditedItem, type ListOwner } from "../lib/blocks"
+import { itemsOf, moved, type EditedItem, type ListOwner } from "../lib/draft/blocks"
 import {
   itemDefinition,
   useDefinitionTexts,
   type DefinitionGroup,
-} from "../lib/definitions"
+} from "../lib/texts/definitions"
 import {
   itemFieldPath,
   localeOf,
   withTranslatedItems,
-} from "../lib/draft-parts"
-import type { DraftStore } from "../lib/draft-store"
-import { isUnshowable } from "../lib/misfits"
-import { countItem, isShownIn } from "../lib/places"
-import { useItemName } from "../lib/use-block-name"
-import { inSentence, useContentErrorText } from "../lib/use-content-error-text"
-import { asShown } from "../lib/use-page-title"
+} from "../lib/draft/draft-parts"
+import type { DraftStore } from "../lib/draft/draft-store"
+import { isUnshowable } from "../lib/draft/misfits"
+import { countItem, isShownIn } from "../lib/draft/places"
+import { useItemName } from "../lib/texts/use-block-name"
+import { inSentence, useContentErrorText } from "../lib/texts/use-content-error-text"
+import { asShown } from "../lib/texts/use-page-title"
 import { DefinitionFields } from "./definition-fields"
 import { CONTROL, ErrorHint } from "./form-field"
 import { Leftovers, MisfitValue } from "./kept-value"
@@ -204,9 +204,11 @@ export const ListField = ({
           >
             <ol className="sfs-list-items">
               {items.map((item, index) => {
+                // While it is dragged, what is shown is still on its way.
+                const shownItem = shownItems[index] ?? item
                 const { name, text, numbered } = nameOf(
                   definition,
-                  shownItems[index],
+                  shownItem,
                   shownOwner
                 )
                 return (
@@ -218,7 +220,7 @@ export const ListField = ({
                     name={name}
                     title={text}
                     numbered={numbered}
-                    value={valueOf(definition, shownItems[index], text)}
+                    value={valueOf(definition, shownItem, text)}
                     path={path}
                     refused={refused}
                     problems={problems}

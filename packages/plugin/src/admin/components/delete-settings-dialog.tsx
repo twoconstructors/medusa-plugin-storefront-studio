@@ -1,9 +1,10 @@
+import { touched } from "../lib/api/query-keys"
 import { toast } from "@medusajs/ui"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
-import type { DraftStore } from "../lib/draft-store"
-import { deleteForGood, type Entry } from "../lib/entries"
-import type { SettingsSets } from "../lib/settings-sets"
+import type { DraftStore } from "../lib/draft/draft-store"
+import { deleteForGood, type Entry } from "../lib/api/entries"
+import type { SettingsSets } from "../lib/api/settings-sets"
 import { ConfirmDialog } from "./confirm-dialog"
 import { focusSettingsMenu } from "./settings-bar"
 
@@ -49,6 +50,7 @@ export const DeleteSettingsDialog = ({
       }
       action={text("confirm")}
       isDangerous
+      touches={touched.content}
       change={async () => {
         // Nothing is saved into what is being deleted.
         store.giveUp()

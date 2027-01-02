@@ -7,7 +7,7 @@ import {
   tapHeight,
   watchChanges,
 } from "./editor"
-import { DE, FIRST_CHANNEL, item, PATH, test, toast } from "./menus"
+import { DE, item, PATH, test, toast } from "./menus"
 import { tooWide } from "./settings"
 import { expect, openAdmin, PHONE } from "./test"
 

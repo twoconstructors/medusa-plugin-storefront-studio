@@ -102,8 +102,6 @@ async function openSettings(page: Page, id: string) {
 
 test.describe("with other languages", () => {
   test.beforeEach(({ get, post }) => setLocales(get, post, DE, LV))
-  test.afterEach(({ get, post }) => setLocales(get, post))
-
   test("a language gets an address of its own, and loses it when it is emptied", async ({
     page,
     createLive,

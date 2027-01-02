@@ -147,7 +147,7 @@ function stringifyDeep(node: unknown): string {
     open += '{"type":"bulletList","content":[{"type":"listItem","content":['
     open += '{"type":"paragraph"},'
     close += "]}]}"
-    current = current.content[0].content[1] as typeof current
+    current = current.content[0]!.content[1] as typeof current
   }
   return open + JSON.stringify(current) + close
 }

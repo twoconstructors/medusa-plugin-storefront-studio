@@ -81,9 +81,9 @@ describe("a draft", () => {
       limit: 100,
     }
     const { blocks } = contentOf(grid(fields))
-    expect(blocks[0].fields).toEqual(fields)
+    expect(blocks[0]!.fields).toEqual(fields)
     // Not the array that came in.
-    expect(blocks[0].fields.products).not.toBe(fields.products)
+    expect(blocks[0]!.fields.products).not.toBe(fields.products)
   })
 
   it.each([0, 101, -1, 1.5, NaN, Infinity, "8", "", true, [8]])(
@@ -258,7 +258,7 @@ describe("productReferences", () => {
       },
     ])
     // Its type is not there any more, so nobody shows its products.
-    const gone = { ...content.blocks[0], type: "gone" }
+    const gone = { ...content.blocks[0]!, type: "gone" }
     expect(productReferences("page", { ...content, blocks: [gone] })).toEqual([])
   })
 })

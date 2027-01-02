@@ -3,7 +3,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import { wholeAddress } from "../../modules/storefront-studio/redirects"
+import { wholeAddress } from "../../modules/storefront-studio/domain/redirects"
 import type { RedirectFile } from "./read-redirect-file"
 import { channelsNotThere } from "./unknown-channels"
 

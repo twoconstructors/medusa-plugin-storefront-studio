@@ -79,8 +79,6 @@ test("a store with one sales channel sees no choice", async ({
 
 test.describe("in a store with languages", () => {
   test.beforeEach(({ get, post }) => setLocales(get, post, DE))
-  test.afterEach(({ get, post }) => setLocales(get, post))
-
   test("a copy of the default settings goes its own way", async ({
     page,
     get,
@@ -415,13 +413,16 @@ test("a form that is there stays while the sales channels load again", async ({
   await expect(field(page, "Site name")).toHaveCount(0)
   await context.setOffline(true)
   await held[0]!.abort()
+  // It is tried once more. A request that is held here gets no error of its own.
+  await expect.poll(() => held.length).toBe(2)
+  await held[1]!.abort()
 
   await field(page, "Site name").fill("Typed")
   await context.setOffline(false)
-  await expect.poll(() => held.length).toBe(2)
+  await expect.poll(() => held.length).toBe(3)
   await expect(progress(page)).toHaveText("Saved")
   await expect(field(page, "Site name")).toHaveValue("Typed")
-  await held[1]!.continue()
+  await held[2]!.continue()
   await expect(usage(page)).toHaveText(
     `Used by ${FIRST_CHANNEL} and Pop-up shop.`
   )
@@ -692,7 +693,7 @@ test("a role that may not see sales channels still edits what there is", async (
   )
 
   await chooseSet(page, "Unknown sales channel 2")
-  await expect(page).toHaveURL(`/app${setPath(ids[1])}`)
+  await expect(page).toHaveURL(`/app${setPath(ids[1]!)}`)
   await expect(usage(page)).toContainText(
     "Not published yet. Until then, this sales channel uses the default settings."
   )

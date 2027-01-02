@@ -24,6 +24,7 @@ import {
   tapHeight,
   toggle,
   watchChanges,
+  waitPastRetry,
 } from "./editor"
 import { expect, openAdmin, PHONE, setLocales, test, titles } from "./test"
 
@@ -296,8 +297,6 @@ test("a homepage cannot leave the channel that shows it", async ({
 
 test.describe("with a second language", () => {
   test.beforeEach(({ get, post }) => setLocales(get, post, "de-DE"))
-  test.afterEach(({ get, post }) => setLocales(get, post))
-
   test("a problem of a translation leads to it", async ({
     page,
     get,
@@ -488,8 +487,7 @@ test("a publish without a connection waits for a click", async ({
   await expect(alert(page)).toContainText("Your changes are saved. Try again.")
   await expect(progress(page)).toHaveText("Saved")
   await context.setOffline(false)
-  // Longer than the first wait for a connection.
-  await page.waitForTimeout(3_000)
+  await waitPastRetry(page)
   expect(await status()).toBe("draft")
 
   await button(page, "Try again").click()
@@ -624,8 +622,9 @@ const answerAfterClick = (page: Page) =>
     window.fetch = async (input, init) => {
       const response = await send(input, init)
       if (String(input).endsWith("/publish")) {
-        const body = await response.json()
-        response.json = async () => body
+        const body = await response.text()
+        response.text = async () => body
+        response.json = async () => JSON.parse(body)
         await new Promise<void>((resolve) =>
           // After the editor's own listener, which starts to leave.
           window.addEventListener("click", () => resolve(), { once: true })
@@ -748,7 +747,7 @@ test.describe("with a finger", () => {
     }
 
     await field(page, "Title").fill("A title that is too long for any phone")
-    await links[1].click()
+    await links[1]!.click()
     await field(page, "Heading").fill("Hello")
     await field(page, "Button link").fill("/contact")
     await publishPage(page)

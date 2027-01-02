@@ -9,7 +9,7 @@ import {
   notifyOnFailureStep,
   sendNotificationsStep,
 } from "@medusajs/medusa/core-flows"
-import type { ImportSummary } from "../modules/storefront-studio/redirect-import"
+import type { ImportSummary } from "../modules/storefront-studio/domain/redirect-import"
 import { RedirectEvents } from "./events"
 import {
   importRedirectsStep,

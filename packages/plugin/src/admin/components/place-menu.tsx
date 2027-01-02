@@ -99,7 +99,7 @@ export const PlaceMenu = ({
   const { t } = useTranslation()
   const [isOpen, setOpen] = useState(false)
   const chosen = useRef<PlaceAction>(undefined)
-  const choose = (action: PlaceAction) => () => {
+  const choose = (action: PlaceAction) => {
     chosen.current = action
   }
   const text = (key: string) =>
@@ -151,7 +151,7 @@ export const PlaceMenu = ({
             icon={<SquareTwoStack />}
             label={text("duplicate")}
             reason={whyNotDuplicate}
-            onSelect={choose("duplicate")}
+            onSelect={() => choose("duplicate")}
           />
         )}
         <MenuAction
@@ -159,14 +159,14 @@ export const PlaceMenu = ({
           label={text(isInLine ? "moveEarlier" : "moveUp")}
           reason={whyNotUp}
           shortcut={{ text: text("moveUpKeys"), keys: "Alt+ArrowUp" }}
-          onSelect={choose("up")}
+          onSelect={() => choose("up")}
         />
         <MenuAction
           icon={isInLine ? <ArrowRightMini /> : <ArrowDownMini />}
           label={text(isInLine ? "moveLater" : "moveDown")}
           reason={whyNotDown}
           shortcut={{ text: text("moveDownKeys"), keys: "Alt+ArrowDown" }}
-          onSelect={choose("down")}
+          onSelect={() => choose("down")}
         />
         {children && (
           <>
@@ -181,7 +181,7 @@ export const PlaceMenu = ({
               icon={<Trash />}
               label={text("remove")}
               isDangerous
-              onSelect={choose("remove")}
+              onSelect={() => choose("remove")}
             />
           </>
         )}

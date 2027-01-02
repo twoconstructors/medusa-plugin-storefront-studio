@@ -3,8 +3,8 @@ import { Text } from "@medusajs/ui"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { imageExtensions, imageTypes } from "../../images/formats"
-import type { ListedImage, useImages } from "../lib/images"
-import type { ListFilter, ListOrder, ListQuery } from "../lib/use-list-query"
+import type { ListedImage, useImages } from "../lib/api/images"
+import type { ListFilter, ListOrder, ListQuery } from "../lib/hooks/use-list-query"
 import { ImageGrid, ImageGridLoading } from "./image-grid"
 import {
   ListFailure,

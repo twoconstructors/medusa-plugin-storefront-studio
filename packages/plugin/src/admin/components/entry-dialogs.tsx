@@ -1,9 +1,10 @@
+import { touched } from "../lib/api/query-keys"
 import { toast } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
-import { useTextsOf } from "../lib/type-texts"
-import { deleteEntry, type ListedEntry } from "../lib/entries"
-import { useAddressOf } from "../lib/use-address-of"
-import { usePageTitle } from "../lib/use-page-title"
+import { useTextsOf } from "../lib/texts/type-texts"
+import { deleteEntry, type ListedEntry } from "../lib/api/entries"
+import { useAddressOf } from "../lib/hooks/use-address-of"
+import { usePageTitle } from "../lib/texts/use-page-title"
 import { ConfirmByNameDialog, type DialogProps } from "./confirm-dialog"
 import { UnpublishAnyDialog } from "./unpublish-dialog"
 
@@ -54,6 +55,7 @@ export const DeleteDialog = ({ entry, ...props }: EntryDialogProps) => {
   return (
     <ConfirmByNameDialog
       {...props}
+      touches={touched.content}
       name={title}
       title={t("storefrontStudio.pages.delete.title", { title })}
       description={

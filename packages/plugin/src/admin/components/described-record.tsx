@@ -5,8 +5,8 @@ import {
   recordTexts,
   type DescribedRecord,
   type EditedRecord,
-} from "../lib/described-records"
-import { iconOf } from "../lib/link-kinds"
+} from "../lib/api/described-records"
+import { KindIcon } from "../lib/link-kinds"
 import { medusaRecordPath } from "../lib/sections"
 import { InfoCard } from "./info-card"
 import { Tip, TipTitle } from "./tip"
@@ -47,7 +47,6 @@ export const DescribedRecordNotice = ({
       </div>
     )
   }
-  const Icon = iconOf(kind)
   return (
     <div className="sfs-described-record">
       {record.hidden && (
@@ -56,7 +55,7 @@ export const DescribedRecordNotice = ({
         </Tip>
       )}
       <InfoCard
-        icon={<Icon />}
+        icon={<KindIcon kind={kind} />}
         title={name ?? ""}
         text={text("keeps")}
         action={<OpenRecord record={record} />}

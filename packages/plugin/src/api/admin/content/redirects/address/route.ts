@@ -5,7 +5,7 @@ import type {
 import {
   parseAddress,
   wholeAddress,
-} from "../../../../../modules/storefront-studio/redirects"
+} from "../../../../../modules/storefront-studio/domain/redirects"
 import { findHiddenBy } from "../hidden-by"
 import type { AdminCheckAddress } from "../validators"
 

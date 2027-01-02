@@ -2,9 +2,9 @@ import { Language as LanguageIcon } from "@medusajs/icons"
 import { Badge, Button, Select, Tooltip } from "@medusajs/ui"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
-import type { Languages } from "../lib/languages"
-import type { LanguageStatus } from "../lib/translation-status"
-import { useOriginalText } from "../lib/use-original-text"
+import type { Languages } from "../lib/api/languages"
+import type { LanguageStatus } from "../lib/draft/translation-status"
+import { useOriginalText } from "../lib/texts/use-original-text"
 
 const ORIGINAL = "original"
 

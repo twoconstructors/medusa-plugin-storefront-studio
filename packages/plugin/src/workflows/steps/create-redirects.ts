@@ -3,7 +3,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import type { NewRedirect } from "../../modules/storefront-studio/redirects"
+import type { NewRedirect } from "../../modules/storefront-studio/domain/redirects"
 
 /** They were checked, but not against the redirects that there are. */
 export const createRedirectsStep = createStep(

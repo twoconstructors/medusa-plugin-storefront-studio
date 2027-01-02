@@ -139,7 +139,7 @@ describe("the permission of creating an entry", () => {
 describe("the permissions that the check of a route leaves on the request", () => {
   /** What `mayRead` says after the check of the route for links. */
   const ask = async (permissions: string[]): Promise<boolean> => {
-    const [check] = adminLinksMiddlewares[0].middlewares ?? []
+    const [check] = adminLinksMiddlewares[0]!.middlewares ?? []
     const req: any = {
       auth_context: { actor_id: "user_1" },
       rbac_context: { role_ids: ["role_1"], permissions },

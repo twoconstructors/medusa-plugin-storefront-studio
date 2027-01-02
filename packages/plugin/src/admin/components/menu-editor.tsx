@@ -19,17 +19,17 @@ import {
   keyNear,
   newItem,
   type EditedItem,
-} from "../lib/blocks"
-import { useContentPermissions } from "../lib/content-permissions"
-import { itemDefinition } from "../lib/definitions"
+} from "../lib/draft/blocks"
+import { useContentPermissions } from "../lib/api/content-permissions"
+import { itemDefinition } from "../lib/texts/definitions"
 import {
   itemPath,
   keyOfItemAt,
   localeOf,
   ownFieldPath,
-} from "../lib/draft-parts"
-import type { Undone } from "../lib/draft-store"
-import { EditedTypeContext } from "../lib/edited-type"
+} from "../lib/draft/draft-parts"
+import type { Undone } from "../lib/draft/draft-store"
+import { EditedTypeContext } from "../lib/draft/edited-type"
 import {
   deleteForGood,
   sendDraft,
@@ -37,9 +37,9 @@ import {
   useOpenedEntry,
   type Entry,
   type OpenedEntry,
-} from "../lib/entries"
-import type { Language } from "../lib/languages"
-import { useLinkTargets, type LinkTargets } from "../lib/link-targets"
+} from "../lib/api/entries"
+import type { Language } from "../lib/api/languages"
+import { useLinkTargets, type LinkTargets } from "../lib/api/link-targets"
 import {
   ITEMS,
   menuAt,
@@ -50,14 +50,14 @@ import {
   useMenuTitle,
   type KnownMenu,
   type Menus,
-} from "../lib/menus"
+} from "../lib/api/menus"
 import {
   aboveOf,
   branchAt,
   itemsWith,
   rowsOf,
   type Row,
-} from "../lib/menu-tree"
+} from "../lib/draft/menu-tree"
 import { iconOf, kindKey, useLinkKinds } from "../lib/link-kinds"
 import {
   LABEL,
@@ -67,17 +67,17 @@ import {
   linksOf,
   namedItem,
   nameIn,
-} from "../lib/menu-names"
-import { shownPath, type Place } from "../lib/places"
+} from "../lib/texts/menu-names"
+import { shownPath, type Place } from "../lib/draft/places"
 import { takeReturnedFocus } from "../lib/return-focus"
 import { markOf } from "../lib/schedule"
 import { MENUS_PATH } from "../lib/sections"
-import { useTextsOf } from "../lib/type-texts"
-import { useContentErrorText } from "../lib/use-content-error-text"
-import { useEditedAt, useWordList } from "../lib/use-edited-at"
-import { useEditorLanguages } from "../lib/use-editor-languages"
-import { useNextFocus } from "../lib/use-next-focus"
-import { LanguagesContext } from "../lib/use-readable"
+import { useTextsOf } from "../lib/texts/type-texts"
+import { useContentErrorText } from "../lib/texts/use-content-error-text"
+import { useEditedAt, useWordList } from "../lib/texts/use-edited-at"
+import { useEditorLanguages } from "../lib/hooks/use-editor-languages"
+import { useNextFocus } from "../lib/hooks/use-next-focus"
+import { LanguagesContext } from "../lib/texts/use-readable"
 import { ActionButton } from "./action-button"
 import { AskPrompt } from "./ask-prompt"
 import { DeleteMenuDialog } from "./delete-menu-dialog"
@@ -195,9 +195,9 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
   const { locales: codes } = languagesContext
   /** What is open over the page. */
   const [asked, setOpened] = useState<Asked>()
-  const unsaved = useRef<UnsavedItem>({})
+  const [unsaved, setUnsaved] = useState<UnsavedItem>({})
   const setAsked = (asked: Asked | undefined) => {
-    unsaved.current = {}
+    setUnsaved({})
     setOpened(asked)
   }
   const setNextFocus = useNextFocus()
@@ -260,7 +260,7 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
     if (takeReturnedFocus(pathname)) {
       document.getElementById(ADD_ITEM_ID)?.focus()
     }
-  }, [])
+  }, [pathname])
 
   // The one that was opened: a menu is created before.
   const saved = entry ?? opened.entry
@@ -302,7 +302,8 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
       { title: "", slug: "", fields: { [ITEMS]: [item] }, blocks: [] },
       [locale],
       { type: definition, blockTypes }
-    )[0]
+      // One for each language that is asked for.
+    )[0]!
 
   const change = (update: (items: EditedItem[]) => EditedItem[], key: string) =>
     store.changeItems(listPath, update, itemPath(listPath, key))
@@ -538,6 +539,9 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
               errors={errors}
               languages={languages}
               unsaved={unsaved}
+              onTyped={(typed) =>
+                setUnsaved((unsaved) => ({ ...unsaved, ...typed }))
+              }
               onSave={(values) => saveItem(openedItem?.key, values)}
               onRemove={
                 openedItem &&

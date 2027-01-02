@@ -48,7 +48,7 @@ class SvgError extends Error {}
 export function hasSvgRoot(text: string): boolean {
   let at = 0
   for (;;) {
-    while (at < text.length && " \t\r\n".includes(text[at])) {
+    while (at < text.length && " \t\r\n".includes(text.charAt(at))) {
       at += 1
     }
     if (text.startsWith("<!--", at)) {
@@ -265,6 +265,9 @@ function readLength(value = ""): number | null {
 }
 
 function readRatio(value = ""): number | null {
-  const [, , width, height] = value.trim().split(/[\s,]+/, 5).map(Number)
+  const [, , width = NaN, height = NaN] = value
+    .trim()
+    .split(/[\s,]+/, 5)
+    .map(Number)
   return width > 0 && height > 0 ? width / height : null
 }

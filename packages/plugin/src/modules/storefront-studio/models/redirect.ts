@@ -1,6 +1,6 @@
 import { model } from "@medusajs/framework/utils"
 import { defineModel } from "../columns"
-import { REDIRECT_ID_PREFIX } from "../redirects"
+import { REDIRECT_ID_PREFIX } from "../domain/redirects"
 
 /**
  * An old address that an editor typed, and where its visitors are sent: to a target

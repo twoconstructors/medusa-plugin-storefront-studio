@@ -15,15 +15,15 @@ import {
   PRODUCT_STATUSES,
   useProducts,
   type ListedProduct,
-} from "../lib/products"
-import { useSalesChannels } from "../lib/sales-channels"
+} from "../lib/api/products"
+import { useSalesChannels } from "../lib/api/sales-channels"
 import {
   useDialogListQuery,
   type ListFilter,
   type ListOrder,
   type ListQuery,
-} from "../lib/use-list-query"
-import { asShown, usePageTitle } from "../lib/use-page-title"
+} from "../lib/hooks/use-list-query"
+import { asShown, usePageTitle } from "../lib/texts/use-page-title"
 import { focusField } from "./form-field"
 import { ListBar } from "./list-bar"
 import {

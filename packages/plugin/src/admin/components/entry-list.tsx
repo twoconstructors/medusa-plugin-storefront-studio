@@ -8,29 +8,29 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router-dom"
-import { useContentPermissions } from "../lib/content-permissions"
-import { useEntries, type EntryInList, type ListedEntry } from "../lib/entries"
-import { EditedTypeContext, POST, POST_CATEGORY } from "../lib/edited-type"
-import { useLanguages, type Language } from "../lib/languages"
+import { useContentPermissions } from "../lib/api/content-permissions"
+import { useEntries, type EntryInList, type ListedEntry } from "../lib/api/entries"
+import { EditedTypeContext, POST, POST_CATEGORY } from "../lib/draft/edited-type"
+import { useLanguages, type Language } from "../lib/api/languages"
 import {
   useCategoryNames,
   usePostCategories,
   type PostCategories,
-} from "../lib/post-categories"
+} from "../lib/api/post-categories"
 import { idsIn } from "../lib/references"
-import { useSalesChannels, type SalesChannel } from "../lib/sales-channels"
+import { useSalesChannels, type SalesChannel } from "../lib/api/sales-channels"
 import { editorPath, listPath, NEW_ENTRY, POSTS_BY_CATEGORY, postsOf } from "../lib/sections"
-import { translationStates } from "../lib/translation-status"
-import { useTypeTexts } from "../lib/type-texts"
-import { useAddressOf } from "../lib/use-address-of"
-import { useEditedAt, useShortDay } from "../lib/use-edited-at"
+import { translationStates } from "../lib/draft/translation-status"
+import { useTypeTexts } from "../lib/texts/type-texts"
+import { useAddressOf } from "../lib/hooks/use-address-of"
+import { useEditedAt, useShortDay } from "../lib/texts/use-edited-at"
 import {
   useListQuery,
   type ListFilter,
   type ListQuery,
-} from "../lib/use-list-query"
-import { asShown, usePageTitle } from "../lib/use-page-title"
-import { useStorefronts } from "../lib/use-storefronts"
+} from "../lib/hooks/use-list-query"
+import { asShown, usePageTitle } from "../lib/texts/use-page-title"
+import { useStorefronts } from "../lib/api/use-storefronts"
 import { CREATE_BUTTON_ID } from "./entry-editor"
 import { EntryActions, type EntryDialog } from "./entry-actions"
 import { DeleteDialog, UnpublishDialog } from "./entry-dialogs"
@@ -51,6 +51,7 @@ import {
 import { focusRowMenu } from "./row-menu"
 import { EntryStatus, statusColors } from "./status-mark"
 import { TranslationsMark } from "./translations-mark"
+import { toText } from "../lib/draft/to-text"
 
 const dialogs = {
   homepage: HomepageDialog,
@@ -448,12 +449,12 @@ const useOwnParts = (type: string, categories: PostCategories): OwnParts => {
   }
 
   if (type === POST) {
-    const dateOf = ({ draft }: EntryInList) => String(draft.fields.date ?? "")
+    const dateOf = ({ draft }: EntryInList) => toText(draft.fields.date)
     return {
       className: "sfs-post-table",
       picture: ({ image_url }) => <EntryPicture url={image_url} />,
       below: ({ draft }) =>
-        asShown(String(draft.fields.author ?? "")) ||
+        asShown(toText(draft.fields.author)) ||
         t("storefrontStudio.posts.noAuthor"),
       belowOnPhone: (entry) => {
         const date = dateOf(entry)
@@ -501,7 +502,7 @@ const useOwnParts = (type: string, categories: PostCategories): OwnParts => {
           key: "description",
           label: t("storefrontStudio.categories.columns.description"),
           cell: ({ draft }) => {
-            const text = asShown(String(draft.fields.description ?? ""))
+            const text = asShown(toText(draft.fields.description))
             return text === "" ? (
               none("categories.noDescription")
             ) : (
@@ -720,7 +721,7 @@ const EntryTable = ({
               <Table.Cell className="sfs-actions-column">
                 <EntryActions
                   entry={entry}
-                  onEdit={() => navigate(editor)}
+                  onEdit={() => void navigate(editor)}
                   onOpen={(dialog) => onOpen(entry, dialog)}
                 />
               </Table.Cell>

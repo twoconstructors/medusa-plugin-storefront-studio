@@ -1,6 +1,7 @@
 // Runs the tests on another version of Medusa, in a copy of the workspace, so that
 // this one keeps its packages and its lockfile.
 //   node scripts/on-medusa.cjs <version> [command]
+// `latest` is the newest version on npm.
 // The command is `pnpm gate` when there is none. The copy has what is in the working
 // tree now, also what is not committed, and stays for the next run, which is faster.
 const { execFileSync, spawnSync } = require("node:child_process")
@@ -74,11 +75,25 @@ function onMedusa(manifest, version, dashboard) {
     devDependencies: changed(manifest.devDependencies),
   }
 }
-const SHARED = ["@tanstack/react-query", "react-i18next", "react-router-dom"]
+const SHARED = [
+  "@hookform/resolvers",
+  "@tanstack/react-query",
+  "react-hook-form",
+  "react-i18next",
+  "react-router-dom",
+  "zod",
+]
 
-function main([version, ...command]) {
+/** What npm knows about a package. One line for the shell, which Windows needs. */
+const view = (line) =>
+  JSON.parse(
+    execFileSync(`npm view ${line} --json`, { shell: true, encoding: "utf8" })
+  )
+
+function main([asked, ...command]) {
+  const version = asked === "latest" ? view("@medusajs/medusa@latest version") : asked
   if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) {
-    console.error("Usage: node scripts/on-medusa.cjs <version> [command]")
+    console.error("Usage: node scripts/on-medusa.cjs <version>|latest [command]")
     return 1
   }
   const root = join(__dirname, "..")
@@ -86,13 +101,7 @@ function main([version, ...command]) {
   const run = (line) =>
     spawnSync(line, { cwd: copy, shell: true, stdio: "inherit" }).status ?? 1
 
-  const dashboard = JSON.parse(
-    // One line for the shell, which Windows needs to find `npm`.
-    execFileSync(`npm view @medusajs/dashboard@${version} dependencies --json`, {
-      shell: true,
-      encoding: "utf8",
-    })
-  )
+  const dashboard = view(`@medusajs/dashboard@${version} dependencies`)
   console.log(`Medusa ${version} in ${copy}`)
   copyWorkspace(root, copy)
   for (const dir of ["packages/plugin", "apps/store"]) {

@@ -2,8 +2,8 @@ import { ArrowUpRightOnBox } from "@medusajs/icons"
 import { Badge, Button, Container } from "@medusajs/ui"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
-import { useCheckedAt } from "../lib/use-edited-at"
-import { usePluginVersion } from "../lib/use-plugin-version"
+import { useCheckedAt } from "../lib/texts/use-edited-at"
+import { usePluginVersion } from "../lib/api/use-plugin-version"
 
 const CHANGELOG =
   "https://github.com/twoconstructors/medusa-plugin-storefront-studio/blob/main/CHANGELOG.md"

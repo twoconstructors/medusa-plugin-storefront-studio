@@ -13,7 +13,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import type { Paths } from "../../modules/storefront-studio/options"
+import type { Paths } from "../../modules/storefront-studio/domain/options"
 import { visibleProducts } from "./product-visibility"
 import { textsIn } from "./store-languages"
 
@@ -61,17 +61,23 @@ export async function targetsOf(
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
     .getPaths()
   const all: Found[] = [
-    ...(await findEntries(scope, idsOf(isAddressed), paths, channelIds, locale)),
-    ...(
-      await visibleProducts(scope, idsOfKind("product"), channelIds)
-    ).map(({ id, title, handle }): Found => ({
-      kind: "product",
-      id,
-      url: withHandle(paths.product, handle),
-      name: title,
-      nameField: "title",
-      locale,
-    })),
+    ...(await findEntries(
+      scope,
+      idsOf(isAddressed),
+      paths,
+      channelIds,
+      locale
+    )),
+    ...(await visibleProducts(scope, idsOfKind("product"), channelIds)).map(
+      ({ id, title, handle }): Found => ({
+        kind: "product",
+        id,
+        url: withHandle(paths.product, handle),
+        name: title,
+        nameField: "title",
+        locale,
+      })
+    ),
     ...(await findCollections(scope, idsOfKind("collection"), paths, locale)),
     ...(await findCategories(scope, idsOfKind("category"), paths, locale)),
   ]
@@ -81,14 +87,16 @@ export async function targetsOf(
     all.flatMap((target) => (target.locale === null ? [] : [target.id]))
   )
   return new Map(
-    all.map(({ kind, id, url, slug, name, nameField }): [string, StoreTarget] => [
-      entryLink(kind, id),
-      {
-        url,
-        name: toStoreText(name, texts.get(id)?.[nameField]),
-        ...(slug !== undefined && { slug }),
-      },
-    ])
+    all.map(
+      ({ kind, id, url, slug, name, nameField }): [string, StoreTarget] => [
+        entryLink(kind, id),
+        {
+          url,
+          name: toStoreText(name, texts.get(id)?.[nameField]),
+          ...(slug !== undefined && { slug }),
+        },
+      ]
+    )
   )
 }
 
@@ -105,18 +113,18 @@ async function findEntries(
   }
   const entries = await scope
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    .findReachableEntries(ids, channelIds, locale)
+    .listReachableEntries(ids, channelIds, locale)
   return entries
     .filter(({ type }) => isAddressed(type))
     .map(({ id, type, title, slug, is_homepage, locale }) => ({
-    kind: type,
-    id,
-    url: is_homepage ? "/" : withSlug(paths[type], slug),
-    slug,
-    name: title,
-    nameField: "title",
-    locale,
-  }))
+      kind: type,
+      id,
+      url: is_homepage ? "/" : withSlug(paths[type]!, slug),
+      slug,
+      name: title,
+      nameField: "title",
+      locale,
+    }))
 }
 
 /** The ones of these collections that exist. */
@@ -183,7 +191,8 @@ export async function describeCategories(
 ): Promise<DescribedCategory[]> {
   const categories = await listCategories(scope, ids)
   /** Medusa keeps the ids of those above it, and its own, with a dot between them. */
-  const chainOf = ({ mpath }: Category) => (mpath ?? "").split(".").filter(Boolean)
+  const chainOf = ({ mpath }: Category) =>
+    (mpath ?? "").split(".").filter(Boolean)
   const known = new Map(categories.map((category) => [category.id, category]))
   const above = [...new Set(categories.flatMap(chainOf))].filter(
     (id) => !known.has(id)

@@ -35,7 +35,7 @@ export async function movedOrMissing(
 
 /** Where the store sends a visitor of this address of the storefront. */
 async function nextOf(address: string): Promise<string | null> {
-  const [, first, rest] = /^\/([^/?]*)(.*)$/.exec(address) ?? []
+  const [, first, rest = ""] = /^\/([^/?]*)(.*)$/.exec(address) ?? []
   const locale = first === undefined ? null : await languageAt(first)
   if (locale !== null) {
     // A redirect can be from the whole address, as an old website had it. What an
@@ -61,7 +61,7 @@ async function isCircle(start: string, to: string): Promise<boolean> {
   const seen = new Set([start])
   let next: string | null = to
   while (next?.startsWith("/")) {
-    const [address] = next.split("#")
+    const [address = ""] = next.split("#")
     if (seen.has(address) || seen.size > MAX_STEPS) {
       return true
     }

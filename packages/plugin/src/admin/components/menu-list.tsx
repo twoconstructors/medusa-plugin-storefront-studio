@@ -10,9 +10,9 @@ import {
 import { useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
-import { useContentPermissions } from "../lib/content-permissions"
-import { useEntries, type EntryInList } from "../lib/entries"
-import { useLanguages, type Language } from "../lib/languages"
+import { useContentPermissions } from "../lib/api/content-permissions"
+import { useEntries, type EntryInList } from "../lib/api/entries"
+import { useLanguages, type Language } from "../lib/api/languages"
 import {
   MENU,
   menuPath,
@@ -23,16 +23,16 @@ import {
   useMenuTitle,
   type KnownMenu,
   type Menus,
-} from "../lib/menus"
+} from "../lib/api/menus"
 import { returnFocusTo } from "../lib/return-focus"
 import { settingsChannelOf } from "../lib/sections"
-import { translationStates } from "../lib/translation-status"
+import { translationStates } from "../lib/draft/translation-status"
 import {
   useListQuery,
   type ListFilter,
   type ListQuery,
-} from "../lib/use-list-query"
-import { asShown } from "../lib/use-page-title"
+} from "../lib/hooks/use-list-query"
+import { asShown } from "../lib/texts/use-page-title"
 import { ActionButton } from "./action-button"
 import { CreateMenuDrawer } from "./create-menu-drawer"
 import { DeleteMenuDialog } from "./delete-menu-dialog"

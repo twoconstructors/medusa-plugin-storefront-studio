@@ -1,10 +1,11 @@
 import { toast } from "@medusajs/ui"
 import { useId, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { endAt, unpublishEntry, type ListedEntry } from "../lib/entries"
+import { endAt, unpublishEntry, type ListedEntry } from "../lib/api/entries"
+import { touched } from "../lib/api/query-keys"
 import { isToCome, problemWithEnd } from "../lib/schedule"
-import { useTextsOf } from "../lib/type-texts"
-import { useScheduledAt } from "../lib/use-edited-at"
+import { useTextsOf } from "../lib/texts/type-texts"
+import { useScheduledAt } from "../lib/texts/use-edited-at"
 import { ConfirmDialog, type DialogProps } from "./confirm-dialog"
 import { TimeField, WhenChoice, ZoneHint, type When } from "./schedule-times"
 
@@ -41,6 +42,7 @@ export const UnpublishAnyDialog = ({
   return (
     <ConfirmDialog
       {...props}
+      touches={touched.content}
       title={title}
       description={
         <>

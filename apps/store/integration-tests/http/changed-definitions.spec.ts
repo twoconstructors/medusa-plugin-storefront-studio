@@ -1,12 +1,6 @@
 /** Pages whose blocks are gone, have changed or are switched off since a start. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { model, Modules } from "@medusajs/framework/utils"
-import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
+import { model } from "@medusajs/framework/utils"
 import {
   blockColumns,
   defineBlock,
@@ -17,13 +11,9 @@ import { registerStoreDefinitions } from "medusa-plugin-storefront-studio/defini
 import { Team } from "../../src/modules/blocks/models/team"
 import { TeamMember } from "../../src/modules/blocks/models/team-member"
 import { Testimonial } from "../../src/modules/blocks/models/testimonial"
+import { DE, ENTRIES, helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
-
-type Row = Record<string, any>
-
-const ENTRIES = "/admin/content/entries"
-const DE = "de-DE"
 
 /**
  * What the store defines: its two blocks, where these fields are in place of
@@ -70,45 +60,24 @@ const start = (blocks: unknown[], disabledBlocks?: string[]) =>
 const AS_BEFORE = define(field.text())
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, getContainer }) => {
-    type Config = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api } = suite
+    const {
+      signIn,
+      setStoreLocales,
+      createChannels,
+      createStorefront,
+    } = helpersOf(suite)
+
     let admin: Config
     let storefront: Config
 
     beforeEach(async () => {
       start(AS_BEFORE)
-      const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({ input: { salesChannelsData: [{ name: "Webshop" }] } })
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [channels[0].id] },
-      })
-      storefront = { headers: { "x-publishable-api-key": keys[0].token } }
-
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: [{ locale_code: DE }],
-      })
+      const [channel] = await createChannels("Webshop")
+      storefront = await createStorefront(channel)
+      admin = await signIn("Anna")
+      await setStoreLocales(DE)
     })
     afterEach(() => {
       start(AS_BEFORE)
@@ -120,7 +89,7 @@ medusaIntegrationTestRunner({
     const post = async (path: string, body: object = {}) => {
       const { status, data } = await api
         .post(`${ENTRIES}${path}`, body, admin)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
       const inShort = (problems: Row[] = []): string[] =>
         problems.map(({ path, code }) => `${path} ${code}`)
       return {
@@ -346,16 +315,16 @@ medusaIntegrationTestRunner({
           problems(page).filter((problem) => problem.includes(id))
         )
         const changedQuote = withFields(quote, { author: "Another" })
-        expectRefused(await send(entry, changedQuote, people), [ofQuote[0]])
+        expectRefused(await send(entry, changedQuote, people), [ofQuote![0]!])
         const changedPeople = withRole(people, "Another")
-        expectRefused(await send(entry, quote, changedPeople), [ofPeople[0]])
+        expectRefused(await send(entry, quote, changedPeople), [ofPeople![0]!])
         // A translation of it too.
         const translated = {
           ...quote,
           translations: { [DE]: { author: { value: "Neu", original: "Ben" } } },
         }
         expectRefused(await send(entry, translated, people), [
-          ofQuote[1] ?? ofQuote[0],
+          (ofQuote![1] ?? ofQuote![0])!,
         ])
       })
 
@@ -374,7 +343,7 @@ medusaIntegrationTestRunner({
           if (isRefused) {
             expectRefused(published, problems(page))
             // What is live has not changed.
-            expect((await visit())[0].id).toBe(hero.id)
+            expect((await visit())[0]!.id).toBe(hero.id)
           } else {
             expect(published).toMatchObject({ status: 200, errors: [] })
             expect((await visit()).map(({ id }) => id)).toEqual([
@@ -394,14 +363,15 @@ medusaIntegrationTestRunner({
 
         for (const query of ["", `?locale=${DE}`]) {
           const live = await visit(query)
-          expect(live[0].id).toBe(hero.id)
+          expect(live[0]!.id).toBe(hero.id)
           if (shown === "no block") {
             expect(live).toHaveLength(1)
             continue
           }
           expect(live).toHaveLength(3)
-          const [, { id, fields }, people] = live
-          const [member] = people.fields.members
+          const [, second, people] = live
+          const { id, fields } = second!
+          const [member] = people!.fields.members
           expect(id).toBe(quote.id)
           expect(fields.quote).toBe(query ? "Herrlich" : "Lovely")
           expect(member.fields.name).toBe("Anna")
@@ -509,7 +479,7 @@ medusaIntegrationTestRunner({
       /** The same definitions, whose tables have other id prefixes. */
       const otherPrefixes = () => {
         const [quote, team] = define(field.text()) as Row[]
-        const { members } = team.fields
+        const { members } = team!.fields
         return [
           {
             ...quote,
@@ -527,7 +497,7 @@ medusaIntegrationTestRunner({
               heading: text(),
             }),
             fields: {
-              ...team.fields,
+              ...team!.fields,
               members: {
                 ...members,
                 model: model.define("team_member", {
@@ -651,7 +621,7 @@ medusaIntegrationTestRunner({
 
       // The original is shown in its place.
       const [live] = await visit(`?locale=${DE}`)
-      expect(live.fields.author).toEqual({ url: "/ben" })
+      expect(live!.fields.author).toEqual({ url: "/ben" })
       const saved = await save(entry, quote)
       expect(saved.warnings).toEqual([problem])
       expectRefused(await publish(saved.entry), [problem])
@@ -663,7 +633,7 @@ medusaIntegrationTestRunner({
       expect(repaired.warnings).toEqual([])
       expect((await publish(repaired.entry)).status).toBe(200)
       const [german] = await visit(`?locale=${DE}`)
-      expect(german.fields.author).toEqual({ url: "/benno" })
+      expect(german!.fields.author).toEqual({ url: "/benno" })
     })
 
     it("a field that comes back after a publish still has its live text", async () => {
@@ -675,7 +645,7 @@ medusaIntegrationTestRunner({
       start(AS_BEFORE)
 
       // The publish could not say anything about the field, in Medusa neither.
-      const [{ fields }] = await visit(`?locale=${DE}`)
+      const { fields } = (await visit(`?locale=${DE}`))[0]!
       expect(fields.author).toBe("Benno")
       const translated = (value: string) => ({
         ...quote,

@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2027-01-01
+- Amended: 2027-01-02, by [D38](../plan/D38.md): GitHub Actions also runs by itself, the gate each week on the newest Medusa and `pnpm check` on each push to `main`. It was off to save minutes, and a public repository pays for none. Pull requests stay without it
 - Supersedes: [0001](0001-the-process.md)
 
 ## Context

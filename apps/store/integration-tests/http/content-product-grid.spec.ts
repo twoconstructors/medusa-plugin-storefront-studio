@@ -1,22 +1,28 @@
 /** The Product grid: a block that names products and a collection of Medusa. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
 import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
+  DE,
+  ENTRIES,
+  helpersOf,
+  requestsOf,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
-const DE = "de-DE"
-
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    type Config = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection } = suite
+    const {
+      products,
+      signIn,
+      setStoreLocales,
+      createChannels,
+      createStorefront,
+    } = helpersOf(suite)
+    const { post, send: change, publish } = requestsOf(suite, () => admin)
+
     let admin: Config
     let storefront: Config
     /** Two that are published, and a draft. In no sales channel. */
@@ -25,29 +31,11 @@ medusaIntegrationTestRunner({
     let secret: string
     let summer: string
 
-    const products = () => getContainer().resolve(Modules.PRODUCT)
-
-    const post = async (path: string, body: object = {}): Promise<any> =>
-      await api
-        .post(`${ENTRIES}${path}`, body, admin)
-        .catch(({ response }) => response)
-    /** The answer to a change that has to succeed. */
-    const change = async (path: string, body: object = {}): Promise<Row> => {
-      const { status, data } = await post(path, body)
-      expect({ path, status, errors: data.errors }).toEqual({
-        path,
-        status: 200,
-      })
-      return data
-    }
-
     const SHOP = { title: "Shop", slug: "shop" }
     const create = async (...blocks: object[]) =>
       await change("", { type: "page", ...SHOP, blocks })
     const save = async (id: string, revision: number, ...blocks: object[]) =>
       await change(`/${id}`, { revision, ...SHOP, blocks })
-    const publish = async (id: string, revision = 1) =>
-      await change(`/${id}/publish`, { revision })
     /** The path and the code of each error or warning. */
     const listed = (problems: Row[]) =>
       problems.map(({ path, code }) => `${path} ${code}`)
@@ -88,47 +76,21 @@ medusaIntegrationTestRunner({
     }
 
     beforeEach(async () => {
-      const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({ input: { salesChannelsData: [{ name: "Webshop" }] } })
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [channels[0].id] },
-      })
-      storefront = { headers: { "x-publishable-api-key": keys[0].token } }
-
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: [{ locale_code: DE }],
-      })
+      const [channel] = await createChannels("Webshop")
+      storefront = await createStorefront(channel)
+      admin = await signIn("Anna")
+      await setStoreLocales(DE)
 
       const made = await products().createProducts([
         { title: "Shirt", status: "published" },
         { title: "Cap", status: "published" },
         { title: "Secret", status: "draft" },
       ])
-      ;[shirt, cap, secret] = ["Shirt", "Cap", "Secret"].map(
-        (title) => made.find((product) => product.title === title)!.id
-      )
+      const idOf = (title: string) =>
+        made.find((product) => product.title === title)!.id
+      shirt = idOf("Shirt")
+      cap = idOf("Cap")
+      secret = idOf("Secret")
       summer = (await products().createProductCollections({ title: "Summer" }))
         .id
     })
@@ -187,7 +149,7 @@ medusaIntegrationTestRunner({
         const { entry } = await create(grid(both))
         const [block] = entry.draft.blocks
         await publish(entry.id)
-        expect((await visit())[0].fields).toMatchObject({
+        expect((await visit())[0]!.fields).toMatchObject({
           source: "products",
           products: [{ id: shirt }, { id: cap }],
           collection: null,
@@ -203,7 +165,7 @@ medusaIntegrationTestRunner({
           source: "collection",
         })
         await publish(entry.id, 2)
-        expect((await visit())[0].fields).toMatchObject({
+        expect((await visit())[0]!.fields).toMatchObject({
           source: "collection",
           products: [],
           collection: { id: summer },
@@ -216,7 +178,7 @@ medusaIntegrationTestRunner({
         // And back again.
         await save(entry.id, 2, block)
         await publish(entry.id, 3)
-        expect((await visit())[0].fields).toMatchObject({
+        expect((await visit())[0]!.fields).toMatchObject({
           products: [{ id: shirt }, { id: cap }],
           collection: null,
         })
@@ -242,7 +204,7 @@ medusaIntegrationTestRunner({
           { id: cap },
           { id: secret },
         ])
-        expect((await visit())[0].fields.products).toEqual([{ id: shirt }])
+        expect((await visit())[0]!.fields.products).toEqual([{ id: shirt }])
       })
     })
 
@@ -391,19 +353,19 @@ medusaIntegrationTestRunner({
         )
         await publish(entry.id)
         const before = await visit()
-        expect(before[0].fields.products).toEqual([{ id: shirt }, { id: cap }])
+        expect(before[0]!.fields.products).toEqual([{ id: shirt }, { id: cap }])
         await remove(`products/${cap}`)
         await remove(`collections/${summer}`)
         // The product goes from the grid a moment later.
         for (let tries = 0; tries < 200; tries++) {
-          if ((await rows())[0].products.length === 1) {
+          if ((await rows())[0]!.products.length === 1) {
             break
           }
           await new Promise((resolve) => setTimeout(resolve, 25))
         }
         const [first, second] = before
         expect(await visit()).toEqual([
-          withFields(first, { products: [{ id: shirt }] }),
+          withFields(first!, { products: [{ id: shirt }] }),
           second,
         ])
       })
@@ -413,7 +375,7 @@ medusaIntegrationTestRunner({
       const { entry, warnings } = await create(grid({ products: [secret] }))
       expect(warnings).toEqual([])
       await publish(entry.id)
-      expect((await visit())[0].fields.products).toEqual([{ id: secret }])
+      expect((await visit())[0]!.fields.products).toEqual([{ id: secret }])
     })
 
     it("a delete of the page leaves no row", async () => {

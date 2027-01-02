@@ -9,6 +9,7 @@ export const ActionButton = ({
   reason,
   isBusy = false,
   className,
+  "aria-describedby": describedBy,
   onClick,
   ...props
 }: Omit<ComponentProps<typeof Button>, "onClick"> & {
@@ -38,7 +39,7 @@ export const ActionButton = ({
           aria-disabled={isBusy || reason !== undefined || undefined}
           // While it is shown, the tooltip adds its own text.
           aria-describedby={
-            reason === undefined || isShown ? undefined : reasonId
+            reason === undefined || isShown ? describedBy : reasonId
           }
           // The tooltip misses a hover after its button was scrolled away from
           // under the mouse, because no event tells it that the mouse left.

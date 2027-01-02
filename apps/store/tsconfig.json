@@ -17,8 +17,8 @@
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "checkJs": false,
-    "strict": false,
-    "strictNullChecks": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
     "types": ["node", "jest"]
   },
   "ts-node": {
@@ -34,6 +34,7 @@
     ".medusa/admin",
     ".cache",
     "eslint.config.*",
+    "eslint.tests.config.ts",
     "playwright.config.ts",
   ]
 }

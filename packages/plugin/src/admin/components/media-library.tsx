@@ -2,14 +2,16 @@ import { ArrowUpTray } from "@medusajs/icons"
 import { Button, clx, Container, Heading, Text } from "@medusajs/ui"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { useContentPermissions } from "../lib/api/content-permissions"
 import {
   mediaUploads,
   useImages,
   useImageUploads,
   type ListedImage,
-} from "../lib/images"
-import { isRunning, type ChosenFile, type Upload } from "../lib/upload-queue"
-import { useListQuery } from "../lib/use-list-query"
+} from "../lib/api/images"
+import { isRunning, type ChosenFile, type Upload } from "../lib/api/upload-queue"
+import { useListQuery } from "../lib/hooks/use-list-query"
+import { ActionButton } from "./action-button"
 import { useFileDrop } from "./file-drop"
 import { ImageLink } from "./image-grid"
 import {
@@ -26,6 +28,7 @@ export const UPLOAD_BUTTON_ID = "sfs-upload-images"
 
 export const MediaLibrary = () => {
   const { t } = useTranslation()
+  const notToUpload = useContentPermissions("file").reasonNotTo("create")
   const { filters, orders, ...options } = useImageListOptions()
   const list = useListQuery({ filters, orders, ...options })
   const images = useImages(list.request)
@@ -52,16 +55,14 @@ export const MediaLibrary = () => {
           )}
         </div>
         {!isEmpty && (
-          <Button
+          <ActionButton
             id={UPLOAD_BUTTON_ID}
-            type="button"
-            size="small"
             variant="secondary"
-            className="shrink-0"
+            reason={notToUpload}
             onClick={openUploads}
           >
             {t("storefrontStudio.media.upload")}
-          </Button>
+          </ActionButton>
         )}
       </div>
       <UploadsNotice
@@ -74,6 +75,7 @@ export const MediaLibrary = () => {
         images={images}
         empty={
           <NoImages
+            notToUpload={notToUpload}
             onFiles={(files) => {
               openUploads()
               mediaUploads.add(files)
@@ -143,13 +145,23 @@ const UploadsNotice = ({
 }
 
 /** All of the box takes files. */
-const NoImages = ({ onFiles }: { onFiles: (files: ChosenFile[]) => void }) => {
+const NoImages = ({
+  notToUpload,
+  onFiles,
+}: {
+  /** Why the user may not, if they may not. */
+  notToUpload: string | undefined
+  onFiles: (files: ChosenFile[]) => void
+}) => {
   const { t } = useTranslation()
-  const { isOver, target, input, choose } = useFileDrop((files) => {
-    if (files.length > 0) {
-      onFiles(files)
-    }
-  })
+  const { isOver, target, input, choose } = useFileDrop(
+    (files) => {
+      if (files.length > 0) {
+        onFiles(files)
+      }
+    },
+    { isOff: notToUpload !== undefined }
+  )
   return (
     <div className="border-t p-6">
       <div
@@ -157,17 +169,18 @@ const NoImages = ({ onFiles }: { onFiles: (files: ChosenFile[]) => void }) => {
         data-over={isOver}
         className="sfs-drop sfs-no-pages sfs-no-images"
       >
-        <NoImagesText text={t("storefrontStudio.media.empty.text")} />
-        <Button
+        <NoImagesText
+          text={notToUpload ?? t("storefrontStudio.media.empty.text")}
+        />
+        <ActionButton
           id={UPLOAD_BUTTON_ID}
-          type="button"
-          size="small"
           variant="secondary"
+          reason={notToUpload}
           onClick={choose}
         >
           <ArrowUpTray aria-hidden />
           {t("storefrontStudio.media.upload")}
-        </Button>
+        </ActionButton>
         {input}
       </div>
     </div>

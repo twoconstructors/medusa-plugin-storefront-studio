@@ -1,7 +1,7 @@
 import { BuildingStorefront } from "@medusajs/icons"
 import { Select } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
-import type { ShownStorefronts } from "../lib/use-storefronts"
+import type { ShownStorefronts } from "../lib/api/use-storefronts"
 
 /** Chooses where the preview is shown. With one storefront, there is no choice. */
 export const StorefrontSelect = ({

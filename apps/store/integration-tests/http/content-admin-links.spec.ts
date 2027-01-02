@@ -2,25 +2,24 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaModule } from "@medusajs/framework/modules-sdk"
 import { Modules, ProductStatus } from "@medusajs/framework/utils"
-import {
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  linkProductsToSalesChannelWorkflow,
-} from "@medusajs/medusa/core-flows"
+import { linkProductsToSalesChannelWorkflow } from "@medusajs/medusa/core-flows"
 import { GET } from "medusa-plugin-storefront-studio/api/admin/content/links/route"
+import { DE, ENTRIES, helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
-const DE = "de-DE"
-
 medusaIntegrationTestRunner({
-  testSuite: ({ api, getContainer }) => {
-    type Row = Record<string, any>
-    let admin: { headers: Record<string, string> }
-    let webshop: string
+  testSuite: (suite) => {
+    const { api, getContainer } = suite
+    const {
+      products,
+      signIn,
+      setStoreLocales,
+      createChannels,
+    } = helpersOf(suite)
 
-    const products = () => getContainer().resolve(Modules.PRODUCT)
+    let admin: Config
+    let webshop: string
     const ask = async (...link: string[]): Promise<Row> =>
       await api
         .get("/admin/content/links", { ...admin, params: { link } })
@@ -48,7 +47,7 @@ medusaIntegrationTestRunner({
         await products().createProducts([
           { title, handle: title.toLowerCase(), status },
         ])
-      )[0].id
+      )[0]!.id
     const addCategory = async (
       name: string,
       more: object = {}
@@ -63,7 +62,7 @@ medusaIntegrationTestRunner({
             ...more,
           },
         ])
-      )[0].id
+      )[0]!.id
     const translate = async (
       reference: string,
       reference_id: string,
@@ -79,28 +78,9 @@ medusaIntegrationTestRunner({
         })
 
     beforeEach(async () => {
-      const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({ input: { salesChannelsData: [{ name: "Webshop" }] } })
-      webshop = channels[0].id
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: [{ locale_code: DE }],
-      })
+      ;[webshop] = await createChannels("Webshop")
+      admin = await signIn("Anna")
+      await setStoreLocales(DE)
     })
     afterEach(() => jest.restoreAllMocks())
 
@@ -197,9 +177,9 @@ medusaIntegrationTestRunner({
       await translate("product", shirt, { title: "Hemd" })
       const draft = await addProduct("Draft", ProductStatus.DRAFT)
       const alone = await addProduct("Alone")
-      const [{ id: summer }] = await products().createProductCollections([
+      const { id: summer } = (await products().createProductCollections([
         { title: "Summer", handle: "summer" },
-      ])
+      ]))[0]!
       const linen = await addCategory("Linen")
       await translate("product_category", linen, { name: "Leinen" })
       const off = await addCategory("Off", { is_active: false })
@@ -274,7 +254,7 @@ medusaIntegrationTestRunner({
       }
 
       const [ofPage, ...ofMedusa] = await answerFor()
-      expect([ofPage.status, ofPage.name]).toEqual(["available", "About"])
+      expect([ofPage!.status, ofPage!.name]).toEqual(["available", "About"])
       expect(ofMedusa).toEqual(
         // Not whether they exist either.
         link.slice(1).map((link) => ({

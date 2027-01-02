@@ -243,8 +243,8 @@ describe("the addresses", () => {
   })
 
   it("has an entry of another type at the path of its type", () => {
-    const at = (paths?: Record<string, string>) =>
-      pageAddress(storefront({ paths }), {
+    const at = (paths: Record<string, string>) =>
+      pageAddress(storefront({ paths: { collection: "", category: "", ...paths } }), {
         type: "shop",
         slug: "riga",
         isHomepage: false,

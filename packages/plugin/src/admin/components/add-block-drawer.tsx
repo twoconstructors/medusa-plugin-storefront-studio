@@ -6,7 +6,7 @@ import type {
   DefinitionDescription,
 } from "../../definitions"
 import { isBuiltIn } from "../lib/block-pictures"
-import { useDefinitionTexts } from "../lib/definitions"
+import { useDefinitionTexts } from "../lib/texts/definitions"
 import { BlockThumbnail } from "./block-picture"
 
 type Option = {

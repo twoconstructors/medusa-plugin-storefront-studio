@@ -1,0 +1,8 @@
+{
+  // A test reads what it has just made, such as the first of two.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noUncheckedIndexedAccess": false
+  },
+  "exclude": []
+}

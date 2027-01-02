@@ -36,6 +36,8 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **A module with a database of its own** has `database` or `manager` in its options. Medusa also adds the shared `database` to the options of every other module, and marks those with `isSharedConnectionSymbol`.
 - **Removed languages:** Medusa keeps serving their translations. Check `store.supported_locales`.
 
+- **A relation back to the same model,** such as from an entry over a join table to another entry, is left out by Medusa's serializer, so `query.graph` gives `[undefined]` for `in_categories.category.id`. Ask for the column `in_categories.category_id`.
+- **A table that got its foreign key by hand** keeps it when the model gets the relation later, but `plugin:db:generate` adds it again and its `down` drops it. Take both out of the migration by hand.
 - **Raw SQL** must filter on `deleted_at is null`, or PostgreSQL cannot use Medusa's partial indexes. The list of 5,000 pages went from over 5 seconds to 0.1.
 - **Sorting by name** needs `lower()`, or capitals come first.
 
@@ -62,7 +64,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 ## Admin
 
 - **Widget zones** must be a plain string literal. With `as any`, the build drops the widget.
-- **`product.details`** renders at the bottom of the product page's main column, below Medusa's own metadata and JSON, and so do its `.before` and `.after`: Medusa 2.25 puts every widget behind its own sections. Only a user can move one. Medusa keeps that under the `id` in `defineWidgetConfig`, or else under the path of the file. The page of a category has a second column, with the zone `product_category.details.side.after`, and the page of a collection has none.
+- **`product.details`** renders at the bottom of the product page's main column, below Medusa's own metadata and JSON, and so do its `.before` and `.after`: Medusa 2.25 puts every widget behind its own sections. Only a user can move one. Medusa keeps that under the `id` in `defineWidgetConfig`, or else under the path of the file. The page of a category has a second column, with the zone `product_category.details.side`, in 2.23.0 too; the older name with `.after` is only kept for now: 2.25.9 cuts that off, and the page of a collection has none.
 - **A screen of Medusa** is loaded anew when an editor at another address leads back to it, so the element that had the focus is gone. What opened the editor has to take the focus itself once it is there again, as `return-focus.ts` does.
 - **Tailwind:** the store's admin build can skip classes that only the plugin uses. Use inline styles or our own stylesheet for layout.
 - **A stylesheet of the plugin** is built to a file that the store never loads. Import it with `?inline`, which gives its text, and put that in a `<style href precedence>`, as `studio-styles.tsx` does.
@@ -71,6 +73,9 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **`RouteFocusModal.Title`** ignores `className`; use `asChild`.
 - **Routes:** give each section a folder of its own, such as `routes/storefront/pages`. The splat folder `[[*]]` is not a legal name on Windows.
 - **A route over another,** such as an editor over its list, is a folder that starts with `@`, as in `routes/storefront/pages/@[id]`, and the page below it renders an `<Outlet />`. React keeps a screen only within one route, so `create` is one of the values of `[id]` and has no folder of its own: with two, a new page would lose what is being typed when it gets its id.
+- **Medusa's `Form`** looks for the form in the dashboard's own copy of `react-hook-form`. `Form.Control` always names a hint in `aria-describedby`, also where there is none.
+- **The SDK's methods** take no `AbortSignal`; `sdk.client.fetch` does.
+- **npm without a lockfile** can install a newer copy of a peer beside the one that the dashboard has pinned, and reports nothing.
 - **Errors in Medusa's JS SDK** have only the `message`, `code` and `type` of the answer, and before 2.24.0 only the `message`. Our `errors` and `saved_by` are dropped; `postWithDetails` and `deleteWithDetails` keep all of it.
 - **`Prompt.Action`** also calls `onOpenChange`, after its own `onClick`. Use a `Button` where closing the prompt means the opposite.
 - **Drawers and focus:** a `Drawer` or `FocusModal` opened from code, without its own `Trigger`, drops the keyboard focus on closing. Remember `document.activeElement` when it opens and focus it in `onCloseAutoFocus`, after `preventDefault()`.
@@ -112,7 +117,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **The local file provider** adds only the time in milliseconds to a file's name, so two uploads with one name at the same moment overwrite each other. Give each file a name of its own.
 - **The address of a local file** starts with `http://localhost:9000/static`, unless the provider's `backend_url` says otherwise. On another port, as in the browser tests, an image is stored but not shown, so a test that looks at one answers that request itself.
 - **A file's `content`** is read as base64 only when it is written exactly as Node writes it. With line breaks, without padding or as base64url, its characters are stored instead.
-- **`deleteFiles`** with the S3 provider logs a failure and does not throw, so nobody else learns that a file is left over.
+- **`deleteFiles`** with the S3 provider logs a failure. From Medusa 2.25.9 on it throws too, except for a file that is not there; before, nobody else learned that a file is left over.
 - **`multer`** reads a file's name as Latin-1 unless `defParamCharset` is `"utf8"`. Its errors are no HTTP errors, so Medusa would answer them with a `500`. When it refuses a file, it reads the rest of the request without keeping it, and answers after that.
 
 - **`/admin/uploads`** does not check what a file is. Use our own route with `multer` and a size limit, read the type and size from the bytes, and refuse an SVG with scripts.

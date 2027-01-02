@@ -17,9 +17,10 @@ import {
 import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
-import { useContentPermissions } from "../lib/content-permissions"
+import { useContentPermissions } from "../lib/api/content-permissions"
+import { touched } from "../lib/api/query-keys"
 import { linkIconOf, useLinkKinds } from "../lib/link-kinds"
-import { useLinkTargets, type LinkTargets } from "../lib/link-targets"
+import { useLinkTargets, type LinkTargets } from "../lib/api/link-targets"
 import {
   deleteRedirect,
   deleteRedirects,
@@ -30,15 +31,15 @@ import {
   withoutProtocol,
   type Redirect,
   type RedirectStatus,
-} from "../lib/redirects"
-import { useSalesChannels } from "../lib/sales-channels"
+} from "../lib/api/redirects"
+import { useSalesChannels } from "../lib/api/sales-channels"
 import { IMPORT, NEW_ENTRY, REDIRECTS_PATH } from "../lib/sections"
 import {
   useListQuery,
   type ListFilter,
   type ListQuery,
-} from "../lib/use-list-query"
-import { useSelection, type Selection } from "../lib/use-selection"
+} from "../lib/hooks/use-list-query"
+import { useSelection, type Selection } from "../lib/hooks/use-selection"
 import { ConfirmDialog } from "./confirm-dialog"
 import { LinkButton } from "./link-button"
 import { ListBar } from "./list-bar"
@@ -188,6 +189,7 @@ export const RedirectList = () => {
         texts="storefrontStudio.redirects.confirmDeleteSeveral"
         findAll={() => findRedirectIds(list.request)}
         remove={deleteRedirects}
+        touches={touched.redirects}
         headingId={HEADING_ID}
       />
       {deleted && (
@@ -234,6 +236,7 @@ export const DeleteRedirectDialog = ({
       }
       action={text("confirm")}
       isDangerous
+      touches={touched.redirects}
       change={() => deleteRedirect(id)}
       onDone={() => {
         toast.success(text("done"))

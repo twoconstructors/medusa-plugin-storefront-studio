@@ -3,7 +3,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import type { PlacementSlot } from "../../modules/storefront-studio/placements"
+import type { PlacementSlot } from "../../modules/storefront-studio/domain/placements"
 
 /** Also returns the entry that was used there, or `null` if there was none. */
 export const setPlacementStep = createStep(

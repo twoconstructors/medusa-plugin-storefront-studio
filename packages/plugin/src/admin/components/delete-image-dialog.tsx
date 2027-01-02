@@ -2,8 +2,9 @@ import { toast } from "@medusajs/ui"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
-import { deleteUnusedImage, type OpenedImage } from "../lib/images"
-import { asShown, useEntryNames } from "../lib/use-page-title"
+import { deleteUnusedImage, type OpenedImage } from "../lib/api/images"
+import { touched } from "../lib/api/query-keys"
+import { asShown, useEntryNames } from "../lib/texts/use-page-title"
 import { ConfirmDialog } from "./confirm-dialog"
 
 /** Asks before an image is deleted, and names the entries that could miss it. */
@@ -39,6 +40,7 @@ export const DeleteImageDialog = ({
       }
       action={t("storefrontStudio.media.image.delete")}
       isDangerous
+      touches={touched.images}
       change={async () => {
         result.current = await deleteUnusedImage(id)
       }}
@@ -70,11 +72,12 @@ const EarlierVersions = ({
 }) => {
   const { t } = useTranslation()
   const titles = useEntryNames(entries, types).map(({ name }) => name)
+  const [first, ...others] = entries
   return (
     <p>
-      {entries.length === 1
+      {first && others.length === 0
         ? t("storefrontStudio.media.image.confirmDelete.earlier", {
-            count: entries[0].count,
+            count: first.count,
             title: titles[0],
           })
         : t("storefrontStudio.media.image.confirmDelete.earlierOfSeveral", {

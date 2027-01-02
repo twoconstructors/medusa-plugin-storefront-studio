@@ -1,13 +1,13 @@
 import { ExclamationCircle, Photo, Trash } from "@medusajs/icons"
 import { Button, clx, IconButton, Skeleton } from "@medusajs/ui"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
-import { useNamedImage } from "../lib/images"
-import { plainTextOf } from "../lib/plain-rich-text"
+import { useNamedImage } from "../lib/api/images"
+import { plainTextOf } from "../lib/draft/plain-rich-text"
 import { isImageId } from "../lib/references"
-import { isMissing } from "../lib/use-error-text"
-import { asShown } from "../lib/use-page-title"
+import { isMissing } from "../lib/api/errors"
+import { asShown } from "../lib/texts/use-page-title"
 import type { ControlProps } from "./form-field"
 import { ImagePicker } from "./image-picker"
 
@@ -68,12 +68,17 @@ export const ImageField = ({
     if (!document.activeElement || document.activeElement.contains(target)) {
       target?.focus()
     }
-  }, [isFetching])
+  }, [isFetching, id])
 
+  const readAgain = useEffectEvent(() => {
+    if (value !== "") {
+      void refetch()
+    }
+  })
   useEffect(() => {
     // The server can know better, such as of one that was deleted meanwhile.
-    if (isInvalid && value !== "") {
-      void refetch()
+    if (isInvalid) {
+      readAgain()
     }
   }, [isInvalid])
 

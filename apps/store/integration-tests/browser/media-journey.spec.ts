@@ -33,8 +33,6 @@ const save = (page: Page, name: string) =>
   opened(page, name).getByRole("button", { name: "Save" }).click()
 
 test.beforeEach(({ get, post }) => setLocales(get, post, LV))
-test.afterEach(({ get, post }) => setLocales(get, post))
-
 test("an image is uploaded, described, translated, used and published, and an unused one is deleted", async ({
   page,
   request,

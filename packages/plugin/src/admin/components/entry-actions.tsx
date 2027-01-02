@@ -9,12 +9,14 @@ import {
 import { DropdownMenu, toast } from "@medusajs/ui"
 import { useMutation } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { useContentPermissions } from "../lib/content-permissions"
-import { useTextsOf } from "../lib/type-texts"
-import { duplicateEntry, useRefresh, type ListedEntry } from "../lib/entries"
-import { useErrorText } from "../lib/use-error-text"
-import { usePageTitle } from "../lib/use-page-title"
-import { useLivePage } from "../lib/use-storefronts"
+import { useContentPermissions } from "../lib/api/content-permissions"
+import { touched } from "../lib/api/query-keys"
+import { useRefresh } from "../lib/api/request"
+import { useTextsOf } from "../lib/texts/type-texts"
+import { duplicateEntry, type ListedEntry } from "../lib/api/entries"
+import { useErrorText } from "../lib/texts/use-error-text"
+import { usePageTitle } from "../lib/texts/use-page-title"
+import { useLivePage } from "../lib/api/use-storefronts"
 import { MenuAction } from "./menu-action"
 import { focusRowMenu, RowMenu } from "./row-menu"
 
@@ -127,7 +129,7 @@ const useDuplicate = (title: string) => {
   const { t } = useTranslation()
   const errorText = useErrorText()
   const pageTitle = usePageTitle()
-  const refresh = useRefresh()
+  const refresh = useRefresh(touched.drafts)
 
   return useMutation({
     mutationFn: duplicateEntry,

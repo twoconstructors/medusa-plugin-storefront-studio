@@ -1,5 +1,5 @@
 import { useParams } from "react-router-dom"
-import { useMenus, useMenuTitle } from "../lib/menus"
+import { useMenus, useMenuTitle } from "../lib/api/menus"
 
 /** The name of the menu that is open, for the breadcrumb. */
 export const MenuTitle = () => {

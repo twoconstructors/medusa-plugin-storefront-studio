@@ -242,7 +242,7 @@ test("one bad file does not keep the others out", async ({ page, get }) => {
     ["two.gif", "Added"],
     ["three.svg", "Added"],
   ]) {
-    await expect(row(page, name)).toContainText(text)
+    await expect(row(page, name!)).toContainText(text!)
   }
   // The one that is too large was not even sent. None of them helps to repeat.
   expect(uploads()).toBe(6)
@@ -740,8 +740,8 @@ test("on a phone, everything is as wide as the screen", async ({
     [0, 1].map(async (index) => (await tiles(page).nth(index).boundingBox())!)
   )
   // Two beside each other.
-  expect(second.y).toBe(first.y)
-  expect(second.x + second.width).toBeLessThanOrEqual(PHONE.width)
+  expect(second!.y).toBe(first!.y)
+  expect(second!.x + second!.width).toBeLessThanOrEqual(PHONE.width)
 
   await uploadButton(page).click()
   await choose(page, fileOf(long, Buffer.from("no image")))

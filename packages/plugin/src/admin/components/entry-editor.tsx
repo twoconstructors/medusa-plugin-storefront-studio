@@ -1,12 +1,19 @@
 import { FocusModal, Input, Skeleton, Tabs } from "@medusajs/ui"
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useHref, useLocation, useNavigate } from "react-router-dom"
+import {
+  useHref,
+  useLocation,
+  useNavigate,
+  type Location,
+} from "react-router-dom"
 import type { FieldDescription } from "../../definitions"
 import { isRecordKind, recordIn, recordKinds } from "../../definitions/records"
 import { suggestSlug } from "../../definitions/slug"
-import { addressesElsewhere } from "../lib/address-problems"
-import { itemsOf, keyNear } from "../lib/blocks"
+import { touched } from "../lib/api/query-keys"
+import { useRefresh } from "../lib/api/request"
+import { addressesElsewhere } from "../lib/draft/address-problems"
+import { itemsOf, keyNear } from "../lib/draft/blocks"
 import {
   blockFieldPath,
   blockLocalesPath,
@@ -18,13 +25,13 @@ import {
   translationPath,
   wholeAt,
   type EditedContent,
-} from "../lib/draft-parts"
+} from "../lib/draft/draft-parts"
 import {
   recordTexts,
   useEditedRecord,
   type EditedRecord,
-} from "../lib/described-records"
-import type { Undone } from "../lib/draft-store"
+} from "../lib/api/described-records"
+import type { Undone } from "../lib/draft/draft-store"
 import { isDragging } from "../lib/dragging"
 import {
   EditedTypeContext,
@@ -34,19 +41,18 @@ import {
   POST,
   POST_CATEGORY,
   type EditedType,
-} from "../lib/edited-type"
+} from "../lib/draft/edited-type"
 import {
   sendDraft,
   useOpenedEntry,
-  useRefreshLists,
   useVersion,
   type LoadedEntry,
   type OpenedEntry,
-} from "../lib/entries"
-import { isHomepage } from "../lib/homepages"
+} from "../lib/api/entries"
+import { isHomepage } from "../lib/api/homepages"
 import { ImageSavedContext } from "../lib/image-saved"
-import { asOwner } from "../lib/leftovers"
-import { placesOf, shownPath, type Place } from "../lib/places"
+import { asOwner } from "../lib/draft/leftovers"
+import { placesOf, shownPath, type Place } from "../lib/draft/places"
 import { returnFocusTo } from "../lib/return-focus"
 import {
   editorPath,
@@ -54,13 +60,13 @@ import {
   medusaRecordPath,
   openedFromIn,
 } from "../lib/sections"
-import { useEditorLanguages } from "../lib/use-editor-languages"
-import { isMissing } from "../lib/use-error-text"
-import { useExamples, useTextsOf, useTypeTexts } from "../lib/type-texts"
-import { useAddressOf } from "../lib/use-address-of"
-import { asShown } from "../lib/use-page-title"
-import { LanguagesContext } from "../lib/use-readable"
-import { useShownStorefronts } from "../lib/use-storefronts"
+import { useEditorLanguages } from "../lib/hooks/use-editor-languages"
+import { isMissing } from "../lib/api/errors"
+import { useExamples, useTextsOf, useTypeTexts } from "../lib/texts/type-texts"
+import { useAddressOf } from "../lib/hooks/use-address-of"
+import { asShown } from "../lib/texts/use-page-title"
+import { LanguagesContext } from "../lib/texts/use-readable"
+import { useShownStorefronts } from "../lib/api/use-storefronts"
 import { AddressField, AddressSettings } from "./address-field"
 import { BlockList, blockButton, blockMenuButton } from "./block-list"
 import { ChannelsField } from "./channels-field"
@@ -100,6 +106,7 @@ import { StorefrontSelect } from "./storefront-select"
 import { TranslationField, TranslationFields } from "./translation-fields"
 import { UndoButtons } from "./undo-buttons"
 import { VersionBar } from "./version-bar"
+import { toText } from "../lib/draft/to-text"
 
 /** The tab that has no form. */
 const HISTORY = "history"
@@ -137,10 +144,10 @@ export const EntryEditor = ({
 }) => {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { search, state } = useLocation()
+  const { search, state } = useLocation() as Location<unknown>
   const openedFrom = openedFromIn(state)
   const opened = useOpenedEntry(type, entryId)
-  const refreshLists = useRefreshLists()
+  const refreshLists = useRefresh(touched.drafts)
   const [opener] = useState(() => document.activeElement)
   const texts = textsOf(type)
   const about = useTextsOf()(type)
@@ -149,7 +156,7 @@ export const EntryEditor = ({
   const record = useEditedRecord(described)
 
   const showList = () =>
-    navigate({ pathname: listPath(type), search }, { replace: true })
+    void navigate({ pathname: listPath(type), search }, { replace: true })
   /**
    * Medusa has no page any more of a record that is deleted. Without its entry, which
    * goes with it, nothing here says which record it was.
@@ -164,27 +171,23 @@ export const EntryEditor = ({
   const close = () =>
     backTo === undefined || isGone
       ? showList()
-      : navigate(backTo, { replace: true })
+      : void navigate(backTo, { replace: true })
 
   const pathBefore = openedFrom?.pathname ?? ownPage
   const addressBefore = useHref(pathBefore ?? "")
-  /** Known only once the entry is loaded, so the effect below reads it at its end. */
-  const before = useRef({ path: pathBefore, address: addressBefore })
-  useEffect(() => {
-    before.current = { path: pathBefore, address: addressBefore }
-  }, [pathBefore, addressBefore])
+  /** The address before is known only once the entry is loaded. */
+  const onLeft = useEffectEvent(() => {
+    // The list is there again, but as it was before.
+    void refreshLists()
+    if (
+      pathBefore !== undefined &&
+      window.location.pathname === addressBefore
+    ) {
+      returnFocusTo(pathBefore)
+    }
+  })
   // However it is left, also by the browser's own button.
-  useEffect(
-    () => () => {
-      // The list is there again, but as it was before.
-      void refreshLists()
-      const { path, address } = before.current
-      if (path !== undefined && window.location.pathname === address) {
-        returnFocusTo(path)
-      }
-    },
-    []
-  )
+  useEffect(() => () => onLeft(), [])
 
   return (
     <FocusModal open onOpenChange={(isOpen) => !isOpen && close()}>
@@ -246,7 +249,7 @@ export const EntryEditor = ({
                 about={about}
                 error={opened.error}
                 isFetching={opened.isFetching}
-                onRetry={() => opened.refetch()}
+                onRetry={() => void opened.refetch()}
                 onClose={showList}
               />
             ) : (
@@ -296,7 +299,7 @@ const Editor = ({
     isSwitchedInSummary: !isPage && codes.length > 0,
     onRefused: () => setView("edit"),
     onUndone: (undone) => {
-      followsTitle.current = hasSuggestedSlug(undone.after)
+      setFollowsTitle(hasSuggestedSlug(undone.after))
       goToUndone(undone)
     },
   })
@@ -309,17 +312,19 @@ const Editor = ({
   const edited = useEditedLanguage(editor, known)
   const { language, setLocale, translating } = edited
 
+  /** Its record can be gone too. */
+  const readRecordAgain = useEffectEvent(() => record?.refetch())
   useEffect(() => {
     if (failure?.reason === "deleted") {
-      // Its record can be gone too.
-      record?.refetch()
+      readRecordAgain()
     }
   }, [failure])
   const createdId = openedEntry ? undefined : entry?.id
+  const tellCreated = useEffectEvent((id: string) => onCreated?.(id))
   useEffect(() => {
     // Not on the way out, which this would call off.
     if (createdId !== undefined && !guard.isLeaving) {
-      onCreated?.(createdId)
+      tellCreated(createdId)
     }
   }, [createdId, guard.isLeaving])
 
@@ -328,7 +333,7 @@ const Editor = ({
     if (!openedEntry) {
       titleInput.current?.focus()
     }
-  }, [])
+  }, [openedEntry])
 
   // Here, because the list is gone while another tab is shown. Also those of the
   // items in the blocks.
@@ -344,12 +349,15 @@ const Editor = ({
       return next
     })
 
-  useEffect(() => {
-    // The buttons that open them are off, and all of it is there to be read.
-    if (editor.forbidden) {
+  const isForbidden = Boolean(editor.forbidden)
+  const [wasForbidden, setWasForbidden] = useState(false)
+  if (isForbidden !== wasForbidden) {
+    setWasForbidden(isForbidden)
+    if (isForbidden) {
+      // The buttons that open them are off, and all of it is there to be read.
       setOpenBlocks(new Set(allKeys(content)))
     }
-  }, [editor.forbidden])
+  }
 
   const [everPublished, setEverPublished] = useState(wasPublished)
   const isLive = entry?.live != null
@@ -357,12 +365,10 @@ const Editor = ({
   /** Live now, or ever. The address is in Settings then, and before in Content. */
   const isPublished = everPublished || isLive
   const isAddressInSettings = isPublished || hasAddressInSettings(type)
-  useEffect(() => {
-    // It stays so when someone takes the page offline.
-    if (isLive) {
-      setEverPublished(true)
-    }
-  }, [isLive])
+  // It stays so when someone takes the page offline.
+  if (isLive && !everPublished) {
+    setEverPublished(true)
+  }
 
   const version = useVersion(entry?.id, chosen?.number)
   const storefronts = useShownStorefronts(
@@ -416,11 +422,13 @@ const Editor = ({
     setTarget({ focus: () => focusField(shownPath(place)) })
   }
 
-  const followsTitle = useRef(hasSuggestedSlug(content))
+  const [followsTitle, setFollowsTitle] = useState(() =>
+    hasSuggestedSlug(content)
+  )
   const loadNewer = (newer: LoadedEntry) => {
     store.replace(newer.entry)
     setEverPublished(newer.wasPublished)
-    followsTitle.current = hasSuggestedSlug(newer.entry.draft)
+    setFollowsTitle(hasSuggestedSlug(newer.entry.draft))
     // It is there to be looked at.
     setChosen(undefined)
   }
@@ -433,7 +441,7 @@ const Editor = ({
       openTab("content")
       setView("edit")
       setEverPublished(true)
-      followsTitle.current = hasSuggestedSlug(content)
+      setFollowsTitle(hasSuggestedSlug(content))
       // The button that was used is gone.
       setTarget({ focus: () => contentTab.current?.focus() })
     },
@@ -442,7 +450,7 @@ const Editor = ({
     store.change(
       {
         title,
-        ...(followsTitle.current &&
+        ...(followsTitle &&
           !isPublished && { slug: suggestSlug(title) }),
       },
       true
@@ -525,7 +533,7 @@ const Editor = ({
   const searchPlaceholders = { seo_title: asShown(content.title) }
   const searchHints = {
     seo_title: t("storefrontStudio.editor.search.length", {
-      used: [...String(searchTitle ?? "")].length,
+      used: [...toText(searchTitle)].length,
       about: SEARCH_TITLE_LENGTH,
     }),
     seo_image: t("storefrontStudio.editor.search.image"),
@@ -760,13 +768,13 @@ const Editor = ({
                           placeholder={examples.address}
                           error={errors.slug}
                           onChange={(slug) => {
-                            followsTitle.current = false
+                            setFollowsTitle(false)
                             store.change({ slug }, true)
                           }}
                           hint={
                             type !== "page" && addressHint !== undefined
                               ? addressHint
-                              : followsTitle.current
+                              : followsTitle
                                 ? t("storefrontStudio.editor.address.hint")
                                 : undefined
                           }
@@ -851,7 +859,7 @@ const Editor = ({
                       errors={errors}
                       onChange={(path, slug) => {
                         if (path === "slug") {
-                          followsTitle.current = false
+                          setFollowsTitle(false)
                         }
                         store.change({ [path]: slug }, true)
                       }}

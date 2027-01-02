@@ -36,8 +36,6 @@ async function choosePhoto(page: Page, name: string) {
 }
 
 test.beforeEach(({ get, post }) => setLocales(get, post, DE))
-test.afterEach(({ get, post }) => setLocales(get, post))
-
 test("a page of a store's own blocks is built, translated and published, and loses one that is gone", async ({
   page,
   request,

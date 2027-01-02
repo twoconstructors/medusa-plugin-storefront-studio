@@ -6,13 +6,13 @@ import {
 import type {
   Draft,
   EntryWith,
-} from "../../modules/storefront-studio/entries"
-import { RevisionConflictError } from "../../modules/storefront-studio/errors"
+} from "../../modules/storefront-studio/domain/entries"
+import { RevisionConflictError } from "../../modules/storefront-studio/domain/errors"
 import {
   checkTimes,
   nothingScheduled,
   type ScheduleEntryInput,
-} from "../../modules/storefront-studio/schedule"
+} from "../../modules/storefront-studio/domain/schedule"
 import { checkToPublish } from "./check-publish"
 
 /**

@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test"
 import { ENTRIES, liveMessage, prompt, publishSummary, startingWith, summary, tapHeight } from "./editor"
 import { DE, item, PATH, test } from "./menus"
 import { tooWide } from "./settings"
-import { expect, openAdmin, PHONE } from "./test"
+import { expect, openAdmin, PHONE, type Row } from "./test"
 
 const LV = "lv-LV"
 
@@ -121,7 +121,7 @@ test("labels and links are translated, beside their originals", async ({
   await expect(progress(page)).toHaveText("Saved")
 
   const { items } = (await get(`${ENTRIES}/${id}`)).entry.draft.fields
-  expect(items.map(({ translations }) => translations[DE])).toEqual([
+  expect(items.map(({ translations }: Row) => translations[DE])).toEqual([
     { label: { value: "Laden", original: "Shop" } },
     undefined,
     { link: { value: `collection:${linen}`, original: `page:${about.id}` } },

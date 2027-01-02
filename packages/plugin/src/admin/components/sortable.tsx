@@ -18,6 +18,7 @@ import {
   createContext,
   useContext,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -34,7 +35,7 @@ import {
   placeInColumn,
   type Places,
 } from "../lib/dragging"
-import { useNextFocus } from "../lib/use-next-focus"
+import { useNextFocus } from "../lib/hooks/use-next-focus"
 import { MOVE_KEYS } from "./place-menu"
 
 /** A click is not a drag, also when the hand is not quite still. */
@@ -83,9 +84,12 @@ export const Sortable = ({
   const hintId = useId()
   const setNextFocus = useNextFocus()
   // For dnd-kit, another array is another order, and the rows would jump.
-  const keys = useMemo(() => givenKeys, [givenKeys.join()])
-  const [places] = useState<Places>({ keys })
-  places.keys = keys
+  const order = JSON.stringify(givenKeys)
+  const keys = useMemo(() => JSON.parse(order) as string[], [order])
+  const places = useRef<Places>({ keys })
+  useLayoutEffect(() => {
+    places.current.keys = keys
+  }, [keys])
   /** The place that was told last. */
   const told = useRef(-1)
   // dnd-kit's own texts are in English. Ours are told by the list, so they go to an
@@ -98,8 +102,9 @@ export const Sortable = ({
   const sensors = useSensors(mouse, isColumn ? null : touch, keyboard)
 
   const findPlace: CollisionDetection = (drag) => {
-    if (places.target !== undefined) {
-      return [{ id: places.target }]
+    const { target } = places.current
+    if (target !== undefined) {
+      return [{ id: target }]
     }
     if (!isColumn) {
       return closestCenter(drag)
@@ -109,7 +114,8 @@ export const Sortable = ({
       keys.indexOf(String(drag.active.id)),
       drag.collisionRect
     )
-    return [{ id: keys[to] }]
+    const id = keys[to]
+    return id === undefined ? [] : [{ id }]
   }
 
   const tell = (text: "pickedUp" | "over" | "putBack", key: string, at: number) =>
@@ -134,7 +140,7 @@ export const Sortable = ({
       accessibility={{ container: nowhere, restoreFocus: false }}
       onDragStart={({ active, activatorEvent }) => {
         const key = String(active.id)
-        places.target = undefined
+        places.current.target = undefined
         told.current = keys.indexOf(key)
         tell("pickedUp", key, told.current)
         // Not every browser does so by itself, and none does for a product.
@@ -149,7 +155,7 @@ export const Sortable = ({
       }}
       onDragEnd={({ active, activatorEvent, over }) => {
         const key = String(active.id)
-        const target = places.target ?? over?.id
+        const target = places.current.target ?? over?.id
         const from = keys.indexOf(key)
         const to = target === undefined ? from : keys.indexOf(String(target))
         const button = buttonOf(activatorEvent)

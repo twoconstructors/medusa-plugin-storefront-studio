@@ -1,6 +1,6 @@
 import { DescendingSorting } from "@medusajs/icons"
 import { DropdownMenu, IconButton, Input } from "@medusajs/ui"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigation } from "react-router-dom"
 import type {
@@ -8,7 +8,7 @@ import type {
   ListFilter,
   ListOrder,
   ListQuery,
-} from "../lib/use-list-query"
+} from "../lib/hooks/use-list-query"
 import { ListFilters } from "./list-filters"
 
 /** How long a pause in typing starts the search, in milliseconds. */
@@ -48,24 +48,26 @@ const Search = ({
 
   // The address changed by itself, such as by going back. `search` does not
   // always tell: it can be late, and going back at once leaves it as it was.
-  useEffect(() => {
+  const follow = useEffectEvent(() => {
     const latest = latestSearch()
     if (latest !== sent.current) {
       sent.current = latest
       setText(latest)
     }
   })
+  useEffect(() => follow())
 
   // A search would call off the way to another page, which is still loading.
   const isLeaving = useNavigation().state !== "idle"
+  const send = useEffectEvent((text: string) => {
+    sent.current = text
+    setSearch(text)
+  })
   useEffect(() => {
     if (text === sent.current || isLeaving) {
       return
     }
-    const timer = setTimeout(() => {
-      sent.current = text
-      setSearch(text)
-    }, SEARCH_DELAY)
+    const timer = setTimeout(() => send(text), SEARCH_DELAY)
     return () => clearTimeout(timer)
   }, [text, isLeaving])
 

@@ -14,7 +14,7 @@ export async function POST(
     const { result } = await storefrontStudioUnpublishEntryWorkflow(
       req.scope
     ).run({
-      input: { id: req.params.id },
+      input: { id: req.params.id! },
     })
     const entry = await toAdminEntry(req.scope, result.entry)
     res.json({ entry })

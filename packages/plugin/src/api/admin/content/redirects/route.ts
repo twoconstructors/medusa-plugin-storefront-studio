@@ -20,13 +20,13 @@ export async function GET(
   const service = req.scope.resolve<StorefrontStudioService>(
     STOREFRONT_STUDIO_MODULE
   )
-  const page = { order, offset, limit }
+  const page = { order, skip: offset, take: limit }
   if (fields === "id") {
-    const { ids, count } = await service.listRedirectIds(filters, page)
+    const [ids, count] = await service.listAndCountRedirectIds(filters, page)
     res.json({ redirects: ids.map((id) => ({ id })), count, offset, limit })
     return
   }
-  const { redirects, count } = await service.listRedirects(filters, page)
+  const [redirects, count] = await service.listAndCountRedirects(filters, page)
   res.json({
     redirects: await withHiddenBy(req, redirects),
     count,

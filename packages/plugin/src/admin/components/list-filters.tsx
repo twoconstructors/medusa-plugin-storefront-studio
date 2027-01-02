@@ -26,13 +26,13 @@ import {
   writeDayRange,
   type DayRange,
 } from "../lib/date-filter"
-import { toLocale } from "../lib/use-edited-at"
+import { toLocale } from "../lib/texts/use-edited-at"
 import type {
   ActiveFilter,
   Edit,
   ListFilter,
   ListQuery,
-} from "../lib/use-list-query"
+} from "../lib/hooks/use-list-query"
 
 /** The filters that are on, "Add filter" with the others, and "Clear all". */
 export const ListFilters = ({

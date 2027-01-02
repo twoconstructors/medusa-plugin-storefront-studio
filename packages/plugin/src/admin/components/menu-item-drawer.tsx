@@ -3,11 +3,11 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
 import { parseTarget } from "../../definitions/links"
-import type { EditedItem } from "../lib/blocks"
-import { itemFieldPath, translationPath } from "../lib/draft-parts"
-import type { Languages } from "../lib/languages"
+import type { EditedItem } from "../lib/draft/blocks"
+import { itemFieldPath, translationPath } from "../lib/draft/draft-parts"
+import type { Languages } from "../lib/api/languages"
 import { kindKey } from "../lib/link-kinds"
-import { useLinkTargets, type LinkTargets } from "../lib/link-targets"
+import { useLinkTargets, type LinkTargets } from "../lib/api/link-targets"
 import {
   LABEL,
   LINK,
@@ -15,9 +15,9 @@ import {
   namedItem,
   nameIn,
   type NamedItem,
-} from "../lib/menu-names"
-import { useTextsOf } from "../lib/type-texts"
-import { asShown } from "../lib/use-page-title"
+} from "../lib/texts/menu-names"
+import { useTextsOf } from "../lib/texts/type-texts"
+import { asShown } from "../lib/texts/use-page-title"
 import { ActionButton } from "./action-button"
 import { CONTROL, focusField, FormField } from "./form-field"
 import {
@@ -42,6 +42,7 @@ export const MenuItemDrawer = ({
   errors,
   languages,
   unsaved,
+  onTyped,
   onSave,
   onRemove,
   onClose,
@@ -56,7 +57,8 @@ export const MenuItemDrawer = ({
   /** Missing when it is not known which there are. */
   languages: Languages | undefined
   /** Another dialog can take the drawer's place, such as after someone else's save. */
-  unsaved: { current: UnsavedItem }
+  unsaved: UnsavedItem
+  onTyped: (typed: UnsavedItem) => void
   onSave: (values: ItemValues) => void
   /** Missing for a new one. */
   onRemove?: () => void
@@ -70,12 +72,12 @@ export const MenuItemDrawer = ({
   const translations = item?.translations ?? {}
   const [choice, setChoice] = useState(
     () =>
-      unsaved.current.choice ??
+      unsaved.choice ??
       (item && stored.link === ""
         ? { kind: "heading" as const, values: {} }
         : toChoice(stored.link))
   )
-  const [label, setLabel] = useState(unsaved.current.label ?? stored.label)
+  const [label, setLabel] = useState(unsaved.label ?? stored.label)
   const [isRefused, setRefused] = useState(false)
 
   const link = linkOf(choice)
@@ -153,7 +155,7 @@ export const MenuItemDrawer = ({
               onChange={(choice) => {
                 setRefused(false)
                 setChoice(choice)
-                unsaved.current = { ...unsaved.current, choice }
+                onTyped({ choice })
               }}
             />
             <FormField
@@ -182,7 +184,7 @@ export const MenuItemDrawer = ({
                   value={label}
                   onChange={({ target: { value } }) => {
                     setLabel(value)
-                    unsaved.current = { ...unsaved.current, label: value }
+                    onTyped({ label: value })
                   }}
                 />
               )}

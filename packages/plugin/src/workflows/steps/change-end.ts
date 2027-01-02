@@ -3,8 +3,8 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import { InvalidContentError } from "../../modules/storefront-studio/errors"
-import { checkTimes } from "../../modules/storefront-studio/schedule"
+import { InvalidContentError } from "../../modules/storefront-studio/domain/errors"
+import { checkTimes } from "../../modules/storefront-studio/domain/schedule"
 
 export const changeEndStep = createStep(
   "change-end",

@@ -1,22 +1,17 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { MedusaError, Modules } from "@medusajs/framework/utils"
+import { MedusaError } from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
   StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
 import countTranslations from "medusa-plugin-storefront-studio/migration-scripts/storefront-studio-translation-counts"
-import {
-  STOREFRONT_STUDIO_MODULE,
-  type StorefrontStudioService,
-} from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import { storefrontStudioSaveDraftWorkflow } from "medusa-plugin-storefront-studio/workflows"
+import { ENTRIES, helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const URL = "/admin/content/entries"
 const LANGUAGES = "/admin/content/languages"
 
 const failStep = createStep(
@@ -41,21 +36,21 @@ const failingSaveWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const { service, setStoreLocales, signIn, untilWaiting } = helpersOf(suite)
 
-    const service = () =>
-      getContainer().resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
+    let admin: Config
 
     /** The answer to a request, also when it is an error. */
     const get = async (path: string, params: Record<string, unknown> = {}) =>
       await api
         .get(path, { ...admin, params })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const post = async (path: string, body: object = {}) => {
       const { status, data } = await api
-        .post(`${URL}${path}`, body, admin)
-        .catch(({ response }) => response)
+        .post(`${ENTRIES}${path}`, body, admin)
+        .catch(({ response }: Row) => response)
       expect({ status, errors: data.errors }).toEqual({ status: 200 })
       return data.entry
     }
@@ -67,10 +62,10 @@ medusaIntegrationTestRunner({
      * with "off" at the end where the page is off.
      */
     const statusOf = async (id: string) => {
-      const { status, data } = await get(URL, { id })
+      const { status, data } = await get(ENTRIES, { id })
       expect(status).toBe(200)
       return data.entries[0].translation_status.map(
-        ({ locale, total, missing, outdated, is_enabled, ...rest }) => {
+        ({ locale, total, missing, outdated, is_enabled, ...rest }: Row) => {
           expect(rest).toEqual({})
           return [
             locale,
@@ -85,13 +80,13 @@ medusaIntegrationTestRunner({
 
     /** The titles that the filter finds, with the number on all pages. */
     const found = async (translations: unknown, params: object = {}) => {
-      const { status, data } = await get(URL, {
+      const { status, data } = await get(ENTRIES, {
         translations,
         order: "title",
         ...params,
       })
       expect({ status, message: data.message }).toEqual({ status: 200 })
-      return [data.count, data.entries.map(({ draft }) => draft.title)]
+      return [data.count, data.entries.map(({ draft }: Row) => draft.title)]
     }
 
     /** The stored rows of an entry, or of all. */
@@ -106,30 +101,10 @@ medusaIntegrationTestRunner({
       return rows
     }
 
-    const setStoreLocales = async (...codes: string[]) => {
-      const stores = getContainer().resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: codes.map((locale_code) => ({ locale_code })),
-      })
-    }
-
     const german = (value: string) => ({ "de-DE": { title: { value } } })
 
     beforeEach(async () => {
-      const email = "anna@example.com"
-      const password = "supersecret"
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: { email, password } })
-      await createUserAccountWorkflow(getContainer()).run({
-        input: { authIdentityId: authIdentity!.id, userData: { email } },
-      })
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password,
-      })
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
+      admin = await signIn("Anna")
       // The language of the original is `en-US`.
       await setStoreLocales("fr-FR", "de-DE", "en-US")
     })
@@ -159,7 +134,7 @@ medusaIntegrationTestRunner({
           ["fr-FR", 4, 4, 0],
         ])
         // Only a list has it.
-        expect((await get(`${URL}/${id}`)).data.entry).not.toHaveProperty(
+        expect((await get(`${ENTRIES}/${id}`)).data.entry).not.toHaveProperty(
           "translation_status"
         )
       })
@@ -322,7 +297,7 @@ medusaIntegrationTestRunner({
         })
 
         expect(errors).toMatchObject([{ error: { message: "A later step" } }])
-        expect((await get(`${URL}/${id}`)).data.entry.draft.revision).toBe(3)
+        expect((await get(`${ENTRIES}/${id}`)).data.entry.draft.revision).toBe(3)
         expect(await rowsOf(id)).toEqual(before)
       })
 
@@ -331,8 +306,8 @@ medusaIntegrationTestRunner({
         const before = await rowsOf(id)
 
         const { response } = await api
-          .post(`${URL}/${id}`, { revision: 7, title: "", slug: "" }, admin)
-          .catch((error) => error)
+          .post(`${ENTRIES}/${id}`, { revision: 7, title: "", slug: "" }, admin)
+          .catch((error: Row) => error)
 
         expect(response.status).toBe(409)
         expect(await rowsOf(id)).toEqual(before)
@@ -346,25 +321,13 @@ medusaIntegrationTestRunner({
         const other = await create({ title: "Contact" })
         expect(await rowsOf(id)).toHaveLength(2)
 
-        await api.delete(`${URL}/${id}`, admin)
+        await api.delete(`${ENTRIES}/${id}`, admin)
 
         expect(await rowsOf()).toMatchObject([{ entry_id: other.id }])
       })
 
       it("is gone with a page that is deleted during a save", async () => {
         const { id } = await create({ title: "About us" })
-        const waitFor = async (count: number) => {
-          let waiting = 0
-          for (let tries = 0; waiting < count && tries < 100; tries++) {
-            await new Promise((resolve) => setTimeout(resolve, 50))
-            const { rows } = await dbConnection.raw(
-              `select count(*)::int as count from pg_stat_activity
-               where datname = current_database() and wait_event_type = 'Lock'`
-            )
-            waiting = rows[0].count
-          }
-          expect(waiting).toBe(count)
-        }
         // The save has to wait for this row, which its own would repeat. It has
         // locked the draft by then.
         const holder = await dbConnection.transaction()
@@ -382,9 +345,9 @@ medusaIntegrationTestRunner({
             title: "About us",
             translations: german("Über uns"),
           })
-          await waitFor(1)
-          removal = api.delete(`${URL}/${id}`, admin)
-          await waitFor(2)
+          await untilWaiting(1)
+          removal = api.delete(`${ENTRIES}/${id}`, admin)
+          await untilWaiting(2)
         } finally {
           await holder.rollback()
           await Promise.allSettled([save, removal])
@@ -495,7 +458,7 @@ medusaIntegrationTestRunner({
 
       it("refuses a value that does not exist", async () => {
         for (const translations of ["done", ["ready", "done"], ""]) {
-          const { status, data } = await get(URL, { translations })
+          const { status, data } = await get(ENTRIES, { translations })
           expect({ translations, status, type: data.type }).toEqual({
             translations,
             status: 400,
@@ -580,8 +543,8 @@ medusaIntegrationTestRunner({
         )
         await dbConnection.raw(
           `insert into storefront_studio_entry_version
-             (id, entry_id, status, revision, title, slug, content)
-           select 'version_' || n, 'entry_' || n, 'draft', 1, 'Page', '',
+             (id, entry_id, status, revision, title, slug, entry_ids, block_ids, content)
+           select 'version_' || n, 'entry_' || n, 'draft', 1, 'Page', '', '{}', '{}',
              '{"title":"Page","slug":"","fields":{},"blocks":[]}'
            from generate_series(1, 230) n`
         )
@@ -637,7 +600,7 @@ medusaIntegrationTestRunner({
           const { data } = await get(LANGUAGES)
 
           expect(data.original).toBeNull()
-          expect(data.languages.map(({ code }) => code)).toEqual([
+          expect(data.languages.map(({ code }: Row) => code)).toEqual([
             "de-DE",
             "en-US",
             "fr-FR",
@@ -652,7 +615,7 @@ medusaIntegrationTestRunner({
       admin = { headers: {} }
 
       expect((await get(LANGUAGES)).status).toBe(401)
-      expect((await get(URL, { translations: "ready" })).status).toBe(401)
+      expect((await get(ENTRIES, { translations: "ready" })).status).toBe(401)
     })
   },
 })

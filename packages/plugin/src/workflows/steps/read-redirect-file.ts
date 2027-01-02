@@ -3,13 +3,13 @@ import { MedusaError, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import { withoutDomain } from "../../definitions/links"
 import { isStorableText } from "../../definitions/storable-text"
-import { parseCsv } from "../../modules/storefront-studio/csv"
-import type { RedirectError } from "../../modules/storefront-studio/errors"
+import { parseCsv } from "../../modules/storefront-studio/domain/csv"
+import type { RedirectError } from "../../modules/storefront-studio/domain/errors"
 import {
   MAX_IMPORT_LINES,
   type ImportedRedirect,
   type LeftOut,
-} from "../../modules/storefront-studio/redirect-import"
+} from "../../modules/storefront-studio/domain/redirect-import"
 import { addressOf, targetOf } from "./check-redirects"
 
 export type RedirectFile = {
@@ -77,7 +77,7 @@ export const readRedirectFileStep = createStep(
           line,
           ...address,
           ...target,
-          sales_channel_id: ids[0],
+          sales_channel_id: ids[0] ?? null,
         })
       }
     }

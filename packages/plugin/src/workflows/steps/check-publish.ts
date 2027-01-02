@@ -12,13 +12,13 @@ import {
 import type {
   Draft,
   EntryWith,
-} from "../../modules/storefront-studio/entries"
+} from "../../modules/storefront-studio/domain/entries"
 import {
   InvalidContentError,
   RevisionConflictError,
-} from "../../modules/storefront-studio/errors"
-import { checkPlacements } from "../../modules/storefront-studio/placements"
-import { checkTimes } from "../../modules/storefront-studio/schedule"
+} from "../../modules/storefront-studio/domain/errors"
+import { checkPlacements } from "../../modules/storefront-studio/domain/placements"
+import { checkTimes } from "../../modules/storefront-studio/domain/schedule"
 import { completeContent } from "./complete-content"
 import { contentTypeOf } from "./content-type-of"
 import { findUnsettledEdits } from "./medusa-texts"

@@ -6,6 +6,11 @@ import type {
   Page,
   Request,
 } from "@playwright/test"
+import {
+  FIRST_RETRY_DELAY,
+  SAVE_DELAY,
+  UNDO_PAUSE,
+} from "medusa-plugin-storefront-studio/definitions/pauses"
 import { expect, signIn } from "./test"
 
 export const PATH = "/storefront/pages"
@@ -181,6 +186,15 @@ export async function loseNextAnswer(page: Page) {
     await route.abort("connectionreset")
   })
 }
+
+/** Waits until a save would have been sent, if there were anything to save. */
+export const waitPastSave = (page: Page) => page.waitForTimeout(2 * SAVE_DELAY)
+/** Waits until saving would have been tried again after a lost connection. */
+export const waitPastRetry = (page: Page) =>
+  page.waitForTimeout(1.5 * FIRST_RETRY_DELAY)
+/** Waits until what is typed next is a change of its own for the undo. */
+export const waitPastUndo = (page: Page) =>
+  page.waitForTimeout(UNDO_PAUSE + 200)
 
 /** The changes that the browser sends, by their path. */
 export function watchChanges(page: Page): string[] {

@@ -156,8 +156,6 @@ const problems = (page: Page) =>
   editor(page).getByRole("region", { name: /^Fix \d+ things? to publish$/ })
 
 test.beforeEach(({ get, post }) => setLocales(get, post, DE, LV))
-test.afterEach(({ get, post }) => setLocales(get, post))
-
 test("a question and its answer are translated, and are there after a reload", async ({
   page,
   create,

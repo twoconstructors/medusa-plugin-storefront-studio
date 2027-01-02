@@ -2,6 +2,7 @@ import { Outlet } from "react-router-dom"
 import { MediaLibrary } from "../../../components/media-library"
 import { StorefrontLayout } from "../../../components/storefront-layout"
 import { Translated } from "../../../components/translated"
+import { READ_IMAGES } from "../../../../constants"
 
 const MediaPage = () => (
   <StorefrontLayout>
@@ -16,6 +17,7 @@ export const handle = {
   // The window's title.
   label: "storefrontStudio.media.title",
   translationNs: "translation",
+  permissions: READ_IMAGES,
 }
 
 export default MediaPage

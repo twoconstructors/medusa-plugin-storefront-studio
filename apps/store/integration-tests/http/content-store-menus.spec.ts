@@ -1,37 +1,36 @@
 /** Menus as a storefront gets them. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules, ProductStatus } from "@medusajs/framework/utils"
-import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  linkProductsToSalesChannelWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
+import { linkProductsToSalesChannelWorkflow } from "@medusajs/medusa/core-flows"
 import {
   storefrontStudioCreateEntryWorkflow,
   storefrontStudioDeleteEntryWorkflow,
   storefrontStudioPublishEntryWorkflow,
-  storefrontStudioSaveDraftWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import { DE, helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
 const MENUS = "/store/content/menus"
-const DE = "de-DE"
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, getContainer }) => {
-    type Row = Record<string, any>
-    type Storefront = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, getContainer } = suite
+    const {
+      products,
+      runSave: save,
+      createStorefront,
+      setStoreLocales,
+      createChannels,
+    } = helpersOf(suite)
+
     let webshop: string
     let outlet: string
     /** Its key has the webshop only. */
-    let storefront: Storefront
+    let storefront: Config
     /** Its key has both. */
-    let several: Storefront
-
-    const products = () => getContainer().resolve(Modules.PRODUCT)
+    let several: Config
     const get = async (
       place: string,
       params: object = {},
@@ -63,10 +62,6 @@ medusaIntegrationTestRunner({
       await save(result.entry.id, 1, content)
       return result.entry.id
     }
-    const save = async (id: string, revision: number, content: object) =>
-      await storefrontStudioSaveDraftWorkflow(getContainer()).run({
-        input: { id, revision, content, user_id: null },
-      })
     const publish = async (id: string, revision = 2): Promise<string> => {
       await storefrontStudioPublishEntryWorkflow(getContainer()).run({
         input: { id, revision, user_id: null },
@@ -119,31 +114,11 @@ medusaIntegrationTestRunner({
           { reference, reference_id, locale_code: DE, translations },
         ] as any)
 
-    const createStorefront = async (...channelIds: string[]) => {
-      const container = getContainer()
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: channelIds },
-      })
-      return { headers: { "x-publishable-api-key": keys[0].token } }
-    }
-
     beforeEach(async () => {
-      const { result } = await createSalesChannelsWorkflow(getContainer()).run({
-        input: { salesChannelsData: [{ name: "Webshop" }, { name: "Outlet" }] },
-      })
-      ;[webshop, outlet] = result.map(({ id }) => id)
+      ;[webshop, outlet] = await createChannels("Webshop", "Outlet")
       storefront = await createStorefront(webshop)
       several = await createStorefront(webshop, outlet)
-      const stores = getContainer().resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: [{ locale_code: DE }],
-      })
+      await setStoreLocales(DE)
     })
 
     it("answers the usual 404 without a live menu for the place", async () => {
@@ -198,15 +173,15 @@ medusaIntegrationTestRunner({
 
     it("names an item after what it leads to, in each language", async () => {
       const about = await page("about", german("ueber-uns", "Über uns"))
-      const [{ id: shirt }] = await products().createProducts([
+      const { id: shirt } = (await products().createProducts([
         { title: "Shirt", handle: "shirt", status: ProductStatus.PUBLISHED },
-      ])
+      ]))[0]!
       await linkProductsToSalesChannelWorkflow(getContainer()).run({
         input: { id: webshop, add: [shirt] },
       })
-      const [{ id: linen }] = await products().createProductCategories([
+      const { id: linen } = (await products().createProductCategories([
         { name: "Linen", handle: "linen", is_active: true },
-      ])
+      ]))[0]!
       await translate("product", shirt, { title: "Hemd" })
       await translate("product_category", linen, { name: "Leinen" })
       await liveMenu([

@@ -2,6 +2,7 @@ import { Button, toast } from "@medusajs/ui"
 import {
   use,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -12,8 +13,8 @@ import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { useHref } from "react-router-dom"
 import type { ContentError } from "../../definitions"
-import { useContentPermissions } from "../lib/content-permissions"
-import { withEveryField } from "../lib/definitions"
+import { useContentPermissions } from "../lib/api/content-permissions"
+import { withEveryField } from "../lib/texts/definitions"
 import {
   addressAt,
   originalPath,
@@ -21,15 +22,15 @@ import {
   partOf,
   type DraftParts,
   type EditedContent,
-} from "../lib/draft-parts"
+} from "../lib/draft/draft-parts"
 import {
   DraftStore,
   type CreateEntry,
   type DraftState,
   type SendDraft,
   type Undone,
-} from "../lib/draft-store"
-import { EditedTypeContext } from "../lib/edited-type"
+} from "../lib/draft/draft-store"
+import { EditedTypeContext } from "../lib/draft/edited-type"
 import {
   SETTINGS,
   publishDraft,
@@ -40,21 +41,23 @@ import {
   type Entry,
   type LoadedEntry,
   type OpenedEntry,
-} from "../lib/entries"
-import { isSame } from "../lib/is-same"
-import { misfitErrors, misfitsIn } from "../lib/leftovers"
-import { editsOf } from "../lib/medusa-edits"
-import { MENU } from "../lib/menus"
-import { losesOutdated, outdatedPaths } from "../lib/outdated"
-import type { Place } from "../lib/places"
-import { errorsByPath, problemsOf, type Problem } from "../lib/problems"
+} from "../lib/api/entries"
+import { isSame } from "../lib/draft/is-same"
+import { misfitErrors, misfitsIn } from "../lib/draft/leftovers"
+import { editsOf } from "../lib/draft/medusa-edits"
+import { MENU } from "../lib/api/menus"
+import { touched } from "../lib/api/query-keys"
+import { useRefresh } from "../lib/api/request"
+import { losesOutdated, outdatedPaths } from "../lib/draft/outdated"
+import type { Place } from "../lib/draft/places"
+import { errorsByPath, problemsOf, type Problem } from "../lib/draft/problems"
 import type { ScheduledTimes } from "../lib/schedule"
 import { listPath } from "../lib/sections"
-import { useScheduledAt } from "../lib/use-edited-at"
-import { useFailureText } from "../lib/use-failure-text"
-import { useLeaveGuard } from "../lib/use-leave-guard"
-import { useScheduleNews } from "../lib/use-schedule-news"
-import { useUndoKeys } from "../lib/use-undo-keys"
+import { useScheduledAt } from "../lib/texts/use-edited-at"
+import { useFailureText } from "../lib/texts/use-failure-text"
+import { useLeaveGuard } from "../lib/hooks/use-leave-guard"
+import { useScheduleNews } from "../lib/api/use-schedule-news"
+import { useUndoKeys } from "../lib/hooks/use-undo-keys"
 import { AskPrompt } from "./ask-prompt"
 import { ChangesDialog } from "./changes-dialog"
 import type { SettleEdit } from "./edit-choice"
@@ -66,7 +69,7 @@ import { SCHEDULE_BUTTON_ID } from "./schedule-card"
 import { ScheduleDrawer } from "./schedule-drawer"
 import { Tip, TipTitle } from "./tip"
 import { UndoneMessage, type UndoKind } from "./undo-buttons"
-import { useTypeTexts } from "../lib/type-texts"
+import { useTypeTexts } from "../lib/texts/type-texts"
 
 /**
  * What every form of a draft needs, whatever it looks like: the draft that saves
@@ -144,6 +147,15 @@ export function useDraftEditor({
   const state = useSyncExternalStore(store.subscribe, store.getState)
   const { entry, content, stored, refused, failure, progress } = state
   useScheduleNews(store, entry)
+  const refreshPublished = useRefresh(touched.published)
+  const onPublished = useEffectEvent(() => {
+    // A new entry has `null` with its first save.
+    if ((entry?.published_at ?? null) !== (openedEntry?.published_at ?? null)) {
+      void refreshPublished()
+    }
+  })
+  // Also by its schedule, and once a lost answer is made up for.
+  useEffect(() => onPublished(), [entry?.published_at])
 
   const edits = editsOf(
     // `null` when Medusa's texts could not be read.
@@ -160,9 +172,16 @@ export function useDraftEditor({
     codes,
     entry?.medusa_edits ? edits : undefined
   )
+  /** The same as long as they are, which another list of them is not. */
   const allCodes = codes.join()
   const misfits = useMemo(
-    () => misfitsIn(stored, definition, blockTypes, codes),
+    () =>
+      misfitsIn(
+        stored,
+        definition,
+        blockTypes,
+        allCodes === "" ? [] : allCodes.split(",")
+      ),
     [stored, definition, blockTypes, allCodes]
   )
   /** Also before a publish, which would refuse what no longer fits or exists. */
@@ -195,19 +214,22 @@ export function useDraftEditor({
   }
 
   const [isShowingChanges, setShowingChanges] = useState(false)
-  useEffect(() => {
+  const [lastFailure, setLastFailure] = useState<typeof failure>()
+  if (failure !== lastFailure) {
+    setLastFailure(failure)
     if (failure?.reason === "conflict") {
       setShowingChanges(true)
     }
-  }, [failure])
+  }
 
   const guard = useLeaveGuard(store, entry && addressOf?.(entry))
-  useEffect(() => {
-    // The connection came back while it was asking.
+  const leaveOnceSaved = useEffectEvent(() => {
     if (guard.isAsking && !store.isUnsaved()) {
       guard.leave()
     }
-  }, [guard.isAsking, state])
+  })
+  // The connection can come back while it is asking.
+  useEffect(() => leaveOnceSaved(), [guard.isAsking, state])
 
   const problemList = useRef<HTMLDivElement>(null)
   /** Changes when a publish or a restore was refused or failed. */
@@ -219,9 +241,16 @@ export function useDraftEditor({
   }
   const isGoingLive = progress === "publishing" || progress === "scheduling"
   const isBusy = isGoingLive || progress === "restoring"
-  useEffect(() => {
-    if (!isBusy && (failure || problems.length > 0)) {
+  const onDone = useEffectEvent(() => {
+    if (failure || problems.length > 0) {
       showRefusal()
+    }
+  })
+  useEffect(() => {
+    if (!isBusy) {
+      // The answer is there, and the list of its reasons has to be drawn to get the focus.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      onDone()
     }
   }, [isBusy])
   useEffect(() => problemList.current?.focus(), [refusal])
@@ -423,7 +452,7 @@ export const EditorNotices = ({
   onRestoreAgain: () => void
 }) => {
   const { t } = useTranslation()
-  const { store, state, blockTypes } = editor
+  const { store, state, blockTypes, problemList, isInert } = editor
   const problems = [...editor.problems, ...elsewhere]
   const { failure } = state
   const { reasonNotTo } = useContentPermissions()
@@ -455,12 +484,12 @@ export const EditorNotices = ({
         )}
       {problems.length > 0 && (
         <ProblemList
-          ref={editor.problemList}
+          ref={problemList}
           problems={problems}
           blockTypes={blockTypes}
           content={state.content}
           languageName={languageName}
-          inert={editor.isInert}
+          inert={isInert}
           onGoTo={onGoTo}
         />
       )}

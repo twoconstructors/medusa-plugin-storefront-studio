@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { NavLink, useLocation, useNavigate } from "react-router-dom"
 import type { SectionGroup } from "../lib/sections"
-import { useEscapeOnTop } from "../lib/use-escape-on-top"
-import { useSectionGroups } from "../lib/use-section-groups"
+import { useEscapeOnTop } from "../lib/hooks/use-escape-on-top"
+import { useSectionGroups } from "../lib/hooks/use-section-groups"
 import { StudioStyles } from "./studio-styles"
 
 /** Around the screen of every section: our own menu, and the section beside it. */
@@ -78,7 +78,7 @@ const SectionSelector = () => {
 
   return (
     <div className="sfs-selector">
-      <Select value={current?.path} onValueChange={(path) => navigate(path)}>
+      <Select value={current?.path} onValueChange={(path) => void navigate(path)}>
         <Select.Trigger aria-label={t("storefrontStudio.menu.selector")}>
           <Select.Value />
         </Select.Trigger>

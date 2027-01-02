@@ -25,6 +25,9 @@ export default async function deleteRecordEntry({
   container,
 }: SubscriberArgs<{ id: string }>): Promise<void> {
   const kind = KINDS[name]
+  if (!kind) {
+    return
+  }
   const failures: unknown[] = []
   /** Medusa logs an error without the record. */
   const attempt = async (change: () => Promise<unknown>, failure: string) => {

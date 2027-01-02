@@ -3,12 +3,13 @@ import { Button } from "@medusajs/ui"
 import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
-import { originalPath, partOf, type EditedContent } from "../lib/draft-parts"
-import type { Edit } from "../lib/medusa-edits"
-import { useFieldName } from "../lib/use-field-name"
-import { useOriginalText } from "../lib/use-original-text"
+import { originalPath, partOf, type EditedContent } from "../lib/draft/draft-parts"
+import type { Edit } from "../lib/draft/medusa-edits"
+import { useFieldName } from "../lib/texts/use-field-name"
+import { useOriginalText } from "../lib/texts/use-original-text"
 import { EditChoice, type SettleEdit } from "./edit-choice"
 import { OriginalText } from "./translation-fields"
+import { toText } from "../lib/draft/to-text"
 
 /** How many texts have to be settled that were edited in Medusa's own screen. */
 export const EditsNotice = ({
@@ -65,10 +66,9 @@ export const UnknownEdits = ({
         size="small"
         variant="secondary"
         isLoading={isReading}
-        onClick={async () => {
+        onClick={() => {
           setReading(true)
-          await onRetry()
-          setReading(false)
+          void onRetry().finally(() => setReading(false))
         }}
       >
         {t("storefrontStudio.list.tryAgain")}
@@ -139,7 +139,7 @@ export const OtherEdits = ({
         const { place, locale } = edit
         const path = originalPath(place.path)
         const kind = place.field?.kind ?? "text"
-        const original = String(partOf(content, path) ?? "")
+        const original = toText(partOf(content, path))
         return (
           <EditChoice
             key={place.path}

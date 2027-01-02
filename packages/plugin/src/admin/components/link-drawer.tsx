@@ -4,16 +4,16 @@ import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
 import { parseLink, parseTarget, type TargetKind } from "../../definitions/links"
 import { kindKey, linkIconOf, useLinkKinds } from "../lib/link-kinds"
-import { toLink, useLinkTargets } from "../lib/link-targets"
-import { useTextsOf } from "../lib/type-texts"
+import { toLink, useLinkTargets } from "../lib/api/link-targets"
+import { useTextsOf } from "../lib/texts/type-texts"
 import { ActionButton } from "./action-button"
 import { FormField } from "./form-field"
 import { SearchedChoice } from "./searched-choice"
 import { TargetList } from "./target-list"
 import { Tip } from "./tip"
 
-/** A `heading` leads nowhere. Only an item of a menu can be one. */
-export type LinkKind = TargetKind | "address" | "heading"
+/** Also `address` and `heading`, which leads nowhere. Only an item of a menu can be one. */
+export type LinkKind = TargetKind
 
 /** What is chosen for each kind, so that nothing is lost by looking at another. */
 export type LinkChoice = {
@@ -257,7 +257,7 @@ export const LinkChoiceFields = ({
             value={kind}
             disabled={isDisabled}
             onValueChange={(kind) =>
-              onChange({ kind: kind as LinkKind, values })
+              onChange({ kind, values })
             }
           >
             <Select.Trigger
@@ -269,11 +269,12 @@ export const LinkChoiceFields = ({
             </Select.Trigger>
             <Select.Content className="sfs-options">
               {kinds.map((kind, index) => {
+                const before = kinds[index - 1]
                 const Icon = linkIconOf(kind)
                 return (
                   <Fragment key={kind}>
-                    {index > 0 &&
-                      groupOf(kinds[index - 1]) !== groupOf(kind) && (
+                    {before !== undefined &&
+                      groupOf(before) !== groupOf(kind) && (
                         <Select.Separator />
                       )}
                     <Select.Item value={kind}>

@@ -9,11 +9,11 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../../../modules/storefront-studio"
-import type { FormPlace } from "../../../../modules/storefront-studio/form-messages"
+import type { FormPlace } from "../../../../modules/storefront-studio/domain/form-messages"
 import {
   isShownIn,
   liveChannelIds,
-} from "../../../../modules/storefront-studio/live"
+} from "../../../../modules/storefront-studio/domain/live"
 import { namesOf } from "../../../utils/record-titles"
 import {
   channelsOfRecord,
@@ -80,6 +80,8 @@ function onlyOne(
   ofRequest: string[],
   ofForm: string[] | null
 ): string | null {
-  const possible = ofRequest.filter((id) => !ofForm || ofForm.includes(id))
-  return possible.length === 1 ? possible[0] : null
+  const [only, ...others] = ofRequest.filter(
+    (id) => !ofForm || ofForm.includes(id)
+  )
+  return only !== undefined && others.length === 0 ? only : null
 }

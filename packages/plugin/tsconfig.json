@@ -18,6 +18,7 @@
     "resolveJsonModule": true,
     "checkJs": false,
     "strict": true,
+    "noUncheckedIndexedAccess": true,
     "types": ["node", "jest"]
   },
   "ts-node": {
@@ -33,6 +34,7 @@
     ".medusa/admin",
     "src/admin",
     ".cache",
-    "eslint.config.*"
+    "eslint.config.*",
+    "eslint.tests.config.ts"
   ]
 }

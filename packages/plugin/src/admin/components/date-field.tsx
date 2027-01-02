@@ -2,8 +2,8 @@ import { CalendarMini } from "@medusajs/icons"
 import { clx, Input } from "@medusajs/ui"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { misfitOfKind } from "../lib/misfits"
-import { useShortDay } from "../lib/use-edited-at"
+import { misfitOfKind } from "../lib/draft/misfits"
+import { useShortDay } from "../lib/texts/use-edited-at"
 import { ErrorHint, type ControlProps } from "./form-field"
 
 /**

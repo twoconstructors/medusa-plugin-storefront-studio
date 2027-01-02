@@ -5,7 +5,6 @@ import {
   InjectManager,
   InjectTransactionManager,
   MedusaContext,
-  MedusaService,
 } from "@medusajs/framework/utils"
 import {
   withoutReplaces,
@@ -31,6 +30,7 @@ import type {
   EntryAddresses,
   Internals,
   LiveChange,
+  LiveEntryFilters,
   PlacementRow,
   PreviousDraft,
   PublishEntryInput,
@@ -53,9 +53,10 @@ import {
   type Version,
   type VersionRow,
   type VersionSummary,
-} from "./entries"
-import { EntryChangedError, EntryInUseError } from "./errors"
+} from "./domain/entries"
+import { EntryChangedError, EntryInUseError } from "./domain/errors"
 import { addExtraLocales } from "./extra-locales"
+import { GeneratedService } from "./generated"
 import {
   toFormMessage,
   type FormMessage,
@@ -63,7 +64,7 @@ import {
   type FormMessageOrder,
   type FormMessageRow,
   type NewFormMessage,
-} from "./form-messages"
+} from "./domain/form-messages"
 import {
   toImageDetails,
   type Image,
@@ -75,7 +76,7 @@ import {
   type ImageUse,
   type LiveImageEntry,
   type NewImage,
-} from "./images"
+} from "./domain/images"
 import {
   localeAddresses,
   type Addresses,
@@ -85,9 +86,8 @@ import {
   type LocaleAddress,
   type PreviousLive,
   type ReachableEntry,
-} from "./live"
-import * as models from "./models"
-import type { OldAddress, OldAddressRow } from "./old-addresses"
+} from "./domain/live"
+import type { OldAddress, OldAddressRow } from "./domain/old-addresses"
 import {
   parseOptions,
   type FormNotifications,
@@ -95,7 +95,7 @@ import {
   type Paths,
   type PluginOptions,
   type Storefront,
-} from "./options"
+} from "./domain/options"
 import {
   describeSlot,
   slotOf,
@@ -104,8 +104,8 @@ import {
   type PlacementSlot,
   type PlacementSummary,
   type PreviousPlacement,
-} from "./placements"
-import { installedVersion, isNewer, UpdateCheck } from "./plugin-version"
+} from "./domain/placements"
+import { installedVersion, isNewer, UpdateCheck } from "./domain/plugin-version"
 import {
   toRedirect,
   type Address,
@@ -117,14 +117,14 @@ import {
   type RedirectOrder,
   type RedirectRow,
   type StoredRedirect,
-} from "./redirects"
+} from "./domain/redirects"
 import {
   summaryOf,
   type ImportPlan,
   type ImportSummary,
   type ImportedRedirect,
   type LeftOut,
-} from "./redirect-import"
+} from "./domain/redirect-import"
 import {
   toSchedule,
   toTimeText,
@@ -135,10 +135,10 @@ import {
   type Schedule,
   type ScheduleEntryInput,
   type ScheduledRow,
-} from "./schedule"
+} from "./domain/schedule"
 import { reportMissingTables } from "./store-tables"
-import type { TextState } from "./texts"
-import { inTurn } from "./turns"
+import type { TextState } from "./domain/texts"
+import { inTurn, oneAtATime } from "./turns"
 
 export type {
   ChangeTexts,
@@ -162,13 +162,15 @@ const pathsOfStore = (): Record<string, string> =>
  * one, whose name ends with `_`. What a method does in the database is in the function
  * with its name in `data`. What needs the commit, or a turn before it, is here.
  *
+ * Medusa's names: `retrieve…` fails when there is none, `list…` returns an array, and
+ * `listAndCount…` a page and the number on all pages. `find…` may return `undefined`,
+ * because to find nothing is an ordinary answer.
+ *
  * Inside a transaction, rows are written with the internal services. A
  * generated method emits all events collected so far when it returns, which is
  * before the commit; the public method's `@EmitEvents()` emits them after it.
  */
-export default class StorefrontStudioService extends MedusaService({
-  ...models,
-}) {
+export default class StorefrontStudioService extends GeneratedService {
   protected readonly logger_: Logger
   private readonly updateCheck_ = new UpdateCheck()
   protected readonly options_: PluginOptions
@@ -195,10 +197,7 @@ export default class StorefrontStudioService extends MedusaService({
     this.options_ = parseOptions(options)
     registerStoreDefinitions(options, container.configModule?.modules ?? {})
     this.logger_ = container.logger
-    this.internals_ = makeInternals(container, {
-      service: this,
-      options: () => this.options_,
-    })
+    this.internals_ = makeInternals(container, () => this.options_)
   }
 
   protected get storeBlocks_(): readonly StoreBlock[] {
@@ -379,13 +378,17 @@ export default class StorefrontStudioService extends MedusaService({
    */
   @InjectManager()
   @EmitEvents()
-  async removeCreatedEntry(
+  async undoCreateEntry(
     id: string,
     removeTexts?: (state: TextState) => Promise<void>,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
     try {
-      await this.deleteEntryRows_(id, removeTexts, true, sharedContext)
+      await oneAtATime(() =>
+        inTurn([id], () =>
+          this.deleteEntryRows_(id, removeTexts, true, sharedContext)
+        )
+      )
     } catch (error) {
       const reason =
         error instanceof EntryInUseError
@@ -440,11 +443,10 @@ export default class StorefrontStudioService extends MedusaService({
       locales: LocaleAddress[]
     }
   > {
-    const deleted = await this.deleteEntryRows_(
-      id,
-      removeTexts,
-      false,
-      sharedContext
+    const deleted = await oneAtATime(() =>
+      inTurn([id], () =>
+        this.deleteEntryRows_(id, removeTexts, false, sharedContext)
+      )
     )
     if (!deleted) {
       throw data.notFound(id)
@@ -675,7 +677,9 @@ export default class StorefrontStudioService extends MedusaService({
     previous: PreviousEnd,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
-    await this.undoChangeEnd_(previous, sharedContext)
+    await inTurn([previous.entry_id], () =>
+      this.undoChangeEnd_(previous, sharedContext)
+    )
   }
 
   @InjectTransactionManager()
@@ -694,7 +698,14 @@ export default class StorefrontStudioService extends MedusaService({
   async listDue(
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ starts: Due[]; ends: Due[] }> {
-    return await data.listDue(this.internals_, sharedContext)
+    return await this.listDue_(data.inOneSnapshot(sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async listDue_(
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ starts: Due[]; ends: Due[] }> {
+    return await data.listDue_(this.internals_, sharedContext)
   }
 
   /**
@@ -708,11 +719,8 @@ export default class StorefrontStudioService extends MedusaService({
     refusal: Refusal,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<boolean> {
-    return await this.refuseDue_(
-      due.entry_id,
-      due.version_id,
-      refusal,
-      sharedContext
+    return await inTurn([due.entry_id], () =>
+      this.refuseDue_(due.entry_id, due.version_id, refusal, sharedContext)
     )
   }
 
@@ -794,7 +802,11 @@ export default class StorefrontStudioService extends MedusaService({
     changeTexts?: ChangeTexts,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<void> {
-    await this.undoLiveChange_(previous, changeTexts, sharedContext)
+    await oneAtATime(() =>
+      inTurn([previous.entry_id], () =>
+        this.undoLiveChange_(previous, changeTexts, sharedContext)
+      )
+    )
   }
 
   @InjectTransactionManager()
@@ -873,10 +885,10 @@ export default class StorefrontStudioService extends MedusaService({
     changeTexts: ChangeTexts,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<Date | null> {
-    const row = await this.lockAndChangeTexts_(
-      change,
-      changeTexts,
-      sharedContext
+    const row = await oneAtATime(() =>
+      inTurn([change.entry_id], () =>
+        this.lockAndChangeTexts_(change, changeTexts, sharedContext)
+      )
     )
     // Set by the commit.
     return row?.updated_at ?? null
@@ -912,7 +924,7 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     const { entry, history, version, previous, placements } = await inTurn(
-      imageIds,
+      [input.id, ...imageIds],
       () => this.saveDraft_(input, imageIds, sharedContext)
     )
     // Nothing is read after the commit: a failure there could not be undone.
@@ -958,7 +970,7 @@ export default class StorefrontStudioService extends MedusaService({
       previous.content,
       sharedContext
     )
-    await inTurn(imageIds, () =>
+    await inTurn([previous.entry_id, ...imageIds], () =>
       this.undoSaveDraft_(previous, imageIds, sharedContext)
     )
   }
@@ -1002,12 +1014,25 @@ export default class StorefrontStudioService extends MedusaService({
    * first, and the number of versions on all pages.
    */
   @InjectManager()
-  async listVersions(
+  async listAndCountVersions(
     entryId: string,
-    page: { offset: number; limit: number },
+    page: { skip: number; take: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ versions: VersionSummary[]; count: number }> {
-    return await data.listVersions(
+  ): Promise<[versions: VersionSummary[], count: number]> {
+    return await this.listAndCountVersions_(
+      entryId,
+      page,
+      data.inOneSnapshot(sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async listAndCountVersions_(
+    entryId: string,
+    page: { skip: number; take: number },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<[versions: VersionSummary[], count: number]> {
+    return await data.listAndCountVersions_(
       this.internals_,
       entryId,
       page,
@@ -1022,7 +1047,20 @@ export default class StorefrontStudioService extends MedusaService({
     number: number,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<Version> {
-    return await data.retrieveVersion(
+    return await this.retrieveVersion_(
+      entryId,
+      number,
+      data.inOneSnapshot(sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async retrieveVersion_(
+    entryId: string,
+    number: number,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Version> {
+    return await data.retrieveVersion_(
       this.internals_,
       entryId,
       number,
@@ -1074,13 +1112,13 @@ export default class StorefrontStudioService extends MedusaService({
    * are the languages that the store has now, besides the original's.
    */
   @InjectManager()
-  async listEntries(
+  async listAndCountEntries(
     filters: EntryFilters,
-    page: { order: EntryOrder; offset: number; limit: number },
+    page: { order: EntryOrder; skip: number; take: number },
     locales: string[],
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ entries: ListedEntry[]; count: number }> {
-    return await this.listEntries_(
+  ): Promise<[entries: ListedEntry[], count: number]> {
+    return await this.listAndCountEntries_(
       filters,
       page,
       locales,
@@ -1089,13 +1127,13 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   @InjectTransactionManager()
-  protected async listEntries_(
+  protected async listAndCountEntries_(
     filters: EntryFilters,
-    page: { order: EntryOrder; offset: number; limit: number },
+    page: { order: EntryOrder; skip: number; take: number },
     locales: string[],
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ entries: ListedEntry[]; count: number }> {
-    return await data.listEntries_(
+  ): Promise<[entries: ListedEntry[], count: number]> {
+    return await data.listAndCountEntries_(
       this.internals_,
       filters,
       page,
@@ -1124,7 +1162,7 @@ export default class StorefrontStudioService extends MedusaService({
 
   /**
    * The entries of a type that describe these records of Medusa, in no order, for
-   * those that have one. `locales` is as for `listEntries`.
+   * those that have one. `locales` is as for `listAndCountEntries`.
    */
   @InjectManager()
   async listRecordEntries(
@@ -1413,39 +1451,30 @@ export default class StorefrontStudioService extends MedusaService({
    * language, each once and without its blocks, the last published first, and
    * their number on all pages. `locale` is as for `findLiveEntry`.
    * Posts come in the order of their dates, the newest first, and with `category`
-   * only those in the category that is live at that address. `undefined` when none
-   * is.
+   * only those in the category that is live at that address. Fails when none is.
    */
   @InjectManager()
-  async listLiveEntries(
-    type: string,
-    channelIds: string[],
-    locale: string | null,
-    page: { offset: number; limit: number; category?: string },
+  async listAndCountLiveEntries(
+    filters: LiveEntryFilters,
+    page: { skip: number; take: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ entries: LiveEntry[]; count: number } | undefined> {
-    return await this.listLiveEntries_(
-      type,
-      channelIds,
-      locale,
+  ): Promise<[entries: LiveEntry[], count: number]> {
+    return await this.listAndCountLiveEntries_(
+      filters,
       page,
       data.inOneSnapshot(sharedContext)
     )
   }
 
   @InjectTransactionManager()
-  protected async listLiveEntries_(
-    type: string,
-    channelIds: string[],
-    locale: string | null,
-    page: { offset: number; limit: number; category?: string },
+  protected async listAndCountLiveEntries_(
+    filters: LiveEntryFilters,
+    page: { skip: number; take: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ entries: LiveEntry[]; count: number } | undefined> {
-    return await data.listLiveEntries_(
+  ): Promise<[entries: LiveEntry[], count: number]> {
+    return await data.listAndCountLiveEntries_(
       this.internals_,
-      type,
-      channelIds,
-      locale,
+      filters,
       page,
       sharedContext
     )
@@ -1462,12 +1491,18 @@ export default class StorefrontStudioService extends MedusaService({
     isThere: () => Promise<boolean>,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string[]> {
-    return await data.removeProduct(
+    const ids = await data.listEntryIdsWithProduct(
       this.internals_,
       productId,
-      isThere,
       sharedContext
     )
+    const removed: string[] = []
+    for (const id of ids) {
+      if (await this.removeProductFrom(id, productId, isThere)) {
+        removed.push(id)
+      }
+    }
+    return removed
   }
 
   /** The same for one entry. `false` when it is there again. */
@@ -1479,11 +1514,8 @@ export default class StorefrontStudioService extends MedusaService({
     isThere: () => Promise<boolean>,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<boolean> {
-    return await this.removeProductFrom_(
-      entryId,
-      productId,
-      isThere,
-      sharedContext
+    return await inTurn([entryId], () =>
+      this.removeProductFrom_(entryId, productId, isThere, sharedContext)
     )
   }
 
@@ -1512,7 +1544,15 @@ export default class StorefrontStudioService extends MedusaService({
     type: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<DraftContent | undefined> {
-    return await data.copyDefault(this.internals_, type, sharedContext)
+    return await this.copyDefault_(type, data.inOneSnapshot(sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async copyDefault_(
+    type: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<DraftContent | undefined> {
+    return await data.copyDefault_(this.internals_, type, sharedContext)
   }
 
   /**
@@ -1525,7 +1565,16 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<DraftContent | undefined> {
-    return await data.copyOther(this.internals_, type, id, sharedContext)
+    return await this.copyOther_(type, id, data.inOneSnapshot(sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async copyOther_(
+    type: string,
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<DraftContent | undefined> {
+    return await data.copyOther_(this.internals_, type, id, sharedContext)
   }
 
   /** The content of a new entry that duplicates this one's draft. */
@@ -1534,7 +1583,15 @@ export default class StorefrontStudioService extends MedusaService({
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ type: string; content: DraftContent }> {
-    return await data.copyContent(this.internals_, id, sharedContext)
+    return await this.copyContent_(id, data.inOneSnapshot(sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async copyContent_(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ type: string; content: DraftContent }> {
+    return await data.copyContent_(this.internals_, id, sharedContext)
   }
 
   /**
@@ -1554,11 +1611,26 @@ export default class StorefrontStudioService extends MedusaService({
    * placements on all pages.
    */
   @InjectManager()
-  async listPlacements(
-    page: { offset: number; limit: number },
+  async listAndCountPlacements(
+    page: { skip: number; take: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ placements: Placement[]; count: number }> {
-    return await data.listPlacements(this.internals_, page, sharedContext)
+  ): Promise<[placements: Placement[], count: number]> {
+    return await this.listAndCountPlacements_(
+      page,
+      data.inOneSnapshot(sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async listAndCountPlacements_(
+    page: { skip: number; take: number },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<[placements: Placement[], count: number]> {
+    return await data.listAndCountPlacements_(
+      this.internals_,
+      page,
+      sharedContext
+    )
   }
 
   /**
@@ -1596,45 +1668,45 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   /**
-   * Removes a channel's own placement, so that the default takes over. The
+   * Deletes a channel's own placement, so that the default takes over. The
    * default itself can only be replaced.
    */
   @InjectManager()
   @EmitEvents()
-  async removePlacement(
+  async deletePlacement(
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<Placement> {
-    return await this.removePlacement_(id, sharedContext)
+    return await this.deletePlacement_(id, sharedContext)
   }
 
   @InjectTransactionManager()
-  protected async removePlacement_(
+  protected async deletePlacement_(
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<Placement> {
-    return await data.removePlacement_(this.internals_, id, sharedContext)
+    return await data.deletePlacement_(this.internals_, id, sharedContext)
   }
 
   /**
-   * Removes everything that is placed in a channel, but no placement that is made
+   * Deletes everything that is placed in a channel, but no placement that is made
    * and deleted with its entry.
    */
   @InjectManager()
   @EmitEvents()
-  async removeChannelPlacements(
+  async deleteChannelPlacements(
     channelId: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<Placement[]> {
-    return await this.removeChannelPlacements_(channelId, sharedContext)
+    return await this.deleteChannelPlacements_(channelId, sharedContext)
   }
 
   @InjectTransactionManager()
-  protected async removeChannelPlacements_(
+  protected async deleteChannelPlacements_(
     channelId: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<Placement[]> {
-    return await data.removeChannelPlacements_(
+    return await data.deleteChannelPlacements_(
       this.internals_,
       channelId,
       sharedContext
@@ -1684,26 +1756,26 @@ export default class StorefrontStudioService extends MedusaService({
    * all pages.
    */
   @InjectManager()
-  async listRedirects(
+  async listAndCountRedirects(
     filters: RedirectFilters,
-    page: { order: RedirectOrder; offset: number; limit: number },
+    page: { order: RedirectOrder; skip: number; take: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ redirects: Redirect[]; count: number }> {
-    const { rows, count } = await this.listRedirects_(
+  ): Promise<[redirects: Redirect[], count: number]> {
+    const [rows, count] = await this.listAndCountRedirects_(
       filters,
       page,
       data.inOneSnapshot(sharedContext)
     )
-    return { redirects: rows.map(toRedirect), count }
+    return [rows.map(toRedirect), count]
   }
 
   @InjectTransactionManager()
-  protected async listRedirects_(
+  protected async listAndCountRedirects_(
     filters: RedirectFilters,
-    page: { order: RedirectOrder; offset: number; limit: number },
+    page: { order: RedirectOrder; skip: number; take: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ rows: RedirectRow[]; count: number }> {
-    return await data.listRedirects_(
+  ): Promise<[rows: RedirectRow[], count: number]> {
+    return await data.listAndCountRedirects_(
       this.internals_,
       filters,
       page,
@@ -1711,28 +1783,28 @@ export default class StorefrontStudioService extends MedusaService({
     )
   }
 
-  /** As `listRedirects`, but only their ids, so that a page can be much larger. */
+  /** As `listAndCountRedirects`, but only their ids, so that a page can be much larger. */
   @InjectManager()
-  async listRedirectIds(
+  async listAndCountRedirectIds(
     filters: RedirectFilters,
-    page: { order: RedirectOrder; offset: number; limit: number },
+    page: { order: RedirectOrder; skip: number; take: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ ids: string[]; count: number }> {
-    const { rows, count } = await this.listRedirectIds_(
+  ): Promise<[ids: string[], count: number]> {
+    const [rows, count] = await this.listAndCountRedirectIds_(
       filters,
       page,
       data.inOneSnapshot(sharedContext)
     )
-    return { ids: rows.map(({ id }) => id), count }
+    return [rows.map(({ id }) => id), count]
   }
 
   @InjectTransactionManager()
-  protected async listRedirectIds_(
+  protected async listAndCountRedirectIds_(
     filters: RedirectFilters,
-    page: { order: RedirectOrder; offset: number; limit: number },
+    page: { order: RedirectOrder; skip: number; take: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ rows: { id: string }[]; count: number }> {
-    return await data.listRedirectIds_(
+  ): Promise<[rows: { id: string }[], count: number]> {
+    return await data.listAndCountRedirectIds_(
       this.internals_,
       filters,
       page,
@@ -1740,13 +1812,12 @@ export default class StorefrontStudioService extends MedusaService({
     )
   }
 
-  /** `undefined` when there is none, or none any more. */
   @InjectManager()
-  async findRedirect(
+  async retrieveRedirect(
     id: string,
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<Redirect | undefined> {
-    return await data.findRedirect(this.internals_, id, sharedContext)
+  ): Promise<Redirect> {
+    return await data.retrieveRedirect(this.internals_, id, sharedContext)
   }
 
   /** The ids of the redirects that are only for this channel. */
@@ -1774,7 +1845,20 @@ export default class StorefrontStudioService extends MedusaService({
     channelIds: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<StoredRedirect | undefined> {
-    return await data.findRedirectFrom(
+    return await this.findRedirectFrom_(
+      address,
+      channelIds,
+      data.inOneSnapshot(sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async findRedirectFrom_(
+    address: Address,
+    channelIds: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<StoredRedirect | undefined> {
+    return await data.findRedirectFrom_(
       this.internals_,
       address,
       channelIds,
@@ -1834,7 +1918,20 @@ export default class StorefrontStudioService extends MedusaService({
     others: LeftOut[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<ImportSummary> {
-    return await data.previewRedirectImport(
+    return await this.previewRedirectImport_(
+      redirects,
+      others,
+      data.inOneSnapshot(sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async previewRedirectImport_(
+    redirects: ImportedRedirect[],
+    others: LeftOut[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<ImportSummary> {
+    return await data.previewRedirectImport_(
       this.internals_,
       redirects,
       others,
@@ -1934,19 +2031,19 @@ export default class StorefrontStudioService extends MedusaService({
    */
   @InjectManager()
   @EmitEvents()
-  async addFormMessage(
+  async createFormMessage(
     input: NewFormMessage,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string> {
-    return await this.addFormMessage_(input, sharedContext)
+    return await this.createFormMessage_(input, sharedContext)
   }
 
   @InjectTransactionManager()
-  protected async addFormMessage_(
+  protected async createFormMessage_(
     input: NewFormMessage,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string> {
-    return await data.addFormMessage_(this.internals_, input, sharedContext)
+    return await data.createFormMessage_(this.internals_, input, sharedContext)
   }
 
   /**
@@ -1954,26 +2051,26 @@ export default class StorefrontStudioService extends MedusaService({
    * all pages.
    */
   @InjectManager()
-  async listFormMessages(
+  async listAndCountFormMessages(
     filters: FormMessageFilters,
-    page: { order: FormMessageOrder; offset: number; limit: number },
+    page: { order: FormMessageOrder; skip: number; take: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ form_messages: FormMessage[]; count: number }> {
-    const { rows, count } = await this.listFormMessages_(
+  ): Promise<[form_messages: FormMessage[], count: number]> {
+    const [rows, count] = await this.listAndCountFormMessages_(
       filters,
       page,
       data.inOneSnapshot(sharedContext)
     )
-    return { form_messages: rows.map(toFormMessage), count }
+    return [rows.map(toFormMessage), count]
   }
 
   @InjectTransactionManager()
-  protected async listFormMessages_(
+  protected async listAndCountFormMessages_(
     filters: FormMessageFilters,
-    page: { order: FormMessageOrder; offset: number; limit: number },
+    page: { order: FormMessageOrder; skip: number; take: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ rows: FormMessageRow[]; count: number }> {
-    return await data.listFormMessages_(
+  ): Promise<[rows: FormMessageRow[], count: number]> {
+    return await data.listAndCountFormMessages_(
       this.internals_,
       filters,
       page,
@@ -1981,28 +2078,28 @@ export default class StorefrontStudioService extends MedusaService({
     )
   }
 
-  /** As `listFormMessages`, but only their ids, so that a page can be much larger. */
+  /** As `listAndCountFormMessages`, but only their ids, so that a page can be much larger. */
   @InjectManager()
-  async listFormMessageIds(
+  async listAndCountFormMessageIds(
     filters: FormMessageFilters,
-    page: { order: FormMessageOrder; offset: number; limit: number },
+    page: { order: FormMessageOrder; skip: number; take: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ ids: string[]; count: number }> {
-    const { rows, count } = await this.listFormMessageIds_(
+  ): Promise<[ids: string[], count: number]> {
+    const [rows, count] = await this.listAndCountFormMessageIds_(
       filters,
       page,
       data.inOneSnapshot(sharedContext)
     )
-    return { ids: rows.map(({ id }) => id), count }
+    return [rows.map(({ id }) => id), count]
   }
 
   @InjectTransactionManager()
-  protected async listFormMessageIds_(
+  protected async listAndCountFormMessageIds_(
     filters: FormMessageFilters,
-    page: { order: FormMessageOrder; offset: number; limit: number },
+    page: { order: FormMessageOrder; skip: number; take: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ rows: { id: string }[]; count: number }> {
-    return await data.listFormMessageIds_(
+  ): Promise<[rows: { id: string }[], count: number]> {
+    return await data.listAndCountFormMessageIds_(
       this.internals_,
       filters,
       page,
@@ -2083,22 +2180,22 @@ export default class StorefrontStudioService extends MedusaService({
   /** Adds an image whose file is stored. The file must have been checked. */
   @InjectManager()
   @EmitEvents()
-  async addImage(
+  async createImage(
     input: NewImage,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<ImageDetails> {
-    return toImageDetails(await this.addImage_(input, sharedContext), {
+    return toImageDetails(await this.createImage_(input, sharedContext), {
       used_in: [],
       earlier_versions: [],
     })
   }
 
   @InjectTransactionManager()
-  protected async addImage_(
+  protected async createImage_(
     input: NewImage,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<ImageRow> {
-    return await data.addImage_(this.internals_, input, sharedContext)
+    return await data.createImage_(this.internals_, input, sharedContext)
   }
 
   /**
@@ -2106,12 +2203,12 @@ export default class StorefrontStudioService extends MedusaService({
    * pages.
    */
   @InjectManager()
-  async listImages(
+  async listAndCountImages(
     filters: ImageFilters,
-    page: { order: ImageOrder; offset: number; limit: number },
+    page: { order: ImageOrder; skip: number; take: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ images: Image[]; count: number }> {
-    return await this.listImages_(
+  ): Promise<[images: Image[], count: number]> {
+    return await this.listAndCountImages_(
       filters,
       page,
       data.inOneSnapshot(sharedContext)
@@ -2119,12 +2216,17 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   @InjectTransactionManager()
-  protected async listImages_(
+  protected async listAndCountImages_(
     filters: ImageFilters,
-    page: { order: ImageOrder; offset: number; limit: number },
+    page: { order: ImageOrder; skip: number; take: number },
     @MedusaContext() sharedContext: Context = {}
-  ): Promise<{ images: Image[]; count: number }> {
-    return await data.listImages_(this.internals_, filters, page, sharedContext)
+  ): Promise<[images: Image[], count: number]> {
+    return await data.listAndCountImages_(
+      this.internals_,
+      filters,
+      page,
+      sharedContext
+    )
   }
 
   @InjectManager()
@@ -2145,20 +2247,35 @@ export default class StorefrontStudioService extends MedusaService({
 
   /** The type's own fields of the last version that was published. */
   @InjectManager()
-  async lastPublishedFields(
+  async findLastPublishedFields(
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<Record<string, unknown> | undefined> {
-    return await data.lastPublishedFields(this.internals_, id, sharedContext)
+    return await this.findLastPublishedFields_(
+      id,
+      data.inOneSnapshot(sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async findLastPublishedFields_(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Record<string, unknown> | undefined> {
+    return await data.findLastPublishedFields_(
+      this.internals_,
+      id,
+      sharedContext
+    )
   }
 
   /** The ones of these entries that exist, whether they are live or not. */
   @InjectManager()
-  async findEntryTypes(
+  async listEntryTypes(
     ids: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ id: string; type: string }[]> {
-    return await data.findEntryTypes(this.internals_, ids, sharedContext)
+    return await data.listEntryTypes(this.internals_, ids, sharedContext)
   }
 
   /**
@@ -2167,13 +2284,28 @@ export default class StorefrontStudioService extends MedusaService({
    * for the homepage, which is there in every language.
    */
   @InjectManager()
-  async findReachableEntries(
+  async listReachableEntries(
     ids: string[],
     channelIds: string[],
     locale: string | null,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<ReachableEntry[]> {
-    return await data.findReachableEntries(
+    return await this.listReachableEntries_(
+      ids,
+      channelIds,
+      locale,
+      data.inOneSnapshot(sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async listReachableEntries_(
+    ids: string[],
+    channelIds: string[],
+    locale: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<ReachableEntry[]> {
+    return await data.listReachableEntries_(
       this.internals_,
       ids,
       channelIds,
@@ -2184,38 +2316,46 @@ export default class StorefrontStudioService extends MedusaService({
 
   /** What the admin's screens tell of the ones of these entries that exist. */
   @InjectManager()
-  async findLinkedEntries(
+  async listLinkedEntries(
     ids: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LinkedEntry[]> {
-    return await data.findLinkedEntries(this.internals_, ids, sharedContext)
+    return await this.listLinkedEntries_(ids, data.inOneSnapshot(sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async listLinkedEntries_(
+    ids: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<LinkedEntry[]> {
+    return await data.listLinkedEntries_(this.internals_, ids, sharedContext)
   }
 
   /** The entries that are live at these addresses, in any channel and any language. */
   @InjectManager()
-  async findEntriesAt(
+  async listEntriesAt(
     addresses: { type: string; slug: string }[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ type: string; slug: string; id: string }[]> {
-    return await data.findEntriesAt(this.internals_, addresses, sharedContext)
+    return await data.listEntriesAt(this.internals_, addresses, sharedContext)
   }
 
   /** The ones of these images that exist. */
   @InjectManager()
-  async findImageIds(
+  async listImageIds(
     ids: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string[]> {
-    return await data.findImageIds(this.internals_, ids, sharedContext)
+    return await data.listImageIds(this.internals_, ids, sharedContext)
   }
 
   /** What a storefront gets of these images, for those that exist. */
   @InjectManager()
-  async findStoreImages(
+  async listStoreImages(
     ids: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<(StoreImage & { id: string })[]> {
-    return await data.findStoreImages(this.internals_, ids, sharedContext)
+    return await data.listStoreImages(this.internals_, ids, sharedContext)
   }
 
   /**
@@ -2223,11 +2363,11 @@ export default class StorefrontStudioService extends MedusaService({
    * see it.
    */
   @InjectManager()
-  async findLiveImageEntries(
+  async listLiveImageEntries(
     id: string,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<LiveImageEntry[]> {
-    return await data.findLiveImageEntries(this.internals_, id, sharedContext)
+    return await data.listLiveImageEntries(this.internals_, id, sharedContext)
   }
 
   /**
@@ -2237,22 +2377,24 @@ export default class StorefrontStudioService extends MedusaService({
    */
   @InjectManager()
   @EmitEvents()
-  async changeImage(
+  async updateImage(
     id: string,
     change: (image: Required<ImageColumns>) => Promise<ImageColumns>,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<ImageDetails | undefined> {
-    const changed = await this.changeImage_(id, change, sharedContext)
+    const changed = await oneAtATime(() =>
+      inTurn([id], () => this.updateImage_(id, change, sharedContext))
+    )
     return changed && toImageDetails(changed.row, changed.use)
   }
 
   @InjectTransactionManager()
-  protected async changeImage_(
+  protected async updateImage_(
     id: string,
     change: (image: Required<ImageColumns>) => Promise<ImageColumns>,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ row: ImageRow; use: ImageUse } | undefined> {
-    return await data.changeImage_(this.internals_, id, change, sharedContext)
+    return await data.updateImage_(this.internals_, id, change, sharedContext)
   }
 
   /**
@@ -2269,7 +2411,9 @@ export default class StorefrontStudioService extends MedusaService({
     removeTexts: (fileId: string) => Promise<void>,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string | undefined> {
-    return await this.deleteImage_(id, removeTexts, sharedContext)
+    return await oneAtATime(() =>
+      inTurn([id], () => this.deleteImage_(id, removeTexts, sharedContext))
+    )
   }
 
   @InjectTransactionManager()

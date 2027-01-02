@@ -7,8 +7,6 @@ import { expect, openAdmin, setLocales, test } from "./test"
 const DE = "de-DE"
 
 test.beforeEach(({ get, post }) => setLocales(get, post, DE))
-test.afterEach(({ get, post }) => setLocales(get, post))
-
 test("a category and a post are written, previewed, translated and read", async ({
   page,
   request,

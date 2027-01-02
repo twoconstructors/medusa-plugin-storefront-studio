@@ -1,9 +1,9 @@
 import { Language } from "@medusajs/icons"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription, FieldDescription } from "../../definitions"
-import { useDefinitionTexts } from "../lib/definitions"
-import { inSentence } from "../lib/use-content-error-text"
-import { useWordList } from "../lib/use-edited-at"
+import { useDefinitionTexts } from "../lib/texts/definitions"
+import { inSentence } from "../lib/texts/use-content-error-text"
+import { useWordList } from "../lib/texts/use-edited-at"
 
 /** In the form of a language: which fields it does not have, and why. */
 export const SameForAll = ({

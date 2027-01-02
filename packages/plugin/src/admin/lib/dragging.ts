@@ -7,7 +7,7 @@ import {
   type SensorInstance,
   type SensorProps,
 } from "@dnd-kit/core"
-import type { PointerEvent } from "react"
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent } from "react"
 
 /** Whether something is dragged now. `Sortable` marks it. */
 export const isDragging = (): boolean =>
@@ -91,13 +91,16 @@ export class MouseOnlySensor extends PointerSensor {
   ]
 }
 
-/** What the keyboard moves through. It is the same object during a whole drag. */
+/** What the keyboard moves through. */
 export type Places = {
   /** In the order of the list. */
   keys: string[]
   /** The one whose place the arrow keys have reached. */
   target?: string
 }
+
+/** dnd-kit gives a sensor the same object during a whole drag. */
+type PlacesRef = { current: Places }
 
 const STEPS: Record<string, -1 | 1 | undefined> = {
   ArrowUp: -1,
@@ -115,10 +118,10 @@ const EDGE = 16
  * elsewhere, and looks for the nearest place instead of the next one.
  */
 export class KeySensor implements SensorInstance {
-  static activators: Activators<Places> = [
+  static activators: Activators<PlacesRef> = [
     {
       eventName: "onKeyDown",
-      handler: (event) => {
+      handler: (event: ReactKeyboardEvent) => {
         const { key, repeat, altKey, ctrlKey, metaKey, shiftKey } = event
         if (key !== " " || repeat || altKey || ctrlKey || metaKey || shiftKey) {
           return false
@@ -130,16 +133,16 @@ export class KeySensor implements SensorInstance {
   ]
 
   readonly autoScrollEnabled = false
-  private readonly props: SensorProps<Places>
+  private readonly props: SensorProps<PlacesRef>
   private readonly listening = new AbortController()
   /** Where it was picked up. */
   private start: ClientRect | undefined
 
-  constructor(props: SensorProps<Places>) {
+  constructor(props: SensorProps<PlacesRef>) {
     this.props = props
     const button = buttonOf(props.event)
     const { signal } = this.listening
-    const cancel = () => this.end(props.onCancel)
+    const cancel = () => this.end(() => props.onCancel())
     button?.addEventListener("keydown", (event) => this.onKey(event), { signal })
     button?.addEventListener("blur", cancel, { signal })
     window.addEventListener("resize", cancel, { signal })
@@ -151,10 +154,10 @@ export class KeySensor implements SensorInstance {
     if (event.key === " " || event.key === "Enter") {
       // A key that is held down repeats itself, and would pick it up again.
       if (!event.repeat) {
-        this.end(this.props.onEnd)
+        this.end(() => this.props.onEnd())
       }
     } else if (event.key === "Escape") {
-      this.end(this.props.onCancel)
+      this.end(() => this.props.onCancel())
     } else if (by) {
       this.step(by)
     } else {
@@ -171,17 +174,22 @@ export class KeySensor implements SensorInstance {
   }
 
   private step(by: -1 | 1): void {
-    const { active, context, options, onMove } = this.props
+    const {
+      active,
+      context,
+      options: { current: places },
+    } = this.props
     const { draggingNodeRect, droppableRects, scrollableAncestors } =
       context.current
-    const { keys } = options
+    const { keys, target } = places
     const from = keys.indexOf(String(active))
-    const to = (options.target ? keys.indexOf(options.target) : from) + by
-    const place = droppableRects.get(keys[to])
+    const to = (target ? keys.indexOf(target) : from) + by
+    const key = keys[to]
+    const place = key === undefined ? undefined : droppableRects.get(key)
     if (!draggingNodeRect || !place) {
       return
     }
-    options.target = keys[to]
+    places.target = key
     this.start ??= draggingNodeRect
     const { left, top, height } = this.start
     /** Of the place, which moves when the form scrolls. */
@@ -190,7 +198,7 @@ export class KeySensor implements SensorInstance {
     if (scroller) {
       scroller.scrollTop += outOfSight(newTop(), height, scroller)
     }
-    onMove({ x: place.left - left, y: newTop() - top })
+    this.props.onMove({ x: place.left - left, y: newTop() - top })
   }
 }
 

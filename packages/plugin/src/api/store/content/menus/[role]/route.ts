@@ -19,7 +19,7 @@ export async function GET(
 ): Promise<void> {
   const channelIds = channelsOf(req, req.validatedQuery as StoreGetMenu)
   const languages = await languagesOf(req)
-  const { role } = req.params
+  const role = req.params.role!
   const entry = await req.scope
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
     .findLiveRoleEntry("menu", channelIds, languages.locale, role)

@@ -33,14 +33,18 @@ export async function completeContent(
       continue
     }
     if (field.isPublishDay && fields[name] === "") {
-      const before = (await service.lastPublishedFields(id))?.[name]
+      const before = (await service.findLastPublishedFields(id))?.[name]
       fields[name] = validDay(field, before) ?? dayOf(field, today)
     }
     const chosen = fields[name]
-    if (field.kind === "entries" && Array.isArray(chosen) && chosen.length > 0) {
+    if (
+      field.kind === "entries" &&
+      Array.isArray(chosen) &&
+      chosen.length > 0
+    ) {
       const ids = chosen.map(String)
       const known = new Set(
-        (await service.findEntryTypes(ids)).flatMap((entry) =>
+        (await service.listEntryTypes(ids)).flatMap((entry) =>
           entry.type === field.entryType ? [entry.id] : []
         )
       )

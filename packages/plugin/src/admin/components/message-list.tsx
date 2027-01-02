@@ -9,17 +9,19 @@ import {
   useForbidden,
   useMessages,
   type Message,
-} from "../lib/messages"
-import { useSalesChannels } from "../lib/sales-channels"
+} from "../lib/api/messages"
+import { useContentPermissions } from "../lib/api/content-permissions"
+import { touched } from "../lib/api/query-keys"
+import { useSalesChannels } from "../lib/api/sales-channels"
 import { MESSAGES_PATH } from "../lib/sections"
-import { useReceivedAt } from "../lib/use-edited-at"
+import { useReceivedAt } from "../lib/texts/use-edited-at"
 import {
   useListQuery,
   type ListFilter,
   type ListQuery,
-} from "../lib/use-list-query"
-import { asShown, usePageTitle } from "../lib/use-page-title"
-import { useSelection, type Selection } from "../lib/use-selection"
+} from "../lib/hooks/use-list-query"
+import { asShown, usePageTitle } from "../lib/texts/use-page-title"
+import { useSelection, type Selection } from "../lib/hooks/use-selection"
 import { ListBar } from "./list-bar"
 import {
   EmptyList,
@@ -111,6 +113,7 @@ export const MessageList = () => {
         texts="storefrontStudio.messages.confirmDeleteSeveral"
         findAll={() => findMessageIds(list.request)}
         remove={deleteMessages}
+        touches={touched.messages}
         reason={deleteForbidden}
         headingId={MESSAGES_HEADING_ID}
       />
@@ -194,6 +197,9 @@ const MessageTable = ({
   const pageTitle = usePageTitle()
   // The list stays as it is while a message is open over it.
   const { search } = useLocation()
+  // All that the bar does with what is selected is to delete it.
+  const canSelect =
+    useContentPermissions("customer").missing("delete") === undefined
   // With one sales channel, there is nothing to tell apart.
   const hasChannels = !channels.data || channels.data.length > 1
   const columns = [
@@ -209,7 +215,7 @@ const MessageTable = ({
     <Table className="sfs-table sfs-message-table border-t">
       <Table.Header className="sfs-wide">
         <Table.Row>
-          <SelectPageCell selection={selection} />
+          {canSelect && <SelectPageCell selection={selection} />}
           {columns.map((column) => (
             <Table.HeaderCell key={column} className={`sfs-message-${column}`}>
               {t(`storefrontStudio.messages.columns.${column}`)}
@@ -228,7 +234,9 @@ const MessageTable = ({
           )
           return (
             <Table.Row key={id}>
-              <SelectCell id={id} name={name} selection={selection} />
+              {canSelect && (
+                <SelectCell id={id} name={name} selection={selection} />
+              )}
               <Table.Cell>
                 <div className="sfs-title">
                   <Link

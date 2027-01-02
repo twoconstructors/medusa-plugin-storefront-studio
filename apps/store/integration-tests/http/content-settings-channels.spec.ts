@@ -9,13 +9,8 @@ import {
 } from "@medusajs/framework/workflows-sdk"
 import {
   createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
   deleteSalesChannelsWorkflow,
 } from "@medusajs/medusa/core-flows"
-import {
-  STOREFRONT_STUDIO_MODULE,
-  type StorefrontStudioService,
-} from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import {
   EntryEvents,
   PlacementEvents,
@@ -24,13 +19,21 @@ import {
   storefrontStudioDeleteEntryWorkflow,
   type CreateEntryWorkflowInput,
 } from "medusa-plugin-storefront-studio/workflows"
+import {
+  DE,
+  ENTRIES,
+  PLACEMENTS,
+  helpersOf,
+  problems,
+  requestsOf,
+  until,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
 const IMAGES = "/admin/content/images"
-const PLACEMENTS = "/admin/content/placements"
-const DE = "de-DE"
 const EVENTS = [...Object.values(EntryEvents), PlacementEvents.CHANGED]
 const TABLES = [
   "entry",
@@ -69,17 +72,30 @@ const failingDeleteWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      service,
+      medusa,
+      addImage,
+      rows,
+      signIn,
+      setStoreLocales,
+      createChannels,
+      untilWaiting,
+    } = helpersOf(suite)
+    const {
+      post,
+      change,
+      read: get,
+      publishStored: publish,
+    } = requestsOf(suite, () => admin)
+
+    let admin: Config
     /** The ids of two sales channels. */
     let webshop: string
     let outlet: string
     let events: { name: string; data: Row }[]
-
-    const service = () =>
-      getContainer().resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    const medusa = () => getContainer().resolve(Modules.TRANSLATION)
     const channels = () => getContainer().resolve(Modules.SALES_CHANNEL)
 
     /** The answer to a request, also when it is an error. */
@@ -90,17 +106,7 @@ medusaIntegrationTestRunner({
     ): Promise<Row> =>
       await api
         .request({ method, url, data, ...admin })
-        .catch(({ response }) => response)
-    const post = async (path: string, body: object = {}) =>
-      await request("post", `${ENTRIES}${path}`, body)
-    /** The entry of a change that has to succeed. */
-    const change = async (path: string, body: object = {}): Promise<Row> => {
-      const { status, data } = await post(path, body)
-      expect({ path, status, data }).toMatchObject({ path, status: 200 })
-      return data.entry
-    }
-    const get = async (id: string): Promise<Row> =>
-      (await request("get", `${ENTRIES}/${id}`)).data.entry
+        .catch(({ response }: Row) => response)
     const tryToCreate = async (
       sales_channel_id: string | null,
       more: object = {}
@@ -121,20 +127,8 @@ medusaIntegrationTestRunner({
       const { revision } = (await get(id)).draft
       return await change(`/${id}`, { revision, fields, ...more })
     }
-    const publish = async (id: string): Promise<Row> =>
-      await change(`/${id}/publish`, {
-        revision: (await get(id)).draft.revision,
-      })
     const remove = async (id: string) =>
       await request("delete", `${ENTRIES}/${id}`)
-    /** The path and the code of each error. */
-    const problems = ({ status, data }: Row): string[] => {
-      expect({ status, code: data.code }).toEqual({
-        status: 400,
-        code: "invalid_content",
-      })
-      return data.errors.map(({ path, code }: Row) => `${path} ${code}`)
-    }
 
     const german = (texts: Record<string, string>) => ({
       translations: {
@@ -160,24 +154,6 @@ medusaIntegrationTestRunner({
         },
         german({ site_name: `${name} (de)` })
       )
-    /** Adds an image without a file: this is not about files. */
-    const addImage = async (name: string): Promise<string> =>
-      (
-        await service().addImage({
-          id: `sfimage_${name}`,
-          file_id: `file_${name}`,
-          url: `https://files.example.com/${name}`,
-          name,
-          type: "image/png",
-          size: 70,
-          width: 1,
-          height: 1,
-          created_by: null,
-        })
-      ).id
-
-    const rows = async (table: string): Promise<Row[]> =>
-      (await dbConnection.raw("select * from ?? order by id", [table])).rows
     /** Everything that the plugin has stored of entries, and its texts in Medusa. */
     const everything = async (): Promise<Record<string, Row[]>> => {
       const found: Record<string, Row[]> = {}
@@ -208,25 +184,6 @@ medusaIntegrationTestRunner({
           .filter(({ role }) => role === "settings")
           .map(({ sales_channel_id, entry_id }) => [sales_channel_id, entry_id])
       )
-
-    const until = async (isDone: () => boolean | Promise<boolean>) => {
-      for (let tries = 0; tries < 200; tries++) {
-        if (await isDone()) {
-          return
-        }
-        await new Promise((resolve) => setTimeout(resolve, 25))
-      }
-      throw new Error("It did not happen")
-    }
-    /** Waits until so many changes wait for a lock in the database. */
-    const untilWaiting = async (changes: number) =>
-      await until(async () => {
-        const { rows } = await dbConnection.raw(
-          `select count(*)::int as count from pg_stat_activity
-           where datname = current_database() and wait_event_type = 'Lock'`
-        )
-        return rows[0].count === changes
-      })
     /** Keeps others from changing the settings of a channel until the commit. */
     const holdSlot = async (channel: string) => {
       const holder = await dbConnection.transaction()
@@ -266,36 +223,15 @@ medusaIntegrationTestRunner({
       data: { id, type: "settings", product_id: null, collection_id: null, category_id: null, slug: null, locales: [] },
     })
 
-    const record = async ({ name, data }: { name: string; data: Row }) => {
-      events.push({ name, data })
+    const record = async ({ name, data }: { name: string; data: unknown }) => {
+      events.push({ name, data: data as Row })
     }
 
     beforeEach(async () => {
       const container = getContainer()
-      const { result } = await createSalesChannelsWorkflow(container).run({
-        input: { salesChannelsData: [{ name: "Webshop" }, { name: "Outlet" }] },
-      })
-      webshop = result[0].id
-      outlet = result[1].id
-
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: [{ locale_code: DE }],
-      })
+      ;[webshop, outlet] = await createChannels("Webshop", "Outlet")
+      admin = await signIn("Anna")
+      await setStoreLocales(DE)
 
       events = []
       for (const name of EVENTS) {
@@ -468,14 +404,14 @@ medusaIntegrationTestRunner({
         // Each has rows of its own when both are live.
         await publish(entry.id)
         const live = await everything()
-        expect(live.settings.map(({ entry_id }) => entry_id).sort()).toEqual(
+        expect(live.settings!.map(({ entry_id }) => entry_id).sort()).toEqual(
           [id, entry.id].sort()
         )
         expect(
-          live.social_link.filter(({ entry_id }) => entry_id === id)
+          live.social_link!.filter(({ entry_id }) => entry_id === id)
         ).toHaveLength(1)
         expect(
-          live.social_link.filter(({ entry_id }) => entry_id === entry.id)
+          live.social_link!.filter(({ entry_id }) => entry_id === entry.id)
         ).toHaveLength(2)
       })
 
@@ -531,8 +467,8 @@ medusaIntegrationTestRunner({
         expect(await sets()).toEqual(
           new Map([
             [null, id],
-            [webshop, ofChannel(webshop)[0].id],
-            [outlet, ofChannel(outlet)[0].id],
+            [webshop, ofChannel(webshop)[0]!.id],
+            [outlet, ofChannel(outlet)[0]!.id],
           ])
         )
         expect(await rows("storefront_studio_entry")).toHaveLength(3)
@@ -749,7 +685,7 @@ medusaIntegrationTestRunner({
         const { result } = await createSalesChannelsWorkflow(
           getContainer()
         ).run({ input: { salesChannelsData: [{ name: "Wholesale" }] } })
-        const kept = await copy(result[0].id)
+        const kept = await copy(result[0]!.id)
         await publish(kept.id)
         const before = await everything()
 
@@ -815,7 +751,7 @@ medusaIntegrationTestRunner({
         const page = await createHomepage(webshop)
         await create(webshop)
         const failing = jest
-          .spyOn(service(), "removeChannelPlacements")
+          .spyOn(service(), "deleteChannelPlacements")
           .mockRejectedValueOnce(new Error("It failed"))
 
         await deleteChannels(webshop)

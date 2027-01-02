@@ -1,11 +1,11 @@
 import { Button, Skeleton, StatusBadge } from "@medusajs/ui"
-import { useEffect, useRef, type ReactNode, type Ref } from "react"
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react"
 import { useTranslation } from "react-i18next"
-import { useVersions, type Entry, type VersionInList } from "../lib/entries"
-import { useUserId } from "../lib/images"
+import { useVersions, type Entry, type VersionInList } from "../lib/api/entries"
+import { useUserId } from "../lib/api/images"
 import type { Schedule } from "../lib/schedule"
-import { useVersionDate } from "../lib/use-edited-at"
-import { useErrorText } from "../lib/use-error-text"
+import { useVersionDate } from "../lib/texts/use-edited-at"
+import { useErrorText } from "../lib/texts/use-error-text"
 import { Notice } from "./notice"
 import { StatusMark } from "./status-mark"
 
@@ -84,20 +84,22 @@ const Versions = ({
       known.current = entry
       void refetch()
     }
-  }, [entry])
+  }, [entry, refetch])
 
-  /** How many there were when older ones were asked for. */
-  const shown = useRef<number>(undefined)
+  /** How many there were when older ones were asked for last. */
+  const [shown, setShown] = useState<number>()
+  const isAwaited = useRef(false)
   const firstOlder = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    if (shown.current !== undefined && versions.length > shown.current) {
+    if (isAwaited.current && shown !== undefined && versions.length > shown) {
       // The button that was used is below them now, or gone.
       firstOlder.current?.focus()
-      shown.current = undefined
+      isAwaited.current = false
     }
-  }, [versions.length])
+  }, [versions.length, shown])
   const loadOlder = () => {
-    shown.current = versions.length
+    setShown(versions.length)
+    isAwaited.current = true
     void query.fetchNextPage()
   }
 
@@ -157,7 +159,7 @@ const Versions = ({
           return (
             <li key={number}>
               <Row
-                ref={index === shown.current ? firstOlder : undefined}
+                ref={index === shown ? firstOlder : undefined}
                 title={date.onItsOwn(new Date(published_at))}
                 text={
                   // By itself, and nobody was there.
@@ -177,7 +179,7 @@ const Versions = ({
                 }
                 isChosen={number === chosen?.number}
                 onClick={() =>
-                  onChoose({ ...version, newestRevision: versions[0].revision })
+                  onChoose({ ...version, newestRevision: (versions[0] ?? version).revision })
                 }
               />
               {number === chosen?.number && details}

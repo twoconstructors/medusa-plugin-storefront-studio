@@ -1,5 +1,5 @@
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
-import { imageNotFound } from "../../modules/storefront-studio/images"
+import { imageNotFound } from "../../modules/storefront-studio/domain/images"
 import { deleteImageWithTexts } from "./image-texts"
 
 /**
