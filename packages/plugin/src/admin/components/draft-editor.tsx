@@ -149,7 +149,8 @@ export function useDraftEditor({
   useScheduleNews(store, entry)
   const refreshPublished = useRefresh(touched.published)
   const onPublished = useEffectEvent(() => {
-    if (entry?.published_at !== openedEntry?.published_at) {
+    // A new entry has `null` with its first save.
+    if ((entry?.published_at ?? null) !== (openedEntry?.published_at ?? null)) {
       void refreshPublished()
     }
   })

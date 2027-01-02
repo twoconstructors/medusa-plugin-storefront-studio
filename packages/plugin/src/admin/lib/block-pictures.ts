@@ -104,3 +104,7 @@ export const PICTURES: Record<string, Picture> = {
 /** Whether it comes with the plugin, and not from the store's developer. */
 export const isBuiltIn = (type: string): boolean =>
   Object.keys(PICTURES).includes(type)
+
+/** Not what every object has, such as for a block that is called "constructor". */
+export const pictureOf = (type: string): Picture | undefined =>
+  isBuiltIn(type) ? PICTURES[type] : undefined

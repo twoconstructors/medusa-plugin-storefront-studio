@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 import type { DraftStore } from "../draft/draft-store"
-import { isRefusal } from "./errors"
+import { isForbidden, isMissing } from "./errors"
 import { loadEntry, type Entry } from "./entries"
 import { nextDueOf } from "../schedule"
 
@@ -23,9 +23,8 @@ export function useScheduleNews(
         loadEntry(id).then(
           (loaded) => store.takeNews(loaded.entry),
           (error) => {
-            // Such as of one that is deleted. Without a connection, or until someone
-            // has signed in again, it is asked again.
-            if (isRefusal(error) && error.status !== 401) {
+            // One that is deleted does not come back. Any other error can pass.
+            if (isMissing(error) || isForbidden(error)) {
               clearInterval(timer)
             }
           }

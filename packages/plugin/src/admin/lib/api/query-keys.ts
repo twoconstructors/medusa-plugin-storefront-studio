@@ -77,7 +77,8 @@ export const touched = {
   menus: [entryKeys.lists(), channelKeys.all],
   redirects: [redirectKeys.all, linkKeys.all, channelKeys.all],
   messages: [messageKeys.all],
-  images: [imageKeys.all],
+  /** Of which one that is deleted takes its alt texts along. */
+  images: [imageKeys.all, ...MEDUSA_TRANSLATIONS],
   /** Not the image itself, whose form has what was typed. */
   imageTexts: [imageKeys.lists(), ...MEDUSA_TRANSLATIONS],
   /** For a change that is only in a draft until the editor saves it. */
