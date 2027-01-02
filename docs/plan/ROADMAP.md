@@ -12,11 +12,12 @@ Everything that the review after 0.4.0 found, except R1 to R10, which are fixed 
 | D38 | Faster tests, and tests of what nothing proves now | T1, T3, T4, T5, T6, T7, T8, T9, T12, G3 | R1 to R10 | no | no |
 | D39 | The data layer: speed, keys and locks | M1 to M11 | R1 to R10 | no | yes |
 | D40 | The React package and the example storefront | F1, F2, F3, F4, F5, F6, and the fetch helpers of G11 | R1 to R10 | no | no |
-| D43 | The admin's requests and state | A1, A3, A4, A5, A6, A7, A10, A11, A12, A13, A14, T2 | R1 to R10 | no | no |
+| D43 | The admin's requests and state | A1, A3, A4, A7, A10, A11, A12, A13, A14, T2 | R1 to R10 | no | no |
 | D41 | Workflows, jobs, images and routes | W1 to W13, A2, A8, A9 | D39, D43 | no | yes |
 | D42 | Definitions and options | P1, P2, P3, P4, P5, M12 | D37, D39, and D41 for M12 | no | no |
-| D44 | Lists and drawers | U1, U2, U3, U5, U6, U8, U13, U15, U16, U17, U21, U22, U25, U28 | D43 | U3, U5, U16, U21 | no |
-| D45 | The editor, the preview and the frame of the screens | U4, U7, U9, U10, U11, U12, U14, U18, U19, U20, U23, U24, U26, U27, U29, U30 | D43 | U18, U20 | no |
+| D51 | The page editor, the site settings and a menu's page on Medusa's form library | U6, U26, A5, A6 | D43 | no | no |
+| D44 | Lists and drawers | U1, U2, U3, U5, U8, U13, U15, U16, U17, U21, U22, U25, U28 | D43 | U3, U5, U16, U21 | no |
+| D45 | The editor, the preview and the frame of the screens | U4, U7, U9, U10, U11, U12, U14, U18, U19, U20, U23, U24, U27, U29, U30 | D51 | U18, U20 | no |
 | D46 | Content moves from one store to another | G4 | D41, D44 | yes | no |
 | D47 | Lists of collections and categories, work on several, and old versions | G2, G6, G7 | D41, D44 | yes | no |
 | D48 | The blog and rich text | G1, G8, G9 | D41, D42, D45 | yes | yes |
@@ -26,7 +27,7 @@ Everything that the review after 0.4.0 found, except R1 to R10, which are fixed 
 **The order:**
 
 1. **Side by side,** as soon as R1 to R10 are merged: D37, D38, D39, D40 and D43. They merge into `development` only once 0.4.0 is in `main`, because its checks run on `development`. The screens are drawn in the same time.
-2. **Then** D42, as soon as D37 and D39 are merged, D44 and D45, as soon as D43 is, and D41 after D39 and D43.
+2. **Then** D42, as soon as D37 and D39 are merged, D44 and D51, side by side, as soon as D43 is, D45 after D51, and D41 after D39 and D43.
 3. **Then the new features,** D46 to D50, side by side, once the owner has confirmed their drawings.
 4. **Last** a review of everything together, and the run of T4: a store with content from 0.4.0 is updated to the new version.
 
@@ -35,7 +36,7 @@ Everything that the review after 0.4.0 found, except R1 to R10, which are fixed 
 - Only D39 moves code in `modules/storefront-studio`, and only D43 in `admin/lib`. Others wait for them. Later lanes add to those files and move nothing.
 - D38 merges its shared helpers for the tests first, as a pull request of its own, because every lane adds tests.
 - D37 splits the README first. Until that is merged, a lane writes what it has for the README in its plan.
-- D44 has the lists and the drawers, D45 the editor, the preview, the layout and, as its last step after D44 is merged, the changes across all screens (U7, U27, U29).
+- D51 has the editor, the settings and the menu's page for itself until it is merged. Then D44 has the lists and the drawers, D45 the editor, the preview, the layout and, as its last step after D44 is merged, the changes across all screens (U7, U27, U29).
 - Two lanes with a migration merge one after the other. The second one merges `development`, deletes its own migration and generates it again.
 - A lane first looks whether a finding still holds and proves it with a test that fails. One that does not hold goes back to the owner with the reason. So does a fix that would take something away from stores or editors, or that a supported version of Medusa cannot do, with what would be lost. No lane closes a finding with a note.
 
@@ -51,7 +52,7 @@ Recommended is what the lanes plan with until then. On 2027-01-02 the owner answ
 4. **Fields of the contact form (G10, D49).** Recommended: a developer defines a store's own fields in code, as for blocks, and editors do not build forms.
 5. **Authors of posts (G8, D48).** Recommended: an author is an entry of a type of its own, with a name, a picture and a text, as a category is. What a post has as its author now stays until an editor chooses one, and the Store API keeps its text `author`.
 
-6. **Forms (U6, D44).** Medusa builds its forms with `react-hook-form` and `zod`. Recommended: each form with a "Save" or "Create" button uses them, as new dependencies in the versions of Medusa's dashboard. The editor, the site settings and a menu's page keep `DraftStore`. They save by themselves and have one undo for all languages, protection against two editors, and lost answers that are cleared up. `react-hook-form` has none of these, so they would be built a second time on top of it, and nothing would be better for an editor.
+6. **Forms (U6). Decided by the owner on 2027-01-02:** Medusa's form library everywhere, also in the page editor, the site settings and a menu's page, and not only in forms with a "Save" button, as was recommended. `react-hook-form`, `zod` and what joins them are new dependencies, in the versions of Medusa's dashboard.
 
 Two things only the owner can do, on GitHub: switch on private vulnerability reporting, which `SECURITY.md` will name (G12), and delete the 15 old tags of Slipway (T11).
 
@@ -87,7 +88,7 @@ Old names of constants and helpers stay and are marked as deprecated (P4, W7). O
 Five findings end in code although the review proposes only a written reason, as the owner wants:
 
 - **U1, Medusa's `DataTable`.** The lists take the public one of `@medusajs/ui`, which is the same in 2.23.0 for what we need: its table, selection, search, sorting and pages. What the review says would be lost stays, because these parts can be our own inside it: "Add filter" on the left as the owner decided, the row for a phone as another set of columns, a menu whose disabled actions say why, and "Select all" that the list finds. D44 builds one list first, and goes to the owner if one of these does not work.
-- **U6, `react-hook-form` with `zod`.** For each form that is saved with a button, see decision 6.
+- **U6, `react-hook-form` with `zod`.** In all forms: D44 does those with a button, D51 the three that save by themselves.
 - **U7, `Text`.** In place of the raw elements for text, with a lint rule that keeps it so.
 - **M9, the service.** Its methods get Medusa's names and answers, such as `listAndCount…` with `[rows, count]` and `create…`. The generated methods that write are refused, because they skip every lock. No route and no workflow of a store changes.
 - **M12, the registry.** The service owns the definitions, and server code gets them from the service. The screens keep the plugin's own, which need no server.
@@ -144,13 +145,24 @@ M6 touches `workflows/steps/medusa-texts.ts`, which D41 moves afterwards.
 2. **Moves:** `lib` in folders, and each helper once (A14).
 3. **Requests:** keys for each resource (A3), one policy for time and retries (A4), Medusa's SDK where it has the method (A7), Medusa's translations loaded again after a publish (A10), and the zone without its suffix, which 2.23.0 has (A11).
 4. **Permissions** of the screens for images, messages and products (A1).
-5. **`DraftStore`:** one explicit phase, and files for its parts (A5). Then a block draws itself again only when it changes, measured with 40 blocks and five languages before and after (A6).
+5. **The form library (U6)** as a dependency, with one small form on it, proven on 2.23.0 and the newest Medusa: a store must not get a second copy beside the dashboard's. D44 and D51 build on that.
+
+### D51. The editor on Medusa's form library
+
+The values of the page editor, the site settings and a menu's page live in `react-hook-form`, with the blocks and the items as its lists, and `zod` checks them. `DraftStore` holds no second copy any more. What it does beside that is rebuilt around the form, and an editor loses none of it: saving by itself, one undo and redo for Content, Settings and every language, the protection against two editors, restoring a version, and clearing up an answer that was lost.
+
+1. **The site settings first,** which have no blocks and no preview. Lost answers, conflicts and undo have to work there before the others follow.
+2. **What saves** is one explicit phase with its own file, apart from the values, and the reconciliation with the server's answer is pure functions (A5).
+3. **A menu's page, then the page editor,** in parts: the two tabs, one context in place of handed-down properties, and one place that knows where the focus goes after an undo (U26).
+4. **A block draws itself again** only when it changes, measured with 40 blocks and five languages before and after (A6).
+
+Proof: the browser tests of saving, undo, conflicts, restoring and lost answers pass without a change, and the cases of the unit tests of `DraftStore` are kept, also where the functions have other names. When one of these cannot be kept, the lane stops and asks the owner. Record [0008](../adr/0008-admin-screens.md) and `.claude/rules/admin.md` change with it.
 
 ### D44. Lists and drawers
 
 1. **Medusa's `DataTable` (U1),** first in one list, then in the others.
 2. **Shared parts:** one header and one body for the five lists (U25), names of classes (U28), widths of the columns (U17), contrast (U13) and one wording (U22).
-3. **Medusa's other components (U2),** each proven on 2.23.0, and its forms (U6), after decision 6.
+3. **Medusa's other components (U2),** each proven on 2.23.0, and its forms in the drawers and dialogs with a button (U6).
 4. **Behaviour:** a question before typed values are lost (U8), and no letter of the bar together with Ctrl or Cmd (U15). D31 had left that as Medusa has it.
 5. **As drawn:** U3, U5, U16 and U21.
 
@@ -158,9 +170,8 @@ M6 touches `workflows/steps/medusa-texts.ts`, which D41 moves afterwards.
 
 1. **Access and safety:** the link to the live page inside the editor (U9), a boundary for errors (U10), the focus after a change of the section (U11), `lang` and `dir` (U12), and the warning about one address for both (U30).
 2. **Behaviour:** one source for dates, as Medusa shows them (U4), a menu that stays (U14), the address in the preview (U19), a block that opens in sight (U23), and the warning of React (U24).
-3. **`Editor` in parts** (U26).
-4. **As drawn:** U18 and U20.
-5. **Across all screens,** after D44 is merged: `Text` for texts (U7), what reaches into Medusa's components (U27), logical directions and Medusa's 768 pixels (U29).
+3. **As drawn:** U18 and U20.
+4. **Across all screens,** after D44 is merged: `Text` for texts (U7), what reaches into Medusa's components (U27), logical directions and Medusa's 768 pixels (U29).
 
 ### D46 to D50. New features
 
