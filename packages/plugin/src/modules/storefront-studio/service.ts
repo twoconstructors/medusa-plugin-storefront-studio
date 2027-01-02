@@ -13,7 +13,11 @@ import type {
   RecordIds,
   StoreImage,
 } from "../../definitions"
-import { storeBlocksNow, storeTypesNow } from "../../definitions/registry"
+import {
+  storeBlocksNow,
+  storeTypesNow,
+  type StoreBlock,
+} from "../../definitions/registry"
 import {
   registerStoreDefinitions,
   reportClashes,
@@ -141,7 +145,7 @@ export default class StorefrontStudioService extends MedusaService({
   /** Medusa runs these, once every module is loaded. */
   __hooks = {
     onApplicationStart: async (): Promise<void> => {
-      const defined = [...storeTypesNow(), ...storeBlocksNow()]
+      const defined = [...storeTypesNow(), ...this.storeBlocks_]
       reportClashes(defined, MedusaModule.getAllJoinerConfigs(), this.logger_)
       await reportMissingTables(defined, this.logger_)
       await addExtraLocales(this.options_.extraLocales, this.logger_)
@@ -163,6 +167,10 @@ export default class StorefrontStudioService extends MedusaService({
       inTransaction: (work, sharedContext) =>
         this.inTransaction_(work, sharedContext),
     })
+  }
+
+  protected get storeBlocks_(): readonly StoreBlock[] {
+    return storeBlocksNow()
   }
 
   /**
