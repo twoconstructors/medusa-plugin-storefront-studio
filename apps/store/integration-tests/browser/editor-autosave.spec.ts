@@ -573,7 +573,7 @@ test("on a phone, the editor fits the screen", async ({ page, post }) => {
 
   await tab(page, "Settings").click()
   await field(page, "Title").fill("Long")
-  await expect(progress(page)).toHaveText("Saved, not published")
+  await expect(progress(page)).toHaveText("Saved, unpublished changes")
 
   const publish = editor(page).getByRole("button", { name: "Publish" })
   const parts = [

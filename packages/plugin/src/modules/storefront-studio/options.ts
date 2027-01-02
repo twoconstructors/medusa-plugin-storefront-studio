@@ -53,6 +53,8 @@ export type FormOptions = {
   maxPerHour: number
   /** After how many days a message is deleted. `null` for never. */
   keepDays: number | null
+  /** `null` when nobody gets an email. */
+  notifications: FormNotifications | null
 }
 
 export type PluginOptions = {
@@ -64,8 +66,6 @@ export type PluginOptions = {
   storefronts: Storefront[]
   paths: Paths
   menus: MenuPlace[]
-  /** `null` when nobody gets an email. */
-  formNotifications: FormNotifications | null
   forms: FormOptions
   /** Whether npm is asked for a newer version of the plugin. */
   updateCheck: boolean
@@ -137,8 +137,7 @@ export function parseOptions(
     storefronts: parseStorefronts(options.storefronts ?? [], paths),
     paths,
     menus: parseMenus(options.menus ?? DEFAULT_MENUS),
-    formNotifications: parseFormNotifications(options.formNotifications ?? null),
-    forms: parseForms(options.forms ?? {}),
+    forms: parseForms(options.forms ?? {}, options.formNotifications ?? null),
     updateCheck: parseUpdateCheck(options.updateCheck ?? true),
   }
 }
@@ -151,15 +150,16 @@ function parseUpdateCheck(value: unknown): boolean {
   return value
 }
 
-const FORM_KEYS = ["maxPerHour", "keepDays"]
+const FORM_KEYS = ["maxPerHour", "keepDays", "notifications"]
 
 /** A hundred years. Far more than that is no date in the database any more. */
 const MAX_KEEP_DAYS = 36_500
 
-function parseForms(value: unknown): FormOptions {
+/** `oldNotifications` is the option `formNotifications`, the name until 0.4.0, which still works. */
+function parseForms(value: unknown, oldNotifications: unknown): FormOptions {
   const path = "forms"
   if (!isRecord(value)) {
-    throw malformed(path, "an object with maxPerHour, keepDays")
+    throw malformed(path, `an object with ${FORM_KEYS.join(", ")}`)
   }
   const unknown = Object.keys(value).find(
     (key) => !FORM_KEYS.includes(key)
@@ -192,11 +192,27 @@ function parseForms(value: unknown): FormOptions {
       `a whole number of days from 1 to ${MAX_KEEP_DAYS}, or left out to keep messages`
     )
   }
-  return { maxPerHour, keepDays }
+  const notifications = value.notifications ?? null
+  if (notifications !== null && oldNotifications !== null) {
+    throw malformed(
+      "formNotifications",
+      `left out: it is the old name of ${path}.notifications, which is there too`
+    )
+  }
+  return {
+    maxPerHour,
+    keepDays,
+    notifications:
+      notifications === null
+        ? parseNotifications(oldNotifications, "formNotifications")
+        : parseNotifications(notifications, `${path}.notifications`),
+  }
 }
 
-function parseFormNotifications(value: unknown): FormNotifications | null {
-  const path = "formNotifications"
+function parseNotifications(
+  value: unknown,
+  path: string
+): FormNotifications | null {
   if (value === null) {
     return null
   }

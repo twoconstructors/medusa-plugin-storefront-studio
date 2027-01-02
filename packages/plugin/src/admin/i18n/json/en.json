@@ -1172,6 +1172,7 @@
         "restoring": "Restoring…",
         "published": "published",
         "notPublished": "not published",
+        "changed": "unpublished changes",
         "scheduling": "Scheduling…"
       },
       "publish": {

@@ -423,7 +423,9 @@ test("restores without a question when all of the draft is published", async ({
   await expectRestored(page, "One")
   expect(sent).toEqual([`${ENTRIES}/${id}/versions/1/restore`])
   await expect(field(page, "Title")).toHaveValue("First")
-  await expect(editor(page).getByText("Unpublished changes")).toBeVisible()
+  await expect(
+    editor(page).getByText("Unpublished changes", { exact: true })
+  ).toBeVisible()
   await expect(
     editor(page).getByText(/^The version from today \d\d:\d\d is your draft now\.$/)
   ).toBeAttached()

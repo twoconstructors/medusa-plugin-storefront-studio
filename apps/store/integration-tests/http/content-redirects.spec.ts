@@ -340,7 +340,8 @@ medusaIntegrationTestRunner({
 
       it("undoes everything and says so when a later step fails", async () => {
         await add("/a", "/b")
-        const { data } = await upload("/a,/c\n/d,/e")
+        // The last one makes a circle with the one that is put back, unless it is gone.
+        const { data } = await upload("/a,/c\n/d,/e\n/b,/a")
         const bus = getContainer().resolve(Modules.EVENT_BUS)
         const send = bus.emit.bind(bus)
         // The workflow's own event, in the step after the import.

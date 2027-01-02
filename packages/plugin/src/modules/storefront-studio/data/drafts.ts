@@ -272,7 +272,7 @@ export async function saveDraft_(
 }> {
   const images = await lockImages(imageIds, sharedContext)
   const draft = await lockDraft_(internals, input.id, sharedContext)
-  const entry = await findEntry(internals.service, input.id, sharedContext)
+  const entry = await findEntry(internals, input.id, sharedContext)
   if (!draft || !entry) {
     throw notFound(input.id)
   }
@@ -329,7 +329,7 @@ export async function undoSaveDraft_(
   const images = await lockImages(imageIds, sharedContext)
   const draft = await lockDraft_(internals, previous.entry_id, sharedContext)
   const entry = await findEntry(
-    internals.service,
+    internals,
     previous.entry_id,
     sharedContext
   )

@@ -40,6 +40,7 @@ The categories of a post were first a list of ids in the post's own row ([0022](
 | The sales channels of an entry are rows of our own table, not a module link | They go live in the one transaction of a publish, which a link's table is not part of ([0003](0003-publishing.md), [0006](0006-sales-channels-and-placements.md)) |
 | The products that a live block names, the plugin's or a store's, get a join table of our own, not a module link (D28) | The same: they go live in the transaction of a publish |
 | The newest version on npm is kept in the server's memory, not with the Caching Module (D27) | That module is off unless a store turns it on, so most stores would ask npm each time |
+| The lists of redirects and form messages take `fields=id`, and refuse any other value of Medusa's `fields` (D31) | The answers of the content API have fixed shapes ([0005](0005-the-content-api.md)). This is the one other shape, for selecting up to 10,000 rows |
 | A draft and a version are one JSON document | They are snapshots, which nothing joins ([0002](0002-entries-drafts-and-versions.md)) |
 
 Amended 2027-01-02: the exception for `inTransaction_` of the service (D33) is gone. It saved lines and nothing else, so the service has a protected method for each action, as Medusa's Order module does.

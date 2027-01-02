@@ -96,7 +96,8 @@ export async function retrieveScheduled(
   scheduledId: string,
   sharedContext: Context
 ): Promise<Draft> {
-  const [version] = await internals.service.listStorefrontStudioEntryVersions(
+  const [version] = await internals.list(
+    internals.versions,
     { id: scheduledId, entry_id: entryId, status: "scheduled" },
     {},
     sharedContext

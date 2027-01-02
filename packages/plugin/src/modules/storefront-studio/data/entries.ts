@@ -8,14 +8,13 @@ import {
   type PreviousEnd,
   type Schedule,
 } from "../schedule"
-import type StorefrontStudioService from "../service"
 import type { Internals } from "./internals"
 import { read } from "./sql"
 
 /* Finding and locking an entry, its draft and its last versions. */
 
 export async function findEntry(
-  service: StorefrontStudioService,
+  internals: Internals,
   id: string,
   sharedContext: Context
 ): Promise<EntryRow | undefined> {
@@ -23,7 +22,8 @@ export async function findEntry(
   if (!isStorableText(id)) {
     return undefined
   }
-  const [entry] = await service.listStorefrontStudioEntries(
+  const [entry] = await internals.list(
+    internals.entries,
     { id },
     {},
     sharedContext
@@ -56,7 +56,7 @@ export async function lockEntry_(
     )
   }
   // Read after the lock, so this is what the last change left.
-  return await findEntry(internals.service, id, sharedContext)
+  return await findEntry(internals, id, sharedContext)
 }
 
 /** The draft, which nobody else can change until the transaction ends. */
@@ -73,7 +73,8 @@ export async function lockDraft_(
     sharedContext
   )
   // Read after the lock, so this is what the last save left.
-  const [draft] = await internals.service.listStorefrontStudioEntryVersions(
+  const [draft] = await internals.list(
+    internals.versions,
     { entry_id: entryId, status: "draft" },
     {},
     sharedContext
