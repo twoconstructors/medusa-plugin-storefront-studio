@@ -4,6 +4,12 @@ Both packages are a beta until `1.0.0`: any API can change between versions. Eac
 
 ## Unreleased
 
+- **The admin's forms begin to use Medusa's form library,** so the plugin shares three more packages with Medusa's dashboard: `react-hook-form`, `@hookform/resolvers` and `zod`. npm installs them by itself. **If your package manager reports one as missing,** [add it in the version of your dashboard](packages/plugin/README.md#set-up) (D43).
+- **In a store with Medusa's roles, the screens of images, form messages and products ask for `file:read`, `customer:read` and `product:read`.** Before, a role without them could open the screen and saw an error. Upload, save and delete are disabled for a role that may not do it, with the reason, as for content. The server refused all of it before too (D43).
+- **Without a connection, every list of the admin says so** after one more try. Some showed only that they were loading (D43).
+- **Fixed: Medusa's own screens of translations could show texts from before a publish** for up to 90 seconds (D43).
+- **The admin loads less after a change:** only what the change has made out of date, and not every list and name (D43).
+
 ## 0.4.0 (2027-01-02)
 
 The fourth release: limits and cleaning up for contact forms, deleting several redirects or messages at once, settings that follow the chosen language, and a permission for content in stores with Medusa's roles.

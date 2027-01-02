@@ -62,7 +62,7 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 ## Admin
 
 - **Widget zones** must be a plain string literal. With `as any`, the build drops the widget.
-- **`product.details`** renders at the bottom of the product page's main column, below Medusa's own metadata and JSON, and so do its `.before` and `.after`: Medusa 2.25 puts every widget behind its own sections. Only a user can move one. Medusa keeps that under the `id` in `defineWidgetConfig`, or else under the path of the file. The page of a category has a second column, with the zone `product_category.details.side.after`, and the page of a collection has none.
+- **`product.details`** renders at the bottom of the product page's main column, below Medusa's own metadata and JSON, and so do its `.before` and `.after`: Medusa 2.25 puts every widget behind its own sections. Only a user can move one. Medusa keeps that under the `id` in `defineWidgetConfig`, or else under the path of the file. The page of a category has a second column, with the zone `product_category.details.side`, in 2.23.0 too; the older name with `.after` is only kept for now: 2.25.9 cuts that off, and the page of a collection has none.
 - **A screen of Medusa** is loaded anew when an editor at another address leads back to it, so the element that had the focus is gone. What opened the editor has to take the focus itself once it is there again, as `return-focus.ts` does.
 - **Tailwind:** the store's admin build can skip classes that only the plugin uses. Use inline styles or our own stylesheet for layout.
 - **A stylesheet of the plugin** is built to a file that the store never loads. Import it with `?inline`, which gives its text, and put that in a `<style href precedence>`, as `studio-styles.tsx` does.
@@ -71,6 +71,9 @@ Found on 22 December 2026 by testing a throwaway version of the plugin on Medusa
 - **`RouteFocusModal.Title`** ignores `className`; use `asChild`.
 - **Routes:** give each section a folder of its own, such as `routes/storefront/pages`. The splat folder `[[*]]` is not a legal name on Windows.
 - **A route over another,** such as an editor over its list, is a folder that starts with `@`, as in `routes/storefront/pages/@[id]`, and the page below it renders an `<Outlet />`. React keeps a screen only within one route, so `create` is one of the values of `[id]` and has no folder of its own: with two, a new page would lose what is being typed when it gets its id.
+- **Medusa's `Form`** looks for the form in the dashboard's own copy of `react-hook-form`. `Form.Control` always names a hint in `aria-describedby`, also where there is none.
+- **The SDK's methods** take no `AbortSignal`; `sdk.client.fetch` does.
+- **npm without a lockfile** can install a newer copy of a peer beside the one that the dashboard has pinned, and reports nothing.
 - **Errors in Medusa's JS SDK** have only the `message`, `code` and `type` of the answer, and before 2.24.0 only the `message`. Our `errors` and `saved_by` are dropped; `postWithDetails` and `deleteWithDetails` keep all of it.
 - **`Prompt.Action`** also calls `onOpenChange`, after its own `onClick`. Use a `Button` where closing the prompt means the opposite.
 - **Drawers and focus:** a `Drawer` or `FocusModal` opened from code, without its own `Trigger`, drops the keyboard focus on closing. Remember `document.activeElement` when it opens and focus it in `onCloseAutoFocus`, after `preventDefault()`.

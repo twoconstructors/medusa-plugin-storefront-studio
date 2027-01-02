@@ -80,7 +80,7 @@ export async function deleteForSure(
 }
 
 /**
- * Every query of ours takes one of these four. Without a connection, each has an error
+ * Every query of ours takes one of the presets below. Without a connection, each has an error
  * now and not a wait until there is one, tries once more, and not at all when the server
  * said no. The time that a request may take is in `readFrom` and `inTime`.
  */

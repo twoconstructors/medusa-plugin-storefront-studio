@@ -45,6 +45,8 @@ The categories of a post were first a list of ids in the post's own row ([0022](
 
 Amended 2027-01-02: the exception for `inTransaction_` of the service (D33) is gone. It saved lines and nothing else, so the service has a protected method for each action, as Medusa's Order module does.
 
+Amended 2027-01-02 (D43): `DraftStore` in place of Medusa's form library had no reason here (finding U6 of the review of 0.4.0). The owner chose the library for every form, so it is no exception: the library is there, and D44 and D51 move the forms to it.
+
 ## Consequences
 
 - A plan takes a little longer, and a reviewer can check it against Medusa.
