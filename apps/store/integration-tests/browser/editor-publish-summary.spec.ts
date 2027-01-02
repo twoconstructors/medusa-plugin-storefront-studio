@@ -290,8 +290,15 @@ test.describe("with other languages", () => {
 
     await action(page, "Cancel").click()
     await tab(page, "Settings").click()
-    const setting = editor(page).getByRole("switch", { name: "German" })
-    await expect(setting).toBeChecked()
+    /** Of the language that the form is in. */
+    const settingIn = async (language: string) => {
+      await editor(page).getByRole("combobox", { name: "Language" }).click()
+      await page.getByRole("option", { name: new RegExp(`^${language}`) }).click()
+      return editor(page).getByRole("switch", {
+        name: `Show this page in ${language}`,
+      })
+    }
+    await expect(await settingIn("German")).toBeChecked()
     await expect(button(page, "Undo")).toBeDisabled()
     expect((await stored(id)).draft).toMatchObject({ revision: 2 })
     expect(sent).toEqual([])
@@ -311,13 +318,12 @@ test.describe("with other languages", () => {
     })
     // One save with both of them.
     expect(sent).toHaveLength(2)
-    await expect(setting).not.toBeChecked()
+    await expect(await settingIn("Latvian")).not.toBeChecked()
+    await expect(await settingIn("German")).not.toBeChecked()
 
     await button(page, "Undo").click()
-    await expect(setting).toBeChecked()
-    await expect(
-      editor(page).getByRole("switch", { name: "Latvian" })
-    ).toBeChecked()
+    await expect(await settingIn("Latvian")).toBeChecked()
+    await expect(await settingIn("German")).toBeChecked()
     await expect(button(page, "Undo")).toBeDisabled()
     await publish(page).click()
     await expect(rows.nth(1)).toHaveText(/Switched on\.$/)

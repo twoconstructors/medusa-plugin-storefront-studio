@@ -415,7 +415,7 @@ export const EditorNotices = ({
   onRestoreAgain,
 }: {
   editor: DraftEditor
-  /** What else has to be solved, in the languages that the form does not show. */
+  /** What else has to be solved, whose field is not in sight. */
   elsewhere?: Problem[]
   /** Of a language by its code, also of one that the store does not have. */
   languageName: (code: string) => string

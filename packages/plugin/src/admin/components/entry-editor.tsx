@@ -571,7 +571,9 @@ const Editor = ({
         errors,
         listed: editor.problems,
         codes,
-        shown: language?.code,
+        language: language?.code,
+        isFieldShown:
+          tab === (language || isAddressInSettings ? "settings" : "content"),
       })
     : []
   const searchFields = isPage
@@ -896,6 +898,14 @@ const Editor = ({
         <div aria-live="polite" className="sr-only">
           <LastStep editor={editor} languageName={languageName} />
           <RestoredMessage editor={editor} restore={restore} />
+          {/* Their fields are not in sight, and the list is not read by itself. */}
+          {elsewhere.length > 0 && (
+            <p>
+              {t("storefrontStudio.editor.address.elsewhere", {
+                count: elsewhere.length,
+              })}
+            </p>
+          )}
         </div>
         {entry &&
           progress === "live" &&

@@ -33,7 +33,8 @@ const pathsFor = (
     errors: {},
     listed: [],
     codes: CODES,
-    shown: undefined,
+    language: undefined,
+    isFieldShown: true,
     ...options,
   }).map(({ place }) => place?.path)
 
@@ -42,7 +43,15 @@ describe("addressesElsewhere", () => {
     const errors = errorsAt("slug", DE, LV)
     const content = contentWith({ "de-DE": "wir", "lv-LV": "mes" })
     expect(pathsFor({ content, errors })).toEqual([DE, LV])
-    expect(pathsFor({ content, errors, shown: "de-DE" })).toEqual(["slug", LV])
+    expect(pathsFor({ content, errors, language: "de-DE" })).toEqual([
+      "slug",
+      LV,
+    ])
+    expect(pathsFor({ content, errors, isFieldShown: false })).toEqual([
+      "slug",
+      DE,
+      LV,
+    ])
   })
 
   it("names the original once for the languages that have its address", () => {

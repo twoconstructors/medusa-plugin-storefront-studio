@@ -124,7 +124,7 @@ const Wrong = ({ children }: { children: string }) => (
 )
 
 /** What a language needs, that it is translated, or that the page is off in it. */
-export const LanguageState = ({
+const LanguageState = ({
   status,
 }: {
   status: LanguageStatus | undefined

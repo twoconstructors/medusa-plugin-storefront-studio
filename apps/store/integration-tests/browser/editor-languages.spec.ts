@@ -422,6 +422,13 @@ test.describe("with other languages", () => {
     await field(page, "English").fill("team")
     await expect(field(page, "English")).toHaveAttribute("aria-invalid", "true")
     await expect(problems(page)).toHaveCount(0)
+    // Until that field is out of sight.
+    await tab(page, "Content").click()
+    await expect(problems(page).getByRole("listitem")).toHaveText([
+      `Address: ${TEAM}`,
+    ])
+    await problems(page).getByRole("button").click()
+    await expect(field(page, "English")).toBeFocused()
     await field(page, "English").fill("us")
     await problems(page).getByRole("button").click()
     await expect(field(page, "German")).toBeFocused()

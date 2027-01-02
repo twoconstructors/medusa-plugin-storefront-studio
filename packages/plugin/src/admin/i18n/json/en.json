@@ -1763,6 +1763,8 @@
           "failed": "The old addresses could not be loaded.",
           "everywhere": "Every language"
         },
+        "elsewhere_one": "{{count}} address has to be changed before you can publish. It is listed above the form.",
+        "elsewhere_other": "{{count}} addresses have to be changed before you can publish. They are listed above the form.",
         "nested": "Use slashes to group pages, such as /about/team"
       },
       "languages": {
