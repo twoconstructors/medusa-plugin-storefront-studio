@@ -711,6 +711,33 @@ test("a page of redirects is selected, and another list drops it", async ({
   await expect(addresses(page)).toHaveCount(20)
   await isDropped()
 
+  // Nor is it back on the way back, or there in another order or with a filter.
+  await selectPage(page).click()
+  await page.getByRole("button", { name: "Next" }).click()
+  await expect(addresses(page)).toHaveCount(1)
+  await page.goBack()
+  await expect(addresses(page)).toHaveCount(20)
+  await isDropped()
+  await selectRow(page, "/old/001").click()
+  await page.getByRole("button", { name: "Sort" }).click()
+  // A key in a menu is for the menu.
+  await page.keyboard.press("d")
+  await expect(prompt(page)).toHaveCount(0)
+  await page.getByRole("menuitemradio", { name: /^Descending/ }).click()
+  await page.keyboard.press("Escape")
+  await expect(addresses(page).first()).toHaveText("/old/021")
+  await isDropped()
+  await selectRow(page, "/old/021").click()
+  await page.getByRole("button", { name: "Add filter" }).click()
+  await page.getByRole("menuitem", { name: "Leads to" }).click()
+  await page
+    .getByRole("dialog", { name: "Leads to" })
+    .getByRole("button", { name: "Web address", exact: true })
+    .click()
+  await page.keyboard.press("Escape")
+  await expect(page).toHaveURL(/reference=address/)
+  await isDropped()
+
   // The last page goes with its rows.
   await page.getByRole("button", { name: "Next" }).click()
   await expect(addresses(page)).toHaveText(["/old/021"])
@@ -769,6 +796,64 @@ test("all that a search finds is deleted, also when the answer is lost", async (
   await expect(page.getByText("44 redirects were deleted")).toBeVisible()
   await expect(addresses(page)).toHaveText(["/old/003"])
   expect(await stored()).toEqual(["/mine > /y", "/old/003 > /x"])
+})
+
+test("all of one search are never selected for another", async ({
+  page,
+  sql,
+  add,
+}) => {
+  await addMany(sql, 25)
+  await add("/mine", "/y")
+  await openAdmin(page, PATH)
+  await selectRow(page, "/mine").click()
+
+  let answer = () => {}
+  const isAnswered = new Promise<void>((resolve) => (answer = resolve))
+  await page.route(/fields=id/, async (route) => {
+    await isAnswered
+    await route.continue()
+  })
+  const done = page.waitForResponse(/fields=id/)
+  await bar(page).getByRole("button", { name: "Select all 26" }).click()
+  await page.getByRole("searchbox", { name: "Search" }).fill("/mine")
+  await expect(addresses(page)).toHaveText(["/mine"])
+  answer()
+  await (await done).finished()
+  // Once the answer has been used, all can be asked for again.
+  await selectRow(page, "/mine").click()
+  await expect(bar(page).getByRole("button", { name: "Delete" })).toBeEnabled()
+  await expect(bar(page)).toContainText("1 selected")
+})
+
+test("when one of all is gone, all can be selected again", async ({
+  page,
+  sql,
+  stored,
+}) => {
+  await addMany(sql, 25)
+  await openAdmin(page, PATH)
+  await selectRow(page, "/old/001").click()
+  await bar(page).getByRole("button", { name: "Select all 25" }).press("Enter")
+  await expect(bar(page)).toContainText("25 selected")
+  const remove = bar(page).getByRole("button", { name: "Delete" })
+  await expect(remove).toBeFocused()
+
+  await sql("delete from storefront_studio_redirect where path = '/old/025'")
+  await remove.click()
+  await prompt(page).getByRole("button", { name: "Delete" }).click()
+  await expect(prompt(page).getByRole("alert")).toContainText(
+    "Some of them were already deleted"
+  )
+  expect(await stored()).toHaveLength(24)
+  await prompt(page).getByRole("button", { name: "Cancel" }).click()
+  await expect(bar(page)).toHaveCount(0)
+  await selectRow(page, "/old/001").click()
+  await bar(page).getByRole("button", { name: "Select all 24" }).click()
+  await expect(bar(page)).toContainText("24 selected")
+  await remove.click()
+  await prompt(page).getByRole("button", { name: "Delete" }).click()
+  await expect(page.getByText("No redirects yet")).toBeVisible()
 })
 
 test("no more are selected than one request can delete", async ({

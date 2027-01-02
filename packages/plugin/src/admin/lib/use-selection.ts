@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { ListQuery } from "./use-list-query"
 
 /** What is chosen in a list, and for which search, filters, order and page. */
@@ -19,6 +19,8 @@ export function useSelection(
 ) {
   const [selected, setSelected] = useState<Selected>()
   const shownFor = JSON.stringify(request)
+  // Or it would be there again on the way back.
+  useEffect(() => setSelected(undefined), [shownFor])
   const pageIds = rows?.map(({ id }) => id) ?? []
 
   const isCurrent = selected?.shownFor === shownFor
@@ -35,6 +37,9 @@ export function useSelection(
 
   return {
     ids,
+    /** Which list it is, for `selectAll`. */
+    shownFor,
+    isFromAll,
     has: (id: string) => chosen.has(id),
     /** Of the rows on this page. */
     onPage: pageIds.every((id) => chosen.has(id))
@@ -52,8 +57,12 @@ export function useSelection(
       pageIds.every((id) => chosen.has(id))
         ? setSelected(undefined)
         : set([...ids, ...pageIds], isFromAll),
-    /** For ids of any page. Does nothing visible if the list is another one by now. */
-    selectAll: (ids: string[]) => set(ids, true),
+    /** For ids of any page. Does nothing when they are those of an earlier list. */
+    selectAll: (ids: string[], foundFor: string) => {
+      if (foundFor === shownFor) {
+        set(ids, true)
+      }
+    },
     clear: () => setSelected(undefined),
   }
 }
