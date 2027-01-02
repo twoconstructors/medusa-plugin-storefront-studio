@@ -17,7 +17,7 @@ D17 makes the first release on npm. From then on, stores depend on the names of 
 
 Amended 2027-01-02: until `1.0.0` both packages are called a beta, in the READMEs and the developers' guide, because other stores may begin to use them while an API can still change. The numbers stay normal ones, without `-beta`, so that `npm install` finds them.
 
-**What a version promises** is what a store writes against: the plugin's options, its entry points `/blocks`, `/content-types` and `/workflows`, the permission `storefront_content`, the module's name with `findFormMessage`, the Store API and the admin API, the events and hooks, the messages of the preview, and what the React package exports. What a store copies from `apps/storefront` is its own, and the admin's screens can change in any version, like every other path of the package. The README lists all of it under "Public API". Amended 2027-01-02 (D36).
+**What a version promises** is what a store writes against: the plugin's options, its entry points `/blocks`, `/content-types` and `/workflows`, the permission `storefront_content`, the module's name with `findFormMessage`, the Store API and the admin API, the events and hooks, the messages of the preview, and what the React package exports. What a store copies from `apps/storefront` is its own, and the admin's screens can change in any version, like every other path of the package. The README lists all of it under "Public API". Amended 2027-01-02 (D36). The constant with the module's name is in it too. Amended 2027-01-02 (D37).
 
 **The changelog** has a section for each version, with what an update asks of a store in bold: a migration, a new peer dependency, a new setting. Work that is merged and not released is under "Unreleased".
 
@@ -29,7 +29,7 @@ Amended 2027-01-02: until `1.0.0` both packages are called a beta, in the README
 
 - A store sees from the number alone whether it can update without reading.
 - A release of one package makes an empty one of the other.
-- The links in the READMEs lead into this repository, so they work on npm's pages only once it is public.
+- The links in the READMEs lead into this repository, so they work on npm's pages only once it is public. Amended 2027-01-02 (D37): in the published packages they lead to the tag of the version, because npm leads a relative link to the default branch, where the documents are already those of a later version.
 
 ## Alternatives
 
