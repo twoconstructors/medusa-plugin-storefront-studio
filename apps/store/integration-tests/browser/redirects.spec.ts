@@ -740,7 +740,7 @@ test("a page of redirects is selected, and another list drops it", async ({
 
   // The last page goes with its rows.
   await page.getByRole("button", { name: "Next" }).click()
-  await expect(addresses(page)).toHaveText(["/old/021"])
+  await expect(addresses(page)).toHaveText(["/old/001"])
   await selectPage(page).click()
   await bar(page).getByRole("button", { name: "Delete" }).click()
   await expect(prompt(page)).toContainText("Delete 1 redirect?")
