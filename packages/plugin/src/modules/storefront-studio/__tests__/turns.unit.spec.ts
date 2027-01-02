@@ -31,7 +31,7 @@ describe("inTurn", () => {
     await settle()
     expect(log).toEqual(["a", "b", "c", "other"])
 
-    changes[1].end(new Error("It failed"))
+    changes[1]!.end(new Error("It failed"))
     await settle()
     expect(log).toEqual(["a", "b", "c", "other", "d"])
 
@@ -48,15 +48,15 @@ describe("oneAtATime", () => {
     await settle()
     expect(log).toEqual(["a"])
 
-    changes[0].end(new Error("It failed"))
+    changes[0]!.end(new Error("It failed"))
     await expect(all[0]).rejects.toThrow("It failed")
     await settle()
     expect(log).toEqual(["a", "b"])
 
-    changes[1].end()
+    changes[1]!.end()
     await settle()
     expect(log).toEqual(["a", "b", "c"])
-    changes[2].end()
+    changes[2]!.end()
     await Promise.allSettled(all)
   })
 
@@ -65,13 +65,13 @@ describe("oneAtATime", () => {
     try {
       const log: string[] = []
       const [hangs, next] = ["hangs", "next"].map((name) => change(log, name))
-      void oneAtATime(hangs.run)
-      const last = oneAtATime(next.run)
+      void oneAtATime(hangs!.run)
+      const last = oneAtATime(next!.run)
       await jest.advanceTimersByTimeAsync(59_000)
       expect(log).toEqual(["hangs"])
       await jest.advanceTimersByTimeAsync(1_000)
       expect(log).toEqual(["hangs", "next"])
-      next.end()
+      next!.end()
       await last
     } finally {
       jest.useRealTimers()

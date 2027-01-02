@@ -14,6 +14,7 @@ import type { Internals } from "./internals"
 import {
   addDates,
   containing,
+  countOf,
   lockKeys,
   read,
   readLocked,
@@ -214,14 +215,14 @@ async function refuseTooManyMessages(
     return
   }
   await lockKeys([`storefront_studio_form:${blockId}`], sharedContext)
-  const [{ count }] = await read<{ count: string }>(
-    `select count(*) as count from storefront_studio_form_submission
+  const count = await countOf(
+    `from storefront_studio_form_submission
      where block_id = ? and deleted_at is null
        and created_at > now() - interval '1 hour'`,
     [blockId],
     sharedContext
   )
-  if (Number(count) >= maxPerHour) {
+  if (count >= maxPerHour) {
     throw new TooManyMessagesError()
   }
 }

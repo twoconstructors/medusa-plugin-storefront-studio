@@ -20,8 +20,9 @@ import {
   tapHeight,
   toggle,
   watchChanges,
+  waitPastSave,
 } from "./editor"
-import { expect, openAdmin, PHONE, test } from "./test"
+import { expect, openAdmin, PHONE, test, type Row } from "./test"
 
 const menu = (page: Page, name: string) => button(page, `${name} actions`)
 const bin = (page: Page, name: string) => button(page, `Remove ${name}`)
@@ -240,7 +241,7 @@ test("questions move with the menu and with the keyboard, and keep their ids", a
   const sent = watchChanges(page)
   await page.keyboard.press("Alt+ArrowUp")
   await expect(title(page, "A")).toBeFocused()
-  await page.waitForTimeout(1_000)
+  await waitPastSave(page)
   expect(sent).toEqual([])
 
   await title(page, "C").focus()
@@ -354,7 +355,7 @@ test("a duplicated FAQ has questions of its own", async ({
     { question: "B", answer: "B Yes." },
   ])
   const ids = [first, second].flatMap(({ fields }) =>
-    fields.questions.map(({ id }) => id)
+    fields.questions.map(({ id }: Row) => id)
   )
   expect(new Set(ids).size).toBe(4)
 })

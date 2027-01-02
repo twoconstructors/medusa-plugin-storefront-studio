@@ -37,4 +37,4 @@ const ESCAPED: Record<string, string> = {
 }
 
 const escapeHtml = (text: string): string =>
-  text.replace(/[&<>"']/g, (character) => ESCAPED[character])
+  text.replace(/[&<>"']/g, (character) => ESCAPED[character] ?? character)

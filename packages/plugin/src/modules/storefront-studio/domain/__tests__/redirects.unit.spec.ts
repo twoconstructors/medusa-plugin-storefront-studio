@@ -21,10 +21,10 @@ const redirect = (
   const [from, url] = text.split(" -> ")
   return {
     id: `${text} ${sales_channel_id}`,
-    ...parseAddress(from)!,
+    ...parseAddress(from!)!,
     reference: null,
     reference_id: null,
-    url,
+    url: url!,
     sales_channel_id,
   }
 }

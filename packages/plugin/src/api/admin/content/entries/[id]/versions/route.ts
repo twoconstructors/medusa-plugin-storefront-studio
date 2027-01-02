@@ -17,7 +17,7 @@ export async function GET(
   const service = req.scope.resolve<StorefrontStudioService>(
     STOREFRONT_STUDIO_MODULE
   )
-  const [versions, count] = await service.listAndCountVersions(req.params.id, {
+  const [versions, count] = await service.listAndCountVersions(req.params.id!, {
     skip: offset,
     take: limit,
   })

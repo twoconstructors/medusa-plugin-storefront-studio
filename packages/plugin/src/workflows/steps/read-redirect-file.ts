@@ -77,7 +77,7 @@ export const readRedirectFileStep = createStep(
           line,
           ...address,
           ...target,
-          sales_channel_id: ids[0],
+          sales_channel_id: ids[0] ?? null,
         })
       }
     }

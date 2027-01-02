@@ -88,8 +88,6 @@ async function chooseLanguage(page: Page, name: string | RegExp) {
 
 test.describe("with other languages", () => {
   test.beforeEach(({ get, post }) => setLocales(get, post, DE, LV))
-  test.afterEach(({ get, post }) => setLocales(get, post))
-
   test("a block is shown in one language, only in the original, and in all again", async ({
     page,
     open,

@@ -356,53 +356,49 @@ test("shows a version in the language and on the storefront that are chosen", as
     ],
   })
   await setLocales(get, post, DE)
-  try {
-    const id = await publishEach(
-      { ...german("Eins", "One"), sales_channel_ids: [main.id] },
-      german("Zwei", "Two")
-    )
-    await saveDraft(id, { ...german("Drei", "Three"), sales_channel_ids: [other.id] })
-    const site = { url, preview_path: "/preview" }
-    await setStorefronts(page, {
-      ...site,
-      name: "Main shop",
-      sales_channel_ids: [main.id],
-    })
-    await openHistory(page, id)
-    await editor(page).getByRole("combobox", { name: "Language" }).click()
-    await page.getByRole("option", { name: /^German/ }).click()
-    // The draft is on none of them, which the versions were.
-    await expect(
-      editor(page).getByText("No storefront shows this page")
-    ).toBeVisible()
-    await row(page, 1).click()
-    await expect(shown(page, "Eins")).toBeVisible()
-    await row(page, 0).click()
-    await expect(shown(page, "Zwei")).toBeVisible()
-    await editor(page).getByRole("combobox", { name: "Language" }).click()
-    await page.getByRole("option", { name: "Original" }).click()
-    await expect(shown(page, "Two")).toBeVisible()
-    // It is still the version.
-    await expect(viewing(page)).toBeVisible()
+  const id = await publishEach(
+    { ...german("Eins", "One"), sales_channel_ids: [main.id] },
+    german("Zwei", "Two")
+  )
+  await saveDraft(id, { ...german("Drei", "Three"), sales_channel_ids: [other.id] })
+  const site = { url, preview_path: "/preview" }
+  await setStorefronts(page, {
+    ...site,
+    name: "Main shop",
+    sales_channel_ids: [main.id],
+  })
+  await openHistory(page, id)
+  await editor(page).getByRole("combobox", { name: "Language" }).click()
+  await page.getByRole("option", { name: /^German/ }).click()
+  // The draft is on none of them, which the versions were.
+  await expect(
+    editor(page).getByText("No storefront shows this page")
+  ).toBeVisible()
+  await row(page, 1).click()
+  await expect(shown(page, "Eins")).toBeVisible()
+  await row(page, 0).click()
+  await expect(shown(page, "Zwei")).toBeVisible()
+  await editor(page).getByRole("combobox", { name: "Language" }).click()
+  await page.getByRole("option", { name: "Original" }).click()
+  await expect(shown(page, "Two")).toBeVisible()
+  // It is still the version.
+  await expect(viewing(page)).toBeVisible()
 
-    // The other way round.
-    await setStorefronts(page, {
-      ...site,
-      name: "Outlet",
-      sales_channel_ids: [other.id],
-    })
-    await page.reload()
-    await tab(page, "History").click()
-    // The draft is there now. The test's storefront has no key for its channel.
-    await expect(editor(page).locator("iframe")).toBeVisible()
-    await row(page, 1).click()
-    await expect(
-      editor(page).getByText("No storefront shows this version")
-    ).toBeVisible()
-    await expect(restoreButton(page)).toBeEnabled()
-  } finally {
-    await setLocales(get, post)
-  }
+  // The other way round.
+  await setStorefronts(page, {
+    ...site,
+    name: "Outlet",
+    sales_channel_ids: [other.id],
+  })
+  await page.reload()
+  await tab(page, "History").click()
+  // The draft is there now. The test's storefront has no key for its channel.
+  await expect(editor(page).locator("iframe")).toBeVisible()
+  await row(page, 1).click()
+  await expect(
+    editor(page).getByText("No storefront shows this version")
+  ).toBeVisible()
+  await expect(restoreButton(page)).toBeEnabled()
 })
 
 test("restores without a question when all of the draft is published", async ({

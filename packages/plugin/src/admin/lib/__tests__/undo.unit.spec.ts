@@ -1,4 +1,9 @@
 /// <reference types="jest" />
+import {
+  FIRST_RETRY_DELAY,
+  SAVE_DELAY,
+  UNDO_PAUSE,
+} from "../../../definitions/pauses"
 import type {
   BlockDescription,
   ContentError,
@@ -30,14 +35,12 @@ import {
 } from "../draft-parts"
 import {
   DraftStore,
-  FIRST_RETRY_DELAY,
-  SAVE_DELAY,
   type SaveFailure,
   type StoredDraft,
 } from "../draft-store"
 import type { MedusaEdit } from "../medusa-edits"
 import { losesOutdated, outdatedPaths } from "../outdated"
-import { UndoList, UNDO_PAUSE, undoKeyOf } from "../undo"
+import { UndoList, undoKeyOf } from "../undo"
 
 type Status = "draft" | "published" | "changed"
 type Entry = {

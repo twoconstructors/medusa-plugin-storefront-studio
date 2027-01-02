@@ -282,7 +282,6 @@ test("what is around a page, its images and its translations change at once", as
   await expectSoon("/de/about", () =>
     expect(heading).toHaveText("Über uns", now)
   )
-  await setLocales(get, post)
 })
 
 test("a preview is never cached", async ({ page, post, visit }) => {

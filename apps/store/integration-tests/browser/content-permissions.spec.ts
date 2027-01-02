@@ -111,8 +111,8 @@ test("a role that may only read sees the lists, and why it can do no more", asyn
     ["Unpublish", mayNot("change", UPDATE)],
     ["Delete", mayNot("delete", "storefront_content:delete")],
   ]) {
-    await expect(menuItem(page, name), name).toBeDisabled()
-    await expect(menuItem(page, name), name).toContainText(text)
+    await expect(menuItem(page, name!), name).toBeDisabled()
+    await expect(menuItem(page, name!), name).toContainText(text!)
   }
 
   await page.goto("/app/storefront/menus")

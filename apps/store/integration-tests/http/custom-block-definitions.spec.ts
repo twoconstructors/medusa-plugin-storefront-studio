@@ -3,12 +3,7 @@ import { execFileSync } from "node:child_process"
 import { join } from "node:path"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaModule } from "@medusajs/framework/modules-sdk"
-import {
-  isSharedConnectionSymbol,
-  model,
-  Modules,
-} from "@medusajs/framework/utils"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
+import { isSharedConnectionSymbol, model } from "@medusajs/framework/utils"
 import {
   blockColumns,
   defineBlock,
@@ -30,10 +25,9 @@ import studioModule, {
 } from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import { Testimonial } from "../../src/modules/blocks/models/testimonial"
 import { DeepLine, InIndex, Note, NoteLine, Spare } from "../fixtures/notes/models"
+import { helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
-
-type Row = Record<string, any>
 
 const text = (name: string, label: string, more: object = {}) => ({
   name,
@@ -79,34 +73,26 @@ const TEAM = {
 }
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, getContainer }) => {
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, getContainer } = suite
+    const { signIn } = helpersOf(suite)
+
+    let admin: Config
 
     beforeEach(async () => {
-      const login = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: login })
-      await createUserAccountWorkflow(getContainer()).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: login.email, first_name: "Anna" },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", login)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
+      admin = await signIn("Anna")
     })
 
     const post = async (path: string, body: object): Promise<Row> =>
       await api
         .post(`/admin/content/entries${path}`, body, admin)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
 
     describe("the blocks of the example store", () => {
       it("are described after the plugin's own", async () => {
         const { data } = await api.get("/admin/content/definitions", admin)
 
-        expect(data.block_types.map(({ type }) => type)).toEqual([
+        expect(data.block_types.map(({ type }: Row) => type)).toEqual([
           "hero",
           "product_grid",
           "image_with_text",
@@ -172,7 +158,7 @@ medusaIntegrationTestRunner({
         ])
         const [quote, team] = data.entry.draft.blocks
         const [anna] = team.fields.members
-        expect(data.warnings.map(({ path, code }) => [path, code])).toEqual([
+        expect(data.warnings.map(({ path, code }: Row) => [path, code])).toEqual([
           [`blocks.${quote.id}.fields.photo`, "unknown_image"],
           [
             `blocks.${team.id}.fields.members.${anna.id}.translations.de-DE`,
@@ -187,7 +173,7 @@ medusaIntegrationTestRunner({
             { type: "team", fields: { members: [{ id: "x", rank: 1 }] } },
           ],
         })
-        expect(refused.data.errors.map(({ path }) => path)).toEqual([
+        expect(refused.data.errors.map(({ path }: Row) => path)).toEqual([
           "blocks.0.fields.stars",
           "blocks.0.fields.quote",
           "blocks.1.fields.members.x.rank",
@@ -210,7 +196,7 @@ medusaIntegrationTestRunner({
         expect(report(storeBlocks_)).toEqual([])
 
         // Not registered, so that the store keeps its own blocks.
-        const { definition } = storeBlocks_[0]
+        const { definition } = storeBlocks_[0]!
         const clashing = (name: string, prefix: string): StoreBlock => ({
           definition,
           module: "blocks",
@@ -323,7 +309,7 @@ describe("the option blocks", () => {
       ["code", false],
       ["lines", false],
     ])
-    expect(fields[2].fields).toEqual([text("name", "Name")])
+    expect(fields[2]!.fields).toEqual([text("name", "Name")])
     expect(together).toEqual([["body", "code"]])
   })
 
@@ -538,7 +524,7 @@ describe("the option blocks", () => {
     try {
       register(blocks)()
     } catch (error) {
-      message = error.message
+      message = (error as Error).message
     }
 
     expect(message).toMatch(

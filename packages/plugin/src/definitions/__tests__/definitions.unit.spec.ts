@@ -551,12 +551,14 @@ describe("a date", () => {
 })
 
 describe("toStoreFields", () => {
-  const [linen, wool] = ["linen", "wool"].map((name) => ({
+  const imageOf = (name: string) => ({
     url: `https://files.example.com/${name}.png`,
     alt: name,
     width: 300,
     height: 200,
-  }))
+  })
+  const linen = imageOf("linen")
+  const wool = imageOf("wool")
   const images = new Map([
     ["img_1", linen],
     ["img_2", wool],

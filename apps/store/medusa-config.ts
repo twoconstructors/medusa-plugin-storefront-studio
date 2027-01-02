@@ -9,6 +9,28 @@ import { ShopLocation } from "./src/modules/locations/models/shop-location"
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
 
+const s3Storage = (endpoint: string) => ({
+  resolve: "@medusajs/medusa/file",
+  options: {
+    providers: [
+      {
+        resolve: "@medusajs/medusa/file-s3",
+        id: "s3",
+        options: {
+          endpoint,
+          bucket: process.env.S3_BUCKET,
+          file_url: `${endpoint}/${process.env.S3_BUCKET}`,
+          access_key_id: process.env.S3_ACCESS_KEY_ID,
+          secret_access_key: process.env.S3_SECRET_ACCESS_KEY,
+          region: "us-east-1",
+          // The bucket is a part of the path, as MinIO and others have it.
+          additional_client_config: { forcePathStyle: true },
+        },
+      },
+    ],
+  },
+})
+
 module.exports = defineConfig({
   projectConfig: {
     databaseUrl: process.env.DATABASE_URL,
@@ -23,6 +45,8 @@ module.exports = defineConfig({
   modules: [
     { resolve: "./src/modules/blocks" },
     { resolve: "./src/modules/locations" },
+    // A test sets it. Without it, Medusa keeps files in the folder `static`.
+    ...(process.env.S3_ENDPOINT ? [s3Storage(process.env.S3_ENDPOINT)] : []),
   ],
   plugins: [
     {

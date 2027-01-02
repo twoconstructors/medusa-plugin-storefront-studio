@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-30
+- Amended: 2027-01-02, by [D38](../plan/D38.md): CI also runs by itself, each week and on a push to `main`. Publishing stays by hand
 - Supersedes: none
 
 ## Context

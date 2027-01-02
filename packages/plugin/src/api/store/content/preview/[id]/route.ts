@@ -29,7 +29,7 @@ export async function GET(
     previewKeyOf(req.scope),
     req.get(TOKEN_HEADER) ?? ""
   )
-  if (subject?.entry_id !== req.params.id) {
+  if (!subject || subject.entry_id !== req.params.id) {
     throw invalidToken()
   }
   const version = await req.scope

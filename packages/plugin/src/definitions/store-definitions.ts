@@ -715,7 +715,9 @@ function checkOtherColumns(
     const isFilled =
       BASE_COLUMNS[base].has(name) ||
       MEDUSA_COLUMNS.includes(name) ||
-      (Object.keys(fields).includes(name) && fields[name].kind !== "list")
+      Object.entries(fields).some(
+        ([field, { kind }]) => field === name && kind !== "list"
+      )
     if (
       !isFilled &&
       !column.nullable &&

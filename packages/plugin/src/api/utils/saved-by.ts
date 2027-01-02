@@ -62,6 +62,15 @@ export async function withPublishers<VersionForm extends VersionSummary>(
   }))
 }
 
+/** An image that is read alone, as the admin routes return it. */
+export async function withUploader<ImageForm extends Image>(
+  scope: MedusaRequest["scope"],
+  image: ImageForm
+) {
+  const uploaderOf = await findSavers(scope, [image.created_by])
+  return { ...image, created_by: uploaderOf(image.created_by) }
+}
+
 /** Images as the admin routes return them, with who uploaded each. */
 export async function withUploaders<ImageForm extends Image>(
   scope: MedusaRequest["scope"],

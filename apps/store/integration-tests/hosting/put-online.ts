@@ -52,7 +52,7 @@ export default async function putOnline() {
       try {
         await cleanup()
       } catch (error) {
-        console.error(`Not cleaned up: ${error.message}`)
+        console.error(`Not cleaned up: ${(error as Error).message}`)
       }
     }
   }
@@ -111,7 +111,7 @@ export default async function putOnline() {
   } catch (error) {
     await takeOffline()
     throw new Error(
-      `${error.message}\n${lastLines("prepare")}\n${lastLines("store-online")}\n${lastLines("storefront-online")}`
+      `${(error as Error).message}\n${lastLines("prepare")}\n${lastLines("store-online")}\n${lastLines("storefront-online")}`
     )
   }
   return takeOffline
@@ -182,9 +182,10 @@ async function waitForName(name: string): Promise<void> {
     // Node does not always find the name servers that Windows uses.
     resolver.setServers(["1.1.1.1", "8.8.8.8"])
     const [server] = await resolver.resolveNs("trycloudflare.com")
-    const { address } = await dns.lookup(server, { family: 4 })
+    const { address } = await dns.lookup(server!, { family: 4 })
     resolver.setServers([address])
-  } catch ({ message }) {
+  } catch (error) {
+    const { message } = error as Error
     console.log(`Cloudflare's name servers were not found: ${message}`)
     return
   }
@@ -194,7 +195,8 @@ async function waitForName(name: string): Promise<void> {
     try {
       await resolver.resolve4(name)
       return
-    } catch ({ code, message }) {
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException
       if (code !== dns.NOTFOUND && code !== dns.NODATA) {
         // The network does not let them be asked, so the first visit will tell.
         console.log(`Cloudflare's name servers cannot be asked: ${message}`)

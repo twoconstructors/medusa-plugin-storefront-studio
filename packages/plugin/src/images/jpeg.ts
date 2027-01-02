@@ -25,7 +25,7 @@ export function readJpegSize(file: Buffer): Size | null {
   let at = 2
 
   while (at + 2 <= file.length) {
-    const marker = file[at + 1]
+    const marker = file.readUInt8(at + 1)
     if (file[at] !== 0xff) {
       return null
     }
@@ -58,7 +58,7 @@ export function readJpegSize(file: Buffer): Size | null {
         return null
       }
     } else if (marker === START_OF_SCAN) {
-      if (!size || segment.length !== 4 + 2 * segment[0]) {
+      if (!size || segment.length !== 4 + 2 * (segment[0] ?? 0)) {
         return null
       }
       hasScan = true
@@ -78,7 +78,7 @@ function readFrame(segment: Buffer): Size | null {
   if (segment.length < 6 || segment[0] !== 8) {
     return null
   }
-  const parts = segment[5]
+  const parts = segment.readUInt8(5)
   return [1, 3, 4].includes(parts) && segment.length === 6 + 3 * parts
     ? sizeOf(segment.readUInt16BE(3), segment.readUInt16BE(1))
     : null
@@ -88,7 +88,7 @@ function readFrame(segment: Buffer): Size | null {
 function findScanEnd(file: Buffer, start: number): number {
   let at = file.indexOf(0xff, start)
   while (at !== -1 && at + 1 < file.length) {
-    const next = file[at + 1]
+    const next = file.readUInt8(at + 1)
     const isPixels = next === 0 || (next >= 0xd0 && next <= 0xd7)
     if (!isPixels && next !== 0xff) {
       return at

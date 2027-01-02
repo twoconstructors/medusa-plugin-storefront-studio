@@ -19,7 +19,7 @@ export async function POST(
     ).run({
       input: {
         ...req.validatedBody,
-        id: req.params.id,
+        id: req.params.id!,
         user_id: userIdOf(req),
       },
     })
@@ -35,7 +35,7 @@ export async function DELETE(
   const { result } = await storefrontStudioCancelScheduleWorkflow(
     req.scope
   ).run({
-    input: { id: req.params.id },
+    input: { id: req.params.id! },
   })
   res.json({
     id: result.scheduled_id,

@@ -1,34 +1,21 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
-import {
-  createApiKeysWorkflow,
-  createUserAccountWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
-import {
-  STOREFRONT_STUDIO_MODULE,
-  type StorefrontStudioService,
-} from "medusa-plugin-storefront-studio/modules/storefront-studio"
-import { rowsOf } from "../rows"
+import { helpersOf, requestsOf, rowsOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const URL = "/admin/content/entries"
-
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection } = suite
+    const {
+      service,
+      setStoreLocales,
+      signIn,
+      createChannels,
+      createStorefront,
+    } = helpersOf(suite)
+    const { get, post } = requestsOf(suite, () => admin)
 
-    const service = () =>
-      getContainer().resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-
-    /** The answer to a request, also when it is an error. */
-    const get = async (path: string) =>
-      await api.get(`${URL}${path}`, admin).catch(({ response }) => response)
-    const post = async (path: string, body: object) =>
-      await api
-        .post(`${URL}${path}`, body, admin)
-        .catch(({ response }) => response)
+    let admin: Config
 
     /** Creates a page and returns the answer, with its warnings. */
     const create = async (body: object = {}) => {
@@ -37,33 +24,13 @@ medusaIntegrationTestRunner({
       return data
     }
 
-    const setStoreLocales = async (...codes: string[]) => {
-      const stores = getContainer().resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: codes.map((locale_code) => ({ locale_code })),
-      })
-    }
-
     const text = (value: string, original?: string) => ({
       value,
       ...(original !== undefined && { original }),
     })
 
     beforeEach(async () => {
-      const email = "anna@example.com"
-      const password = "supersecret"
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: { email, password } })
-      await createUserAccountWorkflow(getContainer()).run({
-        input: { authIdentityId: authIdentity!.id, userData: { email } },
-      })
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password,
-      })
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
+      admin = await signIn("Anna")
       await setStoreLocales("de-DE", "fr-FR", "en-US")
     })
 
@@ -169,7 +136,7 @@ medusaIntegrationTestRunner({
           type: "invalid_data",
           code: "invalid_content",
         })
-        expect(data.errors.map(({ path, code }) => [path, code])).toEqual([
+        expect(data.errors.map(({ path, code }: Row) => [path, code])).toEqual([
           ["translations.de-DE.slug", "invalid_slug"],
           ["translations.de-DE.fields.hide_from_search", "not_translatable"],
           [`blocks.${id}.translations.de-DE.button_link`, "invalid_link"],
@@ -212,8 +179,8 @@ medusaIntegrationTestRunner({
              || jsonb_build_object('blocks', jsonb_build_array(
                   (content->'blocks'->0) - 'translations'))`
         )
-        const [{ content }] =
-          await service().listStorefrontStudioEntryVersions()
+        const { content } =
+          (await service().listStorefrontStudioEntryVersions())[0]!
         expect(content).not.toHaveProperty("translations")
         expect(content.blocks[0]).not.toHaveProperty("translations")
 
@@ -317,21 +284,11 @@ medusaIntegrationTestRunner({
         const published = await post(`/${entry.id}/publish`, { revision: 1 })
         expect(published.status).toBe(200)
 
-        const container = getContainer()
-        const channel = await container
-          .resolve(Modules.SALES_CHANNEL)
-          .createSalesChannels({ name: "Web" })
-        const { result: keys } = await createApiKeysWorkflow(container).run({
-          input: {
-            api_keys: [{ title: "Web", type: "publishable", created_by: "" }],
-          },
-        })
-        await linkSalesChannelsToApiKeyWorkflow(container).run({
-          input: { id: keys[0].id, add: [channel.id] },
-        })
-        const { data } = await api.get("/store/content/entries/page/about-us", {
-          headers: { "x-publishable-api-key": keys[0].token },
-        })
+        const [channel] = await createChannels("Web")
+        const { data } = await api.get(
+          "/store/content/entries/page/about-us",
+          await createStorefront(channel)
+        )
 
         // The request names no language.
         expect(data.entry).toMatchObject({

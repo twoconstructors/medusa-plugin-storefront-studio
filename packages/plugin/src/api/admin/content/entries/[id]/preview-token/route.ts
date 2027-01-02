@@ -18,7 +18,7 @@ export async function POST(
   req: AuthenticatedMedusaRequest<AdminCreatePreviewToken>,
   res: MedusaResponse
 ): Promise<void> {
-  const { id } = req.params
+  const id = req.params.id!
   const version = req.validatedBody.version ?? null
   const service = req.scope.resolve<StorefrontStudioService>(
     STOREFRONT_STUDIO_MODULE

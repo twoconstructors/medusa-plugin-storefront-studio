@@ -6,15 +6,7 @@ import {
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import {
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  deleteSalesChannelsWorkflow,
-} from "@medusajs/medusa/core-flows"
-import {
-  STOREFRONT_STUDIO_MODULE,
-  type StorefrontStudioService,
-} from "medusa-plugin-storefront-studio/modules/storefront-studio"
+import { deleteSalesChannelsWorkflow } from "@medusajs/medusa/core-flows"
 import {
   PlacementEvents,
   storefrontStudioPublishEntryWorkflow,
@@ -23,12 +15,18 @@ import {
   storefrontStudioSetPlacementWorkflow,
   type SetPlacementWorkflowInput,
 } from "medusa-plugin-storefront-studio/workflows"
-import { rowsOf } from "../rows"
+import {
+  ENTRIES,
+  PLACEMENTS,
+  helpersOf,
+  requestsOf,
+  rowsOf,
+  slugLock,
+  until,
+  type Config,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
-
-const ENTRIES = "/admin/content/entries"
-const PLACEMENTS = "/admin/content/placements"
 
 /** What happens between a change and the later step that fails. */
 let meanwhile: () => Promise<unknown> = async () => undefined
@@ -96,27 +94,17 @@ const failingPublishAndPlaceWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
+  testSuite: (suite) => {
+    const { getContainer } = suite
+    const { service, signIn, createChannels, atOnce } = helpersOf(suite)
+    const { get, post, remove } = requestsOf(suite, () => admin, "")
+
     type Slot = { sales_channel_id: string | null; entry_id: string }
-    let admin: { headers: Record<string, string> }
+    let admin: Config
     /** The ids of two sales channels. */
     let webshop: string
     let outlet: string
     let events: unknown[]
-
-    const service = () =>
-      getContainer().resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-
-    /** The answer to a request, also when it is an error. */
-    const get = async (path: string, config: object = admin) =>
-      await api.get(path, config).catch(({ response }) => response)
-    const post = async (
-      path: string,
-      body: object = {},
-      config: object = admin
-    ) => await api.post(path, body, config).catch(({ response }) => response)
-    const remove = async (path: string, config: object = admin) =>
-      await api.delete(path, config).catch(({ response }) => response)
 
     const create = async (
       title: string,
@@ -197,12 +185,6 @@ medusaIntegrationTestRunner({
           entry_id,
         ])
       )
-
-    const until = async (isDone: () => boolean | Promise<boolean>) => {
-      for (let tries = 0; tries < 100 && !(await isDone()); tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-      }
-    }
     /** The events up to that of a homepage set now, without it. */
     const eventsSoFar = async () => {
       const marker = await createLive("Marker", [outlet])
@@ -212,38 +194,6 @@ medusaIntegrationTestRunner({
       return events.filter((data) => !isMarker(data))
     }
 
-    /**
-     * Holds the locks with these keys, starts the requests one by one, each when
-     * those before it wait for a lock, and then lets them go. So all have
-     * started before any can write, and the first in line goes first.
-     */
-    const atOnce = async <T>(keys: string[], requests: (() => Promise<T>)[]) => {
-      const holder = await dbConnection.transaction()
-      for (const key of keys) {
-        await holder.raw(
-          "select pg_advisory_xact_lock(hashtextextended(?, 0))",
-          [key]
-        )
-      }
-      const started: Promise<T>[] = []
-      let waiting = 0
-      for (const request of requests) {
-        started.push(request())
-        await until(async () => {
-          const { rows } = await dbConnection.raw(
-            `select count(*)::int as count from pg_stat_activity
-             where datname = current_database() and wait_event_type = 'Lock'`
-          )
-          waiting = rows[0].count
-          return waiting === started.length
-        })
-      }
-      await holder.commit()
-      const answers = await Promise.all(started)
-      expect(waiting).toBe(requests.length)
-      return answers
-    }
-    const slugLock = (slug: string) => `storefront_studio_slug:page:${slug}`
     const homepageLock = (channel: string | null) =>
       `storefront_studio_placement:homepage:${channel ?? ""}`
 
@@ -256,27 +206,8 @@ medusaIntegrationTestRunner({
       meanwhile = async () => undefined
       events = []
       const container = getContainer()
-      const login = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: login })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: login.email, first_name: "Anna" },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", login)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const { result } = await createSalesChannelsWorkflow(container).run({
-        input: {
-          salesChannelsData: ["Webshop", "Outlet"].map((name) => ({ name })),
-        },
-      })
-      ;[webshop, outlet] = ["Webshop", "Outlet"].map(
-        (name) => result.find((channel) => channel.name === name)!.id
-      )
+      admin = await signIn("Anna")
+      ;[webshop, outlet] = await createChannels("Webshop", "Outlet")
       container
         .resolve(Modules.EVENT_BUS)
         .subscribe(PlacementEvents.CHANGED, record, subscriber)
@@ -461,7 +392,7 @@ medusaIntegrationTestRunner({
           [{ sales_channel_id: "\0" }, 400],
           // Not the default by mistake.
           [{ sales_channel_id: undefined }, 400],
-          [{ entry_id: other.id }, 400],
+          [{ entry_id: other!.id }, 400],
           [{ entry_id: undefined }, 400],
           [{ entry_id: "nope" }, 404],
           [{ entry_id: "\0" }, 404],
@@ -483,7 +414,7 @@ medusaIntegrationTestRunner({
         )
 
         expect(answers.map(({ status }) => status)).toEqual([200, 200])
-        expect(await placed()).toEqual([answers[1].data.placement])
+        expect(await placed()).toEqual([answers[1]!.data.placement])
         expect(await homepages()).toEqual(new Map([[webshop, second]]))
         expect(await eventsSoFar()).toMatchObject([
           { entry_id: first, previous_entry_id: null },
@@ -537,9 +468,9 @@ medusaIntegrationTestRunner({
           ]
         )
 
-        expect(set.status).toBe(200)
-        expect(removed.status).toBe(404)
-        expect(await placed()).toEqual([set.data.placement])
+        expect(set!.status).toBe(200)
+        expect(removed!.status).toBe(404)
+        expect(await placed()).toEqual([set!.data.placement])
       })
 
       it("of a whole channel takes one that replaces it at the same moment", async () => {
@@ -675,8 +606,8 @@ medusaIntegrationTestRunner({
           ]
         )
 
-        expect(unpublished.status).toBe(200)
-        expect(set.status).toBe(400)
+        expect(unpublished!.status).toBe(200)
+        expect(set!.status).toBe(400)
         expect(await entryOf(id)).toMatchObject({
           status: "draft",
           placements: [],
@@ -695,8 +626,8 @@ medusaIntegrationTestRunner({
           ]
         )
 
-        expect(set.status).toBe(200)
-        for (const { status, data } of [unpublished, deleted]) {
+        expect(set!.status).toBe(200)
+        for (const { status, data } of [unpublished!, deleted!]) {
           expect(status).toBe(400)
           expect(data.code).toBe("entry_in_use")
         }
@@ -719,9 +650,9 @@ medusaIntegrationTestRunner({
           ]
         )
 
-        expect(set.status).toBe(200)
-        expect(published.status).toBe(400)
-        expect(published.data.errors).toMatchObject([{ code: "entry_in_use" }])
+        expect(set!.status).toBe(200)
+        expect(published!.status).toBe(400)
+        expect(published!.data.errors).toMatchObject([{ code: "entry_in_use" }])
         expect((await entryOf(id)).status).toBe("changed")
       })
     })
@@ -757,7 +688,7 @@ medusaIntegrationTestRunner({
 
         // The change had been committed.
         expect(between).toMatchObject([{ entry_id: next }, own])
-        expect(between[0].id).not.toBe(byDefault.id)
+        expect(between[0]!.id).not.toBe(byDefault.id)
         expect(await placed()).toEqual([byDefault, own])
 
         await failToSet(next, webshop)
@@ -859,8 +790,8 @@ medusaIntegrationTestRunner({
       }
       /** The live title and channels, and the number of published versions. */
       const liveOf = async (id: string) => {
-        const [{ title, all_channels }] =
-          await service().listStorefrontStudioEntries({ id })
+        const { title, all_channels } =
+          (await service().listStorefrontStudioEntries({ id }))[0]!
         const { count } = (await get(`${ENTRIES}/${id}/versions`)).data
         return { title, all_channels, count }
       }

@@ -55,6 +55,20 @@ export function timeOf(
 /** Which page of a list, in the form that Medusa's lists take. */
 export type Page<Order = string> = { order: Order; skip: number; take: number }
 
+/** How many rows there are, `from` being the SQL from that word on. */
+export async function countOf(
+  from: string,
+  values: string[],
+  sharedContext: Context
+): Promise<number> {
+  const [row] = await read<{ count: string }>(
+    `select count(*) as count ${from}`,
+    values,
+    sharedContext
+  )
+  return Number(row?.count)
+}
+
 /** A page of what is selected, and the number of rows on all pages. */
 export async function readPage_<Row>(
   internals: Internals,
@@ -63,17 +77,13 @@ export async function readPage_<Row>(
   { order, skip, take }: Page,
   sharedContext: Context
 ): Promise<[rows: Row[], count: number]> {
-  const [{ count }] = await read<{ count: string }>(
-    `select count(*) as count ${from}`,
-    values,
-    sharedContext
-  )
+  const count = await countOf(from, values, sharedContext)
   const rows = await read<Row>(
     `select ${columns} ${from} order by ${order} limit ? offset ?`,
     [...values, take, skip],
     sharedContext
   )
-  return [rows, Number(count)]
+  return [rows, count]
 }
 
 /** Rows in SQL, from `from` on, with the values for its `?`. */

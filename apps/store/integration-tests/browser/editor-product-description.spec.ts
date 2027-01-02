@@ -63,8 +63,6 @@ async function addBlock(page: Page, label: string) {
 
 test.describe("with other languages", () => {
   test.beforeEach(({ get, post }) => setLocales(get, post, DE, LV))
-  test.afterEach(({ get, post }) => setLocales(get, post))
-
   test("a first draft is written from the list, translated and published", async ({
     page,
     context,
@@ -148,7 +146,7 @@ test.describe("with other languages", () => {
       ["/lv", "Plain linen"],
     ]) {
       await shop.goto(`${site()}${language}/products/linen-shirt`)
-      await expect(shop.getByText(text)).toBeVisible()
+      await expect(shop.getByText(text!)).toBeVisible()
       await expect(shop.getByRole("heading", { name: "Made to last" })).toHaveCount(
         text === "Plain linen" ? 0 : 1
       )

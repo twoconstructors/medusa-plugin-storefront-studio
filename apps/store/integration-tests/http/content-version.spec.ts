@@ -1,7 +1,6 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
 import { version } from "medusa-plugin-storefront-studio/package.json"
+import { helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -9,8 +8,11 @@ const URL = "/admin/content/version"
 const NPM = "https://registry.npmjs.org/"
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, getContainer }) => {
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api } = suite
+    const { signIn } = helpersOf(suite)
+
+    let admin: Config
     /** How often npm was asked. */
     let asked: number
 
@@ -24,18 +26,7 @@ medusaIntegrationTestRunner({
         asked += 1
         return Response.json({ version: "999.0.0" })
       })
-      const login = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: login })
-      await createUserAccountWorkflow(getContainer()).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: login.email, first_name: "Anna" },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", login)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
+      admin = await signIn("Anna")
     })
 
     afterEach(() => {
@@ -43,7 +34,7 @@ medusaIntegrationTestRunner({
     })
 
     it("tells an admin the version and a newer one, and asks npm once", async () => {
-      const { status } = await api.get(URL).catch(({ response }) => response)
+      const { status } = await api.get(URL).catch(({ response }: Row) => response)
       expect(status).toBe(401)
       await api.get("/admin/content/storefronts", admin)
       expect(asked).toBe(0)

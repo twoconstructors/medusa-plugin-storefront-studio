@@ -24,7 +24,7 @@ export async function GET(
   const query = req.validatedQuery as StoreListEntries
   const { offset, limit, category } = query
   const channelIds = channelsOf(req, query)
-  const { type } = addressedTypeOf(req.params.type)
+  const { type } = addressedTypeOf(req.params.type!)
   if (category !== undefined && type !== POST) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,

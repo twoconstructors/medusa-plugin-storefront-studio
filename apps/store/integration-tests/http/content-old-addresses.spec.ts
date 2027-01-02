@@ -6,22 +6,15 @@ import {
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
 import { STOREFRONT_STUDIO_MODULE } from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import fillOldAddresses from "medusa-plugin-storefront-studio/migration-scripts/storefront-studio-old-addresses"
 import {
   storefrontStudioPublishEntryWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import { ENTRIES, NOT_LIVE, helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
-
-const URL = "/admin/content/entries"
 
 /** What happens between a change and the later step that fails. */
 let meanwhile: () => Promise<unknown> = async () => undefined
@@ -55,15 +48,22 @@ const failingUnpublishWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      signIn,
+      setStoreLocales,
+      createChannels,
+      createStorefront,
+    } = helpersOf(suite)
+
     type Slugs = Record<string, string>
-    let admin: { headers: Record<string, string> }
+    let admin: Config
 
     const post = async (path: string, body: object = {}): Promise<Row> =>
-      (await api.post(`${URL}${path}`, body, admin)).data
+      (await api.post(`${ENTRIES}${path}`, body, admin)).data
     const get = async (path: string): Promise<Row> =>
-      (await api.get(`${URL}${path}`, admin)).data
+      (await api.get(`${ENTRIES}${path}`, admin)).data
 
     /** The content of a page with an address in each of these languages. */
     const page = (slug: string, slugs: Slugs = {}, body: object = {}) => ({
@@ -111,28 +111,8 @@ medusaIntegrationTestRunner({
 
     beforeEach(async () => {
       meanwhile = async () => undefined
-      const container = getContainer()
-      const email = "anna@example.com"
-      const password = "supersecret"
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: { email, password } })
-      await createUserAccountWorkflow(container).run({
-        input: { authIdentityId: authIdentity!.id, userData: { email } },
-      })
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password,
-      })
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: ["de-DE", "fr-FR"].map((locale_code) => ({
-          locale_code,
-        })),
-      })
+      admin = await signIn("Anna")
+      await setStoreLocales("de-DE", "fr-FR")
     })
 
     describe("the old addresses of a page", () => {
@@ -192,7 +172,7 @@ medusaIntegrationTestRunner({
         const { entry: copy } = await post(`/${id}/duplicate`)
         expect(copy.old_addresses).toEqual([])
 
-        await api.delete(`${URL}/${id}`, admin)
+        await api.delete(`${ENTRIES}/${id}`, admin)
         expect(await rows()).toEqual([])
       })
     })
@@ -225,31 +205,11 @@ medusaIntegrationTestRunner({
     describe("GET /store/content/redirects/:type/:slug", () => {
       let webshop: string
       let outlet: string
-      /** The headers of a storefront with these channels. */
-      const keyFor = async (...channels: string[]) => {
-        const container = getContainer()
-        const { result } = await createApiKeysWorkflow(container).run({
-          input: {
-            api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-          },
-        })
-        await linkSalesChannelsToApiKeyWorkflow(container).run({
-          input: { id: result[0].id, add: channels },
-        })
-        return { "x-publishable-api-key": result[0].token }
-      }
       let key: Record<string, string>
 
       beforeEach(async () => {
-        const { result } = await createSalesChannelsWorkflow(
-          getContainer()
-        ).run({
-          input: {
-            salesChannelsData: [{ name: "Webshop" }, { name: "Outlet" }],
-          },
-        })
-        ;[webshop, outlet] = result.map(({ id }) => id)
-        key = await keyFor(webshop)
+      ;[webshop, outlet] = await createChannels("Webshop", "Outlet")
+        key = (await createStorefront(webshop)).headers
       })
 
       const ask = async (path: string, headers = key): Promise<Row> =>
@@ -279,10 +239,7 @@ medusaIntegrationTestRunner({
       })
 
       it("has the answer of every other route when there is nothing", async () => {
-        const nothing = {
-          type: "not_found",
-          message: "There is no published content at this address.",
-        }
+        const nothing = NOT_LIVE.data
         for (const path of [
           "page/nothing",
           "page/%00",
@@ -380,8 +337,8 @@ medusaIntegrationTestRunner({
         const first = await createLive(inChannel("about", webshop))
         await change(first, inChannel("web", webshop))
         const second = await createLive(inChannel("about", outlet))
-        const both = await keyFor(webshop, outlet)
-        const inOutlet = await keyFor(outlet)
+        const both = (await createStorefront(webshop, outlet)).headers
+        const inOutlet = (await createStorefront(outlet)).headers
 
         // The other channel's page is not in the way.
         expect(await leads("about")).toBe("/web")
@@ -403,7 +360,7 @@ medusaIntegrationTestRunner({
         const key = await getContainer()
           .resolve(Modules.API_KEY)
           .listApiKeys({ type: "publishable" })
-        const headers = { "x-publishable-api-key": key[0].token }
+        const headers = { "x-publishable-api-key": key[0]!.token }
         const read = async (path: string) =>
           (
             await api

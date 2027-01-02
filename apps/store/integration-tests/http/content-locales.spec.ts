@@ -39,7 +39,7 @@ medusaIntegrationTestRunner({
 
       it("adds it once when two servers start together", async () => {
         const translations = getContainer().resolve(Modules.TRANSLATION)
-        const [{ id }] = await latvian()
+        const { id } = (await latvian())[0]!
         await translations.deleteLocales(id)
         expect(await latvian()).toEqual([])
         const error = jest.spyOn(

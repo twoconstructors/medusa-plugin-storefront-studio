@@ -7,11 +7,8 @@ import {
   contentTypes,
   listsOf,
 } from "medusa-plugin-storefront-studio/definitions/index"
-import {
-  STOREFRONT_STUDIO_MODULE,
-  type StorefrontStudioService,
-} from "medusa-plugin-storefront-studio/modules/storefront-studio"
-import { NO_IDS, rowsOf } from "../rows"
+import type { StorefrontStudioService } from "medusa-plugin-storefront-studio/modules/storefront-studio"
+import { NO_IDS, helpersOf, rowsOf, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -20,10 +17,20 @@ const TRANSLATABLE = ["text", "textarea", "rich_text", "image", "link"]
 const toTableName = (model: string) =>
   model.replace(/(?<!^)([A-Z])/g, "_$1").toLowerCase()
 
+/** The models of all modules of the store, with what their ids start with. */
+const idPrefixes = () =>
+  MedusaModule.getAllJoinerConfigs().flatMap((config) =>
+    Object.entries(config.idPrefixToEntityName ?? {}).map(
+      ([prefix, model]) => ({ prefix, model })
+    )
+  )
+const ownModels = () =>
+  idPrefixes().filter(({ model }) => model.startsWith("StorefrontStudio"))
+
 medusaIntegrationTestRunner({
-  testSuite: ({ dbConnection, getContainer }) => {
-    const service = () =>
-      getContainer().resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
+  testSuite: (suite) => {
+    const { dbConnection, getContainer } = suite
+    const { service } = helpersOf(suite)
 
     /** Every column of the tables with the prefix, as `table.column`. */
     const columns = async (prefix = TABLE_PREFIX): Promise<string[]> => {
@@ -33,46 +40,18 @@ medusaIntegrationTestRunner({
          where table_schema = 'public' and starts_with(table_name, ?)`,
         [prefix]
       )
-      return rows.map(({ name }) => name)
+      return rows.map(({ name }: Row) => name)
     }
 
     describe("content tables", () => {
-      it("are there in a new store", async () => {
+      it("are there in a new store: one for each model, and no other", async () => {
         const tables = (await columns()).map((name) => name.split(".")[0])
 
-        expect([...new Set(tables)].sort()).toEqual([
-          "storefront_studio_call_to_action",
-          "storefront_studio_category_content",
-          "storefront_studio_collection_content",
-          "storefront_studio_contact_form",
-          "storefront_studio_entry",
-          "storefront_studio_entry_channel",
-          "storefront_studio_entry_locale",
-          "storefront_studio_entry_translation",
-          "storefront_studio_entry_version",
-          "storefront_studio_faq",
-          "storefront_studio_faq_item",
-          "storefront_studio_form_submission",
-          "storefront_studio_hero",
-          "storefront_studio_image",
-          "storefront_studio_image_usage",
-          "storefront_studio_image_with_text",
-          "storefront_studio_menu",
-          "storefront_studio_menu_item",
-          "storefront_studio_old_address",
-          "storefront_studio_page",
-          "storefront_studio_placement",
-          "storefront_studio_post",
-          "storefront_studio_post_category",
-          "storefront_studio_post_in_category",
-          "storefront_studio_product_description",
-          "storefront_studio_product_grid",
-          "storefront_studio_product_in_entry",
-          "storefront_studio_redirect",
-          "storefront_studio_rich_text",
-          "storefront_studio_settings",
-          "storefront_studio_social_link",
-        ])
+        expect([...new Set(tables)].sort()).toEqual(
+          ownModels()
+            .map(({ model }) => toTableName(model))
+            .sort()
+        )
       })
 
       it("all carry entry_id, except the entry's own, the library's and the redirects'", async () => {
@@ -95,7 +74,7 @@ medusaIntegrationTestRunner({
            where schemaname = 'public' and starts_with(tablename, ?)`,
           [TABLE_PREFIX]
         )
-        const names: string[] = rows.map(({ name }) => name)
+        const names: string[] = rows.map(({ name }: Row) => name)
 
         expect(names).toEqual(
           expect.arrayContaining([
@@ -115,7 +94,7 @@ medusaIntegrationTestRunner({
         // migration has this by hand.
         expect(
           rows.find(
-            ({ name }) =>
+            ({ name }: Row) =>
               name === "IDX_storefront_studio_entry_type_published_at_id"
           ).definition
         ).toContain("(published_at IS NOT NULL)")
@@ -273,7 +252,7 @@ medusaIntegrationTestRunner({
         // Five for each model.
         expect(writes).toHaveLength(31 * 5)
         for (const name of writes) {
-          await expect(generated[name]([entry.id])).rejects.toMatchObject({
+          await expect(generated[name]!([entry.id])).rejects.toMatchObject({
             type: "not_allowed",
             message: expect.stringContaining(name),
           })
@@ -289,12 +268,12 @@ medusaIntegrationTestRunner({
           { type: "post_category" },
         ])
         await rowsOf(service(), "PostInCategory").create({
-          entry_id: post.id,
-          category_id: category.id,
+          entry_id: post!.id,
+          category_id: category!.id,
           rank: 0,
         })
         await rowsOf(service(), "ProductInEntry").create({
-          entry_id: post.id,
+          entry_id: post!.id,
           reference: "storefront_studio_product_grid",
           reference_id: "grid",
           field: "products",
@@ -307,19 +286,19 @@ medusaIntegrationTestRunner({
           .graph({
             entity: "storefront_studio_entry",
             fields: ["id", "in_categories.category_id", "products.product_id"],
-            filters: { id: post.id },
+            filters: { id: post!.id },
           })
         expect(data).toMatchObject([
           {
-            id: post.id,
-            in_categories: [{ category_id: category.id }],
+            id: post!.id,
+            in_categories: [{ category_id: category!.id }],
             products: [{ product_id: "prod_1" }],
           },
         ])
 
         await dbConnection.raw(
           "delete from storefront_studio_entry where id = ?",
-          [post.id]
+          [post!.id]
         )
         expect(await service().listStorefrontStudioPostInCategories()).toEqual(
           []
@@ -348,7 +327,7 @@ medusaIntegrationTestRunner({
           .__container__ as Record<string, { list: () => Promise<unknown> }>
         const spies = Object.keys(tables)
           .filter((name) => /^storefrontStudio\w+Service$/.test(name))
-          .map((name) => [name, jest.spyOn(tables[name], "list")] as const)
+          .map((name) => [name, jest.spyOn(tables[name]!, "list")] as const)
         const asked = async () => {
           spies.forEach(([, spy]) => spy.mockClear())
           await service().findLiveEntryById(entry.id, [], null)
@@ -379,49 +358,8 @@ medusaIntegrationTestRunner({
 
     describe("models", () => {
       it("each have an id prefix that no other model in the store has", () => {
-        const prefixes = MedusaModule.getAllJoinerConfigs().flatMap((config) =>
-          Object.entries(config.idPrefixToEntityName ?? {}).map(
-            ([prefix, model]) => ({ prefix, model })
-          )
-        )
-        const own = prefixes.filter(({ model }) =>
-          model.startsWith("StorefrontStudio")
-        )
-
-        expect(own.map(({ model }) => model).sort()).toEqual([
-          "StorefrontStudioCallToAction",
-          "StorefrontStudioCategoryContent",
-          "StorefrontStudioCollectionContent",
-          "StorefrontStudioContactForm",
-          "StorefrontStudioEntry",
-          "StorefrontStudioEntryChannel",
-          "StorefrontStudioEntryLocale",
-          "StorefrontStudioEntryTranslation",
-          "StorefrontStudioEntryVersion",
-          "StorefrontStudioFaq",
-          "StorefrontStudioFaqItem",
-          "StorefrontStudioFormSubmission",
-          "StorefrontStudioHero",
-          "StorefrontStudioImage",
-          "StorefrontStudioImageUsage",
-          "StorefrontStudioImageWithText",
-          "StorefrontStudioMenu",
-          "StorefrontStudioMenuItem",
-          "StorefrontStudioOldAddress",
-          "StorefrontStudioPage",
-          "StorefrontStudioPlacement",
-          "StorefrontStudioPost",
-          "StorefrontStudioPostCategory",
-          "StorefrontStudioPostInCategory",
-          "StorefrontStudioProductDescription",
-          "StorefrontStudioProductGrid",
-          "StorefrontStudioProductInEntry",
-          "StorefrontStudioRedirect",
-          "StorefrontStudioRichText",
-          "StorefrontStudioSettings",
-          "StorefrontStudioSocialLink",
-        ])
-        for (const { prefix, model } of own) {
+        const prefixes = idPrefixes()
+        for (const { prefix, model } of ownModels()) {
           expect(prefixes.filter((other) => other.prefix === prefix)).toEqual([
             { prefix, model },
           ])

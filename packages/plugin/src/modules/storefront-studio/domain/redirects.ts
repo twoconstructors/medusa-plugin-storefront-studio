@@ -116,7 +116,7 @@ export function parseAddress(text: string): Address | null {
   ) {
     return null
   }
-  const [, path, query = ""] = /^([^?]*)(?:\?(.*))?$/.exec(address) ?? []
+  const [, path = "", query = ""] = /^([^?]*)(?:\?(.*))?$/.exec(address) ?? []
   const parts = path.split("/").map(canonical)
   // A browser resolves them before it asks.
   if (parts.some((part) => part === "." || part === "..")) {
@@ -131,7 +131,7 @@ export function parseAddress(text: string): Address | null {
 /** Sorted, each once. One with an empty value is the same as one without any. */
 function parametersOf(query: string): string[] {
   const parameters = query.split("&").map((parameter) => {
-    const [name, ...value] = parameter
+    const [name = "", ...value] = parameter
       // As forms write a space.
       .replace(/\+/g, "%20")
       .split("=")

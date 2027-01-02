@@ -6,17 +6,15 @@ import {
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk";
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows";
 import runSchedule from "medusa-plugin-storefront-studio/jobs/storefront-studio-schedule";
 import {
   storefrontStudioChangeEndWorkflow,
   storefrontStudioPublishEntryWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows";
+import { helpersOf, requestsOf, type Config, type Row } from "./helpers";
 
 jest.setTimeout(120 * 1000);
-
-const URL = "/admin/content/entries";
 
 let meanwhile: () => Promise<unknown> = async () => undefined;
 
@@ -52,74 +50,30 @@ const failingPublishWorkflow = createWorkflow(
 );
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Config = { headers: Record<string, string> };
-    type Row = Record<string, any>;
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite;
+    const { signIn } = helpersOf(suite);
+    const {
+      get,
+      post,
+      remove,
+      change,
+      createPage: create,
+      publish,
+      save,
+      read,
+    } = requestsOf(suite, () => anna);
+
     let anna: Config;
 
     const HOUR = 60 * 60 * 1000;
     /** A time in so many hours, or that long ago. */
     const inHours = (hours: number) =>
       new Date(Date.now() + hours * HOUR).toISOString();
-
-    const signIn = async (first_name: string) => {
-      const email = `${first_name.toLowerCase()}@example.com`;
-      const password = "supersecret";
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: { email, password } });
-      await createUserAccountWorkflow(getContainer()).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email, first_name },
-        },
-      });
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password,
-      });
-      return { headers: { authorization: `Bearer ${data.token}` } };
-    };
-
-    /** The answer to a request, also when it is an error. */
-    const get = async (path: string, config: object = anna) =>
-      await api.get(`${URL}${path}`, config).catch(({ response }) => response);
-    const post = async (path: string, body: object, config: object = anna) =>
-      await api
-        .post(`${URL}${path}`, body, config)
-        .catch(({ response }) => response);
-    const remove = async (path: string, config: object = anna) =>
-      await api
-        .delete(`${URL}${path}`, config)
-        .catch(({ response }) => response);
-    /** The entry in the answer to a change that has to work. */
-    const change = async (path: string, body: object): Promise<Row> => {
-      const { status, data } = await post(path, body);
-      expect({ status, data }).toMatchObject({ status: 200 });
-      return data.entry;
-    };
-
-    const create = async (body: object = {}) =>
-      await change("", { type: "page", ...body });
-    const publish = async (id: string, revision = 1, more: object = {}) =>
-      await change(`/${id}/publish`, { revision, ...more });
     const createLive = async (title: string, slug: string, more: object = {}) =>
       await publish((await create({ title, slug })).id, 1, more);
-    const save = async (id: string, revision: number, content: object) =>
-      await change(`/${id}`, { revision, ...content });
     const schedule = async (id: string, body: object) =>
       await change(`/${id}/schedule`, body);
-    const read = async (id: string): Promise<Row> =>
-      (await get(`/${id}`)).data.entry;
-    const versions = async (id: string, status?: string): Promise<Row[]> => {
-      const { rows } = await dbConnection.raw(
-        `select * from storefront_studio_entry_version
-         where entry_id = ? ${status ? "and status = ?" : ""}
-         order by created_at, id`,
-        status ? [id, status] : [id],
-      );
-      return rows;
-    };
 
     /** Moves the times of an entry, as if they had come. */
     const letCome = async (
@@ -146,7 +100,7 @@ medusaIntegrationTestRunner({
           { role: "homepage", sales_channel_id: null, entry_id },
           anna,
         )
-        .catch(({ response }) => response);
+        .catch(({ response }: Row) => response);
 
     beforeEach(async () => {
       anna = await signIn("Anna");

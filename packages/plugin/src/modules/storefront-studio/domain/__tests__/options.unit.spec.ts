@@ -229,7 +229,7 @@ describe("parseOptions", () => {
     "/:handle/reviews/:handle",
   ])("takes %s as where products are", (product_path) => {
     const { storefronts } = parseOptions(withStorefront({ product_path }))
-    expect(storefronts[0].product_path).toBe(product_path)
+    expect(storefronts[0]!.product_path).toBe(product_path)
   })
 
   it.each([
@@ -239,7 +239,7 @@ describe("parseOptions", () => {
     ["http://localhost:8000", "http://localhost:8000"],
   ])("takes %s as %s, to add an address to", (url, expected) => {
     const { storefronts } = parseOptions(withStorefront({ url }))
-    expect(storefronts[0].url).toBe(expected)
+    expect(storefronts[0]!.url).toBe(expected)
   })
 
   it.each([

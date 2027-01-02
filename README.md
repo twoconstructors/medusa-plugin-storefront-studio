@@ -73,12 +73,22 @@ The database uses port 5432. If Docker says the port is taken, stop the other Po
 | `pnpm check` | Builds of the plugin and the React package, lint, types and unit tests; needs no database |
 | `pnpm gate` | `check`, then the production builds of the store and the storefront, the API tests and the browser tests; needs `pnpm db:up` |
 | `pnpm test:browser` | Builds the packages, the store and the storefront, and runs the browser tests. Add a name, such as `storefront-section`, to run one file |
-| `pnpm test:medusa 2.23.0` | `gate` on another version of Medusa, in a copy of the workspace in the folder for temporary files. Add a command in quotes to run that instead, such as `"pnpm test:browser live-links"` |
+| `pnpm test:medusa 2.23.0` | `gate` on another version of Medusa, in a copy of the workspace in the folder for temporary files. Add a command in quotes to run that instead, such as `"pnpm test:browser live-links"`. `latest` is the newest version |
+| `pnpm test:package` | Installs the packed packages in empty folders and loads every entry of their `exports`, in about a minute |
+| `pnpm test:update` | Fills a new store with the newest released version, updates it to this one, and compares all content, in about two minutes; needs `pnpm db:up`. Add a version, such as `0.3.0`, to start from that one; older ones lack what it fills |
 | `pnpm test:hosting` | The live preview on real public hosting, before some releases ([how](docs/releasing.md#2-check)). It is not part of the gate |
 
 A package or an app is built again only when its files, the packages it uses, the settings, the lockfile or the build itself changed. `node scripts/build.cjs packages --force`, or `apps`, builds in any case. The API tests and the browser tests run up to four files at the same time, by the number of processor threads. Each browser worker starts a store and a storefront of its own, and their logs are in `apps/store/test-results`.
 
-CI runs all of `pnpm gate` on Linux, and only when it is started by hand: `gh workflow run ci.yml --ref <branch>`. Do so before [a release](docs/releasing.md) and for a change of the workflow, the dependencies or the build, because the gate runs on the computer of whoever merges. The job `gate` passes only when all the others did. A browser job that fails keeps `apps/store/test-results` as an artifact of the run for a week.
+**A test that fails and passes the second time is named at the end, and the run fails.** Repair it. If that has to wait, put it in `apps/store/integration-tests/known-flaky.json` with the reason and the day.
+
+CI runs on Linux:
+
+- **By hand,** all of `pnpm gate`, `test:package` and `test:update`: `gh workflow run ci.yml --ref <branch>`. Do so before [a release](docs/releasing.md) and for a change of the workflow, the dependencies or the build, because the gate runs on the computer of whoever merges. With `-f medusa=2.23.0`, the gate runs on that version of Medusa.
+- **Each Monday,** the gate on the newest Medusa, and the two package checks as they are. GitHub writes to the owner when it fails, and stops these runs after 60 days without a change in the repository.
+- **On each push to `main`,** only `pnpm check`. Pull requests have no CI.
+
+Its job `gate` passes only when all the others did. A browser job that fails keeps `apps/store/test-results` as an artifact of the run for a week.
 
 The browser tests use [Playwright](https://playwright.dev) and need its Chromium once on each machine, and again after an upgrade of Playwright:
 

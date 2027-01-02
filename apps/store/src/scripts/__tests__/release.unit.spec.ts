@@ -40,7 +40,7 @@ const anchorsOf = (path: string) =>
 /** Links that lead to no file, or to no heading in it. */
 const brokenLinksIn = (path: string) =>
   [...read(path).matchAll(/\]\(([^)\s]+)\)/g)]
-    .map(([, link]) => link)
+    .map(([, link = ""]) => link)
     .filter((link) => !/^(https?|mailto):/.test(link))
     .filter((link) => {
       const [file, anchor] = link.split("#")

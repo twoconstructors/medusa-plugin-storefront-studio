@@ -36,7 +36,7 @@ async function clickAtOnce(...buttons: Locator[]) {
   const elements = await Promise.all(
     buttons.map((button) => button.elementHandle())
   )
-  await buttons[0]
+  await buttons[0]!
     .page()
     .evaluate(
       (elements) =>
@@ -180,7 +180,7 @@ test.describe("dates", () => {
       ["Autumn", "2026-10-20T00:00+09", "2026-12-16T00:00+09"],
       ["Old", "2024-01-01T00:00+09", "2026-12-15T23:59+09"],
     ]) {
-      const id = await create(post, title)
+      const id = await create(post, title!)
       await sql(
         "update storefront_studio_entry set created_at = $1 where id = $2",
         [created, id]
@@ -493,7 +493,7 @@ test("the list is sorted both ways", async ({ page, post, sql }) => {
     ["Cherry", "2026-01-01"],
     ["apple", "2026-01-02"],
   ]) {
-    const id = await create(post, title)
+    const id = await create(post, title!)
     await sql(
       "update storefront_studio_entry set created_at = $1 where id = $2",
       [created, id]
@@ -666,11 +666,11 @@ for (const [next, wrong] of [
       await route.continue()
     })
 
-    await search(page).fill(next)
+    await search(page).fill(next!)
 
     await expect.poll(() => query(page)).toEqual(next ? { q: next } : {})
     await expect(page.getByText("Loading pages")).toBeVisible()
-    await expect(page.getByText(wrong)).toBeHidden()
+    await expect(page.getByText(wrong!)).toBeHidden()
     answer()
     await expect(titles(page)).toHaveText(["About"])
   })

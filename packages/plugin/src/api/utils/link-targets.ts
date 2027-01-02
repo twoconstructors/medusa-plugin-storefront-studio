@@ -119,7 +119,7 @@ async function findEntries(
     .map(({ id, type, title, slug, is_homepage, locale }) => ({
       kind: type,
       id,
-      url: is_homepage ? "/" : withSlug(paths[type], slug),
+      url: is_homepage ? "/" : withSlug(paths[type]!, slug),
       slug,
       name: title,
       nameField: "title",

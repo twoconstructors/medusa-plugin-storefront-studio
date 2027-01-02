@@ -40,6 +40,13 @@ pnpm test:medusa 2.23.0
 pnpm test:medusa 2.24.1
 ```
 
+Then look at what a store gets: both packages in an empty folder, and the update of a store with content from the version that is on npm now:
+
+```sh
+pnpm test:package
+pnpm test:update
+```
+
 **The hosting check** is needed when the preview, the headers of the example storefront or the version of Next.js have changed since the last release. It puts a throwaway store on a public address behind a temporary [Cloudflare tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), and the example storefront on [Vercel](https://vercel.com). Then it tests in a browser that typing appears in the preview, that the token is renewed, and that another site cannot show the preview page. At the end it takes both away again. It needs [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) and a login to Vercel:
 
 ```sh

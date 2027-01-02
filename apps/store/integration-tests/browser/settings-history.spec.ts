@@ -20,7 +20,6 @@ import {
   expectLive,
   field,
   form,
-  links,
   message,
   PATH,
   progress,
@@ -120,80 +119,76 @@ test("a version says what is different from the draft", async ({
   post,
 }) => {
   await setLocales(get, post, DE)
-  try {
-    const logo = await storeImage(request, "logo.png")
-    const translations = {
-      [DE]: { is_enabled: false, fields: { site_name: { value: "Laden" } } },
-    }
-    await publishEach(
-      named(
-        "Shop",
-        {
-          logo,
-          footer_text: "Linen\nsince 1990",
-          social_links: [social("instagram", INSTAGRAM)],
-        },
-        { translations }
-      ),
-      named(
-        "Baltic",
-        {
-          logo: "",
-          footer_text: "",
-          social_links: [social("x", "https://x.example.com")],
-        },
-        { translations: { [DE]: { is_enabled: true, fields: {} } } }
-      )
-    )
-    await openHistory(page)
-    await expect(rows(page)).toHaveText([
-      /^DraftEdited by you, today \d\d:\d\d$/,
-      /^Today, \d\d:\d\dYouLive now$/,
-      /^Today, \d\d:\d\dYou$/,
-    ])
-    await expect(draftRow(page)).toHaveAttribute("aria-pressed", "true")
-    await expect(differences(page)).toHaveCount(0)
-    await expect(restoreButton(page)).toHaveCount(0)
-
-    await row(page, 0).click()
-    await expect(row(page, 0)).toHaveAttribute("aria-pressed", "true")
-    await expect(differences(page)).toContainText(
-      "Nothing. It is the same as your draft."
-    )
-    await page.keyboard.press("Escape")
-
-    // What is on the screen is the draft, also what was typed a moment ago.
-    await field(page, "Phone").fill("112")
-    await button(page, "History").click()
-    await row(page, 0).click()
-    await expect(differences(page).getByRole("listitem")).toHaveText([
-      /^Phone\s*Emptied$/,
-    ])
-    await row(page, 1).click()
-    const items = differences(page).getByRole("listitem")
-    for (const text of [
-      /^Site name\s*Shop$/,
-      /^Logo\s*logo\.png$/,
-      /^Footer text\s*Linen\nsince 1990$/,
-      /^Phone\s*Emptied$/,
-      /^Social link \(Instagram\)\s*Added$/,
-      /^Social link \(Instagram\), Link\s*https:\/\/instagram\.example\.com\/linen$/,
-      /^Social link \(X\)\s*Removed$/,
-      /^Translations \(German\)\s*Switched off$/,
-      /^Site name \(German\)\s*Laden$/,
-    ]) {
-      await expect(items.filter({ hasText: text })).toHaveCount(1)
-    }
-    await expect(items).toHaveCount(9)
-
-    // Only what is below the one that is chosen.
-    await expect(differences(page)).toHaveCount(1)
-    await draftRow(page).click()
-    await expect(differences(page)).toHaveCount(0)
-    await expect(restoreButton(page)).toHaveCount(0)
-  } finally {
-    await setLocales(get, post)
+  const logo = await storeImage(request, "logo.png")
+  const translations = {
+    [DE]: { is_enabled: false, fields: { site_name: { value: "Laden" } } },
   }
+  await publishEach(
+    named(
+      "Shop",
+      {
+        logo,
+        footer_text: "Linen\nsince 1990",
+        social_links: [social("instagram", INSTAGRAM)],
+      },
+      { translations }
+    ),
+    named(
+      "Baltic",
+      {
+        logo: "",
+        footer_text: "",
+        social_links: [social("x", "https://x.example.com")],
+      },
+      { translations: { [DE]: { is_enabled: true, fields: {} } } }
+    )
+  )
+  await openHistory(page)
+  await expect(rows(page)).toHaveText([
+    /^DraftEdited by you, today \d\d:\d\d$/,
+    /^Today, \d\d:\d\dYouLive now$/,
+    /^Today, \d\d:\d\dYou$/,
+  ])
+  await expect(draftRow(page)).toHaveAttribute("aria-pressed", "true")
+  await expect(differences(page)).toHaveCount(0)
+  await expect(restoreButton(page)).toHaveCount(0)
+
+  await row(page, 0).click()
+  await expect(row(page, 0)).toHaveAttribute("aria-pressed", "true")
+  await expect(differences(page)).toContainText(
+    "Nothing. It is the same as your draft."
+  )
+  await page.keyboard.press("Escape")
+
+  // What is on the screen is the draft, also what was typed a moment ago.
+  await field(page, "Phone").fill("112")
+  await button(page, "History").click()
+  await row(page, 0).click()
+  await expect(differences(page).getByRole("listitem")).toHaveText([
+    /^Phone\s*Emptied$/,
+  ])
+  await row(page, 1).click()
+  const items = differences(page).getByRole("listitem")
+  for (const text of [
+    /^Site name\s*Shop$/,
+    /^Logo\s*logo\.png$/,
+    /^Footer text\s*Linen\nsince 1990$/,
+    /^Phone\s*Emptied$/,
+    /^Social link \(Instagram\)\s*Added$/,
+    /^Social link \(Instagram\), Link\s*https:\/\/instagram\.example\.com\/linen$/,
+    /^Social link \(X\)\s*Removed$/,
+    /^Translations \(German\)\s*Switched off$/,
+    /^Site name \(German\)\s*Laden$/,
+  ]) {
+    await expect(items.filter({ hasText: text })).toHaveCount(1)
+  }
+  await expect(items).toHaveCount(9)
+
+  // Only what is below the one that is chosen.
+  await expect(differences(page)).toHaveCount(1)
+  await draftRow(page).click()
+  await expect(differences(page)).toHaveCount(0)
+  await expect(restoreButton(page)).toHaveCount(0)
 })
 
 test("restores without a question when all of the draft is published", async ({

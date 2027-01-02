@@ -13,7 +13,7 @@ export async function GET(
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse
 ): Promise<void> {
-  const { id } = req.params
+  const id = req.params.id!
   const form_message = await req.scope
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
     .findFormMessage(id)
@@ -29,6 +29,6 @@ export async function DELETE(
 ): Promise<void> {
   const { result } = await storefrontStudioDeleteFormMessageWorkflow(
     req.scope
-  ).run({ input: { id: req.params.id } })
+  ).run({ input: { id: req.params.id! } })
   res.json({ id: result.id, object: "form_message", deleted: true })
 }

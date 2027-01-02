@@ -34,7 +34,7 @@ const test = base.extend<{
         entry_type: "page",
         block_id: "sfcontact_gone",
         entry_title: "Contact us",
-        email: `${name.split(" ")[0].toLowerCase()}@example.com`,
+        email: `${name.split(" ")[0]!.toLowerCase()}@example.com`,
         message: `Hello from ${name}`,
         created_at: new Date().toISOString(),
         ...values,
@@ -280,46 +280,42 @@ test("a message is read by its address, with where it came from", async ({
   })
   const plain = await addMessage("Anna")
   await setLocales(get, post, "en-US", DE)
-  try {
-    await openAdmin(page, `${PATH}/${id}`)
+  await openAdmin(page, `${PATH}/${id}`)
 
-    const ilze = drawer(page, "Ilze Kalniņa")
-    await expect(ilze.locator(".sfs-message-text")).toHaveText(text, {
-      useInnerText: true,
-    })
-    // The tab does not name the visitor, because a browser keeps it.
-    await expect(page).toHaveTitle("Contact form message - Medusa")
-    await expect(facts(page)).toHaveText([
-      "Email",
-      "ilze+shop&co@example.com",
-      "Received",
-      "22 December 2026, 12:04",
-      "Sent from",
-      "Contact us, in German (Germany)",
-      "Sales channel",
-      "Web",
-    ])
-    await expect(ilze).toContainText("This message holds personal data.")
-    for (const name of ["Reply by email", "ilze+shop&co@example.com"]) {
-      await expect(ilze.getByRole("link", { name })).toHaveAttribute(
-        "href",
-        "mailto:ilze%2Bshop%26co@example.com"
-      )
-    }
-
-    // By its address, there is still a list to go back to.
-    await closeX(ilze).click()
-    await expect(page).toHaveURL(`/app${PATH}`)
-    await expect(link(page, "Ilze Kalniņa")).toBeFocused()
-
-    await page.goto(`/app${PATH}/${plain}`)
-    await expect(facts(page).nth(5)).toHaveText(
-      /^Contact us, in English/
+  const ilze = drawer(page, "Ilze Kalniņa")
+  await expect(ilze.locator(".sfs-message-text")).toHaveText(text, {
+    useInnerText: true,
+  })
+  // The tab does not name the visitor, because a browser keeps it.
+  await expect(page).toHaveTitle("Contact form message - Medusa")
+  await expect(facts(page)).toHaveText([
+    "Email",
+    "ilze+shop&co@example.com",
+    "Received",
+    "22 December 2026, 12:04",
+    "Sent from",
+    "Contact us, in German (Germany)",
+    "Sales channel",
+    "Web",
+  ])
+  await expect(ilze).toContainText("This message holds personal data.")
+  for (const name of ["Reply by email", "ilze+shop&co@example.com"]) {
+    await expect(ilze.getByRole("link", { name })).toHaveAttribute(
+      "href",
+      "mailto:ilze%2Bshop%26co@example.com"
     )
-    await expect(facts(page).last()).toHaveText("Unknown")
-  } finally {
-    await setLocales(get, post)
   }
+
+  // By its address, there is still a list to go back to.
+  await closeX(ilze).click()
+  await expect(page).toHaveURL(`/app${PATH}`)
+  await expect(link(page, "Ilze Kalniņa")).toBeFocused()
+
+  await page.goto(`/app${PATH}/${plain}`)
+  await expect(facts(page).nth(5)).toHaveText(
+    /^Contact us, in English/
+  )
+  await expect(facts(page).last()).toHaveText("Unknown")
 })
 
 test("a message that is gone says so, and leads back", async ({ page }) => {

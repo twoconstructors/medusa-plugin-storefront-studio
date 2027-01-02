@@ -8,28 +8,26 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
-import {
-  STOREFRONT_STUDIO_MODULE,
-  type StorefrontStudioService,
-} from "medusa-plugin-storefront-studio/modules/storefront-studio"
-import {
   EntryEvents,
   PlacementEvents,
   storefrontStudioCreateEntryWorkflow,
   storefrontStudioPublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import {
+  DE,
+  ENTRIES,
+  FR,
+  PLACEMENTS,
+  helpersOf,
+  problems,
+  requestsOf,
+  until,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
-const PLACEMENTS = "/admin/content/placements"
-const DE = "de-DE"
-const FR = "fr-FR"
 const EVENTS = [...Object.values(EntryEvents), PlacementEvents.CHANGED]
 
 const failStep = createStep(
@@ -66,16 +64,29 @@ const failingPublishWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    type Config = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      service,
+      medusa,
+      contentRows: rows,
+      addImage,
+      signIn,
+      setStoreLocales,
+      createChannels,
+      createStorefront,
+      untilWaiting,
+    } = helpersOf(suite)
+    const {
+      post,
+      send: change,
+      read: get,
+      publish,
+    } = requestsOf(suite, () => admin)
+
     let admin: Config
     let storefront: Config
     let events: { name: string; data: Row }[]
-
-    const service = () =>
-      getContainer().resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    const medusa = () => getContainer().resolve(Modules.TRANSLATION)
 
     /** The answer to a request, also when it is an error. */
     const request = async (
@@ -85,20 +96,7 @@ medusaIntegrationTestRunner({
     ): Promise<Row> =>
       await api
         .request({ method, url, data, ...admin })
-        .catch(({ response }) => response)
-    const post = async (path: string, body: object = {}) =>
-      await request("post", `${ENTRIES}${path}`, body)
-    /** The answer to a change that has to succeed. */
-    const change = async (path: string, body: object = {}): Promise<Row> => {
-      const { status, data } = await post(path, body)
-      expect({ path, status, errors: data.errors }).toEqual({
-        path,
-        status: 200,
-      })
-      return data
-    }
-    const get = async (id: string): Promise<Row> =>
-      (await request("get", `${ENTRIES}/${id}`)).data.entry
+        .catch(({ response }: Row) => response)
     const create = async (): Promise<Row> =>
       (await change("", { type: "settings" })).entry
     const save = async (
@@ -108,16 +106,6 @@ medusaIntegrationTestRunner({
       more: object = {}
     ): Promise<Row> =>
       (await change(`/${id}`, { revision, fields, ...more })).entry
-    const publish = async (id: string, revision: number): Promise<Row> =>
-      (await change(`/${id}/publish`, { revision })).entry
-    /** The path and the code of each error. */
-    const problems = ({ status, data }: Row): string[] => {
-      expect({ status, code: data.code }).toEqual({
-        status: 400,
-        code: "invalid_content",
-      })
-      return data.errors.map(({ path, code }: Row) => `${path} ${code}`)
-    }
     const NOT_ALLOWED = { status: 400, type: "not_allowed" }
     const refusal = ({ status, data }: Row) => ({ status, type: data.type })
 
@@ -130,14 +118,6 @@ medusaIntegrationTestRunner({
     })
     const linksOf = (entry: Row): Row[] => entry.draft.fields.social_links
     const idsOf = (rows: Row[]): string[] => rows.map(({ id }) => id)
-
-    const rows = async (table: string, order = "id"): Promise<Row[]> =>
-      (
-        await dbConnection.raw("select * from ?? order by ??", [
-          `storefront_studio_${table}`,
-          order,
-        ])
-      ).rows
     const withoutTimes = ({ updated_at: _time, ...row }: Row) => row
     /** What is live, and what Medusa has of it. */
     const live = async () => ({
@@ -164,30 +144,9 @@ medusaIntegrationTestRunner({
         locale_code: DE,
       })
       const { status } = await request("post", "/admin/translations/batch", {
-        update: [{ id: found.id, translations }],
+        update: [{ id: found!.id, translations }],
       })
       expect(status).toBe(200)
-    }
-    /** Adds an image without a file: this is not about files. */
-    const addImage = async (name: string): Promise<string> =>
-      (
-        await service().createImage({
-          id: `sfimage_${name}`,
-          file_id: `file_${name}`,
-          url: `https://files.example.com/${name}`,
-          name,
-          type: "image/png",
-          size: 70,
-          width: 1,
-          height: 1,
-          created_by: null,
-        })
-      ).id
-
-    const until = async (isDone: () => boolean) => {
-      for (let tries = 0; tries < 100 && !isDone(); tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-      }
     }
     /** The names of the events up to that of a page published now, without it. */
     const eventsSoFar = async () => {
@@ -201,44 +160,18 @@ medusaIntegrationTestRunner({
       await until(() => events.some(isMarker))
       return events.filter((event) => !isMarker(event))
     }
-    const record = async ({ name, data }: { name: string; data: Row }) => {
-      events.push({ name, data })
+    const record = async ({ name, data }: { name: string; data: unknown }) => {
+      events.push({ name, data: data as Row })
     }
 
     beforeEach(async () => {
       meanwhile = async () => undefined
       const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({ input: { salesChannelsData: [{ name: "Webshop" }] } })
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [channels[0].id] },
-      })
-      storefront = { headers: { "x-publishable-api-key": keys[0].token } }
-
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: [{ locale_code: DE }, { locale_code: FR }],
-      })
+      const [channel] = await createChannels("Webshop")
+      storefront = await createStorefront(channel)
+      // Without a name, so that the email address stands for it.
+      admin = await signIn()
+      await setStoreLocales(DE, FR)
 
       events = []
       for (const name of EVENTS) {
@@ -333,7 +266,7 @@ medusaIntegrationTestRunner({
           Array.from({ length: 8 }, () => post("", { type: "settings" }))
         )
         expect(answers.map(({ status }) => status)).toEqual(Array(8).fill(200))
-        const [{ data }] = answers
+        const { data } = answers[0]!
         for (const answer of answers) {
           expect(answer.data).toEqual(data)
         }
@@ -353,15 +286,7 @@ medusaIntegrationTestRunner({
         )
         let isDone = false
         const created = create().finally(() => (isDone = true))
-        let waiting = 0
-        for (let tries = 0; waiting === 0 && tries < 100; tries++) {
-          await new Promise((resolve) => setTimeout(resolve, 50))
-          const { rows } = await dbConnection.raw(
-            `select count(*)::int as count from pg_stat_activity
-             where datname = current_database() and wait_event_type = 'Lock'`
-          )
-          waiting = rows[0].count
-        }
+        await untilWaiting()
         // As another server would, while this one waits.
         await holder.raw(
           "insert into storefront_studio_entry (id, type) values ('sfentry_other', 'settings')"
@@ -376,7 +301,7 @@ medusaIntegrationTestRunner({
           `insert into storefront_studio_placement (id, role, entry_id)
            values ('sfplace_other', 'settings', 'sfentry_other')`
         )
-        expect({ waiting, isDone }).toEqual({ waiting: 1, isDone: false })
+        expect(isDone).toBe(false)
         await holder.commit()
 
         expect((await created).id).toBe("sfentry_other")
@@ -518,7 +443,7 @@ medusaIntegrationTestRunner({
         })
         const [added, ...others] = linksOf(moved)
         expect(others).toEqual([b, a])
-        expect(idsOf([a, b])).not.toContain(added.id)
+        expect(idsOf([a!, b!])).not.toContain(added!.id)
 
         // An undo in the editor brings one back.
         await save(id, 3, { social_links: [b] })
@@ -536,13 +461,13 @@ medusaIntegrationTestRunner({
             await post(`/${id}`, { revision: 2, fields: { social_links } })
           )
         expect(
-          await refused(a, { ...a, id: "sffaqitem_1" }, { ...a, id: "x" })
+          await refused(a!, { ...a, id: "sffaqitem_1" }, { ...a, id: "x" })
         ).toEqual([
           "fields.social_links.1.id invalid_id",
           "fields.social_links.2.id invalid_id",
         ])
-        expect(await refused(a, a)).toEqual([
-          `fields.social_links.${a.id}.id duplicate_id`,
+        expect(await refused(a!, a!)).toEqual([
+          `fields.social_links.${a!.id}.id duplicate_id`,
         ])
 
         // One that another entry has.
@@ -560,7 +485,7 @@ medusaIntegrationTestRunner({
             }),
           ]
         )
-        expect(await refused(a, { ...a, id: "sfsocial_other" })).toEqual([
+        expect(await refused(a!, { ...a, id: "sfsocial_other" })).toEqual([
           "fields.social_links.sfsocial_other.id duplicate_id",
         ])
       })
@@ -580,7 +505,7 @@ medusaIntegrationTestRunner({
         })
         expect(warnings).toMatchObject([
           {
-            path: `fields.social_links.${linksOf(entry)[1].id}.translations.lv`,
+            path: `fields.social_links.${linksOf(entry)[1]!.id}.translations.lv`,
             code: "unknown_locale",
           },
         ])
@@ -650,13 +575,13 @@ medusaIntegrationTestRunner({
         })
         const [a, , c] = linksOf(saved)
         // A choice has its first option as long as nobody has chosen.
-        expect(c.fields).toEqual({ network: "instagram", link: "" })
+        expect(c!.fields).toEqual({ network: "instagram", link: "" })
         expect(
           problems(await post(`/${id}/publish`, { revision: 2 }))
         ).toEqual([
           "fields.site_name required",
-          `fields.social_links.${a.id}.fields.link required`,
-          `fields.social_links.${c.id}.fields.link required`,
+          `fields.social_links.${a!.id}.fields.link required`,
+          `fields.social_links.${c!.id}.fields.link required`,
         ])
         expect(await rows("settings")).toEqual([])
       })
@@ -694,17 +619,17 @@ medusaIntegrationTestRunner({
             rank,
             ...fields,
           }))
-        expect(await liveLinks()).toEqual(expected(a, b, c))
-        expect(await inMedusa(a.id)).toEqual({ link: "https://de.example.com" })
+        expect(await liveLinks()).toEqual(expected(a!, b!, c!))
+        expect(await inMedusa(a!.id)).toEqual({ link: "https://de.example.com" })
 
         // One is removed, with its texts, and the others move.
-        const typeRow = (await rows("settings"))[0].id
+        const typeRow = (await rows("settings"))[0]!.id
         await save(id, 2, { site_name: "Shop", social_links: [c, b] })
-        expect(await liveLinks()).toEqual(expected(a, b, c))
+        expect(await liveLinks()).toEqual(expected(a!, b!, c!))
         await publish(id, 3)
-        expect(await liveLinks()).toEqual(expected(c, b))
-        expect(await inMedusa(a.id)).toBeUndefined()
-        expect((await rows("settings"))[0].id).toBe(typeRow)
+        expect(await liveLinks()).toEqual(expected(c!, b!))
+        expect(await inMedusa(a!.id)).toBeUndefined()
+        expect((await rows("settings"))[0]!.id).toBe(typeRow)
         expect(await rows("placement")).toHaveLength(1)
 
         const event = {
@@ -750,7 +675,7 @@ medusaIntegrationTestRunner({
               link("tiktok"),
               b,
               {
-                id: a.id,
+                id: a!.id,
                 fields: { network: "x", link: "https://new.example.com" },
                 ...inGerman({ link: { value: "https://neu.example.com" } }),
               },
@@ -772,7 +697,7 @@ medusaIntegrationTestRunner({
           "https://other.example.com",
           "https://new.example.com",
         ])
-        expect(await inMedusa(a.id)).toEqual({
+        expect(await inMedusa(a!.id)).toEqual({
           link: "https://neu.example.com",
         })
       })
@@ -786,8 +711,8 @@ medusaIntegrationTestRunner({
         })
         const [a] = linksOf(saved)
         await publish(id, 2)
-        await edit(a.id, { link: "https://medusa.example.com" })
-        const path = `fields.social_links.${a.id}.translations.${DE}.link`
+        await edit(a!.id, { link: "https://medusa.example.com" })
+        const path = `fields.social_links.${a!.id}.translations.${DE}.link`
 
         expect((await get(id)).medusa_edits).toEqual([
           {
@@ -813,9 +738,9 @@ medusaIntegrationTestRunner({
         })
         const published = await publish(id, 3)
         expect(published.medusa_edits).toEqual([])
-        expect(await inMedusa(a.id)).toEqual({ link: "https://de.example.com" })
+        expect(await inMedusa(a!.id)).toEqual({ link: "https://de.example.com" })
         // It is used up.
-        expect(linksOf(published)[0].translations[DE].link).toEqual({
+        expect(linksOf(published)[0]!.translations[DE].link).toEqual({
           value: "https://de.example.com",
           original: "https://x.example.com",
         })
@@ -932,7 +857,7 @@ medusaIntegrationTestRunner({
       for (const path of ["settings", "settings/settings"]) {
         const { status } = await api
           .get(`/store/content/entries/${path}`, storefront)
-          .catch(({ response }) => response)
+          .catch(({ response }: Row) => response)
         expect({ path, status }).toEqual({ path, status: 404 })
       }
     })

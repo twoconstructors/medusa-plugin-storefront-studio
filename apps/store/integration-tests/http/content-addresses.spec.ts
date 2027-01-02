@@ -6,19 +6,23 @@ import {
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import {
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-} from "@medusajs/medusa/core-flows"
+import { createSalesChannelsWorkflow } from "@medusajs/medusa/core-flows"
 import {
   EntryEvents,
   storefrontStudioPublishEntryWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import {
+  ENTRIES,
+  helpersOf,
+  requestsOf,
+  slugLock,
+  until,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
-
-const URL = "/admin/content/entries"
 
 /** What happens between a change and the later step that fails. */
 let meanwhile: () => Promise<unknown> = async () => undefined
@@ -52,18 +56,18 @@ const failingUnpublishWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    let admin: { headers: Record<string, string> }
-    let events: { name: string; data: Row }[]
+  testSuite: (suite) => {
+    const { api, getContainer } = suite
+    const {
+      contentRows: rows,
+      signIn,
+      setStoreLocales,
+      atOnce,
+    } = helpersOf(suite)
+    const { get, post, save, publish } = requestsOf(suite, () => admin)
 
-    /** The answer to a request, also when it is an error. */
-    const get = async (path: string) =>
-      await api.get(`${URL}${path}`, admin).catch(({ response }) => response)
-    const post = async (path: string, body: object = {}) =>
-      await api
-        .post(`${URL}${path}`, body, admin)
-        .catch(({ response }) => response)
+    let admin: Config
+    let events: { name: string; data: Row }[]
 
     /** Addresses by language, as a draft's translations. */
     const inLanguages = (slugs: Record<string, string>) =>
@@ -81,14 +85,6 @@ medusaIntegrationTestRunner({
       const { status, data } = await post("", { type: "page", ...content })
       expect({ status, errors: data.errors }).toEqual({ status: 200 })
       return data as { entry: Row; warnings: Row[] }
-    }
-    const save = async (id: string, revision: number, content: object) => {
-      const { status, data } = await post(`/${id}`, { revision, ...content })
-      expect({ status, errors: data.errors }).toEqual({ status: 200 })
-    }
-    const publish = async (id: string, revision = 1) => {
-      const { status, data } = await post(`/${id}/publish`, { revision })
-      expect({ status, errors: data.errors }).toEqual({ status: 200 })
     }
     const createLive = async (content: object): Promise<string> => {
       const { entry } = await create(content)
@@ -109,13 +105,6 @@ medusaIntegrationTestRunner({
       expect((await localesOf(entry.id)).length).toBe(0)
       return codes(data.errors)
     }
-
-    const rows = async (table: string): Promise<Row[]> => {
-      const { rows } = await dbConnection.raw("select * from ?? order by id", [
-        `storefront_studio_${table}`,
-      ])
-      return rows
-    }
     const localesOf = async (id: string) =>
       (await rows("entry_locale"))
         .filter(({ entry_id }) => entry_id === id)
@@ -128,42 +117,11 @@ medusaIntegrationTestRunner({
         )
       )
 
-    const until = async (isDone: () => boolean | Promise<boolean>) => {
-      for (let tries = 0; tries < 100 && !(await isDone()); tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-      }
-    }
-
     /** The data of the plugin's events up to that of a page published now. */
     const eventsSoFar = async () => {
       const id = await createLive(page("marker"))
       await until(() => events.some(({ data }) => data.id === id))
       return events.filter(({ data }) => data.id !== id)
-    }
-
-    /**
-     * Holds the lock on an address until all requests wait for it, so that each
-     * has made its first check before any can write.
-     */
-    const atOnce = async <T>(slug: string, requests: (() => Promise<T>)[]) => {
-      const holder = await dbConnection.transaction()
-      await holder.raw("select pg_advisory_xact_lock(hashtextextended(?, 0))", [
-        `storefront_studio_slug:page:${slug}`,
-      ])
-      const started = requests.map((request) => request())
-      let waiting = 0
-      await until(async () => {
-        const { rows } = await dbConnection.raw(
-          `select count(*)::int as count from pg_stat_activity
-           where datname = current_database() and wait_event_type = 'Lock'`
-        )
-        waiting = rows[0].count
-        return waiting === requests.length
-      })
-      await holder.commit()
-      const answers = await Promise.all(started)
-      expect(waiting).toBe(requests.length)
-      return answers
     }
 
     const record = async ({ name, data }: { name: string; data: Row }) => {
@@ -174,27 +132,8 @@ medusaIntegrationTestRunner({
       events = []
       meanwhile = async () => undefined
       const container = getContainer()
-      const email = "anna@example.com"
-      const password = "supersecret"
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: { email, password } })
-      await createUserAccountWorkflow(container).run({
-        input: { authIdentityId: authIdentity!.id, userData: { email } },
-      })
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password,
-      })
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: ["de-DE", "fr-FR"].map((locale_code) => ({
-          locale_code,
-        })),
-      })
+      admin = await signIn("Anna")
+      await setStoreLocales("de-DE", "fr-FR")
       for (const name of Object.values(EntryEvents)) {
         container
           .resolve(Modules.EVENT_BUS)
@@ -238,7 +177,7 @@ medusaIntegrationTestRunner({
         expect(await localesOf(id)).toEqual([german, french])
         await publish(id, 2)
 
-        const { id: rowId, created_at } = german
+        const { id: rowId, created_at } = german!
         expect(await localesOf(id)).toMatchObject([
           { id: rowId, created_at, locale: "de-DE", slug: "wir" },
           { locale: "it-IT", slug: "noi", is_enabled: true },
@@ -325,12 +264,12 @@ medusaIntegrationTestRunner({
         const [web, outlet] = result.map(({ id }) => id)
         const inChannel = (slug: string, german: string, channel: string) =>
           page(slug, { "de-DE": german }, { sales_channel_ids: [channel] })
-        await createLive(inChannel("about", "ueber-uns", web))
+        await createLive(inChannel("about", "ueber-uns", web!))
 
-        await createLive(inChannel("team", "ueber-uns", outlet))
-        await createLive(inChannel("shop", "about", outlet))
+        await createLive(inChannel("team", "ueber-uns", outlet!))
+        await createLive(inChannel("shop", "about", outlet!))
 
-        expect(await refusal(inChannel("jobs", "ueber-uns", web))).toEqual([
+        expect(await refusal(inChannel("jobs", "ueber-uns", web!))).toEqual([
           "translations.de-DE.slug slug_in_use",
         ])
         expect(await refusal(page("jobs", { "de-DE": "ueber-uns" }))).toEqual([
@@ -378,7 +317,7 @@ medusaIntegrationTestRunner({
             (await create(second)).entry.id,
           ]
           const answers = await atOnce(
-            slug,
+            [slugLock(slug)],
             ids.map((id) => () => post(`/${id}/publish`, { revision: 1 }))
           )
 
@@ -398,9 +337,9 @@ medusaIntegrationTestRunner({
         ]
         await save(third, 1, page("three"))
 
-        const answers = await atOnce<any>("eins", [
+        const answers = await atOnce<any>([slugLock("eins")], [
           () => post(`/${first}/unpublish`),
-          () => api.delete(`${URL}/${second}`, admin),
+          () => api.delete(`${ENTRIES}/${second}`, admin),
           () => post(`/${third}/publish`, { revision: 2 }),
         ])
 
@@ -512,7 +451,7 @@ medusaIntegrationTestRunner({
         await publish(id, 2)
         await post(`/${id}/unpublish`)
         await publish(id, 2)
-        await api.delete(`${URL}/${id}`, admin)
+        await api.delete(`${ENTRIES}/${id}`, admin)
 
         const addresses = [
           { locale: "de-DE", slug: "wir" },

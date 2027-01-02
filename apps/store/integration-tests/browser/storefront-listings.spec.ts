@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test"
 import { ENTRIES } from "./editor"
 import { hero, paragraph, previewAddress } from "./preview"
 import { KINDS, test as base, type Kind } from "./records"
-import { expect, setLocales } from "./test"
+import { expect } from "./test"
 
 const DE = "de-DE"
 /** The language of the originals, which is the store's `defaultLocale`. */
@@ -14,8 +14,6 @@ const EN = "en-US"
 
 const test = base.extend<{
   previewOf: (kind: Kind, id: string, locale?: string) => Promise<string>
-  /** Chooses the store's languages, which the test's end takes out again. */
-  setLanguages: (...codes: string[]) => Promise<void>
   /** Translates a record in Medusa, into German unless another is given. */
   translate: (
     reference: string,
@@ -29,10 +27,6 @@ const test = base.extend<{
       const { token } = await post(`${ENTRIES}/${id}/preview-token`, {})
       return previewAddress({ type, id, token, ...(locale && { locale }) })
     })
-  },
-  setLanguages: async ({ get, post }, use) => {
-    await use((...codes) => setLocales(get, post, ...codes))
-    await setLocales(get, post)
   },
   translate: async ({ post }, use) => {
     await use(async (reference, reference_id, translations, locale_code = DE) => {

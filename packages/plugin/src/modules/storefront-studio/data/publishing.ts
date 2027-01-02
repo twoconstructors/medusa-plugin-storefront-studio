@@ -448,7 +448,7 @@ function completedDraft(
         : []
   )
   const fields = Object.fromEntries(
-    names.map((name) => [name, published.fields[name]])
+    Object.entries(published.fields).filter(([name]) => names.includes(name))
   )
   // The draft's own `replaces` are left out where it is read, by its revision.
   const settled = source === draft ? draft : withoutUsedReplaces(draft, source)

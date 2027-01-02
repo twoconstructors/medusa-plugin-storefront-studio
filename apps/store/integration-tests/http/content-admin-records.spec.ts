@@ -1,50 +1,28 @@
 /** What the section on Medusa's page of a collection or a category asks for. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
+import { DE, helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const DE = "de-DE"
-
 medusaIntegrationTestRunner({
-  testSuite: ({ api, getContainer }) => {
-    type Row = Record<string, any>
-    let admin: { headers: Record<string, string> }
-    let userId: string
+  testSuite: (suite) => {
+    const { api } = suite
+    const { products, setStoreLocales, signIn } = helpersOf(suite)
 
-    const products = () => getContainer().resolve(Modules.PRODUCT)
+    let admin: Config
+    let userId: string
     const get = async (path: string, config: object = admin): Promise<Row> =>
       await api
         .get(`/admin/content/${path}`, config)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const post = async (path: string, body: object): Promise<Row> =>
       (await api.post(`/admin/content/entries${path}`, body, admin)).data.entry
 
     beforeEach(async () => {
-      const container = getContainer()
-      const email = "admin@medusa-test.com"
-      const auth = container.resolve(Modules.AUTH)
-      const { authIdentity } = await auth.register("emailpass", {
-        body: { email, password: "supersecret" },
-      } as any)
-      const { result: user } = await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email, first_name: "Ada", last_name: "Admin" },
-        },
-      })
-      userId = user.id
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password: "supersecret",
-      })
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-      const store = container.resolve(Modules.STORE)
-      const [{ id }] = await store.listStores()
-      await store.updateStores(id, {
-        supported_locales: [{ locale_code: DE }],
-      })
+      const ada = await signIn("Ada", "Admin")
+      admin = ada
+      userId = ada.userId
+      await setStoreLocales(DE)
     })
 
     const text = JSON.stringify({

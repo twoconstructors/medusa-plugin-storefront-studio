@@ -35,7 +35,8 @@ export async function POST(
     req,
     req.validatedQuery as StoreSubmitFormParams
   )
-  const { entry_id, block_id } = req.params
+  const entry_id = req.params.entry_id!
+  const block_id = req.params.block_id!
   const { locale } = await languagesOf(req)
   const place = await findForm(
     req.scope,

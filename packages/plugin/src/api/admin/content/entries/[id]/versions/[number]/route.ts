@@ -16,7 +16,7 @@ export async function GET(
     STOREFRONT_STUDIO_MODULE
   )
   const [version] = await withPublishers(req.scope, [
-    await service.retrieveVersion(req.params.id, Number(req.params.number)),
+    await service.retrieveVersion(req.params.id!, Number(req.params.number)),
   ])
   res.json({ version })
 }

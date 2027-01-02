@@ -82,7 +82,7 @@ export async function retrieveRedirect(
   sharedContext: Context
 ): Promise<Redirect> {
   const [row] = await readByIds([id], sharedContext)
-  return toRedirect(row)
+  return toRedirect(row!)
 }
 
 export async function listChannelRedirectIds(
@@ -163,9 +163,9 @@ export async function updateRedirects_(
     changes.map(({ id }) => id),
     sharedContext
   )
-  const changed = changes.map((change, index) => ({
-    ...previous[index],
-    ...change,
+  const changed = previous.map((redirect, index) => ({
+    ...redirect,
+    ...changes[index],
   }))
   const before = await readInTheWay(internals, changed, previous, sharedContext)
   refuseConflicts_(internals, changed, before)

@@ -6,21 +6,23 @@ import {
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
-import {
-  STOREFRONT_STUDIO_MODULE,
-  type StorefrontStudioService,
-} from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import {
   EntryEvents,
   storefrontStudioPublishEntryWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
-import { NO_IDS, rowsOf } from "../rows"
+import {
+  NO_IDS,
+  helpersOf,
+  requestsOf,
+  rowsOf,
+  slugLock,
+  until,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
-
-const URL = "/admin/content/entries"
 
 const TABLES = [
   "storefront_studio_entry",
@@ -72,57 +74,20 @@ storefrontStudioPublishEntryWorkflow.hooks.validate(async (input) => {
 })
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Config = { headers: Record<string, string> }
-    type Row = Record<string, any>
+  testSuite: (suite) => {
+    const { dbConnection, getContainer } = suite
+    const { service, signIn, atOnce } = helpersOf(suite)
+    const {
+      get,
+      post,
+      remove,
+      createPage: create,
+      publish,
+    } = requestsOf(suite, () => anna)
+
     let anna: Config
     let ben: Config
     let events: { name: string; data: unknown }[]
-
-    const service = () =>
-      getContainer().resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-
-    const signIn = async (first_name: string) => {
-      const email = `${first_name.toLowerCase()}@example.com`
-      const password = "supersecret"
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: { email, password } })
-      await createUserAccountWorkflow(getContainer()).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email, first_name },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password,
-      })
-      return { headers: { authorization: `Bearer ${data.token}` } }
-    }
-
-    /** The answer to a request, also when it is an error. */
-    const get = async (path: string, config: object = anna) =>
-      await api.get(`${URL}${path}`, config).catch(({ response }) => response)
-    const post = async (path: string, body: object, config: object = anna) =>
-      await api
-        .post(`${URL}${path}`, body, config)
-        .catch(({ response }) => response)
-    const remove = async (path: string, config: object = anna) =>
-      await api
-        .delete(`${URL}${path}`, config)
-        .catch(({ response }) => response)
-
-    const create = async (body: object = {}) => {
-      const { status, data } = await post("", { type: "page", ...body })
-      expect(status).toBe(200)
-      return data.entry
-    }
-    const publish = async (id: string, revision = 1) => {
-      const { status, data } = await post(`/${id}/publish`, { revision })
-      expect({ status, errors: data.errors }).toEqual({ status: 200 })
-      return data.entry
-    }
     /** A page that is live. */
     const createLive = async (title: string, slug: string, body = {}) =>
       await publish((await create({ title, slug, ...body })).id)
@@ -160,12 +125,6 @@ medusaIntegrationTestRunner({
         )
       )
 
-    const until = async (isDone: () => boolean | Promise<boolean>) => {
-      for (let tries = 0; tries < 100 && !(await isDone()); tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-      }
-    }
-
     /** The plugin's events up to that of a page published now, without it. */
     const eventsSoFar = async () => {
       const { id } = await createLive("Marker", "marker")
@@ -173,38 +132,6 @@ medusaIntegrationTestRunner({
         (data as { id: string }).id === id
       await until(() => events.some(isMarker))
       return events.filter((event) => !isMarker(event))
-    }
-
-    /**
-     * Holds the locks on these pages' addresses, starts the requests one by one,
-     * each when those before it wait for a lock, and then lets them go. So all
-     * have started before any can write, and the first in line goes first.
-     */
-    const atOnce = async <T>(slugs: string[], requests: (() => Promise<T>)[]) => {
-      const holder = await dbConnection.transaction()
-      for (const slug of slugs) {
-        await holder.raw(
-          "select pg_advisory_xact_lock(hashtextextended(?, 0))",
-          [`storefront_studio_slug:page:${slug}`]
-        )
-      }
-      const started: Promise<T>[] = []
-      let waiting = 0
-      for (const request of requests) {
-        started.push(request())
-        await until(async () => {
-          const { rows } = await dbConnection.raw(
-            `select count(*)::int as count from pg_stat_activity
-             where datname = current_database() and wait_event_type = 'Lock'`
-          )
-          waiting = rows[0].count
-          return waiting === started.length
-        })
-      }
-      await holder.commit()
-      const answers = await Promise.all(started)
-      expect(waiting).toBe(requests.length)
-      return answers
     }
 
     const record = async ({ name, data }: { name: string; data: unknown }) => {
@@ -449,7 +376,7 @@ medusaIntegrationTestRunner({
           code: "invalid_content",
           message: expect.any(String),
         })
-        expect(data.errors.map(({ path, code }) => [path, code])).toEqual([
+        expect(data.errors.map(({ path, code }: Row) => [path, code])).toEqual([
           ["slug", "slug_in_use"],
           ["title", "required"],
           [`blocks.${first.id}.fields.heading`, "required"],
@@ -518,7 +445,7 @@ medusaIntegrationTestRunner({
         })
 
         const answers = await atOnce(
-          ["about"],
+          [slugLock("about")],
           [
             () => post(`/${first.id}/publish`, { revision: 1 }),
             () => post(`/${second.id}/publish`, { revision: 1 }),
@@ -731,7 +658,7 @@ medusaIntegrationTestRunner({
         // Waits for the whole table, so nothing gets to read it between the
         // unpublish's commit and this delete.
         const deleteNext = async () =>
-          await dbConnection.transaction(async (transaction) => {
+          await dbConnection.transaction(async (transaction: Row) => {
             await transaction.raw(
               "lock table storefront_studio_entry in access exclusive mode"
             )
@@ -742,7 +669,7 @@ medusaIntegrationTestRunner({
           })
 
         const [answer] = await atOnce<any>(
-          ["about"],
+          [slugLock("about")],
           [() => post(`/${live.id}/unpublish`, {}), deleteNext]
         )
 
@@ -805,7 +732,7 @@ medusaIntegrationTestRunner({
       const second = await createLive("Second", "second")
 
       const answers = await atOnce(
-        ["first", "second"],
+        ["first", "second"].map(slugLock),
         [
           () => post(`/${first.id}/unpublish`, {}),
           () => remove(`/${second.id}`),

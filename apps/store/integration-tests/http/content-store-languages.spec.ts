@@ -1,20 +1,13 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
-import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
 import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import {
-  storefrontStudioCreateEntryWorkflow,
-  storefrontStudioPublishEntryWorkflow,
   storefrontStudioSaveDraftWorkflow,
   storefrontStudioSetPlacementWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import { helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -22,22 +15,28 @@ const HOME = "/store/content/home"
 const PAGES = "/store/content/entries/page"
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    type Storefront = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      medusa,
+      runCreate: create,
+      runPublish: publish,
+      setStoreLocales,
+      createChannels,
+      createStorefront,
+    } = helpersOf(suite)
+
     /** The ids of two sales channels. */
     let webshop: string
     let outlet: string
     /** Its key has both. */
-    let storefront: Storefront
-
-    const medusa = () => getContainer().resolve(Modules.TRANSLATION)
+    let storefront: Config
 
     /** The answer to a request, also when it is an error. */
     const get = async (path: string, headers: Record<string, string> = {}) =>
       await api
         .get(path, { headers: { ...storefront.headers, ...headers } })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     /** The entry at a page's address or on the homepage. */
     const visit = async (path: string): Promise<Row> => {
       const { status, data } = await get(path)
@@ -45,29 +44,8 @@ medusaIntegrationTestRunner({
       return data.entry
     }
     const german = "?locale=de-DE"
-
-    const create = async (content: object) => {
-      const { result } = await storefrontStudioCreateEntryWorkflow(
-        getContainer()
-      ).run({ input: { type: "page", content, user_id: null } })
-      return result.entry
-    }
-    const publish = async (id: string, revision = 1) => {
-      const { result } = await storefrontStudioPublishEntryWorkflow(
-        getContainer()
-      ).run({ input: { id, revision, user_id: null } })
-      return result.entry
-    }
     const createLive = async (content: object) =>
       await publish((await create(content)).id)
-
-    const setStoreLocales = async (...codes: string[]) => {
-      const stores = getContainer().resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: codes.map((locale_code) => ({ locale_code })),
-      })
-    }
     /** Changes German texts as Medusa's own screen does, without our checks. */
     const editInMedusa = async (
       id: string,
@@ -78,8 +56,8 @@ medusaIntegrationTestRunner({
         locale_code: "de-DE",
       })
       await medusa().updateTranslations({
-        id: found.id,
-        reference: found.reference,
+        id: found!.id,
+        reference: found!.reference,
         translations,
       })
     }
@@ -133,24 +111,8 @@ medusaIntegrationTestRunner({
     }
 
     beforeEach(async () => {
-      const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({
-        input: { salesChannelsData: [{ name: "Webshop" }, { name: "Outlet" }] },
-      })
-      ;[webshop, outlet] = ["Webshop", "Outlet"].map(
-        (name) => channels.find((channel) => channel.name === name)!.id
-      )
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [webshop, outlet] },
-      })
-      storefront = { headers: { "x-publishable-api-key": keys[0].token } }
+      ;[webshop, outlet] = await createChannels("Webshop", "Outlet")
+      storefront = await createStorefront(webshop, outlet)
       await setStoreLocales("fr-FR", "de-DE", "en-US")
     })
 
@@ -321,11 +283,11 @@ medusaIntegrationTestRunner({
         const { id, draft } = await createLive(about)
         const [hero, content] = draft.blocks
         await editInMedusa(id, { title: "  " })
-        await editInMedusa(hero.id!, {
+        await editInMedusa(hero.id, {
           heading: "Moin",
           button_link: "javascript:alert(1)",
         })
-        await editInMedusa(content.id!, { content: "<p>Seit 1990</p>" })
+        await editInMedusa(content.id, { content: "<p>Seit 1990</p>" })
 
         const entry = await visit(`${PAGES}/ueber-uns${german}`)
 
@@ -357,9 +319,9 @@ medusaIntegrationTestRunner({
 
       it("gives the original for a field that is switched off there", async () => {
         await createLive(about)
-        const [{ id }] = await medusa().listTranslationSettings({
+        const { id } = (await medusa().listTranslationSettings({
           entity_type: "storefront_studio_hero",
-        })
+        }))[0]!
         await medusa().updateTranslationSettings({ id, fields: ["heading"] })
 
         const { blocks } = await visit(`${PAGES}/ueber-uns${german}`)

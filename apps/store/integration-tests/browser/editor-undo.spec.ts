@@ -21,6 +21,7 @@ import {
   tab,
   toggle,
   watchChanges,
+  waitPastUndo,
 } from "./editor"
 import { hero, setStorefronts } from "./preview"
 import {
@@ -35,9 +36,6 @@ import {
 import { expect, openAdmin, PHONE, setLocales } from "./test"
 
 const DE = "de-DE"
-/** Longer than a pause in typing that makes another change. */
-const PAUSE = 1_200
-
 const test = base.extend<{
   /** Creates a page with these blocks, opens it, and gives back its id. */
   open: (...blocks: object[]) => Promise<string>
@@ -112,7 +110,7 @@ test("typing is undone and redone, with the keys and with the buttons", async ({
   await title.press("End")
   await title.pressSequentially(" us")
   await expect(address).toHaveValue("/about-us")
-  await page.waitForTimeout(PAUSE)
+  await waitPastUndo(page)
   await title.pressSequentially(" all")
   await expect(address).toHaveValue("/about-us-all")
   expect(await stored(id)).toMatchObject({ slug: "about-us-all" })
@@ -390,8 +388,6 @@ test("an undo opens the tab where it happened, also across a publish", async ({
 
 test.describe("with another language", () => {
   test.beforeEach(({ get, post }) => setLocales(get, post, DE))
-  test.afterEach(({ get, post }) => setLocales(get, post))
-
   test("an undo opens the language where it happened", async ({
     page,
     open,
@@ -563,7 +559,7 @@ test("an undo during a save or after a lost answer keeps what comes later", asyn
   await page.unrouteAll({ behavior: "wait" })
   await loseNextAnswer(page)
   const sent = watchChanges(page)
-  await page.waitForTimeout(PAUSE)
+  await waitPastUndo(page)
   await title.fill("Lost")
   await expect.poll(() => sent.length).toBe(1)
   await title.press("ControlOrMeta+z")
