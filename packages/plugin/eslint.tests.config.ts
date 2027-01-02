@@ -9,7 +9,7 @@ export default defineConfig([
     extends: [tseslint.configs.base],
     languageOptions: {
       parserOptions: {
-        project: ["./tsconfig.json", "./src/admin/tsconfig.json"],
+        project: ["./tsconfig.json", "./src/admin/tsconfig.tests.json"],
         tsconfigRootDir: import.meta.dirname,
       },
     },

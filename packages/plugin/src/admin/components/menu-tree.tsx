@@ -306,10 +306,12 @@ export const MenuTree = ({
 }
 
 /** The line is below the row before the place, or above the first one. */
-const lineOf = ({ rest }: Branch, { index }: TreePlace) =>
-  index > 0
-    ? { key: rest[index - 1].item.key, side: "after" }
-    : { key: rest[0].item.key, side: "before" }
+const lineOf = ({ rest }: Branch, { index }: TreePlace) => {
+  const before = rest[index - 1]
+  return before
+    ? { key: before.item.key, side: "after" }
+    : { key: rest[0]?.item.key ?? "", side: "before" }
+}
 
 // dnd-kit's own texts are in English. Ours are told by the tree.
 const nowhere = document.createElement("div")

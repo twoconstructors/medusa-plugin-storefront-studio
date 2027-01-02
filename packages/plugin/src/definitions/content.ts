@@ -543,7 +543,7 @@ function checkFields<
       const missing = group.filter((name) => isEmpty(result[name]))
       if (missing.length < group.length) {
         for (const name of missing) {
-          if (definition.fields[name].required) {
+          if (definition.fields[name]?.required) {
             // Reported above.
             continue
           }

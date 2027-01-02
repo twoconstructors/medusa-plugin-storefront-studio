@@ -23,7 +23,13 @@ export function useFileDrop(
   {
     accept = imageTypes.join(","),
     isSingle = false,
-  }: { accept?: string; isSingle?: boolean } = {}
+    isOff = false,
+  }: {
+    accept?: string
+    isSingle?: boolean
+    /** For a user who may not send any. A file that is dropped goes nowhere then. */
+    isOff?: boolean
+  } = {}
 ): {
   /** Whether files are held over it. */
   isOver: boolean
@@ -56,7 +62,7 @@ export function useFileDrop(
   }, [])
 
   const hold = (event: DragEvent) => {
-    if (hasFiles(event)) {
+    if (!isOff && hasFiles(event)) {
       event.preventDefault()
       event.dataTransfer.dropEffect = "copy"
       setOver(true)
@@ -75,7 +81,7 @@ export function useFileDrop(
       },
       onDrop: (event) => {
         setOver(false)
-        if (hasFiles(event)) {
+        if (!isOff && hasFiles(event)) {
           event.preventDefault()
           onFiles(droppedFiles(event.dataTransfer))
         }

@@ -1,7 +1,7 @@
 import type { Location } from "react-router-dom"
 import type { RecordKind } from "../../definitions/records"
 import { isRecord } from "../../definitions/is-record"
-import { READ_CONTENT } from "../../constants"
+import { READ_IMAGES, READ_MESSAGES, READ_PRODUCTS } from "../../constants"
 
 export const PAGES_PATH = "/storefront/pages"
 
@@ -143,11 +143,11 @@ export const sectionGroups: SectionGroup[] = [
       { label: "storefrontStudio.pages.title", path: PAGES_PATH },
       { label: "storefrontStudio.menus.title", path: MENUS_PATH },
       { label: "storefrontStudio.redirects.title", path: REDIRECTS_PATH },
-      { label: "storefrontStudio.media.title", path: MEDIA_PATH, permissions: ["file:read"] },
+      { label: "storefrontStudio.media.title", path: MEDIA_PATH, permissions: [READ_IMAGES] },
       {
         label: "storefrontStudio.messages.title",
         path: MESSAGES_PATH,
-        permissions: ["customer:read"],
+        permissions: [READ_MESSAGES],
       },
     ],
   },
@@ -164,7 +164,7 @@ export const sectionGroups: SectionGroup[] = [
       {
         label: "storefrontStudio.products.title",
         path: PRODUCTS_PATH,
-        permissions: ["product:read", READ_CONTENT],
+        permissions: READ_PRODUCTS,
       },
     ],
   },

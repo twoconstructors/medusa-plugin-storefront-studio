@@ -42,10 +42,11 @@ export type Branch = {
 
 export function branchAt(rows: Row[], key: string): Branch | undefined {
   const index = rows.findIndex(({ item }) => item.key === key)
-  if (index < 0) {
+  const row = rows[index]
+  if (!row) {
     return undefined
   }
-  const { depth } = rows[index]
+  const { depth } = row
   const end = rows.findIndex((row, at) => at > index && row.depth <= depth)
   const own = rows.slice(index, end < 0 ? undefined : end)
   return {
@@ -60,10 +61,10 @@ export function aboveOf(rows: Row[], key: string): string[] {
   const above: string[] = []
   const index = rows.findIndex(({ item }) => item.key === key)
   let depth = rows[index]?.depth ?? 0
-  for (let at = index - 1; at >= 0 && depth > 0; at--) {
-    if (rows[at].depth < depth) {
-      depth = rows[at].depth
-      above.push(rows[at].item.key)
+  for (const row of rows.slice(0, Math.max(0, index)).reverse()) {
+    if (row.depth < depth) {
+      depth = row.depth
+      above.push(row.item.key)
     }
   }
   return above
@@ -71,7 +72,7 @@ export function aboveOf(rows: Row[], key: string): string[] {
 
 /** How many levels it has below its first one. */
 const heightOf = ({ own }: Branch) =>
-  Math.max(...own.map(({ depth }) => depth)) - own[0].depth
+  Math.max(...own.map(({ depth }) => depth)) - (own[0]?.depth ?? 0)
 
 /**
  * How deep the branch can be before the row with the index. It never gets the items that
@@ -83,8 +84,9 @@ function depthsAt(
 ): { least: number; most: number } | undefined {
   const { rest } = branch
   const least = rest[index]?.depth ?? 0
+  const before = rest[index - 1]
   const most = Math.min(
-    index > 0 ? rest[index - 1].depth + 1 : 0,
+    before ? before.depth + 1 : 0,
     MAX_LEVELS - 1 - heightOf(branch)
   )
   return least <= most ? { least, most } : undefined
@@ -135,20 +137,17 @@ export function stepOf(branch: Branch, move: TreeMove): TreePlace | NoMove {
   const { index, depth } = place
   /** The nearest one before it on its level, with the same one above. */
   const previous = () => {
-    for (let at = index - 1; at >= 0 && rest[at].depth >= depth; at--) {
-      if (rest[at].depth === depth) {
-        return at
+    for (const [at, row] of [...rest.slice(0, index).entries()].reverse()) {
+      if (row.depth <= depth) {
+        return row.depth === depth ? at : undefined
       }
     }
     return undefined
   }
   /** Behind all that is deeper. */
   const endFrom = (start: number, least: number) => {
-    let end = start
-    while (end < rest.length && rest[end].depth >= least) {
-      end++
-    }
-    return end
+    const end = rest.findIndex((row, at) => at >= start && row.depth < least)
+    return end < 0 ? rest.length : end
   }
   switch (move) {
     case "up": {

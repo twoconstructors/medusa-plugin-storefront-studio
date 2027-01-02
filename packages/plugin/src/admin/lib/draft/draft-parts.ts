@@ -82,7 +82,7 @@ export function wholeAt(
     ? undefined
     : {
         ...(block !== undefined && { block }),
-        ...(list !== undefined && { item: { list, key } }),
+        ...(list !== undefined && key !== undefined && { item: { list, key } }),
       }
 }
 
@@ -152,7 +152,8 @@ function read(path: string): Part {
   const place = {
     owner: path.slice(0, path.length - inOwner.length),
     key,
-    ...(list !== undefined && { item: { list, key: itemKey } }),
+    ...(list !== undefined &&
+      itemKey !== undefined && { item: { list, key: itemKey } }),
   }
   return own.startsWith(FIELD)
     ? { ...place, locale, name: own.slice(FIELD.length), isField: true }

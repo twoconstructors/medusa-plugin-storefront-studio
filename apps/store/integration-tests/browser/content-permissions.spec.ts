@@ -1,7 +1,18 @@
 /** What the admin shows to a user whose role may do only a part of it with content. */
 import { mergeTests, type Page } from "@playwright/test"
 import { hero } from "./preview"
-import { editor, ENTRIES, field, richText, richTextBox, tab, watchChanges } from "./editor"
+import {
+  button,
+  editor,
+  ENTRIES,
+  field,
+  richText,
+  richTextBox,
+  tab,
+  toggle,
+  watchChanges,
+} from "./editor"
+import { altField, imageCard, pickerButton, storeImage, tile } from "./images"
 import { item, test as menusTest } from "./menus"
 import { test as recordsTest } from "./records"
 import { ALL_OF_CONTENT, actAs, MEDUSAS } from "./roles"
@@ -134,6 +145,85 @@ test("a role that may only read sees the lists, and why it can do no more", asyn
       name
     ).toHaveAttribute("aria-disabled", "true")
   }
+})
+
+test("images, messages and products ask for Medusa's own permissions", async ({
+  page,
+  request,
+  sql,
+}) => {
+  const id = await storeImage(request, "linen.png", { alt: "Linen" })
+  await sql(
+    `insert into storefront_studio_form_submission
+       (id, entry_id, entry_type, block_id, entry_title, name, email, message)
+     values ('sfmessage_1', 'sfentry_gone', 'page', 'sfcontact_gone', 'Contact',
+       'Anna Ozola', 'anna@example.com', 'Hello')`
+  )
+  await actAs(page, ALL_OF_CONTENT)
+  await openAdmin(page, "/storefront/media")
+  await expect(denied(page)).toBeVisible()
+  for (const [path, permission] of [
+    ["media", "file:read"],
+    [`media/${id}`, "file:read"],
+    ["messages", "customer:read"],
+    ["messages/sfmessage_1", "customer:read"],
+    ["products", "product:read"],
+  ]) {
+    await page.goto(`/app/storefront/${path}`)
+    await expect(denied(page), path).toBeVisible()
+    await expect(page.getByText(permission), path).toBeVisible()
+  }
+
+  // May be seen, and no more.
+  await page.unrouteAll()
+  await actAs(page, [...ALL_OF_CONTENT, ...MEDUSAS])
+  const changes = watchChanges(page)
+  await page.goto("/app/storefront/media")
+  await expect(off(page, "Upload")).toHaveAccessibleDescription(
+    "Your role in Medusa may not upload files. It needs the permission file:create."
+  )
+  await off(page, "Upload").click({ force: true })
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await page.getByRole("link", { name: /linen\.png/ }).click()
+  const drawer = page.getByRole("dialog")
+  await expect(drawer.getByLabel("Alt text")).toHaveValue("Linen")
+  await expect(drawer.getByLabel("Alt text")).not.toBeEditable()
+  for (const [name, text] of [
+    ["Save", "may not change files. It needs the permission file:update."],
+    ["Delete", "may not delete files. It needs the permission file:delete."],
+  ]) {
+    const action = drawer.getByRole("button", { name, exact: true })
+    await expect(action, name).toHaveAttribute("aria-disabled", "true")
+    await expect(action, name).toHaveAccessibleDescription(
+      `Your role in Medusa ${text}`
+    )
+  }
+
+  await page.goto("/app/storefront/messages")
+  await expect(page.getByRole("checkbox")).toHaveCount(0)
+  await page.getByRole("link", { name: "Anna Ozola" }).click()
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true })
+  ).toHaveAccessibleDescription(/It needs the permission customer:delete\.$/)
+  expect(changes).toEqual([])
+})
+
+test("in the editor, a role that may not upload still chooses an image", async ({
+  page,
+  post,
+  request,
+}) => {
+  await storeImage(request, "linen.png", { alt: "Linen" })
+  const id = await makePage(post)
+  await actAs(page, [...ALL_OF_CONTENT, ...MEDUSAS])
+  await openAdmin(page, `/storefront/pages/${id}`)
+  await toggle(page, "Hero: Linen from Riga").click()
+  await button(page, "Add image: Image").click()
+  await expect(pickerButton(page, "Upload")).toHaveAttribute("aria-disabled", "true")
+  await tile(page, "linen.png").click()
+  await expect(altField(page)).not.toBeEditable()
+  await pickerButton(page, "Use image").click()
+  await expect(imageCard(page, "Image")).toContainText("linen.png")
 })
 
 test("a role that may only read sees all of a page, and changes nothing", async ({

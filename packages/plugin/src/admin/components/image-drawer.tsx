@@ -12,6 +12,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import type { ContentError } from "../../definitions"
+import { useContentPermissions } from "../lib/api/content-permissions"
 import { useDefinitions } from "../lib/api/entries"
 import { changesOf, fileSize, type TypedTexts } from "../lib/draft/image-form"
 import {
@@ -30,6 +31,7 @@ import { isMissing, isRefusal } from "../lib/api/errors"
 import { useImageFailureText } from "../lib/texts/use-image-failure-text"
 import { useOriginalText } from "../lib/texts/use-original-text"
 import { asShown, useEntryNames } from "../lib/texts/use-page-title"
+import { ActionButton } from "./action-button"
 import { AskPrompt } from "./ask-prompt"
 import { DeleteImageDialog } from "./delete-image-dialog"
 import { FormField } from "./form-field"
@@ -157,6 +159,10 @@ const OpenedImageForm = ({
   const originalText = useOriginalText(languages?.original?.name)
   const save = useSaveImage(image)
   const isGone = isKnownGone || isMissing(save.error)
+  const { reasonNotTo } = useContentPermissions("file")
+  const notToSave = reasonNotTo("update")
+  const notToDelete = reasonNotTo("delete")
+  const isReadOnly = save.isPending || isGone || notToSave !== undefined
 
   /** `locale` is missing for the original. */
   const [form, setForm] = useState<TypedTexts & { locale?: string }>({})
@@ -197,7 +203,7 @@ const OpenedImageForm = ({
     save.reset()
   }
   const submit = () => {
-    if (save.isPending || isGone) {
+    if (isReadOnly) {
       return
     }
     if (!isUnsaved) {
@@ -243,7 +249,8 @@ const OpenedImageForm = ({
   const deleteButton = useRef<HTMLButtonElement>(null)
   const inUseId = useId()
   const isInUse = image.used_in.length > 0
-  const canDelete = !isInUse && !save.isPending
+  const canDelete =
+    !isInUse && !save.isPending && notToDelete === undefined
 
   let notice: string | undefined
   if (isGone) {
@@ -308,7 +315,7 @@ const OpenedImageForm = ({
                   ref={nameInput}
                   className="sfs-input"
                   autoComplete="off"
-                  readOnly={save.isPending || isGone}
+                  readOnly={isReadOnly}
                   value={typed.name ?? image.name}
                   onChange={(event) => type({ name: event.target.value })}
                 />
@@ -336,7 +343,7 @@ const OpenedImageForm = ({
                 autoComplete="off"
                 lang={language?.code}
                 placeholder={t("storefrontStudio.media.image.altExample")}
-                readOnly={save.isPending || isGone}
+                readOnly={isReadOnly}
                 value={
                   typed.alt ??
                   (language
@@ -354,26 +361,26 @@ const OpenedImageForm = ({
             </>
           )}
         </Drawer.Body>
+        {/* For the Enter key in a field. */}
+        <button type="submit" hidden />
         <Drawer.Footer>
           {!language && !isGone && (
             <div className="sfs-image-delete">
-              <Button
+              <ActionButton
                 ref={deleteButton}
-                type="button"
-                size="small"
                 variant={canDelete ? "transparent" : "secondary"}
-                className={canDelete ? "sfs-error" : "sfs-action"}
-                aria-disabled={!canDelete}
+                className={canDelete ? "sfs-error" : undefined}
+                // That it is in use is said beside it.
+                reason={isInUse ? undefined : notToDelete}
+                isBusy={!canDelete}
                 aria-describedby={isInUse ? inUseId : undefined}
                 onClick={() => {
-                  if (canDelete) {
-                    setWasInUse(false)
-                    onDeleting(true)
-                  }
+                  setWasInUse(false)
+                  onDeleting(true)
                 }}
               >
                 {t("storefrontStudio.media.image.delete")}
-              </Button>
+              </ActionButton>
               {isInUse && (
                 <span id={inUseId} className="sfs-hint text-ui-fg-muted">
                   {t("storefrontStudio.media.image.inUse")}
@@ -395,9 +402,13 @@ const OpenedImageForm = ({
             )}
           </Button>
           {!isGone && (
-            <Button type="submit" size="small" isLoading={save.isPending}>
+            <ActionButton
+              reason={notToSave}
+              isLoading={save.isPending}
+              onClick={submit}
+            >
               {t("storefrontStudio.media.image.save")}
-            </Button>
+            </ActionButton>
           )}
         </Drawer.Footer>
       </form>
@@ -480,7 +491,7 @@ const UsedIn = ({
       ) : (
         <ul className="sfs-image-uses shadow-elevation-card-rest rounded-lg">
           {entries.map((entry, index) => {
-            const { name, kind } = names[index]
+            const { name = "", kind } = names[index] ?? {}
             const Icon =
               entry.type === "settings" ? CogSixTooth : iconOf(entry.type)
             return (

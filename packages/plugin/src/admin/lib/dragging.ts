@@ -184,11 +184,12 @@ export class KeySensor implements SensorInstance {
     const { keys, target } = places
     const from = keys.indexOf(String(active))
     const to = (target ? keys.indexOf(target) : from) + by
-    const place = droppableRects.get(keys[to])
+    const key = keys[to]
+    const place = key === undefined ? undefined : droppableRects.get(key)
     if (!draggingNodeRect || !place) {
       return
     }
-    places.target = keys[to]
+    places.target = key
     this.start ??= draggingNodeRect
     const { left, top, height } = this.start
     /** Of the place, which moves when the form scrolls. */

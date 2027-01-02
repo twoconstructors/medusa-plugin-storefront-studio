@@ -38,10 +38,11 @@ export function fieldRows({
   const rows: FieldDescription[][] = []
   for (const field of fields) {
     const last = rows.at(-1)
-    const isAlone = [last?.[0], field].some(
+    const before = last?.[0]
+    const isAlone = [before, field].some(
       (one) => one && (one.kind === "list" || isDeciding({ fields }, one))
     )
-    if (last?.length === 1 && !isAlone && isPair(last[0], field)) {
+    if (before && last?.length === 1 && !isAlone && isPair(before, field)) {
       last.push(field)
     } else {
       rows.push([field])

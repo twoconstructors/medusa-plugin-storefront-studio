@@ -205,7 +205,7 @@ export function copyOf(
           )
         ),
       ],
-    }).blocks[0]
+    }).blocks[0]!
   )
 }
 

@@ -761,8 +761,9 @@ const useStateText = (originalName: string | undefined) => {
       isSwitched &&
         t(`storefrontStudio.editor.changes.${is_enabled ? "on" : "off"}`),
     ].filter((sentence) => sentence !== false)
-    return sentences.length === 1
-      ? sentences[0]
+    const [first, ...others] = sentences
+    return first !== undefined && others.length === 0
+      ? first
       : sentences.map((sentence) => `${sentence}.`).join(" ")
   }
 }
@@ -854,6 +855,7 @@ const Emphasized = ({
 }) => {
   const { t } = useTranslation()
   const names = Object.keys(values)
+  const shown = Object.values(values)
   const marked = Object.fromEntries(
     names.map((name, index) => [name, `${PLACE}${index}${PLACE}`])
   )
@@ -867,7 +869,7 @@ const Emphasized = ({
           key={index}
           className="txt-compact-small-plus text-ui-fg-base"
         >
-          {values[names[Number(part)]]}
+          {shown[Number(part)]}
         </strong>
       )
     )

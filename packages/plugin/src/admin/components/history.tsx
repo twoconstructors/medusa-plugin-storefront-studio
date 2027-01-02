@@ -179,7 +179,7 @@ const Versions = ({
                 }
                 isChosen={number === chosen?.number}
                 onClick={() =>
-                  onChoose({ ...version, newestRevision: versions[0].revision })
+                  onChoose({ ...version, newestRevision: (versions[0] ?? version).revision })
                 }
               />
               {number === chosen?.number && details}

@@ -1,10 +1,20 @@
 {
   "storefrontStudio": {
     "permissions": {
-      "read": "Your role in Medusa may not open content. It needs the permission {{permission}}.",
-      "create": "Your role in Medusa may not create content. It needs the permission {{permission}}.",
-      "update": "Your role in Medusa may not change content. It needs the permission {{permission}}.",
-      "delete": "Your role in Medusa may not delete content. It needs the permission {{permission}}.",
+      "storefront_content": {
+        "read": "Your role in Medusa may not open content. It needs the permission {{permission}}.",
+        "create": "Your role in Medusa may not create content. It needs the permission {{permission}}.",
+        "update": "Your role in Medusa may not change content. It needs the permission {{permission}}.",
+        "delete": "Your role in Medusa may not delete content. It needs the permission {{permission}}."
+      },
+      "file": {
+        "create": "Your role in Medusa may not upload files. It needs the permission {{permission}}.",
+        "update": "Your role in Medusa may not change files. It needs the permission {{permission}}.",
+        "delete": "Your role in Medusa may not delete files. It needs the permission {{permission}}."
+      },
+      "customer": {
+        "delete": "Your role in Medusa may not delete customers, and so no messages from visitors. It needs the permission {{permission}}."
+      },
       "readOnly": "You can only read this.",
       "refused": "Your role in Medusa may not do this. Ask whoever manages the roles."
     },

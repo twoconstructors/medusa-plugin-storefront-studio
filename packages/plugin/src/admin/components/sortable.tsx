@@ -114,7 +114,8 @@ export const Sortable = ({
       keys.indexOf(String(drag.active.id)),
       drag.collisionRect
     )
-    return [{ id: keys[to] }]
+    const id = keys[to]
+    return id === undefined ? [] : [{ id }]
   }
 
   const tell = (text: "pickedUp" | "over" | "putBack", key: string, at: number) =>

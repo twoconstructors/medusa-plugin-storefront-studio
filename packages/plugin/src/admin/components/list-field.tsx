@@ -204,9 +204,11 @@ export const ListField = ({
           >
             <ol className="sfs-list-items">
               {items.map((item, index) => {
+                // While it is dragged, what is shown is still on its way.
+                const shownItem = shownItems[index] ?? item
                 const { name, text, numbered } = nameOf(
                   definition,
-                  shownItems[index],
+                  shownItem,
                   shownOwner
                 )
                 return (
@@ -218,7 +220,7 @@ export const ListField = ({
                     name={name}
                     title={text}
                     numbered={numbered}
-                    value={valueOf(definition, shownItems[index], text)}
+                    value={valueOf(definition, shownItem, text)}
                     path={path}
                     refused={refused}
                     problems={problems}

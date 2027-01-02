@@ -1,5 +1,5 @@
 import { Component } from "@medusajs/icons"
-import { isBuiltIn, PICTURES, type Bar as BarOf } from "../lib/block-pictures"
+import { PICTURES, type Bar as BarOf } from "../lib/block-pictures"
 
 /** The icon of a block, which is the same for all that a store adds. */
 export const BlockIcon = ({ type }: { type: string }) => (
@@ -10,14 +10,14 @@ export const BlockIcon = ({ type }: { type: string }) => (
 
 /** The same without a box around it, such as in a line of text. */
 export const TypeIcon = ({ type }: { type: string }) => {
-  const Icon = isBuiltIn(type) ? PICTURES[type].icon : Component
+  const Icon = PICTURES[type]?.icon ?? Component
   return <Icon />
 }
 
 /** A small drawing of what a block looks like in a page. */
 export const BlockThumbnail = ({ type }: { type: string }) => (
   <svg aria-hidden viewBox="0 0 160 88" className="sfs-thumbnail">
-    {isBuiltIn(type) ? (
+    {PICTURES[type] ? (
       PICTURES[type].bars.map((bar, index) => <Bar key={index} bar={bar} />)
     ) : (
       <>

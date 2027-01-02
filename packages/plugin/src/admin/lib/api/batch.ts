@@ -25,7 +25,7 @@ export async function findIds(
     { ...query, fields: "id", offset: 0, limit: MAX_BATCH },
     BATCH_TIMEOUT
   )
-  return answer[key].map(({ id }) => id)
+  return (answer[key] ?? []).map(({ id }) => id)
 }
 
 /**

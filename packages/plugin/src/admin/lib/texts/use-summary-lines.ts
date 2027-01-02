@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../../definitions"
-import { groupChanges, ownListOf, type Change } from "../draft/changes"
+import { type ChangeGroup, groupChanges, ownListOf, type Change } from "../draft/changes"
 import { listOfItems } from "./definitions"
 import type { DraftState } from "../draft/draft-store"
 import { isForSearch } from "../draft/edited-type"
@@ -96,7 +96,7 @@ export function useSummaryLines(
 
   const noteOf = ({ kind }: Change) => (NOTES.includes(kind) ? kind : "changed")
 
-  const textOfBlock = (group: Change[]): string => {
+  const textOfBlock = (group: ChangeGroup): string => {
     const [first] = group
     const block = blockOf(first)
     if (first.kind === "added" && !("item" in first)) {
@@ -136,7 +136,7 @@ export function useSummaryLines(
     return parts.join(", ")
   }
 
-  const lines = groups.map((group): SummaryLine => {
+  const lineOf = (group: ChangeGroup): SummaryLine => {
     const [first] = group
     const block = blockOf(first)
     const locale = "locale" in first ? first.locale : undefined
@@ -170,16 +170,19 @@ export function useSummaryLines(
       text: textOfBlock(group),
       block: block.type,
     }
-  })
+  }
   // As drawn: what is for search engines comes after the blocks of the page.
-  const rank = (index: number) =>
-    "locale" in groups[index][0] && groups[index][0].locale !== undefined
+  const rankOf = ([first]: ChangeGroup, { kind }: SummaryLine) =>
+    "locale" in first && first.locale !== undefined
       ? 2
-      : lines[index].kind === "search"
+      : kind === "search"
         ? 1
         : 0
-  return lines
-    .map((line, index) => ({ line, rank: rank(index) }))
+  return groups
+    .map((group) => {
+      const line = lineOf(group)
+      return { line, rank: rankOf(group, line) }
+    })
     .sort((a, b) => a.rank - b.rank)
     .map(({ line }) => line)
 }

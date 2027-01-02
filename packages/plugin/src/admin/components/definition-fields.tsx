@@ -76,11 +76,13 @@ export const DefinitionFields = ({
       // It stops a publish all the same.
       misfitOf(field, values[field.name]) !== undefined
     const row = wholeRow.filter(isShown)
-    if (row.length === 0) {
+    const [first] = row
+    if (!first) {
       return null
     }
-    if (row[0].kind === "list") {
-      return <Fragment key={row[0].name}>{listOf?.(row[0])}</Fragment>
+    const { name, kind } = first
+    if (kind === "list") {
+      return <Fragment key={name}>{listOf?.(first)}</Fragment>
     }
     const elements = row.map((field) => (
       <DefinitionField
@@ -101,7 +103,6 @@ export const DefinitionFields = ({
         onChange={(value, isTyped) => onChange(field.name, value, isTyped)}
       />
     ))
-    const [{ name, kind }] = row
     // These are short, so that they have half a row also when they are alone.
     return row.length === 1 && kind !== "number" && kind !== "date" ? (
       elements

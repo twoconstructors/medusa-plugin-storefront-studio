@@ -357,7 +357,11 @@ function productIdsIn(
   values: BlockValues
 ): string[] {
   const field = definition.fields[name]
-  if (field.kind === "list" || !isInUse(definition, field, values)) {
+  if (
+    !field ||
+    field.kind === "list" ||
+    !isInUse(definition, field, values)
+  ) {
     return []
   }
   const parsed = field.parse(values[name] ?? field.empty)

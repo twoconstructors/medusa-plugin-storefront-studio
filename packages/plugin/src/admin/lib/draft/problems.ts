@@ -279,7 +279,7 @@ function hiddenOf(
   const inOwner = inBlock?.[2] ?? path
   const inList = /^fields\.([^.]+)(.*)$/.exec(inOwner)
   if (inList) {
-    const [, name, inItem] = inList
+    const [, name = "", inItem = ""] = inList
     const field = owner?.fields.find((field) => field.name === name)
     const locale = /\.translations\.([^.]+)\./.exec(inItem)?.[1]
     const item = itemsOf(inBlock ? block : content, name).find(({ id }) =>

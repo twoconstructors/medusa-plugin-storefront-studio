@@ -438,8 +438,9 @@ const useJoin = () => {
   const { t } = useTranslation()
   return (texts: (string | false)[]): string => {
     const said = texts.filter((text) => text !== false)
-    return said.length === 1
-      ? said[0]
+    const [first, ...others] = said
+    return first !== undefined && others.length === 0
+      ? first
       : said
           .map((text) => t("storefrontStudio.pages.homepage.sentence", { text }))
           .join(" ")

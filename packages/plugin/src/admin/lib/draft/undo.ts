@@ -221,7 +221,7 @@ export function undoKeyOf({
   // A keyboard with other letters, such as Greek ones, has the key at its place.
   const letter = /^[a-z]$/i.test(key)
     ? key.toLowerCase()
-    : /^Key([A-Z])$/.exec(code)?.[1].toLowerCase()
+    : /^Key([A-Z])$/.exec(code)?.[1]?.toLowerCase()
   if (letter === "z") {
     return shiftKey ? "redo" : "undo"
   }

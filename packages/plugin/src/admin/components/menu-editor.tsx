@@ -302,7 +302,8 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
       { title: "", slug: "", fields: { [ITEMS]: [item] }, blocks: [] },
       [locale],
       { type: definition, blockTypes }
-    )[0]
+      // One for each language that is asked for.
+    )[0]!
 
   const change = (update: (items: EditedItem[]) => EditedItem[], key: string) =>
     store.changeItems(listPath, update, itemPath(listPath, key))

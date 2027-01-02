@@ -321,7 +321,7 @@ export const useVersions = (id: string) =>
             .map((version) => [version.number, version])
         ).values(),
       ],
-      isLive: pages[0].isLive,
+      isLive: pages[0]?.isLive ?? false,
     }),
   })
 

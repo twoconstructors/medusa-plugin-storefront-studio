@@ -737,7 +737,8 @@ export class DraftStore<Entry extends StoredEntry> {
     }
     this.failed = "restore"
     if ("errors" in result) {
-      this.failure = { reason: "refused", error: result.errors[0] }
+      const [error = { message: "" }] = result.errors
+      this.failure = { reason: "refused", error }
       return true
     }
     const { failure } = result

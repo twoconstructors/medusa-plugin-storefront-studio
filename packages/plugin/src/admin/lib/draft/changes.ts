@@ -191,19 +191,23 @@ export function withoutAddedParts(changes: Change[]): Change[] {
   )
 }
 
+/** At least one, or there is no group. */
+export type ChangeGroup = [Change, ...Change[]]
+
 /**
  * The changes in groups, for one line each: all that is different in one block, or in
  * one list of the entry itself, in the original or in one language. What is in
  * neither is a group of its own.
  */
-export function groupChanges(changes: Change[]): Change[][] {
-  const groups = new Map<string, Change[]>()
+export function groupChanges(changes: Change[]): ChangeGroup[] {
+  const groups = new Map<string, ChangeGroup>()
   changes.forEach((change, index) => {
     const owner =
       ("block" in change ? change.block?.key : undefined) ?? ownListOf(change)
     const locale = "locale" in change ? change.locale : undefined
     const name = owner ? `${owner} ${locale ?? ""}` : String(index)
-    groups.set(name, [...(groups.get(name) ?? []), change])
+    const group = groups.get(name)
+    groups.set(name, group ? [...group, change] : [change])
   })
   return [...groups.values()]
 }
@@ -237,7 +241,7 @@ function compareOrder<Thing extends { key: string }>(
   const oldOrder = stored.filter(({ key }) => now.has(key))
   return {
     gone: stored.filter(({ key }) => !now.has(key)),
-    isMoved: order.some(({ key }, index) => key !== oldOrder[index].key),
+    isMoved: order.some(({ key }, index) => key !== oldOrder[index]?.key),
   }
 }
 

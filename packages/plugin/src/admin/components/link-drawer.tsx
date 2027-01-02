@@ -269,11 +269,12 @@ export const LinkChoiceFields = ({
             </Select.Trigger>
             <Select.Content className="sfs-options">
               {kinds.map((kind, index) => {
+                const before = kinds[index - 1]
                 const Icon = linkIconOf(kind)
                 return (
                   <Fragment key={kind}>
-                    {index > 0 &&
-                      groupOf(kinds[index - 1]) !== groupOf(kind) && (
+                    {before !== undefined &&
+                      groupOf(before) !== groupOf(kind) && (
                         <Select.Separator />
                       )}
                     <Select.Item value={kind}>

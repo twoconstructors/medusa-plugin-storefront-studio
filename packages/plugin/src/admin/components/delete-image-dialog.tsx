@@ -72,11 +72,12 @@ const EarlierVersions = ({
 }) => {
   const { t } = useTranslation()
   const titles = useEntryNames(entries, types).map(({ name }) => name)
+  const [first, ...others] = entries
   return (
     <p>
-      {entries.length === 1
+      {first && others.length === 0
         ? t("storefrontStudio.media.image.confirmDelete.earlier", {
-            count: entries[0].count,
+            count: first.count,
             title: titles[0],
           })
         : t("storefrontStudio.media.image.confirmDelete.earlierOfSeveral", {

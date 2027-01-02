@@ -3,6 +3,7 @@ import { Button, clx, Drawer, Heading, Skeleton, Text, toast } from "@medusajs/u
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useLocation, useNavigate } from "react-router-dom"
+import { useContentPermissions } from "../lib/api/content-permissions"
 import { touched } from "../lib/api/query-keys"
 import { useRefresh } from "../lib/api/request"
 import { useLanguages } from "../lib/api/languages"
@@ -19,6 +20,7 @@ import { MESSAGES_PATH } from "../lib/sections"
 import { useWholeDate } from "../lib/texts/use-edited-at"
 import { isMissing } from "../lib/api/errors"
 import { usePageTitle } from "../lib/texts/use-page-title"
+import { ActionButton } from "./action-button"
 import { ConfirmDialog } from "./confirm-dialog"
 import { LoadFailure } from "./load-failure"
 import { MESSAGES_HEADING_ID, messageLinkId } from "./message-list"
@@ -33,6 +35,7 @@ export const MessageDrawer = ({ messageId }: { messageId: string }) => {
   const deleteForbidden = useForbidden(
     "storefrontStudio.messages.message.confirmDelete.forbidden"
   )
+  const notToDelete = useContentPermissions("customer").reasonNotTo("delete")
   const refresh = useRefresh(touched.messages)
   const languages = useLanguages()
   const channels = useSalesChannels()
@@ -84,16 +87,15 @@ export const MessageDrawer = ({ messageId }: { messageId: string }) => {
             />
             <Drawer.Footer className="sfs-message-actions">
               <div className="sfs-image-delete">
-                <Button
+                <ActionButton
                   ref={deleteButton}
-                  type="button"
-                  size="small"
-                  variant="transparent"
-                  className="sfs-error"
+                  variant={notToDelete ? "secondary" : "transparent"}
+                  className={notToDelete ? undefined : "sfs-error"}
+                  reason={notToDelete}
                   onClick={() => setDeleting(message)}
                 >
                   {t("storefrontStudio.messages.message.delete")}
-                </Button>
+                </ActionButton>
               </div>
               <Button size="small" asChild>
                 <a href={replyLink(message.email)}>
