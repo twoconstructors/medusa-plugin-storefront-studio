@@ -64,6 +64,7 @@ export const MessageList = () => {
   ]
   const list = useListQuery({ filters, orders, defaultOrder: "-created_at" })
   const messages = useMessages(list.request, { enabled: list.isReady })
+  const keepDays = messages.data?.keep_days
   // Then there is nothing to search or sort.
   const isEmpty =
     messages.data?.count === 0 &&
@@ -90,6 +91,8 @@ export const MessageList = () => {
           </div>
           <Text size="small" leading="compact" className="text-ui-fg-muted">
             {t("storefrontStudio.messages.text")}
+            {typeof keepDays === "number" &&
+              ` ${t("storefrontStudio.messages.kept", { count: keepDays })}`}
           </Text>
         </div>
       </div>

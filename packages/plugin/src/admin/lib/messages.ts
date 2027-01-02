@@ -37,9 +37,12 @@ export const useMessages = (
   useQuery({
     queryKey: [QUERY_KEY, "messages", query],
     queryFn: () =>
-      sdk.client.fetch<{ form_messages: Message[]; count: number }>(MESSAGES, {
-        query,
-      }),
+      sdk.client.fetch<{
+        form_messages: Message[]
+        count: number
+        /** After how many days a message is deleted. `null` for never. */
+        keep_days: number | null
+      }>(MESSAGES, { query }),
     placeholderData: keepPreviousData,
     enabled,
     // They arrive without anything that happens here.

@@ -137,7 +137,19 @@ options: {
 
 Over the limit, a message is refused and not stored, [the route](#post-storecontentformsentry_idblock_id) answers with a `429`, and the server's log says so. The hour is always the last 60 minutes, and a message that an admin deletes does not count any more.
 
-The limit protects your database and your mailbox. It does not tell one visitor from another, so a script can use it up and keep real visitors out for that time. A limit for each visitor's address belongs in front of your server, in a proxy or your hosting service.
+The limit protects your database and your mailbox. It does not tell one visitor from another, so a script can use it up and keep real visitors out for that time. A limit for each visitor's address belongs in front of your server, in a proxy or your hosting service. A captcha goes into [a check of your own](#check-a-form-message-before-it-is-stored).
+
+### How long messages are kept
+
+Form messages are personal data, and stay until someone deletes them. To have the old ones deleted by themselves, say after how many days:
+
+```ts
+options: {
+  forms: { keepDays: 365 },
+}
+```
+
+**This is permanent, and holds for the messages that you have already:** the first run deletes all that are older. A scheduled job of Medusa does it once a day, at 3:00 in the time of the server, which has to run then in [the worker mode](https://docs.medusajs.com/learn/production/worker-mode) `shared`, which is the default, or `worker`. What a run misses, the next one deletes. Above the list, the admin says how long messages are kept. An email that you got about a message stays in your mailbox.
 
 ### Newer versions
 
@@ -639,7 +651,7 @@ Click an image to open it. It has an address of its own, such as `/app/storefron
 - **Find messages** by searching names, email addresses and texts, by filtering on sales channel and date, and by sorting. All of it is in the address.
 - **Click a name** to read the message. It has an address of its own, such as `/app/storefront/messages/sfmessage_01…`.
 - **Reply by email** opens your own mail program with the visitor's address. The plugin does not send or keep your answer.
-- **Delete** removes a message for good, also from the database. Nothing else does: a message stays when its page is changed or deleted. It is personal data, so delete it when you no longer need it.
+- **Delete** removes a message for good, also from the database. A message stays when its page is changed or deleted. It is personal data, so delete it when you no longer need it, or have the old ones [deleted by themselves](#how-long-messages-are-kept).
 - **In a store with Medusa's roles,** a user needs the permission to read customers to see the messages, and the one to delete customers to delete them.
 
 You can also get [an email about each message](#emails-about-form-messages).
@@ -1066,6 +1078,7 @@ All three texts are required. A `name` can have 200 characters, an `email` 254 a
 - **`website` is a trap for bots.** Add a field with this name that people do not see and cannot reach with the keyboard, and send what is in it. When it is filled in, the answer is the same, but the message is dropped, and the server's log says so without its texts. It stops simple bots only.
 - **A form that is at [its limit](#the-limit-of-a-form)** answers with a `429` with `code: "too_many_messages"`, and the message is not stored. Ask the visitor to try again later, and keep what they wrote.
 - **When a field is wrong,** the answer is a `400` with `code: "invalid_form"` and all that is wrong as `errors`, each with the field as its `path`, a `code` and a `message` in English. The codes are `required`, `too_long`, `invalid_email`, `invalid_type`, `invalid_text` for characters that cannot be saved, and `unknown_field`. Translate them by their code.
+- **`additional_data`** is optional, and goes to [a check of your own](#check-a-form-message-before-it-is-stored), such as the token of a captcha. It is not stored. When your check refuses the message, the answer has the `type` and the `message` of its error, and by default the status `400`.
 - **The form has to be one that the visitor can see:** the page is published and in one of the request's channels, and the block is shown in the language. Anything else gives the usual `404`, so a form in [a preview](#preview-a-draft) cannot be sent.
 - **Send `locale` in the same way** as for the page, so that the message says in which language it was written, and `sales_channel_id` if you use it there. A key with several channels and no `sales_channel_id` leaves the channel of the message unknown, unless the page is in only one of them.
 
@@ -1611,11 +1624,12 @@ What visitors sent through a contact form. A role of Medusa needs the permission
   ],
   "count": 1,
   "offset": 0,
-  "limit": 20
+  "limit": 20,
+  "keep_days": null
 }
 ```
 
-`entry_title` is the page's title when the message was sent, or the product's for a description. The page itself can be gone. `locale` is `null` for the original, and `sales_channel_id` when it is not known. The list takes `q`, which looks in the three texts and the page's title, `entry_id` and `sales_channel_id` with one value or several, `created_at` with `$gte`, `$gt`, `$lte` and `$lt`, `limit`, `offset`, and `order`: `created_at` or `name`, with a leading `-` for descending. With `fields=id`, the messages have only their `id`, and `limit` can be up to 10,000 in place of 100.
+`keep_days` is [after how many days](#how-long-messages-are-kept) messages are deleted, or `null` for never. `entry_title` is the page's title when the message was sent, or the product's for a description. The page itself can be gone. `locale` is `null` for the original, and `sales_channel_id` when it is not known. The list takes `q`, which looks in the three texts and the page's title, `entry_id` and `sales_channel_id` with one value or several, `created_at` with `$gte`, `$gt`, `$lte` and `$lt`, `limit`, `offset`, and `order`: `created_at` or `name`, with a leading `-` for descending. With `fields=id`, the messages have only their `id`, and `limit` can be up to 10,000 in place of 100.
 
 ### Content types and blocks
 
@@ -1783,7 +1797,28 @@ storefrontStudioPublishEntryWorkflow.hooks.validate(async ({ type, content }) =>
 })
 ```
 
-The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow`, `storefrontStudioDeleteImageWorkflow`, `storefrontStudioCreateRedirectsWorkflow`, `storefrontStudioUpdateRedirectsWorkflow`, `storefrontStudioDeleteRedirectsWorkflow`, which each take several at once, `storefrontStudioImportRedirectsWorkflow`, which [waits to be confirmed](#import-redirects-from-a-file), `storefrontStudioDeleteFormMessageWorkflow`, `storefrontStudioDeleteFormMessagesWorkflow` for several, and `storefrontStudioSubmitFormWorkflow`, which does not check whether the form is live. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
+## Check a form message before it is stored
+
+`storefrontStudioSubmitFormWorkflow` has a hook `validate` too, for a captcha or a rule of your own. It gets the `place` of the form, with its `entry_id` and `block_id`, the `fields` with the visitor's `name`, `email` and `message`, and the `additional_data` that your storefront sent beside them. Throw a `MedusaError` to refuse the message: nothing is stored, and the storefront gets the error's message, so leave out of it what a visitor should not read. What the trap caught and what has wrong fields does not reach the hook. [The limit of the form](#the-limit-of-a-form) is counted after it, so a visitor who gets a `429` has used the token of a captcha and needs a new one to send again.
+
+```ts
+// src/workflows/hooks/validate-form-message.ts
+import { MedusaError } from "@medusajs/framework/utils"
+import { storefrontStudioSubmitFormWorkflow } from "medusa-plugin-storefront-studio/workflows"
+import { isSolved } from "../../lib/captcha"
+
+storefrontStudioSubmitFormWorkflow.hooks.validate(async ({ additional_data }) => {
+  if (!(await isSolved(additional_data?.captcha))) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "Solve the captcha first.")
+  }
+})
+```
+
+`isSolved` is your own code, which asks the captcha's service. To have the shape of `additional_data` checked before the hook, name it with [`additionalDataValidator`](https://docs.medusajs.com/learn/fundamentals/api-routes/additional-data) for the route `/store/content/forms/:entry_id/:block_id`, as for Medusa's own routes.
+
+## Other workflows
+
+The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow`, `storefrontStudioDeleteImageWorkflow`, `storefrontStudioCreateRedirectsWorkflow`, `storefrontStudioUpdateRedirectsWorkflow`, `storefrontStudioDeleteRedirectsWorkflow`, which each take several at once, `storefrontStudioImportRedirectsWorkflow`, which [waits to be confirmed](#import-redirects-from-a-file), `storefrontStudioDeleteFormMessageWorkflow`, `storefrontStudioDeleteFormMessagesWorkflow` for several, `storefrontStudioDeleteOldFormMessagesWorkflow`, which deletes what is past [`keepDays`](#how-long-messages-are-kept), and `storefrontStudioSubmitFormWorkflow`, which does not check whether the form is live. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
 
 `storefrontStudioDeleteChannelEntryWorkflow` deletes the [site settings](#site-settings) of a sales channel that is gone. The plugin runs it by itself for each channel that is deleted in Medusa. Run it only for settings that were left over after an error. The server's log then names the channel:
 

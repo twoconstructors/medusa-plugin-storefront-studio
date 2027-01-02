@@ -1016,6 +1016,8 @@
     "messages": {
       "title": "Form messages",
       "text": "Sent through the contact form on your pages.",
+      "kept_one": "Each is deleted for good after {{count}} day.",
+      "kept_other": "Each is deleted for good after {{count}} days.",
       "loading": "Loading the messages",
       "error": "The messages could not be loaded",
       "forbidden": "Your role in Medusa may not see customers, and so no messages from visitors.",

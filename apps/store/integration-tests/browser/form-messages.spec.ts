@@ -159,6 +159,29 @@ test("the list has what visitors sent, the last one first", async ({
   ])
 })
 
+test("the list says how long messages are kept, when they are not for good", async ({
+  page,
+  addMessage,
+}) => {
+  await addMessage("Anna")
+  await openAdmin(page, PATH)
+  await expect(names(page)).toHaveText(["Anna"])
+  await expect(page.getByText("is deleted for good after")).toHaveCount(0)
+
+  // The store of these tests keeps them.
+  await page.route(`${MESSAGES}?*`, async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), keep_days: 30 },
+    })
+  })
+  await page.reload()
+  await expect(
+    page.getByText("Each is deleted for good after 30 days.")
+  ).toBeVisible()
+})
+
 test("a store with one sales channel does not name it", async ({
   page,
   addMessage,

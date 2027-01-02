@@ -147,7 +147,7 @@ Go through this list before editors begin on the live store:
 - [ ] **The preview page loads no analytics** or other third-party scripts, because its address has the token.
 - [ ] **The contact form has a limit for each visitor** in front of `/store/content/forms`, in your proxy or hosting service. The plugin takes [60 messages in an hour](../../packages/plugin/README.md#the-limit-of-a-form) for each form, and a script can use those up.
 - [ ] **Whoever can read the access logs of your storefront's host may see drafts.** The address of the preview page is in them, with its token. A token opens one draft for 15 minutes, so keep these logs to people who may see drafts, and do not send them on to other services.
-- [ ] **Somebody reads the form messages:** in the admin, or [by email](../../packages/plugin/README.md#emails-about-form-messages), which needs a notification provider. The messages are personal data, so delete the old ones.
+- [ ] **Somebody reads the form messages:** in the admin, or [by email](../../packages/plugin/README.md#emails-about-form-messages), which needs a notification provider. The messages are personal data: [`forms.keepDays`](../../packages/plugin/README.md#how-long-messages-are-kept) deletes the old ones by itself.
 - [ ] **The cache is dropped after a change,** if your storefront has one. [The example](../../packages/storefront/README.md#cached-pages) shows how, and [the events](../../packages/plugin/README.md#react-to-changes) say what has changed.
 - [ ] **There is a homepage,** published for all sales channels, and the site settings and menus are published too.
 
