@@ -2,6 +2,8 @@
 
 Content pages, a blog, navigation menus, rich product descriptions and site settings for a [Medusa](https://medusajs.com) store: drafts, publishing, history, translations with an address in each language, sales channels with a homepage each, and a Store API to read it all from a storefront.
 
+> **Beta.** Until version 1.0.0, any API can change between versions. What breaks is in [the changelog](../../CHANGELOG.md), and always comes with a new middle number, such as 0.5.0. npm does not install one by itself when your `package.json` has a range such as `^0.4.0`.
+
 This is the reference: every option, screen, route, event and hook. To begin, read the [guide for developers](../../docs/guides/developers.md), from a new store to a live one. The people who write the content have [a guide for editors](../../docs/guides/editors.md).
 
 - **[In the admin](#the-storefront-section):** pages from seven kinds of blocks, [a blog](#the-blog), [menus](#menus-in-the-admin), [redirects](#redirects-in-the-admin), [product descriptions](#product-descriptions), [the content of collections and categories](#collections-and-categories), [site settings](#site-settings), [media](#media) and [messages from visitors](#messages-from-visitors), with [an editor](#the-editor) that translates, previews and publishes.

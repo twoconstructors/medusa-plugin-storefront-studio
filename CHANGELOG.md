@@ -1,6 +1,6 @@
 # Changelog
 
-Each version has what a store notices, and **what an update asks of it** in bold. Before `1.0.0`, a new middle number can break something, and the last number never does. `medusa-plugin-storefront-studio` and `medusa-storefront-studio-react` always have the same version.
+Both packages are a beta until `1.0.0`: any API can change between versions. Each version has what a store notices, and **what an update asks of it** in bold. Before `1.0.0`, a new middle number can break something, and the last number never does. `medusa-plugin-storefront-studio` and `medusa-storefront-studio-react` always have the same version.
 
 ## Unreleased
 
@@ -15,6 +15,7 @@ The fourth release: limits and cleaning up for contact forms, deleting several r
 
 What is new:
 
+- **Both packages are now marked as a beta,** until version 1.0.0. Nothing changes in how versions work: a break comes only with a new middle number, and it is described here.
 - **Old form messages can be deleted by themselves.** Say after how many days with [`forms: { keepDays }`](packages/plugin/README.md#how-long-messages-are-kept). Without it, nothing changes, and messages stay until someone deletes them.
 - **A check of your own for the contact form,** such as a captcha: [the hook `validate`](packages/plugin/README.md#check-a-form-message-before-it-is-stored) gets each message and the `additional_data` from your storefront before it is stored, and can refuse it.
 - **Several redirects or form messages can be deleted at once.** Both lists have checkboxes, and a bar that deletes what is selected, up to all that a search finds. In the admin API, `POST /admin/content/redirects/batch` and `POST /admin/content/form-messages/batch` [delete up to 10,000](packages/plugin/README.md#delete-several), all or none, and both lists take `fields=id` with a `limit` of up to 10,000. The new workflow is `storefrontStudioDeleteFormMessagesWorkflow` (D31).
