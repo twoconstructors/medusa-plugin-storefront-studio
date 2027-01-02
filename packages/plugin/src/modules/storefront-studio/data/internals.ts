@@ -26,6 +26,9 @@ export type Dependencies = {
   configModule?: { modules?: Record<string, unknown> }
   baseRepository: { serialize<Result>(data: unknown): Promise<Result> }
   storefrontStudioEntryService: InternalService<EntryRow>
+  storefrontStudioEntryLocaleService: InternalService<
+    InferTypeOf<typeof models.StorefrontStudioEntryLocale>
+  >
   storefrontStudioEntryVersionService: InternalService<
     InferTypeOf<typeof models.StorefrontStudioEntryVersion>
   >
@@ -46,8 +49,11 @@ export type Dependencies = {
 
 /** What the service gives of itself, as it is when it is used. */
 type OfService = {
-  /** For its generated methods, and for public ones, with a transaction of their own. */
-  service: StorefrontStudioService
+  /**
+   * For public methods with a transaction of their own. Its generated ones are left
+   * out on purpose: each emits all events so far, also before the commit.
+   */
+  service: Pick<StorefrontStudioService, "removeProductFrom" | "retrieveEntry">
   options: () => PluginOptions
 }
 
@@ -84,6 +90,7 @@ export function makeInternals(
     logger: container.logger,
     repository: container.baseRepository,
     entries: container.storefrontStudioEntryService,
+    locales: container.storefrontStudioEntryLocaleService,
     /** Its `upsert` replaces `content` whole; a generated update merges it. */
     versions: container.storefrontStudioEntryVersionService,
     formMessages: container.storefrontStudioFormSubmissionService,
@@ -93,6 +100,16 @@ export function makeInternals(
     placements: container.storefrontStudioPlacementService,
     redirects: container.storefrontStudioRedirectService,
     translations: container.storefrontStudioEntryTranslationService,
+
+    /** Plain copies of a table's rows, as a generated method has them. */
+    async list<Row extends object>(
+      table: InternalService<Row>,
+      ...query: Parameters<InternalService<Row>["list"]>
+    ): Promise<Row[]> {
+      return await container.baseRepository.serialize<Row[]>(
+        await table.list(...query)
+      )
+    },
 
     get options(): PluginOptions {
       return options()

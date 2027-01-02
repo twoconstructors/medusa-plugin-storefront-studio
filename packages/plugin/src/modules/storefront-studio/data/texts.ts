@@ -102,7 +102,7 @@ export async function readTextState_(
   id: string,
   sharedContext: Context
 ): Promise<TextState> {
-  const entry = await findEntry(internals.service, id, sharedContext)
+  const entry = await findEntry(internals, id, sharedContext)
   const live = entry
     ? await readLive_(internals, entry, sharedContext)
     : NOT_LIVE

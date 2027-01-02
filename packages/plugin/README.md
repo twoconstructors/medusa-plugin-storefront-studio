@@ -8,7 +8,7 @@ This is the reference: every option, screen, route, event and hook. To begin, re
 
 - **[In the admin](#the-storefront-section):** pages from seven kinds of blocks, [a blog](#the-blog), [menus](#menus-in-the-admin), [redirects](#redirects-in-the-admin), [product descriptions](#product-descriptions), [the content of collections and categories](#collections-and-categories), [site settings](#site-settings), [media](#media) and [messages from visitors](#messages-from-visitors), with [an editor](#the-editor) that translates, previews and publishes.
 - **[For your storefront](#read-content-in-a-storefront):** a Store API that returns content as data, and [React components](../storefront/README.md).
-- **For your store's code:** [blocks](#your-own-blocks) and [content types](#your-own-content-types) of your own, [events](#react-to-changes) and [a check before each publish](#check-a-page-before-it-is-published).
+- **For your store's code:** [what you can rely on](#public-api), [blocks](#your-own-blocks) and [content types](#your-own-content-types) of your own, [events](#react-to-changes) and [a check before each publish](#check-a-page-before-it-is-published).
 
 ## Set up
 
@@ -21,6 +21,18 @@ plugins: [
 ```
 
 It needs Medusa 2.23.0 or later. Its admin screens share packages with Medusa's admin, so that both use the same copy: `@medusajs/dashboard`, `@medusajs/icons`, `@medusajs/js-sdk`, `@medusajs/ui`, `@tanstack/react-query`, `react`, `react-dom`, `react-i18next` and `react-router-dom`. When your package manager reports one of them as a missing peer dependency, add it to your store in the version that your `@medusajs/dashboard` has.
+
+### Public API
+
+Build on these. Until version 1.0.0 they can change too, but only with a new middle number, and [the changelog](../../CHANGELOG.md) says how:
+
+- **Three entry points:** `medusa-plugin-storefront-studio/blocks` for [your own blocks](#your-own-blocks), `medusa-plugin-storefront-studio/content-types` for [your own content types](#your-own-content-types), and `medusa-plugin-storefront-studio/workflows` for [the workflows](#other-workflows), their [hooks](#check-a-page-before-it-is-published) `validate`, and the names of the events.
+- **[The events](#react-to-changes)** and what they have.
+- **The options** in this README, what [the template of an email](#emails-about-form-messages) gets, the [Store API](#read-content-in-a-storefront), the [admin API](#manage-content), the messages of [the preview page](#the-preview-page), and [the permission](#roles-and-permissions) `storefront_content`.
+- **The module's name,** `storefrontStudio`, to [read a form message](#when-a-message-arrives) with `findFormMessage`.
+- **What [`medusa-storefront-studio-react`](../storefront/README.md) exports.**
+
+**Everything else is internal and can change in any version,** also where Node.js lets you import it: every other path of the package, the other methods of the module's service, the database tables, and the admin's screens and their styles. If you need something that is not in the list, [open an issue](https://github.com/twoconstructors/medusa-plugin-storefront-studio/issues).
 
 ### File storage
 
@@ -114,7 +126,7 @@ Every message from a [Contact form](#post-storecontentformsentry_idblock_id) is 
 
 ```ts
 options: {
-  formNotifications: { to: "hello@balticlinen.example" },
+  forms: { notifications: { to: "hello@balticlinen.example" } },
 }
 ```
 
@@ -123,9 +135,11 @@ Medusa needs [a notification provider](https://docs.medusajs.com/resources/infra
 - **The email has the whole message,** in English around the visitor's words. The provider gets a finished subject, text and HTML as the notification's `content`. Medusa itself keeps only ids and the page's title of it, so nothing of a message stays in Medusa when you delete it. The email in your mailbox does.
 - **`template`** is for a provider that cannot do without the name of a template. It is `storefront-studio-form-message` when you leave it out. The template gets `form_message_id`, `entry_id`, `entry_title`, `locale` and `sales_channel_id`, and not the message.
 
+Until 0.4.0, this was an option of its own, `formNotifications: { to, template }`. That name still works. With both names, the server stops with a message.
+
 Each message sends an email, so [the limit of a form](#the-limit-of-a-form) is also one for the mailbox.
 
-For anything else, such as an address for each sales channel, leave the option out and write a subscriber for [the event](#when-a-message-arrives).
+For anything else, such as an address for each sales channel, leave `notifications` out and write a subscriber for [the event](#when-a-message-arrives).
 
 ### The limit of a form
 
@@ -497,6 +511,14 @@ In a store without Medusa's roles, every admin user can do everything here. In a
 An import of redirects needs `create` and `update`. Images need Medusa's permissions for files, and form messages those for customers. The names of products, collections, categories and sales channels need Medusa's permissions to read those.
 
 **To set it up,** run `npx medusa db:migrate`, which adds the four permissions. A store that gets roles later runs it again then. After that, add the permissions to your roles in Medusa's settings. Medusa's super admin has them all after the migration. Load the admin again to see the change.
+
+**Not tried with real roles yet.** Medusa starts its roles only with a licence key, which we do not have, so this was tested with stand-ins for them. Try it in a copy of your store before you update the live one. If the four permissions are not in Medusa's settings after the migration, add them by hand:
+
+```bash
+npx medusa exec ./node_modules/medusa-plugin-storefront-studio/.medusa/server/src/migration-scripts/storefront-studio-content-policies.js
+```
+
+It adds only those that are missing, and is safe to run again. Then add them to your roles and load the admin again. If someone still cannot open the content, please [open an issue](https://github.com/twoconstructors/medusa-plugin-storefront-studio/issues).
 
 Without `read`, the sections of content are not in the menu, and their addresses say "Access denied". Without the others, the buttons for them are disabled and say which permission is missing, and without `update` an editor can only be read. A user who may only see images or form messages still finds them under **Storefront**. To translate the alt text of an image, a role needs `storefront_content:read` as well. A role that may see images also sees the titles of the content that uses them, also of drafts.
 

@@ -31,11 +31,12 @@ export async function retrieveEntry_(
   id: string,
   sharedContext: Context
 ): Promise<EntryWith<Draft>> {
-  const entry = await findEntry(internals.service, id, sharedContext)
+  const entry = await findEntry(internals, id, sharedContext)
   if (!entry) {
     throw notFound(id)
   }
-  const [version] = await internals.service.listStorefrontStudioEntryVersions(
+  const [version] = await internals.list(
+    internals.versions,
     { entry_id: id, status: "draft" },
     {},
     sharedContext
@@ -62,28 +63,28 @@ export async function listVersions(
   page: { offset: number; limit: number },
   sharedContext: Context
 ): Promise<{ versions: VersionSummary[]; count: number }> {
-  if (!(await findEntry(internals.service, entryId, sharedContext))) {
+  if (!(await findEntry(internals, entryId, sharedContext))) {
     throw notFound(entryId)
   }
-  const [versions, count] =
-    await internals.service.listAndCountStorefrontStudioEntryVersions(
-      { entry_id: entryId, status: "published" },
-      {
-        select: [
-          "number",
-          "revision",
-          "title",
-          "slug",
-          "created_at",
-          "created_by",
-          "starts_at",
-        ],
-        order: { number: "DESC" },
-        skip: page.offset,
-        take: page.limit,
-      },
-      sharedContext
-    )
+  const [found, count] = await internals.versions.listAndCount(
+    { entry_id: entryId, status: "published" },
+    {
+      select: [
+        "number",
+        "revision",
+        "title",
+        "slug",
+        "created_at",
+        "created_by",
+        "starts_at",
+      ],
+      order: { number: "DESC" },
+      skip: page.offset,
+      take: page.limit,
+    },
+    sharedContext
+  )
+  const versions = await internals.repository.serialize<typeof found>(found)
   return { versions: versions.map(toVersionSummary), count }
 }
 
@@ -96,12 +97,13 @@ export async function retrieveVersion(
   number: number,
   sharedContext: Context
 ): Promise<Version> {
-  if (!(await findEntry(internals.service, entryId, sharedContext))) {
+  if (!(await findEntry(internals, entryId, sharedContext))) {
     throw notFound(entryId)
   }
   const [version] =
     Number.isInteger(number) && number > 0 && number <= MAX_INTEGER
-      ? await internals.service.listStorefrontStudioEntryVersions(
+      ? await internals.list(
+          internals.versions,
           { entry_id: entryId, status: "published", number },
           {},
           sharedContext
@@ -123,7 +125,7 @@ export async function findPreview_(
   channelIds: string[],
   sharedContext: Context
 ): Promise<PreviewVersion | undefined> {
-  const entry = await findEntry(internals.service, id, sharedContext)
+  const entry = await findEntry(internals, id, sharedContext)
   if (!entry) {
     return undefined
   }
@@ -138,7 +140,8 @@ export async function findPreview_(
     // It has no preview, and its placement says its channel, not its `null`.
     return undefined
   }
-  const [version] = await internals.service.listStorefrontStudioEntryVersions(
+  const [version] = await internals.list(
+    internals.versions,
     {
       entry_id: id,
       ...(number === null

@@ -231,7 +231,7 @@ async function readLiveEntry_(
   const entry =
     id === undefined
       ? undefined
-      : await findEntry(internals.service, id, sharedContext)
+      : await findEntry(internals, id, sharedContext)
   if (!entry) {
     return undefined
   }
@@ -312,7 +312,8 @@ export async function listLiveEntries_(
   )
 
   const ids = found.map(({ id }) => id)
-  const entries = await internals.service.listStorefrontStudioEntries(
+  const entries = await internals.list(
+    internals.entries,
     { id: ids },
     {},
     sharedContext
