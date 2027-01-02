@@ -30,7 +30,7 @@ export async function listingMetadata(props: Props): Promise<Metadata> {
   return metadataOf(
     { title: listing.name, description: listing.description ?? "", image: null },
     settings,
-    alternatesOf(await listingVersions(props.kind, listing, locale), locale)
+    alternatesOf(await listingVersions(props.kind, listing), locale)
   )
 }
 

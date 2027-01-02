@@ -60,6 +60,7 @@ const test = base.extend<{ isKeeping: boolean; between: Between }>({
           MEDUSA_URL: medusa,
           MEDUSA_ADMIN_URL: medusa,
           STOREFRONT_URL: "",
+          DEFAULT_LOCALE: "",
           MEDUSA_PUBLISHABLE_KEY: await publishableKey(
             process.env.BROWSER_TEST_DATABASE_URL!
           ),
@@ -84,7 +85,7 @@ const about = {
   type: "page",
   title: "FAQ",
   slug: "faq",
-  blocks: [hero("Questions")],
+  blocks: [hero("Questions", { button_label: "More", button_link: "/de/mehr" })],
   translations: { [DE]: { slug: "fragen" } },
 }
 
@@ -134,6 +135,13 @@ test("a page is shown when only the languages cannot be loaded", async ({
     // It knows them from before.
     expect((await page.goto(`${url}/de/fragen`))?.status()).toBe(200)
     await expect(page.locator("html")).toHaveAttribute("lang", DE)
+    await expect(
+      page.getByRole("link", { name: "Deutsch (Deutschland)" })
+    ).toHaveAttribute("href", "/de/fragen")
+    // Typed with its language, so it gets none.
+    await expect(
+      page.getByRole("link", { name: "More", exact: true })
+    ).toHaveAttribute("href", "/de/mehr")
   } finally {
     await setLocales(get, post)
   }

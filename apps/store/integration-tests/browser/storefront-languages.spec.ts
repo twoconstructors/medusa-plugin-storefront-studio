@@ -85,7 +85,7 @@ test("a page names its language, its own address and its other languages", async
 
   await visit("/about?utm_source=a")
   expect(await languagesOf(page)).toEqual({
-    lang: "en",
+    lang: EN,
     canonical: [site("/about")],
     alternates,
   })
@@ -127,7 +127,6 @@ test("a homepage that is off in a language says that it is in the original", asy
   }
 
   await visit("/")
-  // The settings say what the originals are in.
   expect(await languagesOf(page)).toEqual({
     lang: EN,
     canonical: [site("/")],
@@ -153,7 +152,6 @@ test("a product and a list are in every language of the store", async ({
   setLanguages,
 }) => {
   await setLanguages(EN, DE)
-  await publish({ type: "settings", fields: { site_name: "Baltic" } })
   const { sales_channels } = await get("/admin/sales-channels")
   await makeProducts({
     title: "Towel",
@@ -176,8 +174,15 @@ test("a product and a list are in every language of the store", async ({
         canonical: [site(prefix + path)],
         alternates,
       })
-      await expect(switcher(page)).toHaveCount(2)
+      await expect(switcher(page)).toHaveText([
+        "American English",
+        "Deutsch (Deutschland)",
+      ])
     }
+    // The language of the originals has no address of its own.
+    expect(await visit(`/en${path}`)).toBe(200)
+    expect((await languagesOf(page)).canonical).toEqual([site(path)])
+    await expect(switcher(page).first()).toHaveAttribute("aria-current", "true")
   }
 })
 
@@ -208,7 +213,7 @@ test("a store with one language offers none, and a page that is missing keeps th
   await publish({ ...about, translations: {} })
   await visit("/about")
   expect(await languagesOf(page)).toEqual({
-    lang: "en",
+    lang: EN,
     canonical: [site("/about")],
     alternates: {},
   })

@@ -93,18 +93,29 @@ describe("the content client", () => {
     ).rejects.toThrow("fetch failed")
   })
 
-  it("sends what is for every request, but not with a preview", async () => {
-    const request = { cache: "force-cache", headers: { a: "b" } } as const
+  it("sends what is for every request, but no cache with a preview", async () => {
+    const request = {
+      cache: "force-cache",
+      next: { revalidate: 60 },
+      headers: { a: "b" },
+      query: { sales_channel_id: "sc_1" },
+    } as const
     const live = setUp({}, request)
     await live.content.getHomepage()
     expect(live.init().cache).toBe("force-cache")
     expect(new Headers(live.init().headers).get("a")).toBe("b")
+    const [livePath] = live.asked()
     jest.restoreAllMocks()
     const draft = setUp({}, request)
     await draft.content.getPreview("sfentry_1", "secret")
     const headers = new Headers(draft.init().headers)
     expect(draft.init().cache).toBe("no-store")
-    expect(headers.get("a")).toBeNull()
+    expect(draft.init()).not.toHaveProperty("next")
+    expect(headers.get("a")).toBe("b")
+    // Or the draft would be shown for other channels than the live page.
+    for (const path of [livePath, draft.asked()[0]]) {
+      expect(path).toContain("?sales_channel_id=sc_1")
+    }
     expect(headers.get("x-storefront-studio-preview-token")).toBe("secret")
   })
 

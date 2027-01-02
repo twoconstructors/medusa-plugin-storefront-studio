@@ -52,7 +52,7 @@ export async function shopsMetadata(locale: string) {
   return metadataOf(
     { title: TITLE, description: "", image: null },
     settings,
-    alternatesOf(await versionsAt("/locations", locale), locale)
+    alternatesOf(await versionsAt("/locations"), locale)
   )
 }
 
@@ -61,7 +61,7 @@ export async function ShopsPage({ locale }: Pick<Props, "locale">) {
   const [shops, linkTo, versions] = await Promise.all([
     getShops(locale),
     linksIn(locale),
-    versionsAt("/locations", locale),
+    versionsAt("/locations"),
   ])
   return (
     <SiteFrame locale={locale} languages={{ versions, locale }}>

@@ -120,8 +120,8 @@ async function listProducts(
 }
 
 /** Its page in each language of the store. */
-export const productVersions = ({ handle }: Product, locale: string) =>
-  versionsAt(`/products/${encodeURIComponent(handle)}`, locale)
+export const productVersions = ({ handle }: Product) =>
+  versionsAt(`/products/${encodeURIComponent(handle)}`)
 
 /** The lowest price of its variants, or `null` when none has one. */
 export function priceOf({ variants }: Product): string | null {

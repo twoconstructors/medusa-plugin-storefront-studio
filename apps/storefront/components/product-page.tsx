@@ -30,10 +30,7 @@ export async function productMetadata(props: Props): Promise<Metadata> {
       image: thumbnail ? { url: thumbnail, alt: title } : null,
     },
     settings,
-    alternatesOf(
-      await productVersions(found.product, found.locale),
-      found.locale
-    )
+    alternatesOf(await productVersions(found.product), found.locale)
   )
 }
 

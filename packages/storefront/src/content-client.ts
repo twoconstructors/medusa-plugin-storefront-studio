@@ -30,15 +30,17 @@ export type StoreClient = {
   fetch<Answer>(path: string, request?: StoreRequest): Promise<Answer>
 }
 
-export type InLanguage = {
+export type ContentQuery = {
   /**
    * The code of a language that the store has, such as `lv-LV`. Without one, or
    * with `""`, the answer is in the original.
    */
   locale?: string | null
+  /** For a publishable key with several sales channels: the one to answer for. */
+  sales_channel_id?: string
 }
 
-export type ListQuery = InLanguage & {
+export type ListQuery = ContentQuery & {
   /** At most 100. Without it, the plugin answers with 20. */
   limit?: number
   offset?: number
@@ -51,7 +53,7 @@ export type ContentClient = ReturnType<typeof createContentClient>
 /**
  * Loads what `medusa-plugin-storefront-studio` has for visitors. Each function gives
  * back `null` for what is not there, and throws what the client does for any other
- * problem. `request` is for every request but a preview's, such as its cache.
+ * problem. `request` is for every request, such as its cache, which a preview does not get.
  */
 export function createContentClient(client: StoreClient, request?: StoreRequest) {
   const ask = <Answer>(
@@ -76,50 +78,50 @@ export function createContentClient(client: StoreClient, request?: StoreRequest)
       throw error
     })
 
-  const findEntry = async <Found>(path: string, language?: InLanguage) =>
-    (await find<{ entry: Found }>(path, language))?.entry ?? null
+  const findEntry = async <Found>(path: string, query?: ContentQuery) =>
+    (await find<{ entry: Found }>(path, query))?.entry ?? null
 
   return {
     /** The homepage, whatever its address is. */
-    getHomepage: (language?: InLanguage) =>
-      findEntry<Entry<PageFields>>("home", language),
+    getHomepage: (query?: ContentQuery) =>
+      findEntry<Entry<PageFields>>("home", query),
 
     /** The entry at an address, which can have slashes, such as `help/shipping`. */
     getEntry: <Fields = FieldValues>(
       type: string,
       slug: string,
-      language?: InLanguage
+      query?: ContentQuery
     ) =>
-      findEntry<Entry<Fields>>(`entries/${part(type)}/${part(slug)}`, language),
+      findEntry<Entry<Fields>>(`entries/${part(type)}/${part(slug)}`, query),
 
     /** A part of the entries of a type, without their blocks. */
     listEntries: <Fields = FieldValues>(type: string, query?: ListQuery) =>
       find<EntryList<Fields>>(`entries/${part(type)}`, query),
 
     /** The rich description of a product of Medusa. */
-    getProductContent: (productId: string, language?: InLanguage) =>
-      findEntry<ProductEntry>(`products/${part(productId)}`, language),
+    getProductContent: (productId: string, query?: ContentQuery) =>
+      findEntry<ProductEntry>(`products/${part(productId)}`, query),
 
-    getCollectionContent: (collectionId: string, language?: InLanguage) =>
-      findEntry<CollectionEntry>(`collections/${part(collectionId)}`, language),
+    getCollectionContent: (collectionId: string, query?: ContentQuery) =>
+      findEntry<CollectionEntry>(`collections/${part(collectionId)}`, query),
 
-    getCategoryContent: (categoryId: string, language?: InLanguage) =>
-      findEntry<CategoryEntry>(`categories/${part(categoryId)}`, language),
+    getCategoryContent: (categoryId: string, query?: ContentQuery) =>
+      findEntry<CategoryEntry>(`categories/${part(categoryId)}`, query),
 
     /** What every page shares. */
-    getSettings: (language?: InLanguage) =>
-      findEntry<SettingsEntry>("settings", language),
+    getSettings: (query?: ContentQuery) =>
+      findEntry<SettingsEntry>("settings", query),
 
     /** The menu for a place, such as `header`. */
-    getMenu: async (role: string, language?: InLanguage) =>
-      (await find<{ menu: Menu }>(`menus/${part(role)}`, language))?.menu ?? null,
+    getMenu: async (role: string, query?: ContentQuery) =>
+      (await find<{ menu: Menu }>(`menus/${part(role)}`, query))?.menu ?? null,
 
     /**
      * Where a visitor goes on who opened an address at which there is nothing.
      * `path` is the whole address, with what is after the `?`.
      */
-    getRedirect: async (path: string, language?: InLanguage) =>
-      (await find<{ redirect: Redirect }>("redirects", { ...language, path }))
+    getRedirect: async (path: string, query?: ContentQuery) =>
+      (await find<{ redirect: Redirect }>("redirects", { ...query, path }))
         ?.redirect ?? null,
 
     /**
@@ -130,7 +132,7 @@ export function createContentClient(client: StoreClient, request?: StoreRequest)
     getPreview: async <Previewed = PreviewEntry>(
       id: string,
       token: string,
-      language?: InLanguage
+      query?: ContentQuery
     ): Promise<Previewed | "refused" | "missing"> => {
       // `fetch` repeats a header that it cannot send in its error.
       if (!SENDABLE.test(token)) {
@@ -139,10 +141,14 @@ export function createContentClient(client: StoreClient, request?: StoreRequest)
       try {
         const { entry } = await ask<{ entry: Previewed }>(
           `preview/${part(id)}`,
-          language,
+          query,
           {
             cache: "no-store",
-            headers: { "x-storefront-studio-preview-token": token },
+            query: request?.query,
+            headers: {
+              ...request?.headers,
+              "x-storefront-studio-preview-token": token,
+            },
           }
         )
         return entry

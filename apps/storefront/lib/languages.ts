@@ -2,29 +2,33 @@ import { locale as rootLocale } from "next/root-params"
 import { cache } from "react"
 import { codeAt, isLikeALanguage, ORIGINAL, partOf } from "./language-codes"
 import { cachedClient } from "./medusa"
+import { defaultLocale } from "./settings"
 
-/** What the originals are in when the store does not say so with `defaultLocale`. */
+/** What the originals are in when nobody has said it. */
 const USUAL_LANGUAGE = "en"
 
 /** In seconds. The store tells nobody when its languages change. */
 const MAX_AGE = 60
 
+/** For when Medusa does not answer. */
+let lastCodes: string[] = []
+
 /**
  * The codes of the store's languages. Medusa has to be asked: it goes on serving
  * the translations of a language that the store has removed, while the plugin
- * answers in the original. None when it cannot be asked, so that a page does not
- * fail for it. Asked once for each request.
+ * answers in the original. The last ones when it cannot be asked, so that a page
+ * does not fail for it. Asked once for each request.
  */
 export const getCodes = cache(async (): Promise<string[]> => {
   try {
     const { locales } = await cachedClient(MAX_AGE).fetch<{
       locales: { code: string }[]
     }>("/store/locales")
-    return locales.map(({ code }) => code)
+    lastCodes = locales.map(({ code }) => code)
   } catch (error) {
     console.error("The languages of the store could not be loaded", error)
-    return []
   }
+  return lastCodes
 })
 
 /**
@@ -42,13 +46,19 @@ export function nameOf(code: string | null): string {
   return new Intl.DisplayNames(known, { type: "language" }).of(known) ?? known
 }
 
-/** For the attribute `lang`. `original` is what the store says it is, or `null`. */
-export const langOf = (locale: string, original: string | null | undefined) =>
-  locale || original || USUAL_LANGUAGE
+/** For the attribute `lang` of a page in this language, or `""` for the original. */
+export const langOf = (locale: string) =>
+  locale || defaultLocale() || USUAL_LANGUAGE
+
+/** With the visitor's own, which Medusa had a moment ago. */
+async function codesWith(locale: string): Promise<string[]> {
+  const codes = await getCodes()
+  return codes.includes(locale) ? codes : [...codes, locale]
+}
 
 /** What is before the addresses in a language: `/lv`, or `""` for the original. */
 export async function prefixOf(locale: string): Promise<string> {
-  return locale && `/${partOf(locale, await getCodes())}`
+  return locale && `/${partOf(locale, await codesWith(locale))}`
 }
 
 /**
@@ -69,7 +79,7 @@ export async function linksIn(locale: string): Promise<LinkTo> {
   if (locale === "") {
     return (url) => url
   }
-  const codes = await getCodes()
+  const codes = await codesWith(locale)
   const prefix = await prefixOf(locale)
   const parts = codes.map((code) => partOf(code, codes))
   return (url) => {

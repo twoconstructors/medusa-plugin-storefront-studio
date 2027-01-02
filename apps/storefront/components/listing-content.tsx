@@ -46,7 +46,7 @@ export async function ListingContent({
       locale={locale}
       languages={
         listing
-          ? { versions: await listingVersions(kind, listing, locale), locale }
+          ? { versions: await listingVersions(kind, listing), locale }
           : undefined
       }
     >

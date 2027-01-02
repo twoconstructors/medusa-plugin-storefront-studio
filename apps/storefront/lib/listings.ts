@@ -23,12 +23,8 @@ export const LISTING_PATHS: Record<ListingKind, string> = {
 }
 
 /** Its page in each language of the store. */
-export const listingVersions = (
-  kind: ListingKind,
-  { handle }: Listing,
-  locale: string
-) =>
-  versionsAt(`${LISTING_PATHS[kind]}/${encodeURIComponent(handle)}`, locale)
+export const listingVersions = (kind: ListingKind, { handle }: Listing) =>
+  versionsAt(`${LISTING_PATHS[kind]}/${encodeURIComponent(handle)}`)
 
 /*
  * A `locale` below is one that the store has, or `""` for the original.

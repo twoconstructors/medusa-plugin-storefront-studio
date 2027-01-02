@@ -125,7 +125,7 @@ export async function blogMetadata({ locale, ...paged }: InLanguage & Paged) {
   return metadataOf(
     { title: TITLE, description: "", image: null },
     settings,
-    alternatesOf(await versionsAt("/blog", locale), locale, pageOf(paged))
+    alternatesOf(await versionsAt("/blog"), locale, pageOf(paged))
   )
 }
 
@@ -135,7 +135,7 @@ export async function BlogPage({ locale, ...paged }: InLanguage & Paged) {
   const [posts, linkTo, versions] = await Promise.all([
     postsOn({ locale, page }),
     linksIn(locale),
-    versionsAt("/blog", locale),
+    versionsAt("/blog"),
   ])
   return (
     <SiteFrame locale={locale} languages={{ versions, locale }}>

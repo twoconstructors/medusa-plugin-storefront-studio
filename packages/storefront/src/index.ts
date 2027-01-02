@@ -6,7 +6,7 @@ export {
 export {
   createContentClient,
   type ContentClient,
-  type InLanguage,
+  type ContentQuery,
   type ListQuery,
   type StoreClient,
   type StoreRequest,

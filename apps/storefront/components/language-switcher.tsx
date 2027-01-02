@@ -1,5 +1,5 @@
 import { nameOf } from "../lib/languages"
-import type { Version } from "../lib/versions"
+import { versionFor, type Version } from "../lib/versions"
 
 type Props = {
   /** The languages that the page is in. */
@@ -19,7 +19,7 @@ export const LanguageSwitcher = ({ versions, locale }: Props) =>
               href={version.path}
               hrefLang={version.code ?? undefined}
               lang={version.code ?? undefined}
-              aria-current={version.locale === locale ? "true" : undefined}
+              aria-current={version === versionFor(versions, locale) ? "true" : undefined}
             >
               {nameOf(version.code)}
             </a>

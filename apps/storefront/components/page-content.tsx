@@ -33,7 +33,7 @@ export async function PageContent({
         lang={
           shownIn === locale
             ? undefined
-            : langOf(shownIn, page.alternates[0]?.locale)
+            : langOf(shownIn)
         }
       >
         <Blocks entry={page} locale={locale} isPreview={isPreview} />

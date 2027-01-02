@@ -32,7 +32,7 @@ export async function ProductContent({
       locale={locale}
       languages={
         product
-          ? { versions: await productVersions(product, locale), locale }
+          ? { versions: await productVersions(product), locale }
           : undefined
       }
     >

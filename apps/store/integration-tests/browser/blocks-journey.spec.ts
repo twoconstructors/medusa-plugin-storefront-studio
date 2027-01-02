@@ -115,7 +115,7 @@ test("a page is built from all four blocks, translated and published", async ({
   ])
   await expect(visitor.getByRole("img", { name: "A loom" })).toBeVisible()
   await expect(visitor.getByText("Two mills and a loom")).toBeVisible()
-  await expect(visitor.getByRole("list").getByRole("listitem")).toHaveText([
+  await expect(visitor.getByRole("main").getByRole("listitem")).toHaveText([
     "Medusa Sweatshirt€10.00",
     "Medusa T-Shirt€10.00",
   ])
