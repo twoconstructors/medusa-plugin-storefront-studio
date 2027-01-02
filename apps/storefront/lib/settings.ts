@@ -2,6 +2,11 @@
 export const medusaUrl = () => address("MEDUSA_URL")
 export const adminUrl = () => address("MEDUSA_ADMIN_URL")
 export const publishableKey = () => setting("MEDUSA_PUBLISHABLE_KEY")
+/** Where visitors open this storefront, or `null` when it is not set. */
+export const siteUrl = () =>
+  process.env.STOREFRONT_URL ? address("STOREFRONT_URL") : null
+/** The language of the originals, or `null` when it is not set. */
+export const defaultLocale = () => process.env.DEFAULT_LOCALE || null
 /** `""` for a storefront that caches nothing. */
 export const revalidateSecret = () => process.env.REVALIDATE_SECRET ?? ""
 

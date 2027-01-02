@@ -114,6 +114,9 @@ export async function startStore(worker: number, isCaching: boolean) {
         env: {
           MEDUSA_URL: url,
           MEDUSA_ADMIN_URL: url,
+          STOREFRONT_URL: storefrontUrl,
+          // As in the store's `medusa-config.ts`.
+          DEFAULT_LOCALE: "en-US",
           MEDUSA_PUBLISHABLE_KEY: await publishableKey(databaseUrl),
           NEXT_TELEMETRY_DISABLED: "1",
           ...cacheEnv,

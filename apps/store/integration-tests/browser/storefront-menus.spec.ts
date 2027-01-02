@@ -87,7 +87,9 @@ test("the header and the footer have their menus, in the visitor's language", as
   await visit("/about")
   // Nobody has made a menu yet.
   await expect(main(page)).toContainText("About about")
-  await expect(page.getByRole("navigation")).toHaveCount(0)
+  await expect(
+    page.getByRole("navigation", { name: /^(Main|More)$/ })
+  ).toHaveCount(0)
 
   await publish(
     { type: "menu", role: "header", title: "Main" },

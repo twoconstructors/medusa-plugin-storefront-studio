@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import type { Category, PreviewCategory } from "../lib/blog"
+import { versionsOf } from "../lib/versions"
 import { SiteFrame } from "./site-frame"
 
 type Props = {
@@ -10,10 +11,13 @@ type Props = {
   children?: ReactNode
 }
 
-export function CategoryContent({ category, locale, children }: Props) {
+export async function CategoryContent({ category, locale, children }: Props) {
   const { description } = category.fields
   return (
-    <SiteFrame locale={locale}>
+    <SiteFrame
+      locale={locale}
+      languages={{ versions: await versionsOf(category), locale }}
+    >
       <main>
         <h1>{category.title}</h1>
         {description && <p className="lines">{description}</p>}

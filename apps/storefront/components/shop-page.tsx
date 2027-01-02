@@ -5,18 +5,19 @@ import { linksIn } from "../lib/languages"
 import { metadataOf, pageMetadata } from "../lib/metadata"
 import { movedOrMissing, type Query } from "../lib/moved"
 import { getShop, getShops } from "../lib/shops"
+import { alternatesOf, versionsAt } from "../lib/versions"
 import { ShopContent } from "./shop-content"
 import { SiteFrame } from "./site-frame"
 
 type Props = {
   /** The parts of its address, as Next.js gives them. */
   slug: string[]
-  /** The language, or `""` for the original. `null` for one that there is not. */
-  locale: string | null
+  /** The language, or `""` for the original. */
+  locale: string
 }
 
 export const shopMetadata = async (props: Props) =>
-  pageMetadata(await find(props), await getSettings(props.locale ?? ""))
+  pageMetadata(await find(props), await getSettings(props.locale))
 
 export async function ShopPage({
   query,
@@ -28,7 +29,7 @@ export async function ShopPage({
   const shop = await find(props)
   if (!shop) {
     const slug = decodedPart(props.slug.join("/"))
-    return slug === null || props.locale === null
+    return slug === null
       ? notFound()
       : await movedOrMissing(`/locations/${slug}`, props.locale, query)
   }
@@ -36,30 +37,34 @@ export async function ShopPage({
   if (props.locale && shop.alternates[0]?.locale === props.locale) {
     permanentRedirect(`/locations/${shop.slug}`)
   }
-  return <ShopContent shop={shop} locale={props.locale ?? ""} />
+  return <ShopContent shop={shop} locale={props.locale} />
 }
 
 async function find({ slug: parts, locale }: Props) {
   const slug = decodedPart(parts.join("/"))
-  return slug === null || locale === null ? null : await getShop(slug, locale)
+  return slug === null ? null : await getShop(slug, locale)
 }
 
 const TITLE = "Our shops"
 
-export const shopsMetadata = async (locale: string | null) =>
-  metadataOf(
+export async function shopsMetadata(locale: string) {
+  const settings = await getSettings(locale)
+  return metadataOf(
     { title: TITLE, description: "", image: null },
-    await getSettings(locale ?? "")
+    settings,
+    alternatesOf(await versionsAt("/locations"), locale)
   )
+}
 
 /** All shops that are live, each with a link to its page. */
 export async function ShopsPage({ locale }: Pick<Props, "locale">) {
-  if (locale === null) {
-    notFound()
-  }
-  const [shops, linkTo] = await Promise.all([getShops(locale), linksIn(locale)])
+  const [shops, linkTo, versions] = await Promise.all([
+    getShops(locale),
+    linksIn(locale),
+    versionsAt("/locations"),
+  ])
   return (
-    <SiteFrame locale={locale}>
+    <SiteFrame locale={locale} languages={{ versions, locale }}>
       <main>
         <h1>{TITLE}</h1>
         <ul className="shops">

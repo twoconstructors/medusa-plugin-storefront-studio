@@ -1,5 +1,6 @@
 import type { Post, PreviewPost } from "../lib/blog"
 import { linksIn } from "../lib/languages"
+import { versionsOf } from "../lib/versions"
 import { Blocks } from "./blocks"
 import { PostFacts } from "./post-facts"
 import { SiteFrame } from "./site-frame"
@@ -16,7 +17,10 @@ export async function PostContent({ post, locale, isPreview = false }: Props) {
   const { excerpt, cover } = post.fields
   const linkTo = await linksIn(locale)
   return (
-    <SiteFrame locale={locale}>
+    <SiteFrame
+      locale={locale}
+      languages={{ versions: await versionsOf(post), locale }}
+    >
       <main>
         <article className="post">
           <PostFacts fields={post.fields} locale={locale} linkTo={linkTo} />

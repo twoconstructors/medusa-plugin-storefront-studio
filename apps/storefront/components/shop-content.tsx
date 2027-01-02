@@ -1,6 +1,7 @@
 import { phoneLink } from "../lib/contact"
 import { dayText } from "../lib/day"
 import type { PreviewShop, Shop } from "../lib/shops"
+import { versionsOf } from "../lib/versions"
 import { Blocks } from "./blocks"
 import { SiteFrame } from "./site-frame"
 
@@ -12,11 +13,14 @@ type Props = {
 }
 
 /** The same for a live shop and a preview, so that they never differ. */
-export function ShopContent({ shop, locale, isPreview = false }: Props) {
+export async function ShopContent({ shop, locale, isPreview = false }: Props) {
   const { address, phone, photo, summary, opened_on, hours } = shop.fields
   const call = phoneLink(phone)
   return (
-    <SiteFrame locale={locale}>
+    <SiteFrame
+      locale={locale}
+      languages={{ versions: await versionsOf(shop), locale }}
+    >
       <main>
         <article className="shop">
           <h1>{shop.title}</h1>

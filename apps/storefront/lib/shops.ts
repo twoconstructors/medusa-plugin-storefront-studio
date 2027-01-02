@@ -7,7 +7,7 @@ import type {
   PreviewEntry,
 } from "medusa-storefront-studio-react"
 import { cache } from "react"
-import { getEntry, getLive, localeQuery } from "./content"
+import { content } from "./content"
 
 /** The name of the type in the store's `medusa-config.ts`. */
 export const SHOP = "shop_location"
@@ -28,9 +28,7 @@ export type PreviewShop = PreviewEntry<ShopFields> & { type: typeof SHOP }
 
 /** `null` when there is none. Asked once for each request and language. */
 export const getShop = cache((slug: string, locale: string) =>
-  getEntry<Shop>(
-    `entries/${SHOP}/${encodeURIComponent(slug)}${localeQuery(locale)}`
-  )
+  content.getEntry<ShopFields>(SHOP, slug, { locale })
 )
 
 /** The most that one answer can have. */
@@ -42,14 +40,11 @@ type ShopSummary = EntrySummary<ShopFields>
 export const getShops = cache(async (locale: string): Promise<ShopSummary[]> => {
   const shops: ShopSummary[] = []
   for (;;) {
-    const query = new URLSearchParams({
-      limit: String(LIMIT),
-      offset: String(shops.length),
-      ...(locale !== "" && { locale }),
+    const answer = await content.listEntries<ShopFields>(SHOP, {
+      locale,
+      limit: LIMIT,
+      offset: shops.length,
     })
-    const answer = await getLive<{ entries: ShopSummary[] }>(
-      `entries/${SHOP}?${query}`
-    )
     const entries = answer?.entries ?? []
     shops.push(...entries)
     if (entries.length < LIMIT) {

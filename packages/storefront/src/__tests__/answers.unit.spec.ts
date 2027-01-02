@@ -12,6 +12,10 @@ import type {
   StoreMenu,
   StoreMenuItem,
 } from "medusa-plugin-storefront-studio/api/store/content/menus/store-menu"
+import type { StoreRedirect } from "medusa-plugin-storefront-studio/api/store/content/redirects/find-redirect"
+// The package does not export these two. They are types only, so nothing is loaded.
+import type { FormError as StoreFormError } from "../../node_modules/medusa-plugin-storefront-studio/.medusa/server/src/modules/storefront-studio/errors.js"
+import type { FormFields } from "../../node_modules/medusa-plugin-storefront-studio/.medusa/server/src/modules/storefront-studio/form-messages.js"
 import {
   blockTypes,
   contentTypes,
@@ -29,6 +33,8 @@ import type {
   EntryList,
   EntrySummary,
   FaqFields,
+  FormError,
+  FormMessage,
   HeroFields,
   Image,
   ImageWithTextFields,
@@ -40,6 +46,7 @@ import type {
   PreviewEntry,
   ProductFields,
   ProductGridFields,
+  Redirect,
   RichTextDocument,
   RichTextFields,
   SettingsFields,
@@ -64,7 +71,11 @@ const sameTypes: [
   IsSame<Omit<Menu, "items">, Omit<StoreMenu, "items">>,
   IsSame<Omit<MenuItem, "children">, Omit<StoreMenuItem, "children">>,
   IsSame<keyof Menu | keyof MenuItem, keyof StoreMenu | keyof StoreMenuItem>,
-] = [true, true, true, true, true, true, true]
+  IsSame<Redirect, StoreRedirect>,
+  IsSame<FormError, StoreFormError>,
+  // The route takes the trap and the store's own data out first.
+  IsSame<Omit<FormMessage, "website" | "additional_data">, FormFields>,
+] = [true, true, true, true, true, true, true, true, true, true]
 
 const document: RichTextDocument = {
   type: "doc",

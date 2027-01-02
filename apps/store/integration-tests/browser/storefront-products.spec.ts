@@ -166,6 +166,32 @@ test("a product in a grid leads to its page", async ({
   await expect(headings(page)).toHaveText(["Towel"])
 })
 
+test("a grid can have more products than fit in a short address", async ({
+  page,
+  get,
+  post,
+  makeProducts,
+}) => {
+  const { sales_channels } = await get("/admin/sales-channels")
+  const names = Array.from({ length: 30 }, (_, n) => `Towel ${n + 1}`)
+  const ids = await makeProducts(
+    ...names.map((title) => ({
+      title,
+      sales_channels: [{ id: sales_channels[0].id }],
+    }))
+  )
+  const { entry } = await post(ENTRIES, {
+    type: "page",
+    title: "Shop",
+    slug: "shop",
+    blocks: [{ type: "product_grid", fields: { products: ids, limit: 30 } }],
+  })
+  await post(`${ENTRIES}/${entry.id}/publish`, { revision: 1 })
+
+  await page.goto(`${process.env.BROWSER_TEST_STOREFRONT_URL}/shop`)
+  await expect(page.getByRole("listitem")).toHaveText(names)
+})
+
 test("a product page is all in one language", async ({
   page,
   addressOf,

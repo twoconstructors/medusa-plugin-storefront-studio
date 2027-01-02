@@ -4,6 +4,11 @@ Both packages are a beta until `1.0.0`: any API can change between versions. Eac
 
 ## Unreleased
 
+- **The React package loads the content too.** [`createContentClient`](packages/storefront/README.md#load-the-content) has a function for each route of the Store API, and works with Medusa's JS SDK or with a function of your own. It adds no dependency (D40).
+- **A preview page without React** can use [`connectToEditor`](packages/storefront/README.md#the-preview-page) from `medusa-storefront-studio-react/connect`. The package also has the type `Redirect`, for the answer about an old address (D40).
+- **Fixed: `RichText` stopped the page** at a link without an address, which only content from outside the editor can have. It shows the text now (D40).
+- **The example storefront** has each route once, in `app/[locale]`, and its `proxy.ts` takes the language off the address. Pages have the right `lang`, a canonical address, `hreflang` tags and a choice of the language. It asks Medusa with the JS SDK, has an error page for when Medusa does not answer, lets no other site show its pages in a frame, and no longer fails when only the languages cannot be loaded. **If you copied files of it,** nothing has to change, but [the list of files](packages/storefront/README.md#start-from-the-nextjs-example) is another one now, and the `hreflang` tags need the new settings `STOREFRONT_URL` and `DEFAULT_LOCALE` (D40).
+
 ## 0.4.0 (2027-01-02)
 
 The fourth release: limits and cleaning up for contact forms, deleting several redirects or messages at once, settings that follow the chosen language, and a permission for content in stores with Medusa's roles.

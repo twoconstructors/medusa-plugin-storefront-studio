@@ -92,7 +92,7 @@ test("a menu with three levels is translated and published, follows a page, and 
   const expectMenu = async (heading: string, items: [string, string][]) => {
     const [, address] = items[0]
     await shop.goto(`${process.env.BROWSER_TEST_STOREFRONT_URL}${address}`)
-    const menu = shop.getByRole("navigation").first()
+    const menu = shop.getByRole("navigation", { name: "Main" })
     await expect(menu.locator("> ul > li > span")).toHaveText(heading)
     await expect(menu.getByRole("link")).toHaveText(items.map(([name]) => name))
     for (const [name, href] of items) {
