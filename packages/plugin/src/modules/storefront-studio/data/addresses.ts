@@ -97,18 +97,7 @@ export async function listOldAddresses(
   return toOldAddresses(await readOldAddresses(entryId, sharedContext))
 }
 
-export async function fillOldAddresses(
-  internals: Internals,
-  after: string | null,
-  sharedContext: Context
-): Promise<string | null> {
-  return await internals.inTransaction(
-    (context) => fillOldAddresses_(internals, after, context),
-    sharedContext
-  )
-}
-
-async function fillOldAddresses_(
+export async function fillOldAddresses_(
   internals: Internals,
   after: string | null,
   sharedContext: Context

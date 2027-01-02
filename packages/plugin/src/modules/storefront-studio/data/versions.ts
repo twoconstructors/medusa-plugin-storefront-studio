@@ -22,20 +22,9 @@ import {
 } from "./entries"
 import type { Internals } from "./internals"
 import { findHomepageId, placementsOf } from "./placements"
-import { inOneSnapshot, read } from "./sql"
+import { read } from "./sql"
 
 /* An entry with its draft, its history and the preview. */
-
-export async function retrieveEntry(
-  internals: Internals,
-  id: string,
-  sharedContext: Context
-): Promise<EntryWith<Draft>> {
-  return await internals.inTransaction(
-    (context) => retrieveEntry_(internals, id, context),
-    inOneSnapshot(sharedContext)
-  )
-}
 
 export async function retrieveEntry_(
   internals: Internals,
@@ -127,20 +116,7 @@ export async function retrieveVersion(
   return toVersion(version)
 }
 
-export async function findPreview(
-  internals: Internals,
-  id: string,
-  number: number | null,
-  channelIds: string[],
-  sharedContext: Context
-): Promise<PreviewVersion | undefined> {
-  return await internals.inTransaction(
-    (context) => findPreview_(internals, id, number, channelIds, context),
-    inOneSnapshot(sharedContext)
-  )
-}
-
-async function findPreview_(
+export async function findPreview_(
   internals: Internals,
   id: string,
   number: number | null,

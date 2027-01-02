@@ -17,7 +17,6 @@ import {
   type PlacementSummary,
   type PreviousPlacement,
 } from "../placements"
-import { inTurn } from "../turns"
 import { historyOf, lockEntry_, notFound } from "./entries"
 import type { Internals, PlacementRow } from "./internals"
 import { lockKeys, read, singleChannel, textArray, timeOf } from "./sql"
@@ -58,31 +57,7 @@ export async function listPlacements(
   return { placements, count: Number(count) }
 }
 
-export async function setPlacement(
-  internals: Internals,
-  input: PlacementSlot & { entry_id: string },
-  sharedContext: Context
-): Promise<{ placement: Placement; previous: PreviousPlacement }> {
-  const { row, replaced } = await inTurn([input.entry_id], () =>
-    internals.inTransaction(
-      (context) => setPlacement_(internals, input, context),
-      sharedContext
-    )
-  )
-  const placement = toPlacement(row)
-  return {
-    placement,
-    previous: {
-      role: placement.role,
-      sales_channel_id: placement.sales_channel_id,
-      // Set by the commit.
-      changed_at: row.updated_at,
-      placement: replaced,
-    },
-  }
-}
-
-async function setPlacement_(
+export async function setPlacement_(
   internals: Internals,
   input: PlacementSlot & { entry_id: string },
   sharedContext: Context
@@ -120,18 +95,7 @@ async function setPlacement_(
   return { row, replaced }
 }
 
-export async function removePlacement(
-  internals: Internals,
-  id: string,
-  sharedContext: Context
-): Promise<Placement> {
-  return await internals.inTransaction(
-    (context) => removePlacement_(internals, id, context),
-    sharedContext
-  )
-}
-
-async function removePlacement_(
+export async function removePlacement_(
   internals: Internals,
   id: string,
   sharedContext: Context
@@ -161,18 +125,7 @@ async function removePlacement_(
   return removed
 }
 
-export async function removeChannelPlacements(
-  internals: Internals,
-  channelId: string,
-  sharedContext: Context
-): Promise<Placement[]> {
-  return await internals.inTransaction(
-    (context) => removeChannelPlacements_(internals, channelId, context),
-    sharedContext
-  )
-}
-
-async function removeChannelPlacements_(
+export async function removeChannelPlacements_(
   internals: Internals,
   channelId: string,
   sharedContext: Context
@@ -219,22 +172,7 @@ async function deletePlacements_(
   return placements
 }
 
-export async function undoPlacementChange(
-  internals: Internals,
-  previous: PreviousPlacement,
-  sharedContext: Context
-): Promise<void> {
-  const undo = () =>
-    internals.inTransaction(
-      (context) => undoPlacementChange_(internals, previous, context),
-      sharedContext
-    )
-  await (previous.placement
-    ? inTurn([previous.placement.entry_id], undo)
-    : undo())
-}
-
-async function undoPlacementChange_(
+export async function undoPlacementChange_(
   internals: Internals,
   previous: PreviousPlacement,
   sharedContext: Context

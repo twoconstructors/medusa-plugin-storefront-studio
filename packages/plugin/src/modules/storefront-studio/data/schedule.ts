@@ -12,7 +12,6 @@ import { RevisionConflictError, ScheduleChangedError } from "../errors"
 import {
   nothingScheduled,
   toDate,
-  toSchedule,
   toScheduledRow,
   toTimeText,
   type Due,
@@ -22,7 +21,6 @@ import {
   type ScheduledRow,
   type ScheduleEntryInput,
 } from "../schedule"
-import { inTurn } from "../turns"
 import {
   hasEnded,
   lastVersion,
@@ -30,7 +28,7 @@ import {
   lockEntry_,
   notFound,
 } from "./entries"
-import { imageIdsIn, imageIdsOf, lockImages, writeImageUse_ } from "./images"
+import { imageIdsIn, lockImages, writeImageUse_ } from "./images"
 import type { Internals } from "./internals"
 import { refusePlaced } from "./placements"
 import { isLiveVersion, read, timeOf } from "./sql"
@@ -109,32 +107,7 @@ export async function retrieveScheduled(
   return toDraft(version)
 }
 
-export async function scheduleEntry(
-  internals: Internals,
-  input: ScheduleEntryInput,
-  sharedContext: Context
-): Promise<{ entry: EntryWith<Draft>; previous: PreviousSchedule }> {
-  const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
-  const { entry, version, previous, publishedId } = await inTurn(
-    [input.id, ...imageIds],
-    () =>
-      internals.inTransaction(
-        (context) => scheduleEntry_(internals, input, imageIds, context),
-        sharedContext
-      )
-  )
-  return {
-    entry: { ...entry, scheduled: toSchedule(version) },
-    previous: {
-      entry_id: input.id,
-      published_id: publishedId,
-      left_id: version.id,
-      scheduled: previous,
-    },
-  }
-}
-
-async function scheduleEntry_(
+export async function scheduleEntry_(
   internals: Internals,
   input: ScheduleEntryInput,
   imageIds: string[],
@@ -211,20 +184,7 @@ async function lockSchedule_(
   }
 }
 
-export async function cancelSchedule(
-  internals: Internals,
-  id: string,
-  sharedContext: Context
-): Promise<{ entry: EntryWith<Draft>; previous: PreviousSchedule }> {
-  return await inTurn([id], () =>
-    internals.inTransaction(
-      (context) => cancelSchedule_(internals, id, context),
-      sharedContext
-    )
-  )
-}
-
-async function cancelSchedule_(
+export async function cancelSchedule_(
   internals: Internals,
   id: string,
   sharedContext: Context
@@ -251,20 +211,7 @@ async function cancelSchedule_(
   }
 }
 
-export async function undoSchedule(
-  internals: Internals,
-  previous: PreviousSchedule,
-  sharedContext: Context
-): Promise<void> {
-  await inTurn([previous.entry_id], () =>
-    internals.inTransaction(
-      (context) => undoSchedule_(internals, previous, context),
-      sharedContext
-    )
-  )
-}
-
-async function undoSchedule_(
+export async function undoSchedule_(
   internals: Internals,
   { entry_id, published_id, left_id, scheduled }: PreviousSchedule,
   sharedContext: Context
@@ -288,21 +235,7 @@ async function undoSchedule_(
   }
 }
 
-export async function changeEnd(
-  internals: Internals,
-  id: string,
-  endsAt: Date | string | null,
-  sharedContext: Context
-): Promise<{ entry: EntryWith<Draft>; previous: PreviousEnd }> {
-  return await inTurn([id], () =>
-    internals.inTransaction(
-      (context) => changeEnd_(internals, id, endsAt, context),
-      sharedContext
-    )
-  )
-}
-
-async function changeEnd_(
+export async function changeEnd_(
   internals: Internals,
   id: string,
   endsAt: Date | string | null,
@@ -335,18 +268,7 @@ async function changeEnd_(
   }
 }
 
-export async function undoChangeEnd(
-  internals: Internals,
-  previous: PreviousEnd,
-  sharedContext: Context
-): Promise<void> {
-  await internals.inTransaction(
-    (context) => undoChangeEnd_(internals, previous, context),
-    sharedContext
-  )
-}
-
-async function undoChangeEnd_(
+export async function undoChangeEnd_(
   internals: Internals,
   { entry_id, version_id, ends_at, refusal, changed_to }: PreviousEnd,
   sharedContext: Context
@@ -390,19 +312,7 @@ export async function listDue(
   }
 }
 
-export async function refuseDue(
-  internals: Internals,
-  { entry_id, version_id }: Pick<Due, "entry_id" | "version_id">,
-  refusal: Refusal,
-  sharedContext: Context
-): Promise<boolean> {
-  return await internals.inTransaction(
-    (context) => refuseDue_(internals, entry_id, version_id, refusal, context),
-    sharedContext
-  )
-}
-
-async function refuseDue_(
+export async function refuseDue_(
   internals: Internals,
   entryId: string,
   versionId: string,

@@ -19,7 +19,6 @@ import { slotOf } from "../placements"
 import type { Internals } from "./internals"
 import { findPlacedEntryId } from "./placements"
 import { read } from "./sql"
-import { retrieveEntry } from "./versions"
 
 /* The content of an entry that is a copy. */
 
@@ -33,7 +32,7 @@ export async function copyDefault(
   if (id === undefined) {
     return undefined
   }
-  const { draft } = await retrieveEntry(internals, id, sharedContext)
+  const { draft } = await internals.service.retrieveEntry(id, sharedContext)
   return copyOf(type, draft)
 }
 
@@ -54,7 +53,7 @@ export async function copyOther(
   if (!found) {
     return undefined
   }
-  const { draft } = await retrieveEntry(internals, id, sharedContext)
+  const { draft } = await internals.service.retrieveEntry(id, sharedContext)
   return copyOf(type, draft)
 }
 
@@ -63,8 +62,7 @@ export async function copyContent(
   id: string,
   sharedContext: Context
 ): Promise<{ type: string; content: DraftContent }> {
-  const { type, draft: current } = await retrieveEntry(
-    internals,
+  const { type, draft: current } = await internals.service.retrieveEntry(
     id,
     sharedContext
   )

@@ -1,9 +1,8 @@
 /*
- * What the service does in the database, a file for each subject. A public method of
- * the service calls the function with its name here, and has the comment on it. All
- * of these take `internals`, whether they need it or not, and start a transaction
- * where they need one, with `internals.inTransaction`. What has a name that ends with
- * "_", and whatever takes a lock, runs in the transaction of its caller.
+ * What the service does in the database, a file for each subject. A method of the
+ * service calls the function with its name here. All of these take `internals`, whether
+ * they need it or not, and none starts a transaction itself: what has a name that ends
+ * with "_", and whatever takes a lock, needs the one of a protected method.
  */
 export * from "./addresses"
 export * from "./content-ids"
@@ -12,7 +11,7 @@ export * from "./drafts"
 export * from "./entries"
 export * from "./form-messages"
 export * from "./images"
-export type { Dependencies, Internals } from "./internals"
+export type { Dependencies, Internals, PlacementRow } from "./internals"
 export * from "./lists"
 export * from "./live-entries"
 export * from "./live-rows"
