@@ -27,6 +27,7 @@ describe("parseOptions", () => {
         category: "/categories/:handle",
       },
       formNotifications: null,
+      forms: { maxPerHour: 60 },
       updateCheck: true,
     }
     expect(parseOptions()).toEqual(none)
@@ -37,6 +38,7 @@ describe("parseOptions", () => {
         storefronts: null,
         menus: null,
         formNotifications: null,
+        forms: null,
         updateCheck: null,
       })
     ).toEqual(none)
@@ -87,6 +89,26 @@ describe("parseOptions", () => {
         'The option "updateCheck"'
       )
     }
+  })
+
+  it("takes a limit for contact forms, and 0 for none", () => {
+    for (const maxPerHour of [0, 5]) {
+      expect(parseOptions({ forms: { maxPerHour } }).forms).toEqual({
+        maxPerHour,
+      })
+    }
+    expect(parseOptions({ forms: {} }).forms).toEqual({ maxPerHour: 60 })
+  })
+
+  it.each([
+    ["forms", 60],
+    ["forms.maxPerHour", { maxPerHour: "60" }],
+    ["forms.maxPerHour", { maxPerHour: -1 }],
+    ["forms.maxPerHour", { maxPerHour: 1.5 }],
+    ["forms.maxPerHour", { maxPerHour: Infinity }],
+    ["forms.maxPerDay", { maxPerDay: 60 }],
+  ])("refuses %s of %j", (path, forms) => {
+    expect(() => parseOptions({ forms })).toThrow(`The option "${path}"`)
   })
 
   it("has the store's own paths, also for the products of its storefronts", () => {

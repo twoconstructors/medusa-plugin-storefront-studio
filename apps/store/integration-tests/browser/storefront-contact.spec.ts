@@ -160,6 +160,32 @@ test("a message that did not arrive can be sent again", async ({
   expect(await messages()).toHaveLength(1)
 })
 
+test("a form at its limit asks to try again later", async ({
+  page,
+  openPage,
+  messages,
+  sql,
+}) => {
+  const id = await openPage()
+  await sql(
+    `insert into storefront_studio_form_submission
+       (id, entry_id, entry_type, block_id, name, email, message)
+     select 'sfmessage_' || n, entry_id, 'page', id, 'A', 'a@example.com', 'Hi'
+     from storefront_studio_contact_form, generate_series(1, 60) n
+     where entry_id = '${id}'`
+  )
+  await fillIn(page)
+  await send(page).click()
+
+  await expect(
+    page.getByText(
+      "This form has received too many messages. Please try again later."
+    )
+  ).toBeFocused()
+  await expect(field(page, "Message")).toHaveValue(MESSAGE)
+  expect(await messages()).toHaveLength(60)
+})
+
 test("a bot that fills in every field is told the same", async ({
   page,
   openPage,

@@ -5,6 +5,7 @@ Each version has what a store notices, and **what an update asks of it** in bold
 ## Unreleased
 
 - **Breaking in a store with Medusa's roles: a role needs the new permission `storefront_content` to open and change content.** Until now, every admin user could, whatever their role was. **Run `npx medusa db:migrate`,** which adds `storefront_content:read`, `:create`, `:update` and `:delete`, **and give them to the roles of your editors** ([what each allows](packages/plugin/README.md#roles-and-permissions)). Until then, only Medusa's super admin can open the content in the admin. The routes under `/admin/content` answer other roles with a `403`, **also for a secret API key,** which has the roles of the user who made it. The storefront is not affected, and nothing changes in a store without roles. Images and form messages keep Medusa's permissions. The admin disables what a role may not do and says which permission is missing (D32).
+- **A contact form takes at most 60 messages in an hour.** Before, a script could send any number and fill your database and your mailbox. Choose another number with [the option `forms`](packages/plugin/README.md#the-limit-of-a-form), or `0` for no limit. **Run `npx medusa db:migrate`,** which adds an index. **If your storefront has a contact form of its own,** let it handle the new answer `429` with the code `too_many_messages`: ask the visitor to try again later.
 
 ## 0.3.0 (2027-01-02)
 

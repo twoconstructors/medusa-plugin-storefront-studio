@@ -23,4 +23,5 @@ export const StorefrontStudioFormSubmission = defineModel(
     email: model.text(),
     message: model.text(),
   }
-)
+  // For the limit of a form, which counts its last hour.
+).indexes([{ on: ["block_id", "created_at"] }])

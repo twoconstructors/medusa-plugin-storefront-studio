@@ -10,6 +10,8 @@ export const IMAGE_IN_USE = "image_in_use"
 export const INVALID_CONTENT = "invalid_content"
 /** What a visitor filled in a form with was refused. */
 export const INVALID_FORM = "invalid_form"
+/** A contact form has taken as many messages as it may in an hour. */
+export const TOO_MANY_MESSAGES = "too_many_messages"
 /** A redirect was refused. */
 export const INVALID_REDIRECTS = "invalid_redirects"
 export const INVALID_PREVIEW_TOKEN = "invalid_preview_token"
@@ -62,6 +64,17 @@ export class InvalidFormError extends MedusaError {
       INVALID_FORM
     )
     this.errors = errors
+  }
+}
+
+/** The form is at its limit, whoever sent the other messages. */
+export class TooManyMessagesError extends MedusaError {
+  constructor() {
+    super(
+      MedusaError.Types.NOT_ALLOWED,
+      "This form has received too many messages. Try again later.",
+      TOO_MANY_MESSAGES
+    )
   }
 }
 

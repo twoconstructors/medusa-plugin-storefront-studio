@@ -121,9 +121,23 @@ Medusa needs [a notification provider](https://docs.medusajs.com/resources/infra
 - **The email has the whole message,** in English around the visitor's words. The provider gets a finished subject, text and HTML as the notification's `content`. Medusa itself keeps only ids and the page's title of it, so nothing of a message stays in Medusa when you delete it. The email in your mailbox does.
 - **`template`** is for a provider that cannot do without the name of a template. It is `storefront-studio-form-message` when you leave it out. The template gets `form_message_id`, `entry_id`, `entry_title`, `locale` and `sales_channel_id`, and not the message.
 
-Each message sends an email, so a script that sends many fills the mailbox too. [A rate limit](#post-storecontentformsentry_idblock_id) in front of the route holds for both.
+Each message sends an email, so [the limit of a form](#the-limit-of-a-form) is also one for the mailbox.
 
 For anything else, such as an address for each sales channel, leave the option out and write a subscriber for [the event](#when-a-message-arrives).
+
+### The limit of a form
+
+Each Contact form takes at most 60 messages in an hour, whoever sends them. Another number suits a shop that gets more, and `0` is for no limit:
+
+```ts
+options: {
+  forms: { maxPerHour: 200 },
+}
+```
+
+Over the limit, a message is refused and not stored, [the route](#post-storecontentformsentry_idblock_id) answers with a `429`, and the server's log says so. The hour is always the last 60 minutes, and a message that an admin deletes does not count any more.
+
+The limit protects your database and your mailbox. It does not tell one visitor from another, so a script can use it up and keep real visitors out for that time. A limit for each visitor's address belongs in front of your server, in a proxy or your hosting service.
 
 ### Newer versions
 
@@ -1064,14 +1078,15 @@ Sends what a visitor wrote in a Contact form. `:entry_id` is the `id` of the pag
 
 All three texts are required. A `name` can have 200 characters, an `email` 254 and a `message` 5000. The answer is `{ "success": true }`: show the block's `success_message` then.
 
-- **`website` is a trap for bots.** Add a field with this name that people do not see and cannot reach with the keyboard, and send what is in it. When it is filled in, the answer is the same, but the message is dropped, and the server's log says so without its texts. It stops simple bots only. To limit how much anyone can send, set a rate limit on this route in front of your server.
+- **`website` is a trap for bots.** Add a field with this name that people do not see and cannot reach with the keyboard, and send what is in it. When it is filled in, the answer is the same, but the message is dropped, and the server's log says so without its texts. It stops simple bots only.
+- **A form that is at [its limit](#the-limit-of-a-form)** answers with a `429` with `code: "too_many_messages"`, and the message is not stored. Ask the visitor to try again later, and keep what they wrote.
 - **When a field is wrong,** the answer is a `400` with `code: "invalid_form"` and all that is wrong as `errors`, each with the field as its `path`, a `code` and a `message` in English. The codes are `required`, `too_long`, `invalid_email`, `invalid_type`, `invalid_text` for characters that cannot be saved, and `unknown_field`. Translate them by their code.
 - **The form has to be one that the visitor can see:** the page is published and in one of the request's channels, and the block is shown in the language. Anything else gives the usual `404`, so a form in [a preview](#preview-a-draft) cannot be sent.
 - **Send `locale` in the same way** as for the page, so that the message says in which language it was written, and `sales_channel_id` if you use it there. A key with several channels and no `sales_channel_id` leaves the channel of the message unknown, unless the page is in only one of them.
 
 A message is personal data. It is stored with the page's title of that moment, and stays when the page is changed, taken offline or deleted.
 
-[`apps/storefront`](../../apps/storefront/components/contact-form.tsx) has a form as an example. It sends the message by way of its server, says at each field what is wrong, and cannot be sent in a preview.
+[`apps/storefront`](../../apps/storefront/components/contact-form.tsx) has a form as an example. It sends the message by way of its server, says at each field what is wrong and when the form is at its limit, and cannot be sent in a preview.
 
 ## Manage content
 
