@@ -159,6 +159,11 @@ export function ContactForm({ fields, place, isPreview }: Props) {
                 Your message could not be sent. Please try again.
               </p>
             )}
+            {state.status === "too_many" && (
+              <p className="problem" tabIndex={-1} data-result>
+                This form has received too many messages. Please try again later.
+              </p>
+            )}
             <button className="button" disabled={isSending || isPreview}>
               {isSending ? "Sending…" : "Send"}
             </button>

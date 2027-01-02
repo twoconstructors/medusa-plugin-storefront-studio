@@ -145,7 +145,7 @@ Go through this list before editors begin on the live store:
 - [ ] **The admin and the storefront have different origins.** A storefront on the admin's own origin could reach the admin from the preview.
 - [ ] **The preview page sends its headers in production.** Look at them: `curl -I https://shop.example.com/preview`. A hosting service or a proxy that adds `X-Frame-Options` keeps the editor from showing the page.
 - [ ] **The preview page loads no analytics** or other third-party scripts, because its address has the token.
-- [ ] **The contact form has a rate limit** in front of `/store/content/forms`, in your proxy or hosting service. The plugin has only a trap for simple bots.
+- [ ] **The contact form has a limit for each visitor** in front of `/store/content/forms`, in your proxy or hosting service. The plugin takes [60 messages in an hour](../../packages/plugin/README.md#the-limit-of-a-form) for each form, and a script can use those up.
 - [ ] **Somebody reads the form messages:** in the admin, or [by email](../../packages/plugin/README.md#emails-about-form-messages), which needs a notification provider. The messages are personal data, so delete the old ones.
 - [ ] **The cache is dropped after a change,** if your storefront has one. [The example](../../packages/storefront/README.md#cached-pages) shows how, and [the events](../../packages/plugin/README.md#react-to-changes) say what has changed.
 - [ ] **There is a homepage,** published for all sales channels, and the site settings and menus are published too.

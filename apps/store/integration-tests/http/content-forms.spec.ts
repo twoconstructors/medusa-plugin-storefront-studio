@@ -485,6 +485,85 @@ medusaIntegrationTestRunner({
       expect(await messages()).toMatchObject([expected, expected])
     })
 
+    describe("the limit of a form", () => {
+      const TOO_MANY = {
+        status: 429,
+        data: {
+          type: "not_allowed",
+          code: "too_many_messages",
+          message: "This form has received too many messages. Try again later.",
+        },
+      }
+      /** Messages that the form has received before, this long ago. */
+      const receive = async (count: number, blockId: string, ago: string) =>
+        await dbConnection.raw(
+          `insert into storefront_studio_form_submission
+             (id, entry_id, entry_type, block_id, name, email, message, created_at)
+           select 'sfmessage_' || gen_random_uuid(), 'sfentry_x', 'page', ?,
+             'A', 'a@example.com', 'Hi', now() - ?::interval
+           from generate_series(1, ?)`,
+          [blockId, ago, count]
+        )
+      const setMaxPerHour = (maxPerHour: number) => {
+        const service = getContainer().resolve<any>("storefrontStudio")
+        jest.replaceProperty(service, "options_", {
+          ...service.options_,
+          forms: { maxPerHour },
+        })
+      }
+
+      it("is 60 messages in an hour, for each form on its own", async () => {
+        const { block, path } = await createLive()
+        const other = await createLive({ slug: "other" })
+        await receive(59, block.id, "59 minutes")
+        await receive(5, block.id, "61 minutes")
+
+        expect(await send(path)).toEqual(sent)
+        expect(await send(path)).toEqual(TOO_MANY)
+        expect(await send(other.path)).toEqual(sent)
+        // What is wrong with a message, and the trap, are told as before.
+        expect((await send(path, {})).status).toBe(400)
+        expect(await send(path, { ...ILZE, website: "x" })).toEqual(sent)
+
+        expect(await messages()).toHaveLength(66)
+        await until(() => events.length > 1)
+        expect(events).toHaveLength(2)
+        expect(logged.filter((line) => line.includes("limit"))).toHaveLength(1)
+        expect(logged.join("\n")).not.toMatch(/ilze|cushion/i)
+
+        // An admin who deletes one makes room.
+        await dbConnection.raw(
+          `delete from storefront_studio_form_submission where id in (
+             select id from storefront_studio_form_submission
+             where block_id = ? and created_at > now() - interval '1 hour' limit 1)`,
+          [block.id]
+        )
+        expect(await send(path)).toEqual(sent)
+      })
+
+      it("holds when many messages arrive at once", async () => {
+        const { path } = await createLive()
+        setMaxPerHour(3)
+        const answers = await Promise.all(
+          Array.from({ length: 12 }, async () => await send(path))
+        )
+        expect(
+          answers.filter(({ status }) => status === 200)
+        ).toHaveLength(3)
+        expect(
+          answers.filter(({ status }) => status === 429)
+        ).toHaveLength(9)
+        expect(await messages()).toHaveLength(3)
+      })
+
+      it("can be switched off", async () => {
+        const { block, path } = await createLive()
+        await receive(100, block.id, "1 minute")
+        setMaxPerHour(0)
+        expect(await send(path)).toEqual(sent)
+      })
+    })
+
     it("stays when its page is deleted", async () => {
       const { id, path } = await createLive()
       await send(path)
