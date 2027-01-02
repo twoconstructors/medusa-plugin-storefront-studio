@@ -406,7 +406,22 @@ medusaIntegrationTestRunner({
         const { data } = await upload(lines.join("\n"))
         expect(data.summary.created).toBe(10_000)
         expect((await confirm(data.transaction_id)).status).toBe(202)
-        expect((await get(`${REDIRECTS}?limit=1`)).data.count).toBe(10_000)
+        await add("/mine", "/x")
+
+        // And as many can be found and deleted at once, after a wrong file.
+        expect((await get(`${REDIRECTS}?limit=101`)).status).toBe(400)
+        const found = await get(
+          `${REDIRECTS}?q=/old&order=path&fields=id&limit=10000`
+        )
+        expect(found.data.count).toBe(10_000)
+        expect(found.data.redirects[0]).toEqual({ id: expect.any(String) })
+        const ids = found.data.redirects.map(({ id }: Row) => id)
+        const batch = `${REDIRECTS}/batch`
+        expect((await post(batch, { delete: [...ids, "one more"] })).status).toBe(
+          400
+        )
+        expect((await post(batch, { delete: ids })).status).toBe(200)
+        expect(await all()).toEqual(["/mine /x"])
       })
     })
 
@@ -464,6 +479,33 @@ medusaIntegrationTestRunner({
           ...Array(3).fill(`updated ${redirect.id}`),
           `deleted ${redirect.id}`,
         ])
+      })
+
+      it("delete several, all or none", async () => {
+        const [a, b, c] = [
+          await add("/a", "/x"),
+          await add("/b", "/x"),
+          await add("/c", "/x"),
+        ]
+        const batch = `${REDIRECTS}/batch`
+        for (const body of [{}, { delete: [] }, { delete: ["\0"] }, { url: "/a" }]) {
+          expect((await post(batch, body)).status).toBe(400)
+        }
+        expect(
+          (await post(batch, { delete: [a.id, "sfredirect_1", b.id] })).status
+        ).toBe(404)
+        expect(await all()).toHaveLength(3)
+
+        events = []
+        expect((await post(batch, { delete: [b.id, a.id, b.id] })).data).toEqual({
+          deleted: { ids: [b.id, a.id], object: "redirect", deleted: true },
+        })
+        expect(await all()).toEqual(["/c /x"])
+        expect(events.sort()).toEqual(
+          [a, b].map(({ id }) => `deleted ${id}`).sort()
+        )
+        admin = { headers: {} }
+        expect((await post(batch, { delete: [c.id] })).status).toBe(401)
       })
 
       it("list, search, filter and sort", async () => {
