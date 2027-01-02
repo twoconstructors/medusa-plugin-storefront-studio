@@ -1,5 +1,5 @@
-import { PLUGIN_NAME } from "../../constants"
-import { isRecord } from "../../definitions/is-record"
+import { PLUGIN_NAME } from "../../../constants"
+import { isRecord } from "../../../definitions/is-record"
 
 const LATEST = `https://registry.npmjs.org/${PLUGIN_NAME}/latest`
 const DAY = 24 * 60 * 60 * 1000

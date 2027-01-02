@@ -6,7 +6,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../../../../modules/storefront-studio"
-import { redirectNotFound } from "../../../../../modules/storefront-studio/redirects"
+import { redirectNotFound } from "../../../../../modules/storefront-studio/domain/redirects"
 import { storefrontStudioDeleteRedirectsWorkflow } from "../../../../../workflows/delete-redirects"
 import { storefrontStudioUpdateRedirectsWorkflow } from "../../../../../workflows/update-redirects"
 import { sendOwnErrors } from "../../../../utils/own-errors"

@@ -1,13 +1,13 @@
 import type { Context } from "@medusajs/framework/types"
 import { contentTypes, joinsOf, type DraftContent } from "../../../definitions"
-import type { EntryRow } from "../entries"
+import type { EntryRow } from "../domain/entries"
 import {
   productFilter,
   productModel,
   type LiveRow,
   type LiveRows,
   type LiveState,
-} from "../live"
+} from "../domain/live"
 import { inTurn } from "../turns"
 import { lockEntry_ } from "./entries"
 import type { Internals } from "./internals"

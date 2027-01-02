@@ -15,15 +15,15 @@ import {
   type EntryRow,
   type EntryWith,
   type VersionRow,
-} from "../entries"
+} from "../domain/entries"
 import {
   EntryChangedError,
   InvalidContentError,
   RevisionConflictError,
-} from "../errors"
-import { toAddresses, translatedRowIds, type Addresses } from "../live"
-import { isDefaultSlot, slotOf, type PlacementSummary } from "../placements"
-import type { TextState } from "../texts"
+} from "../domain/errors"
+import { toAddresses, translatedRowIds, type Addresses } from "../domain/live"
+import { isDefaultSlot, slotOf, type PlacementSummary } from "../domain/placements"
+import type { TextState } from "../domain/texts"
 import { lockAddresses } from "./addresses"
 import {
   checkIds_,

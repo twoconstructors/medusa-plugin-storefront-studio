@@ -8,7 +8,7 @@ import {
 import {
   parseAddress,
   type Redirect,
-} from "../../../../modules/storefront-studio/redirects"
+} from "../../../../modules/storefront-studio/domain/redirects"
 import { describeLinks } from "../../../utils/described-links"
 import { entriesAt, type EntryAddress } from "../../../utils/entries-at"
 import { mayRead } from "../../../utils/may-read"

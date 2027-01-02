@@ -3,7 +3,7 @@ import {
   contentTypes,
   type ContentError,
   type DraftContent,
-} from "../../definitions"
+} from "../../../definitions"
 import { ENTRY_IN_USE } from "./errors"
 
 /** What a placement is for: one role, in one channel or as the default. */

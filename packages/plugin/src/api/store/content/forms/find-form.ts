@@ -9,11 +9,11 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../../../modules/storefront-studio"
-import type { FormPlace } from "../../../../modules/storefront-studio/form-messages"
+import type { FormPlace } from "../../../../modules/storefront-studio/domain/form-messages"
 import {
   isShownIn,
   liveChannelIds,
-} from "../../../../modules/storefront-studio/live"
+} from "../../../../modules/storefront-studio/domain/live"
 import { namesOf } from "../../../utils/record-titles"
 import {
   channelsOfRecord,

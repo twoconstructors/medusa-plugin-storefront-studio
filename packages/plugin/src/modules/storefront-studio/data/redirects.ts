@@ -1,7 +1,7 @@
 import type { Context } from "@medusajs/framework/types"
 import { generateEntityId, MedusaError } from "@medusajs/framework/utils"
 import { isStorableText } from "../../../definitions/storable-text"
-import { InvalidRedirectsError } from "../errors"
+import { InvalidRedirectsError } from "../domain/errors"
 import {
   findConflicts,
   ownAddress,
@@ -20,7 +20,7 @@ import {
   type PreviousRedirect,
   type RedirectRow,
   type StoredRedirect,
-} from "../redirects"
+} from "../domain/redirects"
 import {
   planImport,
   summaryOf,
@@ -28,7 +28,7 @@ import {
   type ImportPlan,
   type ImportSummary,
   type LeftOut,
-} from "../redirect-import"
+} from "../domain/redirect-import"
 import type { Internals } from "./internals"
 import {
   containing,

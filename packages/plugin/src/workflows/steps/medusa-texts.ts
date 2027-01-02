@@ -4,12 +4,12 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import type { Draft, EntryWith } from "../../modules/storefront-studio/entries"
-import { InvalidContentError } from "../../modules/storefront-studio/errors"
+import type { Draft, EntryWith } from "../../modules/storefront-studio/domain/entries"
+import { InvalidContentError } from "../../modules/storefront-studio/domain/errors"
 import {
   translatedRowIds,
   type PreviousLive,
-} from "../../modules/storefront-studio/live"
+} from "../../modules/storefront-studio/domain/live"
 import type { LiveChange } from "../../modules/storefront-studio/service"
 import {
   compareTexts,
@@ -23,7 +23,7 @@ import {
   type TextChange,
   type TextSource,
   type TextState,
-} from "../../modules/storefront-studio/texts"
+} from "../../modules/storefront-studio/domain/texts"
 
 /*
  * Medusa's Translation Module has what visitors read in other languages. It is

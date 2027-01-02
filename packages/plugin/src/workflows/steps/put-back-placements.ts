@@ -3,7 +3,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import type { Placement } from "../../modules/storefront-studio/placements"
+import type { Placement } from "../../modules/storefront-studio/domain/placements"
 
 /** The compensation of a step that removed placements. */
 export async function putBackPlacements(

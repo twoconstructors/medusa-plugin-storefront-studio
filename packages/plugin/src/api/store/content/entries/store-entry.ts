@@ -31,7 +31,7 @@ import {
   toAddresses,
   type LiveEntry,
   type LiveRow,
-} from "../../../../modules/storefront-studio/live"
+} from "../../../../modules/storefront-studio/domain/live"
 import { targetsOf } from "../../../utils/link-targets"
 import {
   liveTextsOf,

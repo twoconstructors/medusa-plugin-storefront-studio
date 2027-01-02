@@ -1,7 +1,7 @@
 import { model } from "@medusajs/framework/utils"
 import type { StoredContent } from "../../../definitions/content"
 import { defineModel, entryColumns } from "../columns"
-import type { Refusal } from "../schedule"
+import type { Refusal } from "../domain/schedule"
 
 /**
  * The draft of an entry, the version that is to go live at a chosen time, if there

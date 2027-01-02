@@ -12,11 +12,11 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import { IMAGE_IN_USE } from "../../modules/storefront-studio/errors"
+import { IMAGE_IN_USE } from "../../modules/storefront-studio/domain/errors"
 import {
   IMAGE_ID_PREFIX,
   type NewImage,
-} from "../../modules/storefront-studio/images"
+} from "../../modules/storefront-studio/domain/images"
 import { deleteImageFile } from "./delete-image-file"
 import { deleteImageWithTexts } from "./image-texts"
 import { messageOf } from "./medusa-texts"

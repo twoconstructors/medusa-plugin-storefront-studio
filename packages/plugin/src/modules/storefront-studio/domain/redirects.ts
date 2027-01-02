@@ -1,8 +1,8 @@
 import type { InferTypeOf } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
-import { isStorableText } from "../../definitions/storable-text"
+import { isStorableText } from "../../../definitions/storable-text"
 import type { RedirectError } from "./errors"
-import type { StorefrontStudioRedirect } from "./models"
+import type { StorefrontStudioRedirect } from "../models"
 import type { Storefront } from "./options"
 
 export const REDIRECT_ID_PREFIX = "sfredirect"
@@ -336,13 +336,13 @@ export function findConflicts(
   const slots = new Map<string, Set<string>>()
   // Those before too: the database refuses an address that is only about to be free.
   for (const row of [...before, ...after]) {
-    const key = slotOf(row)
+    const key = addressSlotOf(row)
     slots.set(key, (slots.get(key) ?? new Set()).add(row.id))
   }
   const ways = new Ways(after, sites)
 
   return changed.flatMap((row, index): RedirectError[] => {
-    if ((slots.get(slotOf(row))?.size ?? 0) > 1) {
+    if ((slots.get(addressSlotOf(row))?.size ?? 0) > 1) {
       return [
         {
           index,
@@ -366,7 +366,7 @@ export function findConflicts(
 }
 
 /** The address and the channel, which only one redirect can have. */
-export const slotOf = ({
+export const addressSlotOf = ({
   path,
   query,
   sales_channel_id,

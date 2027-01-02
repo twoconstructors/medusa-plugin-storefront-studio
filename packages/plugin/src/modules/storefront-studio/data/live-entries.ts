@@ -4,7 +4,7 @@ import { contentTypes, joinsOf, listsOf } from "../../../definitions"
 import { POST } from "../../../definitions/content-types/post"
 import { POST_CATEGORY } from "../../../definitions/content-types/post-category"
 import { isStorableText } from "../../../definitions/storable-text"
-import { SALES_CHANNEL_REQUIRED } from "../errors"
+import { SALES_CHANNEL_REQUIRED } from "../domain/errors"
 import {
   productFilter,
   productModel,
@@ -14,8 +14,8 @@ import {
   type LiveRow,
   type LiveRows,
   type ReachableEntry,
-} from "../live"
-import { slotOf } from "../placements"
+} from "../domain/live"
+import { slotOf } from "../domain/placements"
 import { findEntry, findRecordEntry } from "./entries"
 import type { Internals } from "./internals"
 import { readLive_ } from "./live-rows"

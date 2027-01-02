@@ -12,8 +12,8 @@ import {
   type StoredBlock,
   type StoredContent,
   type TranslatedFields,
-} from "../../definitions"
-import { StorefrontStudioEntry } from "./models"
+} from "../../../definitions"
+import { StorefrontStudioEntry } from "../models"
 
 /** The translated content of a version or a draft, with the revision it has. */
 export type TextSource = { revision: number; content: StoredContent }

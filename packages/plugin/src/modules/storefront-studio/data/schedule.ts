@@ -7,8 +7,8 @@ import {
   type EntryRow,
   type EntryWith,
   type VersionRow,
-} from "../entries"
-import { RevisionConflictError, ScheduleChangedError } from "../errors"
+} from "../domain/entries"
+import { RevisionConflictError, ScheduleChangedError } from "../domain/errors"
 import {
   nothingScheduled,
   toDate,
@@ -20,7 +20,7 @@ import {
   type Refusal,
   type ScheduledRow,
   type ScheduleEntryInput,
-} from "../schedule"
+} from "../domain/schedule"
 import {
   hasEnded,
   lastVersion,

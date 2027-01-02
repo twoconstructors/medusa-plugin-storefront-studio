@@ -7,9 +7,9 @@ import {
   describeDefinition,
   type StoredContent,
 } from "../../../definitions"
-import type { EntryRow } from "../entries"
-import { NOT_LIVE, translatedRowIds, typeRowId, type LiveState } from "../live"
-import type { TextState } from "../texts"
+import type { EntryRow } from "../domain/entries"
+import { NOT_LIVE, translatedRowIds, typeRowId, type LiveState } from "../domain/live"
+import type { TextState } from "../domain/texts"
 import { findEntry, lockEntry_ } from "./entries"
 import type { Internals } from "./internals"
 import { readLive_ } from "./live-rows"

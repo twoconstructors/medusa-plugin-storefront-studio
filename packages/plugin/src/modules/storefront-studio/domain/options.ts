@@ -1,8 +1,8 @@
 import { MedusaError, normalizeLocale } from "@medusajs/framework/utils"
-import { PLUGIN_NAME } from "../../constants"
-import { isLocaleCode, type RecordKind } from "../../definitions"
-import { isRecord } from "../../definitions/is-record"
-import { isStorableText } from "../../definitions/storable-text"
+import { PLUGIN_NAME } from "../../../constants"
+import { isLocaleCode, type RecordKind } from "../../../definitions"
+import { isRecord } from "../../../definitions/is-record"
+import { isStorableText } from "../../../definitions/storable-text"
 import { isEmail } from "./form-messages"
 
 export type ExtraLocale = { code: string; name: string }

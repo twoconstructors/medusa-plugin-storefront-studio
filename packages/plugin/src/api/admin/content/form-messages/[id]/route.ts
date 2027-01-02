@@ -6,7 +6,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../../../../modules/storefront-studio"
-import { formMessageNotFound } from "../../../../../modules/storefront-studio/form-messages"
+import { formMessageNotFound } from "../../../../../modules/storefront-studio/domain/form-messages"
 import { storefrontStudioDeleteFormMessageWorkflow } from "../../../../../workflows/delete-form-message"
 
 export async function GET(

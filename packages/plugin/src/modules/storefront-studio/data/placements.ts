@@ -1,8 +1,8 @@
 import type { Context } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
 import { isStorableText } from "../../../definitions/storable-text"
-import type { EntryRow } from "../entries"
-import { EntryInUseError } from "../errors"
+import type { EntryRow } from "../domain/entries"
+import { EntryInUseError } from "../domain/errors"
 import {
   describeSlot,
   HOMEPAGE,
@@ -16,7 +16,7 @@ import {
   type PlacementSlot,
   type PlacementSummary,
   type PreviousPlacement,
-} from "../placements"
+} from "../domain/placements"
 import { historyOf, lockEntry_, notFound } from "./entries"
 import type { Internals, PlacementRow } from "./internals"
 import { lockKeys, read, singleChannel, textArray, timeOf } from "./sql"

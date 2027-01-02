@@ -6,8 +6,8 @@ import {
   type StoreImage,
 } from "../../../definitions"
 import { isStorableText } from "../../../definitions/storable-text"
-import { recordIdsOf, type EntryRow } from "../entries"
-import { ImageInUseError } from "../errors"
+import { recordIdsOf, type EntryRow } from "../domain/entries"
+import { ImageInUseError } from "../domain/errors"
 import {
   imageNotFound,
   toImage,
@@ -22,13 +22,13 @@ import {
   type ImageUse,
   type LiveImageEntry,
   type NewImage,
-} from "../images"
+} from "../domain/images"
 import {
   localeAddresses,
   localeModel,
   toAddresses,
   type LiveRow,
-} from "../live"
+} from "../domain/live"
 import type { Internals } from "./internals"
 import { addDates, containing, isLiveVersion, read, textArray } from "./sql"
 

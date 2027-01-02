@@ -10,7 +10,7 @@ import {
 import {
   translatedRowIds,
   type LiveEntry,
-} from "../../modules/storefront-studio/live"
+} from "../../modules/storefront-studio/domain/live"
 import { supportedLocales } from "../../workflows/steps/locale-warnings"
 
 type Languages = {

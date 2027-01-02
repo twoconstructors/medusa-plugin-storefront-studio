@@ -14,8 +14,8 @@ import {
   type StoredContent,
 } from "../../../definitions"
 import { isStorableText } from "../../../definitions/storable-text"
-import type { Draft } from "../entries"
-import { slotOf } from "../placements"
+import type { Draft } from "../domain/entries"
+import { slotOf } from "../domain/placements"
 import type { Internals } from "./internals"
 import { findPlacedEntryId } from "./placements"
 import { read } from "./sql"

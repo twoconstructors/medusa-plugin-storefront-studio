@@ -1,6 +1,6 @@
 import type { Context } from "@medusajs/framework/types"
 import { isStorableText } from "../../../definitions/storable-text"
-import { TooManyMessagesError } from "../errors"
+import { TooManyMessagesError } from "../domain/errors"
 import {
   formMessageNotFound,
   toFormMessage,
@@ -9,7 +9,7 @@ import {
   type FormMessageOrder,
   type FormMessageRow,
   type NewFormMessage,
-} from "../form-messages"
+} from "../domain/form-messages"
 import type { Internals } from "./internals"
 import {
   addDates,

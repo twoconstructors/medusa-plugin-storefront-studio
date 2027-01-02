@@ -18,9 +18,9 @@ import {
   type ListedEntry,
   type RecordEntry,
   type TranslationStatus,
-} from "../entries"
-import type { LinkedEntry } from "../live"
-import { HOMEPAGE } from "../placements"
+} from "../domain/entries"
+import type { LinkedEntry } from "../domain/live"
+import { HOMEPAGE } from "../domain/placements"
 import { historiesOf } from "./entries"
 import { urlsOfImages } from "./images"
 import type { Internals } from "./internals"

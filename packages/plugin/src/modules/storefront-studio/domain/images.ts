@@ -1,10 +1,10 @@
 import type { InferTypeOf } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
-import type { RecordIds } from "../../definitions"
-import type { ImageType } from "../../images/formats"
+import type { RecordIds } from "../../../definitions"
+import type { ImageType } from "../../../images/formats"
 import type { DateFilter } from "./entries"
 import type { LocaleAddress } from "./live"
-import type { StorefrontStudioImage } from "./models"
+import type { StorefrontStudioImage } from "../models"
 import type { PlacementSummary } from "./placements"
 
 /** What a list is sorted by, in Medusa's form: `-` is for descending. */

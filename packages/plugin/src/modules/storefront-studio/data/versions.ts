@@ -12,7 +12,7 @@ import {
   type PreviewVersion,
   type Version,
   type VersionSummary,
-} from "../entries"
+} from "../domain/entries"
 import {
   findEntry,
   hasWrittenTexts,

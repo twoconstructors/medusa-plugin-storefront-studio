@@ -12,7 +12,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import type { Paths } from "../../modules/storefront-studio/options"
+import type { Paths } from "../../modules/storefront-studio/domain/options"
 import {
   categoryStatus,
   describeCategories,

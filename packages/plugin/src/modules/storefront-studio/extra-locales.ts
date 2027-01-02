@@ -1,7 +1,7 @@
 import { container } from "@medusajs/framework"
 import type { Logger } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
-import type { ExtraLocale } from "./options"
+import type { ExtraLocale } from "./domain/options"
 
 /**
  * Adds the languages that Medusa's list does not have yet. Runs when the

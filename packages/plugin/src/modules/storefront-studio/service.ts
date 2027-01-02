@@ -53,8 +53,8 @@ import {
   type Version,
   type VersionRow,
   type VersionSummary,
-} from "./entries"
-import { EntryChangedError, EntryInUseError } from "./errors"
+} from "./domain/entries"
+import { EntryChangedError, EntryInUseError } from "./domain/errors"
 import { addExtraLocales } from "./extra-locales"
 import {
   toFormMessage,
@@ -63,7 +63,7 @@ import {
   type FormMessageOrder,
   type FormMessageRow,
   type NewFormMessage,
-} from "./form-messages"
+} from "./domain/form-messages"
 import {
   toImageDetails,
   type Image,
@@ -75,7 +75,7 @@ import {
   type ImageUse,
   type LiveImageEntry,
   type NewImage,
-} from "./images"
+} from "./domain/images"
 import {
   localeAddresses,
   type Addresses,
@@ -85,9 +85,9 @@ import {
   type LocaleAddress,
   type PreviousLive,
   type ReachableEntry,
-} from "./live"
+} from "./domain/live"
 import * as models from "./models"
-import type { OldAddress, OldAddressRow } from "./old-addresses"
+import type { OldAddress, OldAddressRow } from "./domain/old-addresses"
 import {
   parseOptions,
   type FormNotifications,
@@ -95,7 +95,7 @@ import {
   type Paths,
   type PluginOptions,
   type Storefront,
-} from "./options"
+} from "./domain/options"
 import {
   describeSlot,
   slotOf,
@@ -104,8 +104,8 @@ import {
   type PlacementSlot,
   type PlacementSummary,
   type PreviousPlacement,
-} from "./placements"
-import { installedVersion, isNewer, UpdateCheck } from "./plugin-version"
+} from "./domain/placements"
+import { installedVersion, isNewer, UpdateCheck } from "./domain/plugin-version"
 import {
   toRedirect,
   type Address,
@@ -117,14 +117,14 @@ import {
   type RedirectOrder,
   type RedirectRow,
   type StoredRedirect,
-} from "./redirects"
+} from "./domain/redirects"
 import {
   summaryOf,
   type ImportPlan,
   type ImportSummary,
   type ImportedRedirect,
   type LeftOut,
-} from "./redirect-import"
+} from "./domain/redirect-import"
 import {
   toSchedule,
   toTimeText,
@@ -135,9 +135,9 @@ import {
   type Schedule,
   type ScheduleEntryInput,
   type ScheduledRow,
-} from "./schedule"
+} from "./domain/schedule"
 import { reportMissingTables } from "./store-tables"
-import type { TextState } from "./texts"
+import type { TextState } from "./domain/texts"
 import { inTurn } from "./turns"
 
 export type {

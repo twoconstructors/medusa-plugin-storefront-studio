@@ -4,16 +4,16 @@ import {
   type ContentError,
   type DraftContent,
 } from "../../../definitions"
-import type { EntryRow } from "../entries"
-import { addressIn, type Addresses } from "../live"
+import type { EntryRow } from "../domain/entries"
+import { addressIn, type Addresses } from "../domain/live"
 import {
-  keyOf,
+  addressKeyOf,
   nextOldAddresses,
   NO_ADDRESSES,
   toOldAddresses,
   type OldAddress,
   type OldAddressRow,
-} from "../old-addresses"
+} from "../domain/old-addresses"
 import { lockEntry_ } from "./entries"
 import type { Internals } from "./internals"
 import { isInChannels, lockKeys, read, textArray } from "./sql"
@@ -177,8 +177,8 @@ export async function fillOldAddresses_(
     internals,
     entry,
     (stored) => {
-      const known = new Set(stored.map(keyOf))
-      return [...stored, ...rows.filter((row) => !known.has(keyOf(row)))]
+      const known = new Set(stored.map(addressKeyOf))
+      return [...stored, ...rows.filter((row) => !known.has(addressKeyOf(row)))]
     },
     sharedContext
   )

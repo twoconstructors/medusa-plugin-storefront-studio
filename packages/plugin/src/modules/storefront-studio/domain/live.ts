@@ -18,7 +18,7 @@ import {
   type DraftContent,
   type RecordIds,
   type StoredContent,
-} from "../../definitions"
+} from "../../../definitions"
 import { recordIdsOf } from "./entries"
 import type { OldAddressRow } from "./old-addresses"
 import type { ScheduledRow } from "./schedule"
@@ -26,7 +26,7 @@ import {
   StorefrontStudioEntryChannel,
   StorefrontStudioEntryLocale,
   StorefrontStudioProductInEntry,
-} from "./models"
+} from "../models"
 
 /** A row of a type's or a block's table. One without an id gets a new one. */
 export type LiveRow = { id?: string } & Record<string, unknown>
@@ -323,9 +323,9 @@ const placeOf = (reference_id: unknown, field: unknown): string =>
  * field that does not count. `current` are its rows of now.
  */
 function productRows(entry_id: string, current: LiveRow[] = []) {
-  const keyOf = (row: LiveRow) =>
+  const productKeyOf = (row: LiveRow) =>
     `${placeOf(row.reference_id, row.field)} ${row.product_id}`
-  const ids = new Map(current.map((row) => [keyOf(row), row.id]))
+  const ids = new Map(current.map((row) => [productKeyOf(row), row.id]))
   const rows: LiveRow[] = []
   return {
     /** Those in the fields of one row of the definition's table. */
@@ -334,7 +334,7 @@ function productRows(entry_id: string, current: LiveRow[] = []) {
       for (const name of productFieldsOf(definition)) {
         productIdsIn(definition, name, values).forEach((product_id, rank) => {
           const row = { entry_id, reference, reference_id, field: name, product_id, rank }
-          rows.push({ id: ids.get(keyOf(row)), ...row })
+          rows.push({ id: ids.get(productKeyOf(row)), ...row })
         })
       }
       // Those of a field that is gone stay with the row, as a column would.

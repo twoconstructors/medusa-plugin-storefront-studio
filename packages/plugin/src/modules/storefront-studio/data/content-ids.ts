@@ -14,8 +14,8 @@ import {
   type DraftContent,
   type StoredContent,
 } from "../../../definitions"
-import type { EntryRow } from "../entries"
-import { InvalidContentError } from "../errors"
+import type { EntryRow } from "../domain/entries"
+import { InvalidContentError } from "../domain/errors"
 import type { Internals } from "./internals"
 import { lockKeys, read, textArray } from "./sql"
 

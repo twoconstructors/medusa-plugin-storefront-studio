@@ -1,13 +1,13 @@
 import type { Context } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
 import { isStorableText } from "../../../definitions/storable-text"
-import type { EntryHistory, EntryRow, VersionRow } from "../entries"
+import type { EntryHistory, EntryRow, VersionRow } from "../domain/entries"
 import {
   toSchedule,
   toTimeText,
   type PreviousEnd,
   type Schedule,
-} from "../schedule"
+} from "../domain/schedule"
 import type { Internals } from "./internals"
 import { read } from "./sql"
 

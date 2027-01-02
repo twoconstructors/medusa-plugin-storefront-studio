@@ -8,13 +8,13 @@ import {
   imageNotFound,
   type ImageColumns,
   type ImageWithTranslations,
-} from "../../modules/storefront-studio/images"
+} from "../../modules/storefront-studio/domain/images"
 import { StorefrontStudioImage } from "../../modules/storefront-studio/models"
 import {
   textIn,
   type MedusaTexts,
   type TextChange,
-} from "../../modules/storefront-studio/texts"
+} from "../../modules/storefront-studio/domain/texts"
 import {
   messageOf,
   oneAtATime,

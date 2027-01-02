@@ -1,6 +1,6 @@
 import type { Context } from "@medusajs/framework/types"
 import type { SqlEntityManager } from "@medusajs/framework/mikro-orm/postgresql"
-import type { DateFilter } from "../entries"
+import type { DateFilter } from "../domain/entries"
 import type { Internals } from "./internals"
 
 /* Parts of SQL, and how it is run, for every subject. */

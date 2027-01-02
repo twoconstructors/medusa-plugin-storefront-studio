@@ -6,12 +6,12 @@ import {
   type StoredContent,
 } from "../../../definitions"
 import { isSame } from "../../../definitions/is-same"
-import { toDraftSummary, type EntryRow, type VersionRow } from "../entries"
+import { toDraftSummary, type EntryRow, type VersionRow } from "../domain/entries"
 import {
   InvalidContentError,
   RevisionConflictError,
   ScheduleChangedError,
-} from "../errors"
+} from "../domain/errors"
 import {
   addressIn,
   NOT_LIVE,
@@ -21,24 +21,24 @@ import {
   translatedRowIds,
   type LiveState,
   type PreviousLive,
-} from "../live"
+} from "../domain/live"
 import {
   nextOldAddresses,
   NO_ADDRESSES,
   type OldAddressRow,
-} from "../old-addresses"
+} from "../domain/old-addresses"
 import {
   checkPlacements,
   describeSlot,
   isCovered,
   type PlacementSummary,
-} from "../placements"
+} from "../domain/placements"
 import {
   toDate,
   toScheduledRow,
   type Schedule,
   type ScheduledRow,
-} from "../schedule"
+} from "../domain/schedule"
 import {
   changeOldAddresses_,
   checkAddresses,
