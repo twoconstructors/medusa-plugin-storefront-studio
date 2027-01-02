@@ -4,15 +4,15 @@ What comes next, in which order, and what can be built at the same time. What is
 
 ## Fifth release, 0.5.0
 
-Everything that the review after 0.4.0 found, except R1 to R10, which are fixed in 0.4.0. The owner asked for all of it in one release on 2027-01-02, as its main goal. So each finding ends in a change of the code, or of the document that it is about, and nothing else is built. The codes M1 to T12 are the review's. What each says is in its document, [Storefront Studio: review after 0.4.0](https://claude.ai/artifact/Biyx5FXSDRHDLYejJ1f6o8), which only the owner can open, so the plan of a lane repeats what it needs.
+Everything that the review after 0.4.0 found, except R1 to R10, which are fixed in 0.4.0 ([D36](D36.md)). The owner asked for all of it in one release on 2027-01-02, as its main goal. So each finding ends in a change of the code, or of the document that it is about, and nothing else is built. The codes M1 to T12 are the review's. What each says is in its document, [Storefront Studio: review after 0.4.0](https://claude.ai/artifact/Biyx5FXSDRHDLYejJ1f6o8), which only the owner can open, so the plan of a lane repeats what it needs.
 
 | | Delivers | Findings | Waits for | Drawn | Migration |
 | --- | --- | --- | --- | --- | --- |
-| D37 | Documents that are right and easy to find | P6, P7, G5, G12, T10, T11 | R1 to R10 | no | no |
-| D38 | Faster tests, and tests of what nothing proves now | T1, T3, T4, T5, T6, T7, T8, T9, T12, G3 | R1 to R10 | no | no |
-| D39 | The data layer: speed, keys and locks | M1 to M11 | R1 to R10 | no | yes |
-| D40 | The React package and the example storefront | F1, F2, F3, F4, F5, F6, and the fetch helpers of G11 | R1 to R10 | no | no |
-| D43 | The admin's requests and state | A1, A3, A4, A7, A10, A11, A12, A13, A14, T2 | R1 to R10 | no | no |
+| D37 | Documents that are right and easy to find | P6, P7, G5, G12, T10, T11 | nothing | no | no |
+| D38 | Faster tests, and tests of what nothing proves now | T1, T3, T4, T5, T6, T7, T8, T9, T12, G3 | nothing | no | no |
+| D39 | The data layer: speed, keys and locks | M1 to M11 | nothing | no | yes |
+| D40 | The React package and the example storefront | F1, F2, F3, F4, F5, F6, and the fetch helpers of G11 | nothing | no | no |
+| D43 | The admin's requests and state | A1, A3, A4, A7, A10, A11, A12, A13, A14, T2 | nothing | no | no |
 | D41 | Workflows, jobs, images and routes | W1 to W13, A2, A8, A9 | D39, D43 | no | yes |
 | D42 | Definitions and options | P1, P2, P3, P4, P5, M12 | D37, D39, and D41 for M12 | no | no |
 | D51 | The page editor, the site settings and a menu's page on Medusa's form library | U6, U26, A5, A6 | D43 | no | no |
@@ -28,7 +28,7 @@ Everything that the review after 0.4.0 found, except R1 to R10, which are fixed 
 
 **The order:**
 
-1. **Side by side,** as soon as R1 to R10 are merged: D37, D38, D39, D40 and D43. They merge into `development` only once 0.4.0 is in `main`, because its checks run on `development`.
+1. **Side by side,** at once: D37, D38, D39, D40 and D43. They merge into `development` only once 0.4.0 is in `main`, because its checks run on `development`.
 2. **Then** D42, as soon as D37 and D39 are merged, D44 and D51, side by side, as soon as D43 is, D45 after D51, and D41 after D39 and D43.
 3. **Then the new features,** D46 to D50, side by side, each as soon as the lanes that it waits for are merged.
 4. **Last** a review of everything together, and the run of T4: a store with content from 0.4.0 is updated to the new version.
@@ -39,6 +39,7 @@ Everything that the review after 0.4.0 found, except R1 to R10, which are fixed 
 - D38 merges its shared helpers for the tests first, as a pull request of its own, because every lane adds tests.
 - D37 splits the README first. Until that is merged, a lane writes what it has for the README in its plan.
 - D51 has the editor, the settings and the menu's page for itself until it is merged. Then D44 has the lists and the drawers, D45 the editor, the preview, the layout and, as its last step after D44 is merged, the changes across all screens (U7, U27, U29).
+- What a store may build on is the list "Public API" in the plugin's README ([0017](../adr/0017-releases.md)). A lane that adds, renames or changes something in it changes the list too, and names a break in the changelog. D37 keeps the list in the README when it splits it.
 - Two lanes with a migration merge one after the other. The second one merges `development`, deletes its own migration and generates it again.
 - A lane first looks whether a finding still holds and proves it with a test that fails. One that does not hold goes back to the owner with the reason. So does a fix that would take something away from stores or editors, or that a supported version of Medusa cannot do, with what would be lost. No lane closes a finding with a note.
 
@@ -77,7 +78,7 @@ All of it is in this one version, and in the changelog under "Breaking".
 - **A field that was not made with `field`** is refused when the server starts (P3). Now an object of the same form passes.
 - **Images** above about 268 million pixels, SVG files with very many elements, and base64 that is not written as usual are refused (W8, W13). What is stored stays.
 - **Stores with Medusa's roles:** the screens of images, messages and products ask for Medusa's permissions for these, and who may not read users sees no email address of one (A1, W10).
-- **The module's service,** for code that calls it directly: other names and answers, and no generated method that writes (M9).
+- **The module's service,** for code that calls it directly: other names and answers, except for `findFormMessage`, and no generated method that writes (M9).
 - **Medusa's audit log** names what is done with content in another way than before (W1).
 - **A link into the plugin's README** leads to a shorter page with a link to the reference (P7).
 
@@ -93,7 +94,7 @@ Five findings end in code although the review proposes only a written reason, as
 - **U1, Medusa's `DataTable`.** The lists take the public one of `@medusajs/ui`, which is the same in 2.23.0 for what we need: its table, selection, search, sorting and pages. What the review says would be lost stays, because these parts can be our own inside it: "Add filter" on the left as the owner decided, the row for a phone as another set of columns, a menu whose disabled actions say why, and "Select all" that the list finds. D44 builds one list first, and goes to the owner if one of these does not work.
 - **U6, `react-hook-form` with `zod`.** In all forms: D44 does those with a button, D51 the three that save by themselves.
 - **U7, `Text`.** In place of the raw elements for text, with a lint rule that keeps it so.
-- **M9, the service.** Its methods get Medusa's names and answers, such as `listAndCount…` with `[rows, count]` and `create…`. The generated methods that write are refused, because they skip every lock. No route and no workflow of a store changes.
+- **M9, the service.** Its methods get Medusa's names and answers, such as `listAndCount…` with `[rows, count]` and `create…`. The generated methods that write are refused, because they skip every lock. `findFormMessage` is in the README's list "Public API", so it keeps its name and its answer. No route and no workflow of a store changes.
 - **M12, the registry.** The service owns the definitions, and server code gets them from the service. The screens keep the plugin's own, which need no server.
 
 ### D37. Documents
