@@ -268,16 +268,19 @@ export async function undoRedirectChange_(
     timeOf(nowById.get(id)?.updated_at) === timeOf(leftById.get(id)?.updated_at)
 
   const previousIds = new Set(previous.map(({ id }) => id))
-  const added = left.flatMap(({ id }) =>
-    !previousIds.has(id) && nowById.has(id) && isUntouched(id) ? [id] : []
+  const added = new Set(
+    left.flatMap(({ id }) =>
+      !previousIds.has(id) && nowById.has(id) && isUntouched(id) ? [id] : []
+    )
   )
-  if (added.length > 0) {
-    await internals.redirects.delete(added, sharedContext)
+  if (added.size > 0) {
+    await internals.redirects.delete([...added], sharedContext)
   }
 
   const wanted = previous.filter(({ id }) => isUntouched(id))
+  const others = before.filter(({ id }) => !added.has(id))
   const conflicts = new Map(
-    findConflicts(wanted, before, internals.options.storefronts).map(
+    findConflicts(wanted, others, internals.options.storefronts).map(
       (error) => [error.index, error.message]
     )
   )

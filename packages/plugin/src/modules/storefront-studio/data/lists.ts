@@ -67,7 +67,8 @@ export async function listEntries_(
   )
 
   const ids = rows.map(({ id }) => id)
-  const entries = await internals.service.listStorefrontStudioEntries(
+  const entries = await internals.list(
+    internals.entries,
     { id: ids },
     {},
     sharedContext
@@ -83,7 +84,8 @@ export async function listEntries_(
     })
   )
   const imageUrls = await urlsOfImages([...imageIds.values()], sharedContext)
-  const drafts = await internals.service.listStorefrontStudioEntryVersions(
+  const drafts = await internals.list(
+    internals.versions,
     { entry_id: ids, status: "draft" },
     {
       select: [
@@ -233,7 +235,8 @@ export async function findLinkedEntries(
     [HOMEPAGE, JSON.stringify(ids)],
     sharedContext
   )
-  const rows = await internals.service.listStorefrontStudioEntryLocales(
+  const rows = await internals.list(
+    internals.locales,
     { entry_id: entries.flatMap(({ id, is_live }) => (is_live ? id : [])) },
     {},
     sharedContext

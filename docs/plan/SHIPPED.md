@@ -39,3 +39,4 @@ A row is added here when a deliverable is merged.
 | [D34](D34.md) | The admin's stylesheet in files by screen | 2027-01-02 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/51 |
 | [D33](D33.md) | The service in files by subject | 2027-01-02 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/52 |
 | [D35](D35.md) | The Settings tab follows the chosen language | 2027-01-02 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/55 |
+| [D36](D36.md) | Ten findings of the review before 0.4.0 | 2027-01-02 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/62 |

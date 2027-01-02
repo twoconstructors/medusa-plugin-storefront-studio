@@ -26,8 +26,7 @@ describe("parseOptions", () => {
         collection: "/collections/:handle",
         category: "/categories/:handle",
       },
-      formNotifications: null,
-      forms: { maxPerHour: 60, keepDays: null },
+      forms: { maxPerHour: 60, keepDays: null, notifications: null },
       updateCheck: true,
     }
     expect(parseOptions()).toEqual(none)
@@ -96,12 +95,14 @@ describe("parseOptions", () => {
       expect(parseOptions({ forms: { maxPerHour } }).forms).toEqual({
         maxPerHour,
         keepDays: null,
+        notifications: null,
       })
     }
     for (const keepDays of [1, 365, null]) {
       expect(parseOptions({ forms: { keepDays } }).forms).toEqual({
         maxPerHour: 60,
         keepDays,
+        notifications: null,
       })
     }
   })
@@ -119,6 +120,12 @@ describe("parseOptions", () => {
     ["forms.keepDays", { keepDays: 1.5 }],
     ["forms.keepDays", { keepDays: 36_501 }],
     ["forms.keepDays", { keepDays: false }],
+    ["forms.notifications", { notifications: "shop@example.com" }],
+    ["forms.notifications.to", { notifications: {} }],
+    [
+      "forms.notifications.cc",
+      { notifications: { to: "shop@example.com", cc: "a@example.com" } },
+    ],
   ])("refuses %s of %j", (path, forms) => {
     expect(() => parseOptions({ forms })).toThrow(`The option "${path}"`)
   })
@@ -156,13 +163,31 @@ describe("parseOptions", () => {
 
   it("names a template when the option for emails does not", () => {
     const to = "shop@example.com"
+    const parse = (notifications: object) =>
+      parseOptions({ forms: { notifications } }).forms.notifications
+    expect(parse({ to: ` ${to} ` })).toEqual({
+      to,
+      template: "storefront-studio-form-message",
+    })
+    expect(parse({ to, template: "d-1" })).toEqual({ to, template: "d-1" })
+  })
+
+  it("still takes the old name of the option for emails, but not both", () => {
+    const formNotifications = { to: "shop@example.com", template: "d-1" }
+    for (const forms of [undefined, { notifications: null }]) {
+      expect(
+        parseOptions({ formNotifications, forms }).forms.notifications
+      ).toEqual(formNotifications)
+    }
     expect(
-      parseOptions({ formNotifications: { to: ` ${to} ` } }).formNotifications
-    ).toEqual({ to, template: "storefront-studio-form-message" })
-    expect(
-      parseOptions({ formNotifications: { to, template: "d-1" } })
-        .formNotifications
-    ).toEqual({ to, template: "d-1" })
+      parseOptions({ formNotifications, forms: { keepDays: 30 } }).forms
+    ).toEqual({ maxPerHour: 60, keepDays: 30, notifications: formNotifications })
+    expect(() =>
+      parseOptions({
+        formNotifications,
+        forms: { notifications: formNotifications },
+      })
+    ).toThrow('The option "formNotifications"')
   })
 
   it("fills in what a storefront leaves out", () => {

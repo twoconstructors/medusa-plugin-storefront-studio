@@ -8,7 +8,7 @@ import {
 import { FormEvents } from "../workflows/events"
 
 /**
- * Sends the message by email to the address of the option `formNotifications`. The
+ * Sends the message by email to the address of the option `forms.notifications`. The
  * message is stored already, so a failure here is only logged.
  */
 export default async function notifyOfFormMessage({

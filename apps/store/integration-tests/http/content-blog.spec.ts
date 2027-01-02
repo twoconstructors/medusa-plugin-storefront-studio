@@ -363,6 +363,40 @@ medusaIntegrationTestRunner({
         await change(`/${id}/publish`, { revision: draft.revision })
         expect((await visit("/post/undone")).status).toBe(200)
       })
+
+      it("is empty again before an event says that the post is gone", async () => {
+        const { id, draft } = await createPost("undone")
+        const bus = getContainer().resolve(Modules.EVENT_BUS)
+        const emit = bus.emit.bind(bus)
+        /** How many posts are live for everyone else, when it is told that one is gone. */
+        const left: number[] = []
+        meanwhile = async () => {
+          jest.spyOn(bus, "emit").mockImplementation(async (...args) => {
+            for (const { name } of [args[0]].flat() as Row[]) {
+              if (name.endsWith("storefront-studio-post.deleted")) {
+                const { rows } = await dbConnection.raw(
+                  "select id from storefront_studio_post"
+                )
+                left.push(rows.length)
+              }
+            }
+            return await emit(...args)
+          })
+        }
+        try {
+          await expect(
+            failingPublishWorkflow(getContainer()).run({
+              input: { id, revision: draft.revision, user_id: null },
+            })
+          ).rejects.toMatchObject({
+            message: expect.stringContaining("A later step"),
+          })
+        } finally {
+          jest.restoreAllMocks()
+          meanwhile = async () => undefined
+        }
+        expect(left).toEqual([0])
+      })
     })
 
     describe("The list of a storefront", () => {

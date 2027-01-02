@@ -222,7 +222,7 @@ export default class StorefrontStudioService extends MedusaService({
 
   /** Whom to tell about a form's message. `null` when nobody is to be told. */
   async getFormNotifications(): Promise<FormNotifications | null> {
-    return this.options_.formNotifications
+    return this.options_.forms.notifications
   }
 
   /** After how many days a form message is deleted. `null` for never. */
