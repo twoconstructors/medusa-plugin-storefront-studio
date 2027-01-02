@@ -4,7 +4,7 @@ import { misfitOfKind } from "./misfits"
 const TIME = { hour: "2-digit", minute: "2-digit" } as const
 const DAY = { day: "numeric", month: "short", ...TIME } as const
 
-const isToday = (date: Date) =>
+export const isToday = (date: Date) =>
   date.toDateString() === new Date().toDateString()
 
 const isYesterday = (date: Date) => {
@@ -68,6 +68,20 @@ export const useSince = () => {
       : t("storefrontStudio.date.changesSince", { day: dayOf(date) })
 }
 
+/** "Checked today, 14:20", or "Checked 31 December, 14:20". */
+export const useCheckedAt = () => {
+  const { t } = useTranslation()
+  const format = useDateFormat()
+  const dayOf = useLongDay()
+
+  return (date: Date): string => {
+    const time = format(date, TIME)
+    return isToday(date)
+      ? t("storefrontStudio.date.checkedToday", { time })
+      : t("storefrontStudio.date.checked", { day: dayOf(date), time })
+  }
+}
+
 /** When a version was published, or the draft beside it was edited. */
 export const useVersionDate = () => {
   const { t } = useTranslation()
@@ -89,6 +103,50 @@ export const useVersionDate = () => {
     /** "18 December", or "today 14:20", because a day can have several. */
     dayInLine: (date: Date) =>
       isToday(date) ? moment(date, "todayInLine") : dayOf(date),
+  }
+}
+
+/** When something happens by itself, in a sentence. */
+export const useScheduledAt = () => {
+  const { t } = useTranslation()
+  const format = useDateFormat()
+  const dayOf = useLongDay()
+  const moment = (date: Date, day: string): string => {
+    const time = format(date, TIME)
+    return isToday(date)
+      ? t("storefrontStudio.date.todayAt", { time })
+      : t("storefrontStudio.date.dayAt", { day, time })
+  }
+  return {
+    /** "Monday, 18 January at 09:00", or "today at 09:00". */
+    withWeekday: (date: Date) =>
+      moment(
+        date,
+        t("storefrontStudio.date.weekday", {
+          weekday: format(date, { weekday: "long" }),
+          day: dayOf(date),
+        })
+      ),
+    /** "31 January at 23:59", or "today at 23:59". */
+    inLine: (date: Date) => moment(date, dayOf(date)),
+  }
+}
+
+/** "Riga (GMT+2)", or only "UTC" where there is no city, as it is at that time. */
+export const useTimeZone = () => {
+  const { i18n } = useTranslation()
+  return (date: Date): string => {
+    const { timeZone } = new Intl.DateTimeFormat().resolvedOptions()
+    const offset =
+      new Intl.DateTimeFormat(toLocale(i18n.language), {
+        timeZoneName: "shortOffset",
+      })
+        .formatToParts(date)
+        .find(({ type }) => type === "timeZoneName")?.value ?? ""
+    const city = timeZone.includes("/")
+      ? timeZone.slice(timeZone.lastIndexOf("/") + 1).replace(/_/g, " ")
+      : undefined
+    return city === undefined ? timeZone : `${city} (${offset})`
   }
 }
 

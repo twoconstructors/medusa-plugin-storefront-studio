@@ -11,6 +11,7 @@ import { fileOf, picker, storeImage } from "./images"
 import { item, test } from "./menus"
 import { setStorefronts } from "./preview"
 import { collectionField, collections, productPicker, source } from "./products"
+import { inDays, note, refuse } from "./schedules"
 import { makeShop, SHOP, SHOPS } from "./shops"
 import { expect, openAdmin, PHONE, setLocales } from "./test"
 
@@ -20,6 +21,11 @@ const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
 const MEDUSAS_OWN = [
   // The picture in its field for a search.
   ".pointer-events-none[role=img]",
+  // The X of its drawers, which has a name from Medusa 2.23.2 on.
+  "kbd + button:not([aria-label])",
+  // The parts of a date in its field, which are as narrow as their digits. The calendar
+  // beside them chooses the same day.
+  ".sfs-time [role=spinbutton]",
   "aside",
   ".grid-cols-2.border-b:has(ol)",
   "[data-aria-hidden=true]",
@@ -288,6 +294,44 @@ test("the editor", async ({ page, request, post, makeProducts }) => {
   await check("a language", button(page, "Next missing"))
 })
 
+test("what is scheduled", async ({ page, post, sql }) => {
+  const make = async (title: string) =>
+    (await post(ENTRIES, { type: "page", title, slug: "team" })).entry.id
+  const id = await make("Team")
+  await openAdmin(page, `/storefront/pages/${id}`)
+  await button(page, "Publish").click()
+  await summary(page).getByRole("radio", { name: /^At a chosen time/ }).click()
+  await check("a chosen time", summary(page).getByRole("group", { name: "Goes live" }))
+  await page.keyboard.press("Escape")
+
+  await post(`${ENTRIES}/${id}/schedule`, { revision: 1, starts_at: inDays(17) })
+  await post(`${ENTRIES}/${id}`, { revision: 1, title: "Our team", slug: "team" })
+  await page.reload()
+  await check("what waits", note(page, /^Goes live/))
+  await button(page, "Change time").click()
+  await check("another time", dialog(page, "Change time").getByRole("button", { name: "Remove" }))
+  await page.keyboard.press("Escape")
+  await tab(page, "History").click()
+  await check("it in the history", page.locator(".sfs-version-scheduled"))
+
+  const other = await make("Our people")
+  await post(`${ENTRIES}/${other}/publish`, { revision: 1, ends_at: inDays(5) })
+  await refuse(sql, id, {
+    path: "slug",
+    code: "slug_in_use",
+    message: "",
+    used_by: { id: other, title: "Our people", sales_channel_ids: null },
+  })
+  await page.goto(`/app/storefront/pages/${id}`)
+  await check("what was refused", note(page, /^Not published/))
+  await page.goto("/app/storefront/pages")
+  await check("the list with times", page.locator(".sfs-wide").getByText(/^Goes offline/))
+  await press(page, "Actions for Our people")
+  await menuItem(page, "Unpublish").click()
+  await prompt(page).getByRole("radio", { name: /^At a chosen time/ }).click()
+  await check("an end", prompt(page).getByRole("group", { name: "Goes offline" }))
+})
+
 test("what opens over the editor's form", async ({
   page,
   request,
@@ -471,7 +515,17 @@ test("media", async ({ page, request }) => {
 
 test("site settings", async ({ page, post, makeChannel }) => {
   const channel = await makeChannel("Outlet")
+  await page.route("**/admin/content/version", (route) =>
+    route.fulfill({
+      json: {
+        version: "0.3.0",
+        newer_version: "0.4.0",
+        checked_at: new Date().toISOString(),
+      },
+    })
+  )
   await openAdmin(page, "/storefront/settings")
+  await expect(page.getByText("0.4.0 is available")).toBeVisible()
   await press(page, "Add link")
   await check("site settings", page.getByRole("textbox", { name: "Site name" }))
   await press(page, "Add for a channel")
@@ -549,6 +603,32 @@ test("form messages", async ({ page, sql }) => {
   await check("a message", page.getByRole("dialog").getByText("Hello"))
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click()
   await check("the question before a message is deleted", prompt(page))
+})
+
+test("redirects", async ({ page, post }) => {
+  await openAdmin(page, "/storefront/redirects")
+  await check("no redirects", page.getByRole("heading", { name: "No redirects yet" }))
+  const { entry } = await post(ENTRIES, { type: "page", title: "FAQ", slug: "faq" })
+  await post(`${ENTRIES}/${entry.id}/publish`, { revision: 1 })
+  for (const path of ["/faq", "/old"]) {
+    await post("/admin/content/redirects", { path, url: "/contact" })
+  }
+  await page.reload()
+  await check("redirects", page.getByRole("cell", { name: "Page is live here", exact: true }))
+  await page.getByRole("link", { name: "/faq" }).click()
+  await check("a redirect that a page hides", page.getByText("A page is live at this address."))
+  await page.getByRole("button", { name: "Delete redirect" }).click()
+  await check("the question before a redirect is deleted", prompt(page))
+  await page.goto("/app/storefront/redirects/create")
+  await check("a new redirect", page.getByRole("dialog").getByRole("combobox"))
+  await page.goto("/app/storefront/redirects/import")
+  await check("the import of redirects", page.getByRole("button", { name: /^Choose a file/ }))
+  await page.locator("input[type=file]").setInputFiles({
+    name: "old.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("/a,/b\n/c,/c"),
+  })
+  await check("what a file would do", page.getByText("It leads to itself"))
 })
 
 test("the example storefront", async ({ page, request, post, get, makeProducts, makeMenu }) => {

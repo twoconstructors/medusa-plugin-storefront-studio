@@ -5,6 +5,7 @@ const LIST = "**/admin/content/entries?*"
 const SECTIONS = [
   "Pages",
   "Menus",
+  "Redirects",
   "Media",
   "Form messages",
   "Posts",
@@ -43,6 +44,7 @@ test("the menu item leads to the pages", async ({ page }) => {
     "Website",
     "Pages",
     "Menus",
+    "Redirects",
     "Media",
     "Form messages",
     "Blog",

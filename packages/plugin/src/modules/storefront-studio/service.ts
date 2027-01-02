@@ -37,6 +37,7 @@ import {
   withoutIds,
   withoutItemIds,
   withoutReplaces,
+  withoutUsedReplaces,
   type ContentError,
   type Definition,
   type DraftBlock,
@@ -69,8 +70,10 @@ import {
   type DateFilter,
   type Draft,
   type EntryFilters,
+  type EntryHistory,
   type EntryOrder,
   type EntryRow,
+  type EntryMark,
   type EntryStatus,
   type EntryWith,
   type ListedDraft,
@@ -87,8 +90,10 @@ import {
   EntryInUseError,
   ImageInUseError,
   InvalidContentError,
+  InvalidRedirectsError,
   RevisionConflictError,
   SALES_CHANNEL_REQUIRED,
+  ScheduleChangedError,
 } from "./errors"
 import { addExtraLocales } from "./extra-locales"
 import {
@@ -117,6 +122,8 @@ import {
 import {
   addressIn,
   liveModels,
+  productFilter,
+  productModel,
   localeAddresses,
   localeModel,
   NOT_LIVE,
@@ -169,6 +176,48 @@ import {
   type PlacementSummary,
   type PreviousPlacement,
 } from "./placements"
+import { installedVersion, isNewer, UpdateCheck } from "./plugin-version"
+import {
+  findConflicts,
+  ownAddress,
+  pickRedirect,
+  REDIRECT_ID_PREFIX,
+  redirectNotFound,
+  toRedirect,
+  TYPED_ADDRESS,
+  wholeAddress,
+  type Address,
+  type NewRedirect,
+  type Redirect,
+  type RedirectChange,
+  type RedirectFilters,
+  type RedirectOrder,
+  type PreviousRedirect,
+  type RedirectRow,
+  type StoredRedirect,
+} from "./redirects"
+import {
+  planImport,
+  summaryOf,
+  type ImportedRedirect,
+  type ImportPlan,
+  type ImportSummary,
+  type LeftOut,
+} from "./redirect-import"
+import {
+  nothingScheduled,
+  toDate,
+  toSchedule,
+  toScheduledRow,
+  toTimeText,
+  type Due,
+  type PreviousEnd,
+  type PreviousSchedule,
+  type Refusal,
+  type Schedule,
+  type ScheduledRow,
+  type ScheduleEntryInput,
+} from "./schedule"
 import {
   reportMissingTables,
   storeTables,
@@ -218,6 +267,17 @@ export type SaveDraftInput = {
   user_id: string | null
 }
 
+export type PublishEntryInput = {
+  id: string
+  /** Of the draft. Not looked at with `scheduled_id`. */
+  revision: number
+  content: DraftContent
+  user_id: string | null
+  scheduled_id?: string
+  /** When it goes offline. `null` for never. */
+  ends_at?: Date | string | null
+}
+
 /** A change to what is live, for the texts in Medusa that follow it. */
 export type LiveChange = {
   entry_id: string
@@ -263,6 +323,7 @@ type Dependencies = {
     InferTypeOf<typeof models.StorefrontStudioOldAddress>
   >
   storefrontStudioPlacementService: InternalService<PlacementRow>
+  storefrontStudioRedirectService: InternalService<RedirectRow>
   storefrontStudioEntryTranslationService: InternalService<
     InferTypeOf<typeof models.StorefrontStudioEntryTranslation>
   >
@@ -305,6 +366,7 @@ export default class StorefrontStudioService extends MedusaService({
   ...models,
 }) {
   protected readonly logger_: Logger
+  private readonly updateCheck_ = new UpdateCheck()
   protected readonly repository_: Dependencies["baseRepository"]
   protected readonly entries_: Dependencies["storefrontStudioEntryService"]
 
@@ -320,6 +382,8 @@ export default class StorefrontStudioService extends MedusaService({
   protected readonly oldAddresses_: Dependencies["storefrontStudioOldAddressService"]
 
   protected readonly placements_: Dependencies["storefrontStudioPlacementService"]
+
+  protected readonly redirects_: Dependencies["storefrontStudioRedirectService"]
 
   protected readonly translations_: Dependencies["storefrontStudioEntryTranslationService"]
 
@@ -359,6 +423,7 @@ export default class StorefrontStudioService extends MedusaService({
     this.imageUsage_ = container.storefrontStudioImageUsageService
     this.oldAddresses_ = container.storefrontStudioOldAddressService
     this.placements_ = container.storefrontStudioPlacementService
+    this.redirects_ = container.storefrontStudioRedirectService
     this.translations_ = container.storefrontStudioEntryTranslationService
     this.ownTable_ = (model) =>
       container[`${lowerCaseFirst(model)}Service`] as LiveTable
@@ -418,6 +483,27 @@ export default class StorefrontStudioService extends MedusaService({
   }
 
   /**
+   * The installed version of the plugin, and a newer one if npm has one. `checked_at` is
+   * `null` when that is not known: npm has not answered, or the option is off.
+   */
+  async getPluginVersion(): Promise<{
+    version: string
+    newer_version: string | null
+    checked_at: Date | null
+  }> {
+    const version = installedVersion()
+    const latest = this.options_.updateCheck
+      ? await this.updateCheck_.latest()
+      : null
+    return {
+      version,
+      newer_version:
+        latest && isNewer(latest.version, version) ? latest.version : null,
+      checked_at: latest?.checkedAt ?? null,
+    }
+  }
+
+  /**
    * The storefronts that can show a preview, in the order of the option. The paths
    * are those of the types whose entries have addresses, and of Medusa's records
    * that have pages with our content, by the type. That of a product is the
@@ -470,7 +556,7 @@ export default class StorefrontStudioService extends MedusaService({
           entry: toEntry(
             created.entry,
             toDraft(created.version),
-            undefined,
+            {},
             created.placements
           ),
           is_new: true,
@@ -840,29 +926,39 @@ export default class StorefrontStudioService extends MedusaService({
    * revision. `content` must be the draft's, checked for publishing. What a publish
    * has added to it goes into the draft as well, which keeps its revision: nobody
    * typed it.
+   * With `scheduled_id`, `content` is that of the scheduled version instead, and the
+   * draft can have been saved since. Either way, nothing is scheduled any more after
+   * it. Without `ends_at`, an end that is still to come stays.
    */
   @InjectManager()
   @EmitEvents()
   async publishEntry(
-    input: {
-      id: string
-      revision: number
-      content: DraftContent
-      user_id: string | null
-    },
+    input: PublishEntryInput,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive }> {
     const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
-    const { row, draft, version, live, old_addresses, placements, completed } =
-      await inTurn([input.id, ...namedEntryIds(input.content), ...imageIds], () =>
-        this.publishEntry_(input, imageIds, sharedContext)
-      )
+    const {
+      row,
+      draft,
+      version,
+      live,
+      old_addresses,
+      placements,
+      scheduled,
+      completed,
+    } = await inTurn(
+      [input.id, ...namedEntryIds(input.content), ...imageIds],
+      () => this.publishEntry_(input, imageIds, sharedContext)
+    )
     return {
       // As `retrieveEntry` returns it once its texts are in Medusa.
       entry: toEntry(
         row,
-        withoutReplaces(toDraft(draft)),
-        draft.revision,
+        // One that was saved since a schedule can have some of its own.
+        draft.revision === version.revision
+          ? withoutReplaces(toDraft(draft))
+          : toDraft(draft),
+        { revision: version.revision, ends_at: toTimeText(version.ends_at) },
         placements
       ),
       previous: {
@@ -872,6 +968,8 @@ export default class StorefrontStudioService extends MedusaService({
         version_id: version.id,
         live,
         old_addresses,
+        scheduled,
+        ends_at: toTimeText(version.ends_at),
         completed,
       },
     }
@@ -879,12 +977,7 @@ export default class StorefrontStudioService extends MedusaService({
 
   @InjectTransactionManager()
   protected async publishEntry_(
-    input: {
-      id: string
-      revision: number
-      content: DraftContent
-      user_id: string | null
-    },
+    input: PublishEntryInput,
     imageIds: string[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{
@@ -894,18 +987,25 @@ export default class StorefrontStudioService extends MedusaService({
     live: LiveState
     old_addresses: OldAddressRow[]
     placements: PlacementSummary[]
+    scheduled: ScheduledRow | null
     completed: PreviousLive["completed"]
   }> {
-    const { id, revision, content, user_id } = input
+    const { id, content, user_id, scheduled_id } = input
     const images = await lockImages(imageIds, sharedContext)
     const entry = await this.lockEntry_(id, sharedContext)
     let draft = entry && (await this.lockDraft_(id, sharedContext))
     if (!entry || !draft) {
       throw notFound(id)
     }
-    if (draft.revision !== revision) {
+    const scheduled = await this.findScheduled_(id, sharedContext)
+    const source = scheduled_id === undefined ? draft : scheduled
+    if (!source || (scheduled_id ?? draft.id) !== source.id) {
+      throw new ScheduleChangedError()
+    }
+    if (source === draft && draft.revision !== input.revision) {
       throw new RevisionConflictError(toDraftSummary(draft), "published")
     }
+    const { revision } = source
 
     const live = await this.readLive_(entry, sharedContext)
     const { type } = entry
@@ -925,6 +1025,28 @@ export default class StorefrontStudioService extends MedusaService({
 
     const last = await lastVersion(id, sharedContext)
     const publishedAt = new Date()
+    const chosenEnd = source === draft ? input.ends_at : source.ends_at
+    if (chosenEnd) {
+      await refuseEnd(entry, sharedContext)
+    }
+    // One that has passed would take the entry offline again at once.
+    const currentEnd =
+      entry.published_at !== null &&
+      last?.ends_at &&
+      new Date(last.ends_at) > publishedAt
+        ? last.ends_at
+        : null
+    const completed = completedDraft(
+      type,
+      draft.content,
+      source.content,
+      content
+    )
+    const before = completed && {
+      revision: draft.revision,
+      content: draft.content,
+    }
+    const taken = scheduled && toScheduledRow(scheduled)
     const version = await this.versions_.upsert(
       {
         entry_id: id,
@@ -934,6 +1056,8 @@ export default class StorefrontStudioService extends MedusaService({
         title: content.title,
         slug: content.slug,
         content,
+        starts_at: source === draft ? null : source.starts_at,
+        ends_at: toDate(chosenEnd === undefined ? currentEnd : chosenEnd),
         created_by: user_id,
         updated_by: user_id,
         created_at: publishedAt,
@@ -941,9 +1065,11 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     await this.writeImageUse_(id, version.id, images, sharedContext)
-    const completed = completedFields(type, draft.content, content)
+    if (taken) {
+      await this.deleteScheduled_(taken.id, sharedContext)
+    }
     if (completed) {
-      draft = await this.writeDraftFields_(draft, completed.after, sharedContext)
+      draft = await this.writeDraftContent_(draft.id, completed, sharedContext)
     }
     const row = await this.writeLive_(
       id,
@@ -973,7 +1099,8 @@ export default class StorefrontStudioService extends MedusaService({
       live,
       old_addresses,
       placements,
-      completed: completed && { ...completed, revision },
+      scheduled: taken ?? null,
+      completed: before,
     }
   }
 
@@ -982,37 +1109,431 @@ export default class StorefrontStudioService extends MedusaService({
    * time of the last save all the same.
    */
   @InjectTransactionManager()
-  protected async writeDraftFields_(
-    { id, content }: VersionRow,
-    fields: DraftContent["fields"],
+  protected async writeDraftContent_(
+    id: string,
+    content: StoredContent,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<VersionRow> {
-    return await this.versions_.upsert(
+    return await this.versions_.upsert({ id, content }, sharedContext)
+  }
+
+  /** The scheduled version of an entry, which must be locked before a change to it. */
+  @InjectTransactionManager()
+  protected async findScheduled_(
+    entryId: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<VersionRow | undefined> {
+    const [scheduled] = await this.versions_.list(
+      { entry_id: entryId, status: "scheduled" },
+      {},
+      sharedContext
+    )
+    return scheduled
+  }
+
+  @InjectTransactionManager()
+  protected async deleteScheduled_(
+    versionId: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<void> {
+    await this.imageUsage_.delete({ version_id: versionId }, sharedContext)
+    await this.versions_.delete(versionId, sharedContext)
+  }
+
+  /**
+   * Writes the scheduled version of a locked entry, which must have none. Without an
+   * `id` it gets a new one. An image that is gone stays gone.
+   */
+  @InjectTransactionManager()
+  protected async writeScheduled_(
+    { id: entry_id, type }: Pick<EntryRow, "id" | "type">,
+    row: Omit<ScheduledRow, "id"> & { id?: string },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<VersionRow> {
+    const images = await lockImages(
+      imageIdsIn(type, row.content),
+      sharedContext
+    )
+    const version = await this.versions_.upsert(
       {
-        id,
-        content: { ...content, fields: { ...content.fields, ...fields } },
+        ...row,
+        entry_id,
+        status: "scheduled",
+        number: null,
+        title: row.content.title,
+        slug: row.content.slug,
+        starts_at: toDate(row.starts_at),
+        ends_at: toDate(row.ends_at),
+        updated_by: row.created_by,
+        // A workflow turns the dates of what it undoes into texts.
+        created_at: new Date(row.created_at),
       },
+      sharedContext
+    )
+    await this.writeImageUse_(entry_id, version.id, images, sharedContext)
+    return version
+  }
+
+  /** The content of a scheduled version, unless it was changed or taken away since. */
+  @InjectManager()
+  async retrieveScheduled(
+    entryId: string,
+    scheduledId: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Draft> {
+    const [version] = await this.listStorefrontStudioEntryVersions(
+      { id: scheduledId, entry_id: entryId, status: "scheduled" },
+      {},
+      sharedContext
+    )
+    if (!version) {
+      throw new ScheduleChangedError()
+    }
+    return toDraft(version)
+  }
+
+  /**
+   * Keeps content to go live at a time, in place of what was scheduled before. The
+   * draft can be changed meanwhile. Any change makes a new version, so that its id
+   * tells whether it is still the same schedule.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async scheduleEntry(
+    input: ScheduleEntryInput,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ entry: EntryWith<Draft>; previous: PreviousSchedule }> {
+    const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
+    const { entry, version, previous, publishedId } = await inTurn(
+      [input.id, ...imageIds],
+      () => this.scheduleEntry_(input, imageIds, sharedContext)
+    )
+    return {
+      entry: { ...entry, scheduled: toSchedule(version) },
+      previous: {
+        entry_id: input.id,
+        published_id: publishedId,
+        left_id: version.id,
+        scheduled: previous,
+      },
+    }
+  }
+
+  @InjectTransactionManager()
+  protected async scheduleEntry_(
+    input: ScheduleEntryInput,
+    imageIds: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{
+    entry: EntryWith<Draft>
+    version: VersionRow
+    previous: ScheduledRow | null
+    publishedId: string | null
+  }> {
+    const { id, scheduled_id, ends_at } = input
+    // Before the other locks, as in a save.
+    await lockImages(imageIds, sharedContext)
+    const { row, entry, scheduled, publishedId } = await this.lockSchedule_(
+      id,
+      sharedContext
+    )
+    if (scheduled_id === null) {
+      if (entry.draft.revision !== input.revision) {
+        throw new RevisionConflictError(entry.draft, "scheduled")
+      }
+    } else if (scheduled?.id !== scheduled_id) {
+      throw new ScheduleChangedError()
+    }
+    if (ends_at !== null) {
+      await refuseEnd(row, sharedContext)
+    }
+    const previous = scheduled && toScheduledRow(scheduled)
+    if (previous) {
+      await this.deleteScheduled_(previous.id, sharedContext)
+    }
+    const version = await this.writeScheduled_(
+      row,
+      {
+        revision: input.revision,
+        content: input.content,
+        starts_at: input.starts_at,
+        starts_on: input.starts_on,
+        ends_at,
+        refusal: null,
+        created_by: input.user_id,
+        created_at: new Date(),
+      },
+      sharedContext
+    )
+    return { entry, version, previous: previous ?? null, publishedId }
+  }
+
+  /** The entry and what is scheduled of it, for a change to that. */
+  @InjectTransactionManager()
+  protected async lockSchedule_(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{
+    row: EntryRow
+    entry: EntryWith<Draft>
+    scheduled: VersionRow | undefined
+    /** The last version in its history. */
+    publishedId: string | null
+  }> {
+    const row = await this.lockEntry_(id, sharedContext)
+    if (!row) {
+      throw notFound(id)
+    }
+    await this.lockDraft_(id, sharedContext)
+    return {
+      row,
+      // Before anything is written, after which nothing should read it.
+      entry: await this.retrieveEntry_(id, sharedContext),
+      scheduled: await this.findScheduled_(id, sharedContext),
+      publishedId: (await lastVersion(id, sharedContext))?.id ?? null,
+    }
+  }
+
+  /** Takes what is scheduled away, also when it was refused. What is live stays. */
+  @InjectManager()
+  @EmitEvents()
+  async cancelSchedule(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ entry: EntryWith<Draft>; previous: PreviousSchedule }> {
+    return await inTurn([id], () => this.cancelSchedule_(id, sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async cancelSchedule_(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ entry: EntryWith<Draft>; previous: PreviousSchedule }> {
+    const { entry, scheduled, publishedId } = await this.lockSchedule_(
+      id,
+      sharedContext
+    )
+    if (!scheduled) {
+      // It can have gone live just now, which whoever cancels it has to know.
+      throw nothingScheduled(id)
+    }
+    const previous = toScheduledRow(scheduled)
+    await this.deleteScheduled_(previous.id, sharedContext)
+    return {
+      entry: { ...entry, scheduled: null },
+      previous: {
+        entry_id: id,
+        published_id: publishedId,
+        left_id: null,
+        scheduled: previous,
+      },
+    }
+  }
+
+  /**
+   * Undoes `scheduleEntry` or `cancelSchedule`, unless the schedule was changed or
+   * the entry was published since.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async undoSchedule(
+    previous: PreviousSchedule,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<void> {
+    await inTurn([previous.entry_id], () =>
+      this.undoSchedule_(previous, sharedContext)
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async undoSchedule_(
+    { entry_id, published_id, left_id, scheduled }: PreviousSchedule,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<void> {
+    const entry = await this.lockEntry_(entry_id, sharedContext)
+    const current = entry && (await this.findScheduled_(entry_id, sharedContext))
+    const last = entry && (await lastVersion(entry_id, sharedContext))
+    if (
+      !entry ||
+      (current?.id ?? null) !== left_id ||
+      (last?.id ?? null) !== published_id
+    ) {
+      return
+    }
+    if (current) {
+      await this.deleteScheduled_(current.id, sharedContext)
+    }
+    if (scheduled) {
+      await this.writeScheduled_(entry, scheduled, sharedContext)
+    }
+  }
+
+  /**
+   * Changes when a live entry goes offline, `null` for never. What is scheduled has
+   * an end of its own, which stays.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async changeEnd(
+    id: string,
+    endsAt: Date | string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ entry: EntryWith<Draft>; previous: PreviousEnd }> {
+    return await inTurn([id], () => this.changeEnd_(id, endsAt, sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async changeEnd_(
+    id: string,
+    endsAt: Date | string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ entry: EntryWith<Draft>; previous: PreviousEnd }> {
+    const { row, entry } = await this.lockSchedule_(id, sharedContext)
+    const last = await lastVersion(id, sharedContext)
+    if (row.published_at === null || !last) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "The entry is not live, so it has no end."
+      )
+    }
+    if (endsAt !== null) {
+      await refuseEnd(row, sharedContext)
+    }
+    await this.versions_.upsert(
+      { id: last.id, ends_at: toDate(endsAt), refusal: null },
+      sharedContext
+    )
+    return {
+      entry: { ...entry, ends_at: toTimeText(endsAt), end_refusal: null },
+      previous: {
+        entry_id: id,
+        version_id: last.id,
+        ends_at: last.ends_at,
+        refusal: last.refusal,
+        changed_to: endsAt,
+      },
+    }
+  }
+
+  /** Undoes `changeEnd`, unless the entry was published or its end changed since. */
+  @InjectManager()
+  @EmitEvents()
+  async undoChangeEnd(
+    previous: PreviousEnd,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<void> {
+    await this.undoChangeEnd_(previous, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async undoChangeEnd_(
+    { entry_id, version_id, ends_at, refusal, changed_to }: PreviousEnd,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<void> {
+    await this.lockEntry_(entry_id, sharedContext)
+    const last = await lastVersion(entry_id, sharedContext)
+    if (
+      last?.id !== version_id ||
+      timeOf(last.ends_at) !== timeOf(changed_to)
+    ) {
+      return
+    }
+    await this.versions_.upsert(
+      { id: version_id, ends_at: toDate(ends_at), refusal },
       sharedContext
     )
   }
 
   /**
+   * What has to go live now and what has to go offline, the earliest first. Without
+   * what was refused.
+   */
+  @InjectManager()
+  async listDue(
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ starts: Due[]; ends: Due[] }> {
+    const list = async (column: string, condition: string) => {
+      const rows = await read<Due>(
+        `select v.entry_id, v.id as version_id, v.revision, v.${column} as due_at,
+           v.starts_on, v.created_by
+         from storefront_studio_entry_version v
+         join storefront_studio_entry e
+           on e.id = v.entry_id and e.deleted_at is null
+         where ${condition} and v.${column} <= ?::timestamptz
+           and v.refusal is null and v.deleted_at is null
+         order by v.${column}, v.id`,
+        [new Date().toISOString()],
+        sharedContext
+      )
+      return rows.map((row) => ({
+        ...row,
+        due_at: new Date(row.due_at).toISOString(),
+      }))
+    }
+    return {
+      starts: await list("starts_at", "v.status = 'scheduled'"),
+      ends: await list("ends_at", `v.ends_at is not null and ${isLiveVersion}`),
+    }
+  }
+
+  /**
+   * Keeps why something that was due did not happen, so that it is not tried again.
+   * Returns whether it was still due: if not, nobody has to hear of it.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async refuseDue(
+    { entry_id, version_id }: Pick<Due, "entry_id" | "version_id">,
+    refusal: Refusal,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<boolean> {
+    return await this.refuseDue_(entry_id, version_id, refusal, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async refuseDue_(
+    entryId: string,
+    versionId: string,
+    refusal: Refusal,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<boolean> {
+    const entry = await this.lockEntry_(entryId, sharedContext)
+    if (!entry) {
+      return false
+    }
+    const scheduled = await this.findScheduled_(entryId, sharedContext)
+    const last = await lastVersion(entryId, sharedContext)
+    const due =
+      scheduled?.id === versionId
+        ? scheduled
+        : last?.id === versionId && hasEnded(entry, last)
+          ? last
+          : undefined
+    if (!due || due.refusal) {
+      return false
+    }
+    await this.versions_.upsert({ id: versionId, refusal }, sharedContext)
+    return true
+  }
+
+  /**
    * Takes an entry offline and frees its addresses. The draft and the history
    * stay. `previous` is `null` when the entry was not live. A live one that is
-   * placed is refused, and any of a type with a role.
+   * placed is refused, and any of a type with a role. What is scheduled stays.
+   * `isEnd` is for an entry whose end has come, and refuses any other.
    */
   @InjectManager()
   @EmitEvents()
   async unpublishEntry(
     id: string,
+    isEnd = false,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousLive | null }> {
-    const { row, draft, live, old_addresses, placements } = await inTurn([id], () =>
-      this.unpublishEntry_(id, sharedContext)
-    )
+    const { row, draft, live, old_addresses, placements, scheduled } =
+      await inTurn([id], () => this.unpublishEntry_(id, isEnd, sharedContext))
     return {
       // Nothing is read after the commit: a failure there could not be undone.
-      entry: toEntry(row, toDraft(draft), undefined, placements),
+      entry: toEntry(row, toDraft(draft), { scheduled }, placements),
       previous: live && {
         entry_id: id,
         changed_at: row.updated_at,
@@ -1026,6 +1547,7 @@ export default class StorefrontStudioService extends MedusaService({
   @InjectTransactionManager()
   protected async unpublishEntry_(
     id: string,
+    isEnd: boolean,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{
     row: EntryRow
@@ -1033,18 +1555,18 @@ export default class StorefrontStudioService extends MedusaService({
     live: LiveState | null
     old_addresses: OldAddressRow[]
     placements: PlacementSummary[]
+    scheduled: Schedule | null
   }> {
     const entry = await this.lockEntry_(id, sharedContext)
     const draft = entry && (await this.lockDraft_(id, sharedContext))
     if (!entry || !draft) {
       throw notFound(id)
     }
-    if (contentTypes.get(entry.type)?.role !== undefined) {
-      throw new MedusaError(
-        MedusaError.Types.NOT_ALLOWED,
-        "Content of this type cannot be taken offline."
-      )
+    if (isEnd && !hasEnded(entry, await lastVersion(id, sharedContext))) {
+      throw new ScheduleChangedError()
     }
+    const scheduled = await scheduleOf(id, sharedContext)
+    refuseOffline(entry.type)
     if (entry.published_at === null) {
       // It can have some: see `undoLiveChange`.
       const placements = await placementsOf(id, sharedContext)
@@ -1054,7 +1576,14 @@ export default class StorefrontStudioService extends MedusaService({
         { id, updated_at: new Date() },
         sharedContext
       )
-      return { row, draft, live: null, old_addresses: [], placements }
+      return {
+        row,
+        draft,
+        live: null,
+        old_addresses: [],
+        placements,
+        scheduled,
+      }
     }
     await refusePlaced(id, sharedContext)
     const live = await this.readLive_(entry, sharedContext)
@@ -1066,7 +1595,7 @@ export default class StorefrontStudioService extends MedusaService({
         nextOldAddresses(rows, toAddresses(live), NO_ADDRESSES, new Date()),
       sharedContext
     )
-    return { row, draft, live, old_addresses, placements: [] }
+    return { row, draft, live, old_addresses, placements: [], scheduled }
   }
 
   /**
@@ -1098,6 +1627,8 @@ export default class StorefrontStudioService extends MedusaService({
       version_id,
       live,
       old_addresses,
+      scheduled,
+      ends_at,
       completed,
     }: PreviousLive,
     changeTexts: ChangeTexts | undefined,
@@ -1166,13 +1697,32 @@ export default class StorefrontStudioService extends MedusaService({
       sharedContext
     )
     if (version_id !== null) {
+      const undone = await lastVersion(id, sharedContext)
       await this.versions_.delete(version_id, sharedContext)
       await this.imageUsage_.delete({ version_id }, sharedContext)
+      const isEndChanged =
+        undone?.id === version_id && timeOf(undone.ends_at) !== timeOf(ends_at)
+      const last = isEndChanged && (await lastVersion(id, sharedContext))
+      // Someone has chosen it for the entry meanwhile, not for this version.
+      if (last && next.published_at !== null) {
+        await this.versions_.upsert(
+          {
+            id: last.id,
+            ends_at: toDate(undone.ends_at),
+            refusal: undone.refusal,
+          },
+          sharedContext
+        )
+      }
+    }
+    // Unless someone scheduled it again since.
+    if (scheduled && !(await this.findScheduled_(id, sharedContext))) {
+      await this.writeScheduled_(entry, scheduled, sharedContext)
     }
     // Otherwise a post would keep the day of a publish that never was.
     const draft = completed && (await this.lockDraft_(id, sharedContext))
     if (draft?.revision === completed?.revision && draft && completed) {
-      await this.writeDraftFields_(draft, completed.before, sharedContext)
+      await this.writeDraftContent_(draft.id, completed.content, sharedContext)
     }
     await this.changeTexts_(
       entry,
@@ -1487,7 +2037,10 @@ export default class StorefrontStudioService extends MedusaService({
     const rows: LiveRows = {}
     for (const [model, table] of this.live_) {
       const found = await table.list(
-        { entry_id: entry.id },
+        {
+          entry_id: entry.id,
+          ...(model === productModel && productFilter()),
+        },
         {},
         sharedContext
       )
@@ -1547,13 +2100,13 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{ entry: EntryWith<Draft>; previous: PreviousDraft }> {
     const imageIds = await imageIdsOf(input.id, input.content, sharedContext)
-    const { entry, publishedRevision, version, previous, placements } =
+    const { entry, history, version, previous, placements } =
       await inTurn(imageIds, () =>
         this.saveDraft_(input, imageIds, sharedContext)
       )
     // Nothing is read after the commit: a failure there could not be undone.
     return {
-      entry: toEntry(entry, toDraft(version), publishedRevision, placements),
+      entry: toEntry(entry, toDraft(version), history, placements),
       previous,
     }
   }
@@ -1565,7 +2118,7 @@ export default class StorefrontStudioService extends MedusaService({
     @MedusaContext() sharedContext: Context = {}
   ): Promise<{
     entry: EntryRow
-    publishedRevision: number | undefined
+    history: EntryHistory
     version: VersionRow
     previous: PreviousDraft
     placements: PlacementSummary[]
@@ -1587,7 +2140,7 @@ export default class StorefrontStudioService extends MedusaService({
       input.restored,
       sharedContext
     )
-    const published = await publishedRevisions([input.id], sharedContext)
+    const history = await historyOf(input.id, sharedContext)
     const isWritten = await hasWrittenTexts(entry, draft, sharedContext)
     const content = withIds(entry.type, input.content)
     const revision = draft.revision + 1
@@ -1606,7 +2159,7 @@ export default class StorefrontStudioService extends MedusaService({
     await this.writeImageUse_(entry.id, version.id, images, sharedContext)
     return {
       entry,
-      publishedRevision: published.get(input.id),
+      history,
       version,
       previous: {
         entry_id: input.id,
@@ -1696,7 +2249,7 @@ export default class StorefrontStudioService extends MedusaService({
     if (!version) {
       throw notFound(id)
     }
-    const published = await publishedRevisions([id], sharedContext)
+    const history = await historyOf(id, sharedContext)
     const placements = await placementsOf(id, sharedContext)
     const draft = toDraft(version)
     return toEntry(
@@ -1704,7 +2257,7 @@ export default class StorefrontStudioService extends MedusaService({
       (await hasWrittenTexts(entry, version, sharedContext))
         ? withoutReplaces(draft)
         : draft,
-      published.get(id),
+      history,
       placements
     )
   }
@@ -1733,6 +2286,7 @@ export default class StorefrontStudioService extends MedusaService({
             "slug",
             "created_at",
             "created_by",
+            "starts_at",
           ],
           order: { number: "DESC" },
           skip: page.offset,
@@ -1935,7 +2489,7 @@ export default class StorefrontStudioService extends MedusaService({
       },
       sharedContext
     )
-    const published = await publishedRevisions(ids, sharedContext)
+    const histories = await historiesOf(ids, sharedContext)
     const placements = await placementsByEntry(ids, sharedContext)
     const statuses = await translationStatuses(ids, locales, sharedContext)
 
@@ -1965,7 +2519,7 @@ export default class StorefrontStudioService extends MedusaService({
                       )
                     ),
                   },
-                  published.get(id),
+                  histories.get(id) ?? {},
                   placements.get(id) ?? []
                 ),
                 translation_status: statuses.get(id) ?? [],
@@ -1986,7 +2540,7 @@ export default class StorefrontStudioService extends MedusaService({
   @InjectManager()
   async listRecordIds(
     type: string,
-    statuses: EntryStatus[],
+    statuses: EntryMark[],
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string[]> {
     const { conditions, values } = entryConditions({ type, status: statuses }, [])
@@ -2106,6 +2660,28 @@ export default class StorefrontStudioService extends MedusaService({
       locale,
       sharedContext
     )
+  }
+
+  /**
+   * Whether an entry is live at the address in one of the channels. The rest is as
+   * for `findLiveEntry`.
+   */
+  @InjectManager()
+  async isLiveAt(
+    type: string,
+    slug: string,
+    channelIds: string[],
+    locale: string | null,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<boolean> {
+    const id = await findLiveAddress(
+      type,
+      slug,
+      channelIds,
+      locale,
+      sharedContext
+    )
+    return id !== undefined
   }
 
   /**
@@ -2489,6 +3065,7 @@ export default class StorefrontStudioService extends MedusaService({
       definition.model,
       ...listsOf(definition).map(([, list]) => list.model),
       ...joinsOf(definition).map(([, join]) => join.model),
+      productModel,
       localeModel,
     ]
     const rowsByEntry = new Map<unknown, LiveRows>(
@@ -2500,7 +3077,14 @@ export default class StorefrontStudioService extends MedusaService({
     for (const model of shown) {
       const rows = await this.live_
         .get(model)
-        ?.list({ entry_id: ids }, {}, sharedContext)
+        ?.list(
+          {
+            entry_id: ids,
+            ...(model === productModel && productFilter(definition)),
+          },
+          {},
+          sharedContext
+        )
       rows?.forEach((row) => rowsByEntry.get(row.entry_id)?.[model].push(row))
     }
     const homepageId = await findHomepageId(channelIds, sharedContext)
@@ -2514,6 +3098,70 @@ export default class StorefrontStudioService extends MedusaService({
         return live ?? []
       }),
     }
+  }
+
+  /**
+   * Takes a product that is deleted in Medusa out of everything that is live, unless
+   * `isThere` finds it again. Drafts and versions keep it. Returns the ids of the
+   * entries that had it. One entry at a time, as a publish of each could wait for it.
+   */
+  @InjectManager()
+  async removeProduct(
+    productId: string,
+    isThere: () => Promise<boolean>,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string[]> {
+    const found = await read<{ entry_id: string }>(
+      `select distinct entry_id from storefront_studio_product_in_entry
+       where product_id = ? and deleted_at is null order by entry_id`,
+      [productId],
+      sharedContext
+    )
+    const removed: string[] = []
+    for (const { entry_id } of found) {
+      const isRemoved = await inTurn([entry_id], () =>
+        this.removeProductFrom(entry_id, productId, isThere)
+      )
+      if (isRemoved) {
+        removed.push(entry_id)
+      }
+    }
+    return removed
+  }
+
+  /** The same for one entry. `false` when it is there again. */
+  @InjectManager()
+  @EmitEvents()
+  async removeProductFrom(
+    entryId: string,
+    productId: string,
+    isThere: () => Promise<boolean>,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<boolean> {
+    return await this.removeProductFrom_(
+      entryId,
+      productId,
+      isThere,
+      sharedContext
+    )
+  }
+
+  @InjectTransactionManager()
+  protected async removeProductFrom_(
+    entryId: string,
+    productId: string,
+    isThere: () => Promise<boolean>,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<boolean> {
+    await this.lockEntry_(entryId, sharedContext)
+    if (await isThere()) {
+      return false
+    }
+    await this.ownTable_(productModel).delete(
+      { entry_id: entryId, product_id: productId },
+      sharedContext
+    )
+    return true
   }
 
   /**
@@ -2944,6 +3592,377 @@ export default class StorefrontStudioService extends MedusaService({
     return row
   }
 
+  /**
+   * A page of the redirects that pass the filters, and the number of redirects on
+   * all pages.
+   */
+  @InjectManager()
+  async listRedirects(
+    filters: RedirectFilters,
+    page: { order: RedirectOrder; offset: number; limit: number },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ redirects: Redirect[]; count: number }> {
+    return await this.listRedirects_(filters, page, inOneSnapshot(sharedContext))
+  }
+
+  @InjectTransactionManager()
+  protected async listRedirects_(
+    filters: RedirectFilters,
+    page: { order: RedirectOrder; offset: number; limit: number },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ redirects: Redirect[]; count: number }> {
+    const { conditions, values } = redirectConditions(filters)
+    const from = `from storefront_studio_redirect r
+      where r.deleted_at is null
+        ${conditions.map((condition) => `and ${condition}`).join(" ")}`
+    const [{ count }] = await read<{ count: string }>(
+      `select count(*) as count ${from}`,
+      values,
+      sharedContext
+    )
+    const rows = await read<RedirectRow>(
+      `select r.* ${from}
+       order by ${redirectsSortedBy[page.order]}, r.id limit ? offset ?`,
+      [...values, page.limit, page.offset],
+      sharedContext
+    )
+    return { redirects: rows.map(toRedirect), count: Number(count) }
+  }
+
+  /** `undefined` when there is none, or none any more. */
+  @InjectManager()
+  async findRedirect(
+    id: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Redirect | undefined> {
+    // PostgreSQL would fail on it, and no redirect can have it.
+    if (!isStorableText(id)) {
+      return undefined
+    }
+    const [row] = await read<RedirectRow>(
+      `select * from storefront_studio_redirect
+       where id = ? and deleted_at is null`,
+      [id],
+      sharedContext
+    )
+    return row && toRedirect(row)
+  }
+
+  /** The ids of the redirects that are only for this channel. */
+  @InjectManager()
+  async listChannelRedirectIds(
+    channelId: string,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<string[]> {
+    const rows = await read<{ id: string }>(
+      `select id from storefront_studio_redirect
+       where sales_channel_id = ? and deleted_at is null`,
+      [channelId],
+      sharedContext
+    )
+    return rows.map(({ id }) => id)
+  }
+
+  /**
+   * The redirect for visitors of these channels who open the address. As with
+   * placements, those of a channel count only for a request with that channel alone.
+   * `undefined` when there is none, and when it would send them around in a circle:
+   * that can come from a redirect that was changed or deleted since, and hid another.
+   */
+  @InjectManager()
+  async findRedirectFrom(
+    address: Address,
+    channelIds: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<StoredRedirect | undefined> {
+    const [channelId = null] = singleChannel(channelIds)
+    const seen = new Map<string, StoredRedirect>()
+    let next: Address | null = address
+    while (next !== null) {
+      const parameters: string[] = next.query.split("&")
+      const redirects: StoredRedirect[] = await read<StoredRedirect>(
+        // Old shops have thousands of pages at one path.
+        `select ${redirectColumns} from storefront_studio_redirect
+         where path = ? and deleted_at is null
+           and string_to_array(query, '&') <@ ${textArray(parameters)}`,
+        [next.path, ...parameters],
+        sharedContext
+      )
+      const found = pickRedirect(redirects, next.query, channelId)
+      if (!found) {
+        break
+      }
+      if (seen.has(found.id)) {
+        return undefined
+      }
+      seen.set(found.id, found)
+      next = ownAddress(
+        found.url,
+        this.options_.storefronts,
+        channelId
+      )
+    }
+    const [first] = seen.values()
+    return first
+  }
+
+  /**
+   * Adds redirects that were checked by themselves. Fails when one of them does not
+   * go together with the others, and adds none then.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async createRedirects(
+    input: NewRedirect[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<Redirect[]> {
+    const rows = await this.createRedirects_(input, sharedContext)
+    // After the commit, which sets the times.
+    return rows.map(toRedirect)
+  }
+
+  @InjectTransactionManager()
+  protected async createRedirects_(
+    input: NewRedirect[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<RedirectRow[]> {
+    const before = await lockRedirects(sharedContext)
+    const added = input.map((redirect) => ({
+      id: generateEntityId(undefined, REDIRECT_ID_PREFIX),
+      ...redirect,
+    }))
+    this.refuseConflicts_(added, before)
+    return await this.redirects_.create(added, sharedContext)
+  }
+
+  /** Changes redirects, as `createRedirects` adds them. Also returns the old ones. */
+  @InjectManager()
+  @EmitEvents()
+  async updateRedirects(
+    changes: RedirectChange[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ redirects: Redirect[]; previous: PreviousRedirect[] }> {
+    const { rows, previous } = await this.updateRedirects_(
+      changes,
+      sharedContext
+    )
+    return { redirects: rows.map(toRedirect), previous }
+  }
+
+  @InjectTransactionManager()
+  protected async updateRedirects_(
+    changes: RedirectChange[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ rows: RedirectRow[]; previous: PreviousRedirect[] }> {
+    const before = await lockRedirects(sharedContext)
+    const byId = new Map(before.map((redirect) => [redirect.id, redirect]))
+    if (new Set(changes.map(({ id }) => id)).size < changes.length) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "A redirect can be changed only once at the same time."
+      )
+    }
+    const previous = changes.map(({ id }) => {
+      const redirect = byId.get(id)
+      if (!redirect) {
+        throw redirectNotFound(id)
+      }
+      return redirect
+    })
+    const changed = changes.map((change, index) => ({
+      ...previous[index],
+      ...change,
+    }))
+    this.refuseConflicts_(changed, before)
+    const rows = await this.redirects_.update(
+      changed.map((redirect) => ({ ...redirect, updated_at: new Date() })),
+      sharedContext
+    )
+    return { rows, previous }
+  }
+
+  /** What an import of these redirects would do now. It changes nothing. */
+  @InjectManager()
+  async previewRedirectImport(
+    redirects: ImportedRedirect[],
+    others: LeftOut[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<ImportSummary> {
+    const before = await readRedirects(sharedContext)
+    return summaryOf(this.planImport_(redirects, before), others)
+  }
+
+  /**
+   * Adds the redirects of a file, and changes those that are there with the same
+   * address and channel. What does not go together is left out.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async importRedirects(
+    redirects: ImportedRedirect[],
+    others: LeftOut[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{
+    summary: ImportSummary
+    created: Redirect[]
+    updated: Redirect[]
+    previous: PreviousRedirect[]
+  }> {
+    const { plan, created, updated, previous } = await this.importRedirects_(
+      redirects,
+      sharedContext
+    )
+    return {
+      summary: summaryOf(plan, others),
+      created: created.map(toRedirect),
+      updated: updated.map(toRedirect),
+      previous,
+    }
+  }
+
+  @InjectTransactionManager()
+  protected async importRedirects_(
+    redirects: ImportedRedirect[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{
+    plan: ImportPlan
+    created: RedirectRow[]
+    updated: RedirectRow[]
+    previous: PreviousRedirect[]
+  }> {
+    const before = await lockRedirects(sharedContext)
+    const plan = this.planImport_(redirects, before)
+    const changedIds = new Set(plan.updated.map(({ id }) => id))
+    return {
+      plan,
+      created:
+        plan.created.length > 0
+          ? await this.redirects_.create(plan.created, sharedContext)
+          : [],
+      updated:
+        plan.updated.length > 0
+          ? await this.redirects_.update(
+              plan.updated.map((row) => ({ ...row, updated_at: new Date() })),
+              sharedContext
+            )
+          : [],
+      previous: before.filter(({ id }) => changedIds.has(id)),
+    }
+  }
+
+  protected planImport_(
+    redirects: ImportedRedirect[],
+    before: StoredRedirect[]
+  ): ImportPlan {
+    return planImport(redirects, before, this.options_.storefronts, () =>
+      generateEntityId(undefined, REDIRECT_ID_PREFIX)
+    )
+  }
+
+  /** Deletes redirects for good, and returns them. */
+  @InjectManager()
+  @EmitEvents()
+  async deleteRedirects(
+    ids: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<PreviousRedirect[]> {
+    return await this.deleteRedirects_(ids, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async deleteRedirects_(
+    ids: string[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<PreviousRedirect[]> {
+    const before = await lockRedirects(sharedContext)
+    const byId = new Map(before.map((redirect) => [redirect.id, redirect]))
+    const deleted = [...new Set(ids)].map((id) => {
+      const redirect = byId.get(id)
+      if (!redirect) {
+        throw redirectNotFound(id)
+      }
+      return redirect
+    })
+    await this.redirects_.delete(
+      deleted.map(({ id }) => id),
+      sharedContext
+    )
+    return deleted
+  }
+
+  /**
+   * Undoes a change, except for redirects that were changed again since. `left` is
+   * what the change left: none of a delete. `previous` is what was there before:
+   * none of a create. One that does not go together with the others any more is not
+   * put back.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async undoRedirectChange(
+    change: { left: Redirect[]; previous: PreviousRedirect[] },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<void> {
+    await this.undoRedirectChange_(change, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async undoRedirectChange_(
+    { left, previous }: { left: Redirect[]; previous: PreviousRedirect[] },
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<void> {
+    const before = await lockRedirects(sharedContext)
+    const nowById = new Map(before.map((redirect) => [redirect.id, redirect]))
+    const leftById = new Map(left.map((redirect) => [redirect.id, redirect]))
+    const isUntouched = (id: string) =>
+      timeOf(nowById.get(id)?.updated_at) ===
+      timeOf(leftById.get(id)?.updated_at)
+
+    const previousIds = new Set(previous.map(({ id }) => id))
+    const added = left.flatMap(({ id }) =>
+      !previousIds.has(id) && nowById.has(id) && isUntouched(id) ? [id] : []
+    )
+    if (added.length > 0) {
+      await this.redirects_.delete(added, sharedContext)
+    }
+
+    const wanted = previous.filter(({ id }) => isUntouched(id))
+    const conflicts = new Map(
+      findConflicts(wanted, before, this.options_.storefronts).map((error) => [
+        error.index,
+        error.message,
+      ])
+    )
+    const putBack = wanted.filter((redirect, index) => {
+      const problem = conflicts.get(index)
+      if (problem !== undefined) {
+        this.logger_.warn(
+          `The redirect from "${wholeAddress(redirect)}" is not put back, although the change is undone. ${problem}`
+        )
+      }
+      return problem === undefined
+    })
+    if (putBack.length > 0) {
+      await this.redirects_.upsert(
+        putBack.map(({ created_at, ...redirect }) => ({
+          ...redirect,
+          created_at: new Date(created_at),
+          updated_at: new Date(),
+        })),
+        sharedContext
+      )
+    }
+  }
+
+  protected refuseConflicts_(
+    changed: StoredRedirect[],
+    before: StoredRedirect[]
+  ): void {
+    const errors = findConflicts(changed, before, this.options_.storefronts)
+    if (errors.length > 0) {
+      throw new InvalidRedirectsError(errors)
+    }
+  }
+
   /** Stores what a visitor sent. It must have been checked. Returns its id. */
   @InjectManager()
   @EmitEvents()
@@ -3284,6 +4303,32 @@ export default class StorefrontStudioService extends MedusaService({
     }))
   }
 
+  /** The entries that are live at these addresses, in any channel and any language. */
+  @InjectManager()
+  async findEntriesAt(
+    addresses: { type: string; slug: string }[],
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<{ type: string; slug: string; id: string }[]> {
+    if (addresses.length === 0) {
+      return []
+    }
+    return await read<{ type: string; slug: string; id: string }>(
+      `select distinct a.type, a.slug, e.id
+       from jsonb_to_recordset(?::jsonb) as a(type text, slug text)
+       join storefront_studio_entry e
+         on e.type = a.type and e.published_at is not null
+           and e.deleted_at is null
+           and (e.slug = a.slug or exists (
+             select 1 from storefront_studio_entry_locale l
+             where l.entry_id = e.id and l.slug = a.slug and l.is_enabled
+               and l.deleted_at is null
+           ))
+       order by e.id`,
+      [JSON.stringify(addresses)],
+      sharedContext
+    )
+  }
+
   /** The ones of these images that exist. */
   @InjectManager()
   async findImageIds(
@@ -3572,27 +4617,38 @@ const withoutPublishDay = (
   )
 
 /**
- * The type's own fields in which a publish has changed the draft, before and after:
- * an empty day is filled in, and the entries that are gone are left out.
+ * The draft as a publish changes it, if it does: in the type's own fields, an empty
+ * day is filled in and the entries that are gone are left out. `source` is what was
+ * published, the draft itself or what was scheduled. A field that was changed in the
+ * draft since then stays as it is, and what the draft still has of the schedule's
+ * `replaces` goes, because the publish has used it up.
  */
-function completedFields(
+function completedDraft(
   type: string,
   draft: StoredContent,
+  source: StoredContent,
   published: DraftContent
-): Pick<NonNullable<PreviousLive["completed"]>, "before" | "after"> | undefined {
+): StoredContent | undefined {
   const names = Object.entries(contentTypes.get(type)?.fields ?? {}).flatMap(
     ([name, field]) =>
       field.kind !== "list" &&
       (field.kind === "entries" || field.isPublishDay) &&
-      !isSame(draft.fields[name] ?? field.empty, published.fields[name])
+      !isSame(source.fields[name] ?? field.empty, published.fields[name]) &&
+      isSame(
+        draft.fields[name] ?? field.empty,
+        source.fields[name] ?? field.empty
+      )
         ? [name]
         : []
   )
-  const pick = (fields: DraftContent["fields"]) =>
-    Object.fromEntries(names.map((name) => [name, fields[name]]))
-  return names.length === 0
+  const fields = Object.fromEntries(
+    names.map((name) => [name, published.fields[name]])
+  )
+  // The draft's own `replaces` are left out where it is read, by its revision.
+  const settled = source === draft ? draft : withoutUsedReplaces(draft, source)
+  return names.length === 0 && (source === draft || isSame(settled, draft))
     ? undefined
-    : { before: pick(draft.fields), after: pick(published.fields) }
+    : { ...settled, fields: { ...settled.fields, ...fields } }
 }
 
 /** The path to each block and each item of a list that has an id. */
@@ -3771,9 +4827,9 @@ function inOneSnapshot(sharedContext: Context): Context {
   return { ...sharedContext, isolationLevel: "repeatable read" }
 }
 
-/** In SQL, the draft revision that the last published version of `v`'s entry came from. */
-const lastPublishedRevision = `(
-  select p.revision from storefront_studio_entry_version p
+/** In SQL, a column of the last published version of `v`'s entry. */
+const lastPublished = (column: "revision" | "refusal") => `(
+  select p.${column} from storefront_studio_entry_version p
   where p.entry_id = v.entry_id and p.status = 'published'
     -- For the index on it, which has only these.
     and p.number is not null and p.deleted_at is null
@@ -3784,10 +4840,27 @@ const lastPublishedRevision = `(
 const hasStatus: Record<EntryStatus, string> = {
   draft: "e.published_at is null",
   published: `(e.published_at is not null
-    and v.revision = ${lastPublishedRevision})`,
+    and v.revision = ${lastPublished("revision")})`,
   changed: `(e.published_at is not null
-    and v.revision is distinct from ${lastPublishedRevision})`,
+    and v.revision is distinct from ${lastPublished("revision")})`,
 }
+
+const hasSchedule = (condition: string) => `exists (
+  select 1 from storefront_studio_entry_version s
+  where s.entry_id = v.entry_id and s.status = 'scheduled'
+    and s.deleted_at is null and ${condition}
+)`
+
+const isScheduleFailed = `(${hasSchedule("s.refusal is not null")}
+  or (e.published_at is not null and ${lastPublished("refusal")} is not null))`
+
+/** In SQL, whether the mark is the one that the entry `e` with its draft `v` has. */
+const hasMark = (mark: EntryMark): string =>
+  mark === "schedule_failed"
+    ? isScheduleFailed
+    : mark === "scheduled"
+      ? `(${hasSchedule("true")} and not ${isScheduleFailed})`
+      : `(${hasStatus[mark]} and not ${hasSchedule("true")} and not ${isScheduleFailed})`
 
 /** In SQL: a post gets its date with its first publish, so that comes last of all. */
 const dateOfDraft = `coalesce(nullif(v.content->'fields'->>'date', ''), '9999-12-31')`
@@ -3897,7 +4970,7 @@ function entryConditions(
     )
   }
   if (status) {
-    add(`(${status.map((one) => hasStatus[one]).join(" or ") || "false"})`)
+    add(`(${status.map(hasMark).join(" or ") || "false"})`)
   }
   if (sales_channel_id) {
     // A draft from before there were channels has no key for them, which means
@@ -3953,8 +5026,11 @@ const isLiveVersion = `(
   )
 )`
 
-/** The same that it keeps its images from being deleted: the draft does too. */
-const needsItsImages = `(v.status = 'draft' or ${isLiveVersion})`
+/**
+ * The same that it keeps its images from being deleted: the draft does too, and what
+ * is to go live.
+ */
+const needsItsImages = `(v.status in ('draft', 'scheduled') or ${isLiveVersion})`
 
 /** The filters in SQL, for the image `i`. */
 function imageConditions({ q, type, created_at, is_used }: ImageFilters): {
@@ -4031,6 +5107,47 @@ function formMessageConditions({
   return { conditions, values }
 }
 
+const redirectsSortedBy: Record<RedirectOrder, string> = {
+  path: "r.path, r.query",
+  "-path": "r.path desc, r.query desc",
+  created_at: "r.created_at",
+  "-created_at": "r.created_at desc",
+}
+
+/** The filters in SQL, for the redirect `r`. */
+function redirectConditions({
+  q,
+  sales_channel_id,
+  reference,
+}: RedirectFilters): {
+  conditions: string[]
+  values: string[]
+} {
+  const conditions: string[] = []
+  const values: string[] = []
+  if (q) {
+    // As the addresses are stored.
+    const pattern = containing(q.normalize("NFC"))
+    conditions.push(
+      // 63 is "?", which would be taken for the place of a value.
+      `(r.path || case r.query when '' then '' else chr(63) || r.query end ilike ?
+        or r.url ilike ?)`
+    )
+    values.push(pattern, pattern)
+  }
+  if (sales_channel_id) {
+    conditions.push(`r.sales_channel_id = any(${textArray(sales_channel_id)})`)
+    values.push(...sales_channel_id)
+  }
+  if (reference) {
+    conditions.push(
+      `coalesce(r.reference, '${TYPED_ADDRESS}') = any(${textArray(reference)})`
+    )
+    values.push(...reference)
+  }
+  return { conditions, values }
+}
+
 /** A pattern in SQL that finds the text anywhere. */
 function containing(text: string): string {
   return `%${text.replace(/[\\%_]/g, "\\$&")}%`
@@ -4049,24 +5166,56 @@ function addDates(
   }
 }
 
-/** The draft revision that each entry's last published version came from. */
-async function publishedRevisions(
+/** What each entry has of its last published version and its scheduled one. */
+async function historiesOf(
   entryIds: string[],
   sharedContext: Context
-): Promise<Map<string, number>> {
+): Promise<Map<string, EntryHistory>> {
   if (entryIds.length === 0) {
     return new Map()
   }
-  const rows = await read<{ entry_id: string; revision: number }>(
-    `select distinct on (entry_id) entry_id, revision
+  const rows = await read<
+    { entry_id: string; status: "published" | "scheduled" } & Parameters<
+      typeof toSchedule
+    >[0]
+  >(
+    `select distinct on (entry_id, status) entry_id, status, id, revision,
+       starts_at, ends_at, refusal, created_at, created_by
      from storefront_studio_entry_version
-     where status = 'published' and deleted_at is null
+     where status in ('published', 'scheduled') and deleted_at is null
        and entry_id in (${entryIds.map(() => "?").join(", ")})
-     order by entry_id, number desc`,
+     order by entry_id, status, number desc`,
     entryIds,
     sharedContext
   )
-  return new Map(rows.map(({ entry_id, revision }) => [entry_id, revision]))
+  const histories = new Map<string, EntryHistory>()
+  for (const { entry_id, status, ...version } of rows) {
+    histories.set(entry_id, {
+      ...histories.get(entry_id),
+      ...(status === "scheduled"
+        ? { scheduled: toSchedule(version) }
+        : {
+            revision: version.revision,
+            ends_at: toTimeText(version.ends_at),
+            end_refusal: version.refusal,
+          }),
+    })
+  }
+  return histories
+}
+
+async function historyOf(
+  entryId: string,
+  sharedContext: Context
+): Promise<EntryHistory> {
+  return (await historiesOf([entryId], sharedContext)).get(entryId) ?? {}
+}
+
+async function scheduleOf(
+  entryId: string,
+  sharedContext: Context
+): Promise<Schedule | null> {
+  return (await historyOf(entryId, sharedContext)).scheduled ?? null
 }
 
 /** Each entry's status in these languages, in their order. */
@@ -4190,6 +5339,25 @@ async function findHomepageId(
   return placements.at(-1)?.entry_id
 }
 
+/** Refuses a time to go offline for a locked entry that cannot go offline. */
+async function refuseEnd(
+  { id, type }: EntryRow,
+  sharedContext: Context
+): Promise<void> {
+  refuseOffline(type)
+  await refusePlaced(id, sharedContext)
+}
+
+/** Site settings and menus are always live once they were published. */
+function refuseOffline(type: string): void {
+  if (contentTypes.get(type)?.role !== undefined) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "Content of this type cannot be taken offline."
+    )
+  }
+}
+
 /** Refuses to take a locked entry offline while it has placements. */
 async function refusePlaced(
   entryId: string,
@@ -4201,7 +5369,7 @@ async function refusePlaced(
   }
 }
 
-/** Refuses a locked entry that was saved or published since it was created. */
+/** Refuses a locked entry that was saved, scheduled or published since it was created. */
 async function refuseChanged(
   entryId: string,
   sharedContext: Context
@@ -4209,7 +5377,7 @@ async function refuseChanged(
   const changed = await read(
     `select 1 from storefront_studio_entry_version
      where entry_id = ? and deleted_at is null
-       and (status = 'published' or revision > 1) limit 1`,
+       and (status <> 'draft' or revision > 1) limit 1`,
     [entryId],
     sharedContext
   )
@@ -4242,7 +5410,10 @@ async function placementProblem(
   const channelIds =
     channels && channels.map(({ sales_channel_id }) => sales_channel_id)
   if (isCovered(slot, channelIds)) {
-    return undefined
+    const history = await historyOf(entry.id, sharedContext)
+    return history.ends_at || history.scheduled?.ends_at
+      ? "The entry has a time at which it goes offline. Take that away first."
+      : undefined
   }
   return slot.sales_channel_id === null
     ? "Only an entry that is live in all sales channels can be the default."
@@ -4552,13 +5723,27 @@ async function urlsOfImages(
   return new Map(images.map(({ id, url }) => [id, url]))
 }
 
+type LastVersion = { id: string; number: number } & Pick<
+  PreviousEnd,
+  "ends_at" | "refusal"
+>
+
+/** Whether the time has come at which a locked entry goes offline. */
+const hasEnded = (
+  { published_at }: EntryRow,
+  last: LastVersion | undefined
+): boolean =>
+  published_at !== null &&
+  !!last?.ends_at &&
+  new Date(last.ends_at) <= new Date()
+
 /** The newest version in an entry's history. */
 async function lastVersion(
   entryId: string,
   sharedContext: Context
-): Promise<{ id: string; number: number } | undefined> {
-  const [version] = await read<{ id: string; number: number }>(
-    `select id, number from storefront_studio_entry_version
+): Promise<LastVersion | undefined> {
+  const [version] = await read<LastVersion>(
+    `select id, number, ends_at, refusal from storefront_studio_entry_version
      where entry_id = ? and status = 'published' and deleted_at is null
      order by number desc limit 1`,
     [entryId],
@@ -4593,6 +5778,7 @@ async function takenLanguages(
   const slugs = own.map((address) => address.slug)
   const rows = await read<{
     locale: string | null
+    id: string
     title: string
     channel_ids: string[] | null
   }>(
@@ -4626,7 +5812,7 @@ async function takenLanguages(
          where l.slug = ? and l.deleted_at is null
            and l.locale not in (select own.locale from own)
      )
-     select distinct on (found.locale) found.locale, e.title,
+     select distinct on (found.locale) found.locale, e.id, e.title,
        case when e.all_channels then null else array(
          select c.sales_channel_id from storefront_studio_entry_channel c
          where c.entry_id = e.id and c.deleted_at is null
@@ -4650,9 +5836,10 @@ async function takenLanguages(
     ],
     sharedContext
   )
-  return rows.map(({ locale, title, channel_ids }) => ({
+  return rows.map(({ locale, id, title, channel_ids }) => ({
     locale,
     used_by: {
+      id,
       title,
       sales_channel_ids:
         sales_channel_ids && channel_ids
@@ -4679,6 +5866,31 @@ async function lockAddresses(
     slugs.flatMap((slug) =>
       slug ? [`storefront_studio_slug:${type}:${slug}`] : []
     ),
+    sharedContext
+  )
+}
+
+const redirectColumns =
+  "id, path, query, reference, reference_id, url, sales_channel_id, created_at, updated_at"
+
+/**
+ * Makes others wait who are about to change any redirect, and returns all there are:
+ * two that are saved at the same time could make a circle together.
+ */
+async function lockRedirects(
+  sharedContext: Context
+): Promise<PreviousRedirect[]> {
+  await lockKeys(["storefront_studio_redirects"], sharedContext)
+  return await readRedirects(sharedContext)
+}
+
+async function readRedirects(
+  sharedContext: Context
+): Promise<PreviousRedirect[]> {
+  return await read<PreviousRedirect>(
+    `select ${redirectColumns} from storefront_studio_redirect
+     where deleted_at is null`,
+    [],
     sharedContext
   )
 }

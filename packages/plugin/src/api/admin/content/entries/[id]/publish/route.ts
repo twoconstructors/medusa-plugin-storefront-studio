@@ -21,6 +21,7 @@ export async function POST(
         revision: req.validatedBody.revision,
         user_id: userIdOf(req),
         today: req.validatedBody.today,
+        ends_at: req.validatedBody.ends_at,
       },
     })
     const entry = await toAdminEntry(req.scope, result.entry)

@@ -22,10 +22,11 @@ A store owner installs one Medusa plugin, runs migrations, and builds a homepage
 **Left for later**
 
 - **Second release:** blog posts with categories, custom content types defined in code, content attached to Medusa’s categories and collections, redirects from old slugs, and addresses with slashes
-- **After that:** scheduled publishing, content in Medusa’s store search, and blocks nested inside other blocks
+- **Third release:** Medusa 2.23 and 2.24, scheduled publishing, redirects that an editor types, a note about newer versions, and a join table for the products of a grid
+- **After that:** content in Medusa’s store search, and blocks nested inside other blocks
 - **Permissions:** at first, every admin user can edit content. Medusa’s own roles need a Medusa license key, so the plugin will support them but never require them.
 
-The target is Medusa 2.25 or later, whose admin runs on React 19.
+The target is Medusa 2.23 or later, whose admin runs on React 19. Releases are tested on the newest version, 2.23.0 and 2.24.1.
 
 ## How it compares with Mostra
 
@@ -67,6 +68,7 @@ Everything an editor creates is an entry. One shared table holds what all entrie
 | `storefront_studio_entry` | `type`, `title`, `slug`, `record_id`, an “all channels” switch, `published_at` | The published entry; `record_id` is the Medusa product it describes, if any |
 | One per content type, such as `storefront_studio_page` | `entry_id` and the type’s own fields | Fields of pages, posts, post categories, settings, menus and product descriptions |
 | `storefront_studio_post_in_category` | `entry_id`, `category_id`, `rank` | The categories of a live post, in order |
+| `storefront_studio_product_in_entry` | `entry_id`, `reference`, `reference_id`, `field`, `product_id`, `rank` | The products that live content shows, in order, also in a store’s own blocks and types. `reference_id` is the block or the item that has the field |
 | One per block type, such as `storefront_studio_hero` | `entry_id`, `rank`, `locales`, and the block’s own fields | The published blocks |
 | One per list, such as `storefront_studio_faq_item` or `storefront_studio_menu_item` | `entry_id`, the parent’s id, `rank`, and the item’s fields | Items inside a block or a content type |
 | `storefront_studio_entry_locale` | `entry_id`, `locale`, `slug`, `is_enabled` | The address in each translated language, and whether that language is live |
@@ -181,6 +183,8 @@ The shared tables are designed for all six from the start, so the second release
 
 Site settings hold what every page of a storefront shares. They have drafts, versions and translations like a page, so a half-finished change never goes live. A storefront with its own settings uses that whole set, not a mix with the default. A new set starts as a copy of the default or empty, and takes over when it is first published. Settings are always served, even if the visitor’s language is switched off for them.
 
+Below the form, a card names the installed version of the plugin and a newer one, with the changelog. The server asks npm for it at most once a day and only when the screen is opened, sends nothing but the package’s name, and `updateCheck: false` switches it off.
+
 They are edited in a form of its own, a page of the Storefront section without a preview. Its groups are the shop, contact, the announcement, social links, and search engines and sharing. Looking at it stores nothing; the first change creates the default set. Saving, publishing by way of a summary, the list of problems, a conflict and leaving work as in the editor. Undo and Redo have only their keys there.
 
 In another language, the form has what can be translated, each beside its original. That includes the address of a social link, while the links themselves are the same in every language. A language is switched on or off in the summary, and a text that was changed in Medusa has the same choice as in the editor. **History** opens a drawer with the published versions. As there is no preview, the chosen one says what restoring it would change in the draft.
@@ -200,12 +204,21 @@ The storefront asks for a menu by its role, such as `header` or `footer`, and ge
 - **A new menu** starts empty or as a copy of another. It is for one sales channel, or for all channels without their own, and takes over when it is first published.
 - **The page of a menu** shows its place, who uses it, and its items as rows that are dragged up, down and sideways, by mouse, finger or keyboard, with everything under them. An item is changed in a drawer. In another language, that drawer has its label and its link beside the original, and what visitors see in each language, while adding, moving and removing stay in the original. The history is a drawer too, as for the site settings.
 
+### Redirects
+
+Old addresses that no page of ours ever had, such as those of an earlier shop, lead to content, a product, a collection, a category or a typed address. Record [0025](adr/0025-typed-redirects.md) has the decisions.
+
+- **The list** shows each old address, where it leads, its sales channels and whether it works: "Active", "Page is live here", when visitors see what is live at the address and not the redirect, or "Target is offline". It can be searched, and filtered by kind of target and by sales channel.
+- **The drawer** takes a whole old link and keeps the part after the domain. It warns of something live at the address before it is saved, and shows what visitors open and what they see.
+- **An import** of a CSV file says first what it would add and change and which lines it leaves out, and why. Nothing changes until it is confirmed. Importing the same file again adds nothing twice.
+- A redirect counts at once. It has no draft and no history.
+
 ### Blog posts and categories
 
 A post is a page with an excerpt, a cover, an author, a date and any number of categories. Lists show the newest date first, with paging and a category filter. Record [0022](adr/0022-the-blog.md) has the decisions.
 
 - **Post categories** are separate from Medusa’s product categories, and form a flat list with no levels.
-- **Date** is filled in on the first publish, with the editor’s own day, and can be changed. A future date does not delay publishing; that comes with scheduled publishing.
+- **Date** is filled in on the first publish, with the editor’s own day, and can be changed. A future date does not delay publishing; for that, [schedule the publish](plan/D25.md).
 - **Deleting a category** removes it from its posts at once. A draft that still names it publishes without it.
 - **Unpublishing a category** hides it on posts and as a filter, but the posts stay live.
 - **Category form:** the drawn drawer shows only a name, address and description. A category also has languages, sales channels, SEO fields and history, so it is edited in the page editor without blocks.
@@ -311,7 +324,7 @@ disabledBlocks: ["call_to_action"],
 
 - **Field types:** text, textarea, rich text, number, boolean, select, image, link, one product or an ordered list of them, collection, and a repeatable list, which needs a table of its own.
 - **Images** come from the media library. A block stores the image’s id, and the Store API returns its address, alt text and size.
-- **Products and collections** are stored as ids. The storefront loads them through Medusa’s normal product API, so prices and regions stay correct. The editor chooses up to 100 products in a drawer with search, filters and sorting, in the order in which they are ticked. Drafts can be chosen, and are marked. One that is deleted in Medusa later stays in the draft, says so, and must be taken out before the next publish.
+- **Products and collections** are stored as ids. The storefront loads them through Medusa’s normal product API, so prices and regions stay correct. The editor chooses up to 100 products in a drawer with search, filters and sorting, in the order in which they are ticked. Drafts can be chosen, and are marked. One that is deleted in Medusa later goes from the live page, stays in the draft, says so, and must be taken out before the next publish.
 - **Rich text** is stored as structured JSON in a text column, not as HTML, which avoids injecting raw markup into the storefront.
 - **Changed or removed blocks:** existing data is kept, and the editor flags blocks that no longer match their definition. What no longer matches can stay in a draft but not be added or changed, and visitors never see it. A publish is refused until it is put right or taken out, except for a field that was removed, which the publish leaves out. Required fields are checked on publish, not on each draft save.
 - **Such content in the editor:** a block that was removed from the code says so in its row. It can be opened to copy what is in it, moved and removed. A field that was removed is named in its block, with its texts to copy and a way to take it out. A value that does not fit is marked at its field, also when the field is of another kind now, and can be replaced or taken out. Nothing of this stops the draft from being saved. The list after a refused publish leads to each of them, and duplicating a block leaves them out.
@@ -385,7 +398,7 @@ Medusa’s left menu gets one item, Storefront. Opening it shows the plugin’s 
 
 | Group | Items |
 | --- | --- |
-| Website | Pages, Menus, Media, Form messages |
+| Website | Pages, Menus, Redirects, Media, Form messages |
 | Blog | Posts, Categories |
 | Store | Product descriptions |
 | Your content | Content types added by the store’s developer; hidden if there are none |
@@ -429,6 +442,7 @@ The storefront reads content through the public routes below. Admin routes cover
 | `GET /store/content/categories/:category_id` | The rich text and blocks of one product category |
 | `GET /store/content/entries/:type` | A list without blocks, for sitemaps, static builds and the blog; posts can be filtered by category |
 | `GET /store/content/entries/:type/:slug` | One published page, post, category or custom entry |
+| `GET /store/content/redirects?path=…` | Where a visitor goes on from an address without anything: by a typed redirect, or to the entry that had it before |
 | `GET /store/content/redirects/:type/:slug` | Where the entry is now that had this address before |
 | `GET /store/content/preview/:id` | A draft or an earlier version, only with a valid preview token and never cached |
 | `POST /store/content/forms/:entry_id/:block_id` | Accepts a contact form submission |
@@ -530,7 +544,8 @@ When this order was made, the preview had not run on real hosting, so a rough ve
 5. **Site settings and menus:** the settings form, the menu tree editor, and a choice of set per channel.
 6. **Contact form:** submissions, notification and spam trap.
 7. **First release:** guides for developers and editors, accessibility checks, and the first npm release.
-8. **Second release:** redirects and nested addresses, custom content types, and content on Medusa’s categories and collections, then the blog. The order and the steps are in the [roadmap](plan/ROADMAP.md).
+8. **Second release:** redirects and nested addresses, custom content types, and content on Medusa’s categories and collections, then the blog.
+9. **Third release:** Medusa 2.23 and 2.24, scheduled publishing, typed redirects, the version note and a join table for the products of a grid. The order and the steps are in the [roadmap](plan/ROADMAP.md).
 
 ## Development setup
 

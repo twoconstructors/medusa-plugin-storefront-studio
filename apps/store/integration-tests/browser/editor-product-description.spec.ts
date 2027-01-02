@@ -11,6 +11,7 @@ import {
   editor,
   ENTRIES,
   expectLive,
+  hasOwnLooks,
   liveMessage,
   progress,
   prompt,
@@ -418,9 +419,12 @@ test("a product that is not published says so, and its description can be", asyn
     hasText: "The description of Linen shirt is published",
   })
   await expect(message).toContainText("Visitors see the description once it is.")
-  await expect(
-    message.getByRole("button", { name: "Open on storefront" })
-  ).toBeDisabled()
+  await expect(message.getByRole("link")).toHaveCount(0)
+  if (hasOwnLooks) {
+    await expect(
+      message.getByRole("button", { name: "Open on storefront" })
+    ).toBeDisabled()
+  }
   expect((await get(`${ENTRIES}/${id}`)).entry.status).toBe("published")
 
   // Published in Medusa's own screen, in a window beside this one.

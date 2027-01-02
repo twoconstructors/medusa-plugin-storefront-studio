@@ -7,7 +7,7 @@ A [Medusa](https://medusajs.com) plugin for the content around your products: pa
 - **[The plugin's README](packages/plugin/README.md):** every option, screen, route, event and hook.
 - **[Changelog](CHANGELOG.md)**
 
-It needs Medusa 2.25.1 or later:
+It needs Medusa 2.23.0 or later:
 
 ```sh
 npm install medusa-plugin-storefront-studio
@@ -18,13 +18,14 @@ npm install medusa-plugin-storefront-studio
 ## What it does
 
 - **Pages** from seven kinds of blocks, and from [blocks that your store defines itself](packages/plugin/README.md#your-own-blocks), with drafts, a history of versions and a live preview on your real storefront.
+- **Publishing at a chosen time,** and taking content offline at one.
 - **Translations** of every text, with an address in each of the store's languages.
 - **Sales channels:** pages for all of them or chosen ones, and a homepage, menus and settings of their own.
 - **A blog:** posts with a cover, an author, a date and categories.
 - **[Content types of your own](packages/plugin/README.md#your-own-content-types),** such as shop locations or recipes, with the same editor.
 - **Navigation menus** whose links follow a page, a product, a collection or a category to its new address.
 - **Rich product descriptions,** and content for collections and categories, written from Medusa's own pages of them.
-- **Redirects** from the addresses that a page had before.
+- **Redirects** from the addresses that a page had before, and from those of an earlier shop, one by one or from a CSV file.
 - **Site settings, a media library, and a contact form** with a list of what visitors sent.
 
 The content comes from a Store API, so any storefront can show it. [What comes in later versions](docs/product-spec.md) is in the product spec.
@@ -70,6 +71,7 @@ The database uses port 5432. If Docker says the port is taken, stop the other Po
 | `pnpm check` | Builds of the plugin and the React package, lint, types and unit tests; needs no database |
 | `pnpm gate` | `check`, then the production builds of the store and the storefront, the API tests and the browser tests; needs `pnpm db:up` |
 | `pnpm test:browser` | Builds the packages, the store and the storefront, and runs the browser tests. Add a name, such as `storefront-section`, to run one file |
+| `pnpm test:medusa 2.23.0` | `gate` on another version of Medusa, in a copy of the workspace in the folder for temporary files. Add a command in quotes to run that instead, such as `"pnpm test:browser live-links"` |
 | `pnpm test:hosting` | The live preview on real public hosting, before some releases ([how](docs/releasing.md#2-check)). It is not part of the gate |
 
 A package or an app is built again only when its files, the packages it uses, the settings, the lockfile or the build itself changed. `node scripts/build.cjs packages --force`, or `apps`, builds in any case. The API tests and the browser tests run up to four files at the same time, by the number of processor threads. Each browser worker starts a store and a storefront of its own, and their logs are in `apps/store/test-results`.

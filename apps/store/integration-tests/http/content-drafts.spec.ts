@@ -1,5 +1,9 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { MedusaError, Modules } from "@medusajs/framework/utils"
+import {
+  ContainerRegistrationKeys,
+  MedusaError,
+  Modules,
+} from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
@@ -170,6 +174,9 @@ medusaIntegrationTestRunner({
             status: "draft",
             created_at: expect.stringMatching(/^\d{4}-.*Z$/),
             published_at: null,
+            ends_at: null,
+            end_refusal: null,
+            scheduled: null,
             live: null,
             placements: [],
             medusa_edits: [],
@@ -444,6 +451,51 @@ medusaIntegrationTestRunner({
         expect(status).toBe(200)
       })
 
+      it("refuses a body that is nested too deeply, and logs no error", async () => {
+        const { id } = await create()
+        const logger = getContainer().resolve(ContainerRegistrationKeys.LOGGER)
+        const logged = jest.spyOn(logger, "error")
+        // As a text: the client's own walk through such a value would fail too.
+        const send = async (path: string, body: object, levels: number) => {
+          const deep = "[".repeat(levels) + "]".repeat(levels)
+          const { status, data } = await post(
+            path,
+            JSON.stringify(body).replace('"deep"', deep) as unknown as object,
+            { headers: { ...anna.headers, "content-type": "application/json" } }
+          )
+          return [status, data.message]
+        }
+        const tooDeep = [400, "The body is nested too deeply."]
+        const fields = { text: "deep" }
+
+        try {
+          // The body and its fields are a level each.
+          for (const levels of [31, 200_000]) {
+            expect(await send("", { type: "page", fields }, levels)).toEqual(
+              tooDeep
+            )
+            expect(
+              await send(`/${id}`, { revision: 1, fields }, levels)
+            ).toEqual(tooDeep)
+          }
+          // Also where Medusa's check of the body would refuse the key.
+          for (const path of [`/${id}`, `/${id}/publish`]) {
+            expect(await send(path, { revision: "deep" }, 40_000)).toEqual(
+              tooDeep
+            )
+          }
+          // The check of the content answers what is not as deep.
+          expect(await send(`/${id}`, { revision: 1, fields }, 30)).toEqual([
+            400,
+            "The content has errors.",
+          ])
+          expect(logged).not.toHaveBeenCalled()
+        } finally {
+          logged.mockRestore()
+        }
+        expect((await get(`/${id}`)).data.entry.draft.revision).toBe(1)
+      })
+
       it("answers 404 for an unknown entry", async () => {
         // PostgreSQL cannot take the second one.
         for (const id of ["nope", "%00"]) {
@@ -566,7 +618,7 @@ medusaIntegrationTestRunner({
           path: "slug",
           code: "slug_in_use",
           message: expect.any(String),
-          used_by: { title: "Live", sales_channel_ids: null },
+          used_by: { id: live.id, title: "Live", sales_channel_ids: null },
         }
 
         const own = await post(`/${live.id}`, { revision: 1, slug: "about" })
@@ -647,6 +699,9 @@ medusaIntegrationTestRunner({
           status: "draft",
           created_at: first.created_at,
           published_at: null,
+          ends_at: null,
+          end_refusal: null,
+          scheduled: null,
           live: null,
           placements: [],
           draft: {
@@ -796,7 +851,11 @@ medusaIntegrationTestRunner({
             ["social_link", ["link"]],
             ["menu_item", ["label", "link"]],
             ["hero", ["heading"]],
-            ["product_grid", ["products"]],
+            ["product_grid", []],
+            [
+              "product_in_entry",
+              ["reference", "reference_id", "field", "product_id"],
+            ],
             ["image_with_text", ["image", "heading", "text"]],
             ["faq", []],
             ["faq_item", ["block_id", "question", "answer"]],
@@ -805,7 +864,8 @@ medusaIntegrationTestRunner({
           ] as const) {
             const names = columns.map((name) => `, ${name}`).join("")
             const values = columns.map((name) =>
-              name === "products" ? ", '{}'" : ", ''"
+              // Unique in its place.
+              name === "reference_id" ? `, '${entry_id}'` : ", ''"
             )
             await dbConnection.raw(
               `insert into storefront_studio_${table} (id, entry_id, rank${names})
@@ -831,7 +891,7 @@ medusaIntegrationTestRunner({
              -- What visitors sent stays: see content-forms.spec.ts.
              and table_name <> 'storefront_studio_form_submission'`
         )
-        expect(tables).toHaveLength(26)
+        expect(tables).toHaveLength(27)
         for (const { name } of tables) {
           const { rows } = await dbConnection.raw(
             "select entry_id from ??",

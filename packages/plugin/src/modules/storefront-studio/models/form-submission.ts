@@ -1,11 +1,13 @@
 import { model } from "@medusajs/framework/utils"
+import { defineModel } from "../columns"
 
 /**
  * A message that a visitor sent through a contact form. It has the id of its entry
  * and is still not one of the entry's rows: it stays when the entry is deleted.
  */
-export const StorefrontStudioFormSubmission = model
-  .define("storefront_studio_form_submission", {
+export const StorefrontStudioFormSubmission = defineModel(
+  "storefront_studio_form_submission",
+  {
     id: model.id({ prefix: "sfmessage" }).primaryKey(),
     /** Where it was sent from. The entry and the block can be gone by now. */
     entry_id: model.text(),
@@ -20,5 +22,5 @@ export const StorefrontStudioFormSubmission = model
     name: model.text(),
     email: model.text(),
     message: model.text(),
-  })
-  .skipDeletedAtIndex()
+  }
+)

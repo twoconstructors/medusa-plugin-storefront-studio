@@ -39,6 +39,15 @@ export function parseTarget(link: unknown): LinkTarget | undefined {
 /** The link to an entry of a content type, as `parseTarget` reads it. */
 export const entryLink = (type: string, id: string): string => `${type}:${id}`
 
+/**
+ * What a storefront is asked for with an address that someone copied from a browser:
+ * the part after the domain, without what is after a `#`. Any other text stays as it is.
+ */
+export function withoutDomain(text: string): string {
+  const [, rest] = /^https?:\/\/[^/?#\\]+([^#]*)/i.exec(text.trim()) ?? []
+  return rest === undefined ? text : rest.startsWith("/") ? rest : `/${rest}`
+}
+
 /** The link of a field: to a target, or one with an address. */
 export function parseFieldLink(input: string): string | null {
   return parseTarget(input) ? input.trim() : parseLink(input)

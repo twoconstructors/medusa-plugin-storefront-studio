@@ -373,7 +373,7 @@ describe("toUploadFailure", () => {
   })
 
   it("keeps the code of a refusal", () => {
-    const error = new FetchError("Not safe", "Bad Request", 400, "unsafe_svg")
+    const error = Object.assign(errorOf(400), { code: "unsafe_svg" })
     const failure = toUploadFailure(error, false)
     expect(failure).toEqual({ reason: "refused", error })
     // The same file would be refused again.

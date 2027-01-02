@@ -45,12 +45,24 @@ import { useSalesChannels } from "../lib/sales-channels"
 import type { LanguageStatus } from "../lib/translation-status"
 import { useAddressOf } from "../lib/use-address-of"
 import { toDay } from "../lib/date-filter"
-import { useDayText, useSince, useWordList } from "../lib/use-edited-at"
+import {
+  isToCome,
+  problemWithTimes,
+  type ScheduledTimes,
+} from "../lib/schedule"
+import {
+  isToday,
+  useDayText,
+  useScheduledAt,
+  useSince,
+  useWordList,
+} from "../lib/use-edited-at"
 import { useErrorText } from "../lib/use-error-text"
 import { useSummaryLines, type SummaryLine } from "../lib/use-summary-lines"
 import { ActionButton } from "./action-button"
 import { TypeIcon } from "./block-picture"
 import { PUBLISH_BUTTON_ID } from "./editor-header"
+import { TimeField, WhenChoice, ZoneHint, type When } from "./schedule-times"
 import { Tip } from "./tip"
 import { hideLiveMessage } from "./live-message"
 
@@ -71,6 +83,8 @@ export const PublishSummary = ({
   isHomepage = false,
   wasPublished = false,
   visibility,
+  times,
+  canEnd,
   onPublish,
   onClose,
 }: {
@@ -94,8 +108,12 @@ export const PublishSummary = ({
   wasPublished?: boolean
   /** Who will see it, for an entry without sales channels of its own. */
   visibility?: string
-  /** With the languages that were switched, as parts of the draft. */
-  onPublish: (switched: DraftParts) => void
+  /** When it is to go live, unless that is now. */
+  times: Pick<ScheduledTimes, "starts_at" | "ends_at"> | undefined
+  /** Whether it can go offline by itself. */
+  canEnd: boolean
+  /** With the languages that were switched, as parts of the draft, and when. */
+  onPublish: (switched: DraftParts, times?: ScheduledTimes) => void
   onClose: () => void
 }) => {
   const { t } = useTranslation()
@@ -104,6 +122,29 @@ export const PublishSummary = ({
   /** By path, all that were touched, also those that are as they were again. */
   const [touched, setTouched] = useState<DraftParts>({})
   const published = withParts(content, touched)
+
+  const [when, setWhen] = useState<When>(times ? "later" : "now")
+  const isLater = when === "later"
+  /** Opened to publish, and what is there already is to be seen and kept. */
+  const known = times ?? entry.scheduled
+  const [start, setStart] = useState(() => toTime(known?.starts_at))
+  const [chosenEnd, setEnd] = useState<Date | null>()
+  const endOfLive = toTime(entry.ends_at)
+  const end =
+    chosenEnd !== undefined
+      ? chosenEnd
+      : known
+        ? toTime(known.ends_at)
+        : // What is live ends before this begins, and it is another matter.
+          endOfLive && start && endOfLive <= start
+          ? null
+          : endOfLive
+  const problem = isLater ? problemWithTimes(start, end) : undefined
+  const at = useScheduledAt()
+  const about = useTypeTexts()
+  const text = (key: string, values = {}) =>
+    t(`storefrontStudio.schedule.${key}`, { ...about, ...values })
+  const whenId = useId()
 
   // Of the publish before this one. It would lie on the buttons.
   useEffect(hideLiveMessage, [])
@@ -164,6 +205,48 @@ export const PublishSummary = ({
           </Drawer.Title>
         </Drawer.Header>
         <Drawer.Body className="sfs-drawer-body">
+          <section aria-labelledby={whenId} className="flex flex-col gap-y-2">
+            <h3 id={whenId} className="txt-compact-small-plus">
+              {text("when")}
+            </h3>
+            <WhenChoice
+              labelledBy={whenId}
+              value={when}
+              nowText={text("nowText")}
+              laterText={text("laterText")}
+              onChange={setWhen}
+            />
+            {isLater && (
+              <div className="sfs-times">
+                <TimeField
+                  label={text("goesLive")}
+                  value={start}
+                  error={
+                    problem === "startPassed"
+                      ? text("problems.startPassed")
+                      : undefined
+                  }
+                  onChange={setStart}
+                />
+                {canEnd && (
+                  <TimeField
+                    label={text("goesOffline")}
+                    isOptional
+                    value={end}
+                    error={
+                      problem === "endFirst"
+                        ? text("problems.endFirst")
+                        : undefined
+                    }
+                    onChange={setEnd}
+                  />
+                )}
+                <ZoneHint date={start ?? end}>
+                  {canEnd && text("leaveEmptyLong")}
+                </ZoneHint>
+              </div>
+            )}
+          </section>
           {isLive ? (
             <Changes live={live}>
               {stored && (
@@ -186,6 +269,8 @@ export const PublishSummary = ({
               }
               fields={content.fields}
               wasPublished={wasPublished}
+              goesLiveAt={isLater ? start : new Date()}
+              isLater={isLater}
             />
           )}
           {languages && languages.languages.length > 0 && (
@@ -209,16 +294,38 @@ export const PublishSummary = ({
             />
           )}
           <Tip>
-            {visibility !== undefined ? (
+            {isLater ? (
+              <GoesLiveLater
+                start={problem === "noStart" ? null : start}
+                ids={
+                  visibility === undefined && !record
+                    ? content.sales_channel_ids
+                    : undefined
+                }
+              />
+            ) : visibility !== undefined ? (
               visibility
             ) : record ? (
               <RecordVisibility record={record} />
             ) : (
               <Channels ids={content.sales_channel_ids} />
             )}
-            {isLive &&
-              ` ${t("storefrontStudio.editor.publish.summary.history")}`}
+            {isLater
+              ? ` ${text("laterChanges")}`
+              : isLive &&
+                ` ${t("storefrontStudio.editor.publish.summary.history")}`}
+            {!isLater &&
+              isToCome(entry.ends_at) &&
+              isLive &&
+              ` ${text("keepsEnd", { time: at.inLine(new Date(entry.ends_at)) })}`}
           </Tip>
+          {!times && entry.scheduled && !entry.scheduled.refusal && (
+            <Tip isWarning>
+              {text(isLater ? "replacesLater" : "replaces", {
+                time: at.withWeekday(new Date(entry.scheduled.starts_at)),
+              })}
+            </Tip>
+          )}
         </Drawer.Body>
         <Drawer.Footer>
           <Button
@@ -233,17 +340,31 @@ export const PublishSummary = ({
             reason={
               isUnchanged
                 ? t("storefrontStudio.editor.publish.reasons.unchanged")
-                : undefined
+                : problem && text(`problems.${problem}`)
             }
-            onClick={() => onPublish(toChange)}
+            onClick={() =>
+              isLater && start
+                ? onPublish(toChange, {
+                    starts_at: start.toISOString(),
+                    day: toDay(start),
+                    ...(canEnd && { ends_at: end?.toISOString() ?? null }),
+                  })
+                : onPublish(toChange)
+            }
           >
-            {t("storefrontStudio.editor.publish.action")}
+            {isLater
+              ? text("action")
+              : t("storefrontStudio.editor.publish.action")}
           </ActionButton>
         </Drawer.Footer>
       </Drawer.Content>
     </Drawer>
   )
 }
+
+/** Of a time that is still to come. One that has passed has to be chosen again. */
+const toTime = (time: string | null | undefined) =>
+  isToCome(time) ? new Date(time) : null
 
 const Section = ({
   title,
@@ -269,12 +390,16 @@ const GoesLive = ({
   slug,
   fields,
   wasPublished,
+  ...when
 }: {
   type: string
   /** Missing for a type without an address of its own. */
   slug: string | undefined
   fields: EditedContent["fields"]
   wasPublished: boolean
+  /** `null` while no time is chosen. */
+  goesLiveAt: Date | null
+  isLater: boolean
 }) => {
   const { t } = useTranslation()
   const about = useTypeTexts()
@@ -300,7 +425,9 @@ const GoesLive = ({
             text={slug === "" ? "" : text("goesLiveAt")}
           />
         )}
-        {type === POST && <PostLines fields={fields} wasPublished={wasPublished} />}
+        {type === POST && (
+          <PostLines fields={fields} wasPublished={wasPublished} {...when} />
+        )}
       </ul>
     </Section>
   )
@@ -310,9 +437,13 @@ const GoesLive = ({
 const PostLines = ({
   fields,
   wasPublished,
+  goesLiveAt,
+  isLater,
 }: {
   fields: EditedContent["fields"]
   wasPublished: boolean
+  goesLiveAt: Date | null
+  isLater: boolean
 }) => {
   const { t } = useTranslation()
   const dayText = useDayText()
@@ -338,9 +469,19 @@ const PostLines = ({
         name={
           !date && wasPublished
             ? text("sameDate")
-            : dayText(date || toDay(new Date()))
+            : date || goesLiveAt
+              ? dayText(date || toDay(goesLiveAt ?? new Date()))
+              : text("dayOfStart")
         }
-        text={text(date ? "date" : wasPublished ? "sameDateText" : "today")}
+        text={text(
+          date
+            ? "date"
+            : wasPublished
+              ? "sameDateText"
+              : isLater
+                ? "scheduledDay"
+                : "today"
+        )}
       />
       <Line
         icon={<Tag />}
@@ -670,34 +811,92 @@ const InAllChannels = ({ sentence }: { sentence: string }) => {
   )
 }
 
+/** When it goes live, and in which channels, if it has any of its own. */
+const GoesLiveLater = ({
+  start,
+  ids,
+}: {
+  start: Date | null
+  ids: string[] | null | undefined
+}) => {
+  const { t } = useTranslation()
+  const at = useScheduledAt()
+  const channels = useChannelNames(ids ?? null)
+  if (ids?.length === 0) {
+    return t("storefrontStudio.editor.publish.summary.noChannels")
+  }
+  return start ? (
+    <Emphasized
+      sentence={`storefrontStudio.schedule.${ids === undefined ? "goesLiveAt" : "goesLiveIn"}`}
+      context={isToday(start) ? "today" : undefined}
+      values={{
+        channels,
+        time: isToday(start) ? at.inLine(start) : at.withWeekday(start),
+      }}
+    />
+  ) : (
+    t("storefrontStudio.schedule.asItIs")
+  )
+}
+
+/** A sentence in which the values stand out. */
+const Emphasized = ({
+  sentence,
+  context,
+  values,
+}: {
+  sentence: string
+  context?: string
+  values: Record<string, string>
+}) => {
+  const { t } = useTranslation()
+  const names = Object.keys(values)
+  const marked = Object.fromEntries(
+    names.map((name, index) => [name, `${PLACE}${index}${PLACE}`])
+  )
+  return t(sentence, { ...marked, context })
+    .split(PLACE)
+    .map((part, index) =>
+      index % 2 === 0 ? (
+        part
+      ) : (
+        <strong
+          key={index}
+          className="txt-compact-small-plus text-ui-fg-base"
+        >
+          {values[names[Number(part)]]}
+        </strong>
+      )
+    )
+}
+
 const Channels = ({ ids }: { ids: string[] | null }) => {
+  const { t } = useTranslation()
+  const names = useChannelNames(ids)
+  return ids?.length === 0 ? (
+    t("storefrontStudio.editor.publish.summary.noChannels")
+  ) : (
+    <Emphasized
+      sentence="storefrontStudio.editor.publish.summary.channels"
+      values={{ channels: names }}
+    />
+  )
+}
+
+/** "Web store and Wholesale". `null` is for all of them. */
+const useChannelNames = (ids: string[] | null): string => {
   const { t } = useTranslation()
   const listOf = useWordList()
   const { data: channels } = useSalesChannels({ enabled: ids !== null })
-  const text = (key: string, values: Record<string, string> = {}) =>
-    t(`storefrontStudio.editor.publish.summary.${key}`, values)
-
-  const names =
-    ids === null
-      ? text("allChannels")
-      : channels
-        ? listOf(
-            ids.map(
-              (id) =>
-                channels.find((channel) => channel.id === id)?.name ??
-                t("storefrontStudio.channels.deleted")
-            )
+  return ids === null
+    ? t("storefrontStudio.editor.publish.summary.allChannels")
+    : channels
+      ? listOf(
+          ids.map(
+            (id) =>
+              channels.find((channel) => channel.id === id)?.name ??
+              t("storefrontStudio.channels.deleted")
           )
-        : t("storefrontStudio.channels.number", { count: ids.length })
-  const [before, after] = text("channels", { channels: PLACE }).split(PLACE)
-
-  return ids?.length === 0 ? (
-    text("noChannels")
-  ) : (
-    <>
-      {before}
-      <strong className="txt-compact-small-plus text-ui-fg-base">{names}</strong>
-      {after}
-    </>
-  )
+        )
+      : t("storefrontStudio.channels.number", { count: ids.length })
 }

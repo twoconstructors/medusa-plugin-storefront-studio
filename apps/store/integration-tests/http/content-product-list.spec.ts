@@ -186,6 +186,9 @@ medusaIntegrationTestRunner({
                 status: "changed",
                 created_at,
                 published_at,
+                ends_at: null,
+                end_refusal: null,
+                scheduled: null,
                 live: { title: "", slug: "" },
                 placements: [],
                 draft: {
@@ -486,7 +489,7 @@ medusaIntegrationTestRunner({
         })
       }
       expect((await list({ status: "live" })).data.message).toContain(
-        "draft, published, changed, none"
+        "draft, published, changed, scheduled, schedule_failed, none"
       )
     })
 

@@ -10,8 +10,12 @@ export const IMAGE_IN_USE = "image_in_use"
 export const INVALID_CONTENT = "invalid_content"
 /** What a visitor filled in a form with was refused. */
 export const INVALID_FORM = "invalid_form"
+/** A redirect was refused. */
+export const INVALID_REDIRECTS = "invalid_redirects"
 export const INVALID_PREVIEW_TOKEN = "invalid_preview_token"
 export const REVISION_CONFLICT = "revision_conflict"
+/** What was scheduled was changed, cancelled or done in the meantime. */
+export const SCHEDULE_CHANGED = "schedule_changed"
 /** An address leads to several entries until one channel is named. */
 export const SALES_CHANNEL_REQUIRED = "sales_channel_required"
 
@@ -61,6 +65,45 @@ export class InvalidFormError extends MedusaError {
   }
 }
 
+export type RedirectError = {
+  /** Which of the redirects that were sent, from 0. */
+  index: number
+  /** The name of the key. */
+  path: "path" | "url" | "reference" | "reference_id" | "sales_channel_id"
+  code:
+    | "address_in_use"
+    | "address_too_long"
+    | "circle"
+    | "homepage_address"
+    | "invalid_address"
+    | "required"
+    | Extract<
+        ContentError["code"],
+        | "invalid_link"
+        | "unknown_category"
+        | "unknown_channel"
+        | "unknown_collection"
+        | "unknown_entry"
+        | "unknown_page"
+        | "unknown_product"
+      >
+  message: string
+}
+
+/** Redirects were refused, all that were sent. Lists every problem. */
+export class InvalidRedirectsError extends MedusaError {
+  readonly errors: RedirectError[]
+
+  constructor(errors: RedirectError[]) {
+    super(
+      MedusaError.Types.INVALID_DATA,
+      "The redirect has errors.",
+      INVALID_REDIRECTS
+    )
+    this.errors = errors
+  }
+}
+
 /** The entry cannot go offline while it has placements. Lists them. */
 export class EntryInUseError extends MedusaError {
   readonly placements: PlacementSummary[]
@@ -99,6 +142,17 @@ export class ImageInUseError extends MedusaError {
   }
 }
 
+/** The change was for a schedule, or an end, that is not there any more. */
+export class ScheduleChangedError extends MedusaError {
+  constructor() {
+    super(
+      MedusaError.Types.NOT_ALLOWED,
+      "What was scheduled has changed in the meantime.",
+      SCHEDULE_CHANGED
+    )
+  }
+}
+
 /** The draft was saved by someone else since the caller read it. */
 export class RevisionConflictError extends MedusaError {
   /** The draft's current revision. */
@@ -113,13 +167,13 @@ export class RevisionConflictError extends MedusaError {
       saved_at: string
       saved_by: string | null
     },
-    refused: "saved" | "published" = "saved"
+    refused: "saved" | "published" | "scheduled" = "saved"
   ) {
     super(
       MedusaError.Types.CONFLICT,
       refused === "saved"
         ? "This was saved again after you opened it, so your change was not saved."
-        : "This was saved again after you opened it, so it was not published.",
+        : `This was saved again after you opened it, so it was not ${refused}.`,
       REVISION_CONFLICT
     )
     this.revision = current.revision

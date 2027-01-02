@@ -343,7 +343,8 @@ describe("the option blocks", () => {
     ["link", field.link(), long()],
     ["select", choice, model.text()],
     ["collection", field.collection(), model.text()],
-    ["products", field.products(), model.array()],
+    // In a table of the plugin.
+    ["products", field.products(), undefined],
     ["number", number, model.number()],
     ["date", field.date(), model.text()],
     ["boolean", field.boolean(), model.boolean()],
@@ -364,7 +365,6 @@ describe("the option blocks", () => {
     ["select", choice, long()],
     ["collection", field.collection(), model.array()],
     ["collection", field.collection(), long()],
-    ["products", field.products(), model.text()],
     ["number", number, model.float()],
     ["date", field.date(), model.dateTime()],
     ["date", field.date(), long()],
@@ -439,6 +439,13 @@ describe("the option blocks", () => {
       note({ fields: { body: field.text({ label: "" }) } }),
     ]],
     ["blocks[0].fields.value", 'the model "Note" has no "value"', [withField(field.text())]],
+    // As the plugin asked for until 0.2.0.
+    ["blocks[0].fields.value", 'take "value" out of the model "Note"', [
+      withField(field.products(), model.array()),
+    ]],
+    ["blocks[0].fields.value", "publish the entries with this field again", [
+      withField(field.products(), model.array().nullable()),
+    ]],
     ["blocks[0].fields.myText", "a name of", [
       note({ model: blockModel({ myText: long() }), fields: { myText: field.text() } }),
     ]],
@@ -468,11 +475,11 @@ describe("the option blocks", () => {
       withField(field.number({ min: 0, max: 1e10, default: 1 }), model.number()),
     ]],
     ["blocks[0].fields.value.onlyWhen", "beside the field", [
-      withField(field.products({ onlyWhen: { field: "gone", value: true } }), model.array()),
+      withField(field.products({ onlyWhen: { field: "gone", value: true } })),
     ]],
     ["blocks[0].fields.value.onlyWhen", "a value that it can have", [
       note({
-        model: blockModel({ value: model.array(), source: model.text() }),
+        model: blockModel({ source: model.text() }),
         fields: {
           source: choice,
           value: field.products({ onlyWhen: { field: "source", value: "c" } }),
@@ -753,7 +760,7 @@ describe("the option blocks", () => {
     expect(logger.error.mock.calls).toEqual([
       [expect.stringContaining('"note" of the model "DiaryNote" in the module "diary"')],
       // The store of the tests above has stopped, and its modules with it.
-      [expect.stringMatching(/^The module "blocks" .* cannot be loaded/)],
+      [expect.stringMatching(/^The module "blocks" (.* cannot be loaded|has no service)/)],
     ])
     MedusaModule.unregisterModuleResolution("diary")
   })

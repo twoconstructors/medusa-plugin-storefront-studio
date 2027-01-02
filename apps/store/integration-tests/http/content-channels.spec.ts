@@ -407,6 +407,7 @@ medusaIntegrationTestRunner({
           expect(codes(other.data.warnings)).toEqual(["slug slug_in_use"])
           // With the page that has it, and the channels that both are in.
           expect(other.data.warnings[0].used_by).toEqual({
+            id: expect.any(String),
             title: "First",
             sales_channel_ids: used_in,
           })

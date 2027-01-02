@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { QUERY_KEY } from "./entries"
 import type { useSalesChannels } from "./sales-channels"
-import { sdk } from "./sdk"
+import { deleteWithDetails, sdk } from "./sdk"
 import { isMissing, isRefusal } from "./use-error-text"
 
 /** What a visitor sent through a contact form. */
@@ -70,10 +70,7 @@ export const useMessage = (id: string) =>
  */
 export async function deleteMessage(id: string): Promise<void> {
   try {
-    await sdk.client.fetch(pathOf(id), {
-      method: "DELETE",
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT),
-    })
+    await deleteWithDetails(pathOf(id), AbortSignal.timeout(REQUEST_TIMEOUT))
   } catch (error) {
     const isGone =
       isMissing(error) ||

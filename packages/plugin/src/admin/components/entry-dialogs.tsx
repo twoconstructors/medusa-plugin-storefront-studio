@@ -1,14 +1,11 @@
 import { toast } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
 import { useTextsOf } from "../lib/type-texts"
-import { deleteEntry, unpublishEntry, type ListedEntry } from "../lib/entries"
+import { deleteEntry, type ListedEntry } from "../lib/entries"
 import { useAddressOf } from "../lib/use-address-of"
 import { usePageTitle } from "../lib/use-page-title"
-import {
-  ConfirmByNameDialog,
-  ConfirmDialog,
-  type DialogProps,
-} from "./confirm-dialog"
+import { ConfirmByNameDialog, type DialogProps } from "./confirm-dialog"
+import { UnpublishAnyDialog } from "./unpublish-dialog"
 
 type EntryDialogProps = DialogProps & { entry: ListedEntry }
 
@@ -19,8 +16,9 @@ export const UnpublishDialog = ({ entry, ...props }: EntryDialogProps) => {
   const title = usePageTitle()(entry.draft.title)
 
   return (
-    <ConfirmDialog
+    <UnpublishAnyDialog
       {...props}
+      entry={entry}
       title={t("storefrontStudio.pages.unpublish.title", { title })}
       description={
         <>
@@ -35,10 +33,7 @@ export const UnpublishDialog = ({ entry, ...props }: EntryDialogProps) => {
         </>
       }
       action={t("storefrontStudio.pages.actions.unpublish")}
-      change={() => unpublishEntry(entry.id)}
-      onDone={() =>
-        toast.success(t("storefrontStudio.pages.unpublish.done", { title }))
-      }
+      done={t("storefrontStudio.pages.unpublish.done", { title })}
     />
   )
 }

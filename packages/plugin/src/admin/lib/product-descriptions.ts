@@ -35,6 +35,8 @@ export const descriptionStatuses = [
   "draft",
   "published",
   "changed",
+  "scheduled",
+  "schedule_failed",
 ] as const
 
 export const PRODUCTS = "/admin/content/products"

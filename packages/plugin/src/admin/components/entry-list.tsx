@@ -47,7 +47,7 @@ import {
   type Failable,
 } from "./list-parts"
 import { focusRowMenu } from "./row-menu"
-import { statusColors, StatusMark } from "./status-mark"
+import { EntryStatus, statusColors } from "./status-mark"
 import { TranslationsMark } from "./translations-mark"
 
 const dialogs = {
@@ -636,9 +636,9 @@ const EntryTable = ({
       </Table.Header>
       <Table.Body>
         {entries.map((entry) => {
-          const { id, status, draft, placements, translation_status } = entry
+          const { id, draft, placements, translation_status } = entry
           const title = pageTitle(draft.title)
-          const badge = <StatusMark status={status} />
+          const badge = <EntryStatus entry={entry} />
           // The list's search and filters go along, for the way back.
           const editor = { pathname: editorPath(entry), search }
           return (

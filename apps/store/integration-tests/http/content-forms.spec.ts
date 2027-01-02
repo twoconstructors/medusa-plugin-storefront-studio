@@ -283,6 +283,23 @@ medusaIntegrationTestRunner({
       }
     )
 
+    it("is refused when it is nested too deeply, without an error in the log", async () => {
+      const { path } = await createLive()
+      const levels = 40_000
+      const json = `{"name":${"[".repeat(levels)}${"]".repeat(levels)}}`
+
+      const { status, data } = await send(path, json, {
+        headers: { ...storefront.headers, "content-type": "application/json" },
+      })
+
+      expect([status, data.message]).toEqual([
+        400,
+        "The body is nested too deeply.",
+      ])
+      expect(await messages()).toEqual([])
+      expect(logged.join("\n")).not.toContain("RangeError")
+    })
+
     it("drops what the trap caught, with the answer of a real one", async () => {
       const { block, path } = await createLive()
 

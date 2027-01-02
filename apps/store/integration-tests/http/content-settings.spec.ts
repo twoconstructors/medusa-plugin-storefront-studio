@@ -273,6 +273,9 @@ medusaIntegrationTestRunner({
             status: "draft",
             created_at: expect.any(String),
             published_at: null,
+            ends_at: null,
+            end_refusal: null,
+            scheduled: null,
             live: null,
             placements: [
               {

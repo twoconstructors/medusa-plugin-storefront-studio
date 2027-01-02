@@ -95,6 +95,8 @@ test("a filter by status finds one or several", async ({ page, post }) => {
     "Draft",
     "Published",
     "Unpublished changes",
+    "Scheduled",
+    "Schedule failed",
   ])
   await filter.getByRole("button", { name: "Draft" }).click()
   await expect(titles(page)).toHaveText(["Draft"])

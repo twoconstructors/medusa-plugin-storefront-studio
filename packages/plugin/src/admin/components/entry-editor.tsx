@@ -89,6 +89,7 @@ import { LivePageMessage, LiveRecordMessage } from "./live-message"
 import { LoadFailure } from "./load-failure"
 import { Preview } from "./preview"
 import { PublishSummary } from "./publish-summary"
+import { ScheduleCard } from "./schedule-card"
 import { RestoredMessage, RestoreQuestion, useRestore } from "./restore"
 import { focusRowMenu } from "./row-menu"
 import { SettingsSection } from "./settings-section"
@@ -491,11 +492,13 @@ const Editor = ({
     }
   }
   const reasonNotToStep =
-    progress === "publishing"
-      ? t("storefrontStudio.editor.undo.publishing", about)
-      : isRestoring
-        ? t("storefrontStudio.editor.publish.reasons.restoring")
-        : chosen && t("storefrontStudio.editor.undo.viewing")
+    progress === "scheduling"
+      ? t("storefrontStudio.editor.undo.scheduling")
+      : progress === "publishing"
+        ? t("storefrontStudio.editor.undo.publishing", about)
+        : isRestoring
+          ? t("storefrontStudio.editor.publish.reasons.restoring")
+          : chosen && t("storefrontStudio.editor.undo.viewing")
 
   /** Of the title for search engines, as the form shows it. */
   const searchTitle = translating
@@ -675,13 +678,16 @@ const Editor = ({
               />
               {/* What is about the draft and stops nothing is only above its form. */}
               {tab !== HISTORY && (
-                <LanguageNotices
-                  editor={editor}
-                  known={known}
-                  edited={edited}
-                  isHomepage={isHome}
-                  onGoTo={goTo}
-                />
+                <>
+                  <ScheduleCard editor={editor} />
+                  <LanguageNotices
+                    editor={editor}
+                    known={known}
+                    edited={edited}
+                    isHomepage={isHome}
+                    onGoTo={goTo}
+                  />
+                </>
               )}
               <Tabs.Content
                 value="content"
@@ -888,6 +894,8 @@ const Editor = ({
               languageName={languageName}
               isHomepage={isHome}
               wasPublished={isPublished}
+              times={editor.times}
+              canEnd={editor.canEnd}
               onPublish={editor.publish}
               onClose={() => editor.setReviewing(false)}
             />

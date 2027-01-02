@@ -14,10 +14,17 @@ import { imageTypes } from "../../images/formats"
 import type { ChosenFile } from "../lib/upload-queue"
 
 /**
- * Takes image files, chosen by a click or dropped on what gets `target`. What
- * the files really are is for the server to say. Render `input` next to it.
+ * Takes files, chosen by a click or dropped on what gets `target`, and images unless
+ * `accept` says otherwise. What the files really are is for the server to say. Render
+ * `input` next to it.
  */
-export function useFileDrop(onFiles: (files: ChosenFile[]) => void): {
+export function useFileDrop(
+  onFiles: (files: ChosenFile[]) => void,
+  {
+    accept = imageTypes.join(","),
+    isSingle = false,
+  }: { accept?: string; isSingle?: boolean } = {}
+): {
   /** Whether files are held over it. */
   isOver: boolean
   target: Pick<
@@ -79,8 +86,8 @@ export function useFileDrop(onFiles: (files: ChosenFile[]) => void): {
         ref={input}
         hidden
         type="file"
-        multiple
-        accept={imageTypes.join(",")}
+        multiple={!isSingle}
+        accept={accept}
         onChange={({ target }) => {
           onFiles([...(target.files ?? [])].map((file) => ({ file })))
           // Or the same file could not be chosen again.
@@ -118,31 +125,56 @@ export const FileDrop = ({
   ref?: Ref<HTMLButtonElement>
   onFiles: (files: ChosenFile[]) => void
 }) => {
-  const { t } = useTranslation()
   const { isOver, target, input, choose } = useFileDrop(onFiles)
+  return (
+    <div {...target}>
+      <DropButton
+        ref={ref}
+        texts="storefrontStudio.uploads"
+        isOver={isOver}
+        onClick={choose}
+      />
+      {input}
+    </div>
+  )
+}
+
+/** What shows that files can be dropped, and opens the browser's dialog for them. */
+export const DropButton = ({
+  ref,
+  texts,
+  isOver,
+  onClick,
+}: {
+  ref?: Ref<HTMLButtonElement>
+  /** The key above `title`, `drop` and `accepted`. */
+  texts: string
+  isOver: boolean
+  onClick: () => void
+}) => {
+  const { t } = useTranslation()
   const acceptedId = useId()
   return (
-    <div {...target} className="flex flex-col gap-y-2">
+    <div className="flex flex-col gap-y-2">
       <button
         ref={ref}
         type="button"
         aria-describedby={acceptedId}
         data-over={isOver}
         className="sfs-drop flex w-full flex-col items-center bg-ui-bg-component transition-fg outline-hidden focus-visible:shadow-borders-focus"
-        onClick={choose}
+        onClick={onClick}
       >
         <span className="txt-compact-small-plus flex items-center gap-x-2 text-ui-fg-base">
           <ArrowDownTray aria-hidden className="text-ui-fg-subtle" />
-          {t("storefrontStudio.uploads.title")}
+          {t(`${texts}.title`)}
         </span>
         <span className="txt-compact-small text-ui-fg-muted">
-          {t("storefrontStudio.uploads.drop")}
+          {t(`${texts}.drop`)}
         </span>
       </button>
       <p id={acceptedId} className="sfs-hint text-ui-fg-muted">
-        {t("storefrontStudio.uploads.accepted")}
+        {t(`${texts}.accepted`)}
       </p>
-      {input}
     </div>
   )
 }

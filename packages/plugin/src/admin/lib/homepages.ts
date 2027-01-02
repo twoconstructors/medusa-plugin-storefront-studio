@@ -6,7 +6,7 @@ import {
   type EntryList,
 } from "./entries"
 import { listPlacements, PLACEMENTS } from "./placements"
-import { sdk } from "./sdk"
+import { deleteWithDetails, postWithDetails, sdk } from "./sdk"
 
 const HOMEPAGE = "homepage"
 /** The most entries that one request gives. */
@@ -79,11 +79,12 @@ export async function findLiveChannels(entryId: string): Promise<string[] | null
 
 /** Changes at once what visitors see. A `null` channel is the default. */
 export const setHomepage = (channelId: string | null, entryId: string) =>
-  sdk.client.fetch(PLACEMENTS, {
-    method: "POST",
-    body: { role: HOMEPAGE, sales_channel_id: channelId, entry_id: entryId },
+  postWithDetails(PLACEMENTS, {
+    role: HOMEPAGE,
+    sales_channel_id: channelId,
+    entry_id: entryId,
   })
 
 /** Removes a sales channel's own homepage, so that the default takes over. */
 export const removeHomepage = (id: string) =>
-  sdk.client.fetch(`${PLACEMENTS}/${id}`, { method: "DELETE" })
+  deleteWithDetails(`${PLACEMENTS}/${id}`)

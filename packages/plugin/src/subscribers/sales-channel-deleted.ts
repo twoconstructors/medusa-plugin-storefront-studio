@@ -8,11 +8,13 @@ import {
   type StorefrontStudioService,
 } from "../modules/storefront-studio"
 import { storefrontStudioDeleteChannelEntryWorkflow } from "../workflows/delete-channel-entry"
+import { storefrontStudioDeleteRedirectsWorkflow } from "../workflows/delete-redirects"
 import { storefrontStudioRemoveChannelPlacementsWorkflow } from "../workflows/remove-channel-placements"
 
 /**
- * A channel that is deleted in Medusa loses its homepage, its own settings and its
- * own menus. Its pages stay. When one of these fails, the others are still done.
+ * A channel that is deleted in Medusa loses its homepage, its own settings, its own
+ * menus and its own redirects. Its pages stay. When one of these fails, the others
+ * are still done.
  */
 export default async function removeChannelContent({
   event: { data },
@@ -35,11 +37,18 @@ export default async function removeChannelContent({
       input: { sales_channel_id },
     })
   )
-  const roles = await attempt(() =>
-    container
-      .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-      .listOwnRoles(sales_channel_id)
+  const service = container.resolve<StorefrontStudioService>(
+    STOREFRONT_STUDIO_MODULE
   )
+  await attempt(async () => {
+    const ids = await service.listChannelRedirectIds(sales_channel_id)
+    if (ids.length > 0) {
+      await storefrontStudioDeleteRedirectsWorkflow(container).run({
+        input: { ids },
+      })
+    }
+  })
+  const roles = await attempt(() => service.listOwnRoles(sales_channel_id))
   for (const role of roles ?? []) {
     await attempt(() =>
       storefrontStudioDeleteChannelEntryWorkflow(container).run({

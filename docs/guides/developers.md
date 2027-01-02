@@ -13,7 +13,7 @@ From a Medusa store to one whose pages, menus, site settings and product descrip
 
 ## 1. Install the plugin
 
-You need Medusa 2.25.1 or later and its PostgreSQL database. In the folder of your store's backend, the one with `medusa-config.ts`:
+You need Medusa 2.23.0 or later and its PostgreSQL database. In the folder of your store's backend, the one with `medusa-config.ts`:
 
 ```sh
 npm install medusa-plugin-storefront-studio
@@ -35,6 +35,8 @@ module.exports = defineConfig({
   ],
 })
 ```
+
+**Before Medusa 2.25, build your store with `NODE_ENV=production`,** such as `NODE_ENV=production npx medusa build`. Otherwise the whole admin is built with the development version of React, which is slower and runs parts of each screen twice. Newer versions of Medusa do it by themselves. Of the older ones, 2.23.2 or later is the better choice: before it, the button that closes a drawer has no name for a screen reader.
 
 Create its tables, and start the store:
 
@@ -84,7 +86,7 @@ The Store API returns content as data, and your storefront decides how it looks.
 | --- | --- |
 | The homepage | [`GET /store/content/home`](../../packages/plugin/README.md#get-storecontenthome) |
 | A page by its address | [`GET /store/content/entries/page/:slug`](../../packages/plugin/README.md#get-storecontententriestypeslug) |
-| Where a page is now, after a `404` | [`GET /store/content/redirects/page/:slug`](../../packages/plugin/README.md#get-storecontentredirectstypeslug) |
+| Where a visitor goes on, after a `404` for any address | [`GET /store/content/redirects?path=…`](../../packages/plugin/README.md#get-storecontentredirects) |
 | All pages, for a sitemap | [`GET /store/content/entries/page`](../../packages/plugin/README.md#get-storecontententriestype) |
 | A post, or a category of posts | [`GET /store/content/entries/post/:slug`](../../packages/plugin/README.md#the-fields-of-the-blog), and `post_category` in place of `post` |
 | The posts of a blog, also of one category | [`GET /store/content/entries/post`](../../packages/plugin/README.md#a-list-of-posts) |
@@ -99,7 +101,7 @@ Things that are easy to miss:
 - **Products are not in the answers.** A Product grid has only their ids, because prices and stock come from Medusa's own Store API, for the visitor's region.
 - **A `404` is an ordinary answer.** It means that there is nothing to show: no homepage yet, no menu for the place, no rich description. Render the page without it.
 - **An address can have slashes,** such as `about/team`. Use a route that takes several parts, such as `[...slug]` in Next.js, and encode the whole address as one part of the request: `about%2Fteam`.
-- **When a page gets another address,** ask for the redirect after the `404`, and send the visitor there. Nothing else does it for links on other websites.
+- **When there is nothing at an address,** also of a product or an old shop, ask for the redirect before you show your `404`, and send the visitor there. This is what makes the section **Redirects** in the admin work. Nothing else does it for links on other websites.
 - **Send the language** as `?locale=` or `x-medusa-locale` with each request. What is not translated comes in the original.
 - **Tell the plugin your addresses** if they differ from `/:slug`, `/blog/:slug`, `/blog/categories/:slug`, `/products/:handle`, `/collections/:handle` and `/categories/:handle`, with the option [`paths`](../../packages/plugin/README.md#paths). Links and menus lead there.
 - **Name your menus** with the option [`menus`](../../packages/plugin/README.md#menus) if your storefront has other places than a header and a footer.

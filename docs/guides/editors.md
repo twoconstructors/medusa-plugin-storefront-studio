@@ -7,7 +7,7 @@ Nearly everything is under **Storefront** in the admin's menu. Two things to kno
 - **What you write is a draft.** Pages, posts, product descriptions, menus and site settings are saved by themselves while you type, and visitors see nothing of it until you click **Publish**.
 - **What you publish can be taken back.** Earlier versions are kept, and you can restore one.
 
-Three things are live at once: the alt text of an image, the choice of the homepage, and whatever you unpublish or delete. **Deleting is for good,** with the translations and all earlier versions. To take a page, a product description or the content of a collection or a category offline and keep it, use **Unpublish**.
+Four things are live at once: the alt text of an image, the choice of the homepage, a redirect, and whatever you unpublish or delete. **Deleting is for good,** with the translations and all earlier versions. To take a page, a product description or the content of a collection or a category offline and keep it, use **Unpublish**.
 
 - [Make a page](#make-a-page)
 - [Publish it](#publish-it)
@@ -18,6 +18,7 @@ Three things are live at once: the alt text of an image, the choice of the homep
 - [Write a blog](#write-a-blog)
 - [Write other content of your store](#write-other-content-of-your-store)
 - [Build a menu](#build-a-menu)
+- [Send visitors on from old addresses](#send-visitors-on-from-old-addresses)
 - [Describe a product](#describe-a-product)
 - [Add content to a collection or a category](#add-content-to-a-collection-or-a-category)
 - [Fill in the site settings](#fill-in-the-site-settings)
@@ -61,7 +62,23 @@ Your developer can switch blocks off, and add others under **Your blocks**.
 
 The page is live at once. If something is missing, nothing is published, and a list above the form says what. Click an entry to go to its field.
 
-**To take a page offline,** choose **Unpublish** in its menu in the list, the three dots. The draft and all versions stay.
+**To take a page offline,** choose **Unpublish** in its menu in the list, the three dots. It goes offline at once, or **At a chosen time**. The draft and all versions stay.
+
+## Publish it later
+
+1. Click **Publish**, and choose **At a chosen time**.
+2. Fill in **Goes live**, in the time zone of your computer. Fill in **Goes offline** too if the page is for some days only, such as a sale.
+3. Click **Schedule**.
+
+The page goes live by itself, up to a minute after that time, and nobody has to be there. A blue note above the form says when.
+
+- **What goes live is the page as it was when you scheduled it.** You can go on working on it. The note then says that your changes are not included. Click **Include changes** if they should be.
+- **To choose another time,** or to remove the schedule, click **Change time** in the note. The content stays as it was scheduled.
+- **To publish it earlier,** click **Publish** and choose **Now**. That takes the schedule away.
+- **When it cannot go live at its time,** because another page got its address for example, visitors see no change. Medusa's bell shows a notification, the list says "Schedule failed", and a red note in the page says why. Correct that, and click **Schedule again**.
+- **In the list,** filter by the status "Scheduled" to see all that is waiting.
+
+Posts, descriptions, menus and site settings can be scheduled in the same way. A homepage, menus and site settings never go offline, so they have no second time.
 
 ## Choose the homepage
 
@@ -139,6 +156,24 @@ Links and menus can lead to these entries too: choose the kind of content, and t
 
 An item that says **Hidden** is not shown to visitors, and says why, such as a page that is not published yet. It comes back by itself, unless what it leads to was deleted.
 
+## Send visitors on from old addresses
+
+When a page here gets another address, its old one leads there by itself. **Storefront → Redirects** is for all other addresses, such as those of the shop that you had before.
+
+1. Click **Create**.
+2. Paste the old link. Only the part after your domain is kept, such as `/shop/towel.html?id=12`.
+3. Choose what it leads to, such as a product, and then which one. The redirect follows it when its address changes. You can choose a draft too, and prepare the redirect before the page goes live.
+4. Look at **What visitors get**, and click **Save**. It works at once.
+
+**For many addresses at once,** click **Import** and choose a CSV file, which Excel, Numbers and Google Sheets can save. **redirects-template.csv** in the same place shows how to arrange it. You see first how many redirects are added and changed, and which lines are left out and why. Nothing changes until you click **Import** below. You can correct the lines in the file and import it again.
+
+| Status | What it means |
+| --- | --- |
+| **Active** | Visitors are sent on |
+| **Page is live here** | You have a page at the old address, and visitors see that one. The redirect works when the page is unpublished or gets another address |
+| **Page is live in some channels** | The same, but only for visitors of some sales channels |
+| **Target is offline** | What it leads to is not published, or was deleted. Visitors see "page not found" until you publish it or choose something else |
+
 ## Describe a product
 
 Medusa's own description of a product is plain text. Here you can write one with headings, lists and links, and add blocks below it.
@@ -165,6 +200,8 @@ To take it offline, choose **Unpublish** in the menu beside **Edit**. Its name a
 
 In a store with several sales channels, each can have settings of its own. It then uses only those, and nothing of the default ones.
 
+At the bottom is the version of Storefront Studio. When it says that a newer one is available, **What's new** lists what changed, and your developer can install it.
+
 ## Read messages from visitors
 
 **Form messages** has what people sent through a contact form. Click a name to read a message. **Reply by email** opens your mail program.
@@ -178,6 +215,8 @@ A message is personal data. Delete it when you no longer need it. Nothing else d
 | **Publish** is grey | Point at it to read why. Often nothing has changed since the last time |
 | "Not saved" | The connection is lost. Leave the page open: it tries again by itself |
 | "Visitors may not find this page" below an address | The shop has something else at such addresses, such as a product at `/products/towel` or a post at `/blog/linen`. You can publish, but choose another address unless your developer says that it works |
+| "Scheduled" | It goes live by itself, [at the time below the status](#publish-it-later) |
+| "Schedule failed" | It did not go live, or offline, at its time. Open it to read why |
 | An address is in use | Another published page has it. The message names that page |
 | "Missing image" | The image was deleted. Choose another one, or remove it |
 | A text shows "In this draft" and "Live now" | Someone changed the text in Medusa's own translation screen. Choose which one stays |

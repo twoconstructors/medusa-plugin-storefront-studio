@@ -6,5 +6,5 @@ export const dynamic = "force-dynamic"
 export const generateMetadata = () => livePageMetadata([])
 
 export default function Homepage() {
-  return <LivePage parts={[]} />
+  return <LivePage parts={[]} query={{}} />
 }

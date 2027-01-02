@@ -12,10 +12,23 @@ import type {
   StorefrontStudioEntryVersion,
 } from "./models"
 import type { PlacementSummary } from "./placements"
+import { toTimeText, type Refusal, type Schedule } from "./schedule"
 
 /** `changed` is live, with a draft that differs from what is live. */
 export const entryStatuses = ["draft", "published", "changed"] as const
 export type EntryStatus = (typeof entryStatuses)[number]
+
+/**
+ * What entries are filtered by, which is the mark that a list shows. Each entry passes
+ * one of them: one with a schedule passes `scheduled`, whatever its status is, or
+ * `schedule_failed` when that, or the end of what is live, was refused.
+ */
+export const entryMarks = [
+  ...entryStatuses,
+  "scheduled",
+  "schedule_failed",
+] as const
+export type EntryMark = (typeof entryMarks)[number]
 
 /** What a list is sorted by, in Medusa's form: `-` is for descending. */
 export const entryOrders = [
@@ -51,7 +64,7 @@ export type EntryFilters = {
   id?: string[]
   /** Finds the entries with a placement in one of the roles. */
   role?: string[]
-  status?: EntryStatus[]
+  status?: EntryMark[]
   /** Finds the drafts that include one of the channels, or are in all. */
   sales_channel_id?: string[]
   /** Finds the posts whose draft is in one of the categories. */
@@ -93,6 +106,12 @@ export type EntryWith<DraftForm> = RecordIds & {
   status: EntryStatus
   created_at: string
   published_at: string | null
+  /** When what is live goes offline. `null` for never, and when it is not live. */
+  ends_at: string | null
+  /** Why it did not go offline at that time. It is not tried again. */
+  end_refusal: Refusal | null
+  /** What goes live later. */
+  scheduled: Schedule | null
   /** What visitors see, in the original. `null` when it is not live. */
   live: { title: string; slug: string } | null
   /** Where the entry is in use, such as the homepage of a sales channel. */
@@ -137,6 +156,8 @@ export type VersionSummary = {
   published_at: string
   /** A user's id. `null` when an API key or other code published it. */
   published_by: string | null
+  /** The time that it was scheduled for. `null` when it was published by hand. */
+  starts_at: string | null
 }
 
 export type Version = VersionSummary & DraftDetails
@@ -200,6 +221,7 @@ export function toVersionSummary(
     slug: version.slug,
     published_at: new Date(version.created_at).toISOString(),
     published_by: version.created_by,
+    starts_at: toTimeText(version.starts_at),
   }
 }
 
@@ -215,11 +237,20 @@ export function recordIdsOf({
   return toRecordIds(contentTypes.get(type)?.record, record_id ?? null)
 }
 
-/** `publishedRevision` is the draft revision that the live version came from. */
+/** What an entry has of its other versions than the draft. */
+export type EntryHistory = {
+  /** The draft revision that the last published version came from. */
+  revision?: number
+  /** Of that version. They count only while it is live. */
+  ends_at?: string | null
+  end_refusal?: Refusal | null
+  scheduled?: Schedule | null
+}
+
 export function toEntry<DraftForm extends DraftSummary>(
   entry: EntryRow,
   draft: DraftForm,
-  publishedRevision: number | undefined,
+  { revision, ends_at, end_refusal, scheduled }: EntryHistory,
   placements: PlacementSummary[]
 ): EntryWith<DraftForm> {
   // Missing, not `null`, on a row that was created in the same transaction.
@@ -231,11 +262,14 @@ export function toEntry<DraftForm extends DraftSummary>(
     status:
       publishedAt === null
         ? "draft"
-        : draft.revision === publishedRevision
+        : draft.revision === revision
           ? "published"
           : "changed",
     created_at: new Date(entry.created_at).toISOString(),
     published_at: publishedAt && new Date(publishedAt).toISOString(),
+    ends_at: (publishedAt && ends_at) || null,
+    end_refusal: (publishedAt && end_refusal) || null,
+    scheduled: scheduled ?? null,
     live:
       publishedAt === null
         ? null

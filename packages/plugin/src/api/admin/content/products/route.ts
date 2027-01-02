@@ -9,7 +9,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../../../modules/storefront-studio"
-import { entryStatuses } from "../../../../modules/storefront-studio/entries"
+import { entryMarks } from "../../../../modules/storefront-studio/entries"
 import { mayRead } from "../../../utils/may-read"
 import { channelsOfProducts } from "../../../utils/product-visibility"
 import { withSavers } from "../../../utils/saved-by"
@@ -97,11 +97,11 @@ async function withStatus(
   statuses: DescriptionStatus[]
 ): Promise<FilterableProductProps[]> {
   if (!statuses.includes("none")) {
-    const wanted = entryStatuses.filter((status) => statuses.includes(status))
+    const wanted = entryMarks.filter((status) => statuses.includes(status))
     const ids = await service.listRecordIds("product", wanted)
     return [{ id: { $in: asOneValue(ids) } }]
   }
-  const unwanted = entryStatuses.filter((status) => !statuses.includes(status))
+  const unwanted = entryMarks.filter((status) => !statuses.includes(status))
   if (unwanted.length === 0) {
     return []
   }

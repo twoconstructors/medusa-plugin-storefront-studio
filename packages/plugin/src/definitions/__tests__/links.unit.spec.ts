@@ -1,4 +1,9 @@
-import { parseFieldLink, parseLink, parseTarget } from "../links"
+import {
+  parseFieldLink,
+  parseLink,
+  parseTarget,
+  withoutDomain,
+} from "../links"
 
 describe("parseLink", () => {
   it.each([
@@ -89,5 +94,17 @@ describe("a link to a target", () => {
     expect(parseLink("page:id_1")).toBeNull()
     expect(parseTarget("/page:id")).toBeUndefined()
     expect(parseTarget(null)).toBeUndefined()
+  })
+})
+
+describe("withoutDomain", () => {
+  it.each([
+    ["https://old.example/shop/towel.html?id=12#top", "/shop/towel.html?id=12"],
+    [" HTTP://old.example:8080?id=1", "/?id=1"],
+    ["https://old.example", "/"],
+    ["/towel", "/towel"],
+    ["old.example/towel", "old.example/towel"],
+  ])("makes of %s", (text, expected) => {
+    expect(withoutDomain(text)).toBe(expected)
   })
 })

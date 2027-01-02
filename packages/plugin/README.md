@@ -4,7 +4,7 @@ Content pages, a blog, navigation menus, rich product descriptions and site sett
 
 This is the reference: every option, screen, route, event and hook. To begin, read the [guide for developers](../../docs/guides/developers.md), from a new store to a live one. The people who write the content have [a guide for editors](../../docs/guides/editors.md).
 
-- **[In the admin](#the-storefront-section):** pages from seven kinds of blocks, [a blog](#the-blog), [menus](#menus-in-the-admin), [product descriptions](#product-descriptions), [the content of collections and categories](#collections-and-categories), [site settings](#site-settings), [media](#media) and [messages from visitors](#messages-from-visitors), with [an editor](#the-editor) that translates, previews and publishes.
+- **[In the admin](#the-storefront-section):** pages from seven kinds of blocks, [a blog](#the-blog), [menus](#menus-in-the-admin), [redirects](#redirects-in-the-admin), [product descriptions](#product-descriptions), [the content of collections and categories](#collections-and-categories), [site settings](#site-settings), [media](#media) and [messages from visitors](#messages-from-visitors), with [an editor](#the-editor) that translates, previews and publishes.
 - **[For your storefront](#read-content-in-a-storefront):** a Store API that returns content as data, and [React components](../storefront/README.md).
 - **For your store's code:** [blocks](#your-own-blocks) and [content types](#your-own-content-types) of your own, [events](#react-to-changes) and [a check before each publish](#check-a-page-before-it-is-published).
 
@@ -18,7 +18,7 @@ plugins: [
 ]
 ```
 
-It needs Medusa 2.25.1 or later. Its admin screens share packages with Medusa's admin, so that both use the same copy: `@medusajs/dashboard`, `@medusajs/icons`, `@medusajs/js-sdk`, `@medusajs/ui`, `@tanstack/react-query`, `react`, `react-dom`, `react-i18next` and `react-router-dom`. When your package manager reports one of them as a missing peer dependency, add it to your store in the version that your `@medusajs/dashboard` has.
+It needs Medusa 2.23.0 or later. Its admin screens share packages with Medusa's admin, so that both use the same copy: `@medusajs/dashboard`, `@medusajs/icons`, `@medusajs/js-sdk`, `@medusajs/ui`, `@tanstack/react-query`, `react`, `react-dom`, `react-i18next` and `react-router-dom`. When your package manager reports one of them as a missing peer dependency, add it to your store in the version that your `@medusajs/dashboard` has.
 
 ### File storage
 
@@ -125,6 +125,16 @@ Each message sends an email, so a script that sends many fills the mailbox too. 
 
 For anything else, such as an address for each sales channel, leave the option out and write a subscriber for [the event](#when-a-message-arrives).
 
+### Newer versions
+
+[Site settings](#site-settings) says whether npm has a newer version of the plugin. For that, your server asks `registry.npmjs.org` when someone opens that screen, at most once a day, or again after a restart. Each server process asks for itself. It sends the name of the package and nothing about your store. To switch that off:
+
+```ts
+options: { updateCheck: false }
+```
+
+The screen then has only the installed version and the changelog. When npm does not answer, it has what npm said last, if anything.
+
 ### Your own blocks
 
 A block of your own has a model in a module of your store and a definition in the plugin's options. The definition gives it a form in [the editor](#the-editor) and the checks on the server, so it needs no admin code. It is translated, previewed, published and returned by the Store API like the plugin's own blocks. This guide makes a Testimonial, a quote with a name and a photo.
@@ -223,7 +233,7 @@ blocks: [
 | `field.text()`, `field.textarea()`, `field.richText()`, `field.image()`, `field.link()` | `model.text()`, with `.translatable()` when it can be translated |
 | `field.select({ options })`, `field.collection()` | `model.text()` |
 | `field.date()` | `model.text()`. It is a day without a time, stored as `2027-01-31` |
-| `field.products()` | `model.array()` |
+| `field.products()` | None: the plugin keeps the products of live content in a table of its own. A column with the field's name stops the server |
 | `field.number({ min, max, default })` | `model.number()` |
 | `field.boolean()` | `model.boolean()` |
 | `field.list({ itemLabel, model, fields })` | None: its items have a model of their own |
@@ -334,7 +344,7 @@ When you change or remove a definition, nothing that editors wrote is lost. Imag
 
 The editor shows all of it, to copy, replace or take out ([the editor](#the-editor)). Restoring a version works like saving. A duplicate leaves out blocks and lists that are gone. When you bring the definition back, everything that was kept works again. If its model was gone too, Medusa has switched its translations off: switch them on again in Medusa's translation settings.
 
-**Before you bring a definition back,** look for pages that lost the block in the meantime. The plugin cannot reach the table of a block that is gone, so a publish without the block leaves its rows there. Once the definition is back, visitors see those blocks again until the page is published again. Delete the rows of these pages from the block's table, and from those of its lists, before the server starts with the definition. Otherwise publish the pages right after it: a publish before it does not help. A value that was taken out of a field while the field was gone shows again in the same way.
+**Before you bring a definition back,** look for pages that lost the block in the meantime. The plugin cannot reach the table of a block that is gone, so a publish without the block leaves its rows there. Once the definition is back, visitors see those blocks again until the page is published again. Delete the rows of these pages from the block's table, from those of its lists, and from `storefront_studio_product_in_entry` by their `reference_id`, which is the id of the block or the item, before the server starts with the definition. Otherwise publish the pages right after it: a publish before it does not help. A value that was taken out of a field while the field was gone shows again in the same way.
 
 For the same reason, the rows would stay after you remove a definition for good. **To retire a block safely:**
 
@@ -426,16 +436,17 @@ When a type's definition is gone, its entries stay stored, and work again when i
 
 ## The Storefront section
 
-Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages**, [**Menus**](#menus-in-the-admin), [**Posts** and **Categories**](#the-blog), [**Media**](#media), [**Form messages**](#messages-from-visitors), [**Product descriptions**](#product-descriptions) and [**Site settings**](#site-settings). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
+Medusa's menu gets one item, **Storefront**, which has a menu of its own with **Pages**, [**Menus**](#menus-in-the-admin), [**Redirects**](#redirects-in-the-admin), [**Posts** and **Categories**](#the-blog), [**Media**](#media), [**Form messages**](#messages-from-visitors), [**Product descriptions**](#product-descriptions) and [**Site settings**](#site-settings). It opens the list of all pages at `/app/storefront/pages`, with each page's address, status, translations, sales channels and last edit. The channels are left out in a store that has only one, and the translations in one without other languages. Titles, addresses, translations and channels are those of the draft.
 
 - **Translations** says "All ready", "1 of 2 ready" or "Not started", over the languages that are on for the page. A language is ready when no text is missing or out of date. Point at it, tap it or go to it with the keyboard to read which languages need work: how many of their texts are missing or out of date, or that they are not started. A page that is off in every language has nothing left to translate, so it says "All ready".
 - **On a phone,** a page has its title and its status, and its translations only when they need work. Tap it to open it, tap the translations to read which languages need work, or tap the three dots for its menu. The number of results is shown only when the list has more than one page. The button at the top opens the menu with the sections. In a window that is too narrow for all columns, the list scrolls sideways.
 - **Find pages** by searching their titles and addresses, by filtering on status, translations, sales channel and dates, and by sorting. "Incomplete" finds the pages between "All ready" and "Not started". All of it is in the address, so you can bookmark a list.
+- **A page with a schedule** has the status "Scheduled", and the time below it. "Schedule failed" means that it was refused at its time. Both can be filtered on, and the other filters leave these pages out. A page that only goes offline by itself stays "Published", with that time.
 - **Create,** or a click on a title, opens [the editor](#the-editor).
 - **Open live page** opens a published page in a new tab, as visitors see it: at its live address, on the first of your [storefronts](#storefronts) that shows one of its live sales channels. A change that is not published yet makes no difference. When the page is not published, or no storefront shows it, the menu says so.
 - **Duplicate** makes a new draft with the same content and a free address.
 - **Set as homepage** chooses where a published page is the homepage: by default, or only in some sales channels. The dialog says what each of them shows now. The change is live at once. Untick a channel to give it the default homepage back. A page can be the default only when it is published in all sales channels, and the default can only be replaced.
-- **Unpublish** takes a page offline and keeps its draft and history.
+- **Unpublish** takes a page offline, at once or at a time that you choose, and keeps its draft and history.
 - **Delete** removes a page for good, after you type its title.
 
 A homepage has a house beside its title that names its sales channels. It can be neither unpublished nor deleted until another page has taken its place; the menu says so.
@@ -506,6 +517,14 @@ Click a menu's name to open it. The page shows its place, who uses it and its it
 - **Publish** opens a summary of what is different first, with a switch for each language. A language that is off shows the original menu.
 - **Rename**, **History** and **Delete** are in the menu at the top. History works as for [site settings](#site-settings).
 
+### Redirects in the admin
+
+**Redirects**, at `/app/storefront/redirects`, lists the addresses of an earlier shop or website, and where visitors who open them are sent. The addresses that a page had before are not in it: those work by themselves. Your storefront has to [ask for redirects](#get-storecontentredirects).
+
+- **Create** takes the old address, also as a whole link, and what it leads to: a page, a product, a collection, a category, other content, or a web address. In a store with several sales channels, it can be for one of them. **What visitors get** shows both addresses on your storefront. A redirect counts as soon as it is saved.
+- **"Page is live here"** means that visitors see what is live at the old address, and not the redirect. The drawer says what it is, also before you save. **"Target is offline"** means that visitors cannot see what the redirect leads to, so they get your "not found" page. You can prepare such a redirect before a page goes live: the drawer marks drafts in its list, and says so once one is chosen. Both end by themselves when that changes. "Page is live in some channels" is for a redirect for all channels that only some visitors miss.
+- **Import** reads a CSV file with the old address, where it leads and, if it is for only one, the sales channel. It first says how many redirects are added, how many change and which lines are left out, and why. Nothing changes before you click **Import** in the drawer. There is a template to start from.
+
 ### Site settings
 
 **Site settings**, at `/app/storefront/settings`, has what every page of your storefront shares: the name, the logo and the text of the footer, the contact details, an announcement, the social links, and the texts and the image for search engines and shared links that a page without its own gets. Your storefront reads them from [one route](#get-storecontentsettings).
@@ -526,6 +545,8 @@ These are the default settings. They apply to every sales channel that has no se
 - **To go back to the default settings,** use **Delete these settings** in the menu at the end of the bar. They take over at once. The channel's own are deleted for good, with their translations and their history. The default settings cannot be deleted.
 - **When a sales channel is deleted** in Medusa, its settings are too.
 - **When your role may not see sales channels,** they are shown without their names, and you cannot add settings for one.
+
+**Below the form** is the installed version of the plugin, whether there is [a newer one](#newer-versions), and a link to the changelog.
 
 ### The editor
 
@@ -548,7 +569,7 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 - **A Product grid** shows chosen products or a collection. Choose which at the top of its form; the other choice is kept, and is there again when you switch back. **Limit** is the most products that visitors see, from 1 to 100.
 - **To choose products,** click **Choose products**, or **Edit** when there are some. A drawer lists the products of your Medusa store, with a search, filters and sorting. Tick up to 100. They are added in the order in which you tick them, after those that are there, and a tick stays while you search or turn the page. **Save** puts the choice in the form, and **Cancel** leaves it as it was. Drafts are marked, and can be chosen too: visitors do not see a product until it is published and in the storefront's sales channel.
 - **A chosen product's menu,** which opens when you click the product, moves it earlier or later, or removes it. <kbd>Alt</kbd> with <kbd>↑</kbd> or <kbd>↓</kbd> on the product moves it too.
-- **A product or a collection that was deleted** in Medusa says so in the form. The page cannot be published until you remove it or choose another one. When the names could not be loaded, or your role may not see them, the form says that instead and keeps the choice.
+- **A product or a collection that was deleted** in Medusa says so in the form. A deleted product goes from the live page by itself. The page cannot be published until you remove it or choose another one. When the names could not be loaded, or your role may not see them, the form says that instead and keeps the choice.
 - **A link of a button** is typed, or chosen with the button beside it: a page, an entry of your store's own types, a product, a collection or a product category, by its name. A chosen one goes along when the address changes, and the field says why visitors do not see it now, such as for a page that is not published.
 - **Rich text** has two sizes of headings, bold, italic, bulleted and numbered lists, line breaks and links. Text that you paste keeps these and loses everything else, such as colours, images and unsafe links; a table becomes a line of text for each row. <kbd>Alt</kbd> with <kbd>F10</kbd> goes from the text to its buttons, and the arrow keys go from one to the next.
 - **An image** shows its picture, its name and its alt text. **Add image** or **Replace** opens the library of [Media](#media) beside the form, with the same search, filters and sorting. Choose an image and click **Use image**. **Upload** adds new ones there, or drop them on the library; the first of them is then chosen. The bin takes the image off the page and keeps it in the library.
@@ -560,6 +581,7 @@ The editor changes a page's draft, in the original and in the [languages](#langu
 - **A value that cannot be saved,** such as an address with a space or a link to `example.com` without `https://`, is marked at its field, and at its block while that is closed. The rest is saved without it.
 - **Undo and Redo** are above the preview. They take back what was changed since the page was opened, one change at a time, in every tab and language, and lead to where it was. <kbd>Ctrl</kbd> or <kbd>Cmd</kbd> with <kbd>Z</kbd> undoes, and with <kbd>Shift</kbd> too, or <kbd>Ctrl</kbd> with <kbd>Y</kbd>, redoes. An undo changes the draft, also after a publish, and never what is live. What this store no longer allows cannot come back: the editor asks before it is taken out.
 - **Publish** saves what is open and opens a summary: what is different from the live version, how far each language is translated, with a switch for each, and the sales channels. **Publish** there makes the page live, and **Cancel** leaves everything as it was. The fields cannot be changed until the publish is done, and a message then says that the page is live. **Open page** in it opens the page in a new tab, on the storefront that the preview is on. The keyboard cannot reach that message while the editor is open; use **Open live page** in the list's menu instead. When the **Publish** button cannot be used, point at it, tap it or go to it with the keyboard to read why: nothing has changed since the last publish, or a change is not saved.
+- **To publish later,** choose **At a chosen time** in that summary, and a time at which it goes offline again if you need one. What goes live is the draft as it is then: a note above the form says when, and whether you have changed anything since. **Include changes** schedules the draft again, and **Change time** moves or removes the schedule and keeps its content. When it is refused at its time, the note says why, and the admin gets a notification. Settings and menus can be scheduled too, and never go offline.
 - **History** lists the draft and below it every published version, with its time, who published it and **Live now** on the one that is live. Click a version to see it in the preview, in the language and on the storefront that are chosen at the top. **Restore as draft** above the preview puts it in the place of the draft, and asks first when the draft has changes that are not published. Visitors see nothing until you publish. What you did before cannot be undone after that. An image that was deleted since, and what no longer fits a block, are marked at their fields. When the connection is lost meanwhile, nothing can be changed until the editor has found out whether the version was restored.
 - **When something is missing or wrong,** nothing is published, and a list above the form has all of it at once. Click an entry to go to its field. A closed block says how many it has, and names a field that is still empty in place of its text. An entry disappears when you change its field. For a text in another language, that changes the language too. What the editor does not show, such as an address in a language that your store does not have any more, cannot be clicked and says where to solve it. A text that was changed in Medusa while the editor was open is listed too, and its entry leads to the choice.
 - **An address that another published page has** is marked while you edit, as soon as it is saved, with the name of that page and the sales channels that both are in. The page can be published only with another one. Each language is checked by itself: the German address of one page can be the Latvian one of another. When the original's address is in use in one language only, give the page an address of its own there.
@@ -777,6 +799,27 @@ Those in bold are required to publish. Be ready for an empty one all the same, s
 `text` and `answer` are plain, and can have line breaks. In the original, a button has both its label and its link, or neither. Check both all the same: a translation can have one of them alone, and a link can lead to something that visitors cannot see now.
 
 A Product grid shows either chosen products or one collection. `source` says which, and the other one is empty. `limit` is the most products to show, from 1 to 100. `products` has all that were chosen, up to 100, so leave out what Medusa does not return before you cut at `limit`. [`apps/storefront`](../../apps/storefront/lib/products.ts) has an example.
+
+### `GET /store/content/redirects`
+
+Where a visitor goes on who opened an address at which your storefront has nothing. Ask it before you show a `404` of any kind, also for a product, in the language of the visitor. `path` is the whole address, encoded as one parameter: `/store/content/redirects?path=%2Fshop%2Ftowel.html%3Fid%3D12`.
+
+```json
+{ "redirect": { "url": "/products/towel", "is_typed": false } }
+```
+
+It looks for these, in this order:
+
+1. **An entry that is live at the address,** of the type that [the option `paths`](#paths) has there: a post, and not a page, at `/blog/care`. Then there is no redirect, and the answer is the `404`.
+2. **[A redirect that was typed](#redirects).** One whose target visitors cannot reach now does not count.
+3. **An entry that had the address before,** as the next route has it, of any type.
+
+- **`url`** is made as that of [a link](#get-storecontententriestypeslug), or is the address that was typed for the redirect, which can also lead to another website.
+- **`is_typed`** is `true` for a typed `url`, which is meant as it is. When your addresses have a language, put it before the others only, and before a typed one when you asked without the language.
+- **An old address can have a language too,** such as `/de/alt.html`. When yours begin with one, ask first with the whole address and then without the language, as [`apps/storefront`](../../apps/storefront/lib/moved.ts) does. Follow the way before you send a visitor on, as it does too: the plugin refuses circles, but does not know your languages, so one from `/kontakt` to `/de/kontakt` could come back to itself.
+- **The answer is the same `404`** as above when there is nothing, and a `400` without a `path`.
+
+Use a permanent redirect, such as `308`, but do not let browsers keep it: a page can be at the address one day.
 
 ### `GET /store/content/redirects/:type/:slug`
 
@@ -1024,10 +1067,13 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/entries/:id` | Returns the entry with its draft |
 | `POST /admin/content/entries/:id` | Saves the whole draft |
 | `DELETE /admin/content/entries/:id` | Deletes the entry and its history for good |
-| `POST /admin/content/entries/:id/publish` | Makes the draft live. `today`, such as `2027-01-31`, is the date for [a post](#the-blog) without one, and the day in UTC when you leave it out. A post that was published before gets the date of its last published version instead |
-| `POST /admin/content/entries/:id/unpublish` | Takes the entry offline; the draft and the history stay |
+| `POST /admin/content/entries/:id/publish` | Makes the draft live. `today`, such as `2027-01-31`, is the date for [a post](#the-blog) without one, and the day in UTC when you leave it out. A post that was published before gets the date of its last published version instead. `ends_at` is when the entry goes offline again, `null` for never; without it, [an end](#publish-at-a-time) that is still to come stays |
+| `POST /admin/content/entries/:id/unpublish` | Takes the entry offline; the draft, the history and what is scheduled stay |
+| `POST /admin/content/entries/:id/schedule` | Keeps the draft as it is now, [to go live at a time](#publish-at-a-time), or changes that time |
+| `DELETE /admin/content/entries/:id/schedule` | Cancels that; `404` when nothing is scheduled |
+| `POST /admin/content/entries/:id/end` | Changes when a live entry goes offline, as `{ "ends_at": "…" }`, or `null` for never |
 | `POST /admin/content/entries/:id/duplicate` | Creates a new draft from this one |
-| `GET /admin/content/entries/:id/versions` | Lists the published versions, with `offset` and `limit` |
+| `GET /admin/content/entries/:id/versions` | Lists the published versions, with `offset` and `limit`. `starts_at` is the time for which one was scheduled, `null` for one that was published by hand |
 | `GET /admin/content/entries/:id/versions/:number` | Returns one version with its content |
 | `POST /admin/content/entries/:id/versions/:number/restore` | Copies a version into the draft |
 | `POST /admin/content/entries/:id/preview-token` | Returns a token [to preview the draft](#preview-a-draft) or one version |
@@ -1036,9 +1082,18 @@ These routes are for a signed-in admin user, and are the same for every content 
 | `GET /admin/content/links` | [Describes the targets](#write-a-link) of links: their names, addresses and languages, and whether visitors can reach them |
 | `GET /admin/content/storefronts` | Returns `{ storefronts }`, [the option](#storefronts) with all its keys, `page_path`, which is [`paths.page`](#paths), and `paths` with the path of each type that has addresses, and with that of a `collection` and of a `category`, by its name: `sales_channel_ids` is `null` for all channels |
 | `GET /admin/content/languages` | Returns `{ languages, original }`: the store's languages that pages can be translated to, each as `{ code, name }`, and in the same form your `defaultLocale`, or `null` without it |
+| `GET /admin/content/version` | Returns `{ version, newer_version, checked_at }`: the installed version of the plugin, a newer one or `null`, and when [npm](#newer-versions) last answered. `checked_at` is `null` when it has not, or with `updateCheck: false`. Asking this route can ask npm |
 | `GET /admin/content/placements` | Lists the homepages and whose site settings there are, as `{ id, role, sales_channel_id, entry_id }` with the `role` `homepage` or `settings`, with `offset` and `limit` |
 | `POST /admin/content/placements` | Sets or replaces a homepage, at once |
 | `DELETE /admin/content/placements/:id` | Removes a channel's own homepage, so that the default takes over |
+| `GET /admin/content/redirects` | [Lists the redirects](#redirects) that were typed, with filters, sorting, `offset` and `limit` |
+| `POST /admin/content/redirects` | Adds one, at once |
+| `GET /admin/content/redirects/address?path=…` | Tells [what visitors see](#redirects) at an address |
+| `POST /admin/content/redirects/imports` | Reads [a CSV file](#import-redirects-from-a-file), and says what it would do |
+| `POST /admin/content/redirects/imports/:transaction_id/confirm` | Imports that file |
+| `GET /admin/content/redirects/:id` | Returns one as `{ redirect }` |
+| `POST /admin/content/redirects/:id` | Changes what you send of it, at once |
+| `DELETE /admin/content/redirects/:id` | Deletes one for good |
 | `GET /admin/content/definitions` | [Describes the content types and blocks](#content-types-and-blocks), with their fields |
 | `GET /admin/content/images` | [Lists the images](#images) of the media library, with filters, sorting, `offset` and `limit` |
 | `POST /admin/content/images` | Uploads one image |
@@ -1112,8 +1167,43 @@ A Product grid has the ids of products, in order, and of a collection of your Me
 Saving, publishing and restoring need the draft's current `revision`, which is in `entry.draft` of every answer with an entry. Some answers have details of their own:
 
 - **`409`, `code: "revision_conflict"`:** someone saved the draft in the meantime. `revision`, `saved_at` and `saved_by` say which revision is current, and who saved it and when. Nothing was changed.
-- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. A path into a list goes on with the item, as in `blocks.<block id>.fields.questions.<question id>.fields.answer`. A block or an item without an `id` has its position there, from 0. `duplicate_id` is at an `id` that is there twice or that another page has, `invalid_id` at one that the server cannot have given, and `too_many_items` at a list with more than 100 items. `slug_in_use` also has `used_by`, with the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage. `unknown_image` is at a field with [an image that does not exist](#images), and `invalid_option` at a choice whose value is not one of [its options](#content-types-and-blocks). `invalid_number` is at a number that is not a whole one in its range. A field with products has `too_many_items` for more than 100, `duplicate_id` for a product that is there twice, and one `unknown_product` for each that does not exist, with its id in the message. A collection that does not exist gives `unknown_collection`. A link to something that does not exist has `unknown_page`, `unknown_entry`, `unknown_product`, `unknown_collection` or `unknown_category`. A category of a post that does not exist is no error: a publish leaves it out. One answer lists at most 1000 products and collections that do not exist, and a publish is refused until there are none. `invalid_id` is at such a field too, for an id with more than 100 characters. `unknown_block` is at the `type` of a block that has no definition, `unknown_field` at a field that its definition does not have, and `disabled_block` at the `type` of a new block that is [switched off](#switch-off-change-or-remove-a-block). What the stored draft has already, unchanged and in the same block, is not refused for its definition: a save keeps it, and `warnings` has the same path and code. Only a warning, never an error, is `hidden_address`, for an address like `products/towel`: by [the option `paths`](#paths), the `path` of a store's own type or a storefront's `product_path`, something else is at addresses like it, and your storefront's code decides which one visitors see.
+- **`400`, `code: "invalid_content"`:** `errors` lists every problem with its `path`, such as `blocks.<block id>.fields.heading`, a `code` and a `message`. A path into a list goes on with the item, as in `blocks.<block id>.fields.questions.<question id>.fields.answer`. A block or an item without an `id` has its position there, from 0. `duplicate_id` is at an `id` that is there twice or that another page has, `invalid_id` at one that the server cannot have given, and `too_many_items` at a list with more than 100 items. `slug_in_use` also has `used_by`, with the `id` and the `title` of the page that has the address. The path `sales_channel_ids` has the codes `required` for an empty list, `unknown_channel` for a channel that does not exist, and `entry_in_use` for channels that leave out one where the page is the homepage. `unknown_image` is at a field with [an image that does not exist](#images), and `invalid_option` at a choice whose value is not one of [its options](#content-types-and-blocks). `invalid_number` is at a number that is not a whole one in its range. A field with products has `too_many_items` for more than 100, `duplicate_id` for a product that is there twice, and one `unknown_product` for each that does not exist, with its id in the message. A collection that does not exist gives `unknown_collection`. A link to something that does not exist has `unknown_page`, `unknown_entry`, `unknown_product`, `unknown_collection` or `unknown_category`. A category of a post that does not exist is no error: a publish leaves it out. One answer lists at most 1000 products and collections that do not exist, and a publish is refused until there are none. `invalid_id` is at such a field too, for an id with more than 100 characters. `unknown_block` is at the `type` of a block that has no definition, `unknown_field` at a field that its definition does not have, and `disabled_block` at the `type` of a new block that is [switched off](#switch-off-change-or-remove-a-block). What the stored draft has already, unchanged and in the same block, is not refused for its definition: a save keeps it, and `warnings` has the same path and code. Only a warning, never an error, is `hidden_address`, for an address like `products/towel`: by [the option `paths`](#paths), the `path` of a store's own type or a storefront's `product_path`, something else is at addresses like it, and your storefront's code decides which one visitors see.
 - **`400`, `code: "entry_in_use"`:** the page is a homepage, so it cannot be unpublished or deleted. `placements` says where.
+
+### Publish at a time
+
+```json
+{ "revision": 3, "starts_at": "2027-01-31T09:00:00+02:00", "ends_at": "2027-02-07T00:00:00+02:00" }
+```
+
+Send this to `POST /admin/content/entries/:id/schedule`. What goes live is the draft as it is now: later edits stay in the draft. It is checked as a publish is, and again when it goes live. What was scheduled before is replaced, and a publish by hand takes it away.
+
+- **`starts_at`** is when it goes live, up to a minute later. **`ends_at`** is when it goes offline again. Without it, the end that there is stays; `null` is for never. Both have to be in the future, or the answer is `invalid_content` with the code `not_in_future` or `ends_before_start` at the time.
+- **Without `revision`,** only the times of what is scheduled change, and not its content.
+- **`day`,** such as `2027-01-31`, is the date for [a post](#the-blog) without one. Without it, that is the day of `starts_at` in UTC.
+- **A homepage, site settings and menus** cannot have an end, because they cannot go offline. An entry with an end cannot become a homepage.
+
+Every entry has what is scheduled, and when what is live goes offline:
+
+```json
+{
+  "ends_at": null,
+  "end_refusal": null,
+  "scheduled": {
+    "id": "sfver_01…",
+    "revision": 3,
+    "starts_at": "2027-01-31T07:00:00.000Z",
+    "ends_at": "2027-02-06T22:00:00.000Z",
+    "scheduled_at": "2027-01-28T12:30:00.000Z",
+    "scheduled_by": { "id": "user_01…", "name": "Anna" },
+    "refusal": null
+  }
+}
+```
+
+**When it is refused at its time,** because another page took the address for example, everything stays as it was, and the admin gets a notification. `refusal`, or `end_refusal` for an end, has the reason as `{ refused_at, code, message, errors }`, with the `errors` of `invalid_content`. It is not tried again until you set a new time.
+
+A scheduled job of Medusa does this every minute, so it needs a server in [the worker mode](https://docs.medusajs.com/learn/production/worker-mode) `shared`, which is the default, or `worker`. What was due while none ran is done when one is back. The workflows are `storefrontStudioScheduleEntryWorkflow`, which has a hook `validate` as the publish has, `storefrontStudioCancelScheduleWorkflow` and `storefrontStudioChangeEndWorkflow`.
 
 ### Old addresses
 
@@ -1123,7 +1213,42 @@ An entry that is not in a list also has the addresses that it had while it was p
 { "old_addresses": [{ "locale": null, "slug": "about", "stopped_at": "2027-01-01T10:00:00.000Z" }] }
 ```
 
-`locale` is `null` for an address of the original, which counts in every language. [A storefront sends visitors](#get-storecontentredirectstypeslug) from there to the page. An address that the page gets back is no longer in the list. `old_addresses` is `null` when it could not be read; the rest of the answer is right, and a change that you sent is saved. Nobody can add or remove one by hand.
+`locale` is `null` for an address of the original, which counts in every language. [A storefront sends visitors](#get-storecontentredirectstypeslug) from there to the page. An address that the page gets back is no longer in the list. `old_addresses` is `null` when it could not be read; the rest of the answer is right, and a change that you sent is saved. Nobody can add or remove one by hand. For any other address there are [redirects](#redirects).
+
+### Redirects
+
+From an old address that no page ever had, such as one of an earlier shop, to where visitors should go:
+
+```json
+{
+  "path": "/shop/towel.html?id=12",
+  "reference": "product",
+  "reference_id": "prod_01…",
+  "sales_channel_id": null
+}
+```
+
+Post this to `/admin/content/redirects`. The answer is `{ redirect }`, with the same keys, `url`, an `id`, `created_at` and `updated_at`. It counts at once.
+
+- **`path`** starts with one `/` and can have parameters. It is the same with and without a slash at the end, encoded or not, and with its parameters in any order, and comes back in one form, without that slash. Capitals count. A visitor can have more parameters than it names: of several redirects, the one that names the most counts.
+- **It leads to a target or to a `url`.** `reference` is what is before the colon in [a link](#write-a-link), such as `page`, `product`, `collection`, `category`, `post` or a type of your store, and `reference_id` the id after it. The target has to exist, but not to be visible yet. `url` is a path, such as `/sale`, or starts with `https://` or `http://`. To change where a redirect leads, send the new target or the new `url` alone.
+- **`sales_channel_id`** is one channel, or `null` for all, which is also what leaving it out means. An address can have one redirect for all channels and one for each. A channel's own counts for a request with that channel alone. It is deleted with the channel.
+- **What is live at an address is not led away from.** The redirect counts when nothing is there any more. Each answer has `hidden_by`: `null`, or what is live at the address in one of the redirect's channels, as `{ type, id, title, sales_channel_ids }`. The last is `null` when that is so in all of the redirect's channels, and has the channels when it is so in some. `GET /admin/content/redirects/address?path=…`, with a `sales_channel_id` for one channel, tells the same of an address that has no redirect yet, and has it as a redirect would in `path`. What a role in Medusa may not see is not told.
+- **The answer to a wrong one** is a `400` with `code: "invalid_redirects"`. `errors` has every problem with its `path`, which is the name of the key, a `code` and a `message`. The codes are `invalid_address`, `homepage_address` for the storefront's `/`, `address_too_long`, `address_in_use`, `invalid_link`, `required`, `circle` for a `url` that leads back in the end, `unknown_channel`, and for a target that does not exist those of [a link](#manage-content).
+
+`GET /admin/content/redirects` returns `{ redirects, count, offset, limit }`. It takes `q`, which looks in the `path` and the `url`, `sales_channel_id` with one value or several, which finds only the channels' own, `reference` with one kind or several, where `address` finds those with a `url`, and `order` with `path` or `created_at`, with a leading `-` for descending. The last one that was added comes first when you leave `order` out.
+
+#### Import redirects from a file
+
+Two requests, as for Medusa's import of products:
+
+1. **Send the file** to `POST /admin/content/redirects/imports`, as `file` in a `multipart/form-data` body. Nothing changes yet. The answer is a `202` with a `transaction_id` and the `summary` of what it would do: how many redirects are `created`, `updated` and `unchanged`, and `left_out`.
+2. **Confirm it** within an hour, with an empty `POST /admin/content/redirects/imports/:transaction_id/confirm`. The import is done when the answer, a `202`, is there. Its `summary` has what was done: the import looks again at what is stored by then. The user who sent the file gets a notification in the admin. A second confirmation gets a `404`.
+
+- **The file** is a CSV file in UTF-8, up to 5 MB and 10,000 lines. Its columns are the old address, where it leads, and the name or the id of a sales channel, or nothing for all. Commas, semicolons and tabs work between them, and the first line can name the columns. Of an old address with a domain, the part after the domain is taken. Where it leads is always a typed address, such as `/products/towel`, which does not follow a product to a new one.
+- **A redirect that is there already** for the address and the channel is changed, so the same file can be imported again.
+- **`left_out`** has each line with a mistake, as `{ line, path, code, with_line }`. The codes are those above, and `repeated`, `leads_to_itself` and `ambiguous_channel` for a name that several channels have. `with_line` is the line that it does not go together with. The other lines are imported.
+- **A file that cannot be read** is refused with a `400` and the code `redirect_file_too_large`, `redirect_file_not_utf8`, `redirect_file_empty`, `redirect_file_too_long` or `redirect_file_open_quote`.
 
 ### Describe a product, a collection or a category
 
@@ -1185,7 +1310,7 @@ A menu is saved, published, restored and translated as a page is. It cannot be u
 | `type` | Entries of one content type, such as `page` |
 | `id` | These entries |
 | `role` | Entries that are used in this role, such as `homepage` or `menu:header`, in any sales channel |
-| `status` | `draft` for not live, `published`, or `changed` for live with changes that are not published |
+| `status` | `draft` for not live, `published`, or `changed` for live with changes that are not published. Entries with [a schedule](#publish-at-a-time) have `scheduled` or, when something was refused at its time, `schedule_failed` instead. Only this filter has these two: the `status` of an entry stays one of the first three |
 | `sales_channel_id` | Entries whose draft is in this channel, also those in all channels |
 | `category_id` | Posts whose draft is in one of these categories, by the ids of their entries |
 | `translations` | `ready` for entries with every text translated and up to date in every language, `not_started` for those without any translation, or `incomplete` for all between |
@@ -1259,7 +1384,7 @@ The parameters have the form of [those for entries](#list-entries):
 | --- | --- |
 | `q` | Products with these words where Medusa's own list looks for them, such as the title, the plain description and a variant's SKU |
 | `id` | These products |
-| `status` | Products whose description is `draft`, `published` or `changed`, or `none` for those without one |
+| `status` | Products whose description is `draft`, `published`, `changed`, `scheduled` or `schedule_failed`, as [for entries](#list-entries), or `none` for those without one |
 
 `id` and `status` also take a list. `order` is `title` or `created_at`, with a `-` before it for descending, and the last created comes first when you leave it out. In a store with Medusa's roles and permissions, a role needs `product:read`, and `sales_channel:read` to get the `sales_channel_ids`.
 
@@ -1519,6 +1644,7 @@ What visitors sent through a contact form. A role of Medusa needs the permission
 | `storefront_studio.entry.unpublished` | A live entry was taken offline |
 | `storefront_studio.entry.deleted` | An entry was deleted |
 | `storefront_studio.placement.changed` | A homepage was set, replaced or removed |
+| `storefront_studio.redirect.created`, `.updated` and `.deleted` | [A redirect](#redirects) was added, changed or deleted. Each has its `{ id }` |
 | `storefront_studio.image.updated` | An alt text of an image was changed, in any language |
 | `storefront_studio.form.submitted` | A visitor sent a message through a contact form |
 
@@ -1628,7 +1754,7 @@ storefrontStudioPublishEntryWorkflow.hooks.validate(async ({ type, content }) =>
 })
 ```
 
-The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow`, `storefrontStudioDeleteImageWorkflow`, `storefrontStudioDeleteFormMessageWorkflow` and `storefrontStudioSubmitFormWorkflow`, which does not check whether the form is live. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
+The other changes are workflows too, exported from `medusa-plugin-storefront-studio/workflows`: `storefrontStudioCreateEntryWorkflow`, `storefrontStudioSaveDraftWorkflow`, `storefrontStudioDuplicateEntryWorkflow`, `storefrontStudioRestoreVersionWorkflow`, `storefrontStudioUnpublishEntryWorkflow`, `storefrontStudioDeleteEntryWorkflow`, `storefrontStudioSetPlacementWorkflow`, `storefrontStudioRemovePlacementWorkflow`, `storefrontStudioRemoveChannelPlacementsWorkflow`, `storefrontStudioUploadImageWorkflow`, which takes the file in base64, `storefrontStudioSaveImageWorkflow`, `storefrontStudioDeleteImageWorkflow`, `storefrontStudioCreateRedirectsWorkflow`, `storefrontStudioUpdateRedirectsWorkflow`, `storefrontStudioDeleteRedirectsWorkflow`, which each take several at once, `storefrontStudioImportRedirectsWorkflow`, which [waits to be confirmed](#import-redirects-from-a-file), `storefrontStudioDeleteFormMessageWorkflow` and `storefrontStudioSubmitFormWorkflow`, which does not check whether the form is live. Use them, and not the plugin's service, to change content from your own code: they check it and send the events.
 
 `storefrontStudioDeleteChannelEntryWorkflow` deletes the [site settings](#site-settings) of a sales channel that is gone. The plugin runs it by itself for each channel that is deleted in Medusa. Run it only for settings that were left over after an error. The server's log then names the channel:
 
@@ -1641,3 +1767,5 @@ const { result } = await storefrontStudioDeleteChannelEntryWorkflow(container).r
 `result.deleted` is what was deleted, or `null`. It does nothing while the channel exists, and refuses a `role` such as `homepage`, whose page is not the channel's own.
 
 `storefrontStudioDeleteRecordEntryWorkflow` does the same for what is for a product, a collection or a category that is gone. Its `input` is `{ type: "category", record_id: "pcat_01…" }`, with the id that the log names.
+
+`storefrontStudioRemoveProductWorkflow` takes a product that is gone out of everything that is live, and returns `{ entry_ids }` with the entries that had it. Drafts keep it, with a warning. The plugin runs it for each product that is deleted in Medusa. Its `input` is `{ product_id: "prod_01…" }`.
