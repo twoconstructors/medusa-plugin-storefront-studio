@@ -3,8 +3,8 @@ import { Button, clx, Drawer, Heading, Skeleton, Text, toast } from "@medusajs/u
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useLocation, useNavigate } from "react-router-dom"
-import { useRefresh } from "../lib/entries"
-import { useLanguages } from "../lib/languages"
+import { useRefresh } from "../lib/api/entries"
+import { useLanguages } from "../lib/api/languages"
 import {
   deleteMessage,
   replyLink,
@@ -12,12 +12,12 @@ import {
   useForbidden,
   useMessage,
   type Message,
-} from "../lib/messages"
-import { useSalesChannels } from "../lib/sales-channels"
+} from "../lib/api/messages"
+import { useSalesChannels } from "../lib/api/sales-channels"
 import { MESSAGES_PATH } from "../lib/sections"
-import { useWholeDate } from "../lib/use-edited-at"
-import { isMissing } from "../lib/use-error-text"
-import { usePageTitle } from "../lib/use-page-title"
+import { useWholeDate } from "../lib/texts/use-edited-at"
+import { isMissing } from "../lib/texts/use-error-text"
+import { usePageTitle } from "../lib/texts/use-page-title"
 import { ConfirmDialog } from "./confirm-dialog"
 import { LoadFailure } from "./load-failure"
 import { MESSAGES_HEADING_ID, messageLinkId } from "./message-list"

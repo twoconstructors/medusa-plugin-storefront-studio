@@ -15,8 +15,8 @@ import {
   loadSettingsSets,
   useRefreshSets,
   type SettingsSets,
-} from "../lib/settings-sets"
-import { useErrorText } from "../lib/use-error-text"
+} from "../lib/api/settings-sets"
+import { useErrorText } from "../lib/texts/use-error-text"
 import { Failure } from "./failure"
 import { focusAddSettings } from "./settings-bar"
 

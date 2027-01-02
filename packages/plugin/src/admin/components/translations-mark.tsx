@@ -1,12 +1,12 @@
 import { Badge, Tooltip } from "@medusajs/ui"
 import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
-import type { Language } from "../lib/languages"
+import type { Language } from "../lib/api/languages"
 import {
   isNotStarted,
   sumUp,
   type LanguageStatus,
-} from "../lib/translation-status"
+} from "../lib/draft/translation-status"
 
 /**
  * How far an entry's translations are, over all languages. A tooltip has those

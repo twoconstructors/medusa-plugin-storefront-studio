@@ -1,9 +1,9 @@
 import { ArrowUturnLeft } from "@medusajs/icons"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
-import { changesOf, withoutAddedParts } from "../lib/changes"
-import type { Undone } from "../lib/draft-store"
-import { useNamedChanges } from "../lib/use-named-changes"
+import { changesOf, withoutAddedParts } from "../lib/draft/changes"
+import type { Undone } from "../lib/draft/draft-store"
+import { useNamedChanges } from "../lib/texts/use-named-changes"
 import { BarButton } from "./preview"
 
 export type UndoKind = "undo" | "redo"

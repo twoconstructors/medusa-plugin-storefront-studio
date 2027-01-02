@@ -9,8 +9,8 @@ import {
   type ReactNode,
 } from "react"
 import { useTranslation } from "react-i18next"
-import { useErrorText } from "../lib/use-error-text"
-import type { ListQuery } from "../lib/use-list-query"
+import { useErrorText } from "../lib/texts/use-error-text"
+import type { ListQuery } from "../lib/hooks/use-list-query"
 
 /** In pixels, for what is said when the list cannot be loaded. */
 const EMPTY_HEIGHT = 240

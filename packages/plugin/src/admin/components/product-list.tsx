@@ -3,24 +3,24 @@ import { clx, Container, Heading, Table, Text } from "@medusajs/ui"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation } from "react-router-dom"
-import type { EntryInList } from "../lib/entries"
-import { useLanguages, type Language } from "../lib/languages"
+import type { EntryInList } from "../lib/api/entries"
+import { useLanguages, type Language } from "../lib/api/languages"
 import {
   descriptionStatuses,
   useDescribedProducts,
   type DescribedProduct,
-} from "../lib/product-descriptions"
+} from "../lib/api/product-descriptions"
 import { editorPath } from "../lib/sections"
-import { useEditedAt } from "../lib/use-edited-at"
-import { isRefusal } from "../lib/use-error-text"
+import { useEditedAt } from "../lib/texts/use-edited-at"
+import { isRefusal } from "../lib/texts/use-error-text"
 import {
   useListQuery,
   type ListFilter,
   type ListQuery,
-} from "../lib/use-list-query"
+} from "../lib/hooks/use-list-query"
 import { visibilityOfProduct } from "../lib/storefronts"
-import { usePageTitle } from "../lib/use-page-title"
-import { useStorefronts } from "../lib/use-storefronts"
+import { usePageTitle } from "../lib/texts/use-page-title"
+import { useStorefronts } from "../lib/api/use-storefronts"
 import { PRODUCTS_HEADING_ID } from "./entry-editor"
 import { ListBar } from "./list-bar"
 import {

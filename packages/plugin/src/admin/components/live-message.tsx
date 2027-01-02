@@ -8,11 +8,11 @@ import {
   type ReactNode,
 } from "react"
 import { useTranslation } from "react-i18next"
-import { recordTexts, type EditedRecord } from "../lib/described-records"
-import { useTextsOf } from "../lib/type-texts"
-import type { Entry } from "../lib/entries"
+import { recordTexts, type EditedRecord } from "../lib/api/described-records"
+import { useTextsOf } from "../lib/texts/type-texts"
+import type { Entry } from "../lib/api/entries"
 import type { Storefront } from "../lib/storefronts"
-import { useLivePage, useLiveRecord } from "../lib/use-storefronts"
+import { useLivePage, useLiveRecord } from "../lib/api/use-storefronts"
 
 /** In milliseconds. Longer than Medusa's own, because there is a link in it. */
 const DURATION = 8_000

@@ -12,8 +12,8 @@ import {
 import { createElement, type ComponentType } from "react"
 import { useTranslation } from "react-i18next"
 import type { TargetKind } from "../../definitions/links"
-import { useDefinitionTexts } from "./definitions"
-import { useDefinitions } from "./entries"
+import { useDefinitionTexts } from "./texts/definitions"
+import { useDefinitions } from "./api/entries"
 
 const ICONS: Record<string, ComponentType> = {
   page: DocumentText,

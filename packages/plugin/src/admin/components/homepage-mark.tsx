@@ -1,9 +1,9 @@
 import { House } from "@medusajs/icons"
 import { Badge, Tooltip } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
-import type { ListedEntry } from "../lib/entries"
-import { isHomepage } from "../lib/homepages"
-import type { SalesChannel } from "../lib/sales-channels"
+import type { ListedEntry } from "../lib/api/entries"
+import { isHomepage } from "../lib/api/homepages"
+import type { SalesChannel } from "../lib/api/sales-channels"
 
 /**
  * Beside the title of a homepage: a house that says where, or on a phone, which

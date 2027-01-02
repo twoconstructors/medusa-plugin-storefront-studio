@@ -26,9 +26,9 @@ import {
   toDocument,
   toValue,
   withoutTables,
-} from "../lib/rich-text";
+} from "../lib/draft/rich-text";
 import { FormField } from "./form-field";
-import { toText } from "../lib/to-text";
+import { toText } from "../lib/draft/to-text";
 
 /** A text with formatting, and above it the buttons for that. */
 export const RichTextField = ({

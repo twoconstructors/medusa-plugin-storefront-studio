@@ -14,10 +14,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { useLocation, useNavigate } from "react-router-dom"
 import { parseTarget, withoutDomain } from "../../definitions/links"
-import { useContentPermissions } from "../lib/content-permissions"
-import { useRefresh } from "../lib/entries"
+import { useContentPermissions } from "../lib/api/content-permissions"
+import { useRefresh } from "../lib/api/entries"
 import { kindKey } from "../lib/link-kinds"
-import { useLinkTargets } from "../lib/link-targets"
+import { useLinkTargets } from "../lib/api/link-targets"
 import {
   isInAll,
   isReached,
@@ -30,13 +30,13 @@ import {
   type HiddenBy,
   type Redirect,
   type RedirectValues,
-} from "../lib/redirects"
-import { useSalesChannels, type SalesChannel } from "../lib/sales-channels"
+} from "../lib/api/redirects"
+import { useSalesChannels, type SalesChannel } from "../lib/api/sales-channels"
 import { NEW_ENTRY, REDIRECTS_PATH } from "../lib/sections"
 import { showsChannels } from "../lib/storefronts"
-import { useTextsOf } from "../lib/type-texts"
-import { isMissing, useErrorText } from "../lib/use-error-text"
-import { useStorefronts } from "../lib/use-storefronts"
+import { useTextsOf } from "../lib/texts/type-texts"
+import { isMissing, useErrorText } from "../lib/texts/use-error-text"
+import { useStorefronts } from "../lib/api/use-storefronts"
 import { ActionButton } from "./action-button"
 import { Failure } from "./failure"
 import { FormField } from "./form-field"

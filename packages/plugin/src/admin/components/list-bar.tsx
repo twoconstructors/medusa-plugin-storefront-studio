@@ -8,7 +8,7 @@ import type {
   ListFilter,
   ListOrder,
   ListQuery,
-} from "../lib/use-list-query"
+} from "../lib/hooks/use-list-query"
 import { ListFilters } from "./list-filters"
 
 /** How long a pause in typing starts the search, in milliseconds. */

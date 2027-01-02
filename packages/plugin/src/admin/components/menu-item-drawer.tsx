@@ -3,11 +3,11 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
 import { parseTarget } from "../../definitions/links"
-import type { EditedItem } from "../lib/blocks"
-import { itemFieldPath, translationPath } from "../lib/draft-parts"
-import type { Languages } from "../lib/languages"
+import type { EditedItem } from "../lib/draft/blocks"
+import { itemFieldPath, translationPath } from "../lib/draft/draft-parts"
+import type { Languages } from "../lib/api/languages"
 import { kindKey } from "../lib/link-kinds"
-import { useLinkTargets, type LinkTargets } from "../lib/link-targets"
+import { useLinkTargets, type LinkTargets } from "../lib/api/link-targets"
 import {
   LABEL,
   LINK,
@@ -15,9 +15,9 @@ import {
   namedItem,
   nameIn,
   type NamedItem,
-} from "../lib/menu-names"
-import { useTextsOf } from "../lib/type-texts"
-import { asShown } from "../lib/use-page-title"
+} from "../lib/texts/menu-names"
+import { useTextsOf } from "../lib/texts/type-texts"
+import { asShown } from "../lib/texts/use-page-title"
 import { ActionButton } from "./action-button"
 import { CONTROL, focusField, FormField } from "./form-field"
 import {

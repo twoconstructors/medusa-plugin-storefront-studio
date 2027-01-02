@@ -1,8 +1,8 @@
 import { toast } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
-import { deleteForGood } from "../lib/entries"
-import { menuAt, useMenuTitle, type KnownMenu, type Menus } from "../lib/menus"
-import { isChannelGone } from "../lib/sales-channels"
+import { deleteForGood } from "../lib/api/entries"
+import { menuAt, useMenuTitle, type KnownMenu, type Menus } from "../lib/api/menus"
+import { isChannelGone } from "../lib/api/sales-channels"
 import { ConfirmByNameDialog, type DialogProps } from "./confirm-dialog"
 
 /** Asks before a menu is deleted, and says what storefronts have in its place then. */

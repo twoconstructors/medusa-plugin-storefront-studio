@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
-import type { ReferenceNames } from "../lib/products"
+import type { ReferenceNames } from "../lib/api/products"
 import type { ReferenceKind } from "../lib/references"
-import { useErrorText } from "../lib/use-error-text"
+import { useErrorText } from "../lib/texts/use-error-text"
 import { ActionButton } from "./action-button"
 
 /** Below a field whose names could not be loaded. The choice itself is there. */

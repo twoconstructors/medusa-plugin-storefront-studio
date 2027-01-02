@@ -18,36 +18,36 @@ import {
   keyNear,
   type EditedItem,
   type EditedValues,
-} from "../lib/blocks"
+} from "../lib/draft/blocks"
 import {
   emptyValue,
   itemDefinition,
   useDefinitionTexts,
-} from "../lib/definitions"
+} from "../lib/texts/definitions"
 import {
   itemFieldPath,
   localeOf,
   ownFieldPath,
   wholeAt,
-} from "../lib/draft-parts"
-import type { DraftStore, Undone } from "../lib/draft-store"
-import { EditedTypeContext } from "../lib/edited-type"
+} from "../lib/draft/draft-parts"
+import type { DraftStore, Undone } from "../lib/draft/draft-store"
+import { EditedTypeContext } from "../lib/draft/edited-type"
 import {
   createDefaultSettings,
   sendSettings,
   useOpenedSettings,
   type OpenedEntry,
-} from "../lib/entries"
-import { shownPath, type Place } from "../lib/places"
+} from "../lib/api/entries"
+import { shownPath, type Place } from "../lib/draft/places"
 import { returnFocusTo } from "../lib/return-focus"
 import { markOf } from "../lib/schedule"
 import { SETTINGS_PATH, settingsChannelOf } from "../lib/sections"
 import { SETTINGS_GROUPS } from "../lib/settings-groups"
-import { useSettingsSets, type SettingsSets } from "../lib/settings-sets"
-import { useItemName } from "../lib/use-block-name"
-import { useContentErrorText } from "../lib/use-content-error-text"
-import { useEditorLanguages } from "../lib/use-editor-languages"
-import { LanguagesContext } from "../lib/use-readable"
+import { useSettingsSets, type SettingsSets } from "../lib/api/settings-sets"
+import { useItemName } from "../lib/texts/use-block-name"
+import { useContentErrorText } from "../lib/texts/use-content-error-text"
+import { useEditorLanguages } from "../lib/hooks/use-editor-languages"
+import { LanguagesContext } from "../lib/texts/use-readable"
 import { AddSettingsDrawer } from "./add-settings-drawer"
 import { DefinitionFields, FieldControl } from "./definition-fields"
 import { DeleteSettingsDialog } from "./delete-settings-dialog"

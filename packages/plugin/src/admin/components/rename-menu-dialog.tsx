@@ -1,7 +1,7 @@
 import { Input, Label } from "@medusajs/ui"
 import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { asShown } from "../lib/use-page-title"
+import { asShown } from "../lib/texts/use-page-title"
 import { ConfirmDialog, type DialogProps } from "./confirm-dialog"
 
 /** Changes the name of a menu, which is a part of its draft. */

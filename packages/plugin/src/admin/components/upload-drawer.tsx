@@ -1,8 +1,8 @@
 import { Button, Drawer, Heading } from "@medusajs/ui"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
-import type { ImageUploads, ListedImage } from "../lib/images"
-import type { Upload } from "../lib/upload-queue"
+import type { ImageUploads, ListedImage } from "../lib/api/images"
+import type { Upload } from "../lib/api/upload-queue"
 import { FileDrop } from "./file-drop"
 import { UploadList } from "./upload-list"
 

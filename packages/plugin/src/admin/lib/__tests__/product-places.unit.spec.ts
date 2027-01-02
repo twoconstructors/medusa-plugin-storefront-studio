@@ -1,8 +1,8 @@
 /// <reference types="jest" />
 import type { DefinitionDescription } from "../../../definitions"
-import { withKey } from "../blocks"
-import { blockFieldPath, translationPath, type EditedContent } from "../draft-parts"
-import { nextMissing, placesOf } from "../places"
+import { withKey } from "../draft/blocks"
+import { blockFieldPath, translationPath, type EditedContent } from "../draft/draft-parts"
+import { nextMissing, placesOf } from "../draft/places"
 
 const define = (type: string, name: string): DefinitionDescription => ({
   type,

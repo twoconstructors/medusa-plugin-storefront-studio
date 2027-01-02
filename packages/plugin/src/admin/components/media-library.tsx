@@ -7,9 +7,9 @@ import {
   useImages,
   useImageUploads,
   type ListedImage,
-} from "../lib/images"
-import { isRunning, type ChosenFile, type Upload } from "../lib/upload-queue"
-import { useListQuery } from "../lib/use-list-query"
+} from "../lib/api/images"
+import { isRunning, type ChosenFile, type Upload } from "../lib/api/upload-queue"
+import { useListQuery } from "../lib/hooks/use-list-query"
 import { useFileDrop } from "./file-drop"
 import { ImageLink } from "./image-grid"
 import {

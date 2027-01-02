@@ -21,29 +21,29 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
 import { withoutReplaces } from "../../definitions/replaces"
-import { changesOf, withoutAddedParts, type Change } from "../lib/changes"
+import { changesOf, withoutAddedParts, type Change } from "../lib/draft/changes"
 import {
   partsOf,
   translationPath,
   withParts,
   type DraftParts,
   type EditedContent,
-} from "../lib/draft-parts"
-import { contentBeside } from "../lib/draft-store"
+} from "../lib/draft/draft-parts"
+import { contentBeside } from "../lib/draft/draft-store"
 import { useChannelNames } from "../lib/channel-names"
-import { recordTexts, type EditedRecord } from "../lib/described-records"
-import { useTypeTexts } from "../lib/type-texts"
+import { recordTexts, type EditedRecord } from "../lib/api/described-records"
+import { useTypeTexts } from "../lib/texts/type-texts"
 import {
   useLiveVersion,
   type Entry,
   type PublishedVersion,
-} from "../lib/entries"
-import { POST } from "../lib/edited-type"
-import { isSame } from "../lib/is-same"
-import type { Languages } from "../lib/languages"
-import { useCategoryNames, usePostCategories } from "../lib/post-categories"
-import type { LanguageStatus } from "../lib/translation-status"
-import { useAddressOf } from "../lib/use-address-of"
+} from "../lib/api/entries"
+import { POST } from "../lib/draft/edited-type"
+import { isSame } from "../lib/draft/is-same"
+import type { Languages } from "../lib/api/languages"
+import { useCategoryNames, usePostCategories } from "../lib/api/post-categories"
+import type { LanguageStatus } from "../lib/draft/translation-status"
+import { useAddressOf } from "../lib/hooks/use-address-of"
 import { toDay } from "../lib/date-filter"
 import {
   isToCome,
@@ -56,9 +56,9 @@ import {
   useScheduledAt,
   useSince,
   useWordList,
-} from "../lib/use-edited-at"
-import { useErrorText } from "../lib/use-error-text"
-import { useSummaryLines, type SummaryLine } from "../lib/use-summary-lines"
+} from "../lib/texts/use-edited-at"
+import { useErrorText } from "../lib/texts/use-error-text"
+import { useSummaryLines, type SummaryLine } from "../lib/texts/use-summary-lines"
 import { ActionButton } from "./action-button"
 import { TypeIcon } from "./block-picture"
 import { PUBLISH_BUTTON_ID } from "./editor-header"

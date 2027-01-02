@@ -35,7 +35,7 @@ import {
   placeInColumn,
   type Places,
 } from "../lib/dragging"
-import { useNextFocus } from "../lib/use-next-focus"
+import { useNextFocus } from "../lib/hooks/use-next-focus"
 import { MOVE_KEYS } from "./place-menu"
 
 /** A click is not a drag, also when the hand is not quite still. */

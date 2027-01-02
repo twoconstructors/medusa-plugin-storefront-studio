@@ -2,9 +2,9 @@ import { Checkbox, CommandBar, Table, toast } from "@medusajs/ui"
 import { useMutation } from "@tanstack/react-query"
 import { useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { MAX_BATCH } from "../lib/batch"
-import { isMissing, useErrorText } from "../lib/use-error-text"
-import type { Selection } from "../lib/use-selection"
+import { MAX_BATCH } from "../lib/api/batch"
+import { isMissing, useErrorText } from "../lib/texts/use-error-text"
+import type { Selection } from "../lib/hooks/use-selection"
 import { ConfirmDialog } from "./confirm-dialog"
 
 /** Above the checkboxes of the rows. */

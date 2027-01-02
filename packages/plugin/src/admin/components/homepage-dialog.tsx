@@ -12,16 +12,16 @@ import {
 import { useMutation } from "@tanstack/react-query"
 import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useRefresh, type ListedEntry } from "../lib/entries"
+import { useRefresh, type ListedEntry } from "../lib/api/entries"
 import {
   removeHomepage,
   setHomepage,
   useHomepages,
   type Homepage,
-} from "../lib/homepages"
-import { useSalesChannels } from "../lib/sales-channels"
-import { useErrorText } from "../lib/use-error-text"
-import { usePageTitle } from "../lib/use-page-title"
+} from "../lib/api/homepages"
+import { useSalesChannels } from "../lib/api/sales-channels"
+import { useErrorText } from "../lib/texts/use-error-text"
+import { usePageTitle } from "../lib/texts/use-page-title"
 import type { DialogProps } from "./confirm-dialog"
 import { Failure } from "./failure"
 

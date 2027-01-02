@@ -20,27 +20,27 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 import { isRecordKind } from "../../definitions/records"
-import { useTypeTexts } from "../lib/type-texts"
+import { useTypeTexts } from "../lib/texts/type-texts"
 import { createLimit } from "../lib/create-limit"
 import {
   recordTexts,
   type DescribedRecord,
   type EditedRecord,
-} from "../lib/described-records"
+} from "../lib/api/described-records"
 import {
   createPreviewToken,
   type Entry,
   type PublishedVersion,
-} from "../lib/entries"
-import { keepToken } from "../lib/keep-token"
+} from "../lib/api/entries"
+import { keepToken } from "../lib/api/keep-token"
 import {
   pageAddress,
   previewAddress,
   recordAddress,
   type Storefront,
 } from "../lib/storefronts"
-import { useErrorText } from "../lib/use-error-text"
-import { useIsHomepageOf, type ShownStorefronts } from "../lib/use-storefronts"
+import { useErrorText } from "../lib/texts/use-error-text"
+import { useIsHomepageOf, type ShownStorefronts } from "../lib/api/use-storefronts"
 import { PreviewSetupDrawer } from "./preview-setup-drawer"
 import { StorefrontSelect } from "./storefront-select"
 import { isRecord } from "../../definitions/is-record"

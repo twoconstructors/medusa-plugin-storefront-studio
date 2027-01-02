@@ -7,16 +7,16 @@ import {
 import { Button, IconButton } from "@medusajs/ui"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
-import type { ImageUploads, ListedImage } from "../lib/images"
+import type { ImageUploads, ListedImage } from "../lib/api/images"
 import {
   canSendAgain,
   isRunning,
   type Upload,
   type UploadFailure,
-} from "../lib/upload-queue"
-import { toLocale } from "../lib/use-edited-at"
-import { useCodeText } from "../lib/use-error-text"
-import { asShown } from "../lib/use-page-title"
+} from "../lib/api/upload-queue"
+import { toLocale } from "../lib/texts/use-edited-at"
+import { useCodeText } from "../lib/texts/use-error-text"
+import { asShown } from "../lib/texts/use-page-title"
 
 type ImageUpload = Upload<ListedImage>
 

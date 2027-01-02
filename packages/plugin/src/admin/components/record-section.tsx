@@ -9,28 +9,28 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
-import { useContentPermissions } from "../lib/content-permissions"
-import { labelFromName, useDefinitionTexts } from "../lib/definitions"
+import { useContentPermissions } from "../lib/api/content-permissions"
+import { labelFromName, useDefinitionTexts } from "../lib/texts/definitions"
 import {
   recordTexts,
   useRecordOnItsPage,
   type DescribedRecord,
-} from "../lib/described-records"
-import { useDefinitions } from "../lib/entries"
-import { useUserId } from "../lib/images"
-import { useLanguages } from "../lib/languages"
-import type { DescriptionInList } from "../lib/product-descriptions"
+} from "../lib/api/described-records"
+import { useDefinitions } from "../lib/api/entries"
+import { useUserId } from "../lib/api/images"
+import { useLanguages } from "../lib/api/languages"
+import type { DescriptionInList } from "../lib/api/product-descriptions"
 import { takeReturnedFocus } from "../lib/return-focus"
 import {
   editorPath,
   medusaRecordPath,
   openedFromState,
 } from "../lib/sections"
-import { textStartOf } from "../lib/text-start"
-import { useEditedAt, useWordList } from "../lib/use-edited-at"
-import { isRefusal, useErrorText } from "../lib/use-error-text"
-import { usePageTitle } from "../lib/use-page-title"
-import { useWriteFor } from "../lib/use-write-for"
+import { textStartOf } from "../lib/draft/text-start"
+import { useEditedAt, useWordList } from "../lib/texts/use-edited-at"
+import { isRefusal, useErrorText } from "../lib/texts/use-error-text"
+import { usePageTitle } from "../lib/texts/use-page-title"
+import { useWriteFor } from "../lib/api/use-write-for"
 import { ActionButton } from "./action-button"
 import { Notice } from "./notice"
 import { RecordActions, type RecordDialog } from "./record-actions"

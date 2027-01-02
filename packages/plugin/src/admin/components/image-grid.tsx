@@ -2,9 +2,9 @@ import { Skeleton } from "@medusajs/ui"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation } from "react-router-dom"
-import type { ListedImage } from "../lib/images"
+import type { ListedImage } from "../lib/api/images"
 import { MEDIA_PATH } from "../lib/sections"
-import { asShown } from "../lib/use-page-title"
+import { asShown } from "../lib/texts/use-page-title"
 
 /** To find an image again after its drawer, also when the list was loaded again. */
 export const imageLinkId = (imageId: string) => `sfs-image-${imageId}`

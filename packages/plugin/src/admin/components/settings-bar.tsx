@@ -2,17 +2,17 @@ import { BuildingStorefront, Plus, Trash } from "@medusajs/icons"
 import { Select } from "@medusajs/ui"
 import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
-import { useContentPermissions } from "../lib/content-permissions"
-import type { Entry } from "../lib/entries"
+import { useContentPermissions } from "../lib/api/content-permissions"
+import type { Entry } from "../lib/api/entries"
 import { takeReturnedFocus } from "../lib/return-focus"
-import type { SalesChannel } from "../lib/sales-channels"
+import type { SalesChannel } from "../lib/api/sales-channels"
 import { settingsChannelOf } from "../lib/sections"
 import {
   usersOfDefault,
   type SettingsSet,
   type SettingsSets,
-} from "../lib/settings-sets"
-import { useWordList } from "../lib/use-edited-at"
+} from "../lib/api/settings-sets"
+import { useWordList } from "../lib/texts/use-edited-at"
 import { ActionButton } from "./action-button"
 import { MenuAction } from "./menu-action"
 import { focusRowMenu, RowMenu } from "./row-menu"

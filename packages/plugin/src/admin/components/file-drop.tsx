@@ -11,7 +11,7 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 import { imageTypes } from "../../images/formats"
-import type { ChosenFile } from "../lib/upload-queue"
+import type { ChosenFile } from "../lib/api/upload-queue"
 
 /**
  * Takes files, chosen by a click or dropped on what gets `target`, and images unless

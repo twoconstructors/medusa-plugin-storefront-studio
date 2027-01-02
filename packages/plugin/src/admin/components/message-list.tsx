@@ -9,17 +9,17 @@ import {
   useForbidden,
   useMessages,
   type Message,
-} from "../lib/messages"
-import { useSalesChannels } from "../lib/sales-channels"
+} from "../lib/api/messages"
+import { useSalesChannels } from "../lib/api/sales-channels"
 import { MESSAGES_PATH } from "../lib/sections"
-import { useReceivedAt } from "../lib/use-edited-at"
+import { useReceivedAt } from "../lib/texts/use-edited-at"
 import {
   useListQuery,
   type ListFilter,
   type ListQuery,
-} from "../lib/use-list-query"
-import { asShown, usePageTitle } from "../lib/use-page-title"
-import { useSelection, type Selection } from "../lib/use-selection"
+} from "../lib/hooks/use-list-query"
+import { asShown, usePageTitle } from "../lib/texts/use-page-title"
+import { useSelection, type Selection } from "../lib/hooks/use-selection"
 import { ListBar } from "./list-bar"
 import {
   EmptyList,

@@ -39,9 +39,9 @@ import {
   type Row,
   type TreeMove,
   type TreePlace,
-} from "../lib/menu-tree"
+} from "../lib/draft/menu-tree"
 import { insideList, placeInColumn } from "../lib/dragging"
-import { useNextFocus } from "../lib/use-next-focus"
+import { useNextFocus } from "../lib/hooks/use-next-focus"
 import { MenuAction } from "./menu-action"
 import { isApple } from "./place-menu"
 import { RowMenu } from "./row-menu"

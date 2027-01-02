@@ -10,8 +10,8 @@ import {
 import type { FieldDescription } from "../../definitions"
 import { isRecordKind, recordIn, recordKinds } from "../../definitions/records"
 import { suggestSlug } from "../../definitions/slug"
-import { addressesElsewhere } from "../lib/address-problems"
-import { itemsOf, keyNear } from "../lib/blocks"
+import { addressesElsewhere } from "../lib/draft/address-problems"
+import { itemsOf, keyNear } from "../lib/draft/blocks"
 import {
   blockFieldPath,
   blockLocalesPath,
@@ -23,13 +23,13 @@ import {
   translationPath,
   wholeAt,
   type EditedContent,
-} from "../lib/draft-parts"
+} from "../lib/draft/draft-parts"
 import {
   recordTexts,
   useEditedRecord,
   type EditedRecord,
-} from "../lib/described-records"
-import type { Undone } from "../lib/draft-store"
+} from "../lib/api/described-records"
+import type { Undone } from "../lib/draft/draft-store"
 import { isDragging } from "../lib/dragging"
 import {
   EditedTypeContext,
@@ -39,7 +39,7 @@ import {
   POST,
   POST_CATEGORY,
   type EditedType,
-} from "../lib/edited-type"
+} from "../lib/draft/edited-type"
 import {
   sendDraft,
   useOpenedEntry,
@@ -47,11 +47,11 @@ import {
   useVersion,
   type LoadedEntry,
   type OpenedEntry,
-} from "../lib/entries"
-import { isHomepage } from "../lib/homepages"
+} from "../lib/api/entries"
+import { isHomepage } from "../lib/api/homepages"
 import { ImageSavedContext } from "../lib/image-saved"
-import { asOwner } from "../lib/leftovers"
-import { placesOf, shownPath, type Place } from "../lib/places"
+import { asOwner } from "../lib/draft/leftovers"
+import { placesOf, shownPath, type Place } from "../lib/draft/places"
 import { returnFocusTo } from "../lib/return-focus"
 import {
   editorPath,
@@ -59,13 +59,13 @@ import {
   medusaRecordPath,
   openedFromIn,
 } from "../lib/sections"
-import { useEditorLanguages } from "../lib/use-editor-languages"
-import { isMissing } from "../lib/use-error-text"
-import { useExamples, useTextsOf, useTypeTexts } from "../lib/type-texts"
-import { useAddressOf } from "../lib/use-address-of"
-import { asShown } from "../lib/use-page-title"
-import { LanguagesContext } from "../lib/use-readable"
-import { useShownStorefronts } from "../lib/use-storefronts"
+import { useEditorLanguages } from "../lib/hooks/use-editor-languages"
+import { isMissing } from "../lib/texts/use-error-text"
+import { useExamples, useTextsOf, useTypeTexts } from "../lib/texts/type-texts"
+import { useAddressOf } from "../lib/hooks/use-address-of"
+import { asShown } from "../lib/texts/use-page-title"
+import { LanguagesContext } from "../lib/texts/use-readable"
+import { useShownStorefronts } from "../lib/api/use-storefronts"
 import { AddressField, AddressSettings } from "./address-field"
 import { BlockList, blockButton, blockMenuButton } from "./block-list"
 import { ChannelsField } from "./channels-field"
@@ -105,7 +105,7 @@ import { StorefrontSelect } from "./storefront-select"
 import { TranslationField, TranslationFields } from "./translation-fields"
 import { UndoButtons } from "./undo-buttons"
 import { VersionBar } from "./version-bar"
-import { toText } from "../lib/to-text"
+import { toText } from "../lib/draft/to-text"
 
 /** The tab that has no form. */
 const HISTORY = "history"

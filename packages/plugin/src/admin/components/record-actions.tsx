@@ -1,9 +1,9 @@
 import { EyeSlash, Trash } from "@medusajs/icons"
 import { useTranslation } from "react-i18next"
-import { useContentPermissions } from "../lib/content-permissions"
-import { recordTexts, type DescribedRecord } from "../lib/described-records"
-import type { EntryInList } from "../lib/entries"
-import { usePageTitle } from "../lib/use-page-title"
+import { useContentPermissions } from "../lib/api/content-permissions"
+import { recordTexts, type DescribedRecord } from "../lib/api/described-records"
+import type { EntryInList } from "../lib/api/entries"
+import { usePageTitle } from "../lib/texts/use-page-title"
 import { MenuAction } from "./menu-action"
 import { RowMenu } from "./row-menu"
 

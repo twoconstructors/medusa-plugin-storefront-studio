@@ -9,12 +9,12 @@ import {
   changeSchedule,
   loadEntry,
   type Entry,
-} from "../lib/entries"
+} from "../lib/api/entries"
 import { problemWithEnd, problemWithTimes } from "../lib/schedule"
-import { useTypeTexts } from "../lib/type-texts"
-import { useScheduledAt } from "../lib/use-edited-at"
-import { useErrorText } from "../lib/use-error-text"
-import { useScheduleErrorText } from "../lib/use-schedule-error-text"
+import { useTypeTexts } from "../lib/texts/type-texts"
+import { useScheduledAt } from "../lib/texts/use-edited-at"
+import { useErrorText } from "../lib/texts/use-error-text"
+import { useScheduleErrorText } from "../lib/texts/use-schedule-error-text"
 import { ActionButton } from "./action-button"
 import { Failure } from "./failure"
 import { TimeField, ZoneHint } from "./schedule-times"

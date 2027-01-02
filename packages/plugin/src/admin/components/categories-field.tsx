@@ -2,15 +2,15 @@ import { CheckMini, Plus, XMarkMini } from "@medusajs/icons"
 import { Badge, Button, Input, Popover, Text } from "@medusajs/ui"
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useContentPermissions } from "../lib/content-permissions"
+import { useContentPermissions } from "../lib/api/content-permissions"
 import {
   useCategoryNames,
   useCreateCategory,
   usePostCategories,
-} from "../lib/post-categories"
-import { useErrorText } from "../lib/use-error-text"
-import { useNextFocus } from "../lib/use-next-focus"
-import { asShown, usePageTitle } from "../lib/use-page-title"
+} from "../lib/api/post-categories"
+import { useErrorText } from "../lib/texts/use-error-text"
+import { useNextFocus } from "../lib/hooks/use-next-focus"
+import { asShown, usePageTitle } from "../lib/texts/use-page-title"
 import { ActionButton } from "./action-button"
 import { ErrorHint, type ControlProps } from "./form-field"
 import { isFoundBy, moveWithArrows, Option } from "./list-filters"

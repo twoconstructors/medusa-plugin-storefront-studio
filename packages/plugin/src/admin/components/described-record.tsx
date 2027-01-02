@@ -5,7 +5,7 @@ import {
   recordTexts,
   type DescribedRecord,
   type EditedRecord,
-} from "../lib/described-records"
+} from "../lib/api/described-records"
 import { KindIcon } from "../lib/link-kinds"
 import { medusaRecordPath } from "../lib/sections"
 import { InfoCard } from "./info-card"

@@ -10,17 +10,17 @@ import {
 } from "@medusajs/ui"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { useContentPermissions } from "../lib/content-permissions"
-import { useRefresh } from "../lib/entries"
+import { useContentPermissions } from "../lib/api/content-permissions"
+import { useRefresh } from "../lib/api/entries"
 import {
   checkRedirectFile,
   importRedirects,
   type CheckedFile,
   type ImportSummary,
   type LeftOut,
-} from "../lib/redirects"
+} from "../lib/api/redirects"
 import { IMPORT } from "../lib/sections"
-import { isMissing, isRefusal, useErrorText } from "../lib/use-error-text"
+import { isMissing, isRefusal, useErrorText } from "../lib/texts/use-error-text"
 import { ActionButton } from "./action-button"
 import { Failure } from "./failure"
 import { DropButton, useFileDrop } from "./file-drop"

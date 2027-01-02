@@ -1,10 +1,10 @@
 import { ArrowDown } from "@medusajs/icons"
 import { Text } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
-import { useTypeTexts } from "../lib/type-texts"
-import type { Language } from "../lib/languages"
-import type { LanguageStatus } from "../lib/translation-status"
-import { useOriginalText } from "../lib/use-original-text"
+import { useTypeTexts } from "../lib/texts/type-texts"
+import type { Language } from "../lib/api/languages"
+import type { LanguageStatus } from "../lib/draft/translation-status"
+import { useOriginalText } from "../lib/texts/use-original-text"
 import { ActionButton } from "./action-button"
 
 /** How many texts of the page are translated, and the way to the next one. */

@@ -1,5 +1,5 @@
-import type { DescribedRecord } from "./described-records"
-import type { DescribedProduct } from "./product-descriptions"
+import type { DescribedRecord } from "./api/described-records"
+import type { DescribedProduct } from "./api/product-descriptions"
 
 /** A site that can show a draft, as the plugin's option names it. */
 export type Storefront = {

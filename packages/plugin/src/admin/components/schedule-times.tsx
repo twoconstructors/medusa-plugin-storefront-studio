@@ -1,7 +1,7 @@
 import { DatePicker, RadioGroup } from "@medusajs/ui"
 import { useId, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { useTimeZone } from "../lib/use-edited-at"
+import { useTimeZone } from "../lib/texts/use-edited-at"
 import { ErrorHint } from "./form-field"
 
 export type When = "now" | "later"

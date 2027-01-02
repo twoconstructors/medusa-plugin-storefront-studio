@@ -1,9 +1,9 @@
 import { Switch } from "@medusajs/ui"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
-import { translationPath } from "../lib/draft-parts"
-import type { Language } from "../lib/languages"
-import { useTypeTexts } from "../lib/type-texts"
+import { translationPath } from "../lib/draft/draft-parts"
+import type { Language } from "../lib/api/languages"
+import { useTypeTexts } from "../lib/texts/type-texts"
 
 /** Switches the page on or off in the language that is chosen. The original is always on. */
 export const LanguageSwitch = ({

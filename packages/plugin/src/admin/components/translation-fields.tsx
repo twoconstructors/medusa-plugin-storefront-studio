@@ -12,22 +12,22 @@ import type {
   TranslatedText,
 } from "../../definitions"
 import { textState, type TextCounts } from "../../definitions/translation-counts"
-import { useDefinitionTexts, type DefinitionGroup } from "../lib/definitions"
+import { useDefinitionTexts, type DefinitionGroup } from "../lib/texts/definitions"
 import {
   partOf,
   translationOf,
   translationPath,
   type EditedContent,
-} from "../lib/draft-parts"
-import { useHasTargets } from "../lib/edited-type"
-import { useImageNames } from "../lib/images"
-import type { Language } from "../lib/languages"
-import { useLinkTargets } from "../lib/link-targets"
-import type { Edit } from "../lib/medusa-edits"
-import { isUnshowable } from "../lib/misfits"
-import { plainTextOf } from "../lib/plain-rich-text"
-import { useOriginalText } from "../lib/use-original-text"
-import { useReadable } from "../lib/use-readable"
+} from "../lib/draft/draft-parts"
+import { useHasTargets } from "../lib/draft/edited-type"
+import { useImageNames } from "../lib/api/images"
+import type { Language } from "../lib/api/languages"
+import { useLinkTargets } from "../lib/api/link-targets"
+import type { Edit } from "../lib/draft/medusa-edits"
+import { isUnshowable } from "../lib/draft/misfits"
+import { plainTextOf } from "../lib/draft/plain-rich-text"
+import { useOriginalText } from "../lib/texts/use-original-text"
+import { useReadable } from "../lib/texts/use-readable"
 import { FieldControl, rowsIn } from "./definition-fields"
 import { EditChoice, TwoVersions, type SettleEdit } from "./edit-choice"
 import { focusField, FormField } from "./form-field"

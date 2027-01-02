@@ -3,21 +3,21 @@ import { useMutation } from "@tanstack/react-query"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
-import { changesOf } from "../lib/changes"
-import type { DraftState } from "../lib/draft-store"
-import { DRAFT_FORM } from "../lib/edited-type"
+import { changesOf } from "../lib/draft/changes"
+import type { DraftState } from "../lib/draft/draft-store"
+import { DRAFT_FORM } from "../lib/draft/edited-type"
 import {
   loadEntry,
   toFailure,
   type Entry,
   type LoadedEntry,
-} from "../lib/entries"
-import { useCopy } from "../lib/use-copy"
-import { useErrorText } from "../lib/use-error-text"
-import { useFailureText } from "../lib/use-failure-text"
-import { useNamedChanges } from "../lib/use-named-changes"
+} from "../lib/api/entries"
+import { useCopy } from "../lib/hooks/use-copy"
+import { useErrorText } from "../lib/texts/use-error-text"
+import { useFailureText } from "../lib/texts/use-failure-text"
+import { useNamedChanges } from "../lib/texts/use-named-changes"
 import { Failure } from "./failure"
-import { useTypeTexts } from "../lib/type-texts"
+import { useTypeTexts } from "../lib/texts/type-texts"
 
 /**
  * Lists the changes that are not saved, so that their texts can be copied. When

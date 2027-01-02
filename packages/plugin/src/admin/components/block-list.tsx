@@ -19,8 +19,8 @@ import {
   moved,
   newBlock,
   type EditedBlock,
-} from "../lib/blocks"
-import { isInUse, useDefinitionTexts } from "../lib/definitions"
+} from "../lib/draft/blocks"
+import { isInUse, useDefinitionTexts } from "../lib/texts/definitions"
 import {
   blockFieldPath,
   blockLocalesPath,
@@ -29,15 +29,15 @@ import {
   isInBlock,
   localeOf,
   withTranslatedTexts,
-} from "../lib/draft-parts"
-import type { DraftStore } from "../lib/draft-store"
-import { useTypeTexts } from "../lib/type-texts"
-import { countBlock, isShownIn } from "../lib/places"
+} from "../lib/draft/draft-parts"
+import type { DraftStore } from "../lib/draft/draft-store"
+import { useTypeTexts } from "../lib/texts/type-texts"
+import { countBlock, isShownIn } from "../lib/draft/places"
 import { idsIn } from "../lib/references"
-import { useBlockName } from "../lib/use-block-name"
-import { inSentence } from "../lib/use-content-error-text"
-import { useNextFocus } from "../lib/use-next-focus"
-import { useShownText } from "../lib/use-shown-text"
+import { useBlockName } from "../lib/texts/use-block-name"
+import { inSentence } from "../lib/texts/use-content-error-text"
+import { useNextFocus } from "../lib/hooks/use-next-focus"
+import { useShownText } from "../lib/texts/use-shown-text"
 import { AddBlockDrawer } from "./add-block-drawer"
 import { AskPrompt } from "./ask-prompt"
 import { useBlockLanguages } from "./block-languages"

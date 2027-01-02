@@ -16,12 +16,12 @@ import {
   isInUse,
   useDefinitionTexts,
   type DefinitionGroup,
-} from "../lib/definitions"
-import { useHasTargets } from "../lib/edited-type"
-import { fieldRows } from "../lib/field-rows"
-import { isUnshowable, misfitOf } from "../lib/misfits"
+} from "../lib/texts/definitions"
+import { useHasTargets } from "../lib/draft/edited-type"
+import { fieldRows } from "../lib/draft/field-rows"
+import { isUnshowable, misfitOf } from "../lib/draft/misfits"
 import { idsIn } from "../lib/references"
-import { typedNumber } from "../lib/typed-number"
+import { typedNumber } from "../lib/draft/typed-number"
 import { CategoriesField } from "./categories-field"
 import { CollectionField } from "./collection-field"
 import { DateField } from "./date-field"

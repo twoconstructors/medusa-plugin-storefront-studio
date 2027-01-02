@@ -9,7 +9,7 @@ import {
   type ComponentProps,
 } from "react"
 import { useTranslation } from "react-i18next"
-import { useFirstQuestion } from "../lib/first-question"
+import { useFirstQuestion } from "../lib/hooks/first-question"
 import { ImageSavedContext } from "../lib/image-saved"
 import {
   mediaUploads,
@@ -17,15 +17,15 @@ import {
   useImageUploads,
   useSaveImage,
   type ListedImage,
-} from "../lib/images"
-import { useLanguages } from "../lib/languages"
-import { withShortNames } from "../lib/short-names"
-import type { ChosenFile } from "../lib/upload-queue"
-import { isMissing } from "../lib/use-error-text"
-import { useImageFailureText } from "../lib/use-image-failure-text"
-import { useDialogListQuery } from "../lib/use-list-query"
-import { useOriginalText } from "../lib/use-original-text"
-import { asShown } from "../lib/use-page-title"
+} from "../lib/api/images"
+import { useLanguages } from "../lib/api/languages"
+import { withShortNames } from "../lib/texts/short-names"
+import type { ChosenFile } from "../lib/api/upload-queue"
+import { isMissing } from "../lib/texts/use-error-text"
+import { useImageFailureText } from "../lib/texts/use-image-failure-text"
+import { useDialogListQuery } from "../lib/hooks/use-list-query"
+import { useOriginalText } from "../lib/texts/use-original-text"
+import { asShown } from "../lib/texts/use-page-title"
 import { ActionButton } from "./action-button"
 import { AskPrompt } from "./ask-prompt"
 import { useFileDrop } from "./file-drop"

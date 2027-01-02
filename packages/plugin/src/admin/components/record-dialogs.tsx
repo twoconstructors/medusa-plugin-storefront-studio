@@ -1,8 +1,8 @@
 import { toast } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
-import { recordTexts, type DescribedRecord } from "../lib/described-records"
-import { deleteEntry, type ListedEntry } from "../lib/entries"
-import { usePageTitle } from "../lib/use-page-title"
+import { recordTexts, type DescribedRecord } from "../lib/api/described-records"
+import { deleteEntry, type ListedEntry } from "../lib/api/entries"
+import { usePageTitle } from "../lib/texts/use-page-title"
 import { ConfirmByNameDialog, type DialogProps } from "./confirm-dialog"
 import { UnpublishAnyDialog } from "./unpublish-dialog"
 

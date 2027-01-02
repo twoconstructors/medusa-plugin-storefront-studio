@@ -13,8 +13,8 @@ import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { useHref } from "react-router-dom"
 import type { ContentError } from "../../definitions"
-import { useContentPermissions } from "../lib/content-permissions"
-import { withEveryField } from "../lib/definitions"
+import { useContentPermissions } from "../lib/api/content-permissions"
+import { withEveryField } from "../lib/texts/definitions"
 import {
   addressAt,
   originalPath,
@@ -22,15 +22,15 @@ import {
   partOf,
   type DraftParts,
   type EditedContent,
-} from "../lib/draft-parts"
+} from "../lib/draft/draft-parts"
 import {
   DraftStore,
   type CreateEntry,
   type DraftState,
   type SendDraft,
   type Undone,
-} from "../lib/draft-store"
-import { EditedTypeContext } from "../lib/edited-type"
+} from "../lib/draft/draft-store"
+import { EditedTypeContext } from "../lib/draft/edited-type"
 import {
   SETTINGS,
   publishDraft,
@@ -41,21 +41,21 @@ import {
   type Entry,
   type LoadedEntry,
   type OpenedEntry,
-} from "../lib/entries"
-import { isSame } from "../lib/is-same"
-import { misfitErrors, misfitsIn } from "../lib/leftovers"
-import { editsOf } from "../lib/medusa-edits"
-import { MENU } from "../lib/menus"
-import { losesOutdated, outdatedPaths } from "../lib/outdated"
-import type { Place } from "../lib/places"
-import { errorsByPath, problemsOf, type Problem } from "../lib/problems"
+} from "../lib/api/entries"
+import { isSame } from "../lib/draft/is-same"
+import { misfitErrors, misfitsIn } from "../lib/draft/leftovers"
+import { editsOf } from "../lib/draft/medusa-edits"
+import { MENU } from "../lib/api/menus"
+import { losesOutdated, outdatedPaths } from "../lib/draft/outdated"
+import type { Place } from "../lib/draft/places"
+import { errorsByPath, problemsOf, type Problem } from "../lib/draft/problems"
 import type { ScheduledTimes } from "../lib/schedule"
 import { listPath } from "../lib/sections"
-import { useScheduledAt } from "../lib/use-edited-at"
-import { useFailureText } from "../lib/use-failure-text"
-import { useLeaveGuard } from "../lib/use-leave-guard"
-import { useScheduleNews } from "../lib/use-schedule-news"
-import { useUndoKeys } from "../lib/use-undo-keys"
+import { useScheduledAt } from "../lib/texts/use-edited-at"
+import { useFailureText } from "../lib/texts/use-failure-text"
+import { useLeaveGuard } from "../lib/hooks/use-leave-guard"
+import { useScheduleNews } from "../lib/api/use-schedule-news"
+import { useUndoKeys } from "../lib/hooks/use-undo-keys"
 import { AskPrompt } from "./ask-prompt"
 import { ChangesDialog } from "./changes-dialog"
 import type { SettleEdit } from "./edit-choice"
@@ -67,7 +67,7 @@ import { SCHEDULE_BUTTON_ID } from "./schedule-card"
 import { ScheduleDrawer } from "./schedule-drawer"
 import { Tip, TipTitle } from "./tip"
 import { UndoneMessage, type UndoKind } from "./undo-buttons"
-import { useTypeTexts } from "../lib/type-texts"
+import { useTypeTexts } from "../lib/texts/type-texts"
 
 /**
  * What every form of a draft needs, whatever it looks like: the draft that saves

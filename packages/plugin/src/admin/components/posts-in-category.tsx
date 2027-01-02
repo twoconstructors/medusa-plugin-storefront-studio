@@ -2,7 +2,7 @@ import { Newspaper } from "@medusajs/icons"
 import { Button } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
 import { Link } from "react-router-dom"
-import { usePostCategories } from "../lib/post-categories"
+import { usePostCategories } from "../lib/api/post-categories"
 import { postsOf } from "../lib/sections"
 import { InfoCard } from "./info-card"
 

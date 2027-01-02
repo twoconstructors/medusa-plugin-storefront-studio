@@ -3,7 +3,7 @@ import { NoPermissions } from "@medusajs/dashboard/hooks"
 import { DocumentText } from "@medusajs/icons"
 import { Navigate } from "react-router-dom"
 import { Translated } from "../../components/translated"
-import { useSectionGroups } from "../../lib/use-section-groups"
+import { useSectionGroups } from "../../lib/hooks/use-section-groups"
 
 /** Leads to the first section that the user's role may open. */
 const StorefrontPage = () => {

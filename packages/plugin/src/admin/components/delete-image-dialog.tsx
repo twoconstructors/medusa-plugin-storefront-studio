@@ -2,8 +2,8 @@ import { toast } from "@medusajs/ui"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
-import { deleteUnusedImage, type OpenedImage } from "../lib/images"
-import { asShown, useEntryNames } from "../lib/use-page-title"
+import { deleteUnusedImage, type OpenedImage } from "../lib/api/images"
+import { asShown, useEntryNames } from "../lib/texts/use-page-title"
 import { ConfirmDialog } from "./confirm-dialog"
 
 /** Asks before an image is deleted, and names the entries that could miss it. */

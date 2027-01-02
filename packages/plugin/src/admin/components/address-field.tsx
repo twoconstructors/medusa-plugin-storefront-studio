@@ -3,19 +3,19 @@ import { Input } from "@medusajs/ui"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
-import { asAddress, readAddress } from "../lib/address-input"
+import { asAddress, readAddress } from "../lib/draft/address-input"
 import {
   partOf,
   translationPath,
   type EditedContent,
-} from "../lib/draft-parts"
-import type { OldAddress } from "../lib/entries"
-import type { Language, Languages } from "../lib/languages"
-import { useExamples } from "../lib/type-texts"
-import { useOriginalText } from "../lib/use-original-text"
+} from "../lib/draft/draft-parts"
+import type { OldAddress } from "../lib/api/entries"
+import type { Language, Languages } from "../lib/api/languages"
+import { useExamples } from "../lib/texts/type-texts"
+import { useOriginalText } from "../lib/texts/use-original-text"
 import { FormField } from "./form-field"
 import { SettingsSection } from "./settings-section"
-import { toText } from "../lib/to-text"
+import { toText } from "../lib/draft/to-text"
 
 export const AddressField = ({
   label,
