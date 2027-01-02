@@ -33,7 +33,7 @@
 }
 
 /* A description, which is most of its form, and not one text of a block. */
-.sfs-editor-form > .sfs-field .sfs-rich-text [role="textbox"] {
+.sfs-editor-form > .sfs-draft-fields > .sfs-field .sfs-rich-text [role="textbox"] {
   min-height: 180px;
 }
 

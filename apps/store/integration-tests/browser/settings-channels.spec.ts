@@ -736,7 +736,7 @@ test("sales channels that fail to load can be loaded again", async ({
   )
   await expect(choice(page)).toBeFocused()
   await expect(button(page, "Try again")).toHaveCount(0)
-  await expect(addButton(page)).toHaveAttribute("aria-disabled", "false")
+  await expect(addButton(page)).not.toHaveAttribute("aria-disabled", "true")
 })
 
 test("many sales channels are counted, and not all named", async ({

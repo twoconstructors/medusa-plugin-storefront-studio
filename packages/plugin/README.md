@@ -481,7 +481,22 @@ A homepage has a house beside its title that names its sales channels. It can be
 
 The texts are in English.
 
-**In a store with Medusa's roles,** every admin user can edit and publish content, and change the site settings, the menus and the redirects, whatever their role is. Images, form messages, and what describes a product, a collection or a category ask for Medusa's permissions on those.
+### Roles and permissions
+
+In a store without Medusa's roles, every admin user can do everything here. In a store with them, a user's role needs the permission `storefront_content` for pages, the blog, your own content types, menus, redirects, site settings, and what describes a product, a collection or a category:
+
+| Permission | Allows |
+| --- | --- |
+| `storefront_content:read` | To open the content, its preview and its history |
+| `storefront_content:create` | To duplicate content, add a redirect, and begin something new, which needs `update` too |
+| `storefront_content:update` | To change, publish, schedule, unpublish and restore content, and to choose the homepage |
+| `storefront_content:delete` | To delete content and redirects. Without it, the redirects have no checkboxes |
+
+An import of redirects needs `create` and `update`. Images need Medusa's permissions for files, and form messages those for customers. The names of products, collections, categories and sales channels need Medusa's permissions to read those.
+
+**To set it up,** run `npx medusa db:migrate`, which adds the four permissions. A store that gets roles later runs it again then. After that, add the permissions to your roles in Medusa's settings. Medusa's super admin has them all after the migration. Load the admin again to see the change.
+
+Without `read`, the sections of content are not in the menu, and their addresses say "Access denied". Without the others, the buttons for them are disabled and say which permission is missing, and without `update` an editor can only be read. A user who may only see images or form messages still finds them under **Storefront**. To translate the alt text of an image, a role needs `storefront_content:read` as well. A role that may see images also sees the titles of the content that uses them, also of drafts.
 
 ### The blog
 
@@ -506,7 +521,7 @@ Your storefront needs a page for a post, one for a category and a list: [the fie
 
 **On a product's own page in Medusa,** the section **Storefront description** shows the status of the rich description, the start of its text, its blocks, its translations, and who edited it when. **Edit** opens the editor, and closing that leads back to the product's page, or to the list when the product is gone or the description was deleted before the editor could load it. When there is no rich description yet, **Write description** begins one there. The section is at the bottom of the page. Like the other parts of the page, it can be moved with Medusa's own means of arranging it.
 
-A user needs Medusa's permission to read products to see the list and what is in the section.
+In a store with Medusa's roles, a user needs Medusa's permission to read products, and [`storefront_content:read`](#roles-and-permissions), to see the list and the section.
 
 A description opens in [the editor](#the-editor) of the pages, with these differences:
 
@@ -526,7 +541,7 @@ The editor is the one of [a product's description](#product-descriptions), with 
 - **The preview** is on every storefront, because Medusa gives a collection and a category no sales channels. Its address comes from [`paths`](#paths).
 - **A category that is not active or is internal,** or is below one that is, can have its content published already. The form says so, and visitors see it once they can see the category.
 
-A user needs Medusa's permission to read collections or categories to see the section.
+In a store with Medusa's roles, a user needs Medusa's permission to read collections or categories, and [`storefront_content:read`](#roles-and-permissions), to see the section.
 
 ### Menus in the admin
 
@@ -1090,6 +1105,8 @@ A message is personal data. It is stored with the page's title of that moment, a
 
 These routes are for a signed-in admin user, and are the same for every content type.
 
+**In a store with Medusa's roles,** these routes ask for the permission [`storefront_content`](#roles-and-permissions): a `GET` and a token for the preview for `read`, a create, a duplicate and a new redirect for `create`, a delete, of one or several, for `delete`, and everything else for `update`. The answer to a create or a change has the content, also for a role without `read`. An import of redirects asks for `create` and `update`. A role without it gets a `403`. A secret API key has the roles of the user who made it, so give that user's role what your script needs.
+
 | Route | Does |
 | --- | --- |
 | `GET /admin/content/entries` | [Lists entries](#list-entries), with filters, sorting, `offset` and `limit` |
@@ -1299,9 +1316,9 @@ An entry of the type `product`, `collection` or `category` is for one record of 
 - **Each record has one entry at most.** When there is one already, it is returned as it is.
 - **Its name and address are Medusa's,** and so are the sales channels of a product. A save with a `title`, a `slug` or `sales_channel_ids` is refused with the code `belongs_to_product`, `belongs_to_collection` or `belongs_to_category`. It cannot be duplicated either.
 - **When the record is deleted** in Medusa, its entry is too, for good, also if Medusa restores the record later.
-- **A role** needs Medusa's permission to read products, collections or categories, whichever it is, to create one.
+- **A role** needs Medusa's permission to read products, collections or categories, whichever it is, and `storefront_content:create` to create one.
 
-`GET /admin/content/collections/:id` returns `{ collection: { id, title, handle, entry } }`, and `GET /admin/content/categories/:id` returns `{ category: { id, name, handle, description, status, entry } }`. `entry` is as in [the list of products](#list-products-with-their-descriptions), `null` when there is none. `status` says whether visitors see the category: `available`, `inactive` or `inactive_above`, as for [a link](#write-a-link). In a store with Medusa's roles and permissions, they need `product_collection:read` or `product_category:read`.
+`GET /admin/content/collections/:id` returns `{ collection: { id, title, handle, entry } }`, and `GET /admin/content/categories/:id` returns `{ category: { id, name, handle, description, status, entry } }`. `entry` is as in [the list of products](#list-products-with-their-descriptions), `null` when there is none. `status` says whether visitors see the category: `available`, `inactive` or `inactive_above`, as for [a link](#write-a-link). In a store with Medusa's roles and permissions, they need `product_collection:read` or `product_category:read`, and `storefront_content:read`.
 
 ### Site settings through the API
 
@@ -1427,7 +1444,7 @@ The parameters have the form of [those for entries](#list-entries):
 | `id` | These products |
 | `status` | Products whose description is `draft`, `published`, `changed`, `scheduled` or `schedule_failed`, as [for entries](#list-entries), or `none` for those without one |
 
-`id` and `status` also take a list. `order` is `title` or `created_at`, with a `-` before it for descending, and the last created comes first when you leave it out. In a store with Medusa's roles and permissions, a role needs `product:read`, and `sales_channel:read` to get the `sales_channel_ids`.
+`id` and `status` also take a list. `order` is `title` or `created_at`, with a `-` before it for descending, and the last created comes first when you leave it out. In a store with Medusa's roles and permissions, a role needs `product:read` and `storefront_content:read`, and `sales_channel:read` to get the `sales_channel_ids`.
 
 ### Translations
 

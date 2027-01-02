@@ -191,8 +191,23 @@ body:has(.sfs-editor) [data-sonner-toast] {
   padding: 16px;
 }
 
+/* Only to switch off what is inside, for a role that may not change content. */
+.sfs-draft-fields {
+  display: contents;
+}
+
+/* Dragging does not ask whether a button is off. */
+.sfs-draft-fields:disabled button {
+  pointer-events: none;
+}
+
+.sfs-read-only {
+  margin-bottom: 12px;
+}
+
 /* During a publish. */
-.sfs-editor-body > [inert] {
+.sfs-editor-body > [inert],
+.sfs-editor-body > .sfs-draft-fields > [inert] {
   opacity: 0.6;
 }
 

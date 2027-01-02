@@ -34,7 +34,8 @@ export const ActionButton = ({
           type="button"
           size="small"
           className={clx("sfs-action shrink-0", className)}
-          aria-disabled={isBusy || reason !== undefined}
+          // Missing and not `false`, which would be wrong in a form that is switched off.
+          aria-disabled={isBusy || reason !== undefined || undefined}
           // While it is shown, the tooltip adds its own text.
           aria-describedby={
             reason === undefined || isShown ? undefined : reasonId

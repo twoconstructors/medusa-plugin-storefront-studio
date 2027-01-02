@@ -4,6 +4,7 @@ import {
   ContentTypeTitle,
 } from "../../../../components/content-type-list"
 import { StorefrontLayout } from "../../../../components/storefront-layout"
+import { READ_CONTENT } from "../../../../../constants"
 
 const ContentTypePage = () => {
   const { type = "" } = useParams()
@@ -22,6 +23,7 @@ export const handle = {
   // The window's title, which cannot have the name of the type.
   label: "storefrontStudio.menu.content",
   translationNs: "translation",
+  permissions: READ_CONTENT,
 }
 
 export default ContentTypePage

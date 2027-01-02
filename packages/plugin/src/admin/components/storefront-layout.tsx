@@ -26,7 +26,7 @@ export const StorefrontLayout = ({ children }: { children: ReactNode }) => {
 
 const SectionMenu = () => {
   const { t } = useTranslation()
-  const sectionGroups = useSectionGroups()
+  const { groups: sectionGroups } = useSectionGroups()
   return (
     <nav className="sfs-menu" aria-label={t("storefrontStudio.menu.title")}>
       {sectionGroups.map((group) => (
@@ -73,7 +73,7 @@ const useCurrentSection = (sectionGroups: SectionGroup[]) => {
 const SectionSelector = () => {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const sectionGroups = useSectionGroups()
+  const { groups: sectionGroups } = useSectionGroups()
   const current = useCurrentSection(sectionGroups)
 
   return (
@@ -108,7 +108,7 @@ const SectionSheet = () => {
   const [isOpen, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
-  const sectionGroups = useSectionGroups()
+  const { groups: sectionGroups } = useSectionGroups()
   const current = useCurrentSection(sectionGroups)
   const name = current?.label ?? ""
 

@@ -2,7 +2,7 @@ import {
   validateAndTransformQuery,
   type MiddlewareRoute,
 } from "@medusajs/framework/http"
-import { loadPermissions } from "../../../utils/may-read"
+import { mayDoContent } from "../../../utils/may-do"
 import { AdminDescribeLinks } from "./validators"
 
 export const adminLinksMiddlewares: MiddlewareRoute[] = [
@@ -10,7 +10,7 @@ export const adminLinksMiddlewares: MiddlewareRoute[] = [
     method: ["GET"],
     matcher: "/admin/content/links",
     middlewares: [
-      loadPermissions,
+      mayDoContent("read"),
       validateAndTransformQuery(AdminDescribeLinks, {}),
     ],
   },

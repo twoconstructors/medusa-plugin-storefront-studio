@@ -6,6 +6,7 @@ import {
 } from "@medusajs/framework/http"
 import { PolicyOperation } from "@medusajs/framework/utils"
 import { contentTypes, MAX_BODY_SIZE, recordKinds } from "../../../../definitions"
+import { mayDoContent } from "../../../utils/may-do"
 import { RECORD_RESOURCES } from "../../../utils/may-read"
 import { noStore } from "../../../utils/no-store"
 import {
@@ -42,48 +43,108 @@ export const adminEntriesMiddlewares: MiddlewareRoute[] = [
   {
     method: ["GET"],
     matcher: "/admin/content/entries",
-    middlewares: [validateAndTransformQuery(AdminListEntries, {})],
+    middlewares: [
+      mayDoContent("read"),
+      validateAndTransformQuery(AdminListEntries, {}),
+    ],
   },
   {
     method: ["POST"],
     matcher: "/admin/content/entries",
     bodyParser,
-    middlewares: [validateAndTransformBody(AdminCreateEntry), ...mayReadRecord],
+    middlewares: [
+      mayDoContent("create"),
+      validateAndTransformBody(AdminCreateEntry),
+      ...mayReadRecord,
+    ],
+  },
+  {
+    method: ["GET"],
+    matcher: "/admin/content/entries/:id",
+    middlewares: [mayDoContent("read")],
   },
   {
     method: ["POST"],
     matcher: "/admin/content/entries/:id",
     bodyParser,
-    middlewares: [validateAndTransformBody(AdminSaveDraft)],
+    middlewares: [
+      mayDoContent("update"),
+      validateAndTransformBody(AdminSaveDraft),
+    ],
+  },
+  {
+    method: ["DELETE"],
+    matcher: "/admin/content/entries/:id",
+    middlewares: [mayDoContent("delete")],
+  },
+  {
+    method: ["POST"],
+    matcher: "/admin/content/entries/:id/duplicate",
+    middlewares: [mayDoContent("create")],
   },
   {
     method: ["POST"],
     matcher: "/admin/content/entries/:id/publish",
-    middlewares: [validateAndTransformBody(AdminPublishEntry)],
+    middlewares: [
+      mayDoContent("update"),
+      validateAndTransformBody(AdminPublishEntry),
+    ],
   },
   {
     method: ["POST"],
     matcher: "/admin/content/entries/:id/schedule",
-    middlewares: [validateAndTransformBody(AdminScheduleEntry)],
+    middlewares: [
+      mayDoContent("update"),
+      validateAndTransformBody(AdminScheduleEntry),
+    ],
+  },
+  {
+    method: ["DELETE"],
+    matcher: "/admin/content/entries/:id/schedule",
+    middlewares: [mayDoContent("update")],
+  },
+  {
+    method: ["POST"],
+    matcher: "/admin/content/entries/:id/unpublish",
+    middlewares: [mayDoContent("update")],
   },
   {
     method: ["POST"],
     matcher: "/admin/content/entries/:id/end",
-    middlewares: [validateAndTransformBody(AdminChangeEnd)],
+    middlewares: [
+      mayDoContent("update"),
+      validateAndTransformBody(AdminChangeEnd),
+    ],
   },
   {
     method: ["POST"],
     matcher: "/admin/content/entries/:id/preview-token",
-    middlewares: [noStore, validateAndTransformBody(AdminCreatePreviewToken)],
+    // It only shows the draft, and changes nothing.
+    middlewares: [
+      mayDoContent("read"),
+      noStore,
+      validateAndTransformBody(AdminCreatePreviewToken),
+    ],
   },
   {
     method: ["GET"],
     matcher: "/admin/content/entries/:id/versions",
-    middlewares: [validateAndTransformQuery(AdminListVersions, {})],
+    middlewares: [
+      mayDoContent("read"),
+      validateAndTransformQuery(AdminListVersions, {}),
+    ],
+  },
+  {
+    method: ["GET"],
+    matcher: "/admin/content/entries/:id/versions/:number",
+    middlewares: [mayDoContent("read")],
   },
   {
     method: ["POST"],
     matcher: "/admin/content/entries/:id/versions/:number/restore",
-    middlewares: [validateAndTransformBody(AdminChangeRevision)],
+    middlewares: [
+      mayDoContent("update"),
+      validateAndTransformBody(AdminChangeRevision),
+    ],
   },
 ]

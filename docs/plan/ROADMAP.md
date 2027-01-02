@@ -11,11 +11,11 @@ What the audit before 0.3.0 found and recommended, as far as it is not in 0.3.0 
 | D29 | A limit for the contact form | S1 | nothing, in work | yes |
 | D30 | Old form messages go by themselves, and a hook for a store's own check | S5, S1 | D29 merged | no |
 | D31 | Select and delete several redirects or messages | U1 | nothing, built | no |
-| D32 | A permission for content in stores with Medusa's roles | S2 | the owner's decision | no |
+| D32 | A permission for content in stores with Medusa's roles | S2 | nothing, built | no |
 | D33 | The service in files by subject | P1 | nothing, built | no |
 | D34 | The admin's stylesheet in files by screen | C1 | D31 merged, built | no |
 
-**What can run side by side.** D29 and D31 now, and D32 as soon as it is decided. Of these, D29, D30 and D31 edit `service.ts`. D31 and D32 both edit the middlewares of redirects, a few lines each. D33 moves most of `service.ts`, so it starts when D29, D30 and D31 are merged, and no other lane edits that file until it is merged. D32 and D34 do not touch it and can run beside it.
+**What can run side by side.** D29, D31 and D32 now. Of these, D29, D30 and D31 edit `service.ts`. D31 and D32 both edit the middlewares of redirects, a few lines each. D33 moves most of `service.ts`, so it starts when D29, D30 and D31 are merged, and no other lane edits that file until it is merged. D32 and D34 do not touch it and can run beside it.
 
 Each lane writes its plan as `docs/plan/D<n>.md`, merges `development` into itself before its gate and goes into `development`. After the last merge, the combination gets a review of its own. `main` stays at 0.3.0 until the owner asks for the release.
 

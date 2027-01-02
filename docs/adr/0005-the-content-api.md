@@ -48,7 +48,7 @@ A type's own fields are always under `fields`, on the entry and on each block, s
 
 `POST /store/content/forms/:entry_id/:block_id` takes a message from a contact form and, unlike the routes above, stores something. Its `404` is the one above ([0016](0016-form-messages.md)). Amended 2026-12-29 (D15.1).
 
-**Admin routes** are one set for all types, under `/admin/content/entries`, for any signed-in admin user:
+**Admin routes** are one set for all types, under `/admin/content/entries`, for any signed-in admin user: In a store with Medusa's roles, they ask for the permission `storefront_content` ([0026](0026-a-permission-for-content.md)). Amended 2027-01-02 (D32).
 
 | Route | Does |
 | --- | --- |

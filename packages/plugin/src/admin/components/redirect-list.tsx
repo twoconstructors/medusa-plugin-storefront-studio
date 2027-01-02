@@ -5,7 +5,6 @@ import {
   Trash,
 } from "@medusajs/icons"
 import {
-  Button,
   clx,
   Container,
   DropdownMenu,
@@ -18,6 +17,7 @@ import {
 import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
+import { useContentPermissions } from "../lib/content-permissions"
 import { linkIconOf, useLinkKinds } from "../lib/link-kinds"
 import { useLinkTargets, type LinkTargets } from "../lib/link-targets"
 import {
@@ -40,6 +40,7 @@ import {
 } from "../lib/use-list-query"
 import { useSelection, type Selection } from "../lib/use-selection"
 import { ConfirmDialog } from "./confirm-dialog"
+import { LinkButton } from "./link-button"
 import { ListBar } from "./list-bar"
 import {
   EmptyList,
@@ -115,18 +116,23 @@ export const RedirectList = () => {
   const selection = useSelection(list, redirects.data?.redirects)
 
   const { pathname, search } = useLocation()
+  const { reasonNotTo } = useContentPermissions()
   // Not in the row, which can leave the list while its dialog is open.
   const [deleted, setDeleted] = useState<Redirect>()
   const openButton = (drawer: string, label: string) => (
-    <Button size="small" variant="secondary" asChild>
-      <Link
-        id={buttonId(drawer)}
-        // The list's search and filters go along, for the way back.
-        to={{ pathname: `${REDIRECTS_PATH}/${drawer}`, search }}
-      >
-        {label}
-      </Link>
-    </Button>
+    <LinkButton
+      id={buttonId(drawer)}
+      // The list's search and filters go along, for the way back.
+      to={{ pathname: `${REDIRECTS_PATH}/${drawer}`, search }}
+      reason={
+        // An import also changes redirects that are there.
+        drawer === IMPORT
+          ? reasonNotTo("create", "update")
+          : reasonNotTo("create")
+      }
+    >
+      {label}
+    </LinkButton>
   )
 
   return (
@@ -316,6 +322,10 @@ const RedirectTable = ({
     t(`storefrontStudio.redirects.${key}`, values)
   const navigate = useNavigate()
   const { search } = useLocation()
+  const { reasonNotTo } = useContentPermissions()
+  // All that the bar does with what is selected is to delete it. The menu of a row
+  // says why the user may not.
+  const canSelect = reasonNotTo("delete") === undefined
   const targets = useLinkTargets(redirects.map(linkOfRedirect))
   // With one sales channel, there is nothing to tell apart.
   const hasChannels =
@@ -333,7 +343,7 @@ const RedirectTable = ({
     <Table className="sfs-table sfs-redirect-table border-t">
       <Table.Header className="sfs-wide">
         <Table.Row>
-          <SelectPageCell selection={selection} />
+          {canSelect && <SelectPageCell selection={selection} />}
           <Table.HeaderCell className="sfs-redirect-address">
             {text("columns.address")}
           </Table.HeaderCell>
@@ -370,7 +380,9 @@ const RedirectTable = ({
           )
           return (
             <Table.Row key={id}>
-              <SelectCell id={id} name={path} selection={selection} />
+              {canSelect && (
+                <SelectCell id={id} name={path} selection={selection} />
+              )}
               <Table.Cell>
                 <div className="sfs-title">
                   <Link
@@ -437,6 +449,7 @@ const RedirectTable = ({
                         icon={<Trash />}
                         label={t("storefrontStudio.pages.actions.delete")}
                         isDangerous
+                        reason={reasonNotTo("delete")}
                         onSelect={afterwards(() => onDelete(redirect))}
                       />
                     </>
