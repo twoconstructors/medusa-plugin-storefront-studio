@@ -12,12 +12,12 @@ import {
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
 import {
   storefrontStudioCreateEntryWorkflow,
   storefrontStudioSaveImageWorkflow,
   storefrontStudioUploadImageWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import { helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -103,13 +103,13 @@ function pngOf(size: number): Buffer {
 }
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const { medusa, setStoreLocales, signIn } = helpersOf(suite)
+
+    let admin: Config
     /** The files from before a test. */
     let filesBefore: string[]
-
-    const medusa = () => getContainer().resolve(Modules.TRANSLATION)
     const files = () => getContainer().resolve(Modules.FILE)
     const logger = () =>
       getContainer().resolve(ContainerRegistrationKeys.LOGGER)
@@ -118,17 +118,17 @@ medusaIntegrationTestRunner({
     const get = async (path = "", params: Record<string, unknown> = {}) =>
       await api
         .get(`${URL}${path}`, { ...admin, params })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const post = async (path: string, body: unknown, headers: object = {}) =>
       await api
         .post(`${URL}${path}`, body, {
           headers: { ...admin.headers, ...headers },
         })
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
     const remove = async (id: string) =>
       await api
         .delete(`${URL}/${id}`, admin)
-        .catch(({ response }) => response)
+        .catch(({ response }: Row) => response)
 
     const send = async (
       parts: { file?: Buffer | string; name?: string; field?: string }[]
@@ -182,14 +182,6 @@ medusaIntegrationTestRunner({
         row.locale_code,
         row.translations.alt,
       ])
-    }
-
-    const setStoreLocales = async (...codes: string[]) => {
-      const stores = getContainer().resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: codes.map((locale_code) => ({ locale_code })),
-      })
     }
 
     /** Lets the database refuse a change to an image, at once or on commit. */
@@ -258,22 +250,7 @@ medusaIntegrationTestRunner({
     beforeEach(async () => {
       meanwhile = async () => undefined
       filesBefore = await readdir(FOLDER).catch(() => [])
-      const email = "anna@example.com"
-      const password = "supersecret"
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: { email, password } })
-      await createUserAccountWorkflow(getContainer()).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email, first_name: "Anna" },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password,
-      })
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
+      admin = await signIn("Anna")
       // The language of the original is `en-US`.
       await setStoreLocales("fr-FR", "de-DE", "en-US")
     })
@@ -361,7 +338,7 @@ medusaIntegrationTestRunner({
 
         expect(image.size).toBe(MAX_SIZE)
         const [name] = await newFiles()
-        expect((await files().getAsBuffer(name)).length).toBe(MAX_SIZE)
+        expect((await files().getAsBuffer(name!)).length).toBe(MAX_SIZE)
       })
 
       it.each([
@@ -454,9 +431,9 @@ medusaIntegrationTestRunner({
 
         const [image, ...others] = await rows()
         expect(others).toEqual([])
-        expect(await newFiles()).toEqual([image.file_id])
+        expect(await newFiles()).toEqual([image!.file_id])
         expect(error).toHaveBeenCalledWith(
-          expect.stringContaining(image.file_id)
+          expect.stringContaining(image!.file_id)
         )
       })
 
@@ -489,7 +466,7 @@ medusaIntegrationTestRunner({
           .spyOn(logger(), "warn")
           .mockImplementation(() => undefined as never)
         meanwhile = async () => {
-          const [{ id }] = await rows()
+          const { id } = (await rows())[0]!
           await storefrontStudioCreateEntryWorkflow(getContainer()).run({
             input: {
               type: "page",
@@ -510,8 +487,8 @@ medusaIntegrationTestRunner({
         ).rejects.toMatchObject({ message: "A later step" })
 
         const [image] = await rows()
-        expect(await newFiles()).toEqual([image.file_id])
-        expect(warn).toHaveBeenCalledWith(expect.stringContaining(image.id))
+        expect(await newFiles()).toEqual([image!.file_id])
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining(image!.id))
       })
 
       it("is checked in the workflow too, which other code can run", async () => {
@@ -793,7 +770,7 @@ medusaIntegrationTestRunner({
         const [row] = await medusa().listTranslations({ reference_id: id })
         const { status } = await api.post(
           "/admin/translations/batch",
-          { update: [{ id: row.id, translations: { alt: "Tuch" } }] },
+          { update: [{ id: row!.id, translations: { alt: "Tuch" } }] },
           admin
         )
         expect(status).toBe(200)

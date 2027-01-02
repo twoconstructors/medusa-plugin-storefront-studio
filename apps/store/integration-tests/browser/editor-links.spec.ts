@@ -1,7 +1,22 @@
 /** Choosing what the link of a button leads to. */
 import type { Page } from "@playwright/test"
 import { makePost } from "./blog"
-import { button, editor, ENTRIES, expectLive, field, PATH, progress, publishPage, publishSummary, startingWith, tapHeight, toggle, watchChanges } from "./editor"
+import {
+  button,
+  editor,
+  ENTRIES,
+  expectLive,
+  field,
+  PATH,
+  progress,
+  publishPage,
+  publishSummary,
+  startingWith,
+  tapHeight,
+  toggle,
+  watchChanges,
+  waitPastSave,
+} from "./editor"
 import { test } from "./products"
 import { expect, openAdmin, PHONE, setLocales } from "./test"
 
@@ -47,9 +62,6 @@ const pageWith = (block: object, more: object = {}) => ({
   blocks: [block],
   ...more,
 })
-
-// Also after a test that failed.
-test.afterEach(({ get, post }) => setLocales(get, post))
 
 test("a page, a product, a collection, a category or an address is chosen", async ({
   page,
@@ -169,7 +181,7 @@ test("a drawer that is cancelled changes nothing", async ({ page, post }) => {
     await expect(field(page, "Button link")).toHaveValue("/about")
     await expect(field(page, "Button link")).toBeFocused()
   }
-  await page.waitForTimeout(1_000)
+  await waitPastSave(page)
   expect(sent).toEqual([])
 })
 

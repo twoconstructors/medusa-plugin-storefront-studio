@@ -1,6 +1,6 @@
-# Storefront Studio: first version spec
+# Storefront Studio: product spec
 
-22 December 2026
+Written on 22 December 2026 for the first version, and changed with each release since. What comes next is in the [roadmap](plan/ROADMAP.md).
 
 ## Goal and scope
 
@@ -66,8 +66,8 @@ Everything an editor creates is an entry. One shared table holds what all entrie
 
 | Table | Main columns | Purpose |
 | --- | --- | --- |
-| `storefront_studio_entry` | `type`, `title`, `slug`, `record_id`, an “all channels” switch, `published_at` | The published entry; `record_id` is the Medusa product it describes, if any |
-| One per content type, such as `storefront_studio_page` | `entry_id` and the type’s own fields | Fields of pages, posts, post categories, settings, menus and product descriptions |
+| `storefront_studio_entry` | `type`, `title`, `slug`, `record_id`, an “all channels” switch, `published_at` | The published entry; `record_id` is the Medusa product, collection or category it describes, if any |
+| One per content type, such as `storefront_studio_page` | `entry_id` and the type’s own fields | Fields of pages, posts, post categories, settings, menus, product descriptions, and the content of collections (`storefront_studio_collection_content`) and categories (`storefront_studio_category_content`) |
 | `storefront_studio_post_in_category` | `entry_id`, `category_id`, `rank` | The categories of a live post, in order |
 | `storefront_studio_product_in_entry` | `entry_id`, `reference`, `reference_id`, `field`, `product_id`, `rank` | The products that live content shows, in order, also in a store’s own blocks and types. `reference_id` is the block or the item that has the field |
 | One per block type, such as `storefront_studio_hero` | `entry_id`, `rank`, `locales`, and the block’s own fields | The published blocks |
@@ -75,7 +75,9 @@ Everything an editor creates is an entry. One shared table holds what all entrie
 | `storefront_studio_entry_locale` | `entry_id`, `locale`, `slug`, `is_enabled` | The address in each translated language, and whether that language is live |
 | `storefront_studio_entry_channel` | `entry_id`, `sales_channel_id` | The sales channels of an entry that is not in all channels |
 | `storefront_studio_placement` | `role`, `sales_channel_id`, `entry_id` | Which entry a channel uses as its homepage, its settings, or a menu such as `menu:header` |
-| `storefront_studio_entry_version` | `entry_id`, `number`, `status`, `content`, `created_by` | The current draft and every published version, with the title, the address and who last edited it, so lists can search and sort |
+| `storefront_studio_old_address` | `entry_id`, `locale`, `slug`, and when it stopped | The addresses that an entry had while it was published, which lead to where it is now |
+| `storefront_studio_redirect` | `path`, `sales_channel_id`, and a target or a `url` | The redirects that an editor types or imports |
+| `storefront_studio_entry_version` | `entry_id`, `number`, `status`, `content`, `starts_at`, `ends_at`, `refusal`, `created_by` | The current draft, a scheduled version and every published one, as the `status` `draft`, `scheduled` or `published`, with the title, the address and who last edited it, so lists can search and sort |
 | `storefront_studio_form_submission` | `entry_id`, `entry_type`, `entry_title`, `block_id`, `locale`, `sales_channel_id`, `name`, `email`, `message` | Messages sent through a contact form, with the page’s title, so a message still makes sense after the page is deleted |
 | `storefront_studio_entry_translation` | `entry_id`, `locale`, how many texts are missing or out of date, and whether the language is on in the draft | The Translations column and filter in the lists, updated on every save |
 | `storefront_studio_image` | `file_id`, `url`, `name`, `type`, `size`, `width`, `height`, `alt`, `created_by` | The media library, one row per image |
@@ -410,7 +412,7 @@ Medusa’s left menu gets one item, Storefront. Opening it shows the plugin’s 
 - **Why not replace Medusa’s menu:** Medusa has no official way for a plugin to do it. A workaround passed its tests, but a Medusa update could break it.
 - **Releases:** the Blog and Your content groups appear with the second release.
 
-The menu inside the page was shown working in Medusa 2.25.1 on desktop. All screens are drawn in [Storefront Studio screens](https://claude.ai/artifact/HPEPjJ4Tjkma6XvvsmRors).
+The menu inside the page was shown working in Medusa 2.25.1 on desktop. The drawings of the screens are the owner’s and not public. The [guide for editors](guides/editors.md) has pictures of the finished ones.
 
 ### Admin components
 
@@ -557,12 +559,12 @@ The plugin is developed on its own, without any real store. The repository uses 
 | --- | --- |
 | `packages/plugin` | The plugin, created with `create-medusa-app --plugin` |
 | `packages/storefront` | The React package for storefronts |
-| `apps/store` | A standard Medusa store with demo products, several languages and two sales channels |
+| `apps/store` | A standard Medusa store with demo products, and several languages |
 | `apps/storefront` | A Next.js storefront for the live preview |
 
 - **Daily work:** `medusa plugin:develop` rebuilds the plugin on each change and passes it to the test store.
 - **Database:** PostgreSQL runs in Docker, so a contributor needs only Node.js and Docker.
-- **Tests:** unit tests, API tests with Medusa’s test tools, and browser tests of the editor, all run on every pull request.
+- **Tests:** unit tests, API tests with Medusa’s test tools, and browser tests of the editor. All of them run with `pnpm gate` before a merge, and GitHub Actions only by hand ([record 0018](adr/0018-a-lighter-process.md)).
 - **Releases:** MIT license, public npm package, and a changelog with upgrade notes.
 
 ## Risks

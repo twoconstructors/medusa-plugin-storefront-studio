@@ -2,7 +2,6 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import {
   ContainerRegistrationKeys,
   MedusaError,
-  Modules,
 } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -10,22 +9,14 @@ import {
   StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import {
-  createApiKeysWorkflow,
-  createUserAccountWorkflow,
-} from "@medusajs/medusa/core-flows"
-import {
-  STOREFRONT_STUDIO_MODULE,
-  type StorefrontStudioService,
-} from "medusa-plugin-storefront-studio/modules/storefront-studio"
+import { createApiKeysWorkflow } from "@medusajs/medusa/core-flows"
 import {
   storefrontStudioCreateEntryWorkflow,
   storefrontStudioSaveDraftWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import { helpersOf, requestsOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
-
-const URL = "/admin/content/entries"
 
 const failStep = createStep(
   "test-fail",
@@ -55,46 +46,13 @@ const failingChangesWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Config = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { dbConnection, getContainer } = suite
+    const { service, signIn, untilWaiting } = helpersOf(suite)
+    const { get, post, createPage: create } = requestsOf(suite, () => anna)
+
     let anna: Config
     let ben: Config
-
-    const service = () =>
-      getContainer().resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-
-    const signIn = async (first_name: string, last_name?: string) => {
-      const email = `${first_name.toLowerCase()}@example.com`
-      const password = "supersecret"
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: { email, password } })
-      await createUserAccountWorkflow(getContainer()).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email, first_name, last_name },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password,
-      })
-      return { headers: { authorization: `Bearer ${data.token}` } }
-    }
-
-    /** The answer to a request, also when it is an error. */
-    const get = async (path: string, config: object = anna) =>
-      await api.get(`${URL}${path}`, config).catch(({ response }) => response)
-    const post = async (path: string, body: object, config: object = anna) =>
-      await api
-        .post(`${URL}${path}`, body, config)
-        .catch(({ response }) => response)
-
-    const create = async (body: object = {}) => {
-      const { status, data } = await post("", { type: "page", ...body })
-      expect(status).toBe(200)
-      return data.entry
-    }
 
     const hero = (fields: object = {}, id?: string) => ({
       ...(id && { id }),
@@ -113,19 +71,9 @@ medusaIntegrationTestRunner({
         [ids]
       )
       const answers = Promise.all(requests())
-      let waiting = 0
-      for (let tries = 0; waiting < 2 && tries < 100; tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-        const { rows } = await dbConnection.raw(
-          `select count(*)::int as count from pg_stat_activity
-           where datname = current_database() and wait_event_type = 'Lock'`
-        )
-        waiting = rows[0].count
-      }
+      await untilWaiting(2)
       await holder.commit()
-      const result = await answers
-      expect(waiting).toBe(2)
-      return result
+      return await answers
     }
 
     beforeEach(async () => {
@@ -296,7 +244,7 @@ medusaIntegrationTestRunner({
           slug: "new",
           content: { title: "New", slug: "new" },
         })
-        expect(version.created_by).not.toBe(version.updated_by)
+        expect(version!.created_by).not.toBe(version!.updated_by)
       })
 
       it("keeps the ids of blocks and gives new ones an id", async () => {
@@ -315,7 +263,7 @@ medusaIntegrationTestRunner({
         })
         const blocks = saved.data.entry.draft.blocks
 
-        expect(blocks.map((block) => block.id)).toEqual([
+        expect(blocks.map((block: Row) => block.id)).toEqual([
           b.id,
           expect.stringMatching(/^sfrich_/),
           a.id,
@@ -419,7 +367,7 @@ medusaIntegrationTestRunner({
           message: expect.any(String),
           errors: expect.any(Array),
         })
-        expect(data.errors.map(({ path, code }) => [path, code])).toEqual([
+        expect(data.errors.map(({ path, code }: Row) => [path, code])).toEqual([
           ["extra", "unknown_field"],
           ["slug", "invalid_slug"],
           ["fields.seo_title", "invalid_type"],
@@ -558,7 +506,7 @@ medusaIntegrationTestRunner({
             api_keys: [{ title: "Import", type: "secret", created_by: "test" }],
           },
         })
-        const auth = { username: result[0].token, password: "" }
+        const auth = { username: result[0]!.token, password: "" }
 
         const saved = await post(`/${id}`, { revision: 1 }, { auth })
         const late = await post(`/${id}`, { revision: 1 })
@@ -572,7 +520,7 @@ medusaIntegrationTestRunner({
 
     describe("an entry that is live", () => {
       /** Publishing comes later, so this writes what it will leave behind. */
-      const publish = async (entry: { id: string }, slug: string) => {
+      const publish = async (entry: Row, slug: string) => {
         await service().updateStorefrontStudioEntries({
           id: entry.id,
           title: "Live",
@@ -668,12 +616,12 @@ medusaIntegrationTestRunner({
         })
         expect(second.data.entry.draft.slug).toBe("about-copy-2")
 
-        const withoutId = ({ id: _id, ...block }) => block
+        const withoutId = ({ id: _id, ...block }: Row) => block
         expect(entry.draft.blocks.map(withoutId)).toEqual(
           original.draft.blocks.map(withoutId)
         )
         const ids = [original, entry, second.data.entry].flatMap(({ draft }) =>
-          draft.blocks.map(({ id }) => id)
+          draft.blocks.map(({ id }: Row) => id)
         )
         expect(new Set(ids).size).toBe(6)
         expect((await get(`/${original.id}`)).data.entry).toEqual(original)
@@ -689,7 +637,7 @@ medusaIntegrationTestRunner({
         const { data } = await get("")
 
         expect(data).toMatchObject({ count: 2, offset: 0, limit: 20 })
-        expect(data.entries.map(({ id }) => id)).toEqual([first.id, second.id])
+        expect(data.entries.map(({ id }: Row) => id)).toEqual([first.id, second.id])
         expect(data.entries[0]).toEqual({
           id: first.id,
           type: "page",
@@ -728,7 +676,7 @@ medusaIntegrationTestRunner({
         await create({ title: "Contact", slug: "talk-to-us" })
         const titles = async (query: string) => {
           const { data } = await get(`?${query}`)
-          return [data.count, data.entries.map(({ draft }) => draft.title)]
+          return [data.count, data.entries.map(({ draft }: Row) => draft.title)]
         }
 
         expect(await titles("q=ABOUT")).toEqual([1, ["About us"]])

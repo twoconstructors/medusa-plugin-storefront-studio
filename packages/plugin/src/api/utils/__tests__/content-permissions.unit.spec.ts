@@ -37,7 +37,7 @@ const askedOf = (route: string) => {
   return routes
     .filter(
       ({ methods, matcher }) =>
-        matcher === path && (methods as string[] | undefined)?.includes(method)
+        matcher === path && (methods as string[] | undefined)?.includes(method!)
     )
     .flatMap(({ middlewares = [] }) => middlewares)
 }

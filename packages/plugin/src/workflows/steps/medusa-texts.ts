@@ -415,6 +415,7 @@ export async function writeMedusa(
   const updated = []
   for (const [key, rowChanges] of byRow) {
     const row = rows.get(key)
+    const [first] = rowChanges
     const written = rowChanges.map(({ field, to }) => [field, to] as const)
     if (row) {
       updated.push({
@@ -423,8 +424,8 @@ export async function writeMedusa(
         // The whole row, because Medusa counts the translated fields in it.
         translations: { ...row.translations, ...Object.fromEntries(written) },
       })
-    } else {
-      const { reference, reference_id, locale } = rowChanges[0]
+    } else if (first) {
+      const { reference, reference_id, locale } = first
       added.push({
         reference,
         reference_id,

@@ -141,10 +141,6 @@ test.beforeEach(async ({ get, post }) => {
   test.setTimeout(150_000)
   await setLocales(get, post, DE)
 })
-test.afterEach(async ({ get, post }) => {
-  await setLocales(get, post)
-})
-
 test("the list of pages and its dialogs", async ({ page, post, makeChannel }) => {
   await makeChannel("Outlet")
   await openAdmin(page, "/storefront/pages")
@@ -243,7 +239,7 @@ test("the lists of the blog", async ({ page, post }) => {
 test("the editor", async ({ page, request, post, makeProducts }) => {
   const image = await storeImage(request, "loom.png", { alt: "A loom" })
   const [product] = await makeProducts("Linen shirt")
-  const id = await makePage(post, { image, product })
+  const id = await makePage(post, { image, product: product })
   await openAdmin(page, `/storefront/pages/${id}`)
   await expect(progress(page)).toHaveText("Saved")
   await expect(
@@ -349,7 +345,7 @@ test("what opens over the editor's form", async ({
   const image = await storeImage(request, "loom.png")
   const [product] = await makeProducts("Linen shirt")
   await makeCollection("Winter")
-  const id = await makePage(post, { image, product })
+  const id = await makePage(post, { image, product: product })
   await openAdmin(page, `/storefront/pages/${id}`)
   await expect(progress(page)).toHaveText("Saved")
 
@@ -409,7 +405,7 @@ test("what opens over the editor's form", async ({
 test("the editor without a storefront, and on a phone", async ({ page, request, post, makeProducts }) => {
   const image = await storeImage(request, "loom.png")
   const [product] = await makeProducts("Linen shirt")
-  const id = await makePage(post, { image, product })
+  const id = await makePage(post, { image, product: product })
   await setStorefronts(page)
   await openAdmin(page, `/storefront/pages/${id}`)
   await check("no preview", editor(page).getByRole("heading", { name: "No preview yet" }))
@@ -648,7 +644,7 @@ test("redirects", async ({ page, post }) => {
 test("for a role that may only read", async ({ page, request, post, makeProducts, makeMenu }) => {
   const image = await storeImage(request, "loom.png", { alt: "A loom" })
   const [product] = await makeProducts({ title: "Linen shirt" })
-  const id = await makePage(post, { image, product })
+  const id = await makePage(post, { image, product: product })
   const menu = await makeMenu("Main menu", { items: [item("Shop"), item("Shirts", "/shirts", 1)] })
   await actAs(page, ["storefront_content:read", ...MEDUSAS])
   await openAdmin(page, "/storefront/pages")
@@ -672,7 +668,7 @@ test("the example storefront", async ({ page, request, post, get, makeProducts, 
     description: "Plain",
     sales_channels: [{ id: sales_channels[0].id }],
   })
-  await makePage(post, { image, product })
+  await makePage(post, { image, product: product })
   await makeMenu("Main menu", {
     items: [item("Shop"), item("Shirts", "/shirts", 1), item("About", "/about")],
     isLive: true,

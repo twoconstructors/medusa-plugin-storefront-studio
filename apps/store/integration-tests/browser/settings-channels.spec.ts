@@ -79,8 +79,6 @@ test("a store with one sales channel sees no choice", async ({
 
 test.describe("in a store with languages", () => {
   test.beforeEach(({ get, post }) => setLocales(get, post, DE))
-  test.afterEach(({ get, post }) => setLocales(get, post))
-
   test("a copy of the default settings goes its own way", async ({
     page,
     get,
@@ -695,7 +693,7 @@ test("a role that may not see sales channels still edits what there is", async (
   )
 
   await chooseSet(page, "Unknown sales channel 2")
-  await expect(page).toHaveURL(`/app${setPath(ids[1])}`)
+  await expect(page).toHaveURL(`/app${setPath(ids[1]!)}`)
   await expect(usage(page)).toContainText(
     "Not published yet. Until then, this sales channel uses the default settings."
   )

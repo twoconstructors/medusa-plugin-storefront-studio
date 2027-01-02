@@ -43,13 +43,15 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:unit": "jest",
+    "prepack": "node ../../scripts/pin-readme.cjs pin",
+    "postpack": "node ../../scripts/pin-readme.cjs restore",
     "prepublishOnly": "tsc -p tsconfig.build.json"
   },
   "devDependencies": {
     "@swc/core": "^1.7.28",
     "@swc/jest": "^0.2.36",
     "@types/jest": "^29.5.13",
-    "@types/node": "^20.12.11",
+    "@types/node": "^22.19.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.4",

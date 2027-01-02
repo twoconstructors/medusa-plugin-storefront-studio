@@ -136,7 +136,7 @@ test("only the admin can show the preview page in a frame", async ({
     )
   }, address)
   await refused
-  await expect.poll(() => page.frames()[1].url()).toMatch(/^chrome-error:/)
+  await expect.poll(() => page.frames()[1]!.url()).toMatch(/^chrome-error:/)
   await expect(
     page.frameLocator("iframe").getByText("Not published yet")
   ).toHaveCount(0)

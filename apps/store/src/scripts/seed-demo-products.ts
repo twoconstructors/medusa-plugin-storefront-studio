@@ -86,7 +86,7 @@ export default async function seedDemoProducts({ container }: ExecArgs) {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const random = makeRandom(20260831)
 
-  const pick = <T>(items: T[]): T => items[Math.floor(random() * items.length)]
+  const pick = <T>(items: T[]): T => items[Math.floor(random() * items.length)]!
   const pickSome = <T>(items: T[], max: number): T[] => {
     const count = Math.floor(random() * (max + 1))
     return [...items].sort(() => random() - 0.5).slice(0, count)
@@ -124,8 +124,9 @@ export default async function seedDemoProducts({ container }: ExecArgs) {
   const currencyCodes: string[] = (
     stores[0]?.supported_currencies ?? []
   )
-    .map((currency) => currency?.currency_code)
-    .filter((code): code is string => Boolean(code))
+    // Typed here too: the types of the query are generated, and not in a new clone.
+    .map((currency: { currency_code?: string } | null) => currency?.currency_code)
+    .filter((code: string | undefined): code is string => Boolean(code))
 
   if (!currencyCodes.length) {
     throw new MedusaError(
@@ -209,8 +210,8 @@ export default async function seedDemoProducts({ container }: ExecArgs) {
       id: option.id as string,
       title: option.title as string,
       values: (option.values ?? [])
-        .map((value) => value?.value)
-        .filter((value): value is string => Boolean(value)),
+        .map((value: { value?: string } | null) => value?.value)
+        .filter((value: string | undefined): value is string => Boolean(value)),
     }))
     .filter((option) => option.values.length > 0)
 
@@ -240,7 +241,7 @@ export default async function seedDemoProducts({ container }: ExecArgs) {
     // fewer random numbers than building one, so a handle that depended on the
     // PRNG would shift after the first skip and the script would create
     // duplicates instead of recognising its own products.
-    const type = TYPES[index % TYPES.length]
+    const type = TYPES[index % TYPES.length]!
     const handle = `${HANDLE_PREFIX}-${index + 1}-${type.toLowerCase()}`
 
     if (takenHandles.has(handle)) {

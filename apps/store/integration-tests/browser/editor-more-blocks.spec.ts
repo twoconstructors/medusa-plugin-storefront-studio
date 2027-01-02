@@ -65,9 +65,6 @@ async function boxOf(part: Locator) {
   return (await part.boundingBox())!
 }
 
-// Also after a test that failed.
-test.afterEach(({ get, post }) => setLocales(get, post))
-
 test("an Image with text is made, and its image changes sides by keyboard", async ({
   page,
   request,

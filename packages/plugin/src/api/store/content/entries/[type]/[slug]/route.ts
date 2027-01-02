@@ -16,14 +16,14 @@ export async function GET(
   res: MedusaResponse
 ): Promise<void> {
   const channelIds = channelsOf(req, req.validatedQuery as StoreGetEntry)
-  const { type } = addressedTypeOf(req.params.type)
+  const { type } = addressedTypeOf(req.params.type!)
   const languages = await languagesOf(req)
   const service = req.scope.resolve<StorefrontStudioService>(
     STOREFRONT_STUDIO_MODULE
   )
   const entry = await service.findLiveEntry(
     type,
-    req.params.slug,
+    req.params.slug!,
     channelIds,
     languages.locale
   )

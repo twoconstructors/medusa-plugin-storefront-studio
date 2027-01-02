@@ -1,4 +1,5 @@
 /// <reference types="jest" />
+import { FIRST_RETRY_DELAY, SAVE_DELAY } from "../../../../definitions/pauses"
 import type {
   ContentError,
   DraftContent,
@@ -21,8 +22,6 @@ import {
 import {
   contentBeside,
   DraftStore,
-  FIRST_RETRY_DELAY,
-  SAVE_DELAY,
   type SaveFailure,
   type StoredDraft,
 } from "../draft-store"

@@ -13,8 +13,9 @@ import {
   tapHeight,
   toggle as bar,
   watchChanges,
+  waitPastSave,
 } from "./editor"
-import { expect, openAdmin, PHONE, test } from "./test"
+import { expect, openAdmin, PHONE, test, type Row } from "./test"
 
 const blocks = (page: Page) => editor(page).getByRole("listitem")
 const menu = (page: Page, name: string) =>
@@ -158,7 +159,7 @@ test("the drawer finds a block by its name or description, and adds it at the en
   await expect(progress(page)).toHaveText("Saved")
   const { draft } = (await get(`${ENTRIES}/${entry.id}`)).entry
   expect(draft.blocks.slice(0, 2)).toEqual(entry.draft.blocks)
-  expect(draft.blocks.map(({ fields }) => fields.heading)).toEqual([
+  expect(draft.blocks.map(({ fields }: Row) => fields.heading)).toEqual([
     "First",
     undefined,
     "Last",
@@ -252,8 +253,7 @@ test("nothing typed in a new block is lost while it gets its id", async ({
   await page.keyboard.type("One")
   await expect.poll(changes.count).toBe(1)
   await page.keyboard.type(" two")
-  // Longer than the pause that starts a save.
-  await page.waitForTimeout(1_000)
+  await waitPastSave(page)
   expect(changes.count()).toBe(1)
   await changes.letOneThrough()
 
@@ -333,7 +333,7 @@ test("blocks move with the menu and with the keyboard, and keep their ids", asyn
   await expect(menu(page, "Rich text: C")).toBeFocused()
   await expect(page.getByRole("menu")).toBeHidden()
   await expect(order(page)).toHaveText([/A$/, /B$/, /C$/])
-  await page.waitForTimeout(1_000)
+  await waitPastSave(page)
   expect(sent).toEqual([])
 })
 
@@ -456,7 +456,7 @@ test("an invalid link is marked at its field, and the rest is saved", async ({
   })
   const fields = async () =>
     (await get(`${ENTRIES}/${entry.id}`)).entry.draft.blocks.map(
-      (block) => block.fields
+      (block: Row) => block.fields
     )
   await openAdmin(page, `${PATH}/${entry.id}`)
   await bar(page, "Hero: A").click()

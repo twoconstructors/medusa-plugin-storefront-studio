@@ -122,8 +122,8 @@ test("a role that may only read sees the lists, and why it can do no more", asyn
     ["Unpublish", mayNot("change", UPDATE)],
     ["Delete", mayNot("delete", "storefront_content:delete")],
   ]) {
-    await expect(menuItem(page, name), name).toBeDisabled()
-    await expect(menuItem(page, name), name).toContainText(text)
+    await expect(menuItem(page, name!), name).toBeDisabled()
+    await expect(menuItem(page, name!), name).toContainText(text!)
   }
 
   await page.goto("/app/storefront/menus")
@@ -168,7 +168,7 @@ test("images, messages and products ask for Medusa's own permissions", async ({
     ["messages", "customer:read"],
     ["messages/sfmessage_1", "customer:read"],
     ["products", "product:read"],
-  ]) {
+  ] as const) {
     await page.goto(`/app/storefront/${path}`)
     await expect(denied(page), path).toBeVisible()
     await expect(page.getByText(permission), path).toBeVisible()

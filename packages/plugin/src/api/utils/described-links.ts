@@ -159,7 +159,7 @@ async function findEntries(
         ? "/"
         : slug === ""
           ? null
-          : withSlug(paths[entry.type], slug)
+          : withSlug(paths[entry.type]!, slug)
     return {
       kind: entry.type,
       id: entry.id,

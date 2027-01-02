@@ -94,8 +94,8 @@ const formOf = (path: string): string =>
  * hidden by the pages at `/:slug`, but by the categories at `/blog/a/:slug`.
  */
 const matcherOf = (path: string, own: string): RegExp => {
-  const [start] = path.split(PLACEHOLDER)
-  const [ownStart] = own.split(PLACEHOLDER)
+  const [start = ""] = path.split(PLACEHOLDER)
+  const [ownStart = ""] = own.split(PLACEHOLDER)
   const isBelow = start !== ownStart && start.startsWith(ownStart)
   return new RegExp(
     `^${withoutEnd(path)

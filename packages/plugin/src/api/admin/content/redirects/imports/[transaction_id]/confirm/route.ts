@@ -17,7 +17,7 @@ export async function POST(
   const { result } = await req.scope.resolve(Modules.WORKFLOW_ENGINE).setStepSuccess({
     idempotencyKey: {
       action: TransactionHandlerType.INVOKE,
-      transactionId: req.params.transaction_id,
+      transactionId: req.params.transaction_id!,
       stepId: WAIT_FOR_REDIRECT_IMPORT,
       workflowId: IMPORT_REDIRECTS,
     },

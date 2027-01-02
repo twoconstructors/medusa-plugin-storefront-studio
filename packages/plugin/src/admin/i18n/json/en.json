@@ -1169,7 +1169,7 @@
             "title": "Connect it to the editor",
             "text": "Render this component of medusa-storefront-studio-react on the preview page. It says when to fetch the draft again, after each save and with each new token."
           },
-          "more": "The READMEs of both packages have the details."
+          "more": "The plugin's reference on GitHub has the details."
         }
       },
       "progress": {

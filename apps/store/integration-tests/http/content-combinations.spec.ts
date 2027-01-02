@@ -1,25 +1,21 @@
 /** What schedules, redirects and the products of live content do to each other. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils";
 import { Modules } from "@medusajs/framework/utils";
-import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  deleteProductsWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows";
+import { deleteProductsWorkflow } from "@medusajs/medusa/core-flows";
 import runSchedule from "medusa-plugin-storefront-studio/jobs/storefront-studio-schedule";
+import { ENTRIES, helpersOf, type Config, type Row } from "./helpers";
 
 jest.setTimeout(120 * 1000);
 
-const ENTRIES = "/admin/content/entries";
 const REDIRECTS = "/admin/content/redirects";
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>;
-    let admin: { headers: Record<string, string> };
-    let storefront: { headers: Record<string, string> };
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite;
+    const { signIn, createChannels, createStorefront } = helpersOf(suite);
+
+    let admin: Config;
+    let storefront: Config;
     let shirt: string;
     let cap: string;
 
@@ -105,31 +101,9 @@ medusaIntegrationTestRunner({
 
     beforeEach(async () => {
       const container = getContainer();
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container,
-      ).run({ input: { salesChannelsData: [{ name: "Webshop" }] } });
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      });
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [channels[0].id] },
-      });
-      storefront = { headers: { "x-publishable-api-key": keys[0].token } };
-
-      const anna = { email: "anna@example.com", password: "supersecret" };
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna });
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      });
-      const { data } = await api.post("/auth/user/emailpass", anna);
-      admin = { headers: { authorization: `Bearer ${data.token}` } };
+      const [channel] = await createChannels("Webshop");
+      storefront = await createStorefront(channel);
+      admin = await signIn("Anna");
 
       const made = await container.resolve(Modules.PRODUCT).createProducts(
         ["Shirt", "Cap"].map((title) => ({
@@ -137,9 +111,10 @@ medusaIntegrationTestRunner({
           status: "published" as const,
         })),
       );
-      [shirt, cap] = ["Shirt", "Cap"].map(
-        (title) => made.find((product) => product.title === title)!.id,
-      );
+      const idOf = (title: string) =>
+        made.find((product) => product.title === title)!.id;
+      shirt = idOf("Shirt");
+      cap = idOf("Cap");
     });
 
     it("a redirect and the products follow a page from its start to its end", async () => {

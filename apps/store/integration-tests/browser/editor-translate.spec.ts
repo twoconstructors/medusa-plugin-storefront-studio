@@ -78,8 +78,6 @@ const next = (page: Page) => button(page, "Next missing")
 
 test.describe("with other languages", () => {
   test.beforeEach(({ get, post }) => setLocales(get, post, DE, "lv-LV"))
-  test.afterEach(({ get, post }) => setLocales(get, post))
-
   test("a text, a longer one, a rich text and a link are translated", async ({
     page,
     create,
@@ -389,7 +387,7 @@ test.describe("with other languages", () => {
 
     const frame = (await (
       await editor(page).locator("iframe").elementHandle()
-    )!.contentFrame())!
+    ).contentFrame())!
     const first = frame.url()
     await page.clock.fastForward("09:00")
     await page.clock.fastForward("02:00")

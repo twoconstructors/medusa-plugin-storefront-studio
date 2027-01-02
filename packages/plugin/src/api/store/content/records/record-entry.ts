@@ -24,7 +24,7 @@ export async function sendRecordEntry(
 ): Promise<void> {
   const channelIds = channelsOf(req, req.validatedQuery as StoreGetRecordEntry)
   const languages = await languagesOf(req)
-  const { id } = req.params
+  const id = req.params.id!
   // The type of these entries has the name of the kind.
   const entry = await req.scope
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)

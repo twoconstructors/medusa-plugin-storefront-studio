@@ -20,7 +20,13 @@ import { findEntry, findRecordEntry } from "./entries"
 import type { Internals } from "./internals"
 import { readLive_ } from "./live-rows"
 import { findHomepageId } from "./placements"
-import { isInChannels, read, singleChannel, textArray } from "./sql"
+import {
+  countOf,
+  isInChannels,
+  read,
+  singleChannel,
+  textArray,
+} from "./sql"
 
 /* What the Store API reads of live entries. */
 
@@ -298,11 +304,7 @@ export async function listLiveEntries_(
     ...(locale === null ? [] : [locale]),
     ...(category ? [category.id] : []),
   ]
-  const [{ count }] = await read<{ count: string }>(
-    `select count(*) as count ${from}`,
-    values,
-    sharedContext
-  )
+  const count = await countOf(from, values, sharedContext)
   const found = await read<{ id: string }>(
     `select e.id ${from}
      order by ${isPosts ? "p.date" : "e.published_at"} desc, e.id desc
@@ -343,12 +345,12 @@ export async function listLiveEntries_(
       {},
       sharedContext
     )
-    rows?.forEach((row) => rowsByEntry.get(row.entry_id)?.[model].push(row))
+    rows?.forEach((row) => rowsByEntry.get(row.entry_id)?.[model]?.push(row))
   }
   const homepageId = await findHomepageId(channelIds, sharedContext)
   const entryById = new Map(entries.map((entry) => [entry.id, entry]))
   return {
-    count: Number(count),
+    count,
     entries: ids.flatMap((id) => {
       const entry = entryById.get(id)
       const rows = rowsByEntry.get(id)
