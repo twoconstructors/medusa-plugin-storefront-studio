@@ -483,6 +483,11 @@ export default class StorefrontStudioService extends MedusaService({
     return this.options_.formNotifications
   }
 
+  /** After how many days a form message is deleted. `null` for never. */
+  async getFormKeepDays(): Promise<number | null> {
+    return this.options_.forms.keepDays
+  }
+
   /**
    * The installed version of the plugin, and a newer one if npm has one. `checked_at` is
    * `null` when that is not known: npm has not answered, or the option is off.
@@ -3982,35 +3987,17 @@ export default class StorefrontStudioService extends MedusaService({
     input: NewFormMessage,
     @MedusaContext() sharedContext: Context = {}
   ): Promise<string> {
-    await this.refuseTooManyMessages_(input.block_id, sharedContext)
+    await refuseTooManyMessages(
+      input.block_id,
+      this.options_.forms.maxPerHour,
+      sharedContext
+    )
     const { id } = await this.formMessages_.create(
       // In the form that a search looks for, as the visitor's texts are.
       { ...input, entry_title: input.entry_title.normalize("NFC") },
       sharedContext
     )
     return id
-  }
-
-  /** One message waits for the other, or many at once would all be let in. */
-  protected async refuseTooManyMessages_(
-    blockId: string,
-    sharedContext: Context
-  ): Promise<void> {
-    const { maxPerHour } = this.options_.forms
-    if (maxPerHour === 0) {
-      return
-    }
-    await lockKeys([`storefront_studio_form:${blockId}`], sharedContext)
-    const [{ count }] = await read<{ count: string }>(
-      `select count(*) as count from storefront_studio_form_submission
-       where block_id = ? and deleted_at is null
-         and created_at > now() - interval '1 hour'`,
-      [blockId],
-      sharedContext
-    )
-    if (Number(count) >= maxPerHour) {
-      throw new TooManyMessagesError()
-    }
   }
 
   /**
@@ -4104,6 +4091,45 @@ export default class StorefrontStudioService extends MedusaService({
     }
     await this.formMessages_.delete(id, sharedContext)
     return true
+  }
+
+  /**
+   * Deletes the oldest messages for good that are past the option `forms`, at most
+   * this many, and returns how many it deleted. Nothing without that option.
+   */
+  @InjectManager()
+  @EmitEvents()
+  async deleteOldFormMessages(
+    limit: number,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<number> {
+    return await this.deleteOldFormMessages_(limit, sharedContext)
+  }
+
+  @InjectTransactionManager()
+  protected async deleteOldFormMessages_(
+    limit: number,
+    @MedusaContext() sharedContext: Context = {}
+  ): Promise<number> {
+    const { keepDays } = this.options_.forms
+    if (keepDays === null) {
+      return 0
+    }
+    // Leaves out what someone else is deleting now, so nobody waits for anybody.
+    const old = await read<{ id: string }>(
+      `select id from storefront_studio_form_submission
+       where deleted_at is null and created_at < now() - ? * interval '1 day'
+       order by created_at, id limit ? for update skip locked`,
+      [keepDays, limit],
+      sharedContext
+    )
+    if (old.length > 0) {
+      await this.formMessages_.delete(
+        old.map(({ id }) => id),
+        sharedContext
+      )
+    }
+    return old.length
   }
 
   /** Adds an image whose file is stored. The file must have been checked. */
@@ -5920,6 +5946,28 @@ async function readRedirects(
     [],
     sharedContext
   )
+}
+
+/** One message waits for the other, or many at once would all be let in. */
+async function refuseTooManyMessages(
+  blockId: string,
+  maxPerHour: number,
+  sharedContext: Context
+): Promise<void> {
+  if (maxPerHour === 0) {
+    return
+  }
+  await lockKeys([`storefront_studio_form:${blockId}`], sharedContext)
+  const [{ count }] = await read<{ count: string }>(
+    `select count(*) as count from storefront_studio_form_submission
+     where block_id = ? and deleted_at is null
+       and created_at > now() - interval '1 hour'`,
+    [blockId],
+    sharedContext
+  )
+  if (Number(count) >= maxPerHour) {
+    throw new TooManyMessagesError()
+  }
 }
 
 /** Makes others wait who are about to change one of these placements. */

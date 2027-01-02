@@ -4,6 +4,8 @@ Each version has what a store notices, and **what an update asks of it** in bold
 
 ## Unreleased
 
+- **Old form messages can be deleted by themselves.** Say after how many days with [`forms: { keepDays }`](packages/plugin/README.md#how-long-messages-are-kept). Without it, nothing changes, and messages stay until someone deletes them.
+- **A check of your own for the contact form,** such as a captcha: [the hook `validate`](packages/plugin/README.md#check-a-form-message-before-it-is-stored) gets each message and the `additional_data` from your storefront before it is stored, and can refuse it.
 - **A contact form takes at most 60 messages in an hour.** Before, a script could send any number and fill your database and your mailbox. Choose another number with [the option `forms`](packages/plugin/README.md#the-limit-of-a-form), or `0` for no limit. **Run `npx medusa db:migrate`,** which adds an index. **If your storefront has a contact form of its own,** let it handle the new answer `429` with the code `too_many_messages`: ask the visitor to try again later.
 
 ## 0.3.0 (2027-01-02)

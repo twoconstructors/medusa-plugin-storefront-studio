@@ -206,7 +206,7 @@ At the bottom is the version of Storefront Studio. When it says that a newer one
 
 **Form messages** has what people sent through a contact form. Click a name to read a message. **Reply by email** opens your mail program.
 
-A message is personal data. Delete it when you no longer need it. Nothing else deletes it, not even deleting the page.
+A message is personal data. Delete it when you no longer need it. Deleting the page does not delete it. Your developer can have old messages deleted by themselves, and the list then says after how many days.
 
 A form takes only so many messages in an hour, 60 unless your developer chose another number. Visitors are then asked to try again later. When spam has used that up, deleting it makes room again.
 

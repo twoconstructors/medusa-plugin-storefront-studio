@@ -337,6 +337,8 @@ export type FormMessage = {
   email: string
   message: string
   website?: string
+  /** For a check of the store's own, such as the token of a captcha. Not stored. */
+  additional_data?: Record<string, unknown> | null
 }
 
 /** What is wrong with one field, in the `errors` of an answer with `invalid_form`. */

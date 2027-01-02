@@ -1,4 +1,5 @@
 import {
+  createHook,
   createWorkflow,
   transform,
   WorkflowResponse,
@@ -17,13 +18,24 @@ export type SubmitFormWorkflowInput = {
   place: FormPlace
   /** `{ name, email, message }`, as the visitor sent them. */
   fields: unknown
+  /** What a store's own check needs, such as the token of a captcha. Not stored. */
+  additional_data?: Record<string, unknown> | null
 }
 
-/** Stores a visitor's message and announces it. */
+/**
+ * Stores a visitor's message and announces it. The hook `validate` runs once the
+ * fields are checked and before anything is stored, and refuses the message with a
+ * `MedusaError`.
+ */
 export const storefrontStudioSubmitFormWorkflow = createWorkflow(
   "storefront-studio-submit-form",
   function (input: SubmitFormWorkflowInput) {
     const fields = checkFormStep({ fields: input.fields })
+    const validate = createHook("validate", {
+      place: input.place,
+      fields,
+      additional_data: input.additional_data,
+    })
     const id = addFormMessageStep(
       transform({ input, fields }, ({ input, fields }) => ({
         ...input.place,
@@ -41,6 +53,6 @@ export const storefrontStudioSubmitFormWorkflow = createWorkflow(
         sales_channel_id: input.place.sales_channel_id,
       },
     })
-    return new WorkflowResponse({ id })
+    return new WorkflowResponse({ id }, { hooks: [validate] })
   }
 )

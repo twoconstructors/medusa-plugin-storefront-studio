@@ -27,7 +27,7 @@ describe("parseOptions", () => {
         category: "/categories/:handle",
       },
       formNotifications: null,
-      forms: { maxPerHour: 60 },
+      forms: { maxPerHour: 60, keepDays: null },
       updateCheck: true,
     }
     expect(parseOptions()).toEqual(none)
@@ -91,13 +91,19 @@ describe("parseOptions", () => {
     }
   })
 
-  it("takes a limit for contact forms, and 0 for none", () => {
+  it("takes a limit for contact forms, and how long messages are kept", () => {
     for (const maxPerHour of [0, 5]) {
       expect(parseOptions({ forms: { maxPerHour } }).forms).toEqual({
         maxPerHour,
+        keepDays: null,
       })
     }
-    expect(parseOptions({ forms: {} }).forms).toEqual({ maxPerHour: 60 })
+    for (const keepDays of [1, 365, null]) {
+      expect(parseOptions({ forms: { keepDays } }).forms).toEqual({
+        maxPerHour: 60,
+        keepDays,
+      })
+    }
   })
 
   it.each([
@@ -107,6 +113,12 @@ describe("parseOptions", () => {
     ["forms.maxPerHour", { maxPerHour: 1.5 }],
     ["forms.maxPerHour", { maxPerHour: Infinity }],
     ["forms.maxPerDay", { maxPerDay: 60 }],
+    ["forms.keepDays", { keepDays: "30" }],
+    ["forms.keepDays", { keepDays: 0 }],
+    ["forms.keepDays", { keepDays: -1 }],
+    ["forms.keepDays", { keepDays: 1.5 }],
+    ["forms.keepDays", { keepDays: 36_501 }],
+    ["forms.keepDays", { keepDays: false }],
   ])("refuses %s of %j", (path, forms) => {
     expect(() => parseOptions({ forms })).toThrow(`The option "${path}"`)
   })

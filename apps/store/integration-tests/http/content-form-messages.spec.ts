@@ -2,6 +2,7 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
 import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
+import deleteOldFormMessages from "medusa-plugin-storefront-studio/jobs/storefront-studio-old-form-messages"
 import { storefrontStudioSubmitFormWorkflow } from "medusa-plugin-storefront-studio/workflows"
 
 jest.setTimeout(120 * 1000)
@@ -100,6 +101,7 @@ medusaIntegrationTestRunner({
         count: 1,
         offset: 0,
         limit: 20,
+        keep_days: null,
       })
       expect((await get(`/${id}`)).data).toEqual({ form_message: expected })
     })
@@ -198,6 +200,64 @@ medusaIntegrationTestRunner({
         expect((await get(`/${gone}`)).status).toBe(404)
         expect((await remove(gone)).status).toBe(404)
       }
+    })
+
+    describe("is deleted by itself", () => {
+      const setKeepDays = (keepDays: number | null) => {
+        const service = getContainer().resolve<any>("storefrontStudio")
+        jest.replaceProperty(service, "options_", {
+          ...service.options_,
+          forms: { ...service.options_.forms, keepDays },
+        })
+      }
+      /** Messages from this long ago. */
+      const receiveOld = async (count: number, ago: string, name = "Old") =>
+        await dbConnection.raw(
+          `insert into storefront_studio_form_submission
+             (id, entry_id, entry_type, block_id, name, email, message, created_at)
+           select 'sfmessage_' || gen_random_uuid(), 'sfentry_x', 'page',
+             'sfcontact_x', ?, 'a@example.com', 'Hi', now() - ?::interval
+           from generate_series(1, ?)`,
+          [name, ago, count]
+        )
+      const run = async () => await deleteOldFormMessages(getContainer())
+
+      afterEach(() => {
+        jest.restoreAllMocks()
+      })
+
+      it("after the days that the store keeps it, and is not before", async () => {
+        await receiveOld(1, "30 days 1 minute")
+        await receiveOld(1, "29 days 23 hours 59 minutes", "New")
+        setKeepDays(30)
+
+        expect((await get()).data.keep_days).toBe(30)
+        await run()
+        expect(await names({})).toEqual([1, ["New"]])
+        await run()
+        expect(await names({})).toEqual([1, ["New"]])
+      })
+
+      it("only when the store asks for it", async () => {
+        await receiveOld(1, "20 years")
+        await run()
+        expect(await names({})).toEqual([1, ["Old"]])
+      })
+
+      it("in several batches, also by two servers at once", async () => {
+        await receiveOld(2500, "8 days")
+        await receiveOld(2, "6 days", "New")
+        setKeepDays(7)
+        const runs = jest.spyOn(
+          getContainer().resolve<any>("storefrontStudio"),
+          "deleteOldFormMessages"
+        )
+
+        await Promise.all([run(), run()])
+
+        expect(await names({})).toEqual([2, ["New", "New"]])
+        expect(runs.mock.calls.length).toBeGreaterThan(3)
+      })
     })
 
     it("is not for anyone without an admin login", async () => {

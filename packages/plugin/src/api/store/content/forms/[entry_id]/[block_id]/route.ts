@@ -2,7 +2,10 @@ import type {
   MedusaResponse,
   MedusaStoreRequest,
 } from "@medusajs/framework/http"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import {
+  ContainerRegistrationKeys,
+  MedusaError,
+} from "@medusajs/framework/utils"
 import { isRecord } from "../../../../../../definitions/is-record"
 import {
   INVALID_FORM,
@@ -15,7 +18,10 @@ import { channelsOf } from "../../../../../utils/store-channels"
 import { languagesOf } from "../../../../../utils/store-languages"
 import { notLive } from "../../../entries/store-entry"
 import { findForm } from "../../find-form"
-import type { StoreSubmitFormParams } from "../../validators"
+import {
+  StoreFormAdditionalData,
+  type StoreSubmitFormParams,
+} from "../../validators"
 
 /**
  * Takes a message from a contact form that is live. The answer has nothing of it,
@@ -41,7 +47,9 @@ export async function POST(
     throw notLive()
   }
 
-  const { website, ...fields } = isRecord(req.body) ? req.body : {}
+  const { website, additional_data, ...fields } = isRecord(req.body)
+    ? req.body
+    : {}
   if (isFilled(website)) {
     // Never what is in it, which can be about a person after all.
     req.scope
@@ -52,9 +60,21 @@ export async function POST(
     res.json({ success: true })
     return
   }
+  // Not in a middleware, which would answer before the trap does.
+  const checked = await StoreFormAdditionalData(
+    req.additionalDataValidator
+  ).safeParseAsync({ additional_data })
+  if (!checked.success) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      checked.error.issues
+        .map(({ path, message }) => `${path.join(".")}: ${message}`)
+        .join("; ")
+    )
+  }
   try {
     await storefrontStudioSubmitFormWorkflow(req.scope).run({
-      input: { place, fields },
+      input: { place, fields, ...checked.data },
     })
   } catch (error) {
     if (isTooMany(error)) {

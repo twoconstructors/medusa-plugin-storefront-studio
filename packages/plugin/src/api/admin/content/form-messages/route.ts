@@ -14,8 +14,14 @@ export async function GET(
 ): Promise<void> {
   const { order, offset, limit, ...filters } =
     req.validatedQuery as AdminListFormMessages
-  const { form_messages, count } = await req.scope
-    .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    .listFormMessages(filters, { order, offset, limit })
-  res.json({ form_messages, count, offset, limit })
+  const service = req.scope.resolve<StorefrontStudioService>(
+    STOREFRONT_STUDIO_MODULE
+  )
+  const { form_messages, count } = await service.listFormMessages(filters, {
+    order,
+    offset,
+    limit,
+  })
+  const keep_days = await service.getFormKeepDays()
+  res.json({ form_messages, count, offset, limit, keep_days })
 }
