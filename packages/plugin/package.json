@@ -43,7 +43,7 @@
     "build": "medusa plugin:build",
     "dev": "medusa plugin:develop",
     "lint": "medusa lint && eslint -c eslint.tests.config.ts \"src/**/__tests__/**/*.ts\"",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p src/admin/tsconfig.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/admin/tsconfig.json && tsc --noEmit -p src/admin/tsconfig.tests.json",
     "test:unit": "cross-env TEST_TYPE=unit NODE_OPTIONS=--experimental-vm-modules jest --passWithNoTests",
     "test:integration:modules": "cross-env TEST_TYPE=integration:modules NODE_OPTIONS=--experimental-vm-modules jest --runInBand --forceExit --passWithNoTests",
     "prepublishOnly": "medusa plugin:build"
@@ -60,6 +60,7 @@
     "saxes": "^6.0.0"
   },
   "devDependencies": {
+    "@hookform/resolvers": "6.0.0",
     "@medusajs/admin-sdk": "2.25.9",
     "@medusajs/cli": "2.25.9",
     "@medusajs/dashboard": "2.25.9",
@@ -89,15 +90,18 @@
     "prop-types": "^15.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-hook-form": "7.92.0",
     "react-i18next": "18.0.1",
     "react-router-dom": "7.18.5",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0",
     "vite": "^8.3.8",
-    "yalc": "^1.0.0-pre.53"
+    "yalc": "^1.0.0-pre.53",
+    "zod": "4.6.7"
   },
   "peerDependencies": {
+    "@hookform/resolvers": "^6.0.0",
     "@medusajs/admin-sdk": "^2.23.0",
     "@medusajs/cli": "^2.23.0",
     "@medusajs/dashboard": "^2.23.0",
@@ -109,8 +113,10 @@
     "@tanstack/react-query": "^5.107.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-hook-form": "^7.92.0",
     "react-i18next": "^18.0.1",
-    "react-router-dom": "^7.18.5"
+    "react-router-dom": "^7.18.5",
+    "zod": "^4.6.7"
   },
   "engines": {
     "node": ">=22.22.0"

@@ -74,7 +74,14 @@ function onMedusa(manifest, version, dashboard) {
     devDependencies: changed(manifest.devDependencies),
   }
 }
-const SHARED = ["@tanstack/react-query", "react-i18next", "react-router-dom"]
+const SHARED = [
+  "@hookform/resolvers",
+  "@tanstack/react-query",
+  "react-hook-form",
+  "react-i18next",
+  "react-router-dom",
+  "zod",
+]
 
 function main([version, ...command]) {
   if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) {
