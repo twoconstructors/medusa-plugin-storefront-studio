@@ -196,7 +196,7 @@ export const HomepageDialog = ({
                   size="small"
                   variant="secondary"
                   isLoading={broken.isFetching}
-                  onClick={() => broken.refetch()}
+                  onClick={() => void broken.refetch()}
                 >
                   {t("storefrontStudio.list.tryAgain")}
                 </Button>

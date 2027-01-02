@@ -71,7 +71,7 @@ function inlineTextOf(parts: unknown[]): string {
 
 /** Where a part of a text leads to, or `""`. */
 function addressOf(part: unknown): string {
-  const marks = isRecord(part) && Array.isArray(part.marks) ? part.marks : []
+  const marks = isRecord(part) && Array.isArray(part.marks) ? (part.marks as unknown[]) : []
   const link = marks.find((mark) => isRecord(mark) && mark.type === "link")
   return isRecord(link) && isRecord(link.attrs) ? String(link.attrs.href) : ""
 }

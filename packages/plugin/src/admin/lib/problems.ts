@@ -14,6 +14,7 @@ import { leftoverPlaces } from "./leftovers"
 import type { Edit } from "./medusa-edits"
 import { placesOf, shownPath, translatedPlaces, type Place } from "./places"
 import { idsIn } from "./references"
+import { toText } from "./to-text"
 
 /** Why the draft could not be published. */
 export type Problem = {
@@ -251,7 +252,7 @@ function isChanged(
   const start = path.slice(0, path.lastIndexOf(".") + 1)
   return (
     group?.every(
-      (name) => String(partOf(content, start + name) ?? "").trim() === ""
+      (name) => toText(partOf(content, start + name)).trim() === ""
     ) ?? false
   )
 }

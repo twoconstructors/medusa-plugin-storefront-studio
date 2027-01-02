@@ -326,7 +326,7 @@ export function useImageUploads(queue: ImageUploads) {
     if (changes > 0) {
       void client.invalidateQueries({ queryKey: [QUERY_KEY, "images"] })
     }
-  }, [changes])
+  }, [client, changes])
   return uploads
 }
 

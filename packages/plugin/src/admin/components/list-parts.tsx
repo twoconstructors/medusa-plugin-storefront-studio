@@ -2,7 +2,12 @@ import { NoResults } from "@medusajs/dashboard/components"
 import { ExclamationCircle } from "@medusajs/icons"
 import { Button, clx, Skeleton, Table, Text } from "@medusajs/ui"
 import type { UseQueryResult } from "@tanstack/react-query"
-import { useEffect, type ComponentType, type ReactNode } from "react"
+import {
+  useEffect,
+  useEffectEvent,
+  type ComponentType,
+  type ReactNode,
+} from "react"
 import { useTranslation } from "react-i18next"
 import { useErrorText } from "../lib/use-error-text"
 import type { ListQuery } from "../lib/use-list-query"
@@ -122,9 +127,10 @@ export function useLastPage(
   const lastPage = data ? Math.max(Math.ceil(data.count / pageSize) - 1, 0) : 0
   const isPastEnd =
     data !== undefined && !isPlaceholderData && pageIndex > lastPage
+  const goToLast = useEffectEvent(() => goToPage(lastPage, { replace: true }))
   useEffect(() => {
     if (isPastEnd) {
-      goToPage(lastPage, { replace: true })
+      goToLast()
     }
   }, [isPastEnd])
   return { lastPage, isPastEnd }

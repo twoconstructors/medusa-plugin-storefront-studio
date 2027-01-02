@@ -3,7 +3,7 @@ import { join } from "node:path"
 
 /** A parser keeps only the last of two, as when two branches add the same group. */
 it("has no group of texts twice", () => {
-  const text = readFileSync(join(__dirname, "../../i18n/json/en.json"), "utf8")
+  const text = readFileSync(join(__dirname, "../json/en.json"), "utf8")
   const groups: string[] = []
   const seen = new Set<string>()
   const twice: string[] = []

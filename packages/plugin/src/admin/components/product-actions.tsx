@@ -28,7 +28,7 @@ const useEdit = ({ id, entry }: DescribedProduct, title: string) => {
   const open = (
     entry: { type: string; id: string },
     { search }: { search: string }
-  ) => navigate({ pathname: editorPath(entry), search })
+  ) => void navigate({ pathname: editorPath(entry), search })
   const { write } = useWriteFor("product", { id, title }, PRODUCTS_PATH, open)
 
   return () => (entry ? open(entry, location) : write())

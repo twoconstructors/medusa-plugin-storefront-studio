@@ -21,7 +21,7 @@ export const EntryEditorRoute = ({ type }: { type: string }) => {
       entryId={isNew ? undefined : id}
       onCreated={(newId) => {
         setCreatedId(newId)
-        navigate(
+        void navigate(
           { pathname: `${listPath(type)}/${newId}`, search },
           { replace: true }
         )

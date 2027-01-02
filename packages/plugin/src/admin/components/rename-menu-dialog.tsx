@@ -22,7 +22,7 @@ export const RenameMenuDialog = ({
       action={text("confirm")}
       isStored={false}
       isReady={asShown(name) !== ""}
-      change={async () => onRename(name.trim())}
+      change={() => Promise.resolve(onRename(name.trim()))}
       onDone={() => {}}
     >
       <div className="flex flex-col gap-y-1">

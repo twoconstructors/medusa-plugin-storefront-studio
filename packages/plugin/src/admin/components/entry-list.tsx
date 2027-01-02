@@ -51,6 +51,7 @@ import {
 import { focusRowMenu } from "./row-menu"
 import { EntryStatus, statusColors } from "./status-mark"
 import { TranslationsMark } from "./translations-mark"
+import { toText } from "../lib/to-text"
 
 const dialogs = {
   homepage: HomepageDialog,
@@ -448,12 +449,12 @@ const useOwnParts = (type: string, categories: PostCategories): OwnParts => {
   }
 
   if (type === POST) {
-    const dateOf = ({ draft }: EntryInList) => String(draft.fields.date ?? "")
+    const dateOf = ({ draft }: EntryInList) => toText(draft.fields.date)
     return {
       className: "sfs-post-table",
       picture: ({ image_url }) => <EntryPicture url={image_url} />,
       below: ({ draft }) =>
-        asShown(String(draft.fields.author ?? "")) ||
+        asShown(toText(draft.fields.author)) ||
         t("storefrontStudio.posts.noAuthor"),
       belowOnPhone: (entry) => {
         const date = dateOf(entry)
@@ -501,7 +502,7 @@ const useOwnParts = (type: string, categories: PostCategories): OwnParts => {
           key: "description",
           label: t("storefrontStudio.categories.columns.description"),
           cell: ({ draft }) => {
-            const text = asShown(String(draft.fields.description ?? ""))
+            const text = asShown(toText(draft.fields.description))
             return text === "" ? (
               none("categories.noDescription")
             ) : (
@@ -720,7 +721,7 @@ const EntryTable = ({
               <Table.Cell className="sfs-actions-column">
                 <EntryActions
                   entry={entry}
-                  onEdit={() => navigate(editor)}
+                  onEdit={() => void navigate(editor)}
                   onOpen={(dialog) => onOpen(entry, dialog)}
                 />
               </Table.Cell>

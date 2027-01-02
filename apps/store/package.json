@@ -11,7 +11,7 @@
     "db:migrate": "medusa db:migrate",
     "seed": "medusa exec ./src/scripts/seed-dev.ts",
     "user": "medusa user",
-    "lint": "medusa lint",
+    "lint": "medusa lint && eslint -c eslint.tests.config.ts integration-tests src",
     "typecheck": "tsc --noEmit",
     "test:unit": "cross-env TEST_TYPE=unit NODE_OPTIONS=--experimental-vm-modules jest --passWithNoTests",
     "test:integration:http": "cross-env TEST_TYPE=integration:http NODE_OPTIONS=\"--experimental-vm-modules --max-old-space-size=4096\" jest --forceExit",
@@ -56,6 +56,7 @@
     "react-dom": "^19.3.1",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
     "vite": "^8.3.8",
     "yalc": "^1.0.0-pre.53",
     "yaml": "^2.9.1"

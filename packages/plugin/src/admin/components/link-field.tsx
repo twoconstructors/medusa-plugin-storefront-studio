@@ -4,7 +4,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
 import { parseTarget } from "../../definitions/links"
-import { iconOf, useLinkKinds } from "../lib/link-kinds"
+import { KindIcon, useLinkKinds } from "../lib/link-kinds"
 import { useLinkTargets } from "../lib/link-targets"
 import type { ControlProps } from "./form-field"
 import { LinkDrawer } from "./link-drawer"
@@ -51,19 +51,18 @@ export const LinkField = ({
   const kinds = useLinkKinds()
   const problem = names.problemOf(value)
   const isGone = names.find(value)?.status === "unknown"
-  const Icon = target && iconOf(target.kind)
   const targetId = `${id}-target`
 
   return (
     <>
-      {target && Icon ? (
+      {target ? (
         <>
           <div
             className="sfs-link-card bg-ui-bg-field shadow-borders-base"
             data-invalid={isInvalid}
           >
             <span aria-hidden className="flex shrink-0 text-ui-fg-muted">
-              <Icon />
+              <KindIcon kind={target.kind} />
             </span>
             <span id={targetId} className="sfs-link-target">
               <span

@@ -45,7 +45,7 @@ export const MessageDrawer = ({ messageId }: { messageId: string }) => {
   const hidden = deleting ? "sfs-out-of-sight" : undefined
 
   const close = () =>
-    navigate({ pathname: MESSAGES_PATH, search }, { replace: true })
+    void navigate({ pathname: MESSAGES_PATH, search }, { replace: true })
 
   return (
     <Drawer open onOpenChange={close}>

@@ -124,7 +124,7 @@ export const SettingsForm = ({ id }: { id?: string }) => {
             onClose={
               id === undefined
                 ? undefined
-                : () => navigate(SETTINGS_PATH, { replace: true })
+                : () => void navigate(SETTINGS_PATH, { replace: true })
             }
           />
         </div>
@@ -614,7 +614,7 @@ const SocialLink = ({
                   value: option.value,
                   label: optionLabelOf(definition.type, field, option),
                 }))}
-                value={(fields[name] as FieldValue) ?? emptyValue(field)}
+                value={fields[name] ?? emptyValue(field)}
                 onChange={(value, isTyped) => onChange(name, value, isTyped)}
               />
             )}

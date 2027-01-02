@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import type { ListQuery } from "./use-list-query"
 
 /** What is chosen in a list, and for which search, filters, order and page. */
@@ -19,8 +19,10 @@ export function useSelection(
 ) {
   const [selected, setSelected] = useState<Selected>()
   const shownFor = JSON.stringify(request)
-  // Or it would be there again on the way back.
-  useEffect(() => setSelected(undefined), [shownFor])
+  if (selected && selected.shownFor !== shownFor) {
+    // Or it would be there again on the way back.
+    setSelected(undefined)
+  }
   const pageIds = rows?.map(({ id }) => id) ?? []
 
   const isCurrent = selected?.shownFor === shownFor

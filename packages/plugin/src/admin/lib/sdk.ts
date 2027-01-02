@@ -74,9 +74,9 @@ async function sendWithDetails<Answer>(
     signal,
   })
   if (!response.ok) {
-    throw new DetailedError(await response.json().catch(() => ({})), response)
+    throw new DetailedError(readJson(await response.text()) ?? {}, response)
   }
-  return await response.json()
+  return (await response.json()) as Answer
 }
 
 const addressOf = (path: string) => BACKEND_URL.replace(/\/$/, "") + path

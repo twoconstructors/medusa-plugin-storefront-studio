@@ -105,7 +105,7 @@ export const ChannelsField = ({
             size="small"
             variant="secondary"
             isLoading={channels.isFetching}
-            onClick={() => channels.refetch()}
+            onClick={() => void channels.refetch()}
           >
             {t("storefrontStudio.list.tryAgain")}
           </Button>

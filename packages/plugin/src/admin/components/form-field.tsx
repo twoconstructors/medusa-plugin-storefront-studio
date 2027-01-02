@@ -233,7 +233,9 @@ export const FormField = ({
         </Tip>
       ) : problem ? (
         <ErrorHint id={hintId}>
-          {error ? errorText(error, { label: name, kind }) : String(problem)}
+          {typeof problem === "string"
+            ? problem
+            : errorText(problem, { label: name, kind })}
         </ErrorHint>
       ) : (
         hint && (

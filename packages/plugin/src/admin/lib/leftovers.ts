@@ -52,9 +52,9 @@ export function leftoversOf(
   /** The codes of the languages that can be chosen. */
   locales: string[]
 ): Leftover[] {
-  const names = Object.keys(
-    Object.assign({}, fields, ...Object.values(translations))
-  )
+  const names = [
+    ...new Set([fields, ...Object.values(translations)].flatMap(Object.keys)),
+  ]
   return names.flatMap((name): Leftover[] => {
     const field = definition.fields.find((field) => field.name === name)
     const texts = Object.entries(translations).flatMap(([locale, own]) => {

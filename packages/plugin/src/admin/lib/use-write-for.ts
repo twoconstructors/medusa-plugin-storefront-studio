@@ -1,6 +1,6 @@
 import { toast } from "@medusajs/ui"
 import { useMutation } from "@tanstack/react-query"
-import { useRef } from "react"
+import { useLayoutEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { matchPath, useLocation, type Location } from "react-router-dom"
 import type { RecordKind } from "../../definitions/records"
@@ -25,7 +25,9 @@ export function useWriteFor(
   const location = useLocation()
   /** Where the user is when an answer arrives, not where they asked for it. */
   const current = useRef(location)
-  current.current = location
+  useLayoutEffect(() => {
+    current.current = location
+  })
   const refreshLists = useRefreshLists()
   const create = useMutation({
     mutationFn: (id: string) => createEntryFor(kind, id),

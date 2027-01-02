@@ -68,7 +68,7 @@ export const SettingsBar = ({
     if (takeReturnedFocus(path) && document.activeElement === document.body) {
       trigger.current?.focus()
     }
-  }, [])
+  }, [path])
 
   const sets = withShown(known.sets, entry)
   const channelId = entry ? settingsChannelOf(entry) : null

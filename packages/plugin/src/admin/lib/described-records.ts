@@ -1,5 +1,5 @@
 import { skipToken, useQuery, type UseQueryResult } from "@tanstack/react-query"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import type { RecordKind } from "../../definitions/records"
 import { DESCRIBED_PRODUCTS, QUERY_KEY } from "./entries"
 import {
@@ -176,9 +176,10 @@ export function useEditedRecord(
   })
   const { data, isFetching, refetch } = query
   useReadOnFocus(refetch, Boolean(described))
-  const lastName = useRef<string>(undefined)
-  if (data) {
-    lastName.current = pageTitle(data.title)
+  const [lastName, setLastName] = useState<string>()
+  const name = data ? pageTitle(data.title) : lastName
+  if (name !== lastName) {
+    setLastName(name)
   }
   const failure = useLastError(query)
   if (!described) {
@@ -188,7 +189,7 @@ export function useEditedRecord(
   const shared = {
     kind: described.kind,
     id: described.id,
-    name: lastName.current,
+    name,
     isFetching,
     refetch: () => void refetch(),
   }

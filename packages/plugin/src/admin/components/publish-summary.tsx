@@ -113,7 +113,7 @@ export const PublishSummary = ({
   /** Whether it can go offline by itself. */
   canEnd: boolean
   /** With the languages that were switched, as parts of the draft, and when. */
-  onPublish: (switched: DraftParts, times?: ScheduledTimes) => void
+  onPublish: (switched: DraftParts, times?: ScheduledTimes) => Promise<void>
   onClose: () => void
 }) => {
   const { t } = useTranslation()
@@ -343,13 +343,16 @@ export const PublishSummary = ({
                 : problem && text(`problems.${problem}`)
             }
             onClick={() =>
-              isLater && start
-                ? onPublish(toChange, {
-                    starts_at: start.toISOString(),
-                    day: toDay(start),
-                    ...(canEnd && { ends_at: end?.toISOString() ?? null }),
-                  })
-                : onPublish(toChange)
+              void onPublish(
+                toChange,
+                isLater && start
+                  ? {
+                      starts_at: start.toISOString(),
+                      day: toDay(start),
+                      ...(canEnd && { ends_at: end?.toISOString() ?? null }),
+                    }
+                  : undefined
+              )
             }
           >
             {isLater

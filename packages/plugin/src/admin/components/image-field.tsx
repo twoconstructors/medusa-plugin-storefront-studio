@@ -1,6 +1,6 @@
 import { ExclamationCircle, Photo, Trash } from "@medusajs/icons"
 import { Button, clx, IconButton, Skeleton } from "@medusajs/ui"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { useNamedImage } from "../lib/images"
@@ -68,12 +68,17 @@ export const ImageField = ({
     if (!document.activeElement || document.activeElement.contains(target)) {
       target?.focus()
     }
-  }, [isFetching])
+  }, [isFetching, id])
 
+  const readAgain = useEffectEvent(() => {
+    if (value !== "") {
+      void refetch()
+    }
+  })
   useEffect(() => {
     // The server can know better, such as of one that was deleted meanwhile.
-    if (isInvalid && value !== "") {
-      void refetch()
+    if (isInvalid) {
+      readAgain()
     }
   }, [isInvalid])
 

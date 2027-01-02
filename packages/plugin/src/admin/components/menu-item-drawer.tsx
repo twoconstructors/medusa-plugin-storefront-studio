@@ -42,6 +42,7 @@ export const MenuItemDrawer = ({
   errors,
   languages,
   unsaved,
+  onTyped,
   onSave,
   onRemove,
   onClose,
@@ -56,7 +57,8 @@ export const MenuItemDrawer = ({
   /** Missing when it is not known which there are. */
   languages: Languages | undefined
   /** Another dialog can take the drawer's place, such as after someone else's save. */
-  unsaved: { current: UnsavedItem }
+  unsaved: UnsavedItem
+  onTyped: (typed: UnsavedItem) => void
   onSave: (values: ItemValues) => void
   /** Missing for a new one. */
   onRemove?: () => void
@@ -70,12 +72,12 @@ export const MenuItemDrawer = ({
   const translations = item?.translations ?? {}
   const [choice, setChoice] = useState(
     () =>
-      unsaved.current.choice ??
+      unsaved.choice ??
       (item && stored.link === ""
         ? { kind: "heading" as const, values: {} }
         : toChoice(stored.link))
   )
-  const [label, setLabel] = useState(unsaved.current.label ?? stored.label)
+  const [label, setLabel] = useState(unsaved.label ?? stored.label)
   const [isRefused, setRefused] = useState(false)
 
   const link = linkOf(choice)
@@ -153,7 +155,7 @@ export const MenuItemDrawer = ({
               onChange={(choice) => {
                 setRefused(false)
                 setChoice(choice)
-                unsaved.current = { ...unsaved.current, choice }
+                onTyped({ choice })
               }}
             />
             <FormField
@@ -182,7 +184,7 @@ export const MenuItemDrawer = ({
                   value={label}
                   onChange={({ target: { value } }) => {
                     setLabel(value)
-                    unsaved.current = { ...unsaved.current, label: value }
+                    onTyped({ label: value })
                   }}
                 />
               )}

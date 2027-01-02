@@ -10,6 +10,7 @@ import { useLinkTargets } from "./link-targets"
 import { plainTextOf } from "./plain-rich-text"
 import { useReferenceNames } from "./products"
 import { isCollectionId, isImageId, isProductId, isTargetLink } from "./references"
+import { toText } from "./to-text"
 
 /** The languages of the editor that is open. */
 export const LanguagesContext = createContext<{
@@ -65,7 +66,7 @@ export function useReadable(values: unknown[]) {
       return t(`storefrontStudio.editor.changes.${value ? "on" : "off"}`)
     }
     if (!Array.isArray(value)) {
-      return String(value ?? "")
+      return toText(value)
     }
     return value.every(isRecord)
       ? (value as EditedItem[])

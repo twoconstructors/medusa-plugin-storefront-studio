@@ -145,7 +145,7 @@ export const ChangesDialog = ({
                         name: label,
                       })}
                       onClick={() =>
-                        copy(
+                        void copy(
                           text,
                           t("storefrontStudio.editor.changes.copied", {
                             name: label,
@@ -193,7 +193,7 @@ export const ChangesDialog = ({
               size="small"
               variant="secondary"
               onClick={() =>
-                copy(
+                void copy(
                   texts.join("\n\n"),
                   t("storefrontStudio.editor.changes.allCopied")
                 )

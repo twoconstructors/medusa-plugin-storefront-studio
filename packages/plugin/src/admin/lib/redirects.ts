@@ -224,7 +224,7 @@ export function useRefusedFields() {
         const key = `storefrontStudio.redirects.refused.${
           field === "target" && String(code).startsWith("unknown_")
             ? "unknown_target"
-            : code
+            : String(code)
         }`
         return field
           ? [[field, i18n.exists(key) ? t(key) : String(message)]]

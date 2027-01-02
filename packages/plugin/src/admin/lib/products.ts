@@ -4,7 +4,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query"
-import { useEffect, useState } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
 import { MAX_PRODUCTS } from "../../definitions/fields"
@@ -160,11 +160,16 @@ export function useReferenceNames(
     placeholderData: keepPreviousData,
     staleTime: NAMED_FOR,
   })
+  const readAgain = useEffectEvent(() => {
+    if (known.length > 0) {
+      void refetch()
+    }
+  })
   useEffect(() => {
     // The server can know better, such as of one that was deleted meanwhile, and
     // more with a second refusal than with the first.
-    if (refusal && known.length > 0) {
-      void refetch()
+    if (refusal) {
+      readAgain()
     }
   }, [refusal])
   // TanStack Query forgets an error without data as soon as it tries again.

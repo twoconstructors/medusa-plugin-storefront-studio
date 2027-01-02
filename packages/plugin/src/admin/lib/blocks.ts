@@ -17,6 +17,7 @@ import { withoutReplaces } from "../../definitions/replaces"
 import { emptyFields, itemDefinition } from "./definitions"
 import { isSame } from "./is-same"
 import { misfitOf } from "./misfits"
+import { toText } from "./to-text"
 
 /**
  * A block on the screen. A new one gets its id only from the save that stores
@@ -310,7 +311,7 @@ export function hasContent(
       }
       return typeof value === "boolean"
         ? value
-        : String(value).trim() !== String(empty[name] ?? "")
+        : toText(value).trim() !== toText(empty[name])
     }) ||
     Object.values(translations).some((texts) => Object.keys(texts).length > 0)
   )

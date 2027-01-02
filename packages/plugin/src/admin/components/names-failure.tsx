@@ -45,7 +45,7 @@ export const NamesAgain = ({
         document.getElementById(fieldId)?.focus()
       }
     },
-    []
+    [fieldId]
   )
   return (
     <div className="flex items-center gap-x-2">

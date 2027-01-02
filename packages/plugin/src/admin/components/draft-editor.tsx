@@ -2,6 +2,7 @@ import { Button, toast } from "@medusajs/ui"
 import {
   use,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -160,9 +161,16 @@ export function useDraftEditor({
     codes,
     entry?.medusa_edits ? edits : undefined
   )
+  /** The same as long as they are, which another list of them is not. */
   const allCodes = codes.join()
   const misfits = useMemo(
-    () => misfitsIn(stored, definition, blockTypes, codes),
+    () =>
+      misfitsIn(
+        stored,
+        definition,
+        blockTypes,
+        allCodes === "" ? [] : allCodes.split(",")
+      ),
     [stored, definition, blockTypes, allCodes]
   )
   /** Also before a publish, which would refuse what no longer fits or exists. */
@@ -195,19 +203,22 @@ export function useDraftEditor({
   }
 
   const [isShowingChanges, setShowingChanges] = useState(false)
-  useEffect(() => {
+  const [lastFailure, setLastFailure] = useState<typeof failure>()
+  if (failure !== lastFailure) {
+    setLastFailure(failure)
     if (failure?.reason === "conflict") {
       setShowingChanges(true)
     }
-  }, [failure])
+  }
 
   const guard = useLeaveGuard(store, entry && addressOf?.(entry))
-  useEffect(() => {
-    // The connection came back while it was asking.
+  const leaveOnceSaved = useEffectEvent(() => {
     if (guard.isAsking && !store.isUnsaved()) {
       guard.leave()
     }
-  }, [guard.isAsking, state])
+  })
+  // The connection can come back while it is asking.
+  useEffect(() => leaveOnceSaved(), [guard.isAsking, state])
 
   const problemList = useRef<HTMLDivElement>(null)
   /** Changes when a publish or a restore was refused or failed. */
@@ -219,9 +230,16 @@ export function useDraftEditor({
   }
   const isGoingLive = progress === "publishing" || progress === "scheduling"
   const isBusy = isGoingLive || progress === "restoring"
-  useEffect(() => {
-    if (!isBusy && (failure || problems.length > 0)) {
+  const onDone = useEffectEvent(() => {
+    if (failure || problems.length > 0) {
       showRefusal()
+    }
+  })
+  useEffect(() => {
+    if (!isBusy) {
+      // The answer is there, and the list of its reasons has to be drawn to get the focus.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      onDone()
     }
   }, [isBusy])
   useEffect(() => problemList.current?.focus(), [refusal])
@@ -423,7 +441,7 @@ export const EditorNotices = ({
   onRestoreAgain: () => void
 }) => {
   const { t } = useTranslation()
-  const { store, state, blockTypes } = editor
+  const { store, state, blockTypes, problemList, isInert } = editor
   const problems = [...editor.problems, ...elsewhere]
   const { failure } = state
   const { reasonNotTo } = useContentPermissions()
@@ -455,12 +473,12 @@ export const EditorNotices = ({
         )}
       {problems.length > 0 && (
         <ProblemList
-          ref={editor.problemList}
+          ref={problemList}
           problems={problems}
           blockTypes={blockTypes}
           content={state.content}
           languageName={languageName}
-          inert={editor.isInert}
+          inert={isInert}
           onGoTo={onGoTo}
         />
       )}

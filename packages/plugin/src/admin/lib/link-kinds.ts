@@ -9,7 +9,7 @@ import {
   SquaresPlus,
   Tag,
 } from "@medusajs/icons"
-import type { ComponentType } from "react"
+import { createElement, type ComponentType } from "react"
 import { useTranslation } from "react-i18next"
 import type { TargetKind } from "../../definitions/links"
 import { useDefinitionTexts } from "./definitions"
@@ -29,6 +29,10 @@ export const OWN_KINDS: TargetKind[] = Object.keys(ICONS)
 
 export const iconOf = (kind: TargetKind): ComponentType =>
   ICONS[kind] ?? SquaresPlus
+
+/** The same, drawn. */
+export const KindIcon = ({ kind }: { kind: TargetKind }) =>
+  createElement(iconOf(kind))
 
 /** The same for all that an item of a menu can be. */
 export const linkIconOf = (kind: string): ComponentType =>

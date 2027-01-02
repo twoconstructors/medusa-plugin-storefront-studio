@@ -78,7 +78,7 @@ const SectionSelector = () => {
 
   return (
     <div className="sfs-selector">
-      <Select value={current?.path} onValueChange={(path) => navigate(path)}>
+      <Select value={current?.path} onValueChange={(path) => void navigate(path)}>
         <Select.Trigger aria-label={t("storefrontStudio.menu.selector")}>
           <Select.Value />
         </Select.Trigger>

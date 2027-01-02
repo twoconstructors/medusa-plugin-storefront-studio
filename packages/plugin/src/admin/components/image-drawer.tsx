@@ -8,7 +8,7 @@ import {
   Skeleton,
   toast,
 } from "@medusajs/ui"
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import type { ContentError } from "../../definitions"
@@ -62,7 +62,7 @@ export const ImageDrawer = ({ imageId }: { imageId: string }) => {
   const hidden = isDeleting ? "sfs-out-of-sight" : undefined
 
   const close = () =>
-    navigate({ pathname: MEDIA_PATH, search }, { replace: true })
+    void navigate({ pathname: MEDIA_PATH, search }, { replace: true })
 
   return (
     <Drawer open onOpenChange={close}>
@@ -233,11 +233,12 @@ const OpenedImageForm = ({
           message: save.error.message,
         }
       : undefined
-  useEffect(() => {
+  const focusRefusedName = useEffectEvent(() => {
     if (nameError) {
       nameInput.current?.focus()
     }
-  }, [save.error])
+  })
+  useEffect(() => focusRefusedName(), [save.error])
 
   const deleteButton = useRef<HTMLButtonElement>(null)
   const inUseId = useId()

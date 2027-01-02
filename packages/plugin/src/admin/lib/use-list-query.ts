@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useState, useSyncExternalStore } from "react"
 import { useSearchParams } from "react-router-dom"
 import { isDateFilter, toDateQuery } from "./date-filter"
 
@@ -54,24 +54,39 @@ export type ListQuery = ReturnType<typeof useListQuery>
 export function useDialogListQuery(
   options: ListOptions
 ): ListQuery & { reset: () => void } {
-  const [params, setParams] = useState(() => new URLSearchParams())
-  const latest = useRef(params)
-  const set = (query: URLSearchParams) => {
-    latest.current = query
-    setParams(query)
-  }
+  const [store] = useState(createDialogQuery)
+  const params = useSyncExternalStore(store.subscribe, store.get)
   return {
     ...listQuery(options, {
       params,
-      latest: () => new URLSearchParams(latest.current),
-      set,
+      latest: () => new URLSearchParams(store.get()),
+      set: store.set,
     }),
     /** Shows all of it again, from the start. */
-    reset: () => set(new URLSearchParams()),
+    reset: () => store.set(new URLSearchParams()),
   }
 }
 
-function listQuery(
+/** Has a change at once, as the address has. */
+function createDialogQuery() {
+  let query = new URLSearchParams()
+  const listeners = new Set<() => void>()
+  return {
+    get: () => query,
+    set: (next: URLSearchParams) => {
+      query = next
+      listeners.forEach((tell) => tell())
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+  }
+}
+
+export function listQuery(
   { filters, orders, defaultOrder, pageSize = 20 }: ListOptions,
   { params, latest, set }: QueryStore
 ) {

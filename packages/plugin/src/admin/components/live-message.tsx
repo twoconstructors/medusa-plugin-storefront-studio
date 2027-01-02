@@ -1,6 +1,12 @@
 import { CheckCircleSolid } from "@medusajs/icons"
 import { Button, toast } from "@medusajs/ui"
-import { useEffect, useId, type ReactElement, type ReactNode } from "react"
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  type ReactElement,
+  type ReactNode,
+} from "react"
 import { useTranslation } from "react-i18next"
 import { recordTexts, type EditedRecord } from "../lib/described-records"
 import { useTextsOf } from "../lib/type-texts"
@@ -15,9 +21,11 @@ const DURATION = 8_000
 let shown: string | number | undefined
 
 /** Medusa has it from 2.24.2 only. */
-const { custom } = toast as typeof toast & {
+const {
+  custom,
+}: Pick<typeof toast, "success"> & {
   custom?: (message: () => ReactElement, options: object) => string | number
-}
+} = toast
 
 /** Before something opens that it would cover. */
 export const hideLiveMessage = () => {
@@ -101,7 +109,7 @@ export const LiveMessage = ({
 }) => {
   // With it, React's development mode, which runs each effect twice, has one message.
   const id = useId()
-  useEffect(() => {
+  const show = useEffectEvent(() => {
     // Where it does not cover the header.
     const options = { id, position: "bottom-right", duration: DURATION } as const
     const link = address !== undefined && (
@@ -131,7 +139,8 @@ export const LiveMessage = ({
       ),
       options
     )
-  }, [])
+  })
+  useEffect(() => show(), [])
 
   return null
 }

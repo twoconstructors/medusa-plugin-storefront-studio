@@ -43,6 +43,7 @@ import { useErrorText } from "../lib/use-error-text"
 import { useIsHomepageOf, type ShownStorefronts } from "../lib/use-storefronts"
 import { PreviewSetupDrawer } from "./preview-setup-drawer"
 import { StorefrontSelect } from "./storefront-select"
+import { isRecord } from "../../definitions/is-record"
 
 /** Marks the messages between the editor and a preview page (0009). */
 const SOURCE = "storefront-studio"
@@ -186,7 +187,7 @@ export const Preview = ({
             >
               <ReloadButton
                 isLoading={version.isFetching}
-                onClick={() => version.refetch()}
+                onClick={() => void version.refetch()}
               />
             </Place>
           ) : (
@@ -255,7 +256,7 @@ export const Preview = ({
         >
           <ReloadButton
             isLoading={query.isFetching}
-            onClick={() => query.refetch()}
+            onClick={() => void query.refetch()}
           />
         </Place>
       )}
@@ -609,11 +610,9 @@ const PreviewFrame = ({
 
   /** Stays as it is, because another address would load the page again. */
   const [opened, setOpened] = useState<Told>()
-  useEffect(() => {
-    if (token !== undefined && !opened) {
-      setOpened({ token, version })
-    }
-  }, [token])
+  if (token !== undefined && !opened) {
+    setOpened({ token, version })
+  }
 
   /** How often it said that it listens, which it does again after a reload. */
   const [readies, setReadies] = useState(0)
@@ -622,11 +621,16 @@ const PreviewFrame = ({
     if (!opened) {
       return
     }
-    const receive = ({ data, origin: sender, source }: MessageEvent) => {
+    const receive = ({
+      data,
+      origin: sender,
+      source,
+    }: MessageEvent<unknown>) => {
       if (
         sender === origin &&
         source === frame.current?.contentWindow &&
-        data?.source === SOURCE &&
+        isRecord(data) &&
+        data.source === SOURCE &&
         data.type === "ready"
       ) {
         told.current = opened
@@ -661,7 +665,7 @@ const PreviewFrame = ({
       )
     }
     told.current = { token, version }
-  }, [readies, token, version])
+  }, [readies, token, version, mayAnswer, origin])
 
   const isReady = readies > 0
   const [isLate, setLate] = useState(false)

@@ -23,6 +23,7 @@ import { isUnshowable } from "./misfits"
 import { placesOf, translatedPlaces } from "./places"
 import { plainTextOf } from "./plain-rich-text"
 import { idsIn, isReference } from "./references"
+import { toText } from "./to-text"
 
 /** What differs between the screen and what the changes are based on. */
 export type Change =
@@ -386,7 +387,7 @@ function translationChanges(
     ...translatedPlaces(places, locale).flatMap(
       ({ path, definition, field, block, item }): Change[] => {
         if (originalPath(path) === "slug") {
-          const text = String(partOf(content, path))
+          const text = toText(partOf(content, path))
           return text === partOf(stored, path)
             ? []
             : [{ kind: "slug", locale, text }]
@@ -468,7 +469,7 @@ function fieldChanges(
       const isOn = value === true
       return [{ kind: "switch", definition, field, block, item, isOn }]
     }
-    const text = String(value)
+    const text = toText(value)
     return [
       {
         kind: "field",

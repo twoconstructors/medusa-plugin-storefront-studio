@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import type { DescribedRecord } from "./described-records"
 import { QUERY_KEY, type Entry, type ListedEntry } from "./entries"
 import { findLiveChannels, listHomepagePlacements } from "./homepages"
@@ -35,7 +35,7 @@ export const useStorefronts = () =>
 export function useShownStorefronts(channelIds: string[] | null | undefined) {
   const query = useStorefronts()
   const [chosen, setChosen] = useState<number>()
-  const last = useRef<number>(undefined)
+  const [last, setLast] = useState<number>()
   const shown = (query.data ?? [])
     // Two can have the same name.
     .map((storefront, index) => ({ ...storefront, index }))
@@ -43,12 +43,10 @@ export function useShownStorefronts(channelIds: string[] | null | undefined) {
       (storefront) =>
         channelIds !== undefined && showsChannels(storefront, channelIds)
     )
-  const current = storefrontToShow(shown, { chosen, last: last.current })
-  useEffect(() => {
-    if (current) {
-      last.current = current.index
-    }
-  })
+  const current = storefrontToShow(shown, { chosen, last })
+  if (current && current.index !== last) {
+    setLast(current.index)
+  }
   return { query, shown, current, choose: setChosen }
 }
 

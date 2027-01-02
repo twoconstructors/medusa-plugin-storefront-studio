@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { DRAFT_FORM } from "../lib/edited-type"
 import type { Entry } from "../lib/entries"
@@ -56,13 +56,16 @@ export function useRestore(
       begin(version)
     }
   }
+  const finish = useEffectEvent((number: number) => {
+    setRestored(number === version?.number ? version : undefined)
+    editor.forgetStep()
+    onRestored()
+  })
   useEffect(() => {
     if (state.restored) {
-      setRestored(
-        state.restored.number === version?.number ? version : undefined
-      )
-      editor.forgetStep()
-      onRestored()
+      // The store is outside of React, and `onRestored` moves the focus.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      finish(state.restored.number)
     }
   }, [state.restored])
 

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
 
 /** An attempt to leave the editor, which waits. */
 type Leaving = { stay: () => void; goOn: () => void }
@@ -51,20 +51,24 @@ export const useFirstQuestion = (isUnsaved: boolean, isSaving: boolean) => {
     setLeaving(undefined)
     attempt?.[how]()
   }
+  const isHeldNow = isUnsaved || isSaving
+  const callOff = useEffectEvent(() => answer("stay"))
   useEffect(() => {
-    if (leaving && !isUnsaved && !isSaving) {
-      answer("stay")
+    if (leaving && !isHeldNow) {
+      // It also answers whoever waits, which is the editor's guard.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      callOff()
     }
-  }, [leaving, isUnsaved, isSaving])
+  }, [leaving, isHeldNow])
 
   useEffect(() => {
-    if (!isUnsaved && !isSaving) {
+    if (!isHeldNow) {
       return
     }
     const ask = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener("beforeunload", ask)
     return () => window.removeEventListener("beforeunload", ask)
-  }, [isUnsaved || isSaving])
+  }, [isHeldNow])
 
   return {
     leaving,

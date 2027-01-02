@@ -28,6 +28,7 @@ import {
   withoutTables,
 } from "../lib/rich-text";
 import { FormField } from "./form-field";
+import { toText } from "../lib/to-text";
 
 /** A text with formatting, and above it the buttons for that. */
 export const RichTextField = ({
@@ -109,7 +110,7 @@ export const RichTextField = ({
     if (editor.isEditable === isReadOnly) {
       editor.setEditable(!isReadOnly, false);
     }
-  }, [isReadOnly]);
+  }, [editor, isReadOnly]);
   useEffect(() => {
     if (value !== shown.current) {
       shown.current = value;
@@ -121,7 +122,7 @@ export const RichTextField = ({
         editor.commands.setTextSelection(end.b);
       }
     }
-  }, [value]);
+  }, [editor, value]);
 
   return (
     <div className="sfs-rich-text" data-invalid={isInvalid}>
@@ -321,7 +322,7 @@ const LinkButton = ({
   const isDone = useRef(false);
   const href = useEditorState({
     editor,
-    selector: ({ editor }): string => editor.getAttributes("link").href ?? "",
+    selector: ({ editor }): string => toText(editor.getAttributes("link").href),
   });
 
   const change = (apply: (chain: ChainedCommands) => ChainedCommands) => {

@@ -15,6 +15,7 @@ import { useExamples } from "../lib/type-texts"
 import { useOriginalText } from "../lib/use-original-text"
 import { FormField } from "./form-field"
 import { SettingsSection } from "./settings-section"
+import { toText } from "../lib/to-text"
 
 export const AddressField = ({
   label,
@@ -113,7 +114,7 @@ export const AddressSettings = ({
   const hasOthers = Boolean(languages?.languages.length)
   const title = t("storefrontStudio.editor.address.title")
   const path = language ? translationPath("slug", language.code) : "slug"
-  const slug = String(partOf(content, path))
+  const slug = toText(partOf(content, path))
 
   return (
     <SettingsSection

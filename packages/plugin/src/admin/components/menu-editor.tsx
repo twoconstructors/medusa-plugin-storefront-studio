@@ -195,9 +195,9 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
   const { locales: codes } = languagesContext
   /** What is open over the page. */
   const [asked, setOpened] = useState<Asked>()
-  const unsaved = useRef<UnsavedItem>({})
+  const [unsaved, setUnsaved] = useState<UnsavedItem>({})
   const setAsked = (asked: Asked | undefined) => {
-    unsaved.current = {}
+    setUnsaved({})
     setOpened(asked)
   }
   const setNextFocus = useNextFocus()
@@ -260,7 +260,7 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
     if (takeReturnedFocus(pathname)) {
       document.getElementById(ADD_ITEM_ID)?.focus()
     }
-  }, [])
+  }, [pathname])
 
   // The one that was opened: a menu is created before.
   const saved = entry ?? opened.entry
@@ -538,6 +538,9 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
               errors={errors}
               languages={languages}
               unsaved={unsaved}
+              onTyped={(typed) =>
+                setUnsaved((unsaved) => ({ ...unsaved, ...typed }))
+              }
               onSave={(values) => saveItem(openedItem?.key, values)}
               onRemove={
                 openedItem &&

@@ -3,6 +3,7 @@ import { Button, Drawer, Heading, Input } from "@medusajs/ui"
 import {
   useContext,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ComponentProps,
@@ -143,7 +144,7 @@ export const ImagePicker = ({
     // A new image is the first one then.
     list.reset()
   }
-  useEffect(() => {
+  const takeFirst = useEffectEvent(() => {
     // In the order of the files, and not of who is done first.
     const first = awaited
       .map((id) => own.find((upload) => upload.id === id))
@@ -156,7 +157,10 @@ export const ImagePicker = ({
         })
       )
     }
-  }, [uploads, awaited])
+  })
+  // The queue is outside of React, and tells of an upload when it is done.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => takeFirst(), [uploads, awaited])
   useEffect(() => () => mediaUploads.clearDone(), [])
   const { isOver, target, input, choose: chooseFiles } = useFileDrop(upload)
 

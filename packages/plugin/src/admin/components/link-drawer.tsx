@@ -12,8 +12,8 @@ import { SearchedChoice } from "./searched-choice"
 import { TargetList } from "./target-list"
 import { Tip } from "./tip"
 
-/** A `heading` leads nowhere. Only an item of a menu can be one. */
-export type LinkKind = TargetKind | "address" | "heading"
+/** Also `address` and `heading`, which leads nowhere. Only an item of a menu can be one. */
+export type LinkKind = TargetKind
 
 /** What is chosen for each kind, so that nothing is lost by looking at another. */
 export type LinkChoice = {
@@ -257,7 +257,7 @@ export const LinkChoiceFields = ({
             value={kind}
             disabled={isDisabled}
             onValueChange={(kind) =>
-              onChange({ kind: kind as LinkKind, values })
+              onChange({ kind, values })
             }
           >
             <Select.Trigger

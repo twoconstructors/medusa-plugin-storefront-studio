@@ -113,7 +113,7 @@ export const KeptValue = ({
               name: label,
             })}
             onClick={() =>
-              copy(
+              void copy(
                 joinParts(parts),
                 t("storefrontStudio.editor.changes.copied", { name: label })
               )

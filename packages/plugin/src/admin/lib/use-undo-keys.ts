@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useEffectEvent } from "react"
 import { isDragging } from "./dragging"
 import { DRAFT_FORM } from "./edited-type"
 import { undoKeyOf } from "./undo"
@@ -17,8 +17,7 @@ const isInEditor = (target: EventTarget | null): boolean =>
  * as it stays in them.
  */
 export function useUndoKeys(onStep: (kind: Kind) => void): void {
-  const step = useRef(onStep)
-  step.current = onStep
+  const step = useEffectEvent(onStep)
   useEffect(() => {
     const listen = (event: KeyboardEvent) => {
       const kind = undoKeyOf(event)
@@ -31,7 +30,7 @@ export function useUndoKeys(onStep: (kind: Kind) => void): void {
       if (isInEditor(target)) {
         event.stopPropagation()
         if (!isDragging()) {
-          step.current(kind)
+          step(kind)
         }
       } else if (target.matches("input, textarea, [contenteditable=true]")) {
         undoOutside(target, kind)

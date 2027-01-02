@@ -69,7 +69,7 @@ export function useLeaveGuard(
     return () => {
       isCurrent = false
     }
-  }, [blocker.state, answered])
+  }, [blocker, answered, store])
 
   // A tab cannot wait for a save. The browser asks while the save runs, so that
   // one who stays or hesitates has it.

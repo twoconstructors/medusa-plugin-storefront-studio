@@ -18,6 +18,7 @@ import {
   type ListOwner,
 } from "./blocks"
 import { isSame } from "./is-same"
+import { toText } from "./to-text"
 
 /**
  * A draft on the screen, where a block and an item of a list have a key also
@@ -244,7 +245,7 @@ const isOfLanguage = ({ name, isField }: Part): boolean =>
 
 /** Where the entry is, at the path of an address: an empty one is the original's. */
 export const addressAt = (content: EditedContent, path: string): string =>
-  String(partOf(content, path)) || content.slug
+  toText(partOf(content, path)) || content.slug
 
 export function partOf(
   content: EditedContent,

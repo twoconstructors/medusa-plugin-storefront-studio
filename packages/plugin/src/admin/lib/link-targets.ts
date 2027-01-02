@@ -4,7 +4,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query"
-import { useEffect, useState } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../definitions"
 import { parseTarget, type TargetKind } from "../../definitions/links"
@@ -116,10 +116,15 @@ export function useLinkTargets(
     placeholderData: keepPreviousData,
     staleTime: NAMED_FOR,
   })
+  const readAgain = useEffectEvent(() => {
+    if (known.length > 0) {
+      void refetch()
+    }
+  })
   useEffect(() => {
     // The server can know better, such as of a page that was deleted meanwhile.
-    if (refusal && known.length > 0) {
-      void refetch()
+    if (refusal) {
+      readAgain()
     }
   }, [refusal])
   // TanStack Query forgets an error without data as soon as it tries again.

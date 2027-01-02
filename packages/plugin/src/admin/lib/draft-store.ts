@@ -34,6 +34,7 @@ import type { MedusaEdit } from "./medusa-edits"
 import type { ScheduledTimes } from "./schedule"
 import { isSameDraft } from "./same-draft"
 import { UndoList } from "./undo"
+import { toText } from "./to-text"
 
 /** How long a pause in typing starts a save, in milliseconds. */
 export const SAVE_DELAY = 500
@@ -435,7 +436,7 @@ export class DraftStore<Entry extends StoredEntry> {
   private savedOriginal(path: string): string {
     const original = originalPath(path)
     const source = this.isRefused(original) ? this.stored : this.content
-    return String(partOf(source, original) ?? "")
+    return toText(partOf(source, original))
   }
 
   /**
@@ -1309,7 +1310,7 @@ export class DraftStore<Entry extends StoredEntry> {
    */
   private takeStoredOriginal(path: string, sent: EditedContent): boolean {
     const refused = translationOf(sent, path)?.original
-    const original = String(partOf(this.stored, originalPath(path)) ?? "")
+    const original = toText(partOf(this.stored, originalPath(path)))
     const text = translationOf(this.content, path)
     if (text && text.original === refused) {
       this.content = withParts(this.content, { [path]: { ...text, original } })
