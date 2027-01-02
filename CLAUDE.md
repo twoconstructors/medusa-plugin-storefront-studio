@@ -40,6 +40,6 @@ The reasons are in [record 0018](docs/adr/0018-a-lighter-process.md). What is pl
 3. **Build a step.** Run only the tests that it reaches: `pnpm test:integration <file>`, `pnpm test:browser <file> <file>`. End it with `pnpm check`.
 4. **Review each step once,** in a fresh context that did not build it. Check each finding, fix the real ones, and run again only the tests that the fixes reach. Write what a store notices under "Unreleased" in `CHANGELOG.md`, and say in the commit what was built, tested and found.
 5. **Before the merge,** merge `main` into the branch and run `pnpm gate` once on the result, not after each step. The owner says when to merge.
-6. **GitHub Actions runs only by hand** ([README](README.md#check-it)): once before a release, and for a change of the workflow, the dependencies or the build. The gate proves everything else.
+6. **GitHub Actions does not run for a branch** ([README](README.md#check-it)). Start it by hand once before a release, and for a change of the workflow, the dependencies or the build. The gate proves everything else. By itself it runs each Monday on the newest Medusa, and `pnpm check` on a push to `main`.
 
 A record is not changed once it is merged, except by the deliverable that changes what it decides: add a dated "Amended" sentence, or write a new record that supersedes it.
