@@ -1,28 +1,25 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { MedusaError, Modules } from "@medusajs/framework/utils"
+import { MedusaError } from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import {
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  deleteSalesChannelsWorkflow,
-} from "@medusajs/medusa/core-flows"
-import {
-  STOREFRONT_STUDIO_MODULE,
-  type StorefrontStudioService,
-} from "medusa-plugin-storefront-studio/modules/storefront-studio"
+import { deleteSalesChannelsWorkflow } from "@medusajs/medusa/core-flows"
 import {
   storefrontStudioPublishEntryWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import {
+  helpersOf,
+  requestsOf,
+  slugLock,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
-
-const URL = "/admin/content/entries"
 
 /** What happens between a change and the later step that fails. */
 let meanwhile: () => Promise<unknown> = async () => undefined
@@ -56,40 +53,26 @@ const failingUnpublishWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { dbConnection, getContainer } = suite
+    const { service, signIn, createChannels, atOnce } = helpersOf(suite)
+    const {
+      get,
+      post,
+      createPage: create,
+      publish,
+    } = requestsOf(suite, () => admin)
+
+    let admin: Config
     /** The ids of three sales channels. */
     let webshop: string
     let outlet: string
     let wholesale: string
-
-    const service = () =>
-      getContainer().resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-
-    /** The answer to a request, also when it is an error. */
-    const get = async (path: string) =>
-      await api.get(`${URL}${path}`, admin).catch(({ response }) => response)
-    const post = async (path: string, body: object = {}) =>
-      await api
-        .post(`${URL}${path}`, body, admin)
-        .catch(({ response }) => response)
-
-    const create = async (body: object = {}) => {
-      const { status, data } = await post("", { type: "page", ...body })
-      expect(status).toBe(200)
-      return data.entry
-    }
     /** A draft at the address `about`, in these channels. */
     const createAbout = async (
       title: string,
       sales_channel_ids: string[] | null
     ) => await create({ title, slug: "about", sales_channel_ids })
-    const publish = async (id: string, revision = 1) => {
-      const { status, data } = await post(`/${id}/publish`, { revision })
-      expect({ status, errors: data.errors }).toEqual({ status: 200 })
-      return data.entry
-    }
     const refusal = async (id: string, revision = 1) => {
       const { status, data } = await post(`/${id}/publish`, { revision })
       expect(status).toBe(400)
@@ -134,56 +117,13 @@ medusaIntegrationTestRunner({
         .map(({ title }) => title)
         .sort()
 
-    /**
-     * Holds the lock on the address `about` until all requests wait for it, so
-     * that each has made its first check before any can write.
-     */
-    const atOnce = async <T>(requests: (() => Promise<T>)[]) => {
-      const holder = await dbConnection.transaction()
-      await holder.raw("select pg_advisory_xact_lock(hashtextextended(?, 0))", [
-        "storefront_studio_slug:page:about",
-      ])
-      const started = requests.map((request) => request())
-      let waiting = 0
-      for (let tries = 0; waiting < requests.length && tries < 100; tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-        const { rows } = await dbConnection.raw(
-          `select count(*)::int as count from pg_stat_activity
-           where datname = current_database() and wait_event_type = 'Lock'`
-        )
-        waiting = rows[0].count
-      }
-      await holder.commit()
-      const answers = await Promise.all(started)
-      expect(waiting).toBe(requests.length)
-      return answers
-    }
-
     beforeEach(async () => {
       meanwhile = async () => undefined
-      const container = getContainer()
-      const login = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: login })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: login.email, first_name: "Anna" },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", login)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const { result } = await createSalesChannelsWorkflow(container).run({
-        input: {
-          salesChannelsData: ["Webshop", "Outlet", "Wholesale"].map(
-            (name) => ({ name })
-          ),
-        },
-      })
-      ;[webshop, outlet, wholesale] = ["Webshop", "Outlet", "Wholesale"].map(
-        (name) => result.find((channel) => channel.name === name)!.id
+      admin = await signIn("Anna")
+      ;[webshop, outlet, wholesale] = await createChannels(
+        "Webshop",
+        "Outlet",
+        "Wholesale"
       )
     })
 
@@ -437,6 +377,7 @@ medusaIntegrationTestRunner({
         const second = await createAbout("Second", [outlet, wholesale])
 
         const answers = await atOnce(
+          [slugLock("about")],
           [first, second].map(
             ({ id }) =>
               () =>
@@ -461,6 +402,7 @@ medusaIntegrationTestRunner({
         const second = await createAbout("Second", [outlet])
 
         const answers = await atOnce(
+          [slugLock("about")],
           [first, second].map(
             ({ id }) =>
               () =>

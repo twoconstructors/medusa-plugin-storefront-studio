@@ -1,28 +1,19 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
+import { helpersOf, type Config } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
 const URL = "/admin/content/definitions"
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, getContainer }) => {
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api } = suite
+    const { signIn } = helpersOf(suite)
+
+    let admin: Config
 
     beforeEach(async () => {
-      const login = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: login })
-      await createUserAccountWorkflow(getContainer()).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: login.email, first_name: "Anna" },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", login)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
+      admin = await signIn("Anna")
     })
 
     it("describes the form of every content type and block", async () => {

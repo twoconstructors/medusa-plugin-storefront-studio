@@ -13,26 +13,27 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
-import {
   STOREFRONT_STUDIO_MODULE,
-  type StorefrontStudioService,
 } from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import {
   storefrontStudioPublishEntryWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
 import type BlocksService from "../../src/modules/blocks/service"
+import {
+  DE,
+  ENTRIES,
+  helpersOf,
+  problems,
+  requestsOf,
+  shownImage,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
 const IMAGES = "/admin/content/images"
-const DE = "de-DE"
 /** The store's tables, which are also what Medusa calls their translations. */
 const TABLES = ["testimonial", "team", "team_member"]
 
@@ -68,46 +69,28 @@ const failingUnpublishWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    type Config = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      medusa,
+      signIn,
+      setStoreLocales,
+      createChannels,
+      createStorefront,
+      untilWaiting,
+      addImage,
+    } = helpersOf(suite)
+    const { post, change, read: get, publish } = requestsOf(suite, () => admin)
+
     let admin: Config
     let storefront: Config
-
-    const medusa = () => getContainer().resolve(Modules.TRANSLATION)
     const blocksModule = () => getContainer().resolve<BlocksService>("blocks")
-
-    const post = async (path: string, body: object = {}): Promise<Row> =>
-      await api
-        .post(`${ENTRIES}${path}`, body, admin)
-        .catch(({ response }) => response)
-    /** A change that has to succeed. Gives back the entry. */
-    const change = async (path: string, body: object = {}): Promise<Row> => {
-      const { status, data } = await post(path, body)
-      expect({ path, status, errors: data.errors }).toEqual({
-        path,
-        status: 200,
-      })
-      return data.entry
-    }
-    const get = async (id: string): Promise<Row> =>
-      (await api.get(`${ENTRIES}/${id}`, admin)).data.entry
 
     const PAGE = { title: "About", slug: "about" }
     const create = async (...blocks: object[]) =>
       await change("", { type: "page", ...PAGE, blocks })
     const save = async (id: string, revision: number, ...blocks: object[]) =>
       await change(`/${id}`, { revision, ...PAGE, blocks })
-    const publish = async (id: string, revision = 1) =>
-      await change(`/${id}/publish`, { revision })
-    /** The path and the code of each error of an answer. */
-    const problems = ({ status, data }: Row): string[] => {
-      expect({ status, code: data.code }).toEqual({
-        status: 400,
-        code: "invalid_content",
-      })
-      return data.errors.map(({ path, code }: Row) => `${path} ${code}`)
-    }
 
     const inGerman = (texts: Record<string, string>) => ({
       translations: {
@@ -198,39 +181,6 @@ medusaIntegrationTestRunner({
           .map(([name, value]) => `${reference} ${reference_id} ${name}: ${value}`)
       )
 
-    const addImage = async (name: string) =>
-      await getContainer()
-        .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-        .addImage({
-          id: `sfimage_${name}`,
-          file_id: name,
-          url: `https://files.example.com/${name}.png`,
-          name: `${name}.png`,
-          type: "image/png",
-          size: 70,
-          width: 1,
-          height: 1,
-          created_by: null,
-        })
-    const imageOf = (name: string) => ({
-      url: `https://files.example.com/${name}.png`,
-      alt: "",
-      width: 1,
-      height: 1,
-    })
-
-    const untilWaiting = async () => {
-      let waiting = 0
-      for (let tries = 0; waiting < 1 && tries < 100; tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-        const { rows } = await dbConnection.raw(
-          `select count(*)::int as count from pg_stat_activity
-           where datname = current_database() and wait_event_type = 'Lock'`
-        )
-        waiting = rows[0].count
-      }
-      expect(waiting).toBe(1)
-    }
 
     /**
      * The events of the store's models from now on, each with how many rows its
@@ -270,38 +220,10 @@ medusaIntegrationTestRunner({
 
     beforeEach(async () => {
       meanwhile = async () => undefined
-      const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({ input: { salesChannelsData: [{ name: "Webshop" }] } })
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [channels[0].id] },
-      })
-      storefront = { headers: { "x-publishable-api-key": keys[0].token } }
-
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: [{ locale_code: DE }],
-      })
+      const [channel] = await createChannels("Webshop")
+      storefront = await createStorefront(channel)
+      admin = await signIn("Anna")
+      await setStoreLocales(DE)
     })
 
     afterEach(() => {
@@ -806,9 +728,9 @@ medusaIntegrationTestRunner({
       await expectKept()
 
       const { blocks } = await visit()
-      expect(blocks[0].fields.photo).toEqual(imageOf("quote"))
+      expect(blocks[0].fields.photo).toEqual(shownImage("quote"))
       expect(blocks[1].fields.members[0].fields.photo).toEqual(
-        imageOf("member")
+        shownImage("member")
       )
 
       await publish(entry.id, 2)

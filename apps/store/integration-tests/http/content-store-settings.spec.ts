@@ -1,49 +1,45 @@
 /** Site settings as a storefront gets them. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
-import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
-import {
-  STOREFRONT_STUDIO_MODULE,
-  type StorefrontStudioService,
-} from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import {
   storefrontStudioCreateEntryWorkflow,
   storefrontStudioDeleteEntryWorkflow,
   storefrontStudioPublishEntryWorkflow,
-  storefrontStudioSaveDraftWorkflow,
   storefrontStudioSaveImageWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import { DE, helpersOf, shownImage, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
 const SETTINGS = "/store/content/settings"
 const ENTRIES = "/store/content/entries"
-const DE = "de-DE"
 const GERMAN = `?locale=${DE}`
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    type Storefront = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      medusa,
+      runSave: save,
+      addImage,
+      setStoreLocales,
+      createStorefront,
+      createChannels,
+      untilWaiting,
+    } = helpersOf(suite)
+
     /** The ids of three sales channels. */
     let webshop: string
     let outlet: string
     let wholesale: string
     /** Its key has the webshop only. */
-    let storefront: Storefront
+    let storefront: Config
     /** Its key has the webshop and the outlet. */
-    let several: Storefront
-
-    const medusa = () => getContainer().resolve(Modules.TRANSLATION)
+    let several: Config
 
     /** The answer to a request, also when it is an error. */
     const get = async (
       path: string,
-      { headers }: Partial<Storefront> = storefront,
+      { headers }: Partial<Config> = storefront,
       more: Record<string, string> = {}
     ): Promise<Row> =>
       await api
@@ -57,7 +53,7 @@ medusaIntegrationTestRunner({
       return data.entry
     }
     /** The name in the settings, or the error's status. */
-    const nameOf = async (from: Storefront, query = "") => {
+    const nameOf = async (from: Config, query = "") => {
       const { status, data } = await get(`${SETTINGS}${query}`, from)
       return status === 200 ? data.entry.fields.site_name : status
     }
@@ -73,12 +69,6 @@ medusaIntegrationTestRunner({
       ).run({ input: { type: "settings", sales_channel_id, user_id: null } })
       await save(result.entry.id, 1, content)
       return result.entry.id
-    }
-    const save = async (id: string, revision: number, content: object) => {
-      const { result } = await storefrontStudioSaveDraftWorkflow(
-        getContainer()
-      ).run({ input: { id, revision, content, user_id: null } })
-      return result.entry
     }
     const publish = async (id: string, revision = 2) => {
       const { result } = await storefrontStudioPublishEntryWorkflow(
@@ -97,38 +87,6 @@ medusaIntegrationTestRunner({
       fields: { network, link: url },
       translations: german ? { [DE]: { link: text(german) } } : {},
     })
-    /** Adds an image without a file: this is not about files. */
-    const addImage = async (name: string): Promise<string> =>
-      (
-        await getContainer()
-          .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-          .addImage({
-            id: `sfimage_${name}`,
-            file_id: `file_${name}`,
-            url: `https://files.example.com/${name}.png`,
-            name,
-            type: "image/png",
-            size: 70,
-            width: 300,
-            height: 200,
-            created_by: null,
-          })
-      ).id
-    /** An image of `addImage` as a storefront gets it. */
-    const shown = (name: string, alt = "") => ({
-      url: `https://files.example.com/${name}.png`,
-      alt,
-      width: 300,
-      height: 200,
-    })
-
-    const setStoreLocales = async (...codes: string[]) => {
-      const stores = getContainer().resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: codes.map((locale_code) => ({ locale_code })),
-      })
-    }
     /** Changes German texts as Medusa's own screen does, without our checks. */
     const editInMedusa = async (
       reference_id: string,
@@ -141,31 +99,11 @@ medusaIntegrationTestRunner({
       await medusa().updateTranslations({ id, reference, translations })
     }
 
-    const createStorefront = async (...channelIds: string[]) => {
-      const container = getContainer()
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      if (channelIds.length > 0) {
-        await linkSalesChannelsToApiKeyWorkflow(container).run({
-          input: { id: keys[0].id, add: channelIds },
-        })
-      }
-      return { headers: { "x-publishable-api-key": keys[0].token } }
-    }
-
     beforeEach(async () => {
-      const { result } = await createSalesChannelsWorkflow(getContainer()).run({
-        input: {
-          salesChannelsData: ["Webshop", "Outlet", "Wholesale"].map(
-            (name) => ({ name })
-          ),
-        },
-      })
-      ;[webshop, outlet, wholesale] = ["Webshop", "Outlet", "Wholesale"].map(
-        (name) => result.find((channel) => channel.name === name)!.id
+      ;[webshop, outlet, wholesale] = await createChannels(
+        "Webshop",
+        "Outlet",
+        "Wholesale"
       )
       storefront = await createStorefront(webshop)
       several = await createStorefront(webshop, outlet)
@@ -230,7 +168,7 @@ medusaIntegrationTestRunner({
           is_homepage: false,
           fields: {
             site_name: "Shop",
-            logo: shown("logo"),
+            logo: shownImage("logo"),
             footer_text: "Linen\nsince 1990",
             email: "hello@example.com",
             phone: "",
@@ -398,8 +336,8 @@ medusaIntegrationTestRunner({
           locale: null,
           fields: {
             site_name: "Shop",
-            logo: shown("logo"),
-            seo_image: shown("share", "Linen"),
+            logo: shownImage("logo"),
+            seo_image: shownImage("share", "Linen"),
           },
         })
         expect(urls(original)).toEqual(["https://x.example.com", "/blog"])
@@ -413,9 +351,9 @@ medusaIntegrationTestRunner({
           alternates: original.alternates,
           fields: {
             site_name: "Laden",
-            logo: shown("logo-de"),
+            logo: shownImage("logo-de"),
             footer_text: "Since 1990",
-            seo_image: shown("share", "Leinen"),
+            seo_image: shownImage("share", "Leinen"),
           },
         })
         expect(urls(german)).toEqual(["https://de.example.com", "/blog"])
@@ -451,7 +389,7 @@ medusaIntegrationTestRunner({
             { locale: "en-US", slug: "" },
             { locale: "fr-FR", slug: "" },
           ],
-          fields: { site_name: "Shop", seo_image: shown("share", "Linen") },
+          fields: { site_name: "Shop", seo_image: shownImage("share", "Linen") },
         })
         expect(urls(german)).toEqual(["https://x.example.com", "/blog"])
       })
@@ -512,7 +450,7 @@ medusaIntegrationTestRunner({
             site_name: "Shop",
             // One that passes is live at once.
             footer_text: "Seit 1990",
-            logo: shown("logo"),
+            logo: shownImage("logo"),
           },
         })
         expect(urls(german)).toEqual(["https://x.example.com", "/blog"])
@@ -545,15 +483,7 @@ medusaIntegrationTestRunner({
         "lock table storefront_studio_social_link in access exclusive mode"
       )
       const started = visit()
-      let waiting = 0
-      for (let tries = 0; waiting < 1 && tries < 100; tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-        const { rows } = await dbConnection.raw(
-          `select count(*)::int as count from pg_stat_activity
-           where datname = current_database() and wait_event_type = 'Lock'`
-        )
-        waiting = rows[0].count
-      }
+      await untilWaiting()
       for (const sql of [
         "update storefront_studio_settings set site_name = 'New' where entry_id = ?",
         "update storefront_studio_social_link set link = '/new' where entry_id = ?",
@@ -563,7 +493,6 @@ medusaIntegrationTestRunner({
       await editor.commit()
 
       const entry = await started
-      expect(waiting).toBe(1)
       expect(shownNow(entry)).toEqual(["Old", "/old"])
       expect(shownNow(await visit())).toEqual(["New", "/new"])
     })

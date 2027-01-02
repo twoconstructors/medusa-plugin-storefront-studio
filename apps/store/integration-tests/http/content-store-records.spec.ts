@@ -1,41 +1,42 @@
 /** What a storefront gets of the content of a collection or a category, and when. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
-import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
 import {
   storefrontStudioCreateEntryWorkflow,
   storefrontStudioPublishEntryWorkflow,
   storefrontStudioSaveDraftWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import {
+  DE,
+  ENTRIES,
+  NOT_LIVE,
+  documentOf,
+  helpersOf,
+  rich,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
 const CONTENT = "/store/content"
 const PATHS = { collection: "collections", category: "categories" } as const
-const DE = "de-DE"
 type Kind = keyof typeof PATHS
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, getContainer }) => {
-    type Row = Record<string, any>
-    type Config = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, getContainer } = suite
+    const {
+      products,
+      createStorefront,
+      setStoreLocales,
+      createChannels,
+      signIn,
+    } = helpersOf(suite)
+
     /** Each has a key of its own. */
     let storefront: Config
     let outlet: Config
     let webshopId: string
-
-    const products = () => getContainer().resolve(Modules.PRODUCT)
-
-    const documentOf = (text: string) => ({
-      type: "doc",
-      content: [{ type: "paragraph", content: [{ type: "text", text }] }],
-    })
-    const rich = (text: string) => JSON.stringify(documentOf(text))
 
     const addRecord = async (kind: Kind): Promise<string> =>
       kind === "collection"
@@ -86,52 +87,19 @@ medusaIntegrationTestRunner({
       expect({ path, status }).toEqual({ path, status: 200 })
       return data.entry
     }
-    const NOTHING = {
-      status: 404,
-      data: {
-        type: "not_found",
-        message: "There is no published content at this address.",
-      },
-    }
     /** The one answer for whatever visitors cannot see. */
     const expectNothing = async (path: string, from?: Config) =>
       expect({ path, ...(await get(path, from)) }).toMatchObject({
         path,
-        ...NOTHING,
+        ...NOT_LIVE,
       })
-
-    const createStorefront = async (channelId: string): Promise<Config> => {
-      const container = getContainer()
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [channelId] },
-      })
-      return { headers: { "x-publishable-api-key": keys[0].token } }
-    }
 
     beforeEach(async () => {
-      const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({
-        input: { salesChannelsData: [{ name: "Webshop" }, { name: "Outlet" }] },
-      })
-      const idOf = (name: string) =>
-        channels.find((channel) => channel.name === name)!.id
-      webshopId = idOf("Webshop")
-      storefront = await createStorefront(webshopId)
-      outlet = await createStorefront(idOf("Outlet"))
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: ["en-US", DE].map((locale_code) => ({
-          locale_code,
-        })),
-      })
+      const [web, other] = await createChannels("Webshop", "Outlet")
+      webshopId = web
+      storefront = await createStorefront(web)
+      outlet = await createStorefront(other)
+      await setStoreLocales("en-US", DE)
     })
 
     describe.each(["collection", "category"] as const)("of a %s", (kind) => {
@@ -255,22 +223,10 @@ medusaIntegrationTestRunner({
 
     describe("the preview", () => {
       const tokenFor = async (id: string): Promise<string> => {
-        const container = getContainer()
-        const anna = { email: "anna@example.com", password: "supersecret" }
-        const { authIdentity } = await container
-          .resolve(Modules.AUTH)
-          .register("emailpass", { body: anna })
-        await createUserAccountWorkflow(container).run({
-          input: {
-            authIdentityId: authIdentity!.id,
-            userData: { email: anna.email },
-          },
-        })
-        const { data: login } = await api.post("/auth/user/emailpass", anna)
         const { data } = await api.post(
-          `/admin/content/entries/${id}/preview-token`,
+          `${ENTRIES}/${id}/preview-token`,
           {},
-          { headers: { authorization: `Bearer ${login.token}` } }
+          await signIn("Anna")
         )
         return data.token
       }

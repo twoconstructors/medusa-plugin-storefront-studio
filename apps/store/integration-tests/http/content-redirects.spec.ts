@@ -8,12 +8,8 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import {
-  createApiKeysWorkflow,
   createProductsWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
   deleteSalesChannelsWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
 } from "@medusajs/medusa/core-flows"
 import { GET as checkAddress } from "medusa-plugin-storefront-studio/api/admin/content/redirects/address/route"
 import {
@@ -25,10 +21,10 @@ import {
   type DeleteRedirectsWorkflowInput,
   type UpdateRedirectsWorkflowInput,
 } from "medusa-plugin-storefront-studio/workflows"
+import { ENTRIES, NOT_LIVE, helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
 const REDIRECTS = "/admin/content/redirects"
 
 /** What happens between a change and the later step that fails. */
@@ -70,9 +66,16 @@ const failingDeleteWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, getContainer }) => {
-    type Row = Record<string, any>
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, getContainer } = suite
+    const {
+      signIn,
+      setStoreLocales,
+      createChannels,
+      createStorefront,
+    } = helpersOf(suite)
+
+    let admin: Config
     /** The ids of two sales channels. */
     let webshop: string
     let outlet: string
@@ -148,18 +151,6 @@ medusaIntegrationTestRunner({
       })
       return result[0].id
     }
-    const keyFor = async (...channels: string[]) => {
-      const container = getContainer()
-      const { result } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: result[0].id, add: channels },
-      })
-      return { "x-publishable-api-key": result[0].token }
-    }
 
     beforeAll(() => {
       const bus = getContainer().resolve(Modules.EVENT_BUS)
@@ -176,32 +167,10 @@ medusaIntegrationTestRunner({
 
     beforeEach(async () => {
       meanwhile = async () => undefined
-      const container = getContainer()
-      const email = "anna@example.com"
-      const password = "supersecret"
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: { email, password } })
-      await createUserAccountWorkflow(container).run({
-        input: { authIdentityId: authIdentity!.id, userData: { email } },
-      })
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password,
-      })
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const { result } = await createSalesChannelsWorkflow(container).run({
-        input: { salesChannelsData: [{ name: "Webshop" }, { name: "Outlet" }] },
-      })
-      ;[webshop, outlet] = result.map(({ id }) => id)
-      key = await keyFor(webshop)
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: [{ locale_code: "de-DE" }],
-      })
+      admin = await signIn("Anna")
+      ;[webshop, outlet] = await createChannels("Webshop", "Outlet")
+      key = (await createStorefront(webshop)).headers
+      await setStoreLocales("de-DE")
 
       events = []
     })
@@ -861,14 +830,7 @@ medusaIntegrationTestRunner({
       it("has the answer of every other route when there is nothing", async () => {
         for (const path of ["/nothing", "/", "", "about", "/%00", "/\0", "/%ff"]) {
           const { status, data } = await ask(path)
-          expect({ path, status, data }).toEqual({
-            path,
-            status: 404,
-            data: {
-              type: "not_found",
-              message: "There is no published content at this address.",
-            },
-          })
+          expect({ path, status, data }).toEqual({ path, ...NOT_LIVE })
         }
         const config = { headers: key }
         const route = "/store/content/redirects"
@@ -906,7 +868,7 @@ medusaIntegrationTestRunner({
         await add("/products/towel?old=1", to(towel))
 
         expect(await leads("/a")).toBe("/products/towel")
-        expect(await leads("/a", await keyFor(outlet))).toBe(404)
+        expect(await leads("/a", (await createStorefront(outlet)).headers)).toBe(404)
         expect(await leads("/b")).toBe(404)
         expect(await leads("/products/towel?old=1")).toBe(404)
       })
@@ -954,7 +916,7 @@ medusaIntegrationTestRunner({
         })
 
         expect(await leads("/about")).toBe(404)
-        expect(await leads("/about", await keyFor(outlet))).toBe("/typed")
+        expect(await leads("/about", (await createStorefront(outlet)).headers)).toBe("/typed")
         await post(`${ENTRIES}/${page}/unpublish`)
         expect(await leads("/about")).toBe("/typed")
       })
@@ -962,10 +924,10 @@ medusaIntegrationTestRunner({
       it("prefers a channel's own, for a request with that channel alone", async () => {
         await add("/a", "/all")
         await add("/a", { url: "/own", sales_channel_id: webshop })
-        const both = await keyFor(webshop, outlet)
+        const both = (await createStorefront(webshop, outlet)).headers
 
         expect(await leads("/a")).toBe("/own")
-        expect(await leads("/a", await keyFor(outlet))).toBe("/all")
+        expect(await leads("/a", (await createStorefront(outlet)).headers)).toBe("/all")
         expect(await leads("/a", both)).toBe("/all")
         expect(await leads("/a", both, { sales_channel_id: webshop })).toBe(
           "/own"

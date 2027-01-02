@@ -7,19 +7,23 @@ import {
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import {
-  createUserAccountWorkflow,
-  deleteProductsWorkflow,
-} from "@medusajs/medusa/core-flows"
+import { deleteProductsWorkflow } from "@medusajs/medusa/core-flows"
 import {
   EntryEvents,
   storefrontStudioDeleteProductDescriptionWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import {
+  DE,
+  ENTRIES,
+  helpersOf,
+  requestsOf,
+  until,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
-const DE = "de-DE"
 const TABLES = [
   "storefront_studio_entry",
   "storefront_studio_entry_locale",
@@ -47,34 +51,28 @@ const failingDeleteWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      products,
+      medusa,
+      rows,
+      untilWaiting,
+      signIn,
+      setStoreLocales,
+    } = helpersOf(suite)
+    const {
+      post,
+      change,
+      publishEntry: publish,
+    } = requestsOf(suite, () => admin)
+
+    let admin: Config
     let events: Row[]
-
-    const products = () => getContainer().resolve(Modules.PRODUCT)
-    const medusa = () => getContainer().resolve(Modules.TRANSLATION)
-
-    /** The answer to a request, also when it is an error. */
-    const post = async (path: string, body: object = {}): Promise<Row> =>
-      await api
-        .post(`${ENTRIES}${path}`, body, admin)
-        .catch(({ response }) => response)
-    /** The entry of a change that has to succeed. */
-    const change = async (path: string, body: object = {}): Promise<Row> => {
-      const { status, data } = await post(path, body)
-      expect({ path, status, errors: data.errors }).toEqual({
-        path,
-        status: 200,
-      })
-      return data.entry
-    }
     const tryToCreate = async (product_id: string): Promise<Row> =>
       await post("", { type: "product", product_id })
     const create = async (product_id: string): Promise<Row> =>
       await change("", { type: "product", product_id })
-    const publish = async ({ id, draft }: Row): Promise<Row> =>
-      await change(`/${id}/publish`, { revision: draft.revision })
 
     /** Products with a description in Medusa, also in German. */
     const addProducts = async (...titles: string[]): Promise<string[]> => {
@@ -93,9 +91,6 @@ medusaIntegrationTestRunner({
     }
     const deleteProducts = async (...ids: string[]) =>
       await deleteProductsWorkflow(getContainer()).run({ input: { ids } })
-
-    const rows = async (table: string): Promise<Row[]> =>
-      (await dbConnection.raw("select * from ?? order by id", [table])).rows
     /** Everything that the plugin has stored, and its texts in Medusa. */
     const everything = async (): Promise<Record<string, Row[]>> => {
       const found: Record<string, Row[]> = {}
@@ -113,25 +108,6 @@ medusaIntegrationTestRunner({
     )
     const described = async (): Promise<string[]> =>
       (await rows("storefront_studio_entry")).map(({ record_id }) => record_id)
-
-    const until = async (isDone: () => boolean | Promise<boolean>) => {
-      for (let tries = 0; tries < 200; tries++) {
-        if (await isDone()) {
-          return
-        }
-        await new Promise((resolve) => setTimeout(resolve, 25))
-      }
-      throw new Error("It did not happen")
-    }
-    /** Waits until one change waits for a lock in the database. */
-    const untilOneWaits = async () =>
-      await until(async () => {
-        const { rows } = await dbConnection.raw(
-          `select count(*)::int as count from pg_stat_activity
-           where datname = current_database() and wait_event_type = 'Lock'`
-        )
-        return rows[0].count === 1
-      })
     /** Waits until only these products have a description. */
     const untilDescribed = async (...ids: string[]) => {
       const wanted = [...ids].sort().join()
@@ -145,26 +121,8 @@ medusaIntegrationTestRunner({
 
     beforeEach(async () => {
       const container = getContainer()
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: ["en-US", DE].map((locale_code) => ({
-          locale_code,
-        })),
-      })
+      admin = await signIn("Anna")
+      await setStoreLocales("en-US", DE)
 
       events = []
       container
@@ -358,7 +316,7 @@ medusaIntegrationTestRunner({
       const deleting = storefrontStudioDeleteProductDescriptionWorkflow(
         getContainer()
       ).run({ input: { product_id: shirt } })
-      await untilOneWaits()
+      await untilWaiting()
       await products().restoreProducts([shirt])
       await holder.commit()
 
@@ -379,7 +337,7 @@ medusaIntegrationTestRunner({
 
         // It has read the product, and waits for the lock.
         const creating = tryToCreate(shirt)
-        await untilOneWaits()
+        await untilWaiting()
         await deleteProducts(shirt, cap)
         // Nobody looks for the description of the first one again after this.
         await untilDescribed()

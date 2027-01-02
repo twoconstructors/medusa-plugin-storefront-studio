@@ -1,12 +1,6 @@
 /** Pages whose blocks are gone, have changed or are switched off since a start. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { model, Modules } from "@medusajs/framework/utils"
-import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
+import { model } from "@medusajs/framework/utils"
 import {
   blockColumns,
   defineBlock,
@@ -17,13 +11,9 @@ import { registerStoreDefinitions } from "medusa-plugin-storefront-studio/defini
 import { Team } from "../../src/modules/blocks/models/team"
 import { TeamMember } from "../../src/modules/blocks/models/team-member"
 import { Testimonial } from "../../src/modules/blocks/models/testimonial"
+import { DE, ENTRIES, helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
-
-type Row = Record<string, any>
-
-const ENTRIES = "/admin/content/entries"
-const DE = "de-DE"
 
 /**
  * What the store defines: its two blocks, where these fields are in place of
@@ -70,45 +60,24 @@ const start = (blocks: unknown[], disabledBlocks?: string[]) =>
 const AS_BEFORE = define(field.text())
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, getContainer }) => {
-    type Config = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api } = suite
+    const {
+      signIn,
+      setStoreLocales,
+      createChannels,
+      createStorefront,
+    } = helpersOf(suite)
+
     let admin: Config
     let storefront: Config
 
     beforeEach(async () => {
       start(AS_BEFORE)
-      const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({ input: { salesChannelsData: [{ name: "Webshop" }] } })
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [channels[0].id] },
-      })
-      storefront = { headers: { "x-publishable-api-key": keys[0].token } }
-
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: [{ locale_code: DE }],
-      })
+      const [channel] = await createChannels("Webshop")
+      storefront = await createStorefront(channel)
+      admin = await signIn("Anna")
+      await setStoreLocales(DE)
     })
     afterEach(() => {
       start(AS_BEFORE)

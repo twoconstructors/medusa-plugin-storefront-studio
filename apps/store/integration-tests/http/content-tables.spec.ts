@@ -7,10 +7,7 @@ import {
   contentTypes,
   listsOf,
 } from "medusa-plugin-storefront-studio/definitions/index"
-import {
-  STOREFRONT_STUDIO_MODULE,
-  type StorefrontStudioService,
-} from "medusa-plugin-storefront-studio/modules/storefront-studio"
+import { helpersOf } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -20,9 +17,9 @@ const toTableName = (model: string) =>
   model.replace(/(?<!^)([A-Z])/g, "_$1").toLowerCase()
 
 medusaIntegrationTestRunner({
-  testSuite: ({ dbConnection, getContainer }) => {
-    const service = () =>
-      getContainer().resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
+  testSuite: (suite) => {
+    const { dbConnection } = suite
+    const { service } = helpersOf(suite)
 
     /** Every column of the tables with the prefix, as `table.column`. */
     const columns = async (prefix = TABLE_PREFIX): Promise<string[]> => {

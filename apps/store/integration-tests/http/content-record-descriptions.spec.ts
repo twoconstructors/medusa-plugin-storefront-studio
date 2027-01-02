@@ -7,19 +7,27 @@ import {
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
 import {
   EntryEvents,
   ImageEvents,
   storefrontStudioCreateEntryWorkflow,
   type CreateEntryWorkflowInput,
 } from "medusa-plugin-storefront-studio/workflows"
+import {
+  DE,
+  ENTRIES,
+  FR,
+  helpersOf,
+  problems,
+  requestsOf,
+  rich,
+  until,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
-const DE = "de-DE"
-const FR = "fr-FR"
 const EVENTS = [...Object.values(EntryEvents), ImageEvents.UPDATED]
 /** A GIF of one pixel. */
 const GIF = Buffer.from(
@@ -44,85 +52,29 @@ const failingCreateWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    let admin: { headers: Record<string, string> }
-    let events: { name: string; data: Row }[]
+  testSuite: (suite) => {
+    const { api, getContainer } = suite
+    const { products, medusa, rows, signIn, setStoreLocales } = helpersOf(suite)
+    const { post, send: change } = requestsOf(suite, () => admin)
 
-    const products = () => getContainer().resolve(Modules.PRODUCT)
-    const medusa = () => getContainer().resolve(Modules.TRANSLATION)
+    let admin: Config
+    let events: { name: string; data: Row }[]
 
     /** The answer to a request, also when it is an error. */
     const get = async (path: string): Promise<Row> =>
       await api.get(path, admin).catch(({ response }) => response)
-    const post = async (path: string, body: object = {}): Promise<Row> =>
-      await api
-        .post(`${ENTRIES}${path}`, body, admin)
-        .catch(({ response }) => response)
-    /** The answer to a change that has to succeed. */
-    const change = async (path: string, body: object = {}): Promise<Row> => {
-      const { status, data } = await post(path, body)
-      expect({ path, status, errors: data.errors }).toEqual({
-        path,
-        status: 200,
-      })
-      return data
-    }
-    /** The path and the code of each error. */
-    const problems = ({ status, data }: Row): string[] => {
-      expect({ status, code: data.code }).toEqual({
-        status: 400,
-        code: "invalid_content",
-      })
-      return data.errors.map(({ path, code }: Row) => `${path} ${code}`)
-    }
-
-    const rich = (...paragraphs: string[]) =>
-      JSON.stringify({
-        type: "doc",
-        content: paragraphs.map((text) => ({
-          type: "paragraph",
-          content: [{ type: "text", text }],
-        })),
-      })
     const hero = (heading: string, fields: object = {}) => ({
       type: "hero",
       fields: { heading, ...fields },
     })
-    const rows = async (table: string): Promise<Row[]> =>
-      (await dbConnection.raw("select * from ?? order by id", [table])).rows
-
-    const until = async (isDone: () => boolean) => {
-      for (let tries = 0; tries < 100 && !isDone(); tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-      }
-    }
     const record = async ({ name, data }: { name: string; data: Row }) => {
       events.push({ name, data })
     }
 
     beforeEach(async () => {
       const container = getContainer()
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: ["en-US", DE].map((locale_code) => ({
-          locale_code,
-        })),
-      })
+      admin = await signIn("Anna")
+      await setStoreLocales("en-US", DE)
       events = []
       for (const name of EVENTS) {
         container

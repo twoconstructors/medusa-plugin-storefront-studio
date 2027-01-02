@@ -3,8 +3,7 @@ import { execFileSync } from "node:child_process"
 import { join } from "node:path"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaModule } from "@medusajs/framework/modules-sdk"
-import { model, Modules } from "@medusajs/framework/utils"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
+import { model } from "@medusajs/framework/utils"
 import { blockColumns, defineBlock } from "medusa-plugin-storefront-studio/blocks"
 import {
   defineContentType,
@@ -24,10 +23,9 @@ import {
 } from "medusa-plugin-storefront-studio/definitions/store-definitions"
 import studioModule from "medusa-plugin-storefront-studio/modules/storefront-studio"
 import { OpeningHours } from "../../src/modules/locations/models/opening-hours"
+import { helpersOf, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
-
-type Row = Record<string, any>
 
 const text = (name: string, label: string, more: object = {}) => ({
   name,
@@ -71,22 +69,14 @@ const SHOP_LOCATION = {
 }
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, getContainer }) => {
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api } = suite
+    const { signIn } = helpersOf(suite)
+
+    let admin: Config
 
     beforeEach(async () => {
-      const login = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: login })
-      await createUserAccountWorkflow(getContainer()).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: login.email, first_name: "Anna" },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", login)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
+      admin = await signIn("Anna")
     })
 
     const post = async (body: object): Promise<Row> =>

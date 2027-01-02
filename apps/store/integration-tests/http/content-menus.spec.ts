@@ -1,25 +1,39 @@
 /** Menus: entries of the type `menu`, one for each place and sales channel. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { Modules } from "@medusajs/framework/utils"
+import { deleteSalesChannelsWorkflow } from "@medusajs/medusa/core-flows"
 import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  deleteSalesChannelsWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
+  DE,
+  ENTRIES,
+  PLACEMENTS,
+  helpersOf,
+  problems,
+  requestsOf,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
-const PLACEMENTS = "/admin/content/placements"
-const DE = "de-DE"
-
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    let admin: { headers: Record<string, string> }
-    let storefront: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      contentRows: rows,
+      signIn,
+      setStoreLocales,
+      createChannels,
+      createStorefront,
+    } = helpersOf(suite)
+    const {
+      post,
+      change,
+      read: get,
+      publishStored: publish,
+    } = requestsOf(suite, () => admin)
+
+    let admin: Config
+    let storefront: Config
     let webshop: string
     let outlet: string
 
@@ -32,19 +46,6 @@ medusaIntegrationTestRunner({
       await api
         .request({ method, url, data, ...admin })
         .catch(({ response }) => response)
-    const post = async (path: string, body: object = {}) =>
-      await request("post", `${ENTRIES}${path}`, body)
-    /** The entry of a change that has to succeed. */
-    const change = async (path: string, body: object = {}): Promise<Row> => {
-      const { status, data } = await post(path, body)
-      expect({ path, status, errors: data.errors }).toEqual({
-        path,
-        status: 200,
-      })
-      return data.entry
-    }
-    const get = async (id: string): Promise<Row> =>
-      (await request("get", `${ENTRIES}/${id}`)).data.entry
     const tryToCreate = async (more: object = {}) =>
       await post("", { type: "menu", role: "header", title: "Main", ...more })
     const create = async (more: object = {}): Promise<Row> => {
@@ -72,18 +73,6 @@ medusaIntegrationTestRunner({
       await post(`/${id}/publish`, {
         revision: (await get(id)).draft.revision,
       })
-    const publish = async (id: string): Promise<Row> =>
-      await change(`/${id}/publish`, {
-        revision: (await get(id)).draft.revision,
-      })
-    /** The path and the code of each error. */
-    const problems = ({ status, data }: Row): string[] => {
-      expect({ status, code: data.code }).toEqual({
-        status: 400,
-        code: "invalid_content",
-      })
-      return data.errors.map(({ path, code }: Row) => `${path} ${code}`)
-    }
     const refusal = ({ status, data }: Row) => ({ status, type: data.type })
     const NOT_ALLOWED = { status: 400, type: "not_allowed" }
 
@@ -92,51 +81,14 @@ medusaIntegrationTestRunner({
       ...more,
     })
     const itemsOf = (entry: Row): Row[] => entry.draft.fields.items
-    const rows = async (table: string, order = "id"): Promise<Row[]> =>
-      (
-        await dbConnection.raw("select * from ?? order by ??", [
-          `storefront_studio_${table}`,
-          order,
-        ])
-      ).rows
     const liveItems = async () =>
       (await rows("menu_item", "rank")).map(({ label, depth }) => [label, depth])
 
     beforeEach(async () => {
-      const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({
-        input: { salesChannelsData: [{ name: "Webshop" }, { name: "Outlet" }] },
-      })
-      webshop = channels[0].id
-      outlet = channels[1].id
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [webshop] },
-      })
-      storefront = { headers: { "x-publishable-api-key": keys[0].token } }
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: [{ locale_code: DE }],
-      })
+      ;[webshop, outlet] = await createChannels("Webshop", "Outlet")
+      storefront = await createStorefront(webshop)
+      admin = await signIn("Anna")
+      await setStoreLocales(DE)
     })
 
     describe("creating a menu", () => {

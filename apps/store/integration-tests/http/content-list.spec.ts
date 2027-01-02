@@ -1,26 +1,24 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
-import {
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-} from "@medusajs/medusa/core-flows"
+import { createSalesChannelsWorkflow } from "@medusajs/medusa/core-flows"
+import { ENTRIES, helpersOf, type Config } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const URL = "/admin/content/entries"
-
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const { signIn, untilWaiting } = helpersOf(suite)
+
+    let admin: Config
 
     /** The answer to a request, also when it is an error. */
     const list = async (params: Record<string, unknown> = {}) =>
       await api
-        .get(URL, { ...admin, params })
+        .get(ENTRIES, { ...admin, params })
         .catch(({ response }) => response)
     const post = async (path: string, body: object) => {
       const { status, data } = await api
-        .post(`${URL}${path}`, body, admin)
+        .post(`${ENTRIES}${path}`, body, admin)
         .catch(({ response }) => response)
       expect({ status, errors: data.errors }).toEqual({ status: 200 })
       return data.entry
@@ -55,22 +53,7 @@ medusaIntegrationTestRunner({
     }
 
     beforeEach(async () => {
-      const email = "anna@example.com"
-      const password = "supersecret"
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: { email, password } })
-      await createUserAccountWorkflow(getContainer()).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email, first_name: "Anna" },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password,
-      })
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
+      admin = await signIn("Anna")
     })
 
     describe("an entry", () => {
@@ -100,7 +83,7 @@ medusaIntegrationTestRunner({
           },
         ])
         // The answer with one entry has the same but the status, and more.
-        const { data: one } = await api.get(`${URL}/${id}`, admin)
+        const { data: one } = await api.get(`${ENTRIES}/${id}`, admin)
         const {
           medusa_edits: _edits,
           old_addresses: _addresses,
@@ -130,16 +113,8 @@ medusaIntegrationTestRunner({
         await publisher.raw(
           "lock table storefront_studio_entry_version in access exclusive mode"
         )
-        const request = api.get(`${URL}/${id}`, admin)
-        let waiting = 0
-        for (let tries = 0; waiting < 1 && tries < 100; tries++) {
-          await new Promise((resolve) => setTimeout(resolve, 50))
-          const { rows } = await dbConnection.raw(
-            `select count(*)::int as count from pg_stat_activity
-             where datname = current_database() and wait_event_type = 'Lock'`
-          )
-          waiting = rows[0].count
-        }
+        const request = api.get(`${ENTRIES}/${id}`, admin)
+        await untilWaiting()
         // What a publish of the draft writes.
         await publisher.raw(
           "update storefront_studio_entry set title = 'New', slug = 'new' where id = ?",
@@ -157,12 +132,11 @@ medusaIntegrationTestRunner({
 
         const { data } = await request
 
-        expect(waiting).toBe(1)
         expect(data.entry).toMatchObject({
           status: "changed",
           live: { title: "Old", slug: "old" },
         })
-        expect((await api.get(`${URL}/${id}`, admin)).data.entry).toMatchObject({
+        expect((await api.get(`${ENTRIES}/${id}`, admin)).data.entry).toMatchObject({
           status: "published",
           live: { title: "New", slug: "new" },
         })

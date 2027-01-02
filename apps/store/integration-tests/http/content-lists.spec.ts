@@ -1,25 +1,25 @@
 /** The questions of an FAQ block: a list whose items have rows of their own. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { MedusaError, Modules } from "@medusajs/framework/utils"
+import { MedusaError } from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
 import { storefrontStudioPublishEntryWorkflow } from "medusa-plugin-storefront-studio/workflows"
+import {
+  DE,
+  ENTRIES,
+  FR,
+  helpersOf,
+  problems,
+  requestsOf,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
-
-const ENTRIES = "/admin/content/entries"
-const DE = "de-DE"
-const FR = "fr-FR"
 
 const failStep = createStep(
   "test-fail-lists",
@@ -38,29 +38,19 @@ const failingPublishWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    type Config = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      medusa,
+      signIn,
+      setStoreLocales,
+      createChannels,
+      createStorefront,
+    } = helpersOf(suite)
+    const { post, change, read: get, publish } = requestsOf(suite, () => admin)
+
     let admin: Config
     let storefront: Config
-
-    const medusa = () => getContainer().resolve(Modules.TRANSLATION)
-
-    const post = async (path: string, body: object = {}): Promise<any> =>
-      await api
-        .post(`${ENTRIES}${path}`, body, admin)
-        .catch(({ response }) => response)
-    /** A change that has to succeed. Gives back the entry. */
-    const change = async (path: string, body: object = {}): Promise<Row> => {
-      const { status, data } = await post(path, body)
-      expect({ path, status, errors: data.errors }).toEqual({
-        path,
-        status: 200,
-      })
-      return data.entry
-    }
-    const get = async (id: string): Promise<Row> =>
-      (await api.get(`${ENTRIES}/${id}`, admin)).data.entry
 
     const HELP = { title: "Help", slug: "help" }
     const create = async (...blocks: object[]) =>
@@ -73,16 +63,6 @@ medusaIntegrationTestRunner({
     })
     const save = async (id: string, revision: number, ...blocks: object[]) =>
       await change(`/${id}`, draft(revision, ...blocks))
-    const publish = async (id: string, revision = 1) =>
-      await change(`/${id}/publish`, { revision })
-    /** The path and the code of each error of an answer. */
-    const problems = ({ status, data }: Row): string[] => {
-      expect({ status, code: data.code }).toEqual({
-        status: 400,
-        code: "invalid_content",
-      })
-      return data.errors.map(({ path, code }: Row) => `${path} ${code}`)
-    }
 
     const question = (text: string, more: object = {}) => ({
       fields: { question: text, answer: `${text} Yes.` },
@@ -134,38 +114,10 @@ medusaIntegrationTestRunner({
     }
 
     beforeEach(async () => {
-      const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({ input: { salesChannelsData: [{ name: "Webshop" }] } })
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [channels[0].id] },
-      })
-      storefront = { headers: { "x-publishable-api-key": keys[0].token } }
-
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: [{ locale_code: DE }, { locale_code: FR }],
-      })
+      const [channel] = await createChannels("Webshop")
+      storefront = await createStorefront(channel)
+      admin = await signIn("Anna")
+      await setStoreLocales(DE, FR)
     })
 
     describe("the id of a question", () => {

@@ -1,18 +1,12 @@
 /** Entries of a store's own content type, from a draft to the storefront and back. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { MedusaError, Modules } from "@medusajs/framework/utils"
+import { MedusaError } from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
 import {
   blockTypes,
   type ContentTypeDefinition,
@@ -31,12 +25,18 @@ import {
   storefrontStudioPublishEntryWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import {
+  DE,
+  ENTRIES,
+  helpersOf,
+  requestsOf,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
 const TYPE = "shop_location"
-const DE = "de-DE"
 const TABLES = ["shop_location", "opening_hours", "testimonial"]
 
 const failStep = createStep(
@@ -65,30 +65,21 @@ const failingUnpublishWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    type Config = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      signIn,
+      setStoreLocales,
+      createChannels,
+      createStorefront,
+    } = helpersOf(suite)
+    const { post, change, publish } = requestsOf(suite, () => admin)
+
     let admin: Config
     let storefront: Config
     let webshop: string
     let outlet: string
     let ofStore: readonly StoreType[]
-
-    const post = async (path: string, body: object = {}): Promise<Row> =>
-      await api
-        .post(`${ENTRIES}${path}`, body, admin)
-        .catch(({ response }) => response)
-    /** A change that has to succeed. Gives back the entry. */
-    const change = async (path: string, body: object = {}): Promise<Row> => {
-      const { status, data } = await post(path, body)
-      expect({ path, status, errors: data.errors }).toEqual({
-        path,
-        status: 200,
-      })
-      return data.entry
-    }
-    const publish = async (id: string, revision = 1) =>
-      await change(`/${id}/publish`, { revision })
     const visit = async (path = `/${TYPE}/riga`): Promise<Row> =>
       await api
         .get(`/store/content/entries${path}`, storefront)
@@ -174,42 +165,10 @@ medusaIntegrationTestRunner({
 
     beforeEach(async () => {
       ofStore = storeTypesNow()
-      const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({
-        input: { salesChannelsData: [{ name: "Webshop" }, { name: "Outlet" }] },
-      })
-      webshop = channels[0].id
-      outlet = channels[1].id
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [webshop] },
-      })
-      storefront = { headers: { "x-publishable-api-key": keys[0].token } }
-
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: [{ locale_code: DE }],
-      })
+      ;[webshop, outlet] = await createChannels("Webshop", "Outlet")
+      storefront = await createStorefront(webshop)
+      admin = await signIn("Anna")
+      await setStoreLocales(DE)
     })
 
     afterEach(() => {

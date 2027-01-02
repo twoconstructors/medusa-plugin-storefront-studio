@@ -8,28 +8,26 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
-import {
-  STOREFRONT_STUDIO_MODULE,
-  type StorefrontStudioService,
-} from "medusa-plugin-storefront-studio/modules/storefront-studio"
-import {
   EntryEvents,
   PlacementEvents,
   storefrontStudioCreateEntryWorkflow,
   storefrontStudioPublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import {
+  DE,
+  ENTRIES,
+  FR,
+  PLACEMENTS,
+  helpersOf,
+  problems,
+  requestsOf,
+  until,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
-const PLACEMENTS = "/admin/content/placements"
-const DE = "de-DE"
-const FR = "fr-FR"
 const EVENTS = [...Object.values(EntryEvents), PlacementEvents.CHANGED]
 
 const failStep = createStep(
@@ -66,16 +64,29 @@ const failingPublishWorkflow = createWorkflow(
 )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    type Config = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      service,
+      medusa,
+      contentRows: rows,
+      addImage,
+      signIn,
+      setStoreLocales,
+      createChannels,
+      createStorefront,
+      untilWaiting,
+    } = helpersOf(suite)
+    const {
+      post,
+      send: change,
+      read: get,
+      publish,
+    } = requestsOf(suite, () => admin)
+
     let admin: Config
     let storefront: Config
     let events: { name: string; data: Row }[]
-
-    const service = () =>
-      getContainer().resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    const medusa = () => getContainer().resolve(Modules.TRANSLATION)
 
     /** The answer to a request, also when it is an error. */
     const request = async (
@@ -86,19 +97,6 @@ medusaIntegrationTestRunner({
       await api
         .request({ method, url, data, ...admin })
         .catch(({ response }) => response)
-    const post = async (path: string, body: object = {}) =>
-      await request("post", `${ENTRIES}${path}`, body)
-    /** The answer to a change that has to succeed. */
-    const change = async (path: string, body: object = {}): Promise<Row> => {
-      const { status, data } = await post(path, body)
-      expect({ path, status, errors: data.errors }).toEqual({
-        path,
-        status: 200,
-      })
-      return data
-    }
-    const get = async (id: string): Promise<Row> =>
-      (await request("get", `${ENTRIES}/${id}`)).data.entry
     const create = async (): Promise<Row> =>
       (await change("", { type: "settings" })).entry
     const save = async (
@@ -108,16 +106,6 @@ medusaIntegrationTestRunner({
       more: object = {}
     ): Promise<Row> =>
       (await change(`/${id}`, { revision, fields, ...more })).entry
-    const publish = async (id: string, revision: number): Promise<Row> =>
-      (await change(`/${id}/publish`, { revision })).entry
-    /** The path and the code of each error. */
-    const problems = ({ status, data }: Row): string[] => {
-      expect({ status, code: data.code }).toEqual({
-        status: 400,
-        code: "invalid_content",
-      })
-      return data.errors.map(({ path, code }: Row) => `${path} ${code}`)
-    }
     const NOT_ALLOWED = { status: 400, type: "not_allowed" }
     const refusal = ({ status, data }: Row) => ({ status, type: data.type })
 
@@ -130,14 +118,6 @@ medusaIntegrationTestRunner({
     })
     const linksOf = (entry: Row): Row[] => entry.draft.fields.social_links
     const idsOf = (rows: Row[]): string[] => rows.map(({ id }) => id)
-
-    const rows = async (table: string, order = "id"): Promise<Row[]> =>
-      (
-        await dbConnection.raw("select * from ?? order by ??", [
-          `storefront_studio_${table}`,
-          order,
-        ])
-      ).rows
     const withoutTimes = ({ updated_at: _time, ...row }: Row) => row
     /** What is live, and what Medusa has of it. */
     const live = async () => ({
@@ -168,27 +148,6 @@ medusaIntegrationTestRunner({
       })
       expect(status).toBe(200)
     }
-    /** Adds an image without a file: this is not about files. */
-    const addImage = async (name: string): Promise<string> =>
-      (
-        await service().addImage({
-          id: `sfimage_${name}`,
-          file_id: `file_${name}`,
-          url: `https://files.example.com/${name}`,
-          name,
-          type: "image/png",
-          size: 70,
-          width: 1,
-          height: 1,
-          created_by: null,
-        })
-      ).id
-
-    const until = async (isDone: () => boolean) => {
-      for (let tries = 0; tries < 100 && !isDone(); tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-      }
-    }
     /** The names of the events up to that of a page published now, without it. */
     const eventsSoFar = async () => {
       const { entry } = await change("", {
@@ -208,37 +167,11 @@ medusaIntegrationTestRunner({
     beforeEach(async () => {
       meanwhile = async () => undefined
       const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({ input: { salesChannelsData: [{ name: "Webshop" }] } })
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [channels[0].id] },
-      })
-      storefront = { headers: { "x-publishable-api-key": keys[0].token } }
-
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: [{ locale_code: DE }, { locale_code: FR }],
-      })
+      const [channel] = await createChannels("Webshop")
+      storefront = await createStorefront(channel)
+      // Without a name, so that the email address stands for it.
+      admin = await signIn()
+      await setStoreLocales(DE, FR)
 
       events = []
       for (const name of EVENTS) {
@@ -353,15 +286,7 @@ medusaIntegrationTestRunner({
         )
         let isDone = false
         const created = create().finally(() => (isDone = true))
-        let waiting = 0
-        for (let tries = 0; waiting === 0 && tries < 100; tries++) {
-          await new Promise((resolve) => setTimeout(resolve, 50))
-          const { rows } = await dbConnection.raw(
-            `select count(*)::int as count from pg_stat_activity
-             where datname = current_database() and wait_event_type = 'Lock'`
-          )
-          waiting = rows[0].count
-        }
+        await untilWaiting()
         // As another server would, while this one waits.
         await holder.raw(
           "insert into storefront_studio_entry (id, type) values ('sfentry_other', 'settings')"
@@ -376,7 +301,7 @@ medusaIntegrationTestRunner({
           `insert into storefront_studio_placement (id, role, entry_id)
            values ('sfplace_other', 'settings', 'sfentry_other')`
         )
-        expect({ waiting, isDone }).toEqual({ waiting: 1, isDone: false })
+        expect(isDone).toBe(false)
         await holder.commit()
 
         expect((await created).id).toBe("sfentry_other")

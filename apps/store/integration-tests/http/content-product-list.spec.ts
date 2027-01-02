@@ -5,24 +5,22 @@ import { MedusaModule } from "@medusajs/framework/modules-sdk"
 import { Modules, ProductStatus } from "@medusajs/framework/utils"
 import {
   createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
   linkProductsToSalesChannelWorkflow,
 } from "@medusajs/medusa/core-flows"
 import { GET } from "medusa-plugin-storefront-studio/api/admin/content/products/route"
+import { DE, ENTRIES, helpersOf, rich, type Config, type Row } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
 const PRODUCTS = "/admin/content/products"
-const ENTRIES = "/admin/content/entries"
-const DE = "de-DE"
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    let admin: { headers: Record<string, string> }
-    let userId: string
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const { products, setStoreLocales, signIn } = helpersOf(suite)
 
-    const products = () => getContainer().resolve(Modules.PRODUCT)
+    let admin: Config
+    let userId: string
 
     /** The answer to a request, also when it is an error. */
     const list = async (params: object = {}): Promise<Row> =>
@@ -67,11 +65,6 @@ medusaIntegrationTestRunner({
       ])
       return id
     }
-    const rich = (text: string) =>
-      JSON.stringify({
-        type: "doc",
-        content: [{ type: "paragraph", content: [{ type: "text", text }] }],
-      })
     const describeProduct = async (product_id: string): Promise<Row> =>
       await post("", { type: "product", product_id })
     const save = async (id: string, revision: number, content: object = {}) =>
@@ -102,33 +95,10 @@ medusaIntegrationTestRunner({
       ])
 
     beforeEach(async () => {
-      const email = "anna@example.com"
-      const password = "supersecret"
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: { email, password } })
-      const { result: user } = await createUserAccountWorkflow(
-        getContainer()
-      ).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email, first_name: "Anna" },
-        },
-      })
-      userId = user.id
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password,
-      })
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const stores = getContainer().resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: ["en-US", DE].map((locale_code) => ({
-          locale_code,
-        })),
-      })
+      const anna = await signIn("Anna")
+      admin = anna
+      userId = anna.userId
+      await setStoreLocales("en-US", DE)
     })
 
     afterEach(() => {

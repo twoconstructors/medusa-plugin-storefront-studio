@@ -1,22 +1,23 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
+import { deleteSalesChannelsWorkflow } from "@medusajs/medusa/core-flows"
 import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  deleteSalesChannelsWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
+  ENTRIES,
+  PLACEMENTS,
+  helpersOf,
+  requestsOf,
+  type Config,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
-const PLACEMENTS = "/admin/content/placements"
 const STORE = "/store/content"
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, getContainer }) => {
-    type Config = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, getContainer } = suite
+    const { signIn, createChannels, createStorefront } = helpersOf(suite)
+    const { publishEntry: publish } = requestsOf(suite, () => admin)
+
     let admin: Config
     /** The ids of two sales channels, and a storefront for each. */
     let webshop: string
@@ -52,18 +53,6 @@ medusaIntegrationTestRunner({
       })
       return entry
     }
-    const publish = async ({
-      id,
-      draft,
-    }: {
-      id: string
-      draft: { revision: number }
-    }) =>
-      (
-        await post(`${ENTRIES}/${id}/publish`, {
-          revision: draft.revision,
-        })
-      ).entry
     const place = async (entry_id: string, sales_channel_id: string | null) =>
       (await post(PLACEMENTS, { role: "homepage", sales_channel_id, entry_id }))
         .placement
@@ -89,42 +78,11 @@ medusaIntegrationTestRunner({
     }
 
     beforeEach(async () => {
-      const container = getContainer()
-      const login = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: login })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: login.email, first_name: "Anna" },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", login)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({
-        input: { salesChannelsData: [{ name: "Webshop" }, { name: "Outlet" }] },
-      })
-      ;[webshop, outlet] = ["Webshop", "Outlet"].map(
-        (name) => channels.find((channel) => channel.name === name)!.id
-      )
-      const createStorefront = async (channelIds: string[]) => {
-        const { result: keys } = await createApiKeysWorkflow(container).run({
-          input: {
-            api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-          },
-        })
-        await linkSalesChannelsToApiKeyWorkflow(container).run({
-          input: { id: keys[0].id, add: channelIds },
-        })
-        return { headers: { "x-publishable-api-key": keys[0].token } }
-      }
-      webshopFront = await createStorefront([webshop])
-      outletFront = await createStorefront([outlet])
-      sharedFront = await createStorefront([webshop, outlet])
+      admin = await signIn("Anna")
+      ;[webshop, outlet] = await createChannels("Webshop", "Outlet")
+      webshopFront = await createStorefront(webshop)
+      outletFront = await createStorefront(outlet)
+      sharedFront = await createStorefront(webshop, outlet)
     })
 
     it("gives two storefronts their own pages and homepages", async () => {

@@ -1,45 +1,47 @@
 /** What a storefront gets of a product's description, and when. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules, ProductStatus } from "@medusajs/framework/utils"
-import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  linkProductsToSalesChannelWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
+import { ProductStatus } from "@medusajs/framework/utils"
+import { linkProductsToSalesChannelWorkflow } from "@medusajs/medusa/core-flows"
 import {
   storefrontStudioCreateEntryWorkflow,
-  storefrontStudioPublishEntryWorkflow,
-  storefrontStudioSaveDraftWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import {
+  DE,
+  FR,
+  NOT_LIVE,
+  documentOf,
+  helpersOf,
+  rich,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
 const PRODUCTS = "/store/content/products"
-const DE = "de-DE"
-const FR = "fr-FR"
 const { DRAFT, PROPOSED, PUBLISHED, REJECTED } = ProductStatus
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    type Storefront = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      products,
+      runSave: save,
+      runPublish: publish,
+      createStorefront,
+      createChannels,
+      untilWaiting,
+      setStoreLocales,
+    } = helpersOf(suite)
+
     /** The ids of two sales channels. */
     let webshop: string
     let outlet: string
     /** Its key has the webshop only. */
-    let storefront: Storefront
+    let storefront: Config
     /** For their handles, which no two products can share. */
     let productCount = 0
-
-    const products = () => getContainer().resolve(Modules.PRODUCT)
-
-    const documentOf = (text: string) => ({
-      type: "doc",
-      content: [{ type: "paragraph", content: [{ type: "text", text }] }],
-    })
-    const rich = (text: string) => JSON.stringify(documentOf(text))
     const hero = (heading: string, german?: string) => ({
       type: "hero",
       fields: { heading },
@@ -87,22 +89,6 @@ medusaIntegrationTestRunner({
       ).run({ input: { type: "product", product_id, user_id: null } })
       return result.entry
     }
-    const save = async (
-      id: string,
-      revision: number,
-      content: object
-    ): Promise<Row> => {
-      const { result } = await storefrontStudioSaveDraftWorkflow(
-        getContainer()
-      ).run({ input: { id, revision, content, user_id: null } })
-      return result.entry
-    }
-    const publish = async (id: string, revision: number): Promise<Row> => {
-      const { result } = await storefrontStudioPublishEntryWorkflow(
-        getContainer()
-      ).run({ input: { id, revision, user_id: null } })
-      return result.entry
-    }
     /** A description of the product that is live. */
     const describeProduct = async (
       productId: string,
@@ -117,58 +103,22 @@ medusaIntegrationTestRunner({
     const get = async (path: string, from = storefront): Promise<Row> =>
       await api.get(path, from).catch(({ response }) => response)
     /** The entry for a product. `path` can have a query. */
-    const visit = async (path: string, from?: Storefront): Promise<Row> => {
+    const visit = async (path: string, from?: Config): Promise<Row> => {
       const { status, data } = await get(`${PRODUCTS}/${path}`, from)
       expect({ path, status }).toEqual({ path, status: 200 })
       expect(Object.keys(data)).toEqual(["entry"])
       return data.entry
     }
     /** The one answer for whatever visitors cannot see. */
-    const expectNothing = async (path: string, from?: Storefront) => {
+    const expectNothing = async (path: string, from?: Config) => {
       const { status, data } = await get(`${PRODUCTS}/${path}`, from)
-      expect({ path, status, data }).toEqual({
-        path,
-        status: 404,
-        data: {
-          type: "not_found",
-          message: "There is no published content at this address.",
-        },
-      })
-    }
-
-    const createStorefront = async (
-      channelIds: string[]
-    ): Promise<Storefront> => {
-      const container = getContainer()
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: channelIds },
-      })
-      return { headers: { "x-publishable-api-key": keys[0].token } }
-    }
-    const setLanguages = async (...codes: string[]) => {
-      const stores = getContainer().resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: codes.map((locale_code) => ({ locale_code })),
-      })
+      expect({ path, status, data }).toEqual({ path, ...NOT_LIVE })
     }
 
     beforeEach(async () => {
-      const { result: channels } = await createSalesChannelsWorkflow(
-        getContainer()
-      ).run({
-        input: { salesChannelsData: [{ name: "Webshop" }, { name: "Outlet" }] },
-      })
-      ;[webshop, outlet] = ["Webshop", "Outlet"].map(
-        (name) => channels.find((channel) => channel.name === name)!.id
-      )
-      storefront = await createStorefront([webshop])
-      await setLanguages("en-US", DE, FR)
+      ;[webshop, outlet] = await createChannels("Webshop", "Outlet")
+      storefront = await createStorefront(webshop)
+      await setStoreLocales("en-US", DE, FR)
     })
 
     it("is the description with its blocks, without the product's own", async () => {
@@ -312,7 +262,7 @@ medusaIntegrationTestRunner({
 
         await setChannels(shirt, [], [webshop])
         await expectNothing(shirt)
-        await visit(shirt, await createStorefront([outlet]))
+        await visit(shirt, await createStorefront(outlet))
       })
 
       it("can be several, of the product and of the key", async () => {
@@ -320,7 +270,7 @@ medusaIntegrationTestRunner({
         const single = await addProduct([outlet])
         await describeProduct(both)
         await describeProduct(single)
-        const several = await createStorefront([webshop, outlet])
+        const several = await createStorefront(webshop, outlet)
 
         // Never ambiguous, because a product has one description.
         const shown = await visit(both)
@@ -350,7 +300,7 @@ medusaIntegrationTestRunner({
         }
         const path = `${PRODUCTS}/${shirt}`
         expect((await get(path, { headers: {} })).status).toBe(400)
-        expect((await get(path, await createStorefront([]))).status).toBe(400)
+        expect((await get(path, await createStorefront())).status).toBe(400)
       })
     })
 
@@ -413,7 +363,7 @@ medusaIntegrationTestRunner({
           translations: { [DE]: { is_enabled: false } },
         })
 
-        await setLanguages("en-US", FR)
+        await setStoreLocales("en-US", FR)
 
         for (const id of [shirt, cap]) {
           const original = await visit(id)
@@ -439,15 +389,7 @@ medusaIntegrationTestRunner({
         "lock table storefront_studio_hero in access exclusive mode"
       )
       const request = visit(shirt)
-      let waiting = 0
-      for (let tries = 0; waiting < 1 && tries < 100; tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-        const { rows } = await dbConnection.raw(
-          `select count(*)::int as count from pg_stat_activity
-           where datname = current_database() and wait_event_type = 'Lock'`
-        )
-        waiting = rows[0].count
-      }
+      await untilWaiting()
       await publisher.raw(
         "update storefront_studio_product_description set description = ? where entry_id = ?",
         [rich("New"), id]
@@ -463,7 +405,6 @@ medusaIntegrationTestRunner({
         entry.blocks[0].fields.heading,
       ]
       expect(shown(await request)).toEqual([documentOf("Old"), "Old"])
-      expect(waiting).toBe(1)
       expect(shown(await visit(shirt))).toEqual([documentOf("New"), "New"])
     })
   },

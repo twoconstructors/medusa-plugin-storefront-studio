@@ -1,20 +1,14 @@
 /** The products that live content shows: their rows, of the plugin's blocks and of a store's. */
 import { dirname, join } from "node:path"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { MedusaError, Modules } from "@medusajs/framework/utils"
+import { MedusaError } from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  deleteProductsWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
+import { deleteProductsWorkflow } from "@medusajs/medusa/core-flows"
 import { defineBlock, field } from "medusa-plugin-storefront-studio/blocks"
 import { defineContentType } from "medusa-plugin-storefront-studio/content-types"
 import { registerStoreDefinitions } from "medusa-plugin-storefront-studio/definitions/store-definitions"
@@ -27,12 +21,17 @@ import { TeamMember } from "../../src/modules/blocks/models/team-member"
 import { Testimonial } from "../../src/modules/blocks/models/testimonial"
 import { OpeningHours } from "../../src/modules/locations/models/opening-hours"
 import { ShopLocation } from "../../src/modules/locations/models/shop-location"
+import {
+  ENTRIES,
+  helpersOf,
+  requestsOf,
+  until,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-type Row = Record<string, any>
-
-const ENTRIES = "/admin/content/entries"
 const TABLE = "storefront_studio_product_in_entry"
 
 type Updates = Record<"up" | "down", () => Promise<void>>
@@ -115,34 +114,28 @@ const start = (...blocks: unknown[]) =>
   )
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Config = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      products,
+      untilWaiting,
+      signIn,
+      createChannels,
+      createStorefront,
+    } = helpersOf(suite)
+    const { change, publishEntry: publish } = requestsOf(suite, () => admin)
+
     let admin: Config
     let storefront: Config
     let shirt: string
     let cap: string
     let belt: string
-
-    const products = () => getContainer().resolve(Modules.PRODUCT)
-
-    const change = async (path: string, body: object = {}): Promise<Row> => {
-      const { status, data } = await api
-        .post(`${ENTRIES}${path}`, body, admin)
-        .catch(({ response }) => response)
-      expect({ path, status, errors: data.errors }).toEqual({
-        path,
-        status: 200,
-      })
-      return data.entry
-    }
     const create = async (slug: string, ...blocks: object[]) =>
       await change("", { type: "page", title: slug, slug, blocks })
     const save = async ({ id, draft }: Row, ...blocks: object[]) => {
       const { revision, title, slug } = draft
       return await change(`/${id}`, { revision, title, slug, blocks })
     }
-    const publish = async ({ id, draft }: Row) =>
-      await change(`/${id}/publish`, { revision: draft.revision })
     const live = async (slug: string, ...blocks: object[]) =>
       await publish(await create(slug, ...blocks))
 
@@ -172,24 +165,6 @@ medusaIntegrationTestRunner({
       fields: { products: chosen, ...more },
     })
     const quote = (fields: object) => ({ type: "testimonial", fields })
-
-    const until = async (isDone: () => Promise<boolean>) => {
-      for (let tries = 0; tries < 200; tries++) {
-        if (await isDone()) {
-          return
-        }
-        await new Promise((resolve) => setTimeout(resolve, 25))
-      }
-      throw new Error("It did not happen")
-    }
-    const untilOneWaits = async () =>
-      await until(async () => {
-        const { rows } = await dbConnection.raw(
-          `select count(*)::int as count from pg_stat_activity
-           where datname = current_database() and wait_event_type = 'Lock'`
-        )
-        return rows[0].count === 1
-      })
     const deleteProduct = async (id: string) =>
       await deleteProductsWorkflow(getContainer()).run({ input: { ids: [id] } })
     const takeOut = async (product_id: string) =>
@@ -201,32 +176,9 @@ medusaIntegrationTestRunner({
 
     beforeEach(async () => {
       start(quoteBlock(field.products()), teamBlock)
-      const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({ input: { salesChannelsData: [{ name: "Webshop" }] } })
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [channels[0].id] },
-      })
-      storefront = { headers: { "x-publishable-api-key": keys[0].token } }
-
-      const anna = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: anna })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: anna.email },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", anna)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
+      const [channel] = await createChannels("Webshop")
+      storefront = await createStorefront(channel)
+      admin = await signIn("Anna")
 
       const titles = ["Shirt", "Cap", "Belt"]
       const made = await products().createProducts(
@@ -486,7 +438,7 @@ medusaIntegrationTestRunner({
           [shop.id]
         )
         const taking = takeOut(shirt)
-        await untilOneWaits()
+        await untilWaiting()
         await products().restoreProducts([shirt])
         await holder.commit()
 

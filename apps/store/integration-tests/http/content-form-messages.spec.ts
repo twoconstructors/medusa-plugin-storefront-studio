@@ -1,9 +1,8 @@
 /** What an admin sees of the messages from contact forms, and deletes. */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
-import { createUserAccountWorkflow } from "@medusajs/medusa/core-flows"
 import deleteOldFormMessages from "medusa-plugin-storefront-studio/jobs/storefront-studio-old-form-messages"
 import { storefrontStudioSubmitFormWorkflow } from "medusa-plugin-storefront-studio/workflows"
+import { helpersOf, type Config } from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
@@ -11,8 +10,11 @@ const URL = "/admin/content/form-messages"
 const MANY = 10_000
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    let admin: { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const { signIn } = helpersOf(suite)
+
+    let admin: Config
 
     /** The answer to a request, also when it is an error. */
     const get = async (path = "", params: object = {}) =>
@@ -70,22 +72,7 @@ medusaIntegrationTestRunner({
     }
 
     beforeEach(async () => {
-      const email = "anna@example.com"
-      const password = "supersecret"
-      const { authIdentity } = await getContainer()
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: { email, password } })
-      await createUserAccountWorkflow(getContainer()).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email, first_name: "Anna" },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", {
-        email,
-        password,
-      })
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
+      admin = await signIn("Anna")
     })
 
     it("is read with where it came from", async () => {

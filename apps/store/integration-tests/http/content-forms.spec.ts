@@ -13,41 +13,33 @@ import {
   type StepResponse,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  linkProductsToSalesChannelWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
+import { linkProductsToSalesChannelWorkflow } from "@medusajs/medusa/core-flows"
 import {
   FormEvents,
   storefrontStudioCreateEntryWorkflow,
   storefrontStudioDeleteEntryWorkflow,
   storefrontStudioPublishEntryWorkflow,
-  storefrontStudioSaveDraftWorkflow,
   storefrontStudioSetPlacementWorkflow,
   storefrontStudioSubmitFormWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
   type SubmitFormWorkflowInput,
 } from "medusa-plugin-storefront-studio/workflows"
+import {
+  DE,
+  FR,
+  NOT_LIVE,
+  helpersOf,
+  until,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
-
-const DE = "de-DE"
-const FR = "fr-FR"
 
 const ILZE = {
   name: "Ilze Kalniņa",
   email: "ilze@example.com",
   message: "Do you still make the striped cushion?\n\nIn blue?",
-}
-
-const NOT_LIVE = {
-  status: 404,
-  data: {
-    type: "not_found",
-    message: "There is no published content at this address.",
-  },
 }
 
 const failStep = createStep(
@@ -73,16 +65,23 @@ storefrontStudioSubmitFormWorkflow.hooks.validate(async (input) => {
 })
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, dbConnection, getContainer }) => {
-    type Row = Record<string, any>
-    type Storefront = { headers: Record<string, string> }
+  testSuite: (suite) => {
+    const { api, dbConnection, getContainer } = suite
+    const {
+      runSave: save,
+      runPublish: publish,
+      createStorefront,
+      setStoreLocales,
+      createChannels,
+    } = helpersOf(suite)
+
     /** The ids of two sales channels. */
     let webshop: string
     let outlet: string
     /** Its key has the webshop only. */
-    let storefront: Storefront
+    let storefront: Config
     /** Its key has both. */
-    let several: Storefront
+    let several: Config
     /** The data of each event that a message was sent. */
     let events: Row[]
     /** What the server has logged, on any level. */
@@ -110,14 +109,6 @@ medusaIntegrationTestRunner({
       })
       return result.entry
     }
-    const save = async (id: string, revision: number, content: object) =>
-      await storefrontStudioSaveDraftWorkflow(getContainer()).run({
-        input: { id, revision, content, user_id: null },
-      })
-    const publish = async (id: string, revision = 1) =>
-      await storefrontStudioPublishEntryWorkflow(getContainer()).run({
-        input: { id, revision, user_id: null },
-      })
     /** A page that is live, and the path of its first form. */
     const createLive = async (content?: object) => {
       const { id, draft } = await create(content)
@@ -145,45 +136,16 @@ medusaIntegrationTestRunner({
         )
       ).rows
 
-    const createStorefront = async (
-      channelIds: string[]
-    ): Promise<Storefront> => {
-      const container = getContainer()
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Key", type: "publishable", created_by: "" }],
-        },
-      })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: channelIds },
-      })
-      return { headers: { "x-publishable-api-key": keys[0].token } }
-    }
-
     const listener = async ({ data }: { data: unknown }) => {
       events.push(data as Row)
     }
 
     beforeEach(async () => {
       const container = getContainer()
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({
-        input: { salesChannelsData: [{ name: "Webshop" }, { name: "Outlet" }] },
-      })
-      ;[webshop, outlet] = ["Webshop", "Outlet"].map(
-        (name) => channels.find((channel) => channel.name === name)!.id
-      )
-      storefront = await createStorefront([webshop])
-      several = await createStorefront([webshop, outlet])
-
-      const stores = container.resolve(Modules.STORE)
-      const [{ id }] = await stores.listStores()
-      await stores.updateStores(id, {
-        supported_locales: ["en-US", DE, FR].map((locale_code) => ({
-          locale_code,
-        })),
-      })
+      ;[webshop, outlet] = await createChannels("Webshop", "Outlet")
+      storefront = await createStorefront(webshop)
+      several = await createStorefront(webshop, outlet)
+      await setStoreLocales("en-US", DE, FR)
 
       checkedByStore.mockReset().mockResolvedValue(undefined)
       events = []
@@ -209,14 +171,6 @@ medusaIntegrationTestRunner({
           subscriberId: "test-form-events",
         })
     })
-
-    /** Waits for the event of a message. */
-    const until = async (isDone: () => boolean) => {
-      for (let tries = 0; !isDone() && tries < 100; tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 20))
-      }
-      expect(isDone()).toBe(true)
-    }
 
     it("is stored with where it came from, and announced without its texts", async () => {
       const { id, block, path } = await createLive()

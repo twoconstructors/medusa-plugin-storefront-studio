@@ -1,22 +1,21 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { Modules } from "@medusajs/framework/utils"
 import {
-  createApiKeysWorkflow,
-  createSalesChannelsWorkflow,
-  createUserAccountWorkflow,
-  linkSalesChannelsToApiKeyWorkflow,
-} from "@medusajs/medusa/core-flows"
+  ENTRIES,
+  PLACEMENTS,
+  helpersOf,
+  type Config,
+  type Row,
+} from "./helpers"
 
 jest.setTimeout(120 * 1000)
 
-const ENTRIES = "/admin/content/entries"
-const PLACEMENTS = "/admin/content/placements"
 const STORE = "/store/content"
 
 medusaIntegrationTestRunner({
-  testSuite: ({ api, getContainer }) => {
-    type Config = { headers: Record<string, string> }
-    type Row = Record<string, any>
+  testSuite: (suite) => {
+    const { api } = suite
+    const { signIn, createChannels, createStorefront } = helpersOf(suite)
+
     let admin: Config
     let storefront: Config
 
@@ -91,32 +90,9 @@ medusaIntegrationTestRunner({
         .entry
 
     beforeEach(async () => {
-      const container = getContainer()
-      const login = { email: "anna@example.com", password: "supersecret" }
-      const { authIdentity } = await container
-        .resolve(Modules.AUTH)
-        .register("emailpass", { body: login })
-      await createUserAccountWorkflow(container).run({
-        input: {
-          authIdentityId: authIdentity!.id,
-          userData: { email: login.email, first_name: "Anna" },
-        },
-      })
-      const { data } = await api.post("/auth/user/emailpass", login)
-      admin = { headers: { authorization: `Bearer ${data.token}` } }
-
-      const { result: keys } = await createApiKeysWorkflow(container).run({
-        input: {
-          api_keys: [{ title: "Webshop", type: "publishable", created_by: "" }],
-        },
-      })
-      const { result: channels } = await createSalesChannelsWorkflow(
-        container
-      ).run({ input: { salesChannelsData: [{ name: "Webshop" }] } })
-      await linkSalesChannelsToApiKeyWorkflow(container).run({
-        input: { id: keys[0].id, add: [channels[0].id] },
-      })
-      storefront = { headers: { "x-publishable-api-key": keys[0].token } }
+      admin = await signIn("Anna")
+      const [channel] = await createChannels("Webshop")
+      storefront = await createStorefront(channel)
     })
 
     it("takes a page through the languages of a store", async () => {
