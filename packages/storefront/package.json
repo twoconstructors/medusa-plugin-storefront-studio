@@ -1,6 +1,6 @@
 {
   "name": "medusa-storefront-studio-react",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "React components for storefronts that show content from medusa-plugin-storefront-studio.",
   "author": "twoconstructors",
   "license": "MIT",

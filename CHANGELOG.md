@@ -4,7 +4,11 @@ Each version has what a store notices, and **what an update asks of it** in bold
 
 ## Unreleased
 
-**To update from 0.2.0,** run `npx medusa db:migrate` once. If a block or a content type of your store has a `field.products()`, change its model first:
+## 0.3.0 (2027-01-02)
+
+The third release: content that goes live and offline at a chosen time, redirects from any old address, and support for Medusa 2.23 and 2.24.
+
+**To update from 0.2.0,** install this version of both packages, run `npx medusa db:migrate` once, and build the admin again. If a block or a content type of your store has a `field.products()`, change its model first:
 
 - **Breaking: a `field.products()` has no column any more.** The plugin keeps the products of live content in a table of its own, also those of your store's blocks, lists and content types. A `model.array()` that is still there for such a field stops the server with a message. Take it out of the model, make a migration for your module with `npx medusa db:generate <module>`, run `npx medusa db:migrate`, and publish the pages with that field again: until then, visitors see none of its products. Drafts keep them, so there is nothing to choose again. The editor offers a publish only after a change, so change something and save, or send the draft's `revision` to `POST /admin/content/entries/:id/publish`.
 
