@@ -10,6 +10,8 @@ import {
 import type { FieldDescription } from "../../definitions"
 import { isRecordKind, recordIn, recordKinds } from "../../definitions/records"
 import { suggestSlug } from "../../definitions/slug"
+import { touched } from "../lib/api/query-keys"
+import { useRefresh } from "../lib/api/request"
 import { addressesElsewhere } from "../lib/draft/address-problems"
 import { itemsOf, keyNear } from "../lib/draft/blocks"
 import {
@@ -43,7 +45,6 @@ import {
 import {
   sendDraft,
   useOpenedEntry,
-  useRefreshLists,
   useVersion,
   type LoadedEntry,
   type OpenedEntry,
@@ -60,7 +61,7 @@ import {
   openedFromIn,
 } from "../lib/sections"
 import { useEditorLanguages } from "../lib/hooks/use-editor-languages"
-import { isMissing } from "../lib/texts/use-error-text"
+import { isMissing } from "../lib/api/errors"
 import { useExamples, useTextsOf, useTypeTexts } from "../lib/texts/type-texts"
 import { useAddressOf } from "../lib/hooks/use-address-of"
 import { asShown } from "../lib/texts/use-page-title"
@@ -146,7 +147,7 @@ export const EntryEditor = ({
   const { search, state } = useLocation() as Location<unknown>
   const openedFrom = openedFromIn(state)
   const opened = useOpenedEntry(type, entryId)
-  const refreshLists = useRefreshLists()
+  const refreshLists = useRefresh(touched.drafts)
   const [opener] = useState(() => document.activeElement)
   const texts = textsOf(type)
   const about = useTextsOf()(type)

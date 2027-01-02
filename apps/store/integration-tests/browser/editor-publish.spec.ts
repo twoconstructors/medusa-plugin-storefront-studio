@@ -624,8 +624,9 @@ const answerAfterClick = (page: Page) =>
     window.fetch = async (input, init) => {
       const response = await send(input, init)
       if (String(input).endsWith("/publish")) {
-        const body = await response.json()
-        response.json = async () => body
+        const body = await response.text()
+        response.text = async () => body
+        response.json = async () => JSON.parse(body)
         await new Promise<void>((resolve) =>
           // After the editor's own listener, which starts to leave.
           window.addEventListener("click", () => resolve(), { once: true })

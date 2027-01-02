@@ -1,9 +1,10 @@
 import { Checkbox, CommandBar, Table, toast } from "@medusajs/ui"
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, type QueryKey } from "@tanstack/react-query"
 import { useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { MAX_BATCH } from "../lib/api/batch"
-import { isMissing, useErrorText } from "../lib/texts/use-error-text"
+import { isMissing } from "../lib/api/errors"
+import { useErrorText } from "../lib/texts/use-error-text"
 import type { Selection } from "../lib/hooks/use-selection"
 import { ConfirmDialog } from "./confirm-dialog"
 
@@ -53,6 +54,7 @@ export const SelectionBar = ({
   texts,
   findAll,
   remove,
+  touches,
   reason,
   headingId,
 }: {
@@ -66,6 +68,8 @@ export const SelectionBar = ({
   /** The ids of all that the list finds. */
   findAll: () => Promise<string[]>
   remove: (ids: string[]) => Promise<void>
+  /** What is loaded again after that. */
+  touches: readonly QueryKey[]
   /** In place of the words of an error, where it gives any. */
   reason?: (error: unknown) => string | undefined
   /** Gets the focus when the rows are gone. */
@@ -169,6 +173,7 @@ export const SelectionBar = ({
           description={<p>{t(`${texts}.text`, { count: asked.length })}</p>}
           action={t("storefrontStudio.selection.delete")}
           isDangerous
+          touches={touches}
           change={() =>
             remove(asked).catch((error) => {
               isGone.current = isMissing(error)

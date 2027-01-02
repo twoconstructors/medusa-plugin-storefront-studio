@@ -11,7 +11,9 @@ import {
 import { useMutation } from "@tanstack/react-query"
 import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useRefresh, type MenuPlace } from "../lib/api/entries"
+import type { MenuPlace } from "../lib/api/entries"
+import { touched } from "../lib/api/query-keys"
+import { useRefresh } from "../lib/api/request"
 import {
   createMenu,
   menuAt,
@@ -118,7 +120,7 @@ const CreateMenuForm = ({
     t(`storefrontStudio.menus.new.${key}`, values)
   const errorText = useErrorText()
   const menuTitle = useMenuTitle()
-  const refresh = useRefresh()
+  const refresh = useRefresh(touched.menus)
   const usedById = useId()
 
   const channels = known.channels.data ?? []

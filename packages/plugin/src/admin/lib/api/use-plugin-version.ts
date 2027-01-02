@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
-import { sdk } from "./sdk"
+import { versionNoteKeys } from "./query-keys"
+import { readFrom, SETTLED } from "./request"
 
 export type PluginVersion = {
   /** The installed one. */
@@ -12,9 +13,8 @@ export type PluginVersion = {
 
 export const usePluginVersion = () =>
   useQuery({
-    // Not below `QUERY_KEY`: a change of content loads that again, and this can ask npm.
-    queryKey: ["storefront-studio-version"],
-    queryFn: () => sdk.client.fetch<PluginVersion>("/admin/content/version"),
-    // Without a connection, an error now and not a wait until there is one.
-    networkMode: "always",
+    ...SETTLED,
+    // No change touches it, because it can ask npm.
+    queryKey: versionNoteKeys.all,
+    queryFn: () => readFrom<PluginVersion>("/admin/content/version"),
   })

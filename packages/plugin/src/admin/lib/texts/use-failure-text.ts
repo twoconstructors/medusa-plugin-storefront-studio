@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next"
 import type { DraftState } from "../draft/draft-store"
 import { useTypeTexts } from "./type-texts"
-import { isForbidden, useCodeText } from "./use-error-text"
+import { isForbidden } from "../api/errors"
+import { useCodeText } from "./use-error-text"
 
 /**
  * Why the draft in the editor is not saved or not published, and what to do about

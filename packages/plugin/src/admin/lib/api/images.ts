@@ -1,5 +1,4 @@
 import {
-  keepPreviousData,
   queryOptions,
   useMutation,
   useQueries,
@@ -14,16 +13,27 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 import type { ImageType } from "../../../images/formats"
-import { QUERY_KEY } from "./entries"
 import {
   changesOf,
   hasChanges,
   type ImageTexts,
   type TypedTexts,
 } from "../draft/image-form"
+import { imageKeys, touched, userKeys } from "./query-keys"
+import {
+  inTime,
+  isGone,
+  LISTED,
+  NAMED,
+  OPENED,
+  readFrom,
+  SETTLED,
+  useLastError,
+  useRefresh,
+} from "./request"
 import { deleteWithDetails, postFile, postWithDetails, sdk } from "./sdk"
 import { toUploadFailure, UploadQueue, type SendFile } from "./upload-queue"
-import { isMissing, isRefusal } from "../texts/use-error-text"
+import { isMissing, isRefusal } from "./errors"
 import { asShown } from "../texts/use-page-title"
 
 /** The parts of a listed image that the screens use. */
@@ -42,14 +52,11 @@ export type ImageList = { images: ListedImage[]; count: number }
 
 const IMAGES = "/admin/content/images"
 
-/** While another page or other filters load, `data` is the list before them. */
 export const useImages = (query: { offset: number; limit: number }) =>
   useQuery({
-    queryKey: [QUERY_KEY, "images", query],
-    queryFn: () => sdk.client.fetch<ImageList>(IMAGES, { query }),
-    placeholderData: keepPreviousData,
-    // Saving a page changes where its images are used.
-    staleTime: 0,
+    ...LISTED,
+    queryKey: imageKeys.list(query),
+    queryFn: () => readFrom<ImageList>(IMAGES, query),
   })
 
 /** An entry that names an image, with the title of its draft. */
@@ -78,56 +85,35 @@ export type OpenedImage = ListedImage &
     earlier_versions: (ImageEntry & { count: number })[]
   }
 
-/** How long a request may take that is not an upload, in milliseconds. */
-const REQUEST_TIMEOUT = 60_000
-
 const pathOf = (id: string) => `${IMAGES}/${encodeURIComponent(id)}`
 
 const readImage = async (id: string): Promise<OpenedImage> => {
-  const { image } = await sdk.client.fetch<{ image: OpenedImage }>(pathOf(id), {
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT),
-  })
+  const { image } = await readFrom<{ image: OpenedImage }>(pathOf(id))
   return image
 }
 
-const imageKey = (id: string) => [QUERY_KEY, "image", id]
-
 const imageQuery = (id: string) =>
   queryOptions({
-    queryKey: imageKey(id),
+    // Whoever types over what it was the last time could overwrite the rest.
+    ...OPENED,
+    queryKey: imageKeys.detail(id),
     queryFn: () => readImage(id),
-    // Never what it was the last time. Whoever types could overwrite the rest.
-    staleTime: 0,
-    gcTime: 0,
-    retry: (count, error) => !isRefusal(error) && count < 1,
-    // Without a connection, an error now and not a wait until there is one.
-    networkMode: "always",
   })
 
 export const useOpenedImage = (id: string) => useQuery(imageQuery(id))
 
-/** How long an image that a form names is not read again, in milliseconds. */
-const NAMED_FOR = 60_000
-
-/**
- * An image that a field of a form has, or none for `""`. While it is loaded again
- * after an error, `error` is still that one, which TanStack Query forgets when
- * there is no data.
- */
+/** An image that a field of a form has, or none for `""`. */
 export function useNamedImage(id: string) {
-  const { data, error, isPending, isFetching, refetch } = useQuery({
+  const query = useQuery({
     ...imageQuery(id),
-    staleTime: NAMED_FOR,
+    staleTime: NAMED.staleTime,
     enabled: id !== "",
   })
-  const [last, setLast] = useState<{ id: string; error: Error | null }>()
-  const isSame = last?.id === id
-  if (!isPending && !(isSame && last.error === error)) {
-    setLast({ id, error })
-  }
+  const { data, isFetching, refetch } = query
   return {
     data,
-    error: isPending && isSame ? last.error : error,
+    /** Why it could not be loaded, also while that is tried again. */
+    error: useLastError(query, id),
     isFetching,
     refetch,
   }
@@ -138,7 +124,10 @@ export function useImageNames(ids: string[]) {
   const { t } = useTranslation()
   const known = [...new Set(ids)].filter((id) => id !== "")
   const images = useQueries({
-    queries: known.map((id) => ({ ...imageQuery(id), staleTime: NAMED_FOR })),
+    queries: known.map((id) => ({
+      ...imageQuery(id),
+      staleTime: NAMED.staleTime,
+    })),
   })
   const find = (id: string) => images[known.indexOf(id)]
   const isGone = (id: string) => isMissing(find(id)?.error)
@@ -174,12 +163,13 @@ export function useImageNames(ids: string[]) {
 export function useSaveImage(image: Pick<ListedImage, "id"> & ImageTexts) {
   const { id } = image
   const client = useQueryClient()
+  const refreshLists = useRefresh(touched.imageTexts)
   /** The id, because a form can go on to another image. */
   const [unknown, setUnknown] = useState<string>()
   const isUnknown = unknown === id
   const lookUp = async () => {
     const stored = await readImage(id)
-    client.setQueryData(imageKey(id), stored)
+    client.setQueryData(imageKeys.detail(id), stored)
     setUnknown(undefined)
     return stored
   }
@@ -200,11 +190,7 @@ export function useSaveImage(image: Pick<ListedImage, "id"> & ImageTexts) {
       }
       const wasOffline = !navigator.onLine
       try {
-        await postWithDetails(
-          pathOf(id),
-          changes,
-          AbortSignal.timeout(REQUEST_TIMEOUT)
-        )
+        await postWithDetails(pathOf(id), changes)
       } catch (error) {
         // Without a connection, nothing was sent.
         if (isRefusal(error) || wasOffline) {
@@ -217,20 +203,19 @@ export function useSaveImage(image: Pick<ListedImage, "id"> & ImageTexts) {
       }
     },
     // Also after an error, such as of one that is deleted.
-    onSettled: () =>
-      void client.invalidateQueries({ queryKey: [QUERY_KEY, "images"] }),
+    onSettled: () => void refreshLists(),
     networkMode: "always",
   })
   return {
     ...mutation,
     isUnknown,
     /** Shows what is stored, as soon as the server answers. */
-    refresh: () => void client.invalidateQueries({ queryKey: imageKey(id) }),
+    refresh: () => void client.invalidateQueries({ queryKey: imageKeys.detail(id) }),
   }
 }
 
 const deleteImage = ({ id }: Pick<ListedImage, "id">) =>
-  deleteWithDetails(pathOf(id), AbortSignal.timeout(REQUEST_TIMEOUT))
+  deleteWithDetails(pathOf(id))
 
 /**
  * Deletes an image for good, unless someone has started to use it. One that is
@@ -249,33 +234,24 @@ export async function deleteUnusedImage(
     if (isMissing(error)) {
       return "deleted"
     }
-    if (!isRefusal(error) && (await isGone(id))) {
+    if (!isRefusal(error) && (await isGone(() => readImage(id)))) {
       return "deleted"
     }
     throw error
   }
 }
 
-const isGone = (id: string): Promise<boolean> =>
-  readImage(id).then(() => false, isMissing)
-
 const readUser = async (): Promise<string> => {
-  const { user } = await sdk.client.fetch<{ user: { id: string } }>(
-    "/admin/users/me",
-    {
-      query: { fields: "id" },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT),
-    }
-  )
+  const { user } = await inTime(sdk.admin.user.me({ fields: "id" }))
   return user.id
 }
 
 /** Who is signed in, to say "you" instead of a name. */
 export const useUserId = () =>
   useQuery({
-    queryKey: [QUERY_KEY, "user-id"],
+    ...SETTLED,
+    queryKey: userKeys.all,
     queryFn: readUser,
-    networkMode: "always",
   })
 
 const sendImage: SendFile<ListedImage> = async (file, options) => {
@@ -324,7 +300,7 @@ export function useImageUploads(queue: ImageUploads) {
   const client = useQueryClient()
   useEffect(() => {
     if (changes > 0) {
-      void client.invalidateQueries({ queryKey: [QUERY_KEY, "images"] })
+      void client.invalidateQueries({ queryKey: imageKeys.lists() })
     }
   }, [client, changes])
   return uploads

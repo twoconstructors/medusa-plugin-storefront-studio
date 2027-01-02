@@ -1,5 +1,5 @@
 import { IMAGE_TOO_LARGE, MAX_IMAGE_SIZE } from "../../../images/formats"
-import { isRefusal } from "../texts/use-error-text"
+import { isRefusal } from "./errors"
 
 /** How many files are sent at a time. The others wait. */
 export const SENT_AT_ONCE = 3

@@ -2,6 +2,7 @@ import { toast } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
 import { recordTexts, type DescribedRecord } from "../lib/api/described-records"
 import { deleteEntry, type ListedEntry } from "../lib/api/entries"
+import { touched } from "../lib/api/query-keys"
 import { usePageTitle } from "../lib/texts/use-page-title"
 import { ConfirmByNameDialog, type DialogProps } from "./confirm-dialog"
 import { UnpublishAnyDialog } from "./unpublish-dialog"
@@ -65,6 +66,7 @@ const DeleteRecordEntryDialog = ({
   return (
     <ConfirmByNameDialog
       {...props}
+      touches={touched.content}
       name={title}
       title={t(`${recordTexts(record.kind)}.delete.title`, { title })}
       description={

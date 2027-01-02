@@ -12,7 +12,9 @@ import {
 import { useMutation } from "@tanstack/react-query"
 import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useRefresh, type ListedEntry } from "../lib/api/entries"
+import type { ListedEntry } from "../lib/api/entries"
+import { touched } from "../lib/api/query-keys"
+import { useRefresh } from "../lib/api/request"
 import {
   removeHomepage,
   setHomepage,
@@ -45,7 +47,7 @@ export const HomepageDialog = ({
   const { t } = useTranslation()
   const errorText = useErrorText()
   const pageTitle = usePageTitle()
-  const refresh = useRefresh()
+  const refresh = useRefresh(touched.homepages)
   const stored = useHomepages(entry.id)
   const channels = useSalesChannels()
   const [chosenPlace, setPlace] = useState<Place>()

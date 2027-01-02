@@ -1,15 +1,15 @@
 import { skipToken, useQuery, type UseQueryResult } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import type { RecordKind } from "../../../definitions/records"
-import { DESCRIBED_PRODUCTS, QUERY_KEY } from "./entries"
 import {
   PRODUCTS,
   type DescribedProduct,
   type DescriptionInList,
 } from "./product-descriptions"
-import { sdk } from "./sdk"
+import { recordKeys } from "./query-keys"
+import { CURRENT, readFrom, useLastError } from "./request"
 import { visibilityOfProduct } from "../storefronts"
-import { isMissing, isRefusal } from "../texts/use-error-text"
+import { isForbidden, isMissing } from "./errors"
 import { usePageTitle } from "../texts/use-page-title"
 
 /** A record of Medusa, with a summary of the entry that describes it. */
@@ -39,19 +39,16 @@ const TEXTS: Record<RecordKind, string> = {
   category: "categories",
 }
 
-/** How long a request may take, in milliseconds. */
-const REQUEST_TIMEOUT = 60_000
-
 /** `null` when there is none with the id. */
 async function readRecord(
   kind: RecordKind,
   id: string
 ): Promise<DescribedRecord | null> {
-  const signal = AbortSignal.timeout(REQUEST_TIMEOUT)
   if (kind === "product") {
-    const { products } = await sdk.client.fetch<{
-      products: DescribedProduct[]
-    }>(PRODUCTS, { query: { id, limit: 1 }, signal })
+    const { products } = await readFrom<{ products: DescribedProduct[] }>(
+      PRODUCTS,
+      { id, limit: 1 }
+    )
     const [product] = products
     return product
       ? { ...product, kind, ...visibilityOfProduct(product) }
@@ -60,19 +57,19 @@ async function readRecord(
   const shared = { kind, channels: null }
   try {
     if (kind === "collection") {
-      const { collection } = await sdk.client.fetch<{
+      const { collection } = await readFrom<{
         collection: Pick<DescribedRecord, "id" | "title" | "handle" | "entry">
-      }>(`/admin/content/collections/${id}`, { signal })
+      }>(`/admin/content/collections/${id}`)
       return { ...collection, ...shared, hidden: undefined }
     }
     const {
       category: { name, status, ...category },
-    } = await sdk.client.fetch<{
+    } = await readFrom<{
       category: Pick<DescribedRecord, "id" | "handle" | "entry"> & {
         name: string
         status: "available" | "inactive" | "inactive_above"
       }
-    }>(`/admin/content/categories/${id}`, { signal })
+    }>(`/admin/content/categories/${id}`)
     return {
       ...category,
       ...shared,
@@ -93,12 +90,7 @@ async function readRecord(
 }
 
 /** For a record that is shown while others change it, often in another tab. */
-const ALWAYS_NEW = {
-  staleTime: 0,
-  refetchOnWindowFocus: "always",
-  retry: (count: number, error: Error) => !isRefusal(error) && count < 1,
-  networkMode: "always",
-} as const
+const ALWAYS_NEW = { ...CURRENT, refetchOnWindowFocus: "always" } as const
 
 type Refetch = UseQueryResult["refetch"]
 
@@ -114,18 +106,6 @@ function useReadOnFocus(refetch: Refetch, isEnabled: boolean) {
   }, [isEnabled, refetch])
 }
 
-/** TanStack Query forgets an error without data as soon as it tries again. */
-function useLastError({
-  error,
-  isPending,
-}: Pick<UseQueryResult, "error" | "isPending">): Error | null {
-  const [last, setLast] = useState(error)
-  if (!isPending && last !== error) {
-    setLast(error)
-  }
-  return isPending ? last : error
-}
-
 let visits = 0
 
 /** The record and what describes it, for Medusa's own page of the record. */
@@ -136,7 +116,7 @@ export function useRecordOnItsPage(kind: RecordKind, id: string) {
   const query = useQuery({
     ...ALWAYS_NEW,
     // Among the lists, which are loaded again when a first draft is stored.
-    queryKey: [QUERY_KEY, DESCRIBED_PRODUCTS, "one", kind, id, visit],
+    queryKey: recordKeys.list({ kind, id, visit }),
     queryFn: () => readRecord(kind, id),
     gcTime: 0,
   })
@@ -169,7 +149,7 @@ export function useEditedRecord(
   const pageTitle = usePageTitle()
   const query = useQuery({
     ...ALWAYS_NEW,
-    queryKey: [QUERY_KEY, "described-record", described?.kind, described?.id],
+    queryKey: recordKeys.detail(described?.kind, described?.id),
     queryFn: described
       ? () => readRecord(described.kind, described.id)
       : skipToken,
@@ -202,6 +182,5 @@ export function useEditedRecord(
   if (!failure) {
     return { ...shared, state: "loading" }
   }
-  const isForbidden = isRefusal(failure) && failure.status === 403
-  return { ...shared, state: isForbidden ? "forbidden" : "failed" }
+  return { ...shared, state: isForbidden(failure) ? "forbidden" : "failed" }
 }

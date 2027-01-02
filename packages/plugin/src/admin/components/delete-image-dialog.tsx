@@ -3,6 +3,7 @@ import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 import type { DefinitionDescription } from "../../definitions"
 import { deleteUnusedImage, type OpenedImage } from "../lib/api/images"
+import { touched } from "../lib/api/query-keys"
 import { asShown, useEntryNames } from "../lib/texts/use-page-title"
 import { ConfirmDialog } from "./confirm-dialog"
 
@@ -39,6 +40,7 @@ export const DeleteImageDialog = ({
       }
       action={t("storefrontStudio.media.image.delete")}
       isDangerous
+      touches={touched.images}
       change={async () => {
         result.current = await deleteUnusedImage(id)
       }}

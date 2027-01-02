@@ -12,7 +12,7 @@ import {
 } from "../lib/api/product-descriptions"
 import { editorPath } from "../lib/sections"
 import { useEditedAt } from "../lib/texts/use-edited-at"
-import { isRefusal } from "../lib/texts/use-error-text"
+import { isForbidden } from "../lib/api/errors"
 import {
   useListQuery,
   type ListFilter,
@@ -141,12 +141,11 @@ const Products = ({
 
   if (!data && isError) {
     // The server names the permission that is missing, for a developer.
-    const isForbidden = isRefusal(error) && error.status === 403
     return (
       <ListFailure
         text={t("storefrontStudio.products.error")}
         reason={
-          isForbidden ? t("storefrontStudio.products.forbidden") : undefined
+          isForbidden(error) ? t("storefrontStudio.products.forbidden") : undefined
         }
         failed={products}
       />

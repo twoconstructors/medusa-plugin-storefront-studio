@@ -10,8 +10,10 @@ import { DropdownMenu, toast } from "@medusajs/ui"
 import { useMutation } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { useContentPermissions } from "../lib/api/content-permissions"
+import { touched } from "../lib/api/query-keys"
+import { useRefresh } from "../lib/api/request"
 import { useTextsOf } from "../lib/texts/type-texts"
-import { duplicateEntry, useRefresh, type ListedEntry } from "../lib/api/entries"
+import { duplicateEntry, type ListedEntry } from "../lib/api/entries"
 import { useErrorText } from "../lib/texts/use-error-text"
 import { usePageTitle } from "../lib/texts/use-page-title"
 import { useLivePage } from "../lib/api/use-storefronts"
@@ -127,7 +129,7 @@ const useDuplicate = (title: string) => {
   const { t } = useTranslation()
   const errorText = useErrorText()
   const pageTitle = usePageTitle()
-  const refresh = useRefresh()
+  const refresh = useRefresh(touched.drafts)
 
   return useMutation({
     mutationFn: duplicateEntry,

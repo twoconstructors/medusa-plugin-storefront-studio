@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import type { DescribedRecord } from "./described-records"
-import { QUERY_KEY, type Entry, type ListedEntry } from "./entries"
+import type { Entry, ListedEntry } from "./entries"
 import { findLiveChannels, listHomepagePlacements } from "./homepages"
-import { sdk } from "./sdk"
+import { liveKeys, placementKeys, storefrontKeys } from "./query-keys"
+import { CURRENT, OPENED, readFrom, SETTLED } from "./request"
 import {
   isHomepageOf,
   livePageOf,
@@ -17,15 +18,14 @@ import {
 
 export const useStorefronts = () =>
   useQuery({
-    queryKey: [QUERY_KEY, "storefronts"],
+    ...SETTLED,
+    queryKey: storefrontKeys.all,
     queryFn: async () => {
-      const { storefronts } = await sdk.client.fetch<{
-        storefronts: Storefront[]
-      }>("/admin/content/storefronts")
+      const { storefronts } = await readFrom<{ storefronts: Storefront[] }>(
+        "/admin/content/storefronts"
+      )
       return storefronts
     },
-    // Without a connection, an error now and not a wait until there is one.
-    networkMode: "always",
   })
 
 /**
@@ -64,11 +64,11 @@ export function useIsHomepageOf(storefront: Storefront, entry: Entry): boolean {
 function useHomepagesFor({ placements }: Pick<ListedEntry, "placements">) {
   const isAny = placements.length > 0
   const { data } = useQuery({
-    queryKey: [QUERY_KEY, "homepage-placements"],
+    ...CURRENT,
+    queryKey: placementKeys.list("homepages"),
     queryFn: listHomepagePlacements,
     // A channel can have another homepage than the default, which this can be.
     enabled: isAny,
-    staleTime: 0,
   })
   return isAny && data ? data : []
 }
@@ -89,13 +89,10 @@ export function useLivePage(
     storefronts !== undefined &&
     storefronts.some(({ sales_channel_ids }) => sales_channel_ids !== null)
   const { data: asked } = useQuery({
-    queryKey: [QUERY_KEY, "live-channels", entry.id],
+    ...OPENED,
+    queryKey: liveKeys.detail("channels", entry.id),
     queryFn: () => findLiveChannels(entry.id),
     enabled: isAsked,
-    // Never what was live before.
-    staleTime: 0,
-    gcTime: 0,
-    networkMode: "always",
   })
   const homepages = useHomepagesFor(entry)
   const known = entry.status === "changed" ? null : entry.draft.sales_channel_ids

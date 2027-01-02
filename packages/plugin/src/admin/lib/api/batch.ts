@@ -1,5 +1,6 @@
-import { postWithDetails, sdk } from "./sdk"
-import { isMissing, isRefusal } from "../texts/use-error-text"
+import { isRefusal } from "./errors"
+import { isGone, readFrom } from "./request"
+import { postWithDetails } from "./sdk"
 
 /** The most that the server takes in one request. */
 export const MAX_BATCH = 10_000
@@ -19,12 +20,10 @@ export async function findIds(
   key: string,
   query: object
 ): Promise<string[]> {
-  const answer = await sdk.client.fetch<Record<string, { id: string }[]>>(
+  const answer = await readFrom<Record<string, { id: string }[]>>(
     path,
-    {
-      query: { ...query, fields: "id", offset: 0, limit: MAX_BATCH },
-      signal: AbortSignal.timeout(BATCH_TIMEOUT),
-    }
+    { ...query, fields: "id", offset: 0, limit: MAX_BATCH },
+    BATCH_TIMEOUT
   )
   return answer[key].map(({ id }) => id)
 }
@@ -39,17 +38,13 @@ export async function deleteBatch(
   read: (id: string) => Promise<unknown>
 ): Promise<void> {
   try {
-    await postWithDetails(
-      `${path}/batch`,
-      { delete: ids },
-      AbortSignal.timeout(BATCH_TIMEOUT)
-    )
+    await postWithDetails(`${path}/batch`, { delete: ids }, BATCH_TIMEOUT)
   } catch (error) {
     if (isRefusal(error)) {
       throw error
     }
     const areGone = await Promise.all(
-      ids.slice(0, LOOKED_FOR).map((id) => read(id).then(() => false, isMissing))
+      ids.slice(0, LOOKED_FOR).map((id) => isGone(() => read(id)))
     )
     if (areGone.includes(false)) {
       throw error

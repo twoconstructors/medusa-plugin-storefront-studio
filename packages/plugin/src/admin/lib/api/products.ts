@@ -4,14 +4,14 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query"
-import { useEffect, useEffectEvent, useState } from "react"
+import { useEffect, useEffectEvent } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../../definitions"
 import { MAX_PRODUCTS } from "../../../definitions/fields"
-import { QUERY_KEY } from "./entries"
+import { productKeys } from "./query-keys"
+import { inTime, LISTED, NAMED, useLastError } from "./request"
 import type { ReferenceKind } from "../references"
 import { sdk } from "./sdk"
-import { isRefusal } from "../texts/use-error-text"
 import { usePageTitle } from "../texts/use-page-title"
 
 /** Of a product in Medusa. A storefront only gets one that is published. */
@@ -36,30 +36,14 @@ export type Listed = { id: string; title: string }
 const PRODUCT_FIELDS =
   "id,title,thumbnail,status,collection.id,collection.title"
 
-/** How long a request may take, in milliseconds. */
-export const REQUEST_TIMEOUT = 60_000
-
-/** How long the names in a form are not read again, in milliseconds. */
-export const NAMED_FOR = 60_000
-
-/** An error now and not a wait, and only one more try. */
-export const REQUEST = {
-  networkMode: "always",
-  retry: (count: number, error: Error) => !isRefusal(error) && count < 1,
-} as const
-
 /**
  * What is known of a product or a collection that a draft names. The title of one
  * that is gone is the last one that was seen here, if there was any.
  */
 type Named = { id: string; title: string | undefined; isGone: boolean }
 
-const nameKey = (kind: ReferenceKind, id: string) => [
-  QUERY_KEY,
-  "name",
-  kind,
-  id,
-]
+const nameKey = (kind: ReferenceKind, id: string) =>
+  productKeys.detail("name", kind, id)
 
 const lastNamed = (client: QueryClient, kind: ReferenceKind, id: string) =>
   client.getQueryData<Named>(nameKey(kind, id))
@@ -71,7 +55,6 @@ export function remember(client: QueryClient, kind: ReferenceKind, listed: Liste
   }
 }
 
-/** While another page or other filters load, `data` is the list before them. */
 export function useProducts(query: {
   q?: string
   order: string
@@ -80,22 +63,15 @@ export function useProducts(query: {
 }) {
   const client = useQueryClient()
   return useQuery({
-    ...REQUEST,
-    queryKey: [QUERY_KEY, "products", query],
+    ...LISTED,
+    queryKey: productKeys.list(query),
     queryFn: async () => {
-      const { products, count } = await sdk.client.fetch<{
-        products: ListedProduct[]
-        count: number
-      }>("/admin/products", {
-        query: { ...query, fields: PRODUCT_FIELDS },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT),
-      })
+      const { products, count } = await inTime(
+        sdk.admin.product.list({ ...query, fields: PRODUCT_FIELDS })
+      )
       remember(client, "products", products)
-      return { products, count }
+      return { products: products as ListedProduct[], count }
     },
-    placeholderData: keepPreviousData,
-    // Medusa's own screens change products without telling this query.
-    staleTime: 0,
   })
 }
 
@@ -108,21 +84,12 @@ async function readNames(
   // A form has no more in one field, but the list of changes can have.
   for (let start = 0; start < ids.length; start += MAX_PRODUCTS) {
     const id = ids.slice(start, start + MAX_PRODUCTS)
-    const options = {
-      query: { id, fields: "id,title", limit: id.length },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT),
-    }
+    const query = { id, fields: "id,title", limit: id.length }
     if (kind === "products") {
-      const answer = await sdk.client.fetch<{ products: Listed[] }>(
-        "/admin/products",
-        options
-      )
+      const answer = await inTime(sdk.admin.product.list(query))
       listed.push(...answer.products)
     } else {
-      const answer = await sdk.client.fetch<{ collections: Listed[] }>(
-        "/admin/collections",
-        options
-      )
+      const answer = await inTime(sdk.admin.productCollection.list(query))
       listed.push(...answer.collections)
     }
   }
@@ -152,14 +119,14 @@ export function useReferenceNames(
   const client = useQueryClient()
   // Another order needs no other names.
   const known = [...new Set(ids)].sort()
-  const { data, error, isPending, isFetching, refetch } = useQuery({
-    ...REQUEST,
-    queryKey: [QUERY_KEY, "names", kind, known],
+  const query = useQuery({
+    ...NAMED,
+    queryKey: productKeys.detail("names", kind, known),
     queryFn: () => readNames(client, kind, known),
     enabled: known.length > 0,
     placeholderData: keepPreviousData,
-    staleTime: NAMED_FOR,
   })
+  const { data, isFetching, refetch } = query
   const readAgain = useEffectEvent(() => {
     if (known.length > 0) {
       void refetch()
@@ -172,15 +139,11 @@ export function useReferenceNames(
       readAgain()
     }
   }, [refusal])
-  // TanStack Query forgets an error without data as soon as it tries again.
-  const [lastError, setLastError] = useState(error)
-  if (!isPending && lastError !== error) {
-    setLastError(error)
-  }
+  const lastError = useLastError(query)
 
   const find = (id: string): Named | undefined =>
     data?.find((one) => one.id === id) ?? lastNamed(client, kind, id)
-  const failure = known.length === 0 ? null : isPending ? lastError : error
+  const failure = known.length === 0 ? null : lastError
   const isGone = (id: string) => find(id)?.isGone ?? false
   const pageTitle = usePageTitle()
   const texts = `storefrontStudio.editor.${kind}`

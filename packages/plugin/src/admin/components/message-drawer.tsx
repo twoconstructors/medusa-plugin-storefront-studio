@@ -3,7 +3,8 @@ import { Button, clx, Drawer, Heading, Skeleton, Text, toast } from "@medusajs/u
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useLocation, useNavigate } from "react-router-dom"
-import { useRefresh } from "../lib/api/entries"
+import { touched } from "../lib/api/query-keys"
+import { useRefresh } from "../lib/api/request"
 import { useLanguages } from "../lib/api/languages"
 import {
   deleteMessage,
@@ -16,7 +17,7 @@ import {
 import { useSalesChannels } from "../lib/api/sales-channels"
 import { MESSAGES_PATH } from "../lib/sections"
 import { useWholeDate } from "../lib/texts/use-edited-at"
-import { isMissing } from "../lib/texts/use-error-text"
+import { isMissing } from "../lib/api/errors"
 import { usePageTitle } from "../lib/texts/use-page-title"
 import { ConfirmDialog } from "./confirm-dialog"
 import { LoadFailure } from "./load-failure"
@@ -32,7 +33,7 @@ export const MessageDrawer = ({ messageId }: { messageId: string }) => {
   const deleteForbidden = useForbidden(
     "storefrontStudio.messages.message.confirmDelete.forbidden"
   )
-  const refresh = useRefresh()
+  const refresh = useRefresh(touched.messages)
   const languages = useLanguages()
   const channels = useSalesChannels()
   const isLoading = [languages, channels].some(({ isFetched }) => !isFetched)
@@ -137,6 +138,7 @@ export const MessageDrawer = ({ messageId }: { messageId: string }) => {
           }
           action={t("storefrontStudio.messages.message.delete")}
           isDangerous
+          touches={touched.messages}
           change={() => deleteMessage(messageId)}
           reason={deleteForbidden}
           onDone={() => {

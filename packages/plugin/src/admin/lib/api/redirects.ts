@@ -1,20 +1,19 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { entryLink, parseTarget } from "../../../definitions/links"
 import { isRecord } from "../../../definitions/is-record"
 import { deleteBatch, findIds } from "./batch"
-import { QUERY_KEY } from "./entries"
 import type { DescribedLink } from "./link-targets"
-import { REQUEST, REQUEST_TIMEOUT } from "./products"
+import { redirectKeys } from "./query-keys"
+import { CURRENT, deleteForSure, LISTED, MOST_AT_ONCE, OPENED, readFrom } from "./request"
 import {
   deleteWithDetails,
   DetailedError,
   postFile,
   postWithDetails,
-  sdk,
 } from "./sdk"
 import type { SalesChannel } from "./sales-channels"
-import { isMissing, isRefusal } from "../texts/use-error-text"
+import { isRefusal } from "./errors"
 
 /** What visitors see at an old address, so that nobody is sent on from there. */
 export type HiddenBy = {
@@ -48,8 +47,6 @@ const IMPORTS = `${REDIRECTS}/imports`
 
 const pathOf = (id: string) => `${REDIRECTS}/${encodeURIComponent(id)}`
 
-const timeout = () => AbortSignal.timeout(REQUEST_TIMEOUT)
-
 export const linkOfRedirect = ({
   reference,
   reference_id,
@@ -59,66 +56,48 @@ export const linkOfRedirect = ({
     ? entryLink(reference, reference_id)
     : (url ?? "")
 
-/** While another page or other filters load, `data` is the list before them. */
 export const useRedirects = (
   query: { offset: number; limit: number },
   { enabled }: { enabled: boolean }
 ) =>
   useQuery({
-    ...REQUEST,
-    queryKey: [QUERY_KEY, "redirects", query],
+    ...LISTED,
+    queryKey: redirectKeys.list(query),
     queryFn: () =>
-      sdk.client.fetch<{ redirects: Redirect[]; count: number }>(REDIRECTS, {
-        query,
-        signal: timeout(),
-      }),
-    placeholderData: keepPreviousData,
+      readFrom<{ redirects: Redirect[]; count: number }>(REDIRECTS, query),
     enabled,
-    // What is live at an address changes without a change of the redirect.
-    staleTime: 0,
   })
 
 const readRedirect = async (id: string): Promise<Redirect> => {
-  const { redirect } = await sdk.client.fetch<{ redirect: Redirect }>(
-    pathOf(id),
-    { signal: timeout() }
-  )
+  const { redirect } = await readFrom<{ redirect: Redirect }>(pathOf(id))
   return redirect
 }
 
 export const useRedirect = (id: string | undefined) =>
   useQuery({
-    ...REQUEST,
-    queryKey: [QUERY_KEY, "redirect", id],
+    ...OPENED,
+    queryKey: redirectKeys.detail(id),
     queryFn: () => readRedirect(id!),
     enabled: id !== undefined,
-    staleTime: 0,
-    gcTime: 0,
   })
 
 const readAddress = (path: string, salesChannelId: string | null) =>
-  sdk.client.fetch<{
+  readFrom<{
     /** As a redirect has it. An address can be written in several ways. */
     path: string | null
     hidden_by: HiddenBy | null
   }>(`${REDIRECTS}/address`, {
-    query: {
-      path,
-      ...(salesChannelId !== null && { sales_channel_id: salesChannelId }),
-    },
-    signal: timeout(),
+    path,
+    ...(salesChannelId !== null && { sales_channel_id: salesChannelId }),
   })
 
 /** What visitors would see at an address that is typed, or does not say so yet. */
 export const useHiddenBy = (path: string, salesChannelId: string | null) =>
   useQuery({
-    ...REQUEST,
-    queryKey: [QUERY_KEY, "redirect-address", path, salesChannelId],
-    queryFn: async () => {
-      return (await readAddress(path, salesChannelId)).hidden_by
-    },
+    ...CURRENT,
+    queryKey: redirectKeys.detail("address", path, salesChannelId),
+    queryFn: async () => (await readAddress(path, salesChannelId)).hidden_by,
     enabled: path.startsWith("/"),
-    staleTime: 0,
   }).data ?? null
 
 const isSame = (redirect: Redirect, values: RedirectValues): boolean =>
@@ -144,8 +123,7 @@ export async function saveRedirect(
         reference_id: target?.id ?? null,
         url: target ? null : values.link,
         sales_channel_id: values.sales_channel_id,
-      },
-      timeout()
+      }
     )
   } catch (error) {
     if (
@@ -169,27 +147,18 @@ async function isStored(
   if (id !== undefined) {
     return isSame(await readRedirect(id), values)
   }
-  const { redirects } = await sdk.client.fetch<{ redirects: Redirect[] }>(
-    REDIRECTS,
-    { query: { q: values.path, limit: 100 }, signal: timeout() }
-  )
+  const { redirects } = await readFrom<{ redirects: Redirect[] }>(REDIRECTS, {
+    q: values.path,
+    limit: MOST_AT_ONCE,
+  })
   return redirects.some((redirect) => isSame(redirect, values))
 }
 
-/** Deletes it for good. One that is gone already counts as deleted too. */
-export async function deleteRedirect(id: string): Promise<void> {
-  try {
-    await deleteWithDetails(pathOf(id), timeout())
-  } catch (error) {
-    const isGone =
-      isMissing(error) ||
-      (!isRefusal(error) &&
-        (await readRedirect(id).then(() => false, isMissing)))
-    if (!isGone) {
-      throw error
-    }
-  }
-}
+export const deleteRedirect = (id: string): Promise<void> =>
+  deleteForSure(
+    () => deleteWithDetails(pathOf(id)),
+    () => readRedirect(id)
+  )
 
 /** The ids of all that a list with this query finds, on any page. */
 export const findRedirectIds = (query: object): Promise<string[]> =>
@@ -321,7 +290,7 @@ export const importRedirects = async ({
   const { summary } = await postWithDetails<{ summary: ImportSummary }>(
     `${IMPORTS}/${encodeURIComponent(transaction_id)}/confirm`,
     {},
-    AbortSignal.timeout(IMPORT_TIMEOUT)
+    IMPORT_TIMEOUT
   )
   return summary
 }

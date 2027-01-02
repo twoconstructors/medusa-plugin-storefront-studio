@@ -1,4 +1,4 @@
-import { isRefusal } from "../texts/use-error-text"
+import { isRefusal } from "./errors"
 
 /**
  * How old a token gets before the next one is asked for, in milliseconds. It is

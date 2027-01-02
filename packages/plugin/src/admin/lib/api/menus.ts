@@ -3,16 +3,17 @@ import { useEffect } from "react"
 import { useTranslation } from "react-i18next"
 import {
   ENTRIES,
-  QUERY_KEY,
   useDefinitions,
   type Entry,
   type EntryList,
   type ListedEntry,
 } from "./entries"
 import { useSalesChannels } from "./sales-channels"
-import { postWithDetails, sdk } from "./sdk"
+import { entryKeys } from "./query-keys"
+import { CURRENT, MOST_AT_ONCE, readAll, readFrom } from "./request"
+import { postWithDetails } from "./sdk"
 import { MENUS_PATH, settingsChannelOf } from "../sections"
-import { isRefusal } from "../texts/use-error-text"
+import { isForbidden } from "./errors"
 import { asShown } from "../texts/use-page-title"
 
 export const MENU = "menu"
@@ -59,25 +60,17 @@ export const toKnown = (
   isLive: entry.status !== "draft",
 })
 
-/** The most entries that one request gives. */
-const LIMIT = 100
-/** How long a request may take, in milliseconds. */
-const REQUEST_TIMEOUT = 60_000
-
 /** All menus that there are, also those that were never published, by name. */
-export async function loadMenus(): Promise<KnownMenu[]> {
-  const menus: KnownMenu[] = []
-  for (;;) {
-    const { entries, count } = await sdk.client.fetch<EntryList>(ENTRIES, {
-      query: { type: MENU, order: "title", offset: menus.length, limit: LIMIT },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+export const loadMenus = (): Promise<KnownMenu[]> =>
+  readAll(async (offset) => {
+    const { entries, count } = await readFrom<EntryList>(ENTRIES, {
+      type: MENU,
+      order: "title",
+      offset,
+      limit: MOST_AT_ONCE,
     })
-    menus.push(...entries.map(toKnown))
-    if (entries.length === 0 || menus.length >= count) {
-      return menus
-    }
-  }
-}
+    return { rows: entries.map(toKnown), count }
+  })
 
 /** The menu of a place that a channel has of its own, or the default one for `null`. */
 export const menuAt = (
@@ -94,7 +87,7 @@ export const useMenuTitle = () => {
     asShown(title) || t("storefrontStudio.menus.untitled")
 }
 
-const MENUS_KEY = [QUERY_KEY, "menus"]
+const MENUS_KEY = entryKeys.list("all-menus")
 
 /** Tells the list of menus how one of them is now, as its editor has it. */
 export function useKnownAs(
@@ -120,12 +113,9 @@ export function useKnownAs(
 export function useMenus() {
   const { t } = useTranslation()
   const menus = useQuery({
+    ...CURRENT,
     queryKey: MENUS_KEY,
     queryFn: loadMenus,
-    // Someone else can have added one.
-    staleTime: 0,
-    // Without a connection, an error now and not a wait until there is one.
-    networkMode: "always",
   })
   const definitions = useDefinitions()
   const channels = useSalesChannels()
@@ -139,7 +129,7 @@ export function useMenus() {
     /** Why the channels' names are not known, as the key of a text. */
     channelsProblem: channels.data
       ? undefined
-      : isRefusal(channels.error) && channels.error.status === 403
+      : isForbidden(channels.error)
         ? "storefrontStudio.settings.sets.forbidden"
         : channels.isError
           ? "storefrontStudio.settings.sets.add.failed"
@@ -187,8 +177,7 @@ export async function createMenu(menu: {
       role: place,
       sales_channel_id: channelId,
       ...(copyFrom !== "" && { copy_from: copyFrom }),
-    },
-    AbortSignal.timeout(REQUEST_TIMEOUT)
+    }
   )
   return {
     id: entry.id,

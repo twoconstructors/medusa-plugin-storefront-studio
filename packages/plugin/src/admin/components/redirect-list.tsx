@@ -18,6 +18,7 @@ import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useContentPermissions } from "../lib/api/content-permissions"
+import { touched } from "../lib/api/query-keys"
 import { linkIconOf, useLinkKinds } from "../lib/link-kinds"
 import { useLinkTargets, type LinkTargets } from "../lib/api/link-targets"
 import {
@@ -188,6 +189,7 @@ export const RedirectList = () => {
         texts="storefrontStudio.redirects.confirmDeleteSeveral"
         findAll={() => findRedirectIds(list.request)}
         remove={deleteRedirects}
+        touches={touched.redirects}
         headingId={HEADING_ID}
       />
       {deleted && (
@@ -234,6 +236,7 @@ export const DeleteRedirectDialog = ({
       }
       action={text("confirm")}
       isDangerous
+      touches={touched.redirects}
       change={() => deleteRedirect(id)}
       onDone={() => {
         toast.success(text("done"))

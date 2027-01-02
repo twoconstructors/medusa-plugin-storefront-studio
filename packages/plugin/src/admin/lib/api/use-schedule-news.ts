@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 import type { DraftStore } from "../draft/draft-store"
+import { isRefusal } from "./errors"
 import { loadEntry, type Entry } from "./entries"
 import { nextDueOf } from "../schedule"
 
@@ -21,8 +22,13 @@ export function useScheduleNews(
       if (Date.now() > due && !store.isBusy()) {
         loadEntry(id).then(
           (loaded) => store.takeNews(loaded.entry),
-          // Without a connection, it is asked again.
-          () => undefined
+          (error) => {
+            // Such as of one that is deleted. Without a connection, or until someone
+            // has signed in again, it is asked again.
+            if (isRefusal(error) && error.status !== 401) {
+              clearInterval(timer)
+            }
+          }
         )
       }
     }, ASK_AGAIN)

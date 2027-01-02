@@ -5,7 +5,9 @@ import { useTranslation } from "react-i18next"
 import { matchPath, useLocation, type Location } from "react-router-dom"
 import type { RecordKind } from "../../../definitions/records"
 import { recordTexts } from "./described-records"
-import { createEntryFor, useRefreshLists, type Entry } from "./entries"
+import { createEntryFor, type Entry } from "./entries"
+import { touched } from "./query-keys"
+import { useRefresh } from "./request"
 import { useErrorText } from "../texts/use-error-text"
 
 /**
@@ -28,7 +30,7 @@ export function useWriteFor(
   useLayoutEffect(() => {
     current.current = location
   })
-  const refreshLists = useRefreshLists()
+  const refreshLists = useRefresh(touched.drafts)
   const create = useMutation({
     mutationFn: (id: string) => createEntryFor(kind, id),
     networkMode: "always",

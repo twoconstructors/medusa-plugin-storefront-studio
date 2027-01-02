@@ -1,3 +1,4 @@
+import { touched } from "../lib/api/query-keys"
 import { toast } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
 import { useTextsOf } from "../lib/texts/type-texts"
@@ -54,6 +55,7 @@ export const DeleteDialog = ({ entry, ...props }: EntryDialogProps) => {
   return (
     <ConfirmByNameDialog
       {...props}
+      touches={touched.content}
       name={title}
       title={t("storefrontStudio.pages.delete.title", { title })}
       description={

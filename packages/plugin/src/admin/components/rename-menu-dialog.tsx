@@ -1,3 +1,4 @@
+import { touched } from "../lib/api/query-keys"
 import { Input, Label } from "@medusajs/ui"
 import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -20,7 +21,7 @@ export const RenameMenuDialog = ({
       title={text("title")}
       description={text("text")}
       action={text("confirm")}
-      isStored={false}
+      touches={touched.nothing}
       isReady={asShown(name) !== ""}
       change={() => Promise.resolve(onRename(name.trim()))}
       onDone={() => {}}

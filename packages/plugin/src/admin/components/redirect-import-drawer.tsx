@@ -11,7 +11,8 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { useContentPermissions } from "../lib/api/content-permissions"
-import { useRefresh } from "../lib/api/entries"
+import { touched } from "../lib/api/query-keys"
+import { useRefresh } from "../lib/api/request"
 import {
   checkRedirectFile,
   importRedirects,
@@ -20,7 +21,8 @@ import {
   type LeftOut,
 } from "../lib/api/redirects"
 import { IMPORT } from "../lib/sections"
-import { isMissing, isRefusal, useErrorText } from "../lib/texts/use-error-text"
+import { isMissing, isRefusal } from "../lib/api/errors"
+import { useErrorText } from "../lib/texts/use-error-text"
 import { ActionButton } from "./action-button"
 import { Failure } from "./failure"
 import { DropButton, useFileDrop } from "./file-drop"
@@ -154,7 +156,7 @@ const linesOf = ({ created, updated, unchanged, left_out }: ImportSummary) =>
 function useImport(onDone: () => void) {
   const { t } = useTranslation()
   const errorText = useErrorText()
-  const refresh = useRefresh()
+  const refresh = useRefresh(touched.redirects)
   const [file, setFile] = useState<File>()
   const [checked, setChecked] = useState<CheckedFile>()
   const [step, setStep] = useState<"checking" | "importing">()

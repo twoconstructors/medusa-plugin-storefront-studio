@@ -46,6 +46,8 @@ import { isSame } from "../lib/draft/is-same"
 import { misfitErrors, misfitsIn } from "../lib/draft/leftovers"
 import { editsOf } from "../lib/draft/medusa-edits"
 import { MENU } from "../lib/api/menus"
+import { touched } from "../lib/api/query-keys"
+import { useRefresh } from "../lib/api/request"
 import { losesOutdated, outdatedPaths } from "../lib/draft/outdated"
 import type { Place } from "../lib/draft/places"
 import { errorsByPath, problemsOf, type Problem } from "../lib/draft/problems"
@@ -145,6 +147,14 @@ export function useDraftEditor({
   const state = useSyncExternalStore(store.subscribe, store.getState)
   const { entry, content, stored, refused, failure, progress } = state
   useScheduleNews(store, entry)
+  const refreshPublished = useRefresh(touched.published)
+  const onPublished = useEffectEvent(() => {
+    if (entry?.published_at !== openedEntry?.published_at) {
+      void refreshPublished()
+    }
+  })
+  // Also by its schedule, and once a lost answer is made up for.
+  useEffect(() => onPublished(), [entry?.published_at])
 
   const edits = editsOf(
     // `null` when Medusa's texts could not be read.

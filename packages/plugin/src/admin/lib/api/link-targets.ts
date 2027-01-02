@@ -4,14 +4,14 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query"
-import { useEffect, useEffectEvent, useState } from "react"
+import { useEffect, useEffectEvent } from "react"
 import { useTranslation } from "react-i18next"
 import type { ContentError } from "../../../definitions"
 import { parseTarget, type TargetKind } from "../../../definitions/links"
-import { QUERY_KEY } from "./entries"
 import { kindKey } from "../link-kinds"
-import { NAMED_FOR, REQUEST, REQUEST_TIMEOUT, type Listed } from "./products"
-import { sdk } from "./sdk"
+import type { Listed } from "./products"
+import { linkKeys } from "./query-keys"
+import { NAMED, readFrom, useLastError } from "./request"
 import { useTextsOf } from "../texts/type-texts"
 import { asShown, usePageTitle } from "../texts/use-page-title"
 
@@ -45,7 +45,7 @@ const LINKS = "/admin/content/links"
 /** The most that one request may name. */
 const MAX_LINKS = 100
 
-const nameKey = (link: string) => [QUERY_KEY, "link-name", link]
+const nameKey = (link: string) => linkKeys.detail("name", link)
 
 /** So that what is chosen from a list has its name at once, and one that is gone its last. */
 export function rememberTargets(
@@ -64,9 +64,8 @@ async function readTargets(
 ): Promise<DescribedLink[]> {
   const found: DescribedLink[] = []
   for (let start = 0; start < links.length; start += MAX_LINKS) {
-    const answer = await sdk.client.fetch<{ links: DescribedLink[] }>(LINKS, {
-      query: { link: links.slice(start, start + MAX_LINKS) },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+    const answer = await readFrom<{ links: DescribedLink[] }>(LINKS, {
+      link: links.slice(start, start + MAX_LINKS),
     })
     found.push(...answer.links)
   }
@@ -108,14 +107,14 @@ export function useLinkTargets(
       links.map((link) => link.trim()).filter((link) => parseTarget(link))
     ),
   ].sort()
-  const { data, error, isPending, isFetching, refetch } = useQuery({
-    ...REQUEST,
-    queryKey: [QUERY_KEY, "links", known],
+  const query = useQuery({
+    ...NAMED,
+    queryKey: linkKeys.list(known),
     queryFn: () => readTargets(client, known),
     enabled: known.length > 0,
     placeholderData: keepPreviousData,
-    staleTime: NAMED_FOR,
   })
+  const { data, isFetching, refetch } = query
   const readAgain = useEffectEvent(() => {
     if (known.length > 0) {
       void refetch()
@@ -127,12 +126,8 @@ export function useLinkTargets(
       readAgain()
     }
   }, [refusal])
-  // TanStack Query forgets an error without data as soon as it tries again.
-  const [lastError, setLastError] = useState(error)
-  if (!isPending && lastError !== error) {
-    setLastError(error)
-  }
-  const failure = known.length === 0 ? null : isPending ? lastError : error
+  const lastError = useLastError(query)
+  const failure = known.length === 0 ? null : lastError
   const find = (link: string) =>
     data?.find((one) => one.link === link.trim())
   const textsOf = useTextsOf()

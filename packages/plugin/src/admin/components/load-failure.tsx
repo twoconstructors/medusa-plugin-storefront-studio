@@ -2,7 +2,8 @@ import { ExclamationCircle } from "@medusajs/icons"
 import { Button, Text } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
 import type { TypeTexts } from "../lib/texts/type-texts"
-import { isMissing, useErrorText } from "../lib/texts/use-error-text"
+import { isMissing } from "../lib/api/errors"
+import { useErrorText } from "../lib/texts/use-error-text"
 
 /**
  * In place of what an editor or a drawer was opened for, when it does not exist

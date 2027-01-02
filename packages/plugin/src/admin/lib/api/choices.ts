@@ -1,11 +1,13 @@
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import type { TargetKind } from "../../../definitions/links"
 import type { RecordKind } from "../../../definitions/records"
-import { ENTRIES, QUERY_KEY, type EntryList } from "./entries"
+import { ENTRIES, type EntryList } from "./entries"
 import { kindKey } from "../link-kinds"
 import { rememberTargets } from "./link-targets"
-import { remember, REQUEST, REQUEST_TIMEOUT, type Listed } from "./products"
+import { remember, type Listed } from "./products"
+import { choiceKeys } from "./query-keys"
+import { inTime, LISTED, readFrom } from "./request"
 import { sdk } from "./sdk"
 
 /** How many are shown at once. A search finds the others. */
@@ -15,21 +17,16 @@ const SHOWN = 20
 type Choice = Listed & { image?: string | null }
 type Choices = { choices: Choice[]; count: number }
 
-const load = <Answer>(path: string, query: Record<string, unknown>) =>
-  sdk.client.fetch<Answer & { count: number }>(path, {
-    query: { ...query, limit: SHOWN },
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT),
-  })
-
 /** The pages, or the entries of another type that have addresses. */
 async function loadEntries(
   type: string,
   q: string | undefined
 ): Promise<Choices> {
-  const { entries, count } = await load<EntryList>(ENTRIES, {
+  const { entries, count } = await readFrom<EntryList>(ENTRIES, {
     q,
     type,
     order: "title",
+    limit: SHOWN,
   })
   const choices = entries.map(({ id, draft, image_url }) => ({
     id,
@@ -42,9 +39,14 @@ async function loadEntries(
 /** What a link can lead to beside entries, which Medusa has. */
 const LOAD: Record<RecordKind, (q: string | undefined) => Promise<Choices>> = {
   product: async (q) => {
-    const { products, count } = await load<{
-      products: (Listed & { thumbnail: string | null })[]
-    }>("/admin/products", { q, fields: "id,title,thumbnail", order: "title" })
+    const { products, count } = await inTime(
+      sdk.admin.product.list({
+        q,
+        fields: "id,title,thumbnail",
+        order: "title",
+        limit: SHOWN,
+      })
+    )
     return {
       choices: products.map(({ id, title, thumbnail }) => ({
         id,
@@ -55,16 +57,25 @@ const LOAD: Record<RecordKind, (q: string | undefined) => Promise<Choices>> = {
     }
   },
   collection: async (q) => {
-    const { collections, count } = await load<{ collections: Listed[] }>(
-      "/admin/collections",
-      { q, fields: "id,title", order: "title" }
+    const { collections, count } = await inTime(
+      sdk.admin.productCollection.list({
+        q,
+        fields: "id,title",
+        order: "title",
+        limit: SHOWN,
+      })
     )
     return { choices: collections, count }
   },
   category: async (q) => {
-    const { product_categories, count } = await load<{
-      product_categories: { id: string; name: string }[]
-    }>("/admin/product-categories", { q, fields: "id,name", order: "name" })
+    const { product_categories, count } = await inTime(
+      sdk.admin.productCategory.list({
+        q,
+        fields: "id,name",
+        order: "name",
+        limit: SHOWN,
+      })
+    )
     return {
       choices: product_categories.map(({ id, name }) => ({ id, title: name })),
       count,
@@ -91,8 +102,8 @@ export function useChoices(kind: TargetKind, search: string) {
   const client = useQueryClient()
   const q = search.trim() || undefined
   return useQuery({
-    ...REQUEST,
-    queryKey: [QUERY_KEY, "choices", kind, q],
+    ...LISTED,
+    queryKey: choiceKeys.list({ kind, q }),
     queryFn: async () => {
       const answer = await (kind in LOAD
         ? LOAD[kind as RecordKind](q)
@@ -103,8 +114,6 @@ export function useChoices(kind: TargetKind, search: string) {
       rememberTargets(client, kind, answer.choices)
       return answer
     },
-    placeholderData: keepPreviousData,
-    staleTime: 0,
   })
 }
 

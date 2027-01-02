@@ -1,21 +1,21 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import {
   ENTRIES,
-  QUERY_KEY,
   SETTINGS,
   type Entry,
   type EntryList,
 } from "./entries"
 import {
   isChannelGone,
-  SALES_CHANNELS,
   useSalesChannels,
   type SalesChannel,
 } from "./sales-channels"
-import { postWithDetails, sdk } from "./sdk"
+import { entryKeys } from "./query-keys"
+import { CURRENT, MOST_AT_ONCE, readAll, readFrom } from "./request"
+import { postWithDetails } from "./sdk"
 import { settingsChannelOf } from "../sections"
-import { isRefusal } from "../texts/use-error-text"
+import { isForbidden } from "./errors"
 
 /** The site settings of one sales channel, or the default. */
 export type SettingsSet = {
@@ -26,33 +26,21 @@ export type SettingsSet = {
   isLive: boolean
 }
 
-/** The most entries that one request gives. */
-const LIMIT = 100
-/** How long a request may take, in milliseconds. */
-const REQUEST_TIMEOUT = 60_000
-
-const SETS = "settings-sets"
-
 /** All sets that there are, also those that were never published. */
-export async function loadSettingsSets(): Promise<SettingsSet[]> {
-  const sets: SettingsSet[] = []
-  for (;;) {
-    const { entries, count } = await sdk.client.fetch<EntryList>(ENTRIES, {
-      query: { type: SETTINGS, offset: sets.length, limit: LIMIT },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+export const loadSettingsSets = (): Promise<SettingsSet[]> =>
+  readAll(async (offset) => {
+    const { entries, count } = await readFrom<EntryList>(ENTRIES, {
+      type: SETTINGS,
+      offset,
+      limit: MOST_AT_ONCE,
     })
-    sets.push(
-      ...entries.map((entry) => ({
-        id: entry.id,
-        channelId: settingsChannelOf(entry),
-        isLive: entry.status !== "draft",
-      }))
-    )
-    if (entries.length === 0 || sets.length >= count) {
-      return sets
-    }
-  }
-}
+    const rows = entries.map((entry) => ({
+      id: entry.id,
+      channelId: settingsChannelOf(entry),
+      isLive: entry.status !== "draft",
+    }))
+    return { rows, count }
+  })
 
 /**
  * Which sales channels have settings of their own, and what to call them. The names
@@ -62,21 +50,18 @@ export async function loadSettingsSets(): Promise<SettingsSet[]> {
 export function useSettingsSets() {
   const { t } = useTranslation()
   const sets = useQuery({
-    queryKey: [QUERY_KEY, SETS],
+    ...CURRENT,
+    queryKey: entryKeys.list("all-settings"),
     queryFn: loadSettingsSets,
-    // Someone else can have added one.
-    staleTime: 0,
-    // Without a connection, an error now and not a wait until there is one.
-    networkMode: "always",
   })
   const channels = useSalesChannels()
-  const isForbidden = isRefusal(channels.error) && channels.error.status === 403
+  const cannotSee = isForbidden(channels.error)
   /** Why it is not known whose sets there are, if it is not. */
   const problem = !sets.data
     ? ("failed" as const)
     : channels.data
       ? undefined
-      : isForbidden
+      : cannotSee
         ? ("forbidden" as const)
         : ("failed" as const)
 
@@ -95,7 +80,7 @@ export function useSettingsSets() {
       !sets.data ||
       sets.data.some(({ channelId, isLive }) => channelId === null && isLive),
     /** Whether all of it was asked for, with or without an answer. */
-    isReady: sets.isFetched && (channels.isFetched || channels.isPaused),
+    isReady: sets.isFetched && channels.isFetched,
     isFetching: sets.isFetching || channels.isFetching,
     refetch: () => Promise.all([sets.refetch(), channels.refetch()]),
     isGone,
@@ -131,17 +116,6 @@ export function usersOfDefault(
   }
 }
 
-/** Loads again which sets there are, and whose they can be. */
-export const useRefreshSets = () => {
-  const client = useQueryClient()
-  return () =>
-    Promise.all(
-      [SETS, SALES_CHANNELS].map((key) =>
-        client.invalidateQueries({ queryKey: [QUERY_KEY, key] })
-      )
-    )
-}
-
 /**
  * Gives a sales channel settings of its own: a copy of the default draft, or empty. It
  * gives back those that the channel has when it has some, so it can be repeated.
@@ -152,8 +126,7 @@ export const createSettings = async (
 ): Promise<string> => {
   const { entry } = await postWithDetails<{ entry: Entry }>(
     ENTRIES,
-    { type: SETTINGS, sales_channel_id: channelId, copy_default: isCopy },
-    AbortSignal.timeout(REQUEST_TIMEOUT)
+    { type: SETTINGS, sales_channel_id: channelId, copy_default: isCopy }
   )
   return entry.id
 }

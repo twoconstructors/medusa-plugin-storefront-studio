@@ -28,7 +28,8 @@ import {
 } from "../lib/sections"
 import { textStartOf } from "../lib/draft/text-start"
 import { useEditedAt, useWordList } from "../lib/texts/use-edited-at"
-import { isRefusal, useErrorText } from "../lib/texts/use-error-text"
+import { isForbidden } from "../lib/api/errors"
+import { useErrorText } from "../lib/texts/use-error-text"
 import { usePageTitle } from "../lib/texts/use-page-title"
 import { useWriteFor } from "../lib/api/use-write-for"
 import { ActionButton } from "./action-button"
@@ -74,7 +75,6 @@ const Section = ({ record }: { record: PageRecord }) => {
   const writeButton = (
     <WriteButton ref={actionRef} record={record} onWrite={focusAction} />
   )
-  const isForbidden = isRefusal(known.error) && known.error.status === 403
   const content = () => {
     if (known.record) {
       return entry ? (
@@ -92,7 +92,7 @@ const Section = ({ record }: { record: PageRecord }) => {
     if (known.record === null) {
       return <Quiet>{t(`${texts}.section.gone`)}</Quiet>
     }
-    if (isForbidden) {
+    if (isForbidden(known.error)) {
       return <Quiet>{t(`${texts}.forbidden`)}</Quiet>
     }
     return known.error ? (

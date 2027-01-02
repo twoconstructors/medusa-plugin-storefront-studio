@@ -3,13 +3,12 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { suggestSlug } from "../../../definitions/slug"
 import { POST_CATEGORY } from "../draft/edited-type"
-import { ENTRIES, QUERY_KEY, type EntryList } from "./entries"
-import { postWithDetails, sdk } from "./sdk"
-import { isRefusal } from "../texts/use-error-text"
+import { ENTRIES, type EntryList } from "./entries"
+import { entryKeys } from "./query-keys"
+import { CURRENT, MOST_AT_ONCE, readAll, readFrom } from "./request"
+import { postWithDetails } from "./sdk"
+import { isRefusal } from "./errors"
 import { usePageTitle } from "../texts/use-page-title"
-
-/** The most that one request gives. */
-const AT_ONCE = 100
 
 export type PostCategory = {
   id: string
@@ -22,34 +21,25 @@ export type PostCategory = {
 /** All categories of posts, by name. Without `enabled`, none is loaded. */
 export const usePostCategories = ({ enabled = true } = {}) =>
   useQuery({
-    // Loaded again with the lists of entries.
-    queryKey: [QUERY_KEY, "entries", "all-post-categories"],
-    queryFn: async () => {
-      const categories: PostCategory[] = []
-      for (;;) {
-        const { entries, count } = await sdk.client.fetch<EntryList>(ENTRIES, {
-          query: {
-            type: POST_CATEGORY,
-            order: "title",
-            limit: AT_ONCE,
-            offset: categories.length,
-          },
+    ...CURRENT,
+    queryKey: entryKeys.list("all-post-categories"),
+    queryFn: () =>
+      readAll<PostCategory>(async (offset) => {
+        const { entries, count } = await readFrom<EntryList>(ENTRIES, {
+          type: POST_CATEGORY,
+          order: "title",
+          limit: MOST_AT_ONCE,
+          offset,
         })
-        categories.push(
-          ...entries.map(({ id, draft, status, post_count }) => ({
-            id,
-            title: draft.title,
-            isLive: status !== "draft",
-            postCount: post_count ?? 0,
-          }))
-        )
-        if (entries.length === 0 || categories.length >= count) {
-          return categories
-        }
-      }
-    },
+        const rows = entries.map(({ id, draft, status, post_count }) => ({
+          id,
+          title: draft.title,
+          isLive: status !== "draft",
+          postCount: post_count ?? 0,
+        }))
+        return { rows, count }
+      }),
     enabled,
-    staleTime: 0,
   })
 
 /**

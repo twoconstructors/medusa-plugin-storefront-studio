@@ -21,7 +21,7 @@ import {
 import { useLanguages } from "../lib/api/languages"
 import { withShortNames } from "../lib/texts/short-names"
 import type { ChosenFile } from "../lib/api/upload-queue"
-import { isMissing } from "../lib/texts/use-error-text"
+import { isMissing } from "../lib/api/errors"
 import { useImageFailureText } from "../lib/texts/use-image-failure-text"
 import { useDialogListQuery } from "../lib/hooks/use-list-query"
 import { useOriginalText } from "../lib/texts/use-original-text"

@@ -2,15 +2,14 @@ import { useQuery } from "@tanstack/react-query"
 import {
   ENTRIES,
   loadNewestVersion,
-  QUERY_KEY,
   type EntryList,
 } from "./entries"
 import { listPlacements, PLACEMENTS } from "./placements"
-import { deleteWithDetails, postWithDetails, sdk } from "./sdk"
+import { placementKeys } from "./query-keys"
+import { MOST_AT_ONCE, OPENED, readFrom } from "./request"
+import { deleteWithDetails, postWithDetails } from "./sdk"
 
 const HOMEPAGE = "homepage"
-/** The most entries that one request gives. */
-const LIMIT = 100
 
 /** The page that a sales channel shows, or the default with a `null` channel. */
 export type Homepage = {
@@ -29,7 +28,8 @@ export const isHomepage = ({ role }: { role: string }) => role === HOMEPAGE
 /** What the homepages are now, and where this page can be one. */
 export const useHomepages = (entryId: string) =>
   useQuery({
-    queryKey: [QUERY_KEY, "homepages", entryId],
+    ...OPENED,
+    queryKey: placementKeys.detail(entryId),
     queryFn: async () => {
       const [homepages, liveChannelIds] = await Promise.all([
         listHomepages(),
@@ -37,11 +37,6 @@ export const useHomepages = (entryId: string) =>
       ])
       return { homepages, liveChannelIds }
     },
-    // Never what an earlier dialog has seen.
-    staleTime: 0,
-    gcTime: 0,
-    // Without a connection, an error now and not a wait until there is one.
-    networkMode: "always",
   })
 
 /** Which page is the homepage of each sales channel that has its own, and which the default. */
@@ -51,10 +46,11 @@ async function listHomepages(): Promise<Homepage[]> {
   const placements = await listHomepagePlacements()
   const ids = [...new Set(placements.map(({ entry_id }) => entry_id))]
   const entries: EntryList["entries"] = []
-  for (let start = 0; start < ids.length; start += LIMIT) {
-    const id = ids.slice(start, start + LIMIT)
-    const list = await sdk.client.fetch<EntryList>(ENTRIES, {
-      query: { id, limit: LIMIT },
+  for (let start = 0; start < ids.length; start += MOST_AT_ONCE) {
+    const id = ids.slice(start, start + MOST_AT_ONCE)
+    const list = await readFrom<EntryList>(ENTRIES, {
+      id,
+      limit: MOST_AT_ONCE,
     })
     entries.push(...list.entries)
   }

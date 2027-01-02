@@ -10,6 +10,7 @@ import {
   useMessages,
   type Message,
 } from "../lib/api/messages"
+import { touched } from "../lib/api/query-keys"
 import { useSalesChannels } from "../lib/api/sales-channels"
 import { MESSAGES_PATH } from "../lib/sections"
 import { useReceivedAt } from "../lib/texts/use-edited-at"
@@ -111,6 +112,7 @@ export const MessageList = () => {
         texts="storefrontStudio.messages.confirmDeleteSeveral"
         findAll={() => findMessageIds(list.request)}
         remove={deleteMessages}
+        touches={touched.messages}
         reason={deleteForbidden}
         headingId={MESSAGES_HEADING_ID}
       />

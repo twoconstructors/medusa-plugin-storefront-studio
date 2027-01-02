@@ -1,10 +1,5 @@
 import { FetchError } from "@medusajs/js-sdk"
-import {
-  keepPreviousData,
-  useInfiniteQuery,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query"
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import type {
   BlockDescription,
   ContentError,
@@ -31,10 +26,12 @@ import type {
 } from "../draft/draft-store"
 import type { MedusaEdit } from "../draft/medusa-edits"
 import { listPlacements } from "./placements"
-import { deleteWithDetails, DetailedError, postWithDetails, sdk } from "./sdk"
+import { definitionKeys, entryKeys, liveKeys, versionKeys } from "./query-keys"
+import { deleteForSure, LISTED, OPENED, readFrom, SETTLED } from "./request"
+import { deleteWithDetails, DetailedError, postWithDetails } from "./sdk"
 import type { Refusal, Schedule, ScheduledTimes } from "../schedule"
 import type { LanguageStatus } from "../draft/translation-status"
-import { isMissing, isRefusal } from "../texts/use-error-text"
+import { isRefusal } from "./errors"
 
 /** The parts of a listed entry that the screens use. */
 export type ListedEntry = RecordIds & {
@@ -74,30 +71,17 @@ export type EntryInList = Omit<ListedEntry, "draft"> & {
 
 export type EntryList = { entries: EntryInList[]; count: number }
 
-/** Begins the key of every query of ours. */
-export const QUERY_KEY = "storefront-studio"
-
-/** Follows in the key of a list of products with their descriptions. */
-export const DESCRIBED_PRODUCTS = "described-products"
-
 export const ENTRIES = "/admin/content/entries"
 
-/**
- * While another page or other filters load, `data` is the list before them. An
- * answer belongs to its query, so a late one never replaces a newer list.
- */
 export const useEntries = (
   query: { type: string; offset: number; limit: number },
   { enabled }: { enabled: boolean }
 ) =>
   useQuery({
-    queryKey: [QUERY_KEY, "entries", query],
-    queryFn: () => sdk.client.fetch<EntryList>(ENTRIES, { query }),
-    placeholderData: keepPreviousData,
+    ...LISTED,
+    queryKey: entryKeys.list(query),
+    queryFn: () => readFrom<EntryList>(ENTRIES, query),
     enabled,
-    // It has a status for each language of the store, which Medusa's own
-    // settings change without telling this query.
-    staleTime: 0,
   })
 
 type Definitions = {
@@ -115,14 +99,14 @@ export type MenuPlace = {
 }
 
 const loadDefinitions = () =>
-  sdk.client.fetch<Definitions>("/admin/content/definitions")
+  readFrom<Definitions>("/admin/content/definitions")
 
 /** For the names of the content types, and the places of menus. */
 export const useDefinitions = () =>
   useQuery({
-    queryKey: [QUERY_KEY, "definitions"],
+    ...SETTLED,
+    queryKey: definitionKeys.all,
     queryFn: loadDefinitions,
-    networkMode: "always",
   })
 
 /** An entry with its whole draft. */
@@ -186,22 +170,20 @@ async function openEntry(
 }
 
 const OPENED_ONCE = {
+  ...OPENED,
   // The editor goes on from the answers to its saves, so what is loaded once
   // is never loaded again under it, nor kept for the next time.
   staleTime: Infinity,
-  gcTime: 0,
   refetchOnReconnect: false,
-  // Without a connection, an error now and not a wait until there is one.
-  networkMode: "always",
 } as const
 
 /** An entry to edit, or without an id a new one of the type. */
 export const useOpenedEntry = (type: string, id: string | undefined) =>
   useQuery({
-    queryKey: [QUERY_KEY, "opened-entry", type, id],
+    ...OPENED_ONCE,
+    queryKey: entryKeys.detail(type, id),
     queryFn: () =>
       openEntry(type, id === undefined ? Promise.resolve(undefined) : loadEntry(id)),
-    ...OPENED_ONCE,
   })
 
 /** The content type of the site settings, and the role that says whose a set is. */
@@ -214,13 +196,14 @@ export const SETTINGS = "settings"
  */
 export const useOpenedSettings = (id: string | undefined) =>
   useQuery({
-    queryKey: [QUERY_KEY, "opened-settings", id],
+    ...OPENED_ONCE,
+    // Without an id, those of all channels and not new ones, as above.
+    queryKey: entryKeys.detail("opened-settings", id),
     queryFn: () =>
       openEntry(
         SETTINGS,
         id === undefined ? loadDefaultSettings() : loadEntry(id)
       ),
-    ...OPENED_ONCE,
   })
 
 async function loadDefaultSettings(): Promise<LoadedEntry | undefined> {
@@ -236,17 +219,10 @@ const pathOf = (id: string) => `${ENTRIES}/${encodeURIComponent(id)}`
 /** An entry as it is stored now, and whether it is live or ever was. */
 export type LoadedEntry = { entry: Entry; wasPublished: boolean }
 
-/**
- * How long loading an entry may take, or a change of it. Without an end, a connection
- * that is lost without a word would stop the editor for minutes.
- */
-const ENTRY_TIMEOUT = 60_000
-
 export async function loadEntry(id: string): Promise<LoadedEntry> {
-  const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
   const [{ entry }, { count }] = await Promise.all([
-    sdk.client.fetch<{ entry: Entry }>(pathOf(id), { signal }),
-    loadVersions(id, { limit: 1 }, signal),
+    readFrom<{ entry: Entry }>(pathOf(id)),
+    loadVersions(id, { limit: 1 }),
   ])
   return { entry, wasPublished: count > 0 }
 }
@@ -268,22 +244,19 @@ export type PublishedVersion = VersionInList & DraftContent
 
 const loadVersions = (
   id: string,
-  query: { offset?: number; limit: number },
-  signal: AbortSignal
+  query: { offset?: number; limit: number }
 ) =>
-  sdk.client.fetch<{ versions: VersionInList[]; count: number }>(
+  readFrom<{ versions: VersionInList[]; count: number }>(
     `${pathOf(id)}/versions`,
-    { query, signal }
+    query
   )
 
 async function loadVersion(
   id: string,
-  number: number,
-  signal: AbortSignal
+  number: number
 ): Promise<PublishedVersion> {
-  const { version } = await sdk.client.fetch<{ version: PublishedVersion }>(
-    `${pathOf(id)}/versions/${number}`,
-    { signal }
+  const { version } = await readFrom<{ version: PublishedVersion }>(
+    `${pathOf(id)}/versions/${number}`
   )
   return version
 }
@@ -295,15 +268,15 @@ async function loadVersion(
 export async function loadNewestVersion(
   id: string
 ): Promise<PublishedVersion | undefined> {
-  const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
-  const [newest] = (await loadVersions(id, { limit: 1 }, signal)).versions
-  return newest && (await loadVersion(id, newest.number, signal))
+  const [newest] = (await loadVersions(id, { limit: 1 })).versions
+  return newest && (await loadVersion(id, newest.number))
 }
 
 /** What visitors see of an entry that is live. */
 export const useLiveVersion = (id: string, { enabled }: { enabled: boolean }) =>
   useQuery({
-    queryKey: [QUERY_KEY, "live-version", id],
+    ...OPENED,
+    queryKey: liveKeys.detail("version", id),
     queryFn: async () => {
       const version = await loadNewestVersion(id)
       if (!version) {
@@ -312,11 +285,6 @@ export const useLiveVersion = (id: string, { enabled }: { enabled: boolean }) =>
       return version
     },
     enabled,
-    // Never what was live before.
-    staleTime: 0,
-    gcTime: 0,
-    // Without a connection, an error now and not a wait until there is one.
-    networkMode: "always",
   })
 
 /** How many versions of an entry are loaded at a time. */
@@ -328,13 +296,13 @@ const VERSIONS_PAGE = 20
  */
 export const useVersions = (id: string) =>
   useInfiniteQuery({
-    queryKey: [QUERY_KEY, "versions", id],
+    ...OPENED,
+    queryKey: versionKeys.list({ id }),
     queryFn: async ({ pageParam: offset }) => {
-      const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
       const [page, opened] = await Promise.all([
-        loadVersions(id, { offset, limit: VERSIONS_PAGE }, signal),
+        loadVersions(id, { offset, limit: VERSIONS_PAGE }),
         offset === 0
-          ? sdk.client.fetch<{ entry: Entry }>(pathOf(id), { signal })
+          ? readFrom<{ entry: Entry }>(pathOf(id))
           : undefined,
       ])
       return { ...page, isLive: opened != null && opened.entry.live !== null }
@@ -355,38 +323,29 @@ export const useVersions = (id: string) =>
       ],
       isLive: pages[0].isLive,
     }),
-    staleTime: 0,
-    gcTime: 0,
-    networkMode: "always",
   })
 
 /** Who published an entry last, where that can be told. */
 export const useLastPublisher = (id: string, publishedAt: string | null) =>
   useQuery({
+    ...SETTLED,
     // Another one after each publish.
-    queryKey: [QUERY_KEY, "last-publisher", id, publishedAt],
+    queryKey: versionKeys.detail(id, "last-publisher", publishedAt),
     queryFn: async () => {
-      const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
-      const { versions } = await loadVersions(id, { limit: 1 }, signal)
+      const { versions } = await loadVersions(id, { limit: 1 })
       return versions[0]?.published_by?.name ?? null
     },
     enabled: publishedAt !== null,
-    networkMode: "always",
   }).data
 
 /** A version, which never changes. */
 export const useVersion = (id: string | undefined, number: number | undefined) =>
   useQuery({
-    queryKey: [QUERY_KEY, "version", id, number],
-    queryFn: () =>
-      loadVersion(
-        id as string,
-        number as number,
-        AbortSignal.timeout(ENTRY_TIMEOUT)
-      ),
+    ...SETTLED,
+    queryKey: versionKeys.detail(id, number),
+    queryFn: () => loadVersion(id as string, number as number),
     enabled: id !== undefined && number !== undefined,
     staleTime: Infinity,
-    networkMode: "always",
   })
 
 /** Creates an entry of the type, or saves the draft of the one that is given. */
@@ -481,8 +440,7 @@ export const restoreVersion: RestoreVersion<Entry> = ({ id, draft }, number) =>
 /** For when the answer to a restore was lost. */
 export const readVersion: ReadVersion<Entry> = async ({ id }, number) => {
   try {
-    const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
-    return { content: await loadVersion(id, number, signal) }
+    return { content: await loadVersion(id, number) }
   } catch (error) {
     return { failure: toFailure(error, true) }
   }
@@ -498,8 +456,7 @@ export async function createPreviewToken(
 ): Promise<string> {
   const { token } = await postWithDetails<{ token: string }>(
     `${pathOf(id)}/preview-token`,
-    { version },
-    AbortSignal.timeout(ENTRY_TIMEOUT)
+    { version }
   )
   return token
 }
@@ -511,9 +468,8 @@ async function sendChange<Answer extends { entry: Entry }>(
   isStored: boolean
 ): Promise<Answer | { errors: ContentError[] } | { failure: SaveFailure }> {
   const wasOffline = !navigator.onLine
-  const signal = AbortSignal.timeout(ENTRY_TIMEOUT)
   try {
-    return await postWithDetails<Answer>(path, body, signal)
+    return await postWithDetails<Answer>(path, body)
   } catch (error) {
     const errors =
       error instanceof DetailedError && error.code === "invalid_content"
@@ -532,9 +488,7 @@ async function sendChange<Answer extends { entry: Entry }>(
 /** The entry as it is stored now, for when the answer to a save was lost. */
 export const readEntry: ReadEntry<Entry> = async ({ id }) => {
   try {
-    return await sdk.client.fetch<{ entry: Entry }>(pathOf(id), {
-      signal: AbortSignal.timeout(ENTRY_TIMEOUT),
-    })
+    return await readFrom<{ entry: Entry }>(pathOf(id))
   } catch (error) {
     return { failure: toFailure(error, true) }
   }
@@ -562,17 +516,6 @@ export function toFailure(
   return { reason: "refused", error }
 }
 
-/** Loads the lists of entries again, and that of the products with theirs. */
-export const useRefreshLists = () => {
-  const client = useQueryClient()
-  return () =>
-    Promise.all(
-      ["entries", DESCRIBED_PRODUCTS].map((list) =>
-        client.invalidateQueries({ queryKey: [QUERY_KEY, list] })
-      )
-    )
-}
-
 /**
  * Creates the entry that describes a record of Medusa, with a first draft made from
  * Medusa's text. It gives back the one that is there when there is one, so it can be
@@ -584,12 +527,6 @@ export const createEntryFor = (kind: RecordKind, id: string) =>
     [RECORD_KEYS[kind]]: id,
   })
 
-/** Loads again what the screen shows, and is done when that is there. */
-export const useRefresh = () => {
-  const client = useQueryClient()
-  return () => client.invalidateQueries({ queryKey: [QUERY_KEY] })
-}
-
 export const duplicateEntry = (id: string) =>
   postWithDetails<{ entry: ListedEntry }>(`${ENTRIES}/${id}/duplicate`)
 
@@ -599,23 +536,8 @@ export const unpublishEntry = (id: string) =>
 export const deleteEntry = (id: string) =>
   deleteWithDetails(`${ENTRIES}/${id}`)
 
-/**
- * Deletes an entry for good. One that is gone already, or whose answer was lost, counts
- * as deleted too.
- */
-export async function deleteForGood(entry: Pick<Entry, "id">): Promise<void> {
-  try {
-    await deleteEntry(entry.id)
-  } catch (error) {
-    if (isMissing(error)) {
-      return
-    }
-    if (!isRefusal(error)) {
-      const found = await readEntry(entry as Entry)
-      if ("failure" in found && found.failure.reason === "deleted") {
-        return
-      }
-    }
-    throw error
-  }
-}
+export const deleteForGood = ({ id }: Pick<Entry, "id">): Promise<void> =>
+  deleteForSure(
+    () => deleteEntry(id),
+    () => readFrom(pathOf(id))
+  )

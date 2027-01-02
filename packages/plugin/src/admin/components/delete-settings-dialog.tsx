@@ -1,3 +1,4 @@
+import { touched } from "../lib/api/query-keys"
 import { toast } from "@medusajs/ui"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
@@ -49,6 +50,7 @@ export const DeleteSettingsDialog = ({
       }
       action={text("confirm")}
       isDangerous
+      touches={touched.content}
       change={async () => {
         // Nothing is saved into what is being deleted.
         store.giveUp()

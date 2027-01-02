@@ -18,6 +18,9 @@ export const sdk = new Medusa({
   },
 })
 
+/** How long a request may take that is not an upload, in milliseconds. */
+export const REQUEST_TIMEOUT = 60_000
+
 /** A refused request, with all that the server said about it. */
 export class DetailedError extends FetchError {
   // Medusa's own error has these from 2.24.0 only.
@@ -44,22 +47,21 @@ export class DetailedError extends FetchError {
 export const postWithDetails = <Answer>(
   path: string,
   body?: object,
-  signal?: AbortSignal
-): Promise<Answer> => sendWithDetails(path, { method: "POST", body, signal })
+  time?: number
+): Promise<Answer> => sendWithDetails(path, { method: "POST", body, time })
 
 /** The same for a delete. */
 export const deleteWithDetails = <Answer = unknown>(
-  path: string,
-  signal?: AbortSignal
-): Promise<Answer> => sendWithDetails(path, { method: "DELETE", signal })
+  path: string
+): Promise<Answer> => sendWithDetails(path, { method: "DELETE" })
 
 async function sendWithDetails<Answer>(
   path: string,
   {
     method,
     body,
-    signal,
-  }: { method: "POST" | "DELETE"; body?: object; signal?: AbortSignal }
+    time = REQUEST_TIMEOUT,
+  }: { method: "POST" | "DELETE"; body?: object; time?: number }
 ): Promise<Answer> {
   const headers = new Headers({
     "content-type": "application/json",
@@ -71,7 +73,7 @@ async function sendWithDetails<Answer>(
     headers,
     credentials: AUTH_TYPE === "jwt" ? "omit" : "include",
     body: JSON.stringify(body),
-    signal,
+    signal: AbortSignal.timeout(time),
   })
   if (!response.ok) {
     throw new DetailedError(readJson(await response.text()) ?? {}, response)

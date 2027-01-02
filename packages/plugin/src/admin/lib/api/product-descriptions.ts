@@ -1,8 +1,9 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import type { StoredDraft } from "../draft/draft-store"
-import { DESCRIBED_PRODUCTS, QUERY_KEY, type EntryInList } from "./entries"
+import type { EntryInList } from "./entries"
 import type { ListedProduct } from "./products"
-import { sdk } from "./sdk"
+import { recordKeys } from "./query-keys"
+import { LISTED, readFrom } from "./request"
 
 /** A product of Medusa, with a summary of its rich description. */
 export type DescribedProduct = Pick<
@@ -41,19 +42,16 @@ export const descriptionStatuses = [
 
 export const PRODUCTS = "/admin/content/products"
 
-/** While another page or other filters load, `data` is the list before them. */
 export const useDescribedProducts = (query: {
   offset: number
   limit: number
 }) =>
   useQuery({
-    queryKey: [QUERY_KEY, DESCRIBED_PRODUCTS, query],
+    ...LISTED,
+    queryKey: recordKeys.list(query),
     queryFn: () =>
-      sdk.client.fetch<{ products: DescribedProduct[]; count: number }>(
+      readFrom<{ products: DescribedProduct[]; count: number }>(
         PRODUCTS,
-        { query }
+        query
       ),
-    placeholderData: keepPreviousData,
-    // Medusa's own screens change products without telling this query.
-    staleTime: 0,
   })

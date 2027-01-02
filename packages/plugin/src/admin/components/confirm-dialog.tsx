@@ -1,8 +1,8 @@
 import { Button, Input, Label, Prompt } from "@medusajs/ui"
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, type QueryKey } from "@tanstack/react-query"
 import { useId, useState, type ComponentProps, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { useRefresh } from "../lib/api/entries"
+import { useRefresh } from "../lib/api/request"
 import { useErrorText } from "../lib/texts/use-error-text"
 import { useScheduleErrorText } from "../lib/texts/use-schedule-error-text"
 import { asShown } from "../lib/texts/use-page-title"
@@ -25,7 +25,7 @@ export const ConfirmDialog = ({
   action,
   isDangerous = false,
   isReady = true,
-  isStored = true,
+  touches,
   change,
   reason,
   onDone,
@@ -39,8 +39,8 @@ export const ConfirmDialog = ({
   action: string
   isDangerous?: boolean
   isReady?: boolean
-  /** Not for one that an editor stores later, so that there is nothing new to load. */
-  isStored?: boolean
+  /** What is loaded again after it, before the dialog closes. */
+  touches: readonly QueryKey[]
   change: () => Promise<unknown>
   /** In place of the words of an error, where it gives any. */
   reason?: (error: unknown) => string | undefined
@@ -49,11 +49,11 @@ export const ConfirmDialog = ({
 }) => {
   const { t } = useTranslation()
   const errorText = useErrorText()
-  const refresh = useRefresh()
+  const refresh = useRefresh(touches)
   const { mutate, isPending, error } = useMutation({
     mutationFn: change,
     // Also after an error, which can mean that the list is out of date.
-    onSettled: () => (isStored ? refresh() : undefined),
+    onSettled: refresh,
     networkMode: "always",
   })
   const scheduleError = useScheduleErrorText(error)
