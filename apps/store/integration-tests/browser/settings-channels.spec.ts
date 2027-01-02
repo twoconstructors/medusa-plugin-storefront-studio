@@ -415,13 +415,16 @@ test("a form that is there stays while the sales channels load again", async ({
   await expect(field(page, "Site name")).toHaveCount(0)
   await context.setOffline(true)
   await held[0]!.abort()
+  // It is tried once more. A request that is held here gets no error of its own.
+  await expect.poll(() => held.length).toBe(2)
+  await held[1]!.abort()
 
   await field(page, "Site name").fill("Typed")
   await context.setOffline(false)
-  await expect.poll(() => held.length).toBe(2)
+  await expect.poll(() => held.length).toBe(3)
   await expect(progress(page)).toHaveText("Saved")
   await expect(field(page, "Site name")).toHaveValue("Typed")
-  await held[1]!.continue()
+  await held[2]!.continue()
   await expect(usage(page)).toHaveText(
     `Used by ${FIRST_CHANNEL} and Pop-up shop.`
   )
