@@ -31,7 +31,7 @@ Both components render on a server.
 
 ### Product pages
 
-The rich description of a product is a `ProductEntry`, the `entry` in the answer of [`GET /store/content/products/:product_id`](../plugin/README.md#get-storecontentproductsproduct_id). Load the product from Medusa's own Store API, and ask for its description with its id:
+The rich description of a product is a `ProductEntry`, the `entry` in the answer of [`GET /store/content/products/:product_id`](../../docs/reference/store-api.md#get-storecontentproductsproduct_id). Load the product from Medusa's own Store API, and ask for its description with its id:
 
 ```tsx
 {entry?.fields.description ? (
@@ -50,11 +50,11 @@ Keep the page in one language. The plugin answers in the original when the store
 
 ### Collection and category pages
 
-The page that lists the products of a collection or a category can have a text and blocks above them: a `CollectionEntry` from [`GET /store/content/collections/:collection_id`](../plugin/README.md#get-storecontentcollectionscollection_id-and-categoriescategory_id), or a `CategoryEntry` from `GET /store/content/categories/:category_id`. Render them as on a product page, and keep the page in one language in the same way. The `description` can be `null` when there are blocks alone: show Medusa's plain one of the category then. In `apps/storefront`, [`listings.ts`](../../apps/storefront/lib/listings.ts) loads what both pages show, and [`listing-content.tsx`](../../apps/storefront/components/listing-content.tsx) shows it.
+The page that lists the products of a collection or a category can have a text and blocks above them: a `CollectionEntry` from [`GET /store/content/collections/:collection_id`](../../docs/reference/store-api.md#get-storecontentcollectionscollection_id-and-categoriescategory_id), or a `CategoryEntry` from `GET /store/content/categories/:category_id`. Render them as on a product page, and keep the page in one language in the same way. The `description` can be `null` when there are blocks alone: show Medusa's plain one of the category then. In `apps/storefront`, [`listings.ts`](../../apps/storefront/lib/listings.ts) loads what both pages show, and [`listing-content.tsx`](../../apps/storefront/components/listing-content.tsx) shows it.
 
 ### Site settings
 
-The name, the logo, the footer and whatever else every page shares are a `SettingsEntry`, the `entry` in the answer of [`GET /store/content/settings`](../plugin/README.md#get-storecontentsettings):
+The name, the logo, the footer and whatever else every page shares are a `SettingsEntry`, the `entry` in the answer of [`GET /store/content/settings`](../../docs/reference/store-api.md#get-storecontentsettings):
 
 ```tsx
 import type { SettingsEntry } from "medusa-storefront-studio-react"
@@ -82,7 +82,7 @@ A `404` means that no settings are published yet, so render the page without the
 
 ### Menus
 
-A `Menu` is the `menu` in the answer of [`GET /store/content/menus/:role`](../plugin/README.md#get-storecontentmenusrole): a finished tree, with a name for every item and without what a visitor cannot see now.
+A `Menu` is the `menu` in the answer of [`GET /store/content/menus/:role`](../../docs/reference/store-api.md#get-storecontentmenusrole): a finished tree, with a name for every item and without what a visitor cannot see now.
 
 ```tsx
 import type { MenuItem } from "medusa-storefront-studio-react"
@@ -113,7 +113,7 @@ The plugin gives an address in the visitor's language, such as `/par-mums`, but 
 
 ### Your store's own blocks
 
-A block that your store [defines itself](../plugin/README.md#your-own-blocks) needs a component like any other. Write the type of its `fields` yourself, next to the component:
+A block that your store [defines itself](../../docs/reference/blocks.md#your-own-blocks) needs a component like any other. Write the type of its `fields` yourself, next to the component:
 
 ```tsx
 import type { Block, Image, Item } from "medusa-storefront-studio-react"
@@ -142,7 +142,7 @@ type TeamFields = { heading: string; members: Item<MemberFields>[] }
 | `collection` | `Reference \| null` |
 | `list` | `Item<…>[]` |
 
-Then add the component under the block's type, as `components={{ testimonial: Testimonial }}`. Keep it until no live page has the block: one that is [switched off](../plugin/README.md#switch-off-change-or-remove-a-block) is still on the pages that had it. The [Testimonial](../../apps/storefront/components/testimonial.tsx) and the [Team](../../apps/storefront/components/team.tsx) of `apps/storefront` are complete examples.
+Then add the component under the block's type, as `components={{ testimonial: Testimonial }}`. Keep it until no live page has the block: one that is [switched off](../../docs/reference/blocks.md#switch-off-change-or-remove-a-block) is still on the pages that had it. The [Testimonial](../../apps/storefront/components/testimonial.tsx) and the [Team](../../apps/storefront/components/team.tsx) of `apps/storefront` are complete examples.
 
 ### A blog
 
@@ -177,7 +177,7 @@ const Posts = ({ posts }: { posts: EntryList<PostFields> }) => (
 
 ### Your store's own content types
 
-An entry of a type that your store [defines itself](../plugin/README.md#your-own-content-types) is an `Entry` with your fields, whose types are those of the table above. In the list of a type it is an `EntrySummary`, which has no blocks, and in the preview a `PreviewEntry`:
+An entry of a type that your store [defines itself](../../docs/reference/content-types.md#your-own-content-types) is an `Entry` with your fields, whose types are those of the table above. In the list of a type it is an `EntrySummary`, which has no blocks, and in the preview a `PreviewEntry`:
 
 ```tsx
 import {
@@ -269,7 +269,7 @@ Load no analytics or other third-party scripts on the preview page, because its 
 
 What a storefront that is there already changes:
 
-- **Its addresses.** The example has a page at `/about` and a language before it, as in `/de/ueber-uns`. When yours start with something else, such as the country code of Medusa's starter, put the routes below that part. In the plugin's options, that part belongs in the `url` of [`storefronts`](../plugin/README.md#storefronts), and [`paths`](../plugin/README.md#paths) have only what comes after it. In the code, put it before every link in `linksIn` of `lib/languages.ts`, which now leaves those of the original as they are, and before the last two redirects in `components/live-page.tsx`; a redirect from an address at which there is nothing has it from `linksIn`, in `lib/moved.ts`. That one drops what is after a `?` in the address. Ask for it with the whole address too, as is done there with the language, when your old addresses can have that part.
+- **Its addresses.** The example has a page at `/about` and a language before it, as in `/de/ueber-uns`. When yours start with something else, such as the country code of Medusa's starter, put the routes below that part. In the plugin's options, that part belongs in the `url` of [`storefronts`](../../docs/reference/options.md#storefronts), and [`paths`](../../docs/reference/options.md#paths) have only what comes after it. In the code, put it before every link in `linksIn` of `lib/languages.ts`, which now leaves those of the original as they are, and before the last two redirects in `components/live-page.tsx`; a redirect from an address at which there is nothing has it from `linksIn`, in `lib/moved.ts`. That one drops what is after a `?` in the address. Ask for it with the whole address too, as is done there with the language, when your old addresses can have that part.
 - **Its products.** `lib/products.ts` shows prices of the store's first region. Use your own way to load products, with the visitor's region.
 - **Its `proxy.ts`.** Next.js takes only one. Add the preview's headers to yours, and change its `matcher`, which is exactly `/preview`, and the one in `next.config.ts` to where your preview page is. Without the headers, other sites can show the page in a frame, and its address with the token can leak. See also that it does not redirect the preview page or `/api/revalidate`.
 - **Its headers.** A `Content-Security-Policy` or an `X-Frame-Options` of your own on the preview page can stop the editor from showing it.
