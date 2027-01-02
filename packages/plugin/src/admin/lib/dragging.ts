@@ -17,6 +17,18 @@ export const isDragging = (): boolean =>
 export const buttonOf = ({ target }: Event): HTMLElement | null =>
   target instanceof Element ? target.closest("button") : null
 
+/**
+ * For a list whose rows are about to change their order and already look as if they had.
+ * A browser scrolls to keep a row in sight that gets another place, so when it has
+ * chosen one of these, all of them would jump. Ends once the new order is drawn.
+ */
+export function keepScroll(list: HTMLElement | null | undefined): void {
+  list?.style.setProperty("overflow-anchor", "none")
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => list?.style.removeProperty("overflow-anchor"))
+  )
+}
+
 /** Keeps what is dragged in its list, so that the form does not grow with it. */
 export const insideList: Modifier = ({
   transform,

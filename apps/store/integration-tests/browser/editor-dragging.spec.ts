@@ -507,6 +507,35 @@ test.describe("with a finger", () => {
     await expect(order(page).nth(2)).toHaveText(/N1$/)
   })
 
+  test("the list stays where it is when its first row in sight is moved", async ({
+    page,
+    post,
+  }) => {
+    const { entry } = await post(ENTRIES, about(...names(15).map(hero)))
+    await openAdmin(page, `${PATH}/${entry.id}`)
+    const first = handle(page, "Hero: N1")
+    await expect(first).toBeVisible()
+    // The top of the row is out of sight, so the browser holds on to the next one.
+    await first.evaluate((element) => {
+      const scroller = element.closest(".sfs-editor-body")!
+      const row = element.closest("li")!
+      scroller.scrollTop +=
+        row.getBoundingClientRect().top - scroller.getBoundingClientRect().top + 10
+    })
+    const before = await scrolled(page)
+    expect(before).toBeGreaterThan(0)
+
+    const from = await middleOf(first)
+    const to = await middleOf(handle(page, "Hero: N3"))
+    const finger = await putFinger(page, from)
+    await finger.moveBy(0, to.y - from.y)
+    await expect(told(page, "Hero: N1 would be 3 of 15.")).toBeAttached()
+    await finger.lift()
+    await expect(order(page).nth(2)).toHaveText(/N1$/)
+    await expect(progress(page)).toHaveText("Saved, not published")
+    expect(await scrolled(page)).toBe(before)
+  })
+
   test("a product is held first, and a swipe or a tap on it does not move it", async ({
     page,
     post,
