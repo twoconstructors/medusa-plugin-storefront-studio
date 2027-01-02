@@ -96,7 +96,6 @@ async function chooseLanguage(page: Page, name: string | RegExp) {
 const problems = (page: Page) =>
   editor(page).getByRole("region", { name: /^Fix \d+ things? to publish$/ })
 
-// Also after a test that failed.
 test("an image is chosen, replaced and removed in a Hero", async ({
   page,
   store,

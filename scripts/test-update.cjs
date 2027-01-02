@@ -2,7 +2,7 @@
 // content is still there. The store is new, and has every content type and block that
 // the released version describes, filled, translated, published and changed again.
 //   pnpm test:update            from the newest version on npm
-//   pnpm test:update 0.3.0      from that one
+//   pnpm test:update 0.3.0      from that one, the oldest that has all that is made here
 // It needs PostgreSQL: the one of `apps/store/.env`, or that of DB_HOST, DB_PORT,
 // DB_USERNAME and DB_PASSWORD.
 const { execFileSync, spawn } = require("node:child_process")
@@ -11,6 +11,7 @@ const { createRequire } = require("node:module")
 const { join } = require("node:path")
 const { PLUGIN, ROOT, emptyFolder, manifestOf, pack, run, write } = require("./packed.cjs")
 
+const OLDEST = "0.3.0"
 const PORT = 9400
 const URL = `http://localhost:${PORT}`
 const ADMIN = { email: "admin@example.com", password: "supersecret" }
@@ -94,7 +95,7 @@ function valueOf(field, made) {
     text: () => (field.name === "email" ? "shop@example.com" : text),
     textarea: () => text,
     rich_text: () => richText(text),
-    link: () => made.link ?? "https://example.com/a?b=c",
+    link: () => nextLink(made.links),
     image: () => made.image,
     boolean: () => !field.default,
     date: () => "2027-01-31",
@@ -109,6 +110,12 @@ function valueOf(field, made) {
     throw new Error(`The field "${field.name}" has the kind "${field.kind}", which ${__filename} cannot fill yet.`)
   }
   return values[field.kind]()
+}
+/** The links in turn, so that the fields of the store have one of each kind. */
+function nextLink(links) {
+  const link = links.shift()
+  links.push(link)
+  return link
 }
 const fieldsOf = (fields, made) =>
   Object.fromEntries(fields.map((field) => [field.name, valueOf(field, made)]))
@@ -217,7 +224,13 @@ async function makeContent() {
     translations: { [DE]: "Ein Foto" },
   })
 
-  const made = { ...medusa, image: image.id, entries: {} }
+  const links = [
+    `product:${medusa.products[0]}`,
+    "https://example.com/a?b=c",
+    `collection:${medusa.collection}`,
+    `category:${medusa.category}`,
+  ]
+  const made = { ...medusa, image: image.id, entries: {}, links }
   const how = {
     product: { create: { product_id: medusa.products[0] } },
     collection: { create: { collection_id: medusa.collection } },
@@ -237,6 +250,9 @@ async function makeContent() {
         ? { title: type.label, slug: type.type.replaceAll("_", "-") }
         : how[type.type]
     )
+    if (type.is_addressed) {
+      links.unshift(`${type.type}:${made.entries[type.type]}`)
+    }
   }
 
   const { page } = made.entries
@@ -327,12 +343,15 @@ function databaseServer() {
 
 const DATABASE = "storefront_studio_update"
 
-async function emptyDatabase(folder) {
+/** Takes the store's database away, and makes an empty one unless it is the end. */
+async function dropDatabase(folder, { again = false } = {}) {
   const { Client } = createRequire(join(folder, "package.json"))("pg")
   const client = new Client({ connectionString: `${databaseServer()}/postgres` })
   await client.connect()
   await client.query(`drop database if exists ${DATABASE} with (force)`)
-  await client.query(`create database ${DATABASE}`)
+  if (again) {
+    await client.query(`create database ${DATABASE}`)
+  }
   await client.end()
 }
 
@@ -378,6 +397,10 @@ async function main([version = "latest"]) {
     console.error(`There is no version "${version}" of ${PLUGIN} on npm.`)
     return 1
   }
+  if (released.localeCompare(OLDEST, "en", { numeric: true }) < 0) {
+    console.error(`${released} has no redirects and no schedule, which this fills. Start from ${OLDEST} or later.`)
+    return 1
+  }
   const packed = pack()[PLUGIN]
   const medusa = manifestOf(join(ROOT, "apps/store")).dependencies["@medusajs/medusa"]
 
@@ -412,7 +435,7 @@ module.exports = defineConfig({
   })
   const medusaRun = (line) => run(`node "${medusaIn(folder)}" ${line}`, folder)
   run("npm install --no-audit --no-fund", folder)
-  await emptyDatabase(folder)
+  await dropDatabase(folder, { again: true })
   medusaRun("db:migrate")
   medusaRun(`user -e ${ADMIN.email} -p ${ADMIN.password}`)
 
@@ -449,7 +472,12 @@ module.exports = defineConfig({
       ? problems.map((problem) => `✘ ${problem}`).join("\n")
       : `✓ ${Object.keys(before).length} answers about ${entries.length} entries are the same after the update from ${released}.`
   )
-  return problems.length ? 1 : 0
+  if (problems.length) {
+    console.log(`The store is in ${folder}, with the database ${DATABASE}.`)
+    return 1
+  }
+  await dropDatabase(folder)
+  return 0
 }
 
 module.exports = { differences, valueOf }

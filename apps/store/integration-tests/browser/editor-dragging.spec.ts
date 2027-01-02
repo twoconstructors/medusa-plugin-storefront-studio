@@ -63,7 +63,6 @@ async function dragTo(page: Page, from: Locator, to: Locator) {
   await page.mouse.move(end.x, end.y, { steps: 10 })
 }
 
-// Also after a test that failed.
 test("a block is dragged with the mouse, as one change, and stays open", async ({
   page,
   get,

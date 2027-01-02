@@ -59,7 +59,6 @@ const shop = (...blocks: object[]) => ({
   blocks,
 })
 
-// Also after a test that failed.
 test("products are chosen, moved and taken out", async ({
   page,
   get,

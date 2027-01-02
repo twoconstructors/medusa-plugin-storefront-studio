@@ -63,7 +63,6 @@ const pageWith = (block: object, more: object = {}) => ({
   ...more,
 })
 
-// Also after a test that failed.
 test("a page, a product, a collection, a category or an address is chosen", async ({
   page,
   get,

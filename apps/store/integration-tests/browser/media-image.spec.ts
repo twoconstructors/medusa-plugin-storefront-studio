@@ -71,7 +71,6 @@ function watchSaves(page: Page): unknown[] {
   return sent
 }
 
-// Also after a test that failed.
 test("a new name and alt text are saved, and nothing else is sent", async ({
   page,
   request,

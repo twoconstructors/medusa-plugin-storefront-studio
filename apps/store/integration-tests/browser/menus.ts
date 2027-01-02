@@ -2,7 +2,6 @@
 import type { Page } from "@playwright/test"
 import { ENTRIES } from "./editor"
 import { test as base } from "./products"
-import {  } from "./test"
 
 export const PATH = "/storefront/menus"
 export const DE = "de-DE"
