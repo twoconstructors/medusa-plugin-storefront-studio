@@ -1,0 +1,118 @@
+/* The library over the editor, as wide as five images. */
+.sfs-image-picker {
+  max-width: min(800px, calc(100% - 16px));
+}
+
+.sfs-product-picker {
+  max-width: min(560px, calc(100% - 16px));
+}
+
+/* Its bar and its lines go from one side to the other. */
+:is(.sfs-image-picker, .sfs-product-picker) .sfs-drawer-body {
+  container: sfs-screen / inline-size;
+}
+
+.sfs-image-picker .sfs-drawer-body[data-over="true"] {
+  outline: 2px dashed var(--border-interactive);
+  outline-offset: -6px;
+}
+
+:is(.sfs-image-picker, .sfs-product-picker) .sfs-list-bar {
+  flex-shrink: 0;
+  border-top: 0;
+  padding: 0;
+}
+
+.sfs-image-picker .sfs-image-grid {
+  --least: 120px;
+  gap: 16px;
+  border-top: 0;
+  padding: 0;
+}
+
+.sfs-image-picker .sfs-image-frame {
+  height: 96px;
+}
+
+.sfs-image-picker .sfs-image-pages {
+  margin: 20px -24px 0;
+  border-bottom: 1px solid var(--border-base);
+}
+
+/* The one that is chosen. A ring for the keyboard goes around that. */
+.sfs-image[aria-pressed="true"] > .sfs-image-frame {
+  box-shadow:
+    0 0 0 2px var(--bg-base),
+    0 0 0 4px var(--fg-interactive-hover);
+}
+
+.sfs-image[aria-pressed="true"]:focus-visible > .sfs-image-frame {
+  outline-offset: 5px;
+}
+
+.sfs-picker-text {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* On the left, and the other buttons on the right. */
+.sfs-picker-upload {
+  margin-right: auto;
+}
+
+/* Medusa's products: a row for each, and all of it is ticked with a click. */
+.sfs-products {
+  flex-shrink: 0;
+}
+
+.sfs-products li + li,
+.sfs-products > .sfs-pagination {
+  border-top: 1px solid var(--border-base);
+}
+
+.sfs-product {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+.sfs-product[data-full="true"] {
+  cursor: not-allowed;
+}
+
+.sfs-product > .sfs-image-text {
+  flex: 1 1 0;
+}
+
+.sfs-product-picture {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.sfs-product-picture > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sfs-wrap {
+  overflow-wrap: anywhere;
+}
+
+/* On the left, and the buttons on the right. */
+.sfs-chosen-count {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}

@@ -1,0 +1,98 @@
+/*
+ * The sizes follow the room that the screen has, not the window: Medusa's menu
+ * beside it can be open or closed.
+ */
+.sfs-screen {
+  container: sfs-screen / inline-size;
+  width: 100%;
+}
+
+.sfs-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.sfs-menu {
+  display: flex;
+  flex: 0 0 200px;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.sfs-menu > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sfs-selector,
+.sfs-section-button {
+  display: none;
+}
+
+/* The sections on a phone, in a sheet at the bottom of the screen. */
+.sfs-sheet {
+  inset: auto 8px 8px;
+  gap: 8px;
+  width: auto;
+  max-width: none;
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  border-radius: 12px;
+  padding: 8px;
+}
+
+/* It comes from below, and not from the side as Medusa's drawer. */
+div.sfs-sheet[data-state] {
+  --tw-enter-translate-x: 0;
+  --tw-enter-translate-y: 50%;
+  --tw-exit-translate-x: 0;
+  --tw-exit-translate-y: 50%;
+}
+
+.sfs-sheet-label {
+  padding: 6px 12px 2px;
+}
+
+.sfs-sheet a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  border-radius: 8px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.sfs-sheet a:is([aria-current="page"], :hover) {
+  background: var(--bg-base-hover);
+}
+
+.sfs-sheet a:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--border-interactive);
+}
+
+.sfs-content {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* Above every list: what it is, and the button that adds to it. */
+.sfs-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+}
+
+.sfs-list-buttons {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}

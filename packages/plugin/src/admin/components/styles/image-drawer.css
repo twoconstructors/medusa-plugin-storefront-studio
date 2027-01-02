@@ -1,0 +1,93 @@
+/* An image of the library: its texts, and where it is used. */
+.sfs-image-title {
+  min-width: 0;
+}
+
+.sfs-image-form {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sfs-side-drawer .sfs-image-notice {
+  margin-bottom: 0;
+}
+
+.sfs-image-language {
+  width: 200px;
+  max-width: 100%;
+}
+
+.sfs-opened-image {
+  flex-shrink: 0;
+  height: 240px;
+  overflow: hidden;
+}
+
+/* All of it, and not cut off as in the grid. */
+.sfs-opened-image > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.sfs-image-form .sfs-original {
+  padding-bottom: 2px;
+}
+
+.sfs-image-uses {
+  overflow: hidden;
+}
+
+.sfs-image-uses a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--border-base);
+  padding: 10px 12px;
+}
+
+.sfs-image-uses a:hover {
+  background: var(--bg-base-hover);
+}
+
+/* Inside, because the list cuts off what is around it. */
+.sfs-image-uses a:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--border-interactive);
+}
+
+.sfs-image-uses .sfs-cut {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.sfs-image-facts {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 16px 12px;
+  padding: 8px 0;
+}
+
+.sfs-image-facts > dt {
+  color: var(--fg-muted);
+}
+
+.sfs-image-facts > dd {
+  min-width: 0;
+  color: var(--fg-base);
+  overflow-wrap: anywhere;
+}
+
+/* On the left, and the other buttons on the right. */
+.sfs-image-delete {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sfs-image-delete > .sfs-hint {
+  line-height: 20px;
+}

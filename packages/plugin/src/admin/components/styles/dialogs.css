@@ -1,0 +1,50 @@
+/* Before a page is taken offline or deleted, or an image. */
+.sfs-confirm {
+  max-width: min(440px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.sfs-confirm-header {
+  gap: 8px;
+}
+
+/* The changes that are not saved. A long list scrolls, and so does a long text. */
+.sfs-changes {
+  max-width: min(480px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+}
+
+.sfs-changes-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  /* Or the shadow of the list is cut off. */
+  padding-bottom: 3px;
+}
+
+.sfs-changes-body > h2 {
+  margin-bottom: -8px;
+}
+
+.sfs-changes-list > li {
+  padding: 8px 8px 8px 12px;
+}
+
+.sfs-change {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* As it was typed. */
+.sfs-change-text {
+  max-height: 160px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}

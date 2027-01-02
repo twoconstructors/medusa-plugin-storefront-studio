@@ -1,0 +1,23 @@
+.sfs-status {
+  padding-right: 6px;
+  white-space: nowrap;
+}
+
+/* Not inline, or the line that they are on would be higher than they are. */
+.sfs-translations-mark,
+.sfs-translations-badge {
+  display: flex;
+  width: fit-content;
+}
+
+.sfs-translations-badge {
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+
+/* A language on the left, and what it needs on the right. */
+.sfs-translations-need {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}

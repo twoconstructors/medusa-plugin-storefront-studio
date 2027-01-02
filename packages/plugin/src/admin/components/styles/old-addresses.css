@@ -1,0 +1,22 @@
+/* The addresses that lead to this one. */
+.sfs-old-addresses > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 8px 12px;
+}
+
+.sfs-old-addresses > li + li {
+  border-top: 1px solid var(--border-base);
+}
+
+.sfs-old-addresses > li > svg {
+  flex-shrink: 0;
+}
+
+.sfs-old-address {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

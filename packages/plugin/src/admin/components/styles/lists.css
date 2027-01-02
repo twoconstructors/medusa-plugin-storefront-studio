@@ -1,0 +1,154 @@
+.sfs-list-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 16px 24px;
+}
+
+.sfs-list-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sfs-chip {
+  max-width: 100%;
+}
+
+.sfs-chip > * {
+  flex-shrink: 0;
+}
+
+.sfs-chip > .sfs-cut {
+  flex-shrink: 1;
+}
+
+/* Inside, because the chip cuts off what is around its buttons. */
+.sfs-chip button:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--border-interactive);
+}
+
+/* The cross that takes it away. */
+.sfs-chip > :last-child:not(:first-child) {
+  padding-inline: 6px;
+}
+
+.sfs-search {
+  width: 180px;
+}
+
+/*
+ * The columns share the width as they were drawn, also without those that a
+ * store does not need. Below a width of its own, the table moves sideways. That
+ * is a little more than drawn, or "Unpublished changes" would touch what follows.
+ */
+.sfs-table {
+  min-width: 760px;
+  table-layout: fixed;
+}
+
+.sfs-with-languages {
+  min-width: 930px;
+}
+
+/* With something below the title. */
+.sfs-table:is(.sfs-post-table, .sfs-category-table, .sfs-entry-table) td {
+  height: 66px;
+}
+
+.sfs-table.sfs-post-table td {
+  height: 69px;
+}
+
+.sfs-post-table .sfs-title-column {
+  width: 34%;
+}
+
+.sfs-categories-column {
+  width: 16%;
+}
+
+.sfs-category-table .sfs-title-column {
+  width: 24%;
+}
+
+.sfs-entry-table .sfs-title-column {
+  width: 31%;
+}
+
+.sfs-date-column {
+  width: 12%;
+}
+
+:is(.sfs-post-table, .sfs-category-table, .sfs-entry-table)
+  .sfs-translations-column {
+  width: 15%;
+}
+
+.sfs-entry-table :is(.sfs-channels-column, .sfs-edited-column) {
+  width: 15%;
+}
+
+/* All of them, in as many lines as that takes. */
+.sfs-whole {
+  display: block;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.sfs-posts-link {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+
+.sfs-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sfs-entry-text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sfs-entry-picture {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.sfs-entry-picture > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sfs-below-phone {
+  display: none;
+}
+
+.sfs-table th {
+  height: 54px;
+}
+
+.sfs-table td {
+  height: 57px;
+}
+
+.sfs-table :is(th, td) {
+  padding-right: 16px;
+}
