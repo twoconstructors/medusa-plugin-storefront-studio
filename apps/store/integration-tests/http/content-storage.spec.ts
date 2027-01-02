@@ -24,14 +24,17 @@ const PNG = Buffer.from(
   "base64"
 )
 
+// Jest gives each file an environment of its own. The `env` of Medusa's runner is too
+// late in 2.23.0, which reads the store's configuration before it sets that.
+Object.assign(process.env, {
+  S3_ENDPOINT: ENDPOINT,
+  S3_BUCKET: BUCKET,
+  // The one key that the server knows.
+  S3_ACCESS_KEY_ID: "S3RVER",
+  S3_SECRET_ACCESS_KEY: "S3RVER",
+})
+
 medusaIntegrationTestRunner({
-  env: {
-    S3_ENDPOINT: ENDPOINT,
-    S3_BUCKET: BUCKET,
-    // The one key that the server knows.
-    S3_ACCESS_KEY_ID: "S3RVER",
-    S3_SECRET_ACCESS_KEY: "S3RVER",
-  },
   testSuite: (suite) => {
     const { api, getContainer } = suite
     const { createChannels, createStorefront, rows, signIn } = helpersOf(suite)
