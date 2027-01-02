@@ -30,14 +30,7 @@ import {
   type LiveRow,
 } from "../live"
 import type { Internals } from "./internals"
-import {
-  addDates,
-  containing,
-  inOneSnapshot,
-  isLiveVersion,
-  read,
-  textArray,
-} from "./sql"
+import { addDates, containing, isLiveVersion, read, textArray } from "./sql"
 
 /* The library of images, and where an image is used. */
 
@@ -75,24 +68,7 @@ export async function writeImageUse_(
   )
 }
 
-export async function addImage(
-  internals: Internals,
-  input: NewImage,
-  sharedContext: Context
-): Promise<ImageDetails> {
-  return toImageDetails(
-    await internals.inTransaction(
-      (context) => addImage_(internals, input, context),
-      sharedContext
-    ),
-    {
-      used_in: [],
-      earlier_versions: [],
-    }
-  )
-}
-
-async function addImage_(
+export async function addImage_(
   internals: Internals,
   input: NewImage,
   sharedContext: Context
@@ -100,19 +76,7 @@ async function addImage_(
   return await internals.images.create({ ...input, alt: "" }, sharedContext)
 }
 
-export async function listImages(
-  internals: Internals,
-  filters: ImageFilters,
-  page: { order: ImageOrder; offset: number; limit: number },
-  sharedContext: Context
-): Promise<{ images: Image[]; count: number }> {
-  return await internals.inTransaction(
-    (context) => listImages_(internals, filters, page, context),
-    inOneSnapshot(sharedContext)
-  )
-}
-
-async function listImages_(
+export async function listImages_(
   internals: Internals,
   filters: ImageFilters,
   page: { order: ImageOrder; offset: number; limit: number },
@@ -143,18 +107,7 @@ async function listImages_(
   }
 }
 
-export async function retrieveImage(
-  internals: Internals,
-  id: string,
-  sharedContext: Context
-): Promise<ImageDetails> {
-  return await internals.inTransaction(
-    (context) => retrieveImage_(internals, id, context),
-    inOneSnapshot(sharedContext)
-  )
-}
-
-async function retrieveImage_(
+export async function retrieveImage_(
   internals: Internals,
   id: string,
   sharedContext: Context
@@ -218,20 +171,7 @@ export async function findLiveImageEntries(
   }))
 }
 
-export async function changeImage(
-  internals: Internals,
-  id: string,
-  change: (image: Required<ImageColumns>) => Promise<ImageColumns>,
-  sharedContext: Context
-): Promise<ImageDetails | undefined> {
-  const changed = await internals.inTransaction(
-    (context) => changeImage_(internals, id, change, context),
-    sharedContext
-  )
-  return changed && toImageDetails(changed.row, changed.use)
-}
-
-async function changeImage_(
+export async function changeImage_(
   internals: Internals,
   id: string,
   change: (image: Required<ImageColumns>) => Promise<ImageColumns>,
@@ -254,19 +194,7 @@ async function changeImage_(
   }
 }
 
-export async function deleteImage(
-  internals: Internals,
-  id: string,
-  removeTexts: (fileId: string) => Promise<void>,
-  sharedContext: Context
-): Promise<string | undefined> {
-  return await internals.inTransaction(
-    (context) => deleteImage_(internals, id, removeTexts, context),
-    sharedContext
-  )
-}
-
-async function deleteImage_(
+export async function deleteImage_(
   internals: Internals,
   id: string,
   removeTexts: (fileId: string) => Promise<void>,

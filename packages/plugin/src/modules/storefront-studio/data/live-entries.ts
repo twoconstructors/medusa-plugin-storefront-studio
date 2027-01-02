@@ -20,32 +20,11 @@ import { findEntry, findRecordEntry } from "./entries"
 import type { Internals } from "./internals"
 import { readLive_ } from "./live-rows"
 import { findHomepageId } from "./placements"
-import {
-  inOneSnapshot,
-  isInChannels,
-  read,
-  singleChannel,
-  textArray,
-} from "./sql"
+import { isInChannels, read, singleChannel, textArray } from "./sql"
 
 /* What the Store API reads of live entries. */
 
-export async function findLiveEntry(
-  internals: Internals,
-  type: string,
-  slug: string,
-  channelIds: string[],
-  locale: string | null,
-  sharedContext: Context
-): Promise<LiveEntry | undefined> {
-  return await internals.inTransaction(
-    (context) =>
-      findLiveEntry_(internals, type, slug, channelIds, locale, context),
-    inOneSnapshot(sharedContext)
-  )
-}
-
-async function findLiveEntry_(
+export async function findLiveEntry_(
   internals: Internals,
   type: string,
   slug: string,
@@ -86,22 +65,7 @@ export async function isLiveAt(
   return id !== undefined
 }
 
-export async function findMovedEntryId(
-  internals: Internals,
-  type: string,
-  slug: string,
-  channelIds: string[],
-  locale: string | null,
-  sharedContext: Context
-): Promise<string | undefined> {
-  return await internals.inTransaction(
-    (context) =>
-      findMovedEntryId_(internals, type, slug, channelIds, locale, context),
-    inOneSnapshot(sharedContext)
-  )
-}
-
-async function findMovedEntryId_(
+export async function findMovedEntryId_(
   internals: Internals,
   type: string,
   slug: string,
@@ -140,20 +104,7 @@ async function findMovedEntryId_(
   return found?.id
 }
 
-export async function findLiveEntryById(
-  internals: Internals,
-  id: string,
-  channelIds: string[],
-  locale: string | null,
-  sharedContext: Context
-): Promise<LiveEntry | undefined> {
-  return await internals.inTransaction(
-    (context) => findLiveEntryById_(internals, id, channelIds, locale, context),
-    inOneSnapshot(sharedContext)
-  )
-}
-
-async function findLiveEntryById_(
+export async function findLiveEntryById_(
   internals: Internals,
   id: string,
   channelIds: string[],
@@ -182,21 +133,7 @@ async function findLiveEntryById_(
     : undefined
 }
 
-export async function findLiveRecordEntry(
-  internals: Internals,
-  type: string,
-  recordId: string,
-  locale: string | null,
-  sharedContext: Context
-): Promise<LiveEntry | undefined> {
-  return await internals.inTransaction(
-    (context) =>
-      findLiveRecordEntry_(internals, type, recordId, locale, context),
-    inOneSnapshot(sharedContext)
-  )
-}
-
-async function findLiveRecordEntry_(
+export async function findLiveRecordEntry_(
   internals: Internals,
   type: string,
   recordId: string,
@@ -219,19 +156,7 @@ async function findLiveRecordEntry_(
   return entry?.locale === locale ? entry : undefined
 }
 
-export async function findHomepage(
-  internals: Internals,
-  channelIds: string[],
-  locale: string | null,
-  sharedContext: Context
-): Promise<LiveEntry | undefined> {
-  return await internals.inTransaction(
-    (context) => findHomepage_(internals, channelIds, locale, context),
-    inOneSnapshot(sharedContext)
-  )
-}
-
-async function findHomepage_(
+export async function findHomepage_(
   internals: Internals,
   channelIds: string[],
   locale: string | null,
@@ -258,22 +183,7 @@ async function findHomepage_(
   )
 }
 
-export async function findLiveRoleEntry(
-  internals: Internals,
-  type: string,
-  channelIds: string[],
-  locale: string | null,
-  place: string | null,
-  sharedContext: Context
-): Promise<LiveEntry | undefined> {
-  return await internals.inTransaction(
-    (context) =>
-      findLiveRoleEntry_(internals, type, channelIds, locale, place, context),
-    inOneSnapshot(sharedContext)
-  )
-}
-
-async function findLiveRoleEntry_(
+export async function findLiveRoleEntry_(
   internals: Internals,
   type: string,
   channelIds: string[],
@@ -329,22 +239,7 @@ async function readLiveEntry_(
   return toLiveEntry(entry, rows, homepageId, locale)
 }
 
-export async function listLiveEntries(
-  internals: Internals,
-  type: string,
-  channelIds: string[],
-  locale: string | null,
-  page: { offset: number; limit: number; category?: string },
-  sharedContext: Context
-): Promise<{ entries: LiveEntry[]; count: number } | undefined> {
-  return await internals.inTransaction(
-    (context) =>
-      listLiveEntries_(internals, type, channelIds, locale, page, context),
-    inOneSnapshot(sharedContext)
-  )
-}
-
-async function listLiveEntries_(
+export async function listLiveEntries_(
   internals: Internals,
   type: string,
   channelIds: string[],

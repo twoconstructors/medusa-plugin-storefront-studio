@@ -25,24 +25,11 @@ import { historiesOf } from "./entries"
 import { urlsOfImages } from "./images"
 import type { Internals } from "./internals"
 import { placementsByEntry } from "./placements"
-import { addDates, containing, inOneSnapshot, read, textArray } from "./sql"
+import { addDates, containing, read, textArray } from "./sql"
 
 /* The lists of the admin. */
 
-export async function listEntries(
-  internals: Internals,
-  filters: EntryFilters,
-  page: { order: EntryOrder; offset: number; limit: number },
-  locales: string[],
-  sharedContext: Context
-): Promise<{ entries: ListedEntry[]; count: number }> {
-  return await internals.inTransaction(
-    (context) => listEntries_(internals, filters, page, locales, context),
-    inOneSnapshot(sharedContext)
-  )
-}
-
-async function listEntries_(
+export async function listEntries_(
   internals: Internals,
   filters: EntryFilters,
   page: { order: EntryOrder; offset: number; limit: number },
@@ -169,21 +156,7 @@ export async function listRecordIds(
   return rows.map(({ record_id }) => record_id)
 }
 
-export async function listRecordEntries(
-  internals: Internals,
-  type: string,
-  recordIds: string[],
-  locales: string[],
-  sharedContext: Context
-): Promise<RecordEntry[]> {
-  return await internals.inTransaction(
-    (context) =>
-      listRecordEntries_(internals, type, recordIds, locales, context),
-    inOneSnapshot(sharedContext)
-  )
-}
-
-async function listRecordEntries_(
+export async function listRecordEntries_(
   internals: Internals,
   type: string,
   recordIds: string[],

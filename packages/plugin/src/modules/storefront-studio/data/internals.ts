@@ -1,5 +1,4 @@
 import type {
-  Context,
   InferTypeOf,
   Logger,
   ModulesSdkTypes,
@@ -47,14 +46,9 @@ export type Dependencies = {
 
 /** What the service gives of itself, as it is when it is used. */
 type OfService = {
-  /** For its generated methods, and for a public one with a transaction of its own. */
+  /** For its generated methods, and for public ones, with a transaction of their own. */
   service: StorefrontStudioService
   options: () => PluginOptions
-  /** Runs `work` in the transaction of the context, or in a new one. */
-  inTransaction: <Result>(
-    work: (context: Context) => Promise<Result>,
-    sharedContext: Context
-  ) => Promise<Result>
 }
 
 /** What the functions in this folder use of the service. */
@@ -78,7 +72,7 @@ const tablesOfStore = (): Map<string, LiveTable> =>
 
 export function makeInternals(
   container: Dependencies & Record<string, unknown>,
-  { service, options, inTransaction }: OfService
+  { service, options }: OfService
 ) {
   /** The table of one of the plugin's own models. */
   const ownTable = (model: string): LiveTable =>
@@ -86,7 +80,6 @@ export function makeInternals(
 
   return {
     service,
-    inTransaction,
     ownTable,
     logger: container.logger,
     repository: container.baseRepository,
