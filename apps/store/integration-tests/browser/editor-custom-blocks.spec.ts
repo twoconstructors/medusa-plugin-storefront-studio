@@ -714,6 +714,31 @@ test("a copy is without what no longer fits, but with what was just typed", asyn
     ])
 })
 
+test("a number below zero is sent as a number", async ({ page, post }) => {
+  // No block here has such a field, so the server does not take it.
+  await page.route("**/admin/content/definitions", async (route) => {
+    const answer = await route.fetch()
+    const json = await answer.json()
+    const grid = json.block_types.find(({ type }) => type === "product_grid")
+    grid.fields.find(({ name }) => name === "limit").min = -10
+    await route.fulfill({ response: answer, json })
+  })
+  const { entry } = await post(
+    ENTRIES,
+    about({ type: "product_grid", fields: { heading: "New", limit: 4 } })
+  )
+  await openAdmin(page, `${PATH}/${entry.id}`)
+  await toggle(page, "Product grid: New").click()
+  await expect(field(page, "Limit")).toHaveAttribute("inputmode", "text")
+  const sent = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      request.url().endsWith(`${ENTRIES}/${entry.id}`)
+  )
+  await field(page, "Limit").fill("-5")
+  expect((await sent).postDataJSON().blocks[0].fields.limit).toBe(-5)
+})
+
 test("a translation that no longer fits is where it can be settled", async ({
   page,
   sql,

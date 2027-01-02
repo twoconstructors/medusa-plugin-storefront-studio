@@ -42,6 +42,13 @@ export const EditorHeader = ({ children }: { children: ReactNode }) => {
   )
 }
 
+/** What a phone says after "Saved", in place of the mark. */
+const visibilityOf = {
+  draft: "notPublished",
+  published: "published",
+  changed: "changed",
+} as const
+
 /** What is edited, and how far it is: saved, and live. */
 export const EditorState = ({
   title,
@@ -69,7 +76,6 @@ export const EditorState = ({
   const { text, isError } = useProgress(state)
   const isSaved = entry && (progress === "saved" || progress === "live")
   const mark = entry ? markOf(entry) : "draft"
-  const visibility = entry?.status === "published" ? "published" : "notPublished"
   const line =
     mark === "schedule_failed"
       ? t("storefrontStudio.status.schedule_failed")
@@ -77,7 +83,7 @@ export const EditorState = ({
         ? t(
             `storefrontStudio.schedule.${entry?.scheduled?.revision === entry?.draft.revision ? "line.scheduled" : "line.older"}`
           )
-        : `${text}, ${t(`storefrontStudio.editor.progress.${visibility}`)}`
+        : `${text}, ${t(`storefrontStudio.editor.progress.${visibilityOf[entry?.status ?? "draft"]}`)}`
 
   return (
     <>

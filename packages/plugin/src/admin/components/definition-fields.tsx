@@ -21,6 +21,7 @@ import { useHasTargets } from "../lib/edited-type"
 import { fieldRows } from "../lib/field-rows"
 import { isUnshowable, misfitOf } from "../lib/misfits"
 import { idsIn } from "../lib/references"
+import { typedNumber } from "../lib/typed-number"
 import { CategoriesField } from "./categories-field"
 import { CollectionField } from "./collection-field"
 import { DateField } from "./date-field"
@@ -211,6 +212,7 @@ const DefinitionField = ({
             rows={rows}
             path={path}
             error={error}
+            min={field.min}
             hasCards={isDeciding}
             options={options?.map((option) => ({
               value: option.value,
@@ -234,10 +236,6 @@ const DefinitionField = ({
   )
 }
 
-/** What is no whole number stays as it was typed, for the server to refuse. */
-const typedNumber = (text: string): FieldValue =>
-  /^\s*\d{1,15}\s*$/.test(text) ? Number(text) : text
-
 /** How high a longer text is when it is empty. */
 export const rowsIn = (group: DefinitionGroup) =>
   group === "block_types" ? 2 : 3
@@ -250,6 +248,7 @@ export const FieldControl = ({
   path = "",
   error,
   options = [],
+  min = 0,
   hasCards = false,
   hint,
   placeholder,
@@ -269,6 +268,8 @@ export const FieldControl = ({
   error?: ContentError
   /** For a `select`. */
   options?: readonly SelectOption[]
+  /** For a `number`, the smallest that it can be. */
+  min?: number
   /** Whether a `select` shows its options as cards, with what each one does. */
   hasCards?: boolean
   /** For an `image`, what it is for. */
@@ -348,7 +349,8 @@ export const FieldControl = ({
           {...control}
           className="sfs-input"
           autoComplete="off"
-          inputMode="numeric"
+          // The keyboard for numbers has no minus on an iPhone.
+          inputMode={min < 0 ? "text" : "numeric"}
           value={text}
           onChange={(event) => type(typedNumber(event.target.value))}
         />
