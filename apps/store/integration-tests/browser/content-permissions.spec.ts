@@ -122,6 +122,9 @@ test("a role that may only read sees the lists, and why it can do no more", asyn
 
   await page.goto("/app/storefront/redirects")
   await expect(off(page, "Import")).toHaveAttribute("aria-disabled", "true")
+  // Without checkboxes, which are there only to delete several.
+  await expect(page.getByRole("link", { name: "/old" })).toBeVisible()
+  await expect(page.getByRole("checkbox")).toHaveCount(0)
   await page.getByRole("link", { name: "/old" }).click()
   const drawer = page.getByRole("dialog")
   await expect(drawer.getByRole("textbox").first()).toBeDisabled()

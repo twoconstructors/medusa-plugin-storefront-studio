@@ -3,6 +3,7 @@ import {
   validateAndTransformQuery,
   type MiddlewareRoute,
 } from "@medusajs/framework/http"
+import { AdminBatchDelete, batchBodyParser } from "../../../utils/batch-delete"
 import { mayDoContent } from "../../../utils/may-do"
 import { uploadReader } from "../../../utils/read-upload"
 import {
@@ -59,6 +60,15 @@ export const adminRedirectsMiddlewares: MiddlewareRoute[] = [
         },
         what: "CSV file",
       }),
+    ],
+  },
+  {
+    method: ["POST"],
+    matcher: "/admin/content/redirects/batch",
+    bodyParser: batchBodyParser,
+    middlewares: [
+      mayDoContent("delete"),
+      validateAndTransformBody(AdminBatchDelete),
     ],
   },
   {

@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { entryLink, parseTarget } from "../../definitions/links"
 import { isRecord } from "../../definitions/is-record"
+import { deleteBatch, findIds } from "./batch"
 import { QUERY_KEY } from "./entries"
 import type { DescribedLink } from "./link-targets"
 import { REQUEST, REQUEST_TIMEOUT } from "./products"
@@ -189,6 +190,14 @@ export async function deleteRedirect(id: string): Promise<void> {
     }
   }
 }
+
+/** The ids of all that a list with this query finds, on any page. */
+export const findRedirectIds = (query: object): Promise<string[]> =>
+  findIds(REDIRECTS, "redirects", query)
+
+/** Deletes them for good, all or none. */
+export const deleteRedirects = (ids: string[]): Promise<void> =>
+  deleteBatch(REDIRECTS, ids, readRedirect)
 
 /** The fields of the form that a refusal is about. */
 export type RedirectField = "address" | "target" | "channel"

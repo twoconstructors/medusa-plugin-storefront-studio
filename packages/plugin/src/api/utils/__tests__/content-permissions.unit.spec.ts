@@ -94,11 +94,13 @@ describe("the permissions of the admin routes", () => {
       "POST /admin/content/entries/:id/unpublish": "storefront_content:update",
       "POST /admin/content/entries/:id/versions/:number/restore":
         "storefront_content:update",
+      "POST /admin/content/form-messages/batch": "customer:delete",
       "POST /admin/content/images": "file:create",
       "POST /admin/content/images/:id": "file:update",
       "POST /admin/content/placements": "storefront_content:update",
       "POST /admin/content/redirects": "storefront_content:create",
       "POST /admin/content/redirects/:id": "storefront_content:update",
+      "POST /admin/content/redirects/batch": "storefront_content:delete",
       "POST /admin/content/redirects/imports":
         "storefront_content:create storefront_content:update",
       "POST /admin/content/redirects/imports/:transaction_id/confirm":

@@ -2,23 +2,29 @@ import { z } from "@medusajs/framework/zod"
 import { isStorableText } from "../../../../definitions/storable-text"
 import { redirectOrders } from "../../../../modules/storefront-studio/redirects"
 import { oneOrSeveral, searchText } from "../../../utils/filter-query"
-import { pageQuery } from "../../../utils/page-query"
+import {
+  fitsInPage,
+  pageOrIdsQuery,
+  TOO_MANY,
+} from "../../../utils/page-query"
 
-export const AdminListRedirects = z.object({
-  /** Looked for in the old address and in the typed one. */
-  q: searchText.optional(),
-  sales_channel_id: oneOrSeveral(
-    searchText,
-    "This id cannot be searched for."
-  ).optional(),
-  /** Such as `product`, or `address` for those that lead to a typed address. */
-  reference: oneOrSeveral(
-    searchText,
-    "This kind cannot be searched for."
-  ).optional(),
-  order: z.enum(redirectOrders).default("-created_at"),
-  ...pageQuery,
-})
+export const AdminListRedirects = z
+  .object({
+    /** Looked for in the old address and in the typed one. */
+    q: searchText.optional(),
+    sales_channel_id: oneOrSeveral(
+      searchText,
+      "This id cannot be searched for."
+    ).optional(),
+    /** Such as `product`, or `address` for those that lead to a typed address. */
+    reference: oneOrSeveral(
+      searchText,
+      "This kind cannot be searched for."
+    ).optional(),
+    order: z.enum(redirectOrders).default("-created_at"),
+    ...pageOrIdsQuery,
+  })
+  .refine(fitsInPage, TOO_MANY)
 export type AdminListRedirects = z.infer<typeof AdminListRedirects>
 
 /** An address that someone is about to redirect, or does already. */

@@ -22,7 +22,7 @@ A contact form is the first thing that visitors write, not editors. What they se
 | `locale` | The language that the page was shown in, `null` for the original |
 | `sales_channel_id` | The channel, or `null` when it is not known which of several it was |
 
-It has `entry_id` and is still not one of the entry's tables: deleting a page, unpublishing it or taking the block out leaves its messages. Only an admin deletes one, for good.
+It has `entry_id` and is still not one of the entry's tables: deleting a page, unpublishing it or taking the block out leaves its messages. An admin deletes one, or the option `keepDays`, for good.
 
 **Sending** is `POST /store/content/forms/:entry_id/:block_id` with `{ name, email, message, website }`. The answer is `{ success: true }`, and never the message or its id. The form has to be one that the visitor can see now: the entry is live, in one of the request's channels, with its product visible, and the block is shown in the language. Anything else gets the usual `404` ([0005](0005-the-content-api.md)), so a draft in the preview cannot be sent. A homepage that is off in the language is shown in the original, and so is its form. What is wrong with the fields is `400 invalid_form`, with a `path`, a `code` and a `message` for each: `required`, `too_long`, `invalid_email`, `invalid_type`, `invalid_text` or `unknown_field`. A name has at most 200 characters, an address 254 and a message 5000. With several channels and none named, the message has the one that the entry shares with the key, or `null` when there are several.
 
@@ -30,11 +30,15 @@ It has `entry_id` and is still not one of the entry's tables: deleting a page, u
 
 **The limit** is 60 messages in the last hour for each form, or the number in the option `forms: { maxPerHour }`, with `0` for none. Over it, the answer is `429 too_many_messages`, and nothing is stored, sent or announced. The messages in the table are counted, in the transaction that stores the next one and under a lock on the form, so it holds on several servers and keeps nothing about a visitor. Amended 2027-01-02 (D29).
 
+**A store's own check** is the hook `validate` of the workflow. It runs after the fields are checked and before anything is stored, and gets `additional_data` from the body, as on Medusa's routes, which is not stored. Amended 2027-01-02 (D30).
+
+**Old messages** are deleted for good by a job once a day when the option `forms: { keepDays }` is set. Without it, they stay, because an update must not delete anything by itself. Amended 2027-01-02 (D30).
+
 **The event** is `storefront_studio.form.submitted` with `{ id, entry_id, entry_type, block_id, locale, sales_channel_id }`, after the commit. What the visitor wrote is not in it, because an event bus keeps its events. A subscriber reads the message by its id.
 
 **A notification** is sent when the option `formNotifications: { to, template }` has an address. A subscriber gives it to Medusa's Notification Module for the channel `email`, with a finished subject, text and HTML as `content`. The `data` that Medusa stores with a notification has only ids and the page's title, so that deleting a message leaves nothing of it in Medusa. `template`, by default `storefront-studio-form-message`, is for providers that need a name. A notification that fails is logged and does not touch the message. The log says whether a provider is missing or failed, and never repeats what the provider said, which can quote the message. An event that arrives twice sends one email. Amended 2026-12-29 (D15.2).
 
-**Admins** list, read and delete messages at `/admin/content/form-messages`. In a store with Medusa's roles, reading asks for the permission to read customers, and deleting for the one to delete them: it is the same kind of data. A message cannot be changed. The list is `{ form_messages, count, offset, limit }`, with the filters `q`, `entry_id`, `sales_channel_id` and `created_at`, and is sorted by `created_at` or `name`, the last one first unless `order` says otherwise. Amended 2026-12-29 (D15.2).
+**Admins** list, read and delete messages at `/admin/content/form-messages`. In a store with Medusa's roles, reading asks for the permission to read customers, and deleting for the one to delete them: it is the same kind of data. A message cannot be changed. The list is `{ form_messages, count, offset, limit }`, with the filters `q`, `entry_id`, `sales_channel_id` and `created_at`, and is sorted by `created_at` or `name`, the last one first unless `order` says otherwise. Amended 2026-12-29 (D15.2). `POST /admin/content/form-messages/batch` with `{ delete: [ids] }` deletes up to 10,000, all or none, with the same permission, and the list gives up to 10,000 ids with `fields=id`. Amended 2027-01-02 (D31).
 
 **The screen** "Form messages" is as drawn: a list with search, filters and sorting, and a message in a drawer with "Reply by email" and "Delete".
 
@@ -44,7 +48,7 @@ It has `entry_id` and is still not one of the entry's tables: deleting a page, u
 - A form with other fields needs a further column or table, and a way to define them.
 - Someone who writes against the route directly gets past the trap, and can use up the limit, which keeps real visitors out for that time. A limit for each visitor's address belongs in front of the server. A captcha stays a candidate of the roadmap. Amended 2027-01-02 (D29).
 - An email that was sent is outside of the store, and deleting the message does not reach it.
-- Messages are kept until someone deletes them. The screen says so.
+- Messages are kept until someone deletes them, or for the days that the store chose, which the list says. Amended 2027-01-02 (D30).
 
 ## Alternatives
 

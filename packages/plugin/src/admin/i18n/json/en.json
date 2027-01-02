@@ -837,6 +837,14 @@
         "confirm": "Delete",
         "done": "The redirect was deleted"
       },
+      "confirmDeleteSeveral": {
+        "title_one": "Delete {{count, number}} redirect?",
+        "title_other": "Delete {{count, number}} redirects?",
+        "text_one": "Visitors who open its old address are no longer sent on.",
+        "text_other": "Visitors who open their old addresses are no longer sent on.",
+        "done_one": "{{count, number}} redirect was deleted",
+        "done_other": "{{count, number}} redirects were deleted"
+      },
       "file": {
         "title": "Import redirects",
         "upload": "Upload a CSV file",
@@ -1016,6 +1024,8 @@
     "messages": {
       "title": "Form messages",
       "text": "Sent through the contact form on your pages.",
+      "kept_one": "Each is deleted for good after {{count}} day.",
+      "kept_other": "Each is deleted for good after {{count}} days.",
       "loading": "Loading the messages",
       "error": "The messages could not be loaded",
       "forbidden": "Your role in Medusa may not see customers, and so no messages from visitors.",
@@ -1030,6 +1040,14 @@
       "empty": {
         "title": "No messages yet",
         "text": "When a visitor sends a contact form on one of your pages, the message shows up here."
+      },
+      "confirmDeleteSeveral": {
+        "title_one": "Delete {{count, number}} message?",
+        "title_other": "Delete {{count, number}} messages?",
+        "text_one": "The message and the visitor’s email address are deleted for good.",
+        "text_other": "The messages and the visitors’ email addresses are deleted for good.",
+        "done_one": "{{count, number}} message was deleted",
+        "done_other": "{{count, number}} messages were deleted"
       },
       "unknownChannel": "Unknown",
       "channelNotLoaded": "Could not be loaded",
@@ -2136,6 +2154,20 @@
       "previous": "Prev",
       "next": "Next",
       "noOption": "Nothing matches your search."
+    },
+    "selection": {
+      "label": "Selected rows",
+      "page": "Select all on this page",
+      "row": "Select {{name}}",
+      "count_one": "{{count, number}} selected",
+      "count_other": "{{count, number}} selected",
+      "all_one": "Select all {{count, number}}",
+      "all_other": "Select all {{count, number}}",
+      "first_one": "Select the first {{count, number}}",
+      "first_other": "Select the first {{count, number}}",
+      "allFailed": "They could not be selected",
+      "delete": "Delete",
+      "gone": "Some of them were already deleted, so nothing was deleted now. Close this and select again."
     },
     "content": {
       "error": "The content types could not be loaded",

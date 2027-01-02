@@ -1,32 +1,33 @@
-import { Link, ListBullet } from "@medusajs/icons"
-import { Button, IconButton, Input, Popover, Tooltip } from "@medusajs/ui"
+import { Link, ListBullet } from "@medusajs/icons";
+import { Button, IconButton, Input, Popover, Tooltip } from "@medusajs/ui";
 import {
   EditorContent,
   useEditor,
   useEditorState,
   type ChainedCommands,
   type Editor,
-} from "@tiptap/react"
+} from "@tiptap/react";
 import {
   use,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ComponentProps,
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
-} from "react"
-import { useTranslation } from "react-i18next"
-import { parseLink } from "../../definitions/links"
-import { ReadOnlyContext } from "../lib/read-only"
+} from "react";
+import { useTranslation } from "react-i18next";
+import { parseLink } from "../../definitions/links";
+import { ReadOnlyContext } from "../lib/read-only";
 import {
   richTextExtensions,
   toDocument,
   toValue,
   withoutTables,
-} from "../lib/rich-text"
-import { FormField } from "./form-field"
+} from "../lib/rich-text";
+import { FormField } from "./form-field";
 
 /** A text with formatting, and above it the buttons for that. */
 export const RichTextField = ({
@@ -37,77 +38,90 @@ export const RichTextField = ({
   "aria-invalid": isInvalid,
   "aria-describedby": describedBy,
 }: {
-  id: string
-  label: string
+  id: string;
+  label: string;
   /** As it is stored: Tiptap's JSON, or `""`. */
-  value: string
+  value: string;
   /** A change from the toolbar or of only the formatting is not typed. */
-  onChange: (value: string, isTyped: boolean) => void
-  "aria-invalid"?: true
-  "aria-describedby"?: string
+  onChange: (value: string, isTyped: boolean) => void;
+  "aria-invalid"?: true;
+  "aria-describedby"?: string;
 }) => {
-  const toolbar = useRef<HTMLDivElement>(null)
+  const toolbar = useRef<HTMLDivElement>(null);
   /** What the editor has. It is ahead of `value` for a moment. */
-  const shown = useRef(value)
+  const shown = useRef(value);
 
-  const isReadOnly = use(ReadOnlyContext)
-  const isReadOnlyNow = useRef(isReadOnly)
-  isReadOnlyNow.current = isReadOnly
-
-  const editor = useEditor({
-    editable: !isReadOnly,
-    extensions: richTextExtensions,
-    content: toDocument(value),
-    editorProps: {
-      attributes: () => ({
+  const isReadOnly = use(ReadOnlyContext);
+  // The same objects as long as nothing in them changes. Tiptap compares them on each
+  // render and else draws the text again, which puts the cursor back to where it was
+  // while somebody selects or types.
+  const [content] = useState(() => toDocument(value));
+  const editorProps = useMemo(
+    () => ({
+      attributes: {
         id,
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": label,
-        ...(isReadOnlyNow.current && { "aria-readonly": "true" }),
+        ...(isReadOnly && { "aria-readonly": "true" }),
         ...(isInvalid && { "aria-invalid": "true" }),
         ...(describedBy && { "aria-describedby": describedBy }),
-      }),
+      },
       transformPastedHTML: withoutTables,
-      handleKeyDown: (_view, { key, altKey }) => {
+      handleKeyDown: (
+        _view: unknown,
+        { key, altKey }: globalThis.KeyboardEvent,
+      ) => {
         // In a list, Shift+Tab moves the item, so it does not lead back there.
         if (key !== "F10" || !altKey) {
-          return false
+          return false;
         }
         toolbar.current
           ?.querySelector<HTMLElement>('button[tabindex="0"]')
-          ?.focus()
-        return true
+          ?.focus();
+        return true;
       },
-    },
+    }),
+    [id, label, isReadOnly, isInvalid, describedBy],
+  );
+
+  const editor = useEditor({
+    editable: !isReadOnly,
+    extensions: richTextExtensions,
+    content,
+    editorProps,
     onUpdate: ({ editor, transaction }) => {
-      const changed = toValue(editor)
+      const changed = toValue(editor);
       // An empty heading is still an empty text, for example.
       if (changed !== shown.current) {
-        shown.current = changed
+        shown.current = changed;
         onChange(
           changed,
           !transaction.getMeta(BY_TOOLBAR) &&
             // The keys for bold, for example, leave the text as it is.
-            textIn(transaction.before) !== textIn(editor.state.doc)
-        )
+            textIn(transaction.before) !== textIn(editor.state.doc),
+        );
       }
     },
-  })
+  });
 
-  useEffect(() => editor.setEditable(!isReadOnly, false), [isReadOnly])
+  useEffect(() => {
+    if (editor.isEditable === isReadOnly) {
+      editor.setEditable(!isReadOnly, false);
+    }
+  }, [isReadOnly]);
   useEffect(() => {
     if (value !== shown.current) {
-      shown.current = value
-      const { content: before } = editor.state.doc
-      editor.commands.setContent(toDocument(value), { emitUpdate: false })
+      shown.current = value;
+      const { content: before } = editor.state.doc;
+      editor.commands.setContent(toDocument(value), { emitUpdate: false });
       // Behind what is different, for whoever undoes something and types on.
-      const end = before.findDiffEnd(editor.state.doc.content)
+      const end = before.findDiffEnd(editor.state.doc.content);
       if (end) {
-        editor.commands.setTextSelection(end.b)
+        editor.commands.setTextSelection(end.b);
       }
     }
-  }, [value])
+  }, [value]);
 
   return (
     <div className="sfs-rich-text" data-invalid={isInvalid}>
@@ -117,27 +131,27 @@ export const RichTextField = ({
         className="txt-compact-small text-ui-fg-base"
       />
     </div>
-  )
-}
+  );
+};
 
 /** Marks what a button of the toolbar or the form of a link does. */
-const BY_TOOLBAR = "sfsToolbar"
+const BY_TOOLBAR = "sfsToolbar";
 
 const fromToolbar = (editor: Editor) =>
-  editor.chain().focus().setMeta(BY_TOOLBAR, true)
+  editor.chain().focus().setMeta(BY_TOOLBAR, true);
 
 /** Without the formatting. */
 const textIn = (doc: Editor["state"]["doc"]): string =>
-  doc.textBetween(0, doc.content.size, "\n", "\n")
+  doc.textBetween(0, doc.content.size, "\n", "\n");
 
 type Format = {
   /** Of its text, below `storefrontStudio.editor.richText`. */
-  name: string
-  icon: ReactNode
+  name: string;
+  icon: ReactNode;
   /** Missing for what is put in and is not on or off. */
-  isActive?: (editor: Editor) => boolean
-  apply: (chain: ChainedCommands) => ChainedCommands
-}
+  isActive?: (editor: Editor) => boolean;
+  apply: (chain: ChainedCommands) => ChainedCommands;
+};
 
 /** The link comes after them. */
 const FORMATS: Format[] = [
@@ -192,18 +206,18 @@ const FORMATS: Format[] = [
     icon: <Drawing path="M13 2.5V7a2 2 0 0 1-2 2H2.5M5.5 5.8 2.3 9l3.2 3.2" />,
     apply: (chain) => chain.setHardBreak(),
   },
-]
+];
 
 /** Whether the innermost list around the cursor is of the type. */
 function isInList(editor: Editor, type: string): boolean {
-  const { $from } = editor.state.selection
+  const { $from } = editor.state.selection;
   for (let depth = $from.depth; depth > 0; depth--) {
-    const { name } = $from.node(depth).type
+    const { name } = $from.node(depth).type;
     if (name === "bulletList" || name === "orderedList") {
-      return name === type
+      return name === type;
     }
   }
-  return false
+  return false;
 }
 
 const Toolbar = ({
@@ -211,42 +225,42 @@ const Toolbar = ({
   label,
   ref,
 }: {
-  editor: Editor
-  label: string
-  ref: ComponentProps<"div">["ref"]
+  editor: Editor;
+  label: string;
+  ref: ComponentProps<"div">["ref"];
 }) => {
-  const { t } = useTranslation()
+  const { t } = useTranslation();
   /** The one button that the Tab key stops at. */
-  const [current, setCurrent] = useState("heading")
+  const [current, setCurrent] = useState("heading");
   const active = useEditorState({
     editor,
     selector: ({ editor }) =>
       FORMATS.filter(({ isActive }) => isActive?.(editor)).map(
-        ({ name }) => name
+        ({ name }) => name,
       ),
-  })
+  });
 
   const moveWithKeys = (event: KeyboardEvent<HTMLDivElement>) => {
-    const buttons = [...event.currentTarget.querySelectorAll("button")]
+    const buttons = [...event.currentTarget.querySelectorAll("button")];
     // The form of a link is inside for React, but not in the document.
-    const index = buttons.findIndex((button) => button === event.target)
+    const index = buttons.findIndex((button) => button === event.target);
     const next = {
       ArrowLeft: index - 1,
       ArrowRight: index + 1,
       Home: 0,
       End: -1,
-    }[event.key]
+    }[event.key];
     if (index >= 0 && next !== undefined) {
-      event.preventDefault()
-      buttons.at(next % buttons.length)?.focus()
+      event.preventDefault();
+      buttons.at(next % buttons.length)?.focus();
     }
-  }
+  };
 
   const propsOf = (name: string) => ({
     label: t(`storefrontStudio.editor.richText.${name}`),
     tabIndex: name === current ? 0 : -1,
     onFocus: () => setCurrent(name),
-  })
+  });
 
   return (
     <div
@@ -269,8 +283,8 @@ const Toolbar = ({
       ))}
       <LinkButton editor={editor} {...propsOf("link")} />
     </div>
-  )
-}
+  );
+};
 
 const ToolbarButton = ({
   label,
@@ -290,36 +304,36 @@ const ToolbarButton = ({
       {children}
     </IconButton>
   </Tooltip>
-)
+);
 
 /** Opens the address of the link at the cursor, or of a new one. */
 const LinkButton = ({
   editor,
   ...props
 }: {
-  editor: Editor
-  label: string
-  tabIndex: number
-  onFocus: () => void
+  editor: Editor;
+  label: string;
+  tabIndex: number;
+  onFocus: () => void;
 }) => {
-  const [isOpen, setOpen] = useState(false)
+  const [isOpen, setOpen] = useState(false);
   /** After a change, the text has the focus, and this button must not take it. */
-  const isDone = useRef(false)
+  const isDone = useRef(false);
   const href = useEditorState({
     editor,
     selector: ({ editor }): string => editor.getAttributes("link").href ?? "",
-  })
+  });
 
   const change = (apply: (chain: ChainedCommands) => ChainedCommands) => {
-    apply(fromToolbar(editor)).run()
-    isDone.current = true
-    setOpen(false)
-  }
+    apply(fromToolbar(editor)).run();
+    isDone.current = true;
+    setOpen(false);
+  };
 
   const save = (href: string) => {
-    const { doc, selection } = editor.state
-    const { from, to } = selection
-    const isOnText = doc.textBetween(from, to) !== ""
+    const { doc, selection } = editor.state;
+    const { from, to } = selection;
+    const isOnText = doc.textBetween(from, to) !== "";
     change((chain) =>
       isOnText || editor.isActive("link")
         ? chain
@@ -332,26 +346,23 @@ const LinkButton = ({
             type: "text",
             text: href,
             marks: [{ type: "link", attrs: { href } }],
-          })
-    )
-  }
+          }),
+    );
+  };
 
   const remove = () => {
-    const { from, to } = editor.state.selection
+    const { from, to } = editor.state.selection;
     change((chain) =>
-      chain
-        .extendMarkRange("link")
-        .unsetLink()
-        .setTextSelection({ from, to })
-    )
-  }
+      chain.extendMarkRange("link").unsetLink().setTextSelection({ from, to }),
+    );
+  };
 
   return (
     <Popover
       open={isOpen}
       onOpenChange={(isOpen) => {
-        isDone.current = false
-        setOpen(isOpen)
+        isDone.current = false;
+        setOpen(isOpen);
       }}
     >
       <Popover.Trigger asChild>
@@ -364,7 +375,7 @@ const LinkButton = ({
         aria-label={props.label}
         onCloseAutoFocus={(event) => {
           if (isDone.current) {
-            event.preventDefault()
+            event.preventDefault();
           }
         }}
       >
@@ -375,34 +386,34 @@ const LinkButton = ({
         />
       </Popover.Content>
     </Popover>
-  )
-}
+  );
+};
 
 const LinkForm = ({
   href,
   onSave,
   onRemove,
 }: {
-  href: string
-  onSave: (href: string) => void
+  href: string;
+  onSave: (href: string) => void;
   /** Missing when there is no link yet. */
-  onRemove: (() => void) | undefined
+  onRemove: (() => void) | undefined;
 }) => {
-  const { t } = useTranslation()
-  const [address, setAddress] = useState(href)
-  const [isRefused, setRefused] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
+  const { t } = useTranslation();
+  const [address, setAddress] = useState(href);
+  const [isRefused, setRefused] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
 
   const submit = (event: FormEvent) => {
-    event.preventDefault()
-    const link = parseLink(address)
+    event.preventDefault();
+    const link = parseLink(address);
     if (link === null) {
-      setRefused(true)
-      input.current?.focus()
+      setRefused(true);
+      input.current?.focus();
     } else {
-      onSave(link)
+      onSave(link);
     }
-  }
+  };
 
   return (
     <form noValidate className="flex flex-col gap-y-3" onSubmit={submit}>
@@ -426,8 +437,8 @@ const LinkForm = ({
             placeholder={t("storefrontStudio.editor.link")}
             value={address}
             onChange={(event) => {
-              setAddress(event.target.value)
-              setRefused(false)
+              setAddress(event.target.value);
+              setRefused(false);
             }}
           />
         )}
@@ -448,8 +459,8 @@ const LinkForm = ({
         </Button>
       </div>
     </form>
-  )
-}
+  );
+};
 
 /** An icon that Medusa's set does not have, drawn like the others. */
 function Drawing({ path }: { path: string }) {
@@ -463,5 +474,5 @@ function Drawing({ path }: { path: string }) {
         strokeLinejoin="round"
       />
     </svg>
-  )
+  );
 }

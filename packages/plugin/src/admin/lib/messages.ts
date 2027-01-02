@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
+import { deleteBatch, findIds } from "./batch"
 import { QUERY_KEY } from "./entries"
 import type { useSalesChannels } from "./sales-channels"
 import { deleteWithDetails, sdk } from "./sdk"
@@ -36,9 +37,12 @@ export const useMessages = (
   useQuery({
     queryKey: [QUERY_KEY, "messages", query],
     queryFn: () =>
-      sdk.client.fetch<{ form_messages: Message[]; count: number }>(MESSAGES, {
-        query,
-      }),
+      sdk.client.fetch<{
+        form_messages: Message[]
+        count: number
+        /** After how many days a message is deleted. `null` for never. */
+        keep_days: number | null
+      }>(MESSAGES, { query }),
     placeholderData: keepPreviousData,
     enabled,
     // They arrive without anything that happens here.
@@ -81,6 +85,14 @@ export async function deleteMessage(id: string): Promise<void> {
     }
   }
 }
+
+/** The ids of all that a list with this query finds, on any page. */
+export const findMessageIds = (query: object): Promise<string[]> =>
+  findIds(MESSAGES, "form_messages", query)
+
+/** Deletes them for good, all or none. */
+export const deleteMessages = (ids: string[]): Promise<void> =>
+  deleteBatch(MESSAGES, ids, readMessage)
 
 /** Opens the admin's own mail program. An address can have a `?` or a `&`. */
 export const replyLink = (email: string): string =>

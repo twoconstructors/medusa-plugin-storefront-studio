@@ -5,6 +5,7 @@ import {
   Trash,
 } from "@medusajs/icons"
 import {
+  clx,
   Container,
   DropdownMenu,
   Heading,
@@ -21,6 +22,8 @@ import { linkIconOf, useLinkKinds } from "../lib/link-kinds"
 import { useLinkTargets, type LinkTargets } from "../lib/link-targets"
 import {
   deleteRedirect,
+  deleteRedirects,
+  findRedirectIds,
   linkOfRedirect,
   statusOf,
   useRedirects,
@@ -35,6 +38,7 @@ import {
   type ListFilter,
   type ListQuery,
 } from "../lib/use-list-query"
+import { useSelection, type Selection } from "../lib/use-selection"
 import { ConfirmDialog } from "./confirm-dialog"
 import { LinkButton } from "./link-button"
 import { ListBar } from "./list-bar"
@@ -48,6 +52,7 @@ import {
 } from "./list-parts"
 import { MenuAction } from "./menu-action"
 import { focusRowMenu, RowMenu } from "./row-menu"
+import { SelectCell, SelectionBar, SelectPageCell } from "./selection"
 
 const HEADING_ID = "sfs-redirects"
 /** Of the buttons that open a drawer, by what stands in its address. */
@@ -108,7 +113,9 @@ export const RedirectList = () => {
     !redirects.isPlaceholderData &&
     !list.isNarrowed
 
-  const { search } = useLocation()
+  const selection = useSelection(list, redirects.data?.redirects)
+
+  const { pathname, search } = useLocation()
   const { reasonNotTo } = useContentPermissions()
   // Not in the row, which can leave the list while its dialog is open.
   const [deleted, setDeleted] = useState<Redirect>()
@@ -129,7 +136,9 @@ export const RedirectList = () => {
   )
 
   return (
-    <Container className="p-0">
+    <Container
+      className={clx("p-0", selection.ids.length > 0 && "sfs-selecting")}
+    >
       <div className="sfs-list-header">
         <div>
           <div id={HEADING_ID} tabIndex={-1} className="outline-hidden">
@@ -156,6 +165,7 @@ export const RedirectList = () => {
         redirects={redirects}
         channels={channels}
         nameOf={nameOf}
+        selection={selection}
         empty={
           <EmptyList
             icon={Turn}
@@ -169,6 +179,16 @@ export const RedirectList = () => {
           </EmptyList>
         }
         onDelete={setDeleted}
+      />
+      <SelectionBar
+        selection={selection}
+        count={redirects.data?.count ?? 0}
+        // A drawer has an address of its own.
+        isPaused={pathname !== REDIRECTS_PATH || deleted !== undefined}
+        texts="storefrontStudio.redirects.confirmDeleteSeveral"
+        findAll={() => findRedirectIds(list.request)}
+        remove={deleteRedirects}
+        headingId={HEADING_ID}
       />
       {deleted && (
         <DeleteRedirectDialog
@@ -230,6 +250,7 @@ const Rows = ({
   redirects,
   channels,
   nameOf,
+  selection,
   empty,
   onDelete,
 }: {
@@ -237,6 +258,7 @@ const Rows = ({
   redirects: ReturnType<typeof useRedirects>
   channels: ReturnType<typeof useSalesChannels>
   nameOf: (kind: string) => string
+  selection: Selection
   empty: ReactNode
   onDelete: (redirect: Redirect) => void
 }) => {
@@ -273,6 +295,7 @@ const Rows = ({
           redirects={data.redirects}
           channels={channels.data}
           nameOf={nameOf}
+          selection={selection}
           onDelete={onDelete}
         />
       </div>
@@ -285,11 +308,13 @@ const RedirectTable = ({
   redirects,
   channels,
   nameOf,
+  selection,
   onDelete,
 }: {
   redirects: Redirect[]
   channels: ReturnType<typeof useSalesChannels>["data"]
   nameOf: (kind: string) => string
+  selection: Selection
   onDelete: (redirect: Redirect) => void
 }) => {
   const { t } = useTranslation()
@@ -298,6 +323,9 @@ const RedirectTable = ({
   const navigate = useNavigate()
   const { search } = useLocation()
   const { reasonNotTo } = useContentPermissions()
+  // All that the bar does with what is selected is to delete it. The menu of a row
+  // says why the user may not.
+  const canSelect = reasonNotTo("delete") === undefined
   const targets = useLinkTargets(redirects.map(linkOfRedirect))
   // With one sales channel, there is nothing to tell apart.
   const hasChannels =
@@ -315,6 +343,7 @@ const RedirectTable = ({
     <Table className="sfs-table sfs-redirect-table border-t">
       <Table.Header className="sfs-wide">
         <Table.Row>
+          {canSelect && <SelectPageCell selection={selection} />}
           <Table.HeaderCell className="sfs-redirect-address">
             {text("columns.address")}
           </Table.HeaderCell>
@@ -351,6 +380,9 @@ const RedirectTable = ({
           )
           return (
             <Table.Row key={id}>
+              {canSelect && (
+                <SelectCell id={id} name={path} selection={selection} />
+              )}
               <Table.Cell>
                 <div className="sfs-title">
                   <Link

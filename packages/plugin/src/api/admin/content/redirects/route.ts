@@ -15,11 +15,18 @@ export async function GET(
   req: AuthenticatedMedusaRequest<unknown, AdminListRedirects>,
   res: MedusaResponse
 ): Promise<void> {
-  const { order, offset, limit, ...filters } =
+  const { order, offset, limit, fields, ...filters } =
     req.validatedQuery as AdminListRedirects
-  const { redirects, count } = await req.scope
-    .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    .listRedirects(filters, { order, offset, limit })
+  const service = req.scope.resolve<StorefrontStudioService>(
+    STOREFRONT_STUDIO_MODULE
+  )
+  const page = { order, offset, limit }
+  if (fields === "id") {
+    const { ids, count } = await service.listRedirectIds(filters, page)
+    res.json({ redirects: ids.map((id) => ({ id })), count, offset, limit })
+    return
+  }
+  const { redirects, count } = await service.listRedirects(filters, page)
   res.json({
     redirects: await withHiddenBy(req, redirects),
     count,

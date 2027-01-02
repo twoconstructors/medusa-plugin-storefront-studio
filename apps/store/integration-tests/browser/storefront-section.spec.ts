@@ -275,15 +275,14 @@ test("a list that fails to load can be loaded again", async ({
 })
 
 test("a list that the server refuses says why", async ({ page }) => {
-  const message = "You may not see the pages."
   await page.route(LIST, (route) =>
-    route.fulfill({ status: 403, json: { type: "forbidden", message } })
+    route.fulfill({ status: 403, json: { type: "forbidden", message: "No" } })
   )
 
   await openAdmin(page, "/storefront/pages")
 
   const alert = page.getByRole("alert")
-  await expect(alert).toContainText(message)
+  await expect(alert).toContainText("Your role in Medusa may not do this.")
   await expect(alert).not.toContainText("Check your connection")
 })
 

@@ -66,6 +66,12 @@ const failingSubmitWorkflow = createWorkflow(
   }
 )
 
+/** What the hook was given, and what it does. */
+const checkedByStore = jest.fn<Promise<void>, [unknown]>()
+storefrontStudioSubmitFormWorkflow.hooks.validate(async (input) => {
+  await checkedByStore(input)
+})
+
 medusaIntegrationTestRunner({
   testSuite: ({ api, dbConnection, getContainer }) => {
     type Row = Record<string, any>
@@ -179,6 +185,7 @@ medusaIntegrationTestRunner({
         })),
       })
 
+      checkedByStore.mockReset().mockResolvedValue(undefined)
       events = []
       container
         .resolve(Modules.EVENT_BUS)
@@ -485,6 +492,79 @@ medusaIntegrationTestRunner({
       expect(await messages()).toMatchObject([expected, expected])
     })
 
+    describe("a store's own check", () => {
+      it("gets the message and what came beside it, which is not stored", async () => {
+        const { id, block, path } = await createLive()
+        const additional_data = { captcha: "token-123" }
+
+        expect(await send(path, { ...ILZE, additional_data })).toEqual(sent)
+        expect(await send(path)).toEqual(sent)
+
+        expect(checkedByStore.mock.calls).toMatchObject([
+          [
+            {
+              place: { entry_id: id, block_id: block.id },
+              fields: ILZE,
+              additional_data,
+            },
+          ],
+          [{ fields: ILZE }],
+        ])
+        const stored = await messages()
+        expect(stored).toHaveLength(2)
+        await until(() => events.length > 1)
+        expect(JSON.stringify([stored, events, logged])).not.toContain(
+          "token-123"
+        )
+      })
+
+      it("is given only what the store's middlewares allow", async () => {
+        const { path } = await createLive()
+        expect(
+          await send(path, { ...ILZE, additional_data: { captcha: 5 } })
+        ).toEqual({
+          status: 400,
+          data: {
+            type: "invalid_data",
+            message: expect.stringContaining("additional_data.captcha"),
+          },
+        })
+        expect(checkedByStore).not.toHaveBeenCalled()
+      })
+
+      it("refuses a message with words of its own, and nothing is stored", async () => {
+        const { path } = await createLive()
+        checkedByStore.mockRejectedValue(
+          new MedusaError(
+            MedusaError.Types.NOT_ALLOWED,
+            "The captcha is not solved."
+          )
+        )
+
+        expect(await send(path)).toEqual({
+          status: 400,
+          data: { type: "not_allowed", message: "The captcha is not solved." },
+        })
+        expect(await messages()).toEqual([])
+        expect(events).toEqual([])
+      })
+
+      it("is not asked about the trap or about wrong fields", async () => {
+        const { path } = await createLive()
+        checkedByStore.mockRejectedValue(new Error("Never called"))
+
+        expect(
+          await send(path, { ...ILZE, website: "x", additional_data: 5 })
+        ).toEqual(sent)
+        expect((await send(path, {})).data.code).toBe("invalid_form")
+        expect((await send(path, { ...ILZE, additional_data: 5 })).status).toBe(
+          400
+        )
+        expect(checkedByStore).not.toHaveBeenCalled()
+        expect(await messages()).toEqual([])
+      })
+    })
+
     describe("the limit of a form", () => {
       const TOO_MANY = {
         status: 429,
@@ -508,7 +588,7 @@ medusaIntegrationTestRunner({
         const service = getContainer().resolve<any>("storefrontStudio")
         jest.replaceProperty(service, "options_", {
           ...service.options_,
-          forms: { maxPerHour },
+          forms: { ...service.options_.forms, maxPerHour },
         })
       }
 
