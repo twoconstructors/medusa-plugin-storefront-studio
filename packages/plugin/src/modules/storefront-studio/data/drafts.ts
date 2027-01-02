@@ -22,15 +22,15 @@ import {
   RevisionConflictError,
 } from "../domain/errors"
 import { toAddresses, translatedRowIds, type Addresses } from "../domain/live"
-import { isDefaultSlot, slotOf, type PlacementSummary } from "../domain/placements"
-import type { TextState } from "../domain/texts"
-import { lockAddresses } from "./addresses"
 import {
-  checkIds_,
-  refuseIds,
-  withIds,
-  type ContentWithIds,
-} from "./content-ids"
+  isDefaultSlot,
+  slotOf,
+  type PlacementSummary,
+} from "../domain/placements"
+import type { TextState } from "../domain/texts"
+import { withColumns, type ContentWithIds } from "../domain/version-columns"
+import { lockAddresses } from "./addresses"
+import { checkIds_, refuseIds, withIds } from "./content-ids"
 import {
   findEntry,
   findRecordEntry,
@@ -173,9 +173,7 @@ export async function createEntry_(
       entry_id: entry.id,
       status: "draft",
       revision: 1,
-      title: content.title,
-      slug: content.slug,
-      content,
+      ...withColumns(type, content),
       created_by: input.user_id,
       updated_by: input.user_id,
     },
@@ -296,9 +294,7 @@ export async function saveDraft_(
     {
       id: draft.id,
       revision,
-      title: content.title,
-      slug: content.slug,
-      content,
+      ...withColumns(entry.type, content),
       updated_by: input.user_id,
     },
     sharedContext
@@ -328,11 +324,7 @@ export async function undoSaveDraft_(
 ): Promise<void> {
   const images = await lockImages(imageIds, sharedContext)
   const draft = await lockDraft_(internals, previous.entry_id, sharedContext)
-  const entry = await findEntry(
-    internals,
-    previous.entry_id,
-    sharedContext
-  )
+  const entry = await findEntry(internals, previous.entry_id, sharedContext)
   if (!entry || draft?.revision !== previous.saved_revision) {
     return
   }
@@ -340,9 +332,7 @@ export async function undoSaveDraft_(
     {
       id: draft.id,
       revision: previous.saved_revision + 1,
-      title: previous.content.title,
-      slug: previous.content.slug,
-      content: previous.content,
+      ...withColumns(entry.type, previous.content),
       updated_by: previous.updated_by,
     },
     sharedContext

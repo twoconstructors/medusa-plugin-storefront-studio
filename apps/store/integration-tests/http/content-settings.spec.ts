@@ -171,7 +171,7 @@ medusaIntegrationTestRunner({
     /** Adds an image without a file: this is not about files. */
     const addImage = async (name: string): Promise<string> =>
       (
-        await service().addImage({
+        await service().createImage({
           id: `sfimage_${name}`,
           file_id: `file_${name}`,
           url: `https://files.example.com/${name}`,
@@ -368,8 +368,8 @@ medusaIntegrationTestRunner({
         )
         await holder.raw(
           `insert into storefront_studio_entry_version
-             (id, entry_id, status, revision, title, slug, content)
-           values ('sfver_other', 'sfentry_other', 'draft', 1, '', '', ?)`,
+             (id, entry_id, status, revision, title, slug, entry_ids, block_ids, content)
+           values ('sfver_other', 'sfentry_other', 'draft', 1, '', '', '{}', '{}', ?)`,
           [JSON.stringify({ title: "", slug: "", fields: {}, blocks: [] })]
         )
         await holder.raw(
@@ -551,8 +551,8 @@ medusaIntegrationTestRunner({
         )
         await dbConnection.raw(
           `insert into storefront_studio_entry_version
-             (id, entry_id, status, revision, title, slug, content)
-           values ('sfver_other', 'sfentry_other', 'draft', 1, '', '', ?)`,
+             (id, entry_id, status, revision, title, slug, entry_ids, block_ids, content)
+           values ('sfver_other', 'sfentry_other', 'draft', 1, '', '', '{}', '{sfsocial_other}', ?)`,
           [
             JSON.stringify({
               fields: { social_links: [link("x", { id: "sfsocial_other" })] },

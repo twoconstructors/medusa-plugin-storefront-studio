@@ -11,6 +11,7 @@ export const StorefrontStudioPlacement = defineModel(
     sales_channel_id: model.text().nullable(),
   }
 ).indexes([
+  { on: ["entry_id"] },
   // Two, because a unique index does not take two `null`s for the same.
   { on: ["role"], unique: true, where: { sales_channel_id: null } },
   {

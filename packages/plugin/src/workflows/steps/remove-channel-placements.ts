@@ -12,7 +12,7 @@ export const removeChannelPlacementsStep = createStep(
     const service = container.resolve<StorefrontStudioService>(
       STOREFRONT_STUDIO_MODULE
     )
-    const removed = await service.removeChannelPlacements(channelId)
+    const removed = await service.deleteChannelPlacements(channelId)
     return new StepResponse(removed, removed)
   },
   putBackPlacements

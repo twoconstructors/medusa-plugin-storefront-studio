@@ -9,6 +9,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "medusa-plugin-storefront-studio/modules/storefront-studio"
+import { rowsOf } from "../rows"
 
 jest.setTimeout(120 * 1000)
 
@@ -400,7 +401,7 @@ medusaIntegrationTestRunner({
         })
         // Live addresses count too, also those of a language alone.
         const other = await create()
-        await service().createStorefrontStudioEntryLocales({
+        await rowsOf(service(), "EntryLocale").create({
           entry_id: other.entry.id,
           locale: "de-DE",
           slug: "ueber-uns-copy-2",

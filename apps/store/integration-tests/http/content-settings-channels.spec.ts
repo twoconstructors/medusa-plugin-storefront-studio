@@ -163,7 +163,7 @@ medusaIntegrationTestRunner({
     /** Adds an image without a file: this is not about files. */
     const addImage = async (name: string): Promise<string> =>
       (
-        await service().addImage({
+        await service().createImage({
           id: `sfimage_${name}`,
           file_id: `file_${name}`,
           url: `https://files.example.com/${name}`,
@@ -815,7 +815,7 @@ medusaIntegrationTestRunner({
         const page = await createHomepage(webshop)
         await create(webshop)
         const failing = jest
-          .spyOn(service(), "removeChannelPlacements")
+          .spyOn(service(), "deleteChannelPlacements")
           .mockRejectedValueOnce(new Error("It failed"))
 
         await deleteChannels(webshop)

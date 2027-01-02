@@ -19,10 +19,11 @@ import { slotOf } from "../domain/placements"
 import type { Internals } from "./internals"
 import { findPlacedEntryId } from "./placements"
 import { read } from "./sql"
+import { retrieveEntry_ } from "./versions"
 
 /* The content of an entry that is a copy. */
 
-export async function copyDefault(
+export async function copyDefault_(
   internals: Internals,
   type: string,
   sharedContext: Context
@@ -32,11 +33,11 @@ export async function copyDefault(
   if (id === undefined) {
     return undefined
   }
-  const { draft } = await internals.service.retrieveEntry(id, sharedContext)
+  const { draft } = await retrieveEntry_(internals, id, sharedContext)
   return copyOf(type, draft)
 }
 
-export async function copyOther(
+export async function copyOther_(
   internals: Internals,
   type: string,
   id: string,
@@ -53,16 +54,17 @@ export async function copyOther(
   if (!found) {
     return undefined
   }
-  const { draft } = await internals.service.retrieveEntry(id, sharedContext)
+  const { draft } = await retrieveEntry_(internals, id, sharedContext)
   return copyOf(type, draft)
 }
 
-export async function copyContent(
+export async function copyContent_(
   internals: Internals,
   id: string,
   sharedContext: Context
 ): Promise<{ type: string; content: DraftContent }> {
-  const { type, draft: current } = await internals.service.retrieveEntry(
+  const { type, draft: current } = await retrieveEntry_(
+    internals,
     id,
     sharedContext
   )
@@ -95,10 +97,9 @@ export async function copyContent(
          join storefront_studio_entry e on e.id = v.entry_id and e.deleted_at is null
          where v.status = 'draft' and v.deleted_at is null
        union
-       select e.type, t.value->>'slug' from storefront_studio_entry_version v
-         join storefront_studio_entry e on e.id = v.entry_id and e.deleted_at is null
-         cross join jsonb_each(v.content->'translations') t
-         where v.status = 'draft' and v.deleted_at is null
+       select e.type, t.slug from storefront_studio_entry_translation t
+         join storefront_studio_entry e on e.id = t.entry_id and e.deleted_at is null
+         where t.deleted_at is null
        union
        select type, slug from storefront_studio_entry where deleted_at is null
        union

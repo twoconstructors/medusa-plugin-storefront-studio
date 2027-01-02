@@ -9,7 +9,7 @@ import {
   type Schedule,
 } from "../domain/schedule"
 import type { Internals } from "./internals"
-import { read } from "./sql"
+import { read, readLocked, textArray } from "./sql"
 
 /* Finding and locking an entry, its draft and its last versions. */
 
@@ -49,7 +49,7 @@ export async function lockEntry_(
   sharedContext: Context
 ): Promise<EntryRow | undefined> {
   if (isStorableText(id)) {
-    await read(
+    await readLocked(
       "select id from storefront_studio_entry where id = ? and deleted_at is null for update",
       [id],
       sharedContext
@@ -65,7 +65,7 @@ export async function lockDraft_(
   entryId: string,
   sharedContext: Context
 ): Promise<VersionRow | undefined> {
-  await read(
+  await readLocked(
     `select id from storefront_studio_entry_version
      where entry_id = ? and status = 'draft' and deleted_at is null
      for update`,
@@ -105,16 +105,16 @@ export async function findRecordEntryId(
   return await findRecordEntry(type, recordId, sharedContext)
 }
 
-export async function findEntryTypes(
+export async function listEntryTypes(
   internals: Internals,
   ids: string[],
   sharedContext: Context
 ): Promise<{ id: string; type: string }[]> {
   return await read<{ id: string; type: string }>(
     `select id, type from storefront_studio_entry
-     where id in (select jsonb_array_elements_text(?::jsonb))
+     where id = any(?::text[])
        and deleted_at is null`,
-    [JSON.stringify(ids)],
+    [textArray(ids)],
     sharedContext
   )
 }
@@ -136,9 +136,9 @@ export async function historiesOf(
        starts_at, ends_at, refusal, created_at, created_by
      from storefront_studio_entry_version
      where status in ('published', 'scheduled') and deleted_at is null
-       and entry_id in (${entryIds.map(() => "?").join(", ")})
+       and entry_id = any(?::text[])
      order by entry_id, status, number desc`,
-    entryIds,
+    [textArray(entryIds)],
     sharedContext
   )
   const histories = new Map<string, EntryHistory>()

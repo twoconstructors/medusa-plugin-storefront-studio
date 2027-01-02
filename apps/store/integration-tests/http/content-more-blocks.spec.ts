@@ -105,7 +105,7 @@ medusaIntegrationTestRunner({
     const addImage = async (name: string) => {
       const { id } = await getContainer()
         .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-        .addImage({
+        .createImage({
           id: `sfimage_${name}`,
           file_id: `file_${name}`,
           url: `https://files.example.com/${name}.png`,

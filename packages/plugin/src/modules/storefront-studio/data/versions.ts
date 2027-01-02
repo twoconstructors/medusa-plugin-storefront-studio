@@ -22,7 +22,7 @@ import {
 } from "./entries"
 import type { Internals } from "./internals"
 import { findHomepageId, placementsOf } from "./placements"
-import { read } from "./sql"
+import { read, type Page } from "./sql"
 
 /* An entry with its draft, its history and the preview. */
 
@@ -57,12 +57,12 @@ export async function retrieveEntry_(
   )
 }
 
-export async function listVersions(
+export async function listAndCountVersions_(
   internals: Internals,
   entryId: string,
-  page: { offset: number; limit: number },
+  { skip, take }: Omit<Page, "order">,
   sharedContext: Context
-): Promise<{ versions: VersionSummary[]; count: number }> {
+): Promise<[versions: VersionSummary[], count: number]> {
   if (!(await findEntry(internals, entryId, sharedContext))) {
     throw notFound(entryId)
   }
@@ -79,19 +79,19 @@ export async function listVersions(
         "starts_at",
       ],
       order: { number: "DESC" },
-      skip: page.offset,
-      take: page.limit,
+      skip,
+      take,
     },
     sharedContext
   )
   const versions = await internals.repository.serialize<typeof found>(found)
-  return { versions: versions.map(toVersionSummary), count }
+  return [versions.map(toVersionSummary), count]
 }
 
 /** The largest number that the column can hold. */
 const MAX_INTEGER = 2 ** 31 - 1
 
-export async function retrieveVersion(
+export async function retrieveVersion_(
   internals: Internals,
   entryId: string,
   number: number,
@@ -173,7 +173,7 @@ export async function findPreview_(
   }
 }
 
-export async function lastPublishedFields(
+export async function findLastPublishedFields_(
   internals: Internals,
   id: string,
   sharedContext: Context

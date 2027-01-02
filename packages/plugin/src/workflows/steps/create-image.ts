@@ -54,7 +54,7 @@ export const createImageStep = createStep(
     try {
       const created = await container
         .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-        .addImage({ ...image, id, type, file_id, url })
+        .createImage({ ...image, id, type, file_id, url })
       return new StepResponse(created, id)
     } catch (error) {
       await undoFailedImage(container, id, file_id)

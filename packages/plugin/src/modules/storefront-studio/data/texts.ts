@@ -8,12 +8,17 @@ import {
   type StoredContent,
 } from "../../../definitions"
 import type { EntryRow } from "../domain/entries"
-import { NOT_LIVE, translatedRowIds, typeRowId, type LiveState } from "../domain/live"
+import {
+  NOT_LIVE,
+  translatedRowIds,
+  typeRowId,
+  type LiveState,
+} from "../domain/live"
 import type { TextState } from "../domain/texts"
 import { findEntry, lockEntry_ } from "./entries"
 import type { Internals } from "./internals"
-import { readLive_ } from "./live-rows"
-import { read, timeOf } from "./sql"
+import { readLive_, readShown_ } from "./live-rows"
+import { readLocked, timeOf } from "./sql"
 
 /* The texts of entries in Medusa, and the counts of their translations. */
 
@@ -60,7 +65,12 @@ export async function writeTranslationCounts_(
   const rows = countByLanguage(content, {
     type: definition && describeContentType(definition),
     blockTypes: [...blockTypesOf(type).values()].map(describeDefinition),
-  }).map((counts) => ({ ...counts, id: ids.get(counts.locale), entry_id }))
+  }).map((counts) => ({
+    ...counts,
+    id: ids.get(counts.locale),
+    entry_id,
+    slug: content.translations?.[counts.locale ?? ""]?.slug ?? "",
+  }))
   const kept = new Set(rows.map(({ id }) => id))
   await internals.translations.delete(
     current.flatMap(({ id }) => (kept.has(id) ? [] : [id])),
@@ -74,7 +84,7 @@ export async function addTranslationCounts_(
   sharedContext: Context
 ): Promise<number> {
   // With a lock, which gives the content that the last save left.
-  const drafts = await read<{
+  const drafts = await readLocked<{
     id: string
     type: string
     content: StoredContent
@@ -104,7 +114,7 @@ export async function readTextState_(
 ): Promise<TextState> {
   const entry = await findEntry(internals, id, sharedContext)
   const live = entry
-    ? await readLive_(internals, entry, sharedContext)
+    ? await readShown_(internals, entry, sharedContext)
     : NOT_LIVE
   return await textState_(internals, entry, live, [], sharedContext)
 }

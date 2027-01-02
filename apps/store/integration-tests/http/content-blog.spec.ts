@@ -28,14 +28,21 @@ const DAY = "2026-12-12"
 
 type Updates = Record<"up" | "down", () => Promise<void>>
 
-/** The update that moved the categories of a post out of its row. No entry point has it. */
-const toJoinTable: new () => Updates = require(
-  join(
-    dirname(require.resolve("medusa-plugin-storefront-studio/package.json")),
-    ".medusa/server/src/modules/storefront-studio/migrations",
-    "Migration20270101084656"
-  )
-).Migration20270101084656
+/** An update of the tables. No entry point has them. */
+const migration = (name: string): new () => Updates =>
+  require(
+    join(
+      dirname(require.resolve("medusa-plugin-storefront-studio/package.json")),
+      ".medusa/server/src/modules/storefront-studio/migrations",
+      name
+    )
+  )[name]
+
+/** The update that moved the categories of a post out of its row. */
+const toJoinTable = migration("Migration20270101084656")
+
+/** The one that gave a version columns for parts of its content. */
+const toColumns = migration("Migration20270102162006")
 
 /** What happens between a publish and the later step that fails. */
 let meanwhile: () => Promise<unknown> = async () => undefined
@@ -148,6 +155,19 @@ medusaIntegrationTestRunner({
     }
     const list = async (query: string): Promise<Row> =>
       (await answer(api.get(`${ENTRIES}?${query}`, admin))).data
+    const run = async (
+      { prototype }: new () => Updates,
+      direction: "up" | "down"
+    ) => {
+      const queries: string[] = []
+      const update: Updates = Object.assign(Object.create(prototype), {
+        addSql: (query: string) => queries.push(query),
+      })
+      await update[direction]()
+      for (const query of queries) {
+        await dbConnection.raw(query)
+      }
+    }
 
     beforeEach(async () => {
       const container = getContainer()
@@ -631,19 +651,7 @@ medusaIntegrationTestRunner({
         const two = await livePost("two", { categories: [care.id] })
         await livePost("none")
         await createPost("draft", { categories: [care.id] })
-        const run = async (direction: "up" | "down") => {
-          const queries: string[] = []
-          const migration: Updates = Object.assign(
-            Object.create(toJoinTable.prototype),
-            { addSql: (query: string) => queries.push(query) }
-          )
-          await migration[direction]()
-          for (const query of queries) {
-            await dbConnection.raw(query)
-          }
-        }
-
-        await run("down")
+        await run(toJoinTable, "down")
         // As it was before: the id of a category that was deleted stayed, and a
         // page is none.
         await dbConnection.raw(
@@ -654,7 +662,7 @@ medusaIntegrationTestRunner({
         await dbConnection.raw("delete from storefront_studio_entry where id = ?", [
           gone.id,
         ])
-        await run("up")
+        await run(toJoinTable, "up")
 
         expect(await stored()).toEqual(
           expect.arrayContaining([
@@ -822,7 +830,7 @@ medusaIntegrationTestRunner({
         const service: StorefrontStudioService = getContainer().resolve(
           STOREFRONT_STUDIO_MODULE
         )
-        const cover = await service.addImage({
+        const cover = await service.createImage({
           id: "sfimage_cover",
           file_id: "file_cover",
           url: "https://files.example.com/cover.png",
@@ -902,6 +910,75 @@ medusaIntegrationTestRunner({
           ["Care", 1],
           ["News", 1],
         ])
+      })
+
+      it("reads columns that an update fills as a save does", async () => {
+        const care = await category("Care", "Pflege")
+        const post = await livePost(
+          "one",
+          { categories: [care.id], date: DAY },
+          {
+            sales_channel_ids: [webshop],
+            translations: { [DE]: { slug: "eins" } },
+            blocks: [
+              {
+                type: "faq",
+                fields: {
+                  questions: [
+                    { fields: { question: "Warm?", answer: "Cold." } },
+                  ],
+                },
+              },
+            ],
+          }
+        )
+        await change(`/${post.id}/schedule`, {
+          revision: post.draft.revision,
+          starts_at: "2099-01-01T00:00:00.000Z",
+        })
+        const settings = await change("", { type: "settings" })
+        await change(`/${settings.id}`, {
+          revision: settings.draft.revision,
+          fields: {
+            site_name: "Shop",
+            social_links: [{ fields: { link: "https://a.com" } }],
+          },
+        })
+        const stored = async () => {
+          const { rows: versions } = await dbConnection.raw(
+            `select e.type, v.status, v.sales_channel_ids, v.date, v.entry_ids,
+               array(select unnest(v.block_ids) order by 1) as block_ids
+             from storefront_studio_entry_version v
+             join storefront_studio_entry e on e.id = v.entry_id
+             order by v.id`
+          )
+          const { rows: translations } = await dbConnection.raw(
+            "select id, slug from storefront_studio_entry_translation order by id"
+          )
+          return { versions, translations }
+        }
+        const before = await stored()
+        const [draft] = before.versions.filter(
+          ({ type, status }: Row) => type === "post" && status === "draft"
+        )
+        const [block] = post.draft.blocks
+        expect(draft).toMatchObject({
+          sales_channel_ids: [webshop],
+          date: DAY,
+          entry_ids: [care.id],
+          block_ids: [block.id, block.fields.questions[0].id].sort(),
+        })
+        expect(before.translations.map(({ slug }: Row) => slug)).toEqual(
+          expect.arrayContaining(["eins", "pflege"])
+        )
+        expect(before.versions.map(({ status }: Row) => status)).toContain(
+          "scheduled"
+        )
+
+        await run(toColumns, "down")
+        await run(toColumns, "up")
+
+        expect(await stored()).toEqual(before)
       })
 
       it("has the description of a category", async () => {

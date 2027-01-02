@@ -506,7 +506,7 @@ medusaIntegrationTestRunner({
       const service = getContainer().resolve<StorefrontStudioService>(
         STOREFRONT_STUDIO_MODULE
       )
-      await service.addImage({
+      await service.createImage({
         id: "sfimage_shop",
         file_id: "shop",
         url: "https://files.example.com/shop.png",

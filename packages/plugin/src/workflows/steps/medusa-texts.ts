@@ -4,7 +4,10 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "../../modules/storefront-studio"
-import type { Draft, EntryWith } from "../../modules/storefront-studio/domain/entries"
+import type {
+  Draft,
+  EntryWith,
+} from "../../modules/storefront-studio/domain/entries"
 import { InvalidContentError } from "../../modules/storefront-studio/domain/errors"
 import {
   translatedRowIds,
@@ -34,34 +37,6 @@ import {
 
 const serviceOf = (container: MedusaContainer) =>
   container.resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-
-/** After this time, the next one no longer waits for one that hangs. */
-const MAX_WAIT = 60 * 1000
-
-let last: Promise<unknown> = Promise.resolve()
-
-/**
- * One after the other on each server: many publishes at once could otherwise
- * hold every connection, and each would wait for its second one. `inTurn` limits
- * the changes that wait for the lock of the entry that is being written.
- */
-export function oneAtATime<Result>(
-  run: () => Promise<Result>
-): Promise<Result> {
-  const result = last.then(run)
-  last = last.then(
-    () =>
-      new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, MAX_WAIT)
-        const end = () => {
-          clearTimeout(timer)
-          resolve()
-        }
-        result.then(end, end)
-      })
-  )
-  return result
-}
 
 /**
  * The live texts of an entry that were edited in Medusa. Without those of fields
@@ -116,12 +91,10 @@ async function findEdits(
     // They can be the texts of a publish that is writing them right now, so look
     // again when nobody is.
     const lock: LiveChange = { entry_id: id, changed_at: null, row_ids: [] }
-    await oneAtATime(() =>
-      service.changeTexts(lock, async (state) => {
-        edits = await find(state)
-        return false
-      })
-    )
+    await service.changeTexts(lock, async (state) => {
+      edits = await find(state)
+      return false
+    })
   }
   return edits
 }
@@ -142,34 +115,32 @@ export async function writePublishedTexts(
 ): Promise<WrittenTexts> {
   const wasLive = previous.live.published_at !== null
   let changes: TextChange[] = []
-  const changedAt = await oneAtATime(() =>
-    serviceOf(container).changeTexts(
-      toLiveChange(previous),
-      async (state, isCurrent) => {
-        const { live } = state
-        const publishes = live !== null && isCurrent
-        const medusa = await readMedusa(
-          container,
-          publishes ? rowIds(state, live) : state.gone_ids,
-          true
-        )
-        const compared = publishes ? compareTexts(state, live, medusa.texts) : []
-        const unsettled = compared.filter(
-          (text) => wasLive && text.is_edited && !text.is_settled
-        )
-        const refused = unsettled.filter(medusa.isServed)
-        if (refused.length > 0) {
-          throw new InvalidContentError(editErrors(refused))
-        }
-        changes = [
-          ...changesTo(compared.filter((text) => !unsettled.includes(text))),
-          ...removals(medusa.texts, state.gone_ids),
-        ]
-        onChange(changes)
-        await writeMedusa(container, medusa.texts, changes, state.gone_ids)
-        return publishes
+  const changedAt = await serviceOf(container).changeTexts(
+    toLiveChange(previous),
+    async (state, isCurrent) => {
+      const { live } = state
+      const publishes = live !== null && isCurrent
+      const medusa = await readMedusa(
+        container,
+        publishes ? rowIds(state, live) : state.gone_ids,
+        true
+      )
+      const compared = publishes ? compareTexts(state, live, medusa.texts) : []
+      const unsettled = compared.filter(
+        (text) => wasLive && text.is_edited && !text.is_settled
+      )
+      const refused = unsettled.filter(medusa.isServed)
+      if (refused.length > 0) {
+        throw new InvalidContentError(editErrors(refused))
       }
-    )
+      changes = [
+        ...changesTo(compared.filter((text) => !unsettled.includes(text))),
+        ...removals(medusa.texts, state.gone_ids),
+      ]
+      onChange(changes)
+      await writeMedusa(container, medusa.texts, changes, state.gone_ids)
+      return publishes
+    }
   )
   return {
     previous: { ...previous, changed_at: changedAt ?? previous.changed_at },
@@ -186,11 +157,12 @@ export async function removeUnpublishedTexts(
   previous: PreviousLive,
   onChange: (changes: TextChange[]) => void
 ): Promise<void> {
-  await oneAtATime(() =>
-    serviceOf(container).changeTexts(toLiveChange(previous), async (state) => {
+  await serviceOf(container).changeTexts(
+    toLiveChange(previous),
+    async (state) => {
       onChange(await removeGoneTexts(container, state))
       return false
-    })
+    }
   )
 }
 
@@ -203,8 +175,9 @@ export async function undoLiveChange(
   container: MedusaContainer,
   { previous, changes }: WrittenTexts
 ): Promise<void> {
-  await oneAtATime(() =>
-    serviceOf(container).undoLiveChange(previous, async (state, isUndone) => {
+  await serviceOf(container).undoLiveChange(
+    previous,
+    async (state, isUndone) => {
       try {
         if (isUndone) {
           await putBack(container, changes, state.gone_ids)
@@ -214,7 +187,7 @@ export async function undoLiveChange(
         logFailedUndo(container, previous.entry_id, error)
         return false
       }
-    })
+    }
   )
 }
 
@@ -230,31 +203,33 @@ export async function deleteWithTexts<Result>(
   let changedAt: TextState["changed_at"] = null
   let changes: TextChange[] = []
   try {
-    return await oneAtATime(() =>
-      remove(async (state) => {
-        changedAt = state.changed_at
-        const medusa = await readMedusa(container, state.gone_ids, true)
-        changes = removals(medusa.texts, state.gone_ids)
-        await writeMedusa(container, medusa.texts, [], state.gone_ids)
-      })
-    )
+    return await remove(async (state) => {
+      changedAt = state.changed_at
+      const medusa = await readMedusa(container, state.gone_ids, true)
+      changes = removals(medusa.texts, state.gone_ids)
+      await writeMedusa(container, medusa.texts, [], state.gone_ids)
+    })
   } catch (error) {
     if (changes.length > 0) {
       const change = { entry_id: id, changed_at: changedAt, row_ids: [] }
-      await oneAtATime(() =>
-        serviceOf(container).changeTexts(change, async (_state, isCurrent) => {
+      await serviceOf(container)
+        .changeTexts(change, async (_state, isCurrent) => {
           if (isCurrent) {
             await putBack(container, changes, [])
           }
           return false
         })
-      ).catch((failure) => logFailedUndo(container, id, failure))
+        .catch((failure) => logFailedUndo(container, id, failure))
     }
     throw error
   }
 }
 
-function toLiveChange({ entry_id, changed_at, live }: PreviousLive): LiveChange {
+function toLiveChange({
+  entry_id,
+  changed_at,
+  live,
+}: PreviousLive): LiveChange {
   return { entry_id, changed_at, row_ids: translatedRowIds(entry_id, live) }
 }
 

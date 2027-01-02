@@ -20,10 +20,7 @@ export async function GET(
   const { id } = req.params
   const redirect = await req.scope
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    .findRedirect(id)
-  if (!redirect) {
-    throw redirectNotFound(id)
-  }
+    .retrieveRedirect(id)
   const [described] = await withHiddenBy(req, [redirect])
   res.json({ redirect: described })
 }

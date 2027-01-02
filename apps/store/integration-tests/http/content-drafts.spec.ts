@@ -22,6 +22,7 @@ import {
   storefrontStudioCreateEntryWorkflow,
   storefrontStudioSaveDraftWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import { NO_IDS, rowsOf } from "../rows"
 
 jest.setTimeout(120 * 1000)
 
@@ -573,7 +574,7 @@ medusaIntegrationTestRunner({
     describe("an entry that is live", () => {
       /** Publishing comes later, so this writes what it will leave behind. */
       const publish = async (entry: { id: string }, slug: string) => {
-        await service().updateStorefrontStudioEntries({
+        await rowsOf(service(), "Entry").update({
           id: entry.id,
           title: "Live",
           slug,
@@ -583,7 +584,8 @@ medusaIntegrationTestRunner({
           [1, 9],
           [2, 1],
         ]) {
-          await service().createStorefrontStudioEntryVersions({
+          await rowsOf(service(), "EntryVersion").create({
+            ...NO_IDS,
             entry_id: entry.id,
             status: "published",
             number,
@@ -802,45 +804,45 @@ medusaIntegrationTestRunner({
         const { id } = await create({ title: "Published in between" })
         const other = await create({ title: "Other" })
         for (const entry_id of [id, other.id]) {
-          await service().createStorefrontStudioPages({ entry_id })
-          await service().createStorefrontStudioProductDescriptions({
+          await rowsOf(service(), "Page").create({ entry_id })
+          await rowsOf(service(), "ProductDescription").create({
             entry_id,
             description: "",
           })
-          await service().createStorefrontStudioCollectionContents({ entry_id })
-          await service().createStorefrontStudioCategoryContents({ entry_id })
-          await service().createStorefrontStudioSettings({
+          await rowsOf(service(), "CollectionContent").create({ entry_id })
+          await rowsOf(service(), "CategoryContent").create({ entry_id })
+          await rowsOf(service(), "Settings").create({
             entry_id,
             site_name: "",
           })
-          await service().createStorefrontStudioMenus({ entry_id })
-          await service().createStorefrontStudioPosts({ entry_id })
-          await service().createStorefrontStudioPostInCategories({
+          await rowsOf(service(), "Menu").create({ entry_id })
+          await rowsOf(service(), "Post").create({ entry_id })
+          await rowsOf(service(), "PostInCategory").create({
             entry_id,
             category_id: entry_id,
             rank: 0,
           })
-          await service().createStorefrontStudioPostCategories({ entry_id })
-          await service().createStorefrontStudioRichTexts({
+          await rowsOf(service(), "PostCategory").create({ entry_id })
+          await rowsOf(service(), "RichText").create({
             entry_id,
             rank: 0,
             content: "",
           })
-          await service().createStorefrontStudioEntryLocales({
+          await rowsOf(service(), "EntryLocale").create({
             entry_id,
             locale: "lv-LV",
           })
-          await service().createStorefrontStudioEntryChannels({
+          await rowsOf(service(), "EntryChannel").create({
             entry_id,
             sales_channel_id: "sc_1",
           })
-          await service().createStorefrontStudioOldAddresses({
+          await rowsOf(service(), "OldAddress").create({
             entry_id,
             locale: null,
             slug: `old-${entry_id}`,
             stopped_at: new Date(),
           })
-          await service().createStorefrontStudioImageUsages({
+          await rowsOf(service(), "ImageUsage").create({
             entry_id,
             image_id: "image_1",
             version_id: `version_of_${entry_id}`,
@@ -876,13 +878,13 @@ medusaIntegrationTestRunner({
         }
 
         // Only the other one: an entry with a placement is not deleted.
-        await service().createStorefrontStudioPlacements({
+        await rowsOf(service(), "Placement").create({
           entry_id: other.id,
           role: "homepage",
           sales_channel_id: null,
         })
 
-        await service().removeCreatedEntry(id)
+        await service().undoCreateEntry(id)
 
         const { rows: tables } = await dbConnection.raw(
           `select table_name as name from information_schema.columns

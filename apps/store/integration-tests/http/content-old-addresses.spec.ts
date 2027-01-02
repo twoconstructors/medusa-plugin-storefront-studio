@@ -552,9 +552,9 @@ medusaIntegrationTestRunner({
         )
         await dbConnection.raw(
           `insert into storefront_studio_entry_version
-             (id, entry_id, status, number, revision, title, slug, content)
+             (id, entry_id, status, number, revision, title, slug, entry_ids, block_ids, content)
            select 'version_' || n, 'entry_' || n, 'published', 1, 1, 'Page',
-             'page-' || n, '{"title":"Page","fields":{},"blocks":[]}'
+             'page-' || n, '{}', '{}', '{"title":"Page","fields":{},"blocks":[]}'
            from generate_series(1, 230) n`
         )
 

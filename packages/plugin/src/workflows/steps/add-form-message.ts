@@ -14,7 +14,7 @@ export const addFormMessageStep = createStep(
   async (message: NewFormMessage, { container }) => {
     const id = await container
       .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-      .addFormMessage(message)
+      .createFormMessage(message)
       .catch((error: unknown) => {
         throw error instanceof TooManyMessagesError
           ? error

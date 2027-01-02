@@ -12,7 +12,6 @@ import { channelsOf } from "../../../../utils/store-channels"
 import { languagesOf } from "../../../../utils/store-languages"
 import {
   addressedTypeOf,
-  notLive,
   toStoreEntries,
   type StoreEntryList,
 } from "../store-entry"
@@ -36,16 +35,15 @@ export async function GET(
   const service = req.scope.resolve<StorefrontStudioService>(
     STOREFRONT_STUDIO_MODULE
   )
-  const found = await service.listLiveEntries(
-    type,
-    channelIds,
-    languages.locale,
-    { offset, limit, category }
+  const [entries, count] = await service.listAndCountLiveEntries(
+    {
+      type,
+      sales_channel_ids: channelIds,
+      locale: languages.locale,
+      category,
+    },
+    { skip: offset, take: limit }
   )
-  if (!found) {
-    throw notLive()
-  }
-  const { entries, count } = found
   res.json({
     entries: await toStoreEntries(req.scope, entries, languages, channelIds),
     count,

@@ -4,6 +4,12 @@ Both packages are a beta until `1.0.0`: any API can change between versions. Eac
 
 ## Unreleased
 
+**To update from 0.4.0,** run `npx medusa db:migrate`. It fills new columns for every draft and version, which takes seconds for some ten thousand of them.
+
+- **Breaking, only if your code calls the plugin's service itself:** its methods have the names and answers that Medusa's own have, such as `listAndCountEntries(filters, { order, skip, take }, locales)`, which returns `[entries, count]`, in place of `listEntries`. **The methods that Medusa generates for writing rows,** such as `createStorefrontStudioEntries` or `deleteStorefrontStudioPages`, **fail now,** because they skipped every check and left content that could not be read or published. **Use the plugin's workflows.** What [the README lists as public](packages/plugin/README.md#public-api), `findFormMessage` among it, and every route and workflow stay as they are (D39).
+- **Faster with much content.** With 4,000 entries and 20,000 redirects, the admin's lists take a third of the time, the posts of a category a sixth, and a page of the Store API half. A save with a new block took 0.7 seconds there and adding a redirect 0.1, and both take a few milliseconds now (D39).
+- **The categories of a post and the products of an entry are relations of the plugin's data models,** so `query.graph` can read them, such as `in_categories.category_id` of `storefront_studio_entry` (D39).
+
 ## 0.4.0 (2027-01-02)
 
 The fourth release: limits and cleaning up for contact forms, deleting several redirects or messages at once, settings that follow the chosen language, and a permission for content in stores with Medusa's roles.

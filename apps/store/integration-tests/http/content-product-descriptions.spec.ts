@@ -24,6 +24,7 @@ import {
   storefrontStudioPublishEntryWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import { rowsOf } from "../rows"
 
 jest.setTimeout(120 * 1000)
 
@@ -436,8 +437,8 @@ medusaIntegrationTestRunner({
         )
         await holder.raw(
           `insert into storefront_studio_entry_version
-             (id, entry_id, status, revision, title, slug, content)
-           values ('sfver_other', 'sfentry_other', 'draft', 1, '', '', ?)`,
+             (id, entry_id, status, revision, title, slug, entry_ids, block_ids, content)
+           values ('sfver_other', 'sfentry_other', 'draft', 1, '', '', '{}', '{}', ?)`,
           [JSON.stringify({ title: "", slug: "", fields: {}, blocks: [] })]
         )
         expect({ waiting, isDone }).toEqual({ waiting: 1, isDone: false })
@@ -896,7 +897,7 @@ medusaIntegrationTestRunner({
     })
 
     it("is named where an image of it is in use", async () => {
-      const [{ id: image }] = await service().createStorefrontStudioImages([
+      const [{ id: image }] = await rowsOf(service(), "Image").create([
         {
           file_id: "linen.png",
           url: "https://example.com/linen.png",

@@ -595,13 +595,13 @@ medusaIntegrationTestRunner({
       )
       await dbConnection.raw(
         `insert into storefront_studio_entry_version
-           (id, entry_id, number, status, revision, title, slug, content)
+           (id, entry_id, number, status, revision, title, slug, entry_ids, block_ids, content)
          select 'sfver_' || n || '_' || number, 'sfentry_' || n,
            nullif(number, 0),
            case when number = 0 then 'draft' else 'published' end,
            -- The draft of every third one was saved after its last publish.
            case when number = 0 then 3 + (n % 3 = 2)::int else number end,
-           '', '', ?::jsonb
+           '', '', '{}', '{}', ?::jsonb
          from generate_series(1, 10000) n, generate_series(0, 3) number
          where number = 0 or n % 3 > 0`,
         [

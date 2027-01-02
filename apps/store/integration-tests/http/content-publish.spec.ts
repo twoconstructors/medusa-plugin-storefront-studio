@@ -16,6 +16,7 @@ import {
   storefrontStudioPublishEntryWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import { NO_IDS, rowsOf } from "../rows"
 
 jest.setTimeout(120 * 1000)
 
@@ -933,7 +934,8 @@ medusaIntegrationTestRunner({
 
       it("keeps a block that no longer exists, and warns", async () => {
         const { id } = await createLive("One", "one")
-        await service().createStorefrontStudioEntryVersions({
+        await rowsOf(service(), "EntryVersion").create({
+          ...NO_IDS,
           entry_id: id,
           status: "published",
           number: 2,
@@ -984,11 +986,11 @@ medusaIntegrationTestRunner({
         const { id } = await createLive("About", "about", body)
         const other = await createLive("Other", "other", body)
         for (const entry_id of [id, other.id]) {
-          await service().createStorefrontStudioEntryLocales({
+          await rowsOf(service(), "EntryLocale").create({
             entry_id,
             locale: "lv-LV",
           })
-          await service().createStorefrontStudioEntryChannels({
+          await rowsOf(service(), "EntryChannel").create({
             entry_id,
             sales_channel_id: "sc_1",
           })

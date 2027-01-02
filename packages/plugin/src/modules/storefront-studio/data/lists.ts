@@ -25,61 +25,47 @@ import { historiesOf } from "./entries"
 import { urlsOfImages } from "./images"
 import type { Internals } from "./internals"
 import { placementsByEntry } from "./placements"
-import { addDates, containing, read, textArray } from "./sql"
+import {
+  addDates,
+  containing,
+  read,
+  readPage_,
+  textArray,
+  type Page,
+  type Selection,
+} from "./sql"
 
 /* The lists of the admin. */
 
-export async function listEntries_(
+export async function listAndCountEntries_(
   internals: Internals,
   filters: EntryFilters,
-  page: { order: EntryOrder; offset: number; limit: number },
+  page: Page<EntryOrder>,
   locales: string[],
   sharedContext: Context
-): Promise<{ entries: ListedEntry[]; count: number }> {
-  const { conditions, values } = entryConditions(filters, locales)
-  const from = draftsWith(conditions)
-
-  const [{ count }] = await read<{ count: string }>(
-    `select count(*) as count ${from}`,
-    values,
+): Promise<[entries: ListedEntry[], count: number]> {
+  const [found, count] = await readPage_<{ id: string }>(
+    internals,
+    "e.id",
+    draftsPassing(filters, locales),
+    { ...page, order: `${sortedBy[page.order]}, v.id desc` },
     sharedContext
   )
-  const listing = [...contentTypes.values()].flatMap(({ type, listed }) =>
-    listed ? [type] : []
-  )
-  const rows = await read<
-    { id: string; type: string; fields: DraftContent["fields"] | null } & Pick<
-      ListedDraft,
-      "sales_channel_ids" | "item_count"
-    >
-  >(
-    `select e.id, e.type, v.content->'sales_channel_ids' as sales_channel_ids,
-       (
-         select sum(jsonb_array_length(value))::int
-         from jsonb_each(v.content->'fields')
-         where jsonb_typeof(value) = 'array'
-       ) as item_count,
-       case when e.type = any(${textArray(listing)})
-         then v.content->'fields' end as fields ${from}
-     order by ${sortedBy[page.order]}, v.id desc limit ? offset ?`,
-    [...listing, ...values, page.limit, page.offset],
-    sharedContext
-  )
-
-  const ids = rows.map(({ id }) => id)
+  const ids = found.map(({ id }) => id)
   const entries = await internals.list(
     internals.entries,
     { id: ids },
     {},
     sharedContext
   )
+  const contents = await partsOfDrafts(ids, sharedContext)
   const postCounts = await countPosts(
     entries.flatMap(({ id, type }) => (type === POST_CATEGORY ? [id] : [])),
     sharedContext
   )
   const imageIds = new Map(
-    rows.flatMap(({ id, type, fields }): [string, string][] => {
-      const imageId = listedImageOf(type, fields)
+    entries.flatMap(({ id, type }): [string, string][] => {
+      const imageId = listedImageOf(type, contents.get(id)?.fields ?? null)
       return imageId ? [[id, imageId]] : []
     })
   )
@@ -93,6 +79,7 @@ export async function listEntries_(
         "revision",
         "title",
         "slug",
+        "sales_channel_ids",
         "updated_at",
         "updated_by",
       ],
@@ -105,42 +92,75 @@ export async function listEntries_(
 
   const entryById = new Map(entries.map((entry) => [entry.id, entry]))
   const draftById = new Map(drafts.map((draft) => [draft.entry_id, draft]))
-  return {
-    count: Number(count),
-    entries: rows.flatMap(({ id, sales_channel_ids, item_count, fields }) => {
-      const entry = entryById.get(id)
-      const draft = draftById.get(id)
-      const type = contentTypes.get(entry?.type ?? "")
-      const listed = type?.listed ?? []
-      return entry && draft
-        ? [
-            {
-              ...toEntry(
-                entry,
-                {
-                  ...toDraftSummary(draft),
-                  sales_channel_ids,
-                  // Chosen entries are a list too, but none of items.
-                  item_count:
-                    type && listsOf(type).length === 0 ? null : item_count,
-                  fields: Object.fromEntries(
-                    Object.entries(fields ?? {}).filter(([name]) =>
-                      listed.includes(name)
-                    )
-                  ),
-                },
-                histories.get(id) ?? {},
-                placements.get(id) ?? []
-              ),
-              translation_status: statuses.get(id) ?? [],
-              post_count:
-                entry.type === POST_CATEGORY ? (postCounts.get(id) ?? 0) : null,
-              image_url: imageUrls.get(imageIds.get(id) ?? "") ?? null,
-            },
-          ]
-        : []
-    }),
-  }
+  const listed = ids.flatMap((id): ListedEntry[] => {
+    const entry = entryById.get(id)
+    const draft = draftById.get(id)
+    const type = contentTypes.get(entry?.type ?? "")
+    const { fields, item_count = null } = contents.get(id) ?? {}
+    return entry && draft
+      ? [
+          {
+            ...toEntry(
+              entry,
+              {
+                ...toDraftSummary(draft),
+                sales_channel_ids: draft.sales_channel_ids ?? null,
+                // Chosen entries are a list too, but none of items.
+                item_count:
+                  type && listsOf(type).length === 0 ? null : item_count,
+                fields: Object.fromEntries(
+                  Object.entries(fields ?? {}).filter(([name]) =>
+                    type?.listed?.includes(name)
+                  )
+                ),
+              },
+              histories.get(id) ?? {},
+              placements.get(id) ?? []
+            ),
+            translation_status: statuses.get(id) ?? [],
+            post_count:
+              entry.type === POST_CATEGORY ? (postCounts.get(id) ?? 0) : null,
+            image_url: imageUrls.get(imageIds.get(id) ?? "") ?? null,
+          },
+        ]
+      : []
+  })
+  return [listed, count]
+}
+
+/** What a list needs of the content of drafts, which are those of one page. */
+async function partsOfDrafts(
+  ids: string[],
+  sharedContext: Context
+): Promise<
+  Map<
+    string,
+    { fields: DraftContent["fields"] | null } & Pick<ListedDraft, "item_count">
+  >
+> {
+  const listing = [...contentTypes.values()].flatMap(({ type, listed }) =>
+    listed ? [type] : []
+  )
+  const rows = await read<
+    {
+      entry_id: string
+      fields: DraftContent["fields"] | null
+    } & Pick<ListedDraft, "item_count">
+  >(
+    `select v.entry_id, (
+         select sum(jsonb_array_length(value))::int
+         from jsonb_each(v.content->'fields')
+         where jsonb_typeof(value) = 'array'
+       ) as item_count,
+       case when e.type = any(?::text[]) then v.content->'fields' end as fields
+     from storefront_studio_entry_version v
+     join storefront_studio_entry e on e.id = v.entry_id
+     where v.entry_id = any(?::text[]) and v.status = 'draft'
+       and v.deleted_at is null`,
+    [textArray(listing), textArray(ids)],
+    sharedContext
+  )
+  return new Map(rows.map(({ entry_id, ...parts }) => [entry_id, parts]))
 }
 
 export async function listRecordIds(
@@ -149,9 +169,9 @@ export async function listRecordIds(
   statuses: EntryMark[],
   sharedContext: Context
 ): Promise<string[]> {
-  const { conditions, values } = entryConditions({ type, status: statuses }, [])
+  const { from, values } = draftsPassing({ type, status: statuses }, [])
   const rows = await read<{ record_id: string }>(
-    `select e.record_id ${draftsWith(conditions)} and e.record_id is not null`,
+    `select e.record_id ${from} and e.record_id is not null`,
     values,
     sharedContext
   )
@@ -165,10 +185,10 @@ export async function listRecordEntries_(
   locales: string[],
   sharedContext: Context
 ): Promise<RecordEntry[]> {
-  const { entries } = await listEntries_(
+  const [entries] = await listAndCountEntries_(
     internals,
     { type, record_id: recordIds },
-    { order: "created_at", offset: 0, limit: recordIds.length },
+    { order: "created_at", skip: 0, take: recordIds.length },
     locales,
     sharedContext
   )
@@ -180,9 +200,9 @@ export async function listRecordEntries_(
     `select entry_id, content->'fields' as fields,
        jsonb_path_query_array(content, '$.blocks[*].type') as block_types
      from storefront_studio_entry_version
-     where entry_id = any(${textArray(ids)}) and status = 'draft'
+     where entry_id = any(?::text[]) and status = 'draft'
        and deleted_at is null`,
-    ids,
+    [textArray(ids)],
     sharedContext
   )
   const contentById = new Map(
@@ -194,7 +214,7 @@ export async function listRecordEntries_(
   })
 }
 
-export async function findLinkedEntries(
+export async function listLinkedEntries_(
   internals: Internals,
   ids: string[],
   sharedContext: Context
@@ -214,15 +234,13 @@ export async function findLinkedEntries(
               else coalesce(e.slug, '') end as slug,
             case
               when e.published_at is null
-                then nullif(v.content->'sales_channel_ids', 'null')
+                then v.sales_channel_ids
               when e.all_channels then null
-              else (
-                select coalesce(
-                  jsonb_agg(c.sales_channel_id order by c.sales_channel_id),
-                  '[]'
-                )
+              else array(
+                select c.sales_channel_id
                 from storefront_studio_entry_channel c
                 where c.entry_id = e.id and c.deleted_at is null
+                order by c.sales_channel_id
               )
             end as sales_channel_ids,
             case when e.published_at is null
@@ -230,9 +248,9 @@ export async function findLinkedEntries(
      from storefront_studio_entry e
      join storefront_studio_entry_version v
        on v.entry_id = e.id and v.status = 'draft' and v.deleted_at is null
-     where e.id in (select jsonb_array_elements_text(?::jsonb))
+     where e.id = any(?::text[])
        and e.deleted_at is null`,
-    [HOMEPAGE, JSON.stringify(ids)],
+    [HOMEPAGE, textArray(ids)],
     sharedContext
   )
   const rows = await internals.list(
@@ -263,22 +281,24 @@ export async function findLinkedEntries(
   }))
 }
 
-/** In SQL, a column of the last published version of `v`'s entry. */
-const lastPublished = (column: "revision" | "refusal") => `(
-  select p.${column} from storefront_studio_entry_version p
+/** In SQL, as `last`: what its status needs of the last published version of `v`'s entry. */
+const withLastPublished = `left join lateral (
+  select p.revision, p.refusal from storefront_studio_entry_version p
   where p.entry_id = v.entry_id and p.status = 'published'
     -- For the index on it, which has only these.
     and p.number is not null and p.deleted_at is null
   order by p.number desc limit 1
-)`
+) last on true`
 
-/** The conditions in SQL for the entry `e` and its draft `v`, as in `toEntry`. */
+/**
+ * The conditions in SQL for the entry `e`, its draft `v` and `last`, as in `toEntry`.
+ */
 const hasStatus: Record<EntryStatus, string> = {
   draft: "e.published_at is null",
   published: `(e.published_at is not null
-    and v.revision = ${lastPublished("revision")})`,
+    and v.revision = last.revision)`,
   changed: `(e.published_at is not null
-    and v.revision is distinct from ${lastPublished("revision")})`,
+    and v.revision is distinct from last.revision)`,
 }
 
 const hasSchedule = (condition: string) => `exists (
@@ -288,7 +308,7 @@ const hasSchedule = (condition: string) => `exists (
 )`
 
 const isScheduleFailed = `(${hasSchedule("s.refusal is not null")}
-  or (e.published_at is not null and ${lastPublished("refusal")} is not null))`
+  or (e.published_at is not null and last.refusal is not null))`
 
 /** In SQL, whether the mark is the one that the entry `e` with its draft `v` has. */
 const hasMark = (mark: EntryMark): string =>
@@ -298,9 +318,6 @@ const hasMark = (mark: EntryMark): string =>
       ? `(${hasSchedule("true")} and not ${isScheduleFailed})`
       : `(${hasStatus[mark]} and not ${hasSchedule("true")} and not ${isScheduleFailed})`
 
-/** In SQL: a post gets its date with its first publish, so that comes last of all. */
-const dateOfDraft = `coalesce(nullif(v.content->'fields'->>'date', ''), '9999-12-31')`
-
 const sortedBy: Record<EntryOrder, string> = {
   // Otherwise capitals can come first.
   title: "lower(v.title)",
@@ -309,18 +326,17 @@ const sortedBy: Record<EntryOrder, string> = {
   "-created_at": "e.created_at desc",
   updated_at: "v.updated_at",
   "-updated_at": "v.updated_at desc",
-  date: `${dateOfDraft}, e.created_at`,
-  "-date": `${dateOfDraft} desc, e.created_at desc`,
+  // A post gets its date with its first publish, so one without comes last of all.
+  date: "v.date nulls last, e.created_at",
+  "-date": "v.date desc nulls first, e.created_at desc",
 }
 
 /**
- * In SQL, the `TranslationState` of `v`'s entry over these languages, with a
- * place for each of them. The row without a language counts when at least one of
+ * In SQL, the `TranslationState` of `v`'s entry over the languages in `?`. The row without a language counts when at least one of
  * them has none of its own. With no language on, nothing is left to translate.
  * `null` for a draft without counts, of which nobody knows.
  */
-function translationState(locales: string[]): string {
-  return `(
+const translationState = `(
     select case
       when not exists (
         select 1 from storefront_studio_entry_translation counted
@@ -331,7 +347,7 @@ function translationState(locales: string[]): string {
       when bool_and(t.total > 0 and t.missing = t.total) then 'not_started'
       else 'incomplete'
     end
-    from (select ${textArray(locales)} as locales) store
+    from (select ?::text[] as locales) store
     join storefront_studio_entry_translation t
       on t.entry_id = v.entry_id and t.is_enabled and t.deleted_at is null
         and (t.locale = any(store.locales) or (t.locale is null and (
@@ -340,25 +356,10 @@ function translationState(locales: string[]): string {
             and named.locale = any(store.locales)
         ) < cardinality(store.locales)))
   )`
-}
 
-/** In SQL, each entry `e` with its draft `v` that passes the conditions. */
-function draftsWith(conditions: string[]): string {
-  return `from storefront_studio_entry_version v
-    join storefront_studio_entry e on e.id = v.entry_id and e.deleted_at is null
-    where v.status = 'draft' and v.deleted_at is null
-      ${conditions.map((condition) => `and ${condition}`).join(" ")}`
-}
-
-/** The filters in SQL, for the entry `e` and its draft `v`. */
-function entryConditions(
-  filters: EntryFilters,
-  locales: string[]
-): {
-  conditions: string[]
-  values: string[]
-} {
-  const conditions: string[] = []
+/** In SQL, each entry `e` with its draft `v` that passes the filters. */
+function draftsPassing(filters: EntryFilters, locales: string[]): Selection {
+  const conditions = ["v.status = 'draft'", "v.deleted_at is null"]
   const values: string[] = []
   const add = (condition: string, ...itsValues: string[]) => {
     conditions.push(condition)
@@ -379,58 +380,58 @@ function entryConditions(
     add("e.type = ?", type)
   }
   if (record_id) {
-    add(`e.record_id = any(${textArray(record_id)})`, ...record_id)
+    add("e.record_id = any(?::text[])", textArray(record_id))
   }
   if (q) {
     const pattern = containing(q)
     add("(v.title ilike ? or v.slug ilike ?)", pattern, pattern)
   }
   if (id) {
-    add(`e.id = any(${textArray(id)})`, ...id)
+    add("e.id = any(?::text[])", textArray(id))
   }
   if (role) {
     add(
       `exists (
         select 1 from storefront_studio_placement p
         where p.entry_id = e.id and p.deleted_at is null
-          and p.role = any(${textArray(role)})
+          and p.role = any(?::text[])
       )`,
-      ...role
+      textArray(role)
     )
   }
   if (status) {
     add(`(${status.map(hasMark).join(" or ") || "false"})`)
   }
   if (sales_channel_id) {
-    // A draft from before there were channels has no key for them, which means
-    // all channels, as `null` does.
     add(
-      `(coalesce(v.content->'sales_channel_ids', 'null') = 'null'
-        or v.content->'sales_channel_ids' @> any(
-          select to_jsonb(channel) from unnest(${textArray(sales_channel_id)}) channel
-        ))`,
-      ...sales_channel_id
+      "(v.sales_channel_ids is null or v.sales_channel_ids && ?::text[])",
+      textArray(sales_channel_id)
     )
   }
   if (category_id) {
     add(
-      `(e.type = ? and v.content->'fields'->'categories' @> any(
-        select to_jsonb(category) from unnest(${textArray(category_id)}) category
-      ))`,
+      "(e.type = ? and v.entry_ids && ?::text[])",
       POST,
-      ...category_id
+      textArray(category_id)
     )
   }
   if (translations) {
     add(
-      `${translationState(locales)} = any(${textArray(translations)})`,
-      ...locales,
-      ...translations
+      `${translationState} = any(?::text[])`,
+      textArray(locales),
+      textArray(translations)
     )
   }
   addDates("e.created_at", filters.created_at, add)
   addDates("v.updated_at", filters.updated_at, add)
-  return { conditions, values }
+  return {
+    from: `from storefront_studio_entry_version v
+      join storefront_studio_entry e
+        on e.id = v.entry_id and e.deleted_at is null
+      ${filters.status ? withLastPublished : ""}
+      where ${conditions.join(" and ")}`,
+    values,
+  }
 }
 
 /** Each entry's status in these languages, in their order. */
@@ -445,9 +446,9 @@ async function translationStatuses(
   const rows = await read<{ entry_id: string } & LanguageCounts>(
     `select entry_id, locale, is_enabled, total, missing, outdated
      from storefront_studio_entry_translation
-     where entry_id = any(${textArray(entryIds)}) and deleted_at is null
-       and (locale is null or locale = any(${textArray(locales)}))`,
-    [...entryIds, ...locales],
+     where entry_id = any(?::text[]) and deleted_at is null
+       and (locale is null or locale = any(?::text[]))`,
+    [textArray(entryIds), textArray(locales)],
     sharedContext
   )
   const byEntry = new Map(
@@ -480,12 +481,11 @@ async function countPosts(
      from storefront_studio_entry_version v
      join storefront_studio_entry e
        on e.id = v.entry_id and e.type = ? and e.deleted_at is null
-     cross join lateral
-       jsonb_array_elements_text(v.content->'fields'->'categories') category(id)
-     where v.status = 'draft' and v.deleted_at is null
-       and category.id = any(${textArray(ids)})
+     join unnest(?::text[]) category(id) on category.id = any(v.entry_ids)
+     where v.entry_ids && ?::text[] and v.status = 'draft'
+       and v.deleted_at is null
      group by category.id`,
-    [POST, ...ids],
+    [POST, textArray(ids), textArray(ids)],
     sharedContext
   )
   return new Map(counts.map(({ id, count }) => [id, Number(count)]))

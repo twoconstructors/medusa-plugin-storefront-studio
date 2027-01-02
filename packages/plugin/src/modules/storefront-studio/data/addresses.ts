@@ -185,7 +185,7 @@ export async function fillOldAddresses_(
   return id
 }
 
-export async function findEntriesAt(
+export async function listEntriesAt(
   internals: Internals,
   addresses: { type: string; slug: string }[],
   sharedContext: Context
@@ -253,7 +253,7 @@ export async function takenLanguages(
     channel_ids: string[] | null
   }>(
     `with own as (
-       select * from unnest(${textArray(locales)}, ${textArray(slugs)})
+       select * from unnest(?::text[], ?::text[])
          as addresses(locale, slug)
      ), found as (
        -- The same original.
@@ -291,18 +291,18 @@ export async function takenLanguages(
      from found
      join storefront_studio_entry e on e.id = found.entry_id
      where e.type = ? and e.id <> ? and e.deleted_at is null
-       ${sales_channel_ids ? `and ${isInChannels(sales_channel_ids)}` : ""}
+       ${sales_channel_ids ? `and ${isInChannels}` : ""}
      order by found.locale nulls first, e.published_at, e.id`,
     [
-      ...locales,
-      ...slugs,
+      textArray(locales),
+      textArray(slugs),
       type,
       original,
       type,
       original,
       type,
       id,
-      ...(sales_channel_ids ?? []),
+      ...(sales_channel_ids ? [textArray(sales_channel_ids)] : []),
     ],
     sharedContext
   )

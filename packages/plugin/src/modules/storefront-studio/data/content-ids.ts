@@ -4,7 +4,6 @@ import {
   blockTypes,
   contentTypes,
   idPrefixOf,
-  itemsIn,
   listNamed,
   listsIn,
   mapItems,
@@ -16,13 +15,11 @@ import {
 } from "../../../definitions"
 import type { EntryRow } from "../domain/entries"
 import { InvalidContentError } from "../domain/errors"
+import { pathsById, type ContentWithIds } from "../domain/version-columns"
 import type { Internals } from "./internals"
 import { lockKeys, read, textArray } from "./sql"
 
 /* The ids of the blocks and the items in content. */
-
-/** The parts of content that have blocks and items of lists. */
-export type ContentWithIds = Pick<StoredContent, "fields" | "blocks">
 
 /**
  * Refuses an id that cannot be the id of the live row of the block, or of the
@@ -59,21 +56,12 @@ export async function checkIds_(
     added.map((id) => `storefront_studio_block:${id}`),
     sharedContext
   )
-  // Of the blocks, and of the items in their lists and in the entry's own. A
-  // field that is not a list has nothing with an id in it.
   const taken = await read<{ id: string }>(
-    `select distinct ids.id #>> '{}' as id
-     from storefront_studio_entry_version v,
-       lateral (
-         select jsonb_path_query(v.content, '$.blocks[*].id') as id
-         union all
-         select jsonb_path_query(v.content, '$.blocks[*].fields.*[*].id')
-         union all
-         select jsonb_path_query(v.content, '$.fields.*[*].id')
-       ) ids
-     where v.entry_id <> ? and v.deleted_at is null
-       and ids.id #>> '{}' = any(${textArray(added)})`,
-    [entryId, ...added],
+    `select distinct added.id
+     from storefront_studio_entry_version v
+     join unnest(?::text[]) added(id) on added.id = any(v.block_ids)
+     where v.block_ids && ?::text[] and v.entry_id <> ? and v.deleted_at is null`,
+    [textArray(added), textArray(added), entryId],
     sharedContext
   )
   if (taken.length > 0) {
@@ -85,30 +73,6 @@ export async function checkIds_(
       }))
     )
   }
-}
-
-/** The path to each block and each item of a list that has an id. */
-function pathsById(content: ContentWithIds): Map<string, string> {
-  const paths = new Map<string, string>()
-  const addItems = (
-    owner: Pick<StoredContent, "fields">,
-    ownerPath: string
-  ) => {
-    for (const { item, path } of itemsIn(owner, ownerPath)) {
-      if (item.id !== undefined) {
-        paths.set(item.id, path)
-      }
-    }
-  }
-  addItems(content, "")
-  content.blocks.forEach((block, index) => {
-    const blockPath = `blocks.${block.id ?? index}`
-    if (block.id !== undefined) {
-      paths.set(block.id, blockPath)
-    }
-    addItems(block, blockPath)
-  })
-  return paths
 }
 
 /** Where an id is: that of a block, or of an item in a list. */

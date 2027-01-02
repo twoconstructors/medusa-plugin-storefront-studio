@@ -81,7 +81,7 @@ export type RedirectFilters = {
 export const wholeAddress = ({ path, query }: Address): string =>
   query === "" ? path : `${path}?${query}`
 
-export const toRedirect = (row: RedirectRow): Redirect => ({
+export const toRedirect = (row: RedirectRow | PreviousRedirect): Redirect => ({
   id: row.id,
   path: wholeAddress(row),
   // Missing, not `null`, on a row that was just created.
@@ -236,6 +236,18 @@ export function ownAddress(
     : parseAddress((pathname.slice(start.length) || "/") + search)
 }
 
+/** The paths of `ownAddress`, for the visitors of any channel. */
+export function pathsTo(url: string | null, sites: Site[]): string[] {
+  const channels = [
+    null,
+    ...sites.flatMap(({ sales_channel_ids }) => sales_channel_ids ?? []),
+  ]
+  const paths = (url?.startsWith("/") ? [null] : channels).flatMap(
+    (channelId) => ownAddress(url, sites, channelId)?.path ?? []
+  )
+  return [...new Set(paths)]
+}
+
 /** Where redirects lead one after the other, for visitors of each channel. */
 export class Ways {
   private readonly byPath = new Map<string, StoredRedirect[]>()
@@ -301,7 +313,11 @@ export class Ways {
       row =
         next === null
           ? undefined
-          : pickRedirect(this.byPath.get(next.path) ?? [], next.query, channelId)
+          : pickRedirect(
+              this.byPath.get(next.path) ?? [],
+              next.query,
+              channelId
+            )
     }
     return undefined
   }

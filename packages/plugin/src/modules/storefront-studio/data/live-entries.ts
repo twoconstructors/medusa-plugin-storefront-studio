@@ -6,23 +6,37 @@ import { POST_CATEGORY } from "../../../definitions/content-types/post-category"
 import { isStorableText } from "../../../definitions/storable-text"
 import { SALES_CHANNEL_REQUIRED } from "../domain/errors"
 import {
-  productFilter,
   productModel,
   localeModel,
   toLiveEntry,
   type LiveEntry,
-  type LiveRow,
-  type LiveRows,
   type ReachableEntry,
 } from "../domain/live"
 import { slotOf } from "../domain/placements"
 import { findEntry, findRecordEntry } from "./entries"
 import type { Internals } from "./internals"
-import { readLive_ } from "./live-rows"
+import { readRows_, readShown_ } from "./live-rows"
 import { findHomepageId } from "./placements"
-import { isInChannels, read, singleChannel, textArray } from "./sql"
+import {
+  isInChannels,
+  read,
+  readPage_,
+  singleChannel,
+  textArray,
+  type Page,
+} from "./sql"
 
 /* What the Store API reads of live entries. */
+
+/** Of the entries of one type that are live in one of the channels. */
+export type LiveEntryFilters = {
+  type: string
+  sales_channel_ids: string[]
+  /** A language of the store, or `null` for the original. */
+  locale: string | null
+  /** The address of a category that is live, for posts in it. */
+  category?: string
+}
 
 export async function findLiveEntry_(
   internals: Internals,
@@ -91,14 +105,14 @@ export async function findMovedEntryId_(
      where a.slug = ? and (a.locale is null or a.locale = ?)
        and a.deleted_at is null
        and e.type = ? and e.published_at is not null
-       and ${isInChannels(channelIds)}
+       and ${isInChannels}
        and not exists (
          select 1 from storefront_studio_entry_locale l
          where l.entry_id = e.id and l.locale = ? and not l.is_enabled
            and l.deleted_at is null
        )
      order by a.stopped_at desc, e.id limit 1`,
-    [slug, locale ?? "", type, ...channelIds, locale ?? ""],
+    [slug, locale ?? "", type, textArray(channelIds), locale ?? ""],
     sharedContext
   )
   return found?.id
@@ -117,8 +131,8 @@ export async function findLiveEntryById_(
   }
   const [found] = await read<{ id: string }>(
     `select e.id from storefront_studio_entry e
-     where e.id = ? and e.deleted_at is null and ${isInChannels(channelIds)}`,
-    [id, ...channelIds],
+     where e.id = ? and e.deleted_at is null and ${isInChannels}`,
+    [id, textArray(channelIds)],
     sharedContext
   )
   const entry = await readLiveEntry_(
@@ -170,8 +184,8 @@ export async function findHomepage_(
   // page stays hidden, as it is at its own address.
   const [found] = await read<{ id: string }>(
     `select e.id from storefront_studio_entry e
-     where e.id = ? and e.deleted_at is null and ${isInChannels(channelIds)}`,
-    [homepageId, ...channelIds],
+     where e.id = ? and e.deleted_at is null and ${isInChannels}`,
+    [homepageId, textArray(channelIds)],
     sharedContext
   )
   return await readLiveEntry_(
@@ -205,9 +219,9 @@ export async function findLiveRoleEntry_(
        on e.id = p.entry_id and e.deleted_at is null
      where p.role = ? and p.deleted_at is null and e.published_at is not null
        and (p.sales_channel_id is null
-         or p.sales_channel_id = any(${textArray(single)}))
+         or p.sales_channel_id = any(?::text[]))
      order by p.sales_channel_id nulls last limit 1`,
-    [role, ...single],
+    [role, textArray(single)],
     sharedContext
   )
   // Only a page is ever a homepage.
@@ -229,85 +243,85 @@ async function readLiveEntry_(
   sharedContext: Context
 ): Promise<LiveEntry | undefined> {
   const entry =
-    id === undefined
-      ? undefined
-      : await findEntry(internals, id, sharedContext)
-  if (!entry) {
+    id === undefined ? undefined : await findEntry(internals, id, sharedContext)
+  // Before its rows are read, of which there are none.
+  if (!entry || entry.published_at === null) {
     return undefined
   }
-  const { rows } = await readLive_(internals, entry, sharedContext)
+  const { rows } = await readShown_(internals, entry, sharedContext)
   return toLiveEntry(entry, rows, homepageId, locale)
 }
 
-export async function listLiveEntries_(
+export async function listAndCountLiveEntries_(
   internals: Internals,
-  type: string,
-  channelIds: string[],
-  locale: string | null,
-  page: { offset: number; limit: number; category?: string },
+  { type, sales_channel_ids, locale, category: slug }: LiveEntryFilters,
+  { skip, take }: Omit<Page, "order">,
   sharedContext: Context
-): Promise<{ entries: LiveEntry[]; count: number } | undefined> {
+): Promise<[entries: LiveEntry[], count: number]> {
   const definition = contentTypes.get(type)
   if (!definition) {
-    return { entries: [], count: 0 }
+    return [[], 0]
   }
   const isPosts = type === POST
   const category =
-    page.category === undefined
+    slug === undefined || !isPosts
       ? undefined
       : await findLiveEntry_(
           internals,
           POST_CATEGORY,
-          page.category,
-          channelIds,
+          slug,
+          sales_channel_ids,
           locale,
           sharedContext
         )
-  if (page.category !== undefined && (!isPosts || !category)) {
-    return undefined
+  if (slug !== undefined && !category) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      "There is no published content at this address."
+    )
   }
-  const isOn =
-    locale === null
-      ? ""
-      : `and not exists (
-           select 1 from storefront_studio_entry_locale l
-           where l.entry_id = e.id and l.locale = ? and not l.is_enabled
-             and l.deleted_at is null
-         )`
-  const from = `from storefront_studio_entry e
-    ${
-      isPosts
-        ? `join storefront_studio_post p
-             on p.entry_id = e.id and p.deleted_at is null`
-        : ""
-    }
-    where e.type = ? and e.published_at is not null and e.deleted_at is null
-      and ${isInChannels(channelIds)} ${isOn}
-      ${
-        category
-          ? `and exists (
-               select 1 from storefront_studio_post_in_category c
-               where c.entry_id = e.id and c.category_id = ?
-                 and c.deleted_at is null
-             )`
-          : ""
-      }`
-  const values = [
-    type,
-    ...channelIds,
-    ...(locale === null ? [] : [locale]),
-    ...(category ? [category.id] : []),
+  const conditions = [
+    "e.type = ?",
+    "e.published_at is not null",
+    "e.deleted_at is null",
+    isInChannels,
   ]
-  const [{ count }] = await read<{ count: string }>(
-    `select count(*) as count ${from}`,
-    values,
-    sharedContext
-  )
-  const found = await read<{ id: string }>(
-    `select e.id ${from}
-     order by ${isPosts ? "p.date" : "e.published_at"} desc, e.id desc
-     limit ? offset ?`,
-    [...values, page.limit, page.offset],
+  const values = [type, textArray(sales_channel_ids)]
+  if (locale !== null) {
+    conditions.push(
+      `not exists (
+         select 1 from storefront_studio_entry_locale l
+         where l.entry_id = e.id and l.locale = ? and not l.is_enabled
+           and l.deleted_at is null
+       )`
+    )
+    values.push(locale)
+  }
+  if (category) {
+    conditions.push(
+      `exists (
+         select 1 from storefront_studio_post_in_category c
+         where c.entry_id = e.id and c.category_id = ?
+           and c.deleted_at is null
+       )`
+    )
+    values.push(category.id)
+  }
+  const posts = `join storefront_studio_post p
+    on p.entry_id = e.id and p.deleted_at is null`
+  const [found, count] = await readPage_<{ id: string }>(
+    internals,
+    "e.id",
+    {
+      from: `from storefront_studio_entry e ${isPosts ? posts : ""}
+        where ${conditions.join(" and ")}`,
+      values,
+    },
+    {
+      order: `${isPosts ? "p.date" : "e.published_at"} desc, e.id desc`,
+      skip,
+      take,
+    },
     sharedContext
   )
 
@@ -326,39 +340,22 @@ export async function listLiveEntries_(
     productModel,
     localeModel,
   ]
-  const rowsByEntry = new Map<unknown, LiveRows>(
-    ids.map((id) => [
-      id,
-      Object.fromEntries(
-        shown.map((model): [string, LiveRow[]] => [model, []])
-      ),
-    ])
-  )
-  for (const model of shown) {
-    const rows = await internals.live.get(model)?.list(
-      {
-        entry_id: ids,
-        ...(model === productModel && productFilter(definition)),
-      },
-      {},
-      sharedContext
-    )
-    rows?.forEach((row) => rowsByEntry.get(row.entry_id)?.[model].push(row))
-  }
-  const homepageId = await findHomepageId(channelIds, sharedContext)
+  const rows = await readRows_(internals, shown, ids, sharedContext, definition)
+  const homepageId = await findHomepageId(sales_channel_ids, sharedContext)
   const entryById = new Map(entries.map((entry) => [entry.id, entry]))
-  return {
-    count: Number(count),
-    entries: ids.flatMap((id) => {
+  return [
+    ids.flatMap((id) => {
       const entry = entryById.get(id)
-      const rows = rowsByEntry.get(id)
-      const live = entry && rows && toLiveEntry(entry, rows, homepageId, locale)
-      return live ?? []
+      return (
+        (entry && toLiveEntry(entry, rows.get(id) ?? {}, homepageId, locale)) ??
+        []
+      )
     }),
-  }
+    count,
+  ]
 }
 
-export async function findReachableEntries(
+export async function listReachableEntries_(
   internals: Internals,
   ids: string[],
   channelIds: string[],
@@ -371,11 +368,11 @@ export async function findReachableEntries(
      from storefront_studio_entry e
      left join storefront_studio_entry_locale l
        on l.entry_id = e.id and l.locale = ? and l.deleted_at is null
-     where e.id in (select jsonb_array_elements_text(?::jsonb))
+     where e.id = any(?::text[])
        and e.published_at is not null
-       and e.deleted_at is null and ${isInChannels(channelIds)}`,
+       and e.deleted_at is null and ${isInChannels}`,
     // No language has an empty code, so the original finds no row of one.
-    [locale ?? "", JSON.stringify(ids), ...channelIds],
+    [locale ?? "", textArray(ids), textArray(channelIds)],
     sharedContext
   )
   if (entries.length === 0) {
@@ -403,9 +400,9 @@ async function findLiveAddress(
       ? await read<{ id: string }>(
           `select e.id from storefront_studio_entry e
            where e.type = ? and e.slug = ? and e.deleted_at is null
-             and ${isInChannels(channelIds)}
+             and ${isInChannels}
            limit 2`,
-          [type, slug, ...channelIds],
+          [type, slug, textArray(channelIds)],
           sharedContext
         )
       : await read<{ id: string }>(
@@ -427,9 +424,9 @@ async function findLiveAddress(
                  )
              )
              and e.type = ? and e.deleted_at is null
-             and ${isInChannels(channelIds)}
+             and ${isInChannels}
            limit 2`,
-          [slug, locale, type, slug, locale, type, ...channelIds],
+          [slug, locale, type, slug, locale, type, textArray(channelIds)],
           sharedContext
         )
   if (found.length > 1) {

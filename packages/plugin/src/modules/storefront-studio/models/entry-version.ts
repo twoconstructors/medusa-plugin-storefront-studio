@@ -16,9 +16,20 @@ export const StorefrontStudioEntryVersion = defineModel(
     status: model.enum(["draft", "scheduled", "published"]),
     /** Raised by each save. The other versions keep the one they came from. */
     revision: model.number(),
-    /** The same as in `content`, for lists to search and sort. */
+    /*
+     * The same as in `content`, as `withColumns` writes them: for lists to search,
+     * filter and sort, and for checks over many versions.
+     */
     title: model.text(),
     slug: model.text(),
+    /** `null` for all channels. */
+    sales_channel_ids: model.array().nullable(),
+    /** The day of a post. `null` when it has none yet. */
+    date: model.text().nullable(),
+    /** The entries that its own fields name, such as a post's categories. */
+    entry_ids: model.array(),
+    /** The ids of its blocks, and of the items in its lists and in theirs. */
+    block_ids: model.array(),
     content: model.json<StoredContent>(),
     /**
      * When a scheduled version goes live. The published one that comes from it
@@ -35,6 +46,8 @@ export const StorefrontStudioEntryVersion = defineModel(
     updated_by: model.text().nullable(),
   }
 ).indexes([
+  // For the last published version. The others here each have only some versions.
+  { on: ["entry_id", "status"] },
   { on: ["entry_id"], unique: true, where: { status: "draft" } },
   {
     // The generated name would be that of the index above.
@@ -51,4 +64,8 @@ export const StorefrontStudioEntryVersion = defineModel(
     unique: true,
     where: { number: { $ne: null } },
   },
+  // For the posts of a category.
+  { on: ["entry_ids"], type: "GIN", where: { status: "draft" } },
+  // For an id that another entry has already.
+  { on: ["block_ids"], type: "GIN" },
 ])

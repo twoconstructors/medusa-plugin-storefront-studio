@@ -17,9 +17,9 @@ export async function GET(
 ): Promise<void> {
   const { order, offset, limit, ...filters } =
     req.validatedQuery as AdminListImages
-  const { images, count } = await req.scope
+  const [images, count] = await req.scope
     .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-    .listImages(filters, { order, offset, limit })
+    .listAndCountImages(filters, { order, skip: offset, take: limit })
   res.json({
     images: await withUploaders(req.scope, images),
     count,

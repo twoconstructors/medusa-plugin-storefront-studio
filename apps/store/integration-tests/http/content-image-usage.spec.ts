@@ -104,7 +104,7 @@ medusaIntegrationTestRunner({
 
     /** Adds an image without a file: this is not about files. */
     const addImage = async (name = "photo.png") => {
-      const { id } = await service().addImage({
+      const { id } = await service().createImage({
         id: `sfimage_${name}`,
         file_id: `file_${name}`,
         url: `https://files.example.com/${name}`,
@@ -926,8 +926,9 @@ medusaIntegrationTestRunner({
             create({ slug: `page-${index}`, blocks: [hero(image)] })
           )
         )
-        // The others wait for their turn, without a connection.
-        await untilWaiting(3)
+        // The delete has one of the three turns. The others wait for theirs, without
+        // a connection.
+        await untilWaiting(2)
         go()
 
         await ok(deleting)

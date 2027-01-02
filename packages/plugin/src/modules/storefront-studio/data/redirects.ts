@@ -5,6 +5,7 @@ import { InvalidRedirectsError } from "../domain/errors"
 import {
   findConflicts,
   ownAddress,
+  pathsTo,
   pickRedirect,
   REDIRECT_ID_PREFIX,
   redirectNotFound,
@@ -39,17 +40,18 @@ import {
   singleChannel,
   textArray,
   timeOf,
+  type Page,
   type Selection,
 } from "./sql"
 
 /* Typed redirects. */
 
-export async function listRedirects_(
+export async function listAndCountRedirects_(
   internals: Internals,
   filters: RedirectFilters,
-  page: { order: RedirectOrder; offset: number; limit: number },
+  page: Page<RedirectOrder>,
   sharedContext: Context
-): Promise<{ rows: RedirectRow[]; count: number }> {
+): Promise<[rows: RedirectRow[], count: number]> {
   return await readPage_<RedirectRow>(
     internals,
     "r.*",
@@ -59,12 +61,12 @@ export async function listRedirects_(
   )
 }
 
-export async function listRedirectIds_(
+export async function listAndCountRedirectIds_(
   internals: Internals,
   filters: RedirectFilters,
-  page: { order: RedirectOrder; offset: number; limit: number },
+  page: Page<RedirectOrder>,
   sharedContext: Context
-): Promise<{ rows: { id: string }[]; count: number }> {
+): Promise<[rows: { id: string }[], count: number]> {
   return await readPage_<{ id: string }>(
     internals,
     "r.id",
@@ -74,22 +76,13 @@ export async function listRedirectIds_(
   )
 }
 
-export async function findRedirect(
+export async function retrieveRedirect(
   internals: Internals,
   id: string,
   sharedContext: Context
-): Promise<Redirect | undefined> {
-  // PostgreSQL would fail on it, and no redirect can have it.
-  if (!isStorableText(id)) {
-    return undefined
-  }
-  const [row] = await read<RedirectRow>(
-    `select * from storefront_studio_redirect
-     where id = ? and deleted_at is null`,
-    [id],
-    sharedContext
-  )
-  return row && toRedirect(row)
+): Promise<Redirect> {
+  const [row] = await readByIds([id], sharedContext)
+  return toRedirect(row)
 }
 
 export async function listChannelRedirectIds(
@@ -106,7 +99,7 @@ export async function listChannelRedirectIds(
   return rows.map(({ id }) => id)
 }
 
-export async function findRedirectFrom(
+export async function findRedirectFrom_(
   internals: Internals,
   address: Address,
   channelIds: string[],
@@ -121,8 +114,8 @@ export async function findRedirectFrom(
       // Old shops have thousands of pages at one path.
       `select ${redirectColumns} from storefront_studio_redirect
        where path = ? and deleted_at is null
-         and string_to_array(query, '&') <@ ${textArray(parameters)}`,
-      [next.path, ...parameters],
+         and string_to_array(query, '&') <@ ?::text[]`,
+      [next.path, textArray(parameters)],
       sharedContext
     )
     const found = pickRedirect(redirects, next.query, channelId)
@@ -144,11 +137,12 @@ export async function createRedirects_(
   input: NewRedirect[],
   sharedContext: Context
 ): Promise<RedirectRow[]> {
-  const before = await lockRedirects(sharedContext)
+  await lockRedirects(sharedContext)
   const added = input.map((redirect) => ({
     id: generateEntityId(undefined, REDIRECT_ID_PREFIX),
     ...redirect,
   }))
+  const before = await readInTheWay(internals, added, [], sharedContext)
   refuseConflicts_(internals, added, before)
   return await internals.redirects.create(added, sharedContext)
 }
@@ -158,25 +152,22 @@ export async function updateRedirects_(
   changes: RedirectChange[],
   sharedContext: Context
 ): Promise<{ rows: RedirectRow[]; previous: PreviousRedirect[] }> {
-  const before = await lockRedirects(sharedContext)
-  const byId = new Map(before.map((redirect) => [redirect.id, redirect]))
+  await lockRedirects(sharedContext)
   if (new Set(changes.map(({ id }) => id)).size < changes.length) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
       "A redirect can be changed only once at the same time."
     )
   }
-  const previous = changes.map(({ id }) => {
-    const redirect = byId.get(id)
-    if (!redirect) {
-      throw redirectNotFound(id)
-    }
-    return redirect
-  })
+  const previous = await readByIds(
+    changes.map(({ id }) => id),
+    sharedContext
+  )
   const changed = changes.map((change, index) => ({
     ...previous[index],
     ...change,
   }))
+  const before = await readInTheWay(internals, changed, previous, sharedContext)
   refuseConflicts_(internals, changed, before)
   const rows = await internals.redirects.update(
     changed.map((redirect) => ({ ...redirect, updated_at: new Date() })),
@@ -185,13 +176,13 @@ export async function updateRedirects_(
   return { rows, previous }
 }
 
-export async function previewRedirectImport(
+export async function previewRedirectImport_(
   internals: Internals,
   redirects: ImportedRedirect[],
   others: LeftOut[],
   sharedContext: Context
 ): Promise<ImportSummary> {
-  const before = await readRedirects(sharedContext)
+  const before = await readInTheWay(internals, redirects, [], sharedContext)
   return summaryOf(planImport_(internals, redirects, before), others)
 }
 
@@ -205,7 +196,8 @@ export async function importRedirects_(
   updated: RedirectRow[]
   previous: PreviousRedirect[]
 }> {
-  const before = await lockRedirects(sharedContext)
+  await lockRedirects(sharedContext)
+  const before = await readInTheWay(internals, redirects, [], sharedContext)
   const plan = planImport_(internals, redirects, before)
   const changedIds = new Set(plan.updated.map(({ id }) => id))
   return {
@@ -240,15 +232,8 @@ export async function deleteRedirects_(
   ids: string[],
   sharedContext: Context
 ): Promise<PreviousRedirect[]> {
-  const before = await lockRedirects(sharedContext)
-  const byId = new Map(before.map((redirect) => [redirect.id, redirect]))
-  const deleted = [...new Set(ids)].map((id) => {
-    const redirect = byId.get(id)
-    if (!redirect) {
-      throw redirectNotFound(id)
-    }
-    return redirect
-  })
+  await lockRedirects(sharedContext)
+  const deleted = await readByIds([...new Set(ids)], sharedContext)
   await internals.redirects.delete(
     deleted.map(({ id }) => id),
     sharedContext
@@ -261,7 +246,16 @@ export async function undoRedirectChange_(
   { left, previous }: { left: Redirect[]; previous: PreviousRedirect[] },
   sharedContext: Context
 ): Promise<void> {
-  const before = await lockRedirects(sharedContext)
+  await lockRedirects(sharedContext)
+  const before = await readInTheWay(
+    internals,
+    previous,
+    await findByIds(
+      [...left, ...previous].map(({ id }) => id),
+      sharedContext
+    ),
+    sharedContext
+  )
   const nowById = new Map(before.map((redirect) => [redirect.id, redirect]))
   const leftById = new Map(left.map((redirect) => [redirect.id, redirect]))
   const isUntouched = (id: string) =>
@@ -342,14 +336,14 @@ function redirectsPassing({
     values.push(pattern, pattern)
   }
   if (sales_channel_id) {
-    conditions.push(`r.sales_channel_id = any(${textArray(sales_channel_id)})`)
-    values.push(...sales_channel_id)
+    conditions.push(`r.sales_channel_id = any(?::text[])`)
+    values.push(textArray(sales_channel_id))
   }
   if (reference) {
     conditions.push(
-      `coalesce(r.reference, '${TYPED_ADDRESS}') = any(${textArray(reference)})`
+      `coalesce(r.reference, '${TYPED_ADDRESS}') = any(?::text[])`
     )
-    values.push(...reference)
+    values.push(textArray(reference))
   }
   return selection("storefront_studio_redirect r", conditions, values)
 }
@@ -358,23 +352,72 @@ const redirectColumns =
   "id, path, query, reference, reference_id, url, sales_channel_id, created_at, updated_at"
 
 /**
- * Makes others wait who are about to change any redirect, and returns all there are:
- * two that are saved at the same time could make a circle together.
+ * Makes others wait who are about to change any redirect: two that are saved at the
+ * same time could make a circle together.
  */
-async function lockRedirects(
-  sharedContext: Context
-): Promise<PreviousRedirect[]> {
+async function lockRedirects(sharedContext: Context): Promise<void> {
   await lockKeys(["storefront_studio_redirects"], sharedContext)
-  return await readRedirects(sharedContext)
 }
 
-async function readRedirects(
+/** Those with these ids, in their order. Fails when one is not there. */
+async function readByIds(
+  ids: string[],
+  sharedContext: Context
+): Promise<PreviousRedirect[]> {
+  const found = await findByIds(ids, sharedContext)
+  const byId = new Map(found.map((redirect) => [redirect.id, redirect]))
+  return ids.map((id) => {
+    const redirect = byId.get(id)
+    if (!redirect) {
+      throw redirectNotFound(id)
+    }
+    return redirect
+  })
+}
+
+async function findByIds(
+  ids: string[],
   sharedContext: Context
 ): Promise<PreviousRedirect[]> {
   return await read<PreviousRedirect>(
     `select ${redirectColumns} from storefront_studio_redirect
-     where deleted_at is null`,
-    [],
+     where id = any(?::text[]) and deleted_at is null`,
+    // PostgreSQL would fail on the others, and no redirect can have one.
+    [textArray(ids.filter(isStorableText))],
     sharedContext
   )
+}
+
+/**
+ * The redirects that these can meet, with the ones in `known`: those at their
+ * addresses, and those on the way from each of them and from there on. No other one
+ * can have the same address or close a circle with them.
+ */
+async function readInTheWay(
+  internals: Internals,
+  changed: (Address & Pick<StoredRedirect, "url">)[],
+  known: PreviousRedirect[],
+  sharedContext: Context
+): Promise<PreviousRedirect[]> {
+  const { storefronts } = internals.options
+  const found = new Map(known.map((redirect) => [redirect.id, redirect]))
+  const asked = new Set<string>()
+  let paths = [
+    ...changed.map(({ path }) => path),
+    ...[...changed, ...known].flatMap(({ url }) => pathsTo(url, storefronts)),
+  ]
+  while (paths.length > 0) {
+    paths.forEach((path) => asked.add(path))
+    const next = await read<PreviousRedirect>(
+      `select ${redirectColumns} from storefront_studio_redirect
+       where path = any(?::text[]) and deleted_at is null`,
+      [textArray([...new Set(paths)])],
+      sharedContext
+    )
+    next.forEach((redirect) => found.set(redirect.id, redirect))
+    paths = next
+      .flatMap(({ url }) => pathsTo(url, storefronts))
+      .filter((path) => !asked.has(path))
+  }
+  return [...found.values()]
 }

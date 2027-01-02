@@ -30,7 +30,18 @@ import {
   type LiveRow,
 } from "../domain/live"
 import type { Internals } from "./internals"
-import { addDates, containing, isLiveVersion, read, textArray } from "./sql"
+import {
+  addDates,
+  containing,
+  isLiveVersion,
+  read,
+  readLocked,
+  readPage_,
+  selection,
+  textArray,
+  type Page,
+  type Selection,
+} from "./sql"
 
 /* The library of images, and where an image is used. */
 
@@ -68,7 +79,7 @@ export async function writeImageUse_(
   )
 }
 
-export async function addImage_(
+export async function createImage_(
   internals: Internals,
   input: NewImage,
   sharedContext: Context
@@ -76,35 +87,24 @@ export async function addImage_(
   return await internals.images.create({ ...input, alt: "" }, sharedContext)
 }
 
-export async function listImages_(
+export async function listAndCountImages_(
   internals: Internals,
   filters: ImageFilters,
-  page: { order: ImageOrder; offset: number; limit: number },
+  page: Page<ImageOrder>,
   sharedContext: Context
-): Promise<{ images: Image[]; count: number }> {
-  const { conditions, values } = imageConditions(filters)
-  const from = `from storefront_studio_image i
-    where i.deleted_at is null
-      ${conditions.map((condition) => `and ${condition}`).join(" ")}`
-  const [{ count }] = await read<{ count: string }>(
-    `select count(*) as count ${from}`,
-    values,
-    sharedContext
-  )
-  const rows = await read<ImageRow>(
-    `select i.* ${from}
-     order by ${imagesSortedBy[page.order]}, i.id desc limit ? offset ?`,
-    [...values, page.limit, page.offset],
+): Promise<[images: Image[], count: number]> {
+  const [rows, count] = await readPage_<ImageRow>(
+    internals,
+    "i.*",
+    imagesPassing(filters),
+    { ...page, order: `${imagesSortedBy[page.order]}, i.id desc` },
     sharedContext
   )
   const usageCounts = await countImageUse(
     rows.map(({ id }) => id),
     sharedContext
   )
-  return {
-    images: rows.map((row) => toImage(row, usageCounts.get(row.id) ?? 0)),
-    count: Number(count),
-  }
+  return [rows.map((row) => toImage(row, usageCounts.get(row.id) ?? 0)), count]
 }
 
 export async function retrieveImage_(
@@ -119,7 +119,7 @@ export async function retrieveImage_(
   return toImageDetails(row, await findImageUse(id, sharedContext))
 }
 
-export async function findImageIds(
+export async function listImageIds(
   internals: Internals,
   ids: string[],
   sharedContext: Context
@@ -127,21 +127,21 @@ export async function findImageIds(
   return await existingImages(ids, "", sharedContext)
 }
 
-export async function findStoreImages(
+export async function listStoreImages(
   internals: Internals,
   ids: string[],
   sharedContext: Context
 ): Promise<(StoreImage & { id: string })[]> {
   return await read<StoreImage & { id: string }>(
     `select id, url, alt, width, height from storefront_studio_image
-     where id in (select jsonb_array_elements_text(?::jsonb))
+     where id = any(?::text[])
        and deleted_at is null`,
-    [JSON.stringify(ids)],
+    [textArray(ids)],
     sharedContext
   )
 }
 
-export async function findLiveImageEntries(
+export async function listLiveImageEntries(
   internals: Internals,
   id: string,
   sharedContext: Context
@@ -171,7 +171,7 @@ export async function findLiveImageEntries(
   }))
 }
 
-export async function changeImage_(
+export async function updateImage_(
   internals: Internals,
   id: string,
   change: (image: Required<ImageColumns>) => Promise<ImageColumns>,
@@ -235,11 +235,13 @@ const imageUse = `storefront_studio_image_usage u
  */
 const needsItsImages = `(v.status in ('draft', 'scheduled') or ${isLiveVersion})`
 
-/** The filters in SQL, for the image `i`. */
-function imageConditions({ q, type, created_at, is_used }: ImageFilters): {
-  conditions: string[]
-  values: string[]
-} {
+/** The images that pass the filters, each as `i`. */
+function imagesPassing({
+  q,
+  type,
+  created_at,
+  is_used,
+}: ImageFilters): Selection {
   const conditions: string[] = []
   const values: string[] = []
   const add = (condition: string, ...itsValues: string[]) => {
@@ -251,7 +253,7 @@ function imageConditions({ q, type, created_at, is_used }: ImageFilters): {
     add("i.name ilike ?", containing(q.normalize("NFC")))
   }
   if (type) {
-    add(`i.type = any(${textArray(type)})`, ...type)
+    add("i.type = any(?::text[])", textArray(type))
   }
   if (is_used !== undefined) {
     add(
@@ -262,7 +264,7 @@ function imageConditions({ q, type, created_at, is_used }: ImageFilters): {
     )
   }
   addDates("i.created_at", created_at, add)
-  return { conditions, values }
+  return selection("storefront_studio_image i", conditions, values)
 }
 
 /** The images that content names, also those that do not exist. */
@@ -297,13 +299,13 @@ async function existingImages(
   if (ids.length === 0) {
     return []
   }
-  const rows = await read<{ id: string }>(
+  const readRows = lock === "" ? read : readLocked
+  const rows = await readRows<{ id: string }>(
     `select id from storefront_studio_image
-     where id in (select jsonb_array_elements_text(?::jsonb))
+     where id = any(?::text[])
        and deleted_at is null
      order by id ${lock}`,
-    // One value, because a draft can name more than a query takes values.
-    [JSON.stringify(ids)],
+    [textArray(ids)],
     sharedContext
   )
   return rows.map(({ id }) => id)
@@ -328,7 +330,7 @@ export async function lockImagesOf(
   entryId: string,
   sharedContext: Context
 ): Promise<void> {
-  await read(
+  await readLocked(
     `select id from storefront_studio_image
      where id in (
          select image_id from storefront_studio_image_usage
@@ -391,10 +393,10 @@ async function countImageUse(
   const rows = await read<{ image_id: string; count: number }>(
     `select u.image_id, count(distinct u.entry_id)::int as count
      from ${imageUse}
-     where u.image_id = any(${textArray(ids)}) and u.deleted_at is null
+     where u.image_id = any(?::text[]) and u.deleted_at is null
        and ${needsItsImages}
      group by u.image_id`,
-    ids,
+    [textArray(ids)],
     sharedContext
   )
   return new Map(rows.map(({ image_id, count }) => [image_id, count]))
@@ -410,7 +412,8 @@ async function findImage(
   if (!isStorableText(id)) {
     return undefined
   }
-  const [row] = await read<ImageRow>(
+  const readRow = lock === "" ? read : readLocked
+  const [row] = await readRow<ImageRow>(
     `select * from storefront_studio_image
      where id = ? and deleted_at is null ${lock}`,
     [id],
@@ -429,8 +432,8 @@ export async function urlsOfImages(
   }
   const images = await read<{ id: string; url: string }>(
     `select id, url from storefront_studio_image
-     where id = any(${textArray(ids)}) and deleted_at is null`,
-    ids,
+     where id = any(?::text[]) and deleted_at is null`,
+    [textArray(ids)],
     sharedContext
   )
   return new Map(images.map(({ id, url }) => [id, url]))

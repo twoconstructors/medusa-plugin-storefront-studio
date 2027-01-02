@@ -40,7 +40,7 @@ async function findUnknown(
 ): Promise<ImageReference[]> {
   const named = imageReferences(type, content)
   const ids = [...new Set(named.map(({ id }) => id))]
-  const known = new Set(await serviceOf(container).findImageIds(ids))
+  const known = new Set(await serviceOf(container).listImageIds(ids))
   return named.filter(({ id }) => !known.has(id))
 }
 

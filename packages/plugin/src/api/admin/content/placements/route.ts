@@ -17,7 +17,10 @@ export async function GET(
   const service = req.scope.resolve<StorefrontStudioService>(
     STOREFRONT_STUDIO_MODULE
   )
-  const { placements, count } = await service.listPlacements({ offset, limit })
+  const [placements, count] = await service.listAndCountPlacements({
+    skip: offset,
+    take: limit,
+  })
   res.json({ placements, count, offset, limit })
 }
 

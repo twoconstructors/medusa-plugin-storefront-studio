@@ -79,7 +79,7 @@ medusaIntegrationTestRunner({
 
     /** Adds an image without a file: this is not about files. */
     const addImage = async (name: string, measures: object = {}) => {
-      const { id } = await service().addImage({
+      const { id } = await service().createImage({
         id: `sfimage_${name}`,
         file_id: `file_${name}`,
         url: `https://files.example.com/${name}.png`,
@@ -392,7 +392,7 @@ medusaIntegrationTestRunner({
           ...about({ image, seo_image: other }),
           slug: "other",
         })
-        const read = jest.spyOn(service(), "findStoreImages")
+        const read = jest.spyOn(service(), "listStoreImages")
 
         const { entries } = await get(`${PAGES}${GERMAN}`)
         expect(entries.map(({ fields }: Row) => fields.seo_image)).toEqual([

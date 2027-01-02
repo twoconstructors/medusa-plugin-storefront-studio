@@ -1,48 +1,113 @@
 import type { Context } from "@medusajs/framework/types"
-import { contentTypes, joinsOf, type DraftContent } from "../../../definitions"
+import {
+  contentTypes,
+  joinsOf,
+  type Definition,
+  type DraftContent,
+} from "../../../definitions"
 import type { EntryRow } from "../domain/entries"
 import {
+  liveModels,
+  NOT_LIVE,
   productFilter,
   productModel,
   type LiveRow,
   type LiveRows,
   type LiveState,
 } from "../domain/live"
-import { inTurn } from "../turns"
 import { lockEntry_ } from "./entries"
 import type { Internals } from "./internals"
-import { read } from "./sql"
+import { read, readLocked, textArray } from "./sql"
 
 /* The rows of an entry in the live tables. */
 
 /**
- * What is live of an entry. Before a write, the entry must be locked; to only
- * read it, one snapshot is enough.
+ * Plain copies of the rows that these entries have in the tables of these models, by
+ * the entry and the model. `type` is for only the products in its own fields.
  */
+export async function readRows_(
+  internals: Internals,
+  modelNames: string[],
+  entryIds: string[],
+  sharedContext: Context,
+  type?: Definition
+): Promise<Map<string, LiveRows>> {
+  const result = new Map(
+    entryIds.map((id): [string, LiveRows] => [
+      id,
+      Object.fromEntries(modelNames.map((model) => [model, []])),
+    ])
+  )
+  const tables = internals.live
+  for (const model of modelNames) {
+    const rows = await tables.get(model)?.list(
+      {
+        entry_id: entryIds,
+        ...(model === productModel && productFilter(type)),
+      },
+      {},
+      sharedContext
+    )
+    const copies = await internals.repository.serialize<LiveRow[]>(rows ?? [])
+    for (const copy of copies) {
+      const {
+        updated_at: _updated,
+        deleted_at: _deleted,
+        // The relations of a join table, whose ids it has too.
+        entry: _entry,
+        category: _category,
+        ...row
+      } = copy
+      result.get(String(row.entry_id))?.[model].push(row)
+    }
+  }
+  return result
+}
+
+/** What is live of a locked entry, in every live table, for a change to it. */
 export async function readLive_(
   internals: Internals,
   entry: EntryRow,
   sharedContext: Context
 ): Promise<LiveState> {
-  const rows: LiveRows = {}
-  for (const [model, table] of internals.live) {
-    const found = await table.list(
-      {
-        entry_id: entry.id,
-        ...(model === productModel && productFilter()),
-      },
-      {},
-      sharedContext
-    )
-    // A copy, because the write that follows changes the rows it finds.
-    const copies = await internals.repository.serialize<LiveRow[]>(found)
-    rows[model] = copies.map(
-      ({ updated_at: _updated, deleted_at: _deleted, ...row }) => row
-    )
+  return await readState_(
+    internals,
+    entry,
+    [...internals.live.keys()],
+    sharedContext
+  )
+}
+
+/**
+ * The same to only read it, in one snapshot: in the tables that its type can have. In
+ * another one there can be rows from before a change of the definitions.
+ */
+export async function readShown_(
+  internals: Internals,
+  entry: EntryRow,
+  sharedContext: Context
+): Promise<LiveState> {
+  return entry.published_at === null
+    ? NOT_LIVE
+    : await readState_(internals, entry, liveModels(entry.type), sharedContext)
+}
+
+async function readState_(
+  internals: Internals,
+  entry: EntryRow,
+  modelNames: string[],
+  sharedContext: Context
+): Promise<LiveState> {
+  const { id, title, slug, published_at, all_channels } = entry
+  const found = await readRows_(internals, modelNames, [id], sharedContext)
+  return {
+    title,
+    slug,
+    published_at,
+    all_channels,
+    texts_version_id: entry.texts_version_id ?? null,
+    rows: found.get(id) ?? {},
   }
-  const { title, slug, published_at, all_channels } = entry
-  const texts_version_id = entry.texts_version_id ?? null
-  return { title, slug, published_at, all_channels, texts_version_id, rows }
 }
 
 /**
@@ -79,10 +144,10 @@ export async function writeLive_(
   )
 }
 
-export async function removeProduct(
+/** The entries that show a product while they are live. */
+export async function listEntryIdsWithProduct(
   internals: Internals,
   productId: string,
-  isThere: () => Promise<boolean>,
   sharedContext: Context
 ): Promise<string[]> {
   const found = await read<{ entry_id: string }>(
@@ -91,16 +156,7 @@ export async function removeProduct(
     [productId],
     sharedContext
   )
-  const removed: string[] = []
-  for (const { entry_id } of found) {
-    const isRemoved = await inTurn([entry_id], () =>
-      internals.service.removeProductFrom(entry_id, productId, isThere)
-    )
-    if (isRemoved) {
-      removed.push(entry_id)
-    }
-  }
-  return removed
+  return found.map(({ entry_id }) => entry_id)
 }
 
 export async function removeProductFrom_(
@@ -137,12 +193,12 @@ async function withoutGone(
       if (ids.length === 0) {
         continue
       }
-      const found = await read<{ id: string }>(
+      const found = await readLocked<{ id: string }>(
         `select id from storefront_studio_entry
-         where id in (${ids.map(() => "?").join(", ")}) and type = ?
+         where id = any(?::text[]) and type = ?
            and deleted_at is null
          order by id for key share`,
-        [...ids, entryType],
+        [textArray(ids), entryType],
         sharedContext
       )
       const known = new Set<unknown>(found.map(({ id }) => id))

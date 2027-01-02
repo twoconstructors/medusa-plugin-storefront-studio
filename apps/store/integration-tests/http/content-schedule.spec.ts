@@ -342,7 +342,7 @@ medusaIntegrationTestRunner({
         const images = "/admin/content/images";
         const { id: imageId } = await getContainer()
           .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-          .addImage({
+          .createImage({
             id: "sfimage_towel",
             file_id: "file_towel",
             url: "https://files.example.com/towel.png",

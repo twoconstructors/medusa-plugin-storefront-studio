@@ -19,6 +19,7 @@ import {
   storefrontStudioPublishEntryWorkflow,
   storefrontStudioUnpublishEntryWorkflow,
 } from "medusa-plugin-storefront-studio/workflows"
+import { NO_IDS, rowsOf } from "../rows"
 
 jest.setTimeout(120 * 1000)
 
@@ -189,10 +190,11 @@ medusaIntegrationTestRunner({
 
     describe("a draft", () => {
       it("that was stored without channels is in all of them", async () => {
-        const [entry] = await service().createStorefrontStudioEntries([
+        const [entry] = await rowsOf(service(), "Entry").create([
           { type: "page" },
         ])
-        await service().createStorefrontStudioEntryVersions({
+        await rowsOf(service(), "EntryVersion").create({
+          ...NO_IDS,
           entry_id: entry.id,
           status: "draft",
           revision: 1,

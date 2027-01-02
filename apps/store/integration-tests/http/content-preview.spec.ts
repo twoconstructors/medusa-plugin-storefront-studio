@@ -200,7 +200,7 @@ medusaIntegrationTestRunner({
       // The one in the page above.
       await container
         .resolve<StorefrontStudioService>(STOREFRONT_STUDIO_MODULE)
-        .addImage({
+        .createImage({
           id: "image_1",
           file_id: "image_1.png",
           url: "https://files.example.com/image_1.png",

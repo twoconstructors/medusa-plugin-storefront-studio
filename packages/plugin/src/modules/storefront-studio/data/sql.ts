@@ -1,5 +1,6 @@
 import type { Context } from "@medusajs/framework/types"
 import type { SqlEntityManager } from "@medusajs/framework/mikro-orm/postgresql"
+import { MedusaError } from "@medusajs/framework/utils"
 import type { DateFilter } from "../domain/entries"
 import type { Internals } from "./internals"
 
@@ -17,6 +18,26 @@ export async function read<Row>(
 }
 
 /**
+ * The same for a query that takes a lock. Without a transaction, the lock would be
+ * gone as soon as the query is done, and nothing would say so.
+ */
+export async function readLocked<Row>(
+  sql: string,
+  values: (string | number)[],
+  sharedContext: Context
+): Promise<Row[]> {
+  const manager = sharedContext.transactionManager as
+    SqlEntityManager | undefined
+  if (!manager?.isInTransaction()) {
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      "A lock of Storefront Studio is taken outside a transaction."
+    )
+  }
+  return await read<Row>(sql, values, sharedContext)
+}
+
+/**
  * For a transaction whose queries all see one moment. By default each sees what
  * is committed when it starts, so a publish in between would give a visitor the
  * old title with the new blocks.
@@ -31,14 +52,17 @@ export function timeOf(
   return date ? new Date(date).getTime() : undefined
 }
 
+/** Which page of a list, in the form that Medusa's lists take. */
+export type Page<Order = string> = { order: Order; skip: number; take: number }
+
 /** A page of what is selected, and the number of rows on all pages. */
 export async function readPage_<Row>(
   internals: Internals,
   columns: string,
   { from, values }: Selection,
-  { order, offset, limit }: { order: string; offset: number; limit: number },
+  { order, skip, take }: Page,
   sharedContext: Context
-): Promise<{ rows: Row[]; count: number }> {
+): Promise<[rows: Row[], count: number]> {
   const [{ count }] = await read<{ count: string }>(
     `select count(*) as count ${from}`,
     values,
@@ -46,10 +70,10 @@ export async function readPage_<Row>(
   )
   const rows = await read<Row>(
     `select ${columns} ${from} order by ${order} limit ? offset ?`,
-    [...values, limit, offset],
+    [...values, take, skip],
     sharedContext
   )
-  return { rows, count: Number(count) }
+  return [rows, Number(count)]
 }
 
 /** Rows in SQL, from `from` on, with the values for its `?`. */
@@ -66,9 +90,13 @@ export const selection = (
   return { from: `from ${table} where ${passes.join(" and ")}`, values }
 }
 
-/** A list in SQL, also an empty one, with a place for each of its texts. */
+/**
+ * A list of texts as the one value for `?::text[]` in SQL. With a place for each, a
+ * long list would have more than a query takes.
+ */
 export function textArray(texts: string[]): string {
-  return `array[${texts.map(() => "?").join(", ")}]::text[]`
+  const quoted = texts.map((text) => `"${text.replace(/["\\]/g, "\\$&")}"`)
+  return `{${quoted.join(",")}}`
 }
 
 /** A pattern in SQL that finds the text anywhere. */
@@ -106,10 +134,10 @@ export async function lockKeys(
 ): Promise<void> {
   const sorted = [...new Set(keys)].sort()
   if (sorted.length > 0) {
-    await read(
+    await readLocked(
       `select pg_advisory_xact_lock(hashtextextended(key, 0))
-       from unnest(${textArray(sorted)}) as keys(key)`,
-      sorted,
+       from unnest(?::text[]) as keys(key)`,
+      [textArray(sorted)],
       sharedContext
     )
   }
@@ -119,17 +147,12 @@ export async function lockKeys(
 export const singleChannel = (channelIds: string[]): string[] =>
   channelIds.length === 1 ? channelIds : []
 
-/**
- * The condition in SQL that the entry `e` is live in one of the channels, with a
- * place for each of their ids.
- */
-export function isInChannels(channelIds: string[]): string {
-  return `(e.all_channels or exists (
-    select 1 from storefront_studio_entry_channel c
-    where c.entry_id = e.id and c.deleted_at is null
-      and c.sales_channel_id = any(${textArray(channelIds)})
-  ))`
-}
+/** The condition in SQL that the entry `e` is live in one of the channels in `?`. */
+export const isInChannels = `(e.all_channels or exists (
+  select 1 from storefront_studio_entry_channel c
+  where c.entry_id = e.id and c.deleted_at is null
+    and c.sales_channel_id = any(?::text[])
+))`
 
 /** The condition in SQL that the version `v` of the entry `e` is what is live. */
 export const isLiveVersion = `(

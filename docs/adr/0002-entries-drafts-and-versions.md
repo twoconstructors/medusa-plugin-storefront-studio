@@ -44,6 +44,8 @@ The items of a list in a block ([0004](0004-block-and-field-definitions.md)) hav
 
 **Deleting is permanent.** It removes the entry and every row that carries its `entry_id`; nothing is soft-deleted. `entry_id` has no foreign key, so the code clears every table itself. Amended 2026-12-22 (D1.2). It does not reach the table of a block or a list whose definition is gone, and leaves the entry's rows there ([0012](0012-custom-blocks.md)). Amended 2026-12-26 (D10.4). The messages that visitors sent from the entry carry its `entry_id` too, and stay ([0016](0016-form-messages.md)). Amended 2026-12-29 (D15.1). The table with the categories of posts is the exception: it refers to the entries of both in the database, which takes its rows away with either ([0022](0022-the-blog.md)). Amended 2027-01-01 (D22).
 
+Amended 2027-01-02 (D39): besides `title` and `slug`, a version's row repeats the channels, the day of a post, the entries that it names and the ids of its blocks and items, and the count of a translation its address. Lists and checks read these, and `content` only for the drafts that they show.
+
 ## Consequences
 
 - Drafts, history, languages and channels are built once and work for every type; a new type adds a table.

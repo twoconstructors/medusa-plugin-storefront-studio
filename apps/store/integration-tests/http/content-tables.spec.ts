@@ -11,6 +11,7 @@ import {
   STOREFRONT_STUDIO_MODULE,
   type StorefrontStudioService,
 } from "medusa-plugin-storefront-studio/modules/storefront-studio"
+import { NO_IDS, rowsOf } from "../rows"
 
 jest.setTimeout(120 * 1000)
 
@@ -130,11 +131,12 @@ medusaIntegrationTestRunner({
         revision: 1,
         title: "",
         slug: "",
+        ...NO_IDS,
         content: { title: "", slug: "", fields: {}, blocks: [] },
       }
 
       it("refuses a second draft for one entry", async () => {
-        await service().createStorefrontStudioEntryVersions([
+        await rowsOf(service(), "EntryVersion").create([
           { ...version, status: "draft" },
           { ...version, status: "draft", entry_id: "entry_2" },
           { ...version, status: "published", number: 1 },
@@ -142,7 +144,8 @@ medusaIntegrationTestRunner({
         ])
 
         await expect(
-          service().createStorefrontStudioEntryVersions({
+          rowsOf(service(), "EntryVersion").create({
+           ...NO_IDS,
             ...version,
             status: "draft",
           })
@@ -151,8 +154,8 @@ medusaIntegrationTestRunner({
         await expect(
           dbConnection.raw(
             `insert into storefront_studio_entry_version
-               (id, entry_id, status, revision, title, slug, content)
-             values ('v', 'entry_1', 'draft', 1, '', '', '{}')`
+               (id, entry_id, status, revision, title, slug, entry_ids, block_ids, content)
+             values ('v', 'entry_1', 'draft', 1, '', '', '{}', '{}', '{}')`
           )
         ).rejects.toMatchObject({
           code: "23505",
@@ -162,10 +165,10 @@ medusaIntegrationTestRunner({
 
       it("refuses a number that the entry already has", async () => {
         const published = { ...version, status: "published" as const, number: 1 }
-        await service().createStorefrontStudioEntryVersions(published)
+        await rowsOf(service(), "EntryVersion").create(published)
 
         await expect(
-          service().createStorefrontStudioEntryVersions(published)
+          rowsOf(service(), "EntryVersion").create(published)
         ).rejects.toThrow(/already exists/)
       })
 
@@ -194,13 +197,14 @@ medusaIntegrationTestRunner({
           )
           return rows[0]
         }
-        const { id } = await service().createStorefrontStudioEntryVersions({
+        const { id } = await rowsOf(service(), "EntryVersion").create({
+         ...NO_IDS,
           ...version,
           status: "draft",
           content: before,
         })
 
-        await service().updateStorefrontStudioEntryVersions({
+        await rowsOf(service(), "EntryVersion").update({
           id,
           content: after,
         })
@@ -229,7 +233,7 @@ medusaIntegrationTestRunner({
         sales_channel_id: string | null,
         entry_id: string
       ) =>
-        await service().createStorefrontStudioPlacements({
+        await rowsOf(service(), "Placement").create({
           role,
           sales_channel_id,
           entry_id,
@@ -249,6 +253,127 @@ medusaIntegrationTestRunner({
           /already exists/
         )
         expect(await service().listStorefrontStudioPlacements()).toHaveLength(5)
+      })
+    })
+
+    describe("the methods that Medusa generates", () => {
+      it("read, and refuse to write", async () => {
+        const entry = await rowsOf(service(), "Entry").create({ type: "page" })
+        const methods = Object.getOwnPropertyNames(
+          Object.getPrototypeOf(Object.getPrototypeOf(service()))
+        ).filter((name) => name.includes("StorefrontStudio"))
+        const writes = methods.filter(
+          (name) => !/^(retrieve|list|listAndCount)Storefront/.test(name)
+        )
+        const generated = service() as unknown as Record<
+          string,
+          (data: unknown) => Promise<unknown>
+        >
+
+        // Five for each model.
+        expect(writes).toHaveLength(31 * 5)
+        for (const name of writes) {
+          await expect(generated[name]([entry.id])).rejects.toMatchObject({
+            type: "not_allowed",
+            message: expect.stringContaining(name),
+          })
+        }
+        expect(
+          await service().listAndCountStorefrontStudioEntries({ id: entry.id })
+        ).toMatchObject([[{ id: entry.id, type: "page" }], 1])
+      })
+
+      it("read the relations of entries, whose rows go with them", async () => {
+        const [post, category] = await rowsOf(service(), "Entry").create([
+          { type: "post" },
+          { type: "post_category" },
+        ])
+        await rowsOf(service(), "PostInCategory").create({
+          entry_id: post.id,
+          category_id: category.id,
+          rank: 0,
+        })
+        await rowsOf(service(), "ProductInEntry").create({
+          entry_id: post.id,
+          reference: "storefront_studio_product_grid",
+          reference_id: "grid",
+          field: "products",
+          product_id: "prod_1",
+          rank: 0,
+        })
+
+        const { data } = await getContainer()
+          .resolve("query")
+          .graph({
+            entity: "storefront_studio_entry",
+            fields: ["id", "in_categories.category_id", "products.product_id"],
+            filters: { id: post.id },
+          })
+        expect(data).toMatchObject([
+          {
+            id: post.id,
+            in_categories: [{ category_id: category.id }],
+            products: [{ product_id: "prod_1" }],
+          },
+        ])
+
+        await dbConnection.raw(
+          "delete from storefront_studio_entry where id = ?",
+          [post.id]
+        )
+        expect(await service().listStorefrontStudioPostInCategories()).toEqual(
+          []
+        )
+        expect(await service().listStorefrontStudioProductInEntries()).toEqual(
+          []
+        )
+      })
+    })
+
+    describe("an entry that is live", () => {
+      it("is read from the tables that its type can have, and a draft from none", async () => {
+        const { entry } = await service().createEntry({
+          type: "post_category",
+          user_id: null,
+          content: {
+            title: "Care",
+            slug: "care",
+            sales_channel_ids: null,
+            translations: {},
+            fields: {},
+            blocks: [],
+          },
+        } as unknown as Parameters<StorefrontStudioService["createEntry"]>[0])
+        const tables = (service() as unknown as { __container__: object })
+          .__container__ as Record<string, { list: () => Promise<unknown> }>
+        const spies = Object.keys(tables)
+          .filter((name) => /^storefrontStudio\w+Service$/.test(name))
+          .map((name) => [name, jest.spyOn(tables[name], "list")] as const)
+        const asked = async () => {
+          spies.forEach(([, spy]) => spy.mockClear())
+          await service().findLiveEntryById(entry.id, [], null)
+          return spies
+            .filter(([, spy]) => spy.mock.calls.length > 0)
+            .map(([name]) => name.replace(/^storefrontStudio|Service$/g, ""))
+            .sort()
+        }
+
+        try {
+          expect(await asked()).toEqual(["Entry"])
+          await rowsOf(service(), "Entry").update({
+            id: entry.id,
+            published_at: new Date(),
+          })
+          expect(await asked()).toEqual([
+            "Entry",
+            "EntryChannel",
+            "EntryLocale",
+            "PostCategory",
+            "ProductInEntry",
+          ])
+        } finally {
+          spies.forEach(([, spy]) => spy.mockRestore())
+        }
       })
     })
 
@@ -344,7 +469,7 @@ medusaIntegrationTestRunner({
       })
 
       it("store an empty optional text as an empty text", async () => {
-        const page = await service().createStorefrontStudioPages({
+        const page = await rowsOf(service(), "Page").create({
           entry_id: "entry_1",
         })
 
