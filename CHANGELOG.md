@@ -4,6 +4,8 @@ Each version has what a store notices, and **what an update asks of it** in bold
 
 ## Unreleased
 
+- **A contact form takes at most 60 messages in an hour.** Before, a script could send any number and fill your database and your mailbox. Choose another number with [the option `forms`](packages/plugin/README.md#the-limit-of-a-form), or `0` for no limit. **Run `npx medusa db:migrate`,** which adds an index. **If your storefront has a contact form of its own,** let it handle the new answer `429` with the code `too_many_messages`: ask the visitor to try again later.
+
 ## 0.3.0 (2027-01-02)
 
 The third release: content that goes live and offline at a chosen time, redirects from any old address, and support for Medusa 2.23 and 2.24.
