@@ -1233,7 +1233,8 @@ body:has(.sfs-editor) [data-sonner-toast] {
 }
 
 /* During a publish. */
-.sfs-editor-body > [inert] {
+.sfs-editor-body > [inert],
+.sfs-editor-body > .sfs-draft-fields > [inert] {
   opacity: 0.6;
 }
 

@@ -247,7 +247,7 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
   })
   const { store, state, errors, isInert, setTarget } = editor
   const { entry, content, progress } = state
-  const isReadOnly = editor.forbidden !== undefined
+  const { isReadOnly } = editor
   const { reasonNotTo } = useContentPermissions()
   const edited = useEditedLanguage(editor, known)
   const { language, setLocale, translating } = edited
@@ -420,14 +420,12 @@ const Editor = ({ opened }: { opened: OpenedEntry }) => {
               onRestoreAgain={restore.restoreAgain}
             />
             <ScheduleCard editor={editor} />
-            <DraftFields isReadOnly={isReadOnly}>
-              <LanguageNotices
-                editor={editor}
-                known={known}
-                edited={edited}
-                onGoTo={goTo}
-              />
-            </DraftFields>
+            <LanguageNotices
+              editor={editor}
+              known={known}
+              edited={edited}
+              onGoTo={goTo}
+            />
           </div>
           <Facts entry={saved} menu={menu} known={menus} />
         </Container>

@@ -482,9 +482,9 @@ In a store without Medusa's roles, every admin user can do everything here. In a
 
 An import of redirects needs `create` and `update`. Images need Medusa's permissions for files, and form messages those for customers. The names of products, collections, categories and sales channels need Medusa's permissions to read those.
 
-**To set it up,** run `npx medusa db:migrate`, which adds the four permissions. A store that gets roles later runs it again then. After that, add the permissions to your roles in Medusa's settings. Medusa's super admin has every permission already.
+**To set it up,** run `npx medusa db:migrate`, which adds the four permissions. A store that gets roles later runs it again then. After that, add the permissions to your roles in Medusa's settings. Medusa's super admin has them all after the migration. Load the admin again to see the change.
 
-Without `read`, the sections of content are not in the menu, and their addresses say "Access denied". Without the others, the buttons for them are disabled and say which permission is missing, and without `update` an editor can only be read. A user who may only see images or form messages still finds them under **Storefront**. To translate the alt text of an image, a role needs `storefront_content:read` as well.
+Without `read`, the sections of content are not in the menu, and their addresses say "Access denied". Without the others, the buttons for them are disabled and say which permission is missing, and without `update` an editor can only be read. A user who may only see images or form messages still finds them under **Storefront**. To translate the alt text of an image, a role needs `storefront_content:read` as well. A role that may see images also sees the titles of the content that uses them, also of drafts.
 
 ### The blog
 
@@ -1092,7 +1092,7 @@ A message is personal data. It is stored with the page's title of that moment, a
 
 These routes are for a signed-in admin user, and are the same for every content type.
 
-**In a store with Medusa's roles,** these routes ask for the permission [`storefront_content`](#roles-and-permissions): a `GET` and a token for the preview for `read`, a create, a duplicate and a new redirect for `create`, a delete for `delete`, and everything else for `update`. An import of redirects asks for `create` and `update`. A role without it gets a `403`. A secret API key has the roles of the user who made it, so give that user's role what your script needs.
+**In a store with Medusa's roles,** these routes ask for the permission [`storefront_content`](#roles-and-permissions): a `GET` and a token for the preview for `read`, a create, a duplicate and a new redirect for `create`, a delete for `delete`, and everything else for `update`. The answer to a create or a change has the content, also for a role without `read`. An import of redirects asks for `create` and `update`. A role without it gets a `403`. A secret API key has the roles of the user who made it, so give that user's role what your script needs.
 
 | Route | Does |
 | --- | --- |

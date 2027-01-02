@@ -25,6 +25,7 @@ export function useContentPermissions() {
       ? undefined
       : operations.find((operation) => !hasPermission(permissionTo(operation)))
   return {
+    isLoading,
     missing,
     /** Why the user may not do all of them, if they may not. */
     reasonNotTo: (...operations: ContentOperation[]): string | undefined => {

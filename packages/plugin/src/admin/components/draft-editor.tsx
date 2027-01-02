@@ -279,7 +279,7 @@ export function useDraftEditor({
     }
   }
   const [isChangingTime, setChangingTime] = useState(false)
-  const { missing } = useContentPermissions()
+  const { missing, isLoading } = useContentPermissions()
   /** What the user may not do that each change needs: store the entry, or save it. */
   const forbidden = entry ? missing("update") : missing("create", "update")
   const reason = forbidden ? "forbidden" : reasonNotToPublish(state)
@@ -346,8 +346,10 @@ export function useDraftEditor({
     errors,
     /** What is typed while the draft may be replaced would be lost. */
     isInert: isGoingLive || state.isRestoring,
-    /** What the user's role may not do, so that the form can only be read. */
+    /** What the user's role may not do, if that is why the form can only be read. */
     forbidden,
+    /** Also until it is known, or what is typed meanwhile could be refused. */
+    isReadOnly: forbidden !== undefined || isLoading,
     /** The key of why the summary cannot be opened now, if it cannot. */
     reason: reason === "unchanged" && isSwitchedInSummary ? undefined : reason,
     showRefusal,

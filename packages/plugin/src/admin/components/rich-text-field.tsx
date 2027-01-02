@@ -51,20 +51,23 @@ export const RichTextField = ({
   const shown = useRef(value)
 
   const isReadOnly = use(ReadOnlyContext)
+  const isReadOnlyNow = useRef(isReadOnly)
+  isReadOnlyNow.current = isReadOnly
 
   const editor = useEditor({
     editable: !isReadOnly,
     extensions: richTextExtensions,
     content: toDocument(value),
     editorProps: {
-      attributes: {
+      attributes: () => ({
         id,
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": label,
+        ...(isReadOnlyNow.current && { "aria-readonly": "true" }),
         ...(isInvalid && { "aria-invalid": "true" }),
         ...(describedBy && { "aria-describedby": describedBy }),
-      },
+      }),
       transformPastedHTML: withoutTables,
       handleKeyDown: (_view, { key, altKey }) => {
         // In a list, Shift+Tab moves the item, so it does not lead back there.

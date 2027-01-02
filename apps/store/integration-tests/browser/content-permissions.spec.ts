@@ -154,6 +154,7 @@ test("a role that may only read sees all of a page, and changes nothing", async 
   await expect(field(page, "Heading")).toBeDisabled()
   await expect(richTextBox(page)).toHaveText("Since 1998")
   await expect(richTextBox(page)).toHaveAttribute("contenteditable", "false")
+  await expect(richTextBox(page)).toHaveAttribute("aria-readonly", "true")
   await expect(
     editor(page).getByRole("button", { name: "Publish", exact: true })
   ).toHaveAccessibleDescription("Your role in Medusa may not change content.")

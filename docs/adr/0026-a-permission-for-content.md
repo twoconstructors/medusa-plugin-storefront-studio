@@ -22,7 +22,8 @@ In a store with Medusa's roles, every admin user could edit and publish content,
 
 ## Consequences
 
-- After the update, a role cannot open content until someone gives it the permission. Medusa's super admin has every permission.
+- After the update, a role cannot open content until someone gives it the permission. Before the migration has run, Medusa's super admin cannot open it in the admin either, because the admin knows only permissions that are stored. After it, the super admin has all four.
+- A role that may see images sees the titles of the content that uses them, also of drafts, and a role that may create or change content gets it in the answer, also without `read`.
 - A role for images alone cannot translate alt texts, and one for messages does not see the name of a message's language, because the languages are part of the content.
 - A secret API key has the roles of the user who made it, so a script that writes content can need the permission too.
 - Medusa starts its roles only with a licence key, so the tests use stand-ins: for the module in the unit tests, and for Medusa's two answers about roles in the browser tests.

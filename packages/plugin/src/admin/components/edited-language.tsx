@@ -6,6 +6,7 @@ import { nextMissing, type Place } from "../lib/places"
 import type { LanguageStatus } from "../lib/translation-status"
 import type { useEditorLanguages } from "../lib/use-editor-languages"
 import type { DraftEditor } from "./draft-editor"
+import { DraftFields } from "./draft-fields"
 import { EditsNotice, OtherEdits, UnknownEdits } from "./edits-notice"
 import { LanguageSelect, LoadLanguages } from "./language-select"
 import type { Translating } from "./translation-fields"
@@ -157,15 +158,17 @@ export const LanguageNotices = ({
         />
       )}
       {!query.isPending && (
-        <OtherEdits
-          edits={edited.otherEdits}
-          content={state.content}
-          blockTypes={editor.blockTypes}
-          languageName={nameOf}
-          originalName={languages?.original?.name}
-          inert={isInert}
-          onSettle={editor.settle}
-        />
+        <DraftFields isReadOnly={editor.isReadOnly}>
+          <OtherEdits
+            edits={edited.otherEdits}
+            content={state.content}
+            blockTypes={editor.blockTypes}
+            languageName={nameOf}
+            originalName={languages?.original?.name}
+            inert={isInert}
+            onSettle={editor.settle}
+          />
+        </DraftFields>
       )}
       {language && status && (
         <TranslationSummary

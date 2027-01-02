@@ -302,7 +302,7 @@ const Editor = ({
     editor
   const { entry, content, stored, refused, failure, progress, isRestoring } =
     state
-  const isReadOnly = editor.forbidden !== undefined
+  const { isReadOnly } = editor
   const { title, summaryTitle, doneText } = useTitles(content.title, record)
   const edited = useEditedLanguage(editor, known)
   const { language, setLocale, translating } = edited
@@ -344,10 +344,10 @@ const Editor = ({
 
   useEffect(() => {
     // The buttons that open them are off, and all of it is there to be read.
-    if (isReadOnly) {
+    if (editor.forbidden) {
       setOpenBlocks(new Set(allKeys(content)))
     }
-  }, [isReadOnly])
+  }, [editor.forbidden])
 
   const [everPublished, setEverPublished] = useState(wasPublished)
   const isLive = entry?.live != null
@@ -689,15 +689,13 @@ const Editor = ({
               {tab !== HISTORY && (
                 <>
                   <ScheduleCard editor={editor} />
-                  <DraftFields isReadOnly={isReadOnly}>
-                    <LanguageNotices
-                      editor={editor}
-                      known={known}
-                      edited={edited}
-                      isHomepage={isHome}
-                      onGoTo={goTo}
-                    />
-                  </DraftFields>
+                  <LanguageNotices
+                    editor={editor}
+                    known={known}
+                    edited={edited}
+                    isHomepage={isHome}
+                    onGoTo={goTo}
+                  />
                 </>
               )}
               <Tabs.Content
