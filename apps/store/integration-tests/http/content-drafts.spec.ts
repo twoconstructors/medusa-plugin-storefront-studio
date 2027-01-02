@@ -1,5 +1,9 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { MedusaError, Modules } from "@medusajs/framework/utils"
+import {
+  ContainerRegistrationKeys,
+  MedusaError,
+  Modules,
+} from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
@@ -445,6 +449,51 @@ medusaIntegrationTestRunner({
         })
 
         expect(status).toBe(200)
+      })
+
+      it("refuses a body that is nested too deeply, and logs no error", async () => {
+        const { id } = await create()
+        const logger = getContainer().resolve(ContainerRegistrationKeys.LOGGER)
+        const logged = jest.spyOn(logger, "error")
+        // As a text: the client's own walk through such a value would fail too.
+        const send = async (path: string, body: object, levels: number) => {
+          const deep = "[".repeat(levels) + "]".repeat(levels)
+          const { status, data } = await post(
+            path,
+            JSON.stringify(body).replace('"deep"', deep) as unknown as object,
+            { headers: { ...anna.headers, "content-type": "application/json" } }
+          )
+          return [status, data.message]
+        }
+        const tooDeep = [400, "The body is nested too deeply."]
+        const fields = { text: "deep" }
+
+        try {
+          // The body and its fields are a level each.
+          for (const levels of [31, 200_000]) {
+            expect(await send("", { type: "page", fields }, levels)).toEqual(
+              tooDeep
+            )
+            expect(
+              await send(`/${id}`, { revision: 1, fields }, levels)
+            ).toEqual(tooDeep)
+          }
+          // Also where Medusa's check of the body would refuse the key.
+          for (const path of [`/${id}`, `/${id}/publish`]) {
+            expect(await send(path, { revision: "deep" }, 40_000)).toEqual(
+              tooDeep
+            )
+          }
+          // The check of the content answers what is not as deep.
+          expect(await send(`/${id}`, { revision: 1, fields }, 30)).toEqual([
+            400,
+            "The content has errors.",
+          ])
+          expect(logged).not.toHaveBeenCalled()
+        } finally {
+          logged.mockRestore()
+        }
+        expect((await get(`/${id}`)).data.entry.draft.revision).toBe(1)
       })
 
       it("answers 404 for an unknown entry", async () => {
