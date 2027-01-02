@@ -1,8 +1,10 @@
 import { Envelope } from "@medusajs/icons"
-import { Container, Heading, Table, Text } from "@medusajs/ui"
+import { clx, Container, Heading, Table, Text } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation } from "react-router-dom"
 import {
+  deleteMessages,
+  findMessageIds,
   useChannelOf,
   useForbidden,
   useMessages,
@@ -17,6 +19,7 @@ import {
   type ListQuery,
 } from "../lib/use-list-query"
 import { asShown, usePageTitle } from "../lib/use-page-title"
+import { useSelection, type Selection } from "../lib/use-selection"
 import { ListBar } from "./list-bar"
 import {
   EmptyList,
@@ -26,6 +29,7 @@ import {
   NoMatches,
   useLastPage,
 } from "./list-parts"
+import { SelectCell, SelectionBar, SelectPageCell } from "./selection"
 
 export const MESSAGES_HEADING_ID = "sfs-messages"
 /** The link of a message in the list. */
@@ -65,9 +69,16 @@ export const MessageList = () => {
     messages.data?.count === 0 &&
     !messages.isPlaceholderData &&
     !list.isNarrowed
+  const selection = useSelection(list, messages.data?.form_messages)
+  const { pathname } = useLocation()
+  const deleteForbidden = useForbidden(
+    "storefrontStudio.messages.message.confirmDelete.forbidden"
+  )
 
   return (
-    <Container className="p-0">
+    <Container
+      className={clx("p-0", selection.ids.length > 0 && "sfs-selecting")}
+    >
       <div className="sfs-list-header">
         <div>
           <div
@@ -83,7 +94,23 @@ export const MessageList = () => {
         </div>
       </div>
       {!isEmpty && <ListBar list={list} filters={filters} orders={orders} />}
-      <Messages list={list} messages={messages} channels={channels} />
+      <Messages
+        list={list}
+        messages={messages}
+        channels={channels}
+        selection={selection}
+      />
+      <SelectionBar
+        selection={selection}
+        count={messages.data?.count ?? 0}
+        // A message has an address of its own.
+        isPaused={pathname !== MESSAGES_PATH}
+        texts="storefrontStudio.messages.confirmDeleteSeveral"
+        findAll={() => findMessageIds(list.request)}
+        remove={deleteMessages}
+        reason={deleteForbidden}
+        headingId={MESSAGES_HEADING_ID}
+      />
     </Container>
   )
 }
@@ -92,10 +119,12 @@ const Messages = ({
   list,
   messages,
   channels,
+  selection,
 }: {
   list: ListQuery
   messages: ReturnType<typeof useMessages>
   channels: ReturnType<typeof useSalesChannels>
+  selection: Selection
 }) => {
   const { t } = useTranslation()
   const { data, error, isError, isFetching, isPlaceholderData } = messages
@@ -136,7 +165,11 @@ const Messages = ({
   return (
     <div aria-busy={isFetching}>
       <div className="sfs-table-room">
-        <MessageTable messages={data.form_messages} channels={channels} />
+        <MessageTable
+          messages={data.form_messages}
+          channels={channels}
+          selection={selection}
+        />
       </div>
       <ListPagination list={list} count={data.count} lastPage={lastPage} />
     </div>
@@ -146,9 +179,11 @@ const Messages = ({
 const MessageTable = ({
   messages,
   channels,
+  selection,
 }: {
   messages: Message[]
   channels: ReturnType<typeof useSalesChannels>
+  selection: Selection
 }) => {
   const { t } = useTranslation()
   const receivedAt = useReceivedAt()
@@ -171,6 +206,7 @@ const MessageTable = ({
     <Table className="sfs-table sfs-message-table border-t">
       <Table.Header className="sfs-wide">
         <Table.Row>
+          <SelectPageCell selection={selection} />
           {columns.map((column) => (
             <Table.HeaderCell key={column} className={`sfs-message-${column}`}>
               {t(`storefrontStudio.messages.columns.${column}`)}
@@ -189,6 +225,7 @@ const MessageTable = ({
           )
           return (
             <Table.Row key={id}>
+              <SelectCell id={id} name={name} selection={selection} />
               <Table.Cell>
                 <div className="sfs-title">
                   <Link

@@ -2,6 +2,7 @@
 import type { Page } from "@playwright/test"
 import { ENTRIES, prompt, tapHeight } from "./editor"
 import { hero, setStorefronts } from "./preview"
+import { bar, selectPage, selectRow } from "./selection"
 import { expect, openAdmin, PHONE, test as base } from "./test"
 
 const PATH = "/storefront/redirects"
@@ -72,7 +73,9 @@ const row = (page: Page, address: string) =>
     .getByRole("row")
     .filter({ has: page.getByRole("link", { name: address, exact: true }) })
 const shown = async (page: Page, address: string) =>
-  (await row(page, address).getByRole("cell").allInnerTexts())
+  (
+    await row(page, address).locator("td:not(.sfs-select-column)").allInnerTexts()
+  )
     .slice(0, -1)
     .map((text) => text.replace(/\s*\n\s*/g, " | "))
 const drawer = (page: Page, name: string) =>
@@ -156,6 +159,8 @@ test("the list says where each address leads, and whether it does", async ({
   await openAdmin(page, PATH)
 
   await expect(page.getByRole("columnheader")).toHaveText([
+    // Above the checkboxes.
+    "",
     "Old address",
     "Leads to",
     "Channels",
@@ -667,6 +672,208 @@ test("an import is done also when nothing was heard of it for a while", async ({
   await expect(page).toHaveURL(`/app${PATH}`)
 })
 
+/** Adds redirects from /old/001 on. */
+const addMany = (
+  sql: (text: string, values?: unknown[]) => Promise<unknown>,
+  count: number
+) =>
+  sql(
+    `insert into storefront_studio_redirect (id, path, query, url)
+     select 'sfredirect_' || n, '/old/' || lpad(n::text, greatest(3, length(n::text)), '0'), '', '/x'
+     from generate_series(1, $1::int) n`,
+    [count]
+  )
+
+test("a page of redirects is selected, and another list drops it", async ({
+  page,
+  sql,
+  add,
+  stored,
+}) => {
+  await addMany(sql, 21)
+  await add("/mine", "/y")
+  await openAdmin(page, PATH)
+
+  await selectPage(page).click()
+  await expect(bar(page)).toContainText("20 selected")
+  await selectRow(page, "/old/001").click()
+  await expect(bar(page)).toContainText("19 selected")
+
+  const isDropped = async () => {
+    await expect(bar(page)).toHaveCount(0)
+    await expect(selectPage(page)).not.toBeChecked()
+  }
+  await page.getByRole("button", { name: "Next" }).click()
+  await expect(addresses(page)).toHaveText(["/old/020", "/old/021"])
+  await isDropped()
+  await selectPage(page).click()
+  await page.getByRole("searchbox", { name: "Search" }).fill("/old")
+  await expect(addresses(page)).toHaveCount(20)
+  await isDropped()
+
+  // Nor is it back on the way back, or there in another order or with a filter.
+  await selectPage(page).click()
+  await page.getByRole("button", { name: "Next" }).click()
+  await expect(addresses(page)).toHaveCount(1)
+  await page.goBack()
+  await expect(addresses(page)).toHaveCount(20)
+  await isDropped()
+  await selectRow(page, "/old/001").click()
+  await page.getByRole("button", { name: "Sort" }).click()
+  // A key in a menu is for the menu.
+  await page.keyboard.press("d")
+  await expect(prompt(page)).toHaveCount(0)
+  await page.getByRole("menuitemradio", { name: /^Descending/ }).click()
+  await page.keyboard.press("Escape")
+  await expect(addresses(page).first()).toHaveText("/old/021")
+  await isDropped()
+  await selectRow(page, "/old/021").click()
+  await page.getByRole("button", { name: "Add filter" }).click()
+  await page.getByRole("menuitem", { name: "Leads to" }).click()
+  await page
+    .getByRole("dialog", { name: "Leads to" })
+    .getByRole("button", { name: "Web address", exact: true })
+    .click()
+  await page.keyboard.press("Escape")
+  await expect(page).toHaveURL(/reference=address/)
+  await isDropped()
+
+  // The last page goes with its rows.
+  await page.getByRole("button", { name: "Next" }).click()
+  await expect(addresses(page)).toHaveText(["/old/001"])
+  await selectPage(page).click()
+  await bar(page).getByRole("button", { name: "Delete" }).click()
+  await expect(prompt(page)).toContainText("Delete 1 redirect?")
+  await prompt(page).getByRole("button", { name: "Delete" }).click()
+  await expect(page.getByText("1 redirect was deleted")).toBeVisible()
+  await expect(addresses(page)).toHaveCount(20)
+  expect(await stored()).toHaveLength(21)
+})
+
+test("all that a search finds is deleted, also when the answer is lost", async ({
+  page,
+  sql,
+  add,
+  stored,
+}) => {
+  await addMany(sql, 45)
+  await add("/mine", "/y")
+  await openAdmin(page, `${PATH}?q=/old`)
+  await expect(addresses(page)).toHaveCount(20)
+  await selectRow(page, "/old/003").click()
+
+  const all = bar(page).getByRole("button", { name: "Select all 45" })
+  await page.route(/fields=id/, (route) => route.abort("connectionreset"))
+  await all.click()
+  await expect(page.getByText("They could not be selected")).toBeVisible()
+  await expect(bar(page)).toContainText("1 selected")
+  await page.unroute(/fields=id/)
+  await all.click()
+  await expect(bar(page)).toContainText("45 selected")
+  await expect(all).toHaveCount(0)
+  await expect(selectPage(page)).toBeChecked()
+  await selectRow(page, "/old/003").click()
+  await expect(bar(page)).toContainText("44 selected")
+
+  await bar(page).getByRole("button", { name: "Delete" }).click()
+  await expect(prompt(page)).toContainText("Delete 44 redirects?")
+  const confirm = prompt(page).getByRole("button", { name: "Delete" })
+  // It does not arrive.
+  const batch = `**${REDIRECTS}/batch`
+  await page.route(batch, (route) => route.abort("connectionreset"))
+  await confirm.click()
+  await expect(prompt(page).getByRole("alert")).toContainText(
+    "Check your connection"
+  )
+  expect(await stored()).toHaveLength(46)
+  await page.unroute(batch)
+  // It does, and only its answer is lost.
+  await page.route(batch, async (route) => {
+    await route.fetch()
+    await route.abort("connectionreset")
+  })
+  await confirm.click()
+  await expect(page.getByText("44 redirects were deleted")).toBeVisible()
+  await expect(addresses(page)).toHaveText(["/old/003"])
+  expect(await stored()).toEqual(["/mine > /y", "/old/003 > /x"])
+})
+
+test("all of one search are never selected for another", async ({
+  page,
+  sql,
+  add,
+}) => {
+  await addMany(sql, 25)
+  await add("/mine", "/y")
+  await openAdmin(page, PATH)
+  await selectRow(page, "/mine").click()
+
+  let answer = () => {}
+  const isAnswered = new Promise<void>((resolve) => (answer = resolve))
+  await page.route(/fields=id/, async (route) => {
+    await isAnswered
+    await route.continue()
+  })
+  const done = page.waitForResponse(/fields=id/)
+  await bar(page).getByRole("button", { name: "Select all 26" }).click()
+  await page.getByRole("searchbox", { name: "Search" }).fill("/mine")
+  await expect(addresses(page)).toHaveText(["/mine"])
+  answer()
+  await (await done).finished()
+  // Once the answer has been used, all can be asked for again.
+  await selectRow(page, "/mine").click()
+  await expect(bar(page).getByRole("button", { name: "Delete" })).toBeEnabled()
+  await expect(bar(page)).toContainText("1 selected")
+})
+
+test("when one of all is gone, all can be selected again", async ({
+  page,
+  sql,
+  stored,
+}) => {
+  await addMany(sql, 25)
+  await openAdmin(page, PATH)
+  await selectRow(page, "/old/001").click()
+  await bar(page).getByRole("button", { name: "Select all 25" }).press("Enter")
+  await expect(bar(page)).toContainText("25 selected")
+  const remove = bar(page).getByRole("button", { name: "Delete" })
+  await expect(remove).toBeFocused()
+
+  await sql("delete from storefront_studio_redirect where path = '/old/025'")
+  await remove.click()
+  await prompt(page).getByRole("button", { name: "Delete" }).click()
+  await expect(prompt(page).getByRole("alert")).toContainText(
+    "Some of them were already deleted"
+  )
+  expect(await stored()).toHaveLength(24)
+  await prompt(page).getByRole("button", { name: "Cancel" }).click()
+  await expect(bar(page)).toHaveCount(0)
+  await selectRow(page, "/old/001").click()
+  await bar(page).getByRole("button", { name: "Select all 24" }).click()
+  await expect(bar(page)).toContainText("24 selected")
+  await remove.click()
+  await prompt(page).getByRole("button", { name: "Delete" }).click()
+  await expect(page.getByText("No redirects yet")).toBeVisible()
+})
+
+test("no more are selected than one request can delete", async ({
+  page,
+  sql,
+}) => {
+  await addMany(sql, 10_001)
+  await openAdmin(page, PATH)
+  await selectRow(page, "/old/001").click()
+  await page.keyboard.press("a")
+  await expect(bar(page)).toContainText("10,000 selected")
+  await bar(page).getByRole("button", { name: "Delete" }).click()
+  await expect(prompt(page)).toContainText("Delete 10,000 redirects?")
+  await prompt(page).getByRole("button", { name: "Delete" }).click()
+  await expect(page.getByText("10,000 redirects were deleted")).toBeVisible({
+    timeout: 60_000,
+  })
+  await expect(addresses(page)).toHaveCount(1)
+})
+
 test.describe("on a phone", () => {
   test.use({ viewport: PHONE, hasTouch: true })
 
@@ -682,7 +889,7 @@ test.describe("on a phone", () => {
     await openAdmin(page, PATH)
 
     await expect(page.getByRole("columnheader")).toHaveCount(0)
-    await expect(row(page, "/faq.html").getByRole("cell").first()).toHaveText(
+    await expect(row(page, "/faq.html").getByRole("cell").nth(1)).toHaveText(
       /^\/faq\.html\s+Contact us · Page\s+Active$/,
       { useInnerText: true }
     )
@@ -696,6 +903,21 @@ test.describe("on a phone", () => {
         await tapHeight(page.getByRole("link", { name, exact: true }))
       ).toBeGreaterThanOrEqual(44)
     }
+    const box = selectRow(page, "/faq.html")
+    // The cell around it can be tapped too, and opens nothing.
+    const cell = (await box.locator("..").boundingBox())!
+    expect(Math.min(cell.width, cell.height)).toBeGreaterThanOrEqual(44)
+    await page.touchscreen.tap(cell.x + 6, cell.y + cell.height - 6)
+    await expect(box).toBeChecked()
+    await bar(page).getByRole("button", { name: "Select all 2" }).tap()
+    await expect(bar(page)).toContainText("2 selected")
+    const edges = (await bar(page).boundingBox())!
+    expect(edges.x).toBeGreaterThanOrEqual(0)
+    expect(edges.x + edges.width).toBeLessThanOrEqual(PHONE.width)
+    await box.tap()
+    await selectRow(page, long).tap()
+    await expect(bar(page)).toHaveCount(0)
+
     await page.getByRole("link", { name: "Create", exact: true }).tap()
     await expect(drawer(page, "Create redirect")).toBeVisible()
   })

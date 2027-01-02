@@ -12,6 +12,7 @@ import { item, test } from "./menus"
 import { setStorefronts } from "./preview"
 import { collectionField, collections, productPicker, source } from "./products"
 import { inDays, note, refuse } from "./schedules"
+import { bar, selectRow } from "./selection"
 import { makeShop, SHOP, SHOPS } from "./shops"
 import { expect, openAdmin, PHONE, setLocales } from "./test"
 
@@ -599,6 +600,10 @@ test("form messages", async ({ page, sql }) => {
   )
   await page.reload()
   await check("messages", page.getByRole("row").nth(1))
+  await selectRow(page, "Ilze").click()
+  await check("a selected message", bar(page))
+  await bar(page).getByRole("button", { name: "Delete" }).click()
+  await check("the question before messages are deleted", prompt(page))
   await page.goto("/app/storefront/messages/sfmessage_1")
   await check("a message", page.getByRole("dialog").getByText("Hello"))
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click()
@@ -615,6 +620,9 @@ test("redirects", async ({ page, post }) => {
   }
   await page.reload()
   await check("redirects", page.getByRole("cell", { name: "Page is live here", exact: true }))
+  await selectRow(page, "/old").click()
+  await check("a selected redirect", bar(page))
+  await selectRow(page, "/old").click()
   await page.getByRole("link", { name: "/faq" }).click()
   await check("a redirect that a page hides", page.getByText("A page is live at this address."))
   await page.getByRole("button", { name: "Delete redirect" }).click()

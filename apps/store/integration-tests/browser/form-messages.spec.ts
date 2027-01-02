@@ -1,6 +1,7 @@
 /** The list of what visitors wrote, and one message over it. */
 import type { Page } from "@playwright/test"
 import { closeX, tapHeight } from "./editor"
+import { bar, selectPage, selectRow } from "./selection"
 import { expect, openAdmin, PHONE, setLocales, test as base } from "./test"
 
 const PATH = "/storefront/messages"
@@ -61,8 +62,10 @@ const names = (page: Page) => page.locator("tbody .sfs-title > a")
 const link = (page: Page, name: string) =>
   names(page).and(page.getByRole("link", { name, exact: true }))
 const cells = (page: Page, name: string) =>
-  page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) }).getByRole("cell")
-const columns = (page: Page) => page.getByRole("columnheader")
+  page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) }).getByRole("cell").and(page.locator(":not(.sfs-select-column)"))
+/** Without the one of the checkboxes. */
+const columns = (page: Page) =>
+  page.locator("th:not(.sfs-select-column)")
 const drawer = (page: Page, name: string) =>
   page.getByRole("dialog", { name, exact: true })
 const prompt = (page: Page) => page.getByRole("alertdialog")
@@ -450,6 +453,85 @@ test("a message that someone else deleted leaves the list too", async ({
   await expect(names(page)).toHaveText(["Anna"])
 })
 
+test("several messages are deleted after one question", async ({
+  page,
+  sql,
+  addMessage,
+}) => {
+  for (const [index, name] of ["Anna", "Ilze", "Jonas", "Mia"].entries()) {
+    await addMessage(name, { created_at: `2026-12-2${8 - index}T10:00Z` })
+  }
+  await openAdmin(page, PATH)
+  await expect(bar(page)).toHaveCount(0)
+  await selectRow(page, "Ilze").click()
+  await selectRow(page, "Mia").click()
+  await expect(bar(page)).toContainText("2 selected")
+  await expect(selectPage(page)).toBeChecked({ indeterminate: true })
+
+  // The keys of the bar reach nothing behind a message.
+  await link(page, "Anna").click()
+  await expect(bar(page)).toHaveCount(0)
+  await page.keyboard.press("d")
+  await expect(prompt(page)).toHaveCount(0)
+  await page.keyboard.press("Escape")
+
+  const remove = bar(page).getByRole("button", { name: "Delete" })
+  await expect(remove).toBeEnabled()
+  await page.keyboard.press("d")
+  await expect(prompt(page)).toContainText("Delete 2 messages?")
+  await prompt(page).getByRole("button", { name: "Cancel" }).click()
+  await expect(remove).toBeFocused()
+
+  await remove.click()
+  await prompt(page).getByRole("button", { name: "Delete" }).click()
+  await expect(page.getByText("2 messages were deleted")).toBeVisible()
+  await expect(names(page)).toHaveText(["Anna", "Jonas"])
+  await expect(bar(page)).toHaveCount(0)
+  await expect(page.locator(":focus")).toHaveText("Form messages")
+  expect(
+    await sql("select name from storefront_studio_form_submission order by name")
+  ).toEqual([{ name: "Anna" }, { name: "Jonas" }])
+})
+
+test("several messages are not deleted without a permission, or when one is gone", async ({
+  page,
+  sql,
+  addMessage,
+}) => {
+  const id = await addMessage("Anna")
+  await addMessage("Ilze")
+  await openAdmin(page, PATH)
+  await selectPage(page).click()
+  await bar(page).getByRole("button", { name: "Delete" }).click()
+  const confirm = prompt(page).getByRole("button", { name: "Delete" })
+
+  await page.route(`${MESSAGES}/batch`, (route) =>
+    route.fulfill({
+      status: 403,
+      json: { type: "forbidden", message: "customer:delete" },
+    })
+  )
+  await confirm.click()
+  await expect(prompt(page).getByRole("alert")).toHaveText(
+    /Your role in Medusa may not delete customers/
+  )
+  await page.unroute(`${MESSAGES}/batch`)
+
+  await sql("delete from storefront_studio_form_submission where id = $1", [id])
+  await confirm.click()
+  await expect(prompt(page).getByRole("alert")).toContainText(
+    "Some of them were already deleted"
+  )
+  await prompt(page).getByRole("button", { name: "Cancel" }).click()
+  await expect(names(page)).toHaveText(["Ilze"])
+  // What is gone is not selected any more.
+  await expect(bar(page)).toContainText("1 selected")
+  await bar(page).getByRole("button", { name: "Delete" }).click()
+  await expect(prompt(page)).toContainText("Delete 1 message?")
+  await confirm.click()
+  await expect(page.getByText("No messages yet")).toBeVisible()
+})
+
 test.describe("on a phone", () => {
   test.use({ viewport: PHONE, hasTouch: true })
 
@@ -478,6 +560,12 @@ test.describe("on a phone", () => {
     const table = (await page.getByRole("table").boundingBox())!
     expect(table.x + table.width).toBeLessThanOrEqual(PHONE.width)
     expect(await isInside()).toBe(true)
+
+    await selectRow(page, "Ilze").tap()
+    await expect(bar(page)).toContainText("1 selected")
+    expect(await isInside()).toBe(true)
+    await selectRow(page, "Ilze").tap()
+    await expect(bar(page)).toHaveCount(0)
 
     await link(page, "Ilze").tap()
     const ilze = drawer(page, "Ilze")
