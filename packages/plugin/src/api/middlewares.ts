@@ -15,9 +15,13 @@ import { storePreviewMiddlewares } from "./store/content/preview/middlewares"
 import { storeRecordsMiddlewares } from "./store/content/records/middlewares"
 import { storeRedirectsMiddlewares } from "./store/content/redirects/middlewares"
 import { storeSettingsMiddlewares } from "./store/content/settings/middlewares"
+import { shallowBody } from "./utils/nesting"
 
 export default defineMiddlewares({
   routes: [
+    // Without a method, a middleware is for every route below its path too.
+    { matcher: "/admin/content", middlewares: [shallowBody] },
+    { matcher: "/store/content", middlewares: [shallowBody] },
     ...adminEntriesMiddlewares,
     ...adminFormMessagesMiddlewares,
     ...adminImagesMiddlewares,

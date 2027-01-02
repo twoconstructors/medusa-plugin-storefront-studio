@@ -294,7 +294,7 @@ medusaIntegrationTestRunner({
 
       expect([status, data.message]).toEqual([
         400,
-        "The message is nested too deeply.",
+        "The body is nested too deeply.",
       ])
       expect(await messages()).toEqual([])
       expect(logged.join("\n")).not.toContain("RangeError")

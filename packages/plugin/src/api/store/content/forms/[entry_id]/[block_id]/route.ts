@@ -2,17 +2,13 @@ import type {
   MedusaResponse,
   MedusaStoreRequest,
 } from "@medusajs/framework/http"
-import {
-  ContainerRegistrationKeys,
-  MedusaError,
-} from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { isRecord } from "../../../../../../definitions/is-record"
 import {
   INVALID_FORM,
   type InvalidFormError,
 } from "../../../../../../modules/storefront-studio/errors"
 import { storefrontStudioSubmitFormWorkflow } from "../../../../../../workflows/submit-form"
-import { isNestedTooDeeply } from "../../../../../utils/nesting"
 import { channelsOf } from "../../../../../utils/store-channels"
 import { languagesOf } from "../../../../../utils/store-languages"
 import { notLive } from "../../../entries/store-entry"
@@ -53,13 +49,6 @@ export async function POST(
       )
     res.json({ success: true })
     return
-  }
-  // It would not reach the check in the workflow.
-  if (isNestedTooDeeply(fields)) {
-    throw new MedusaError(
-      MedusaError.Types.INVALID_DATA,
-      "The message is nested too deeply."
-    )
   }
   try {
     await storefrontStudioSubmitFormWorkflow(req.scope).run({

@@ -7,7 +7,6 @@ import {
   translationStates,
 } from "../../../../modules/storefront-studio/entries"
 import { dateFilter, oneOrSeveral, searchText } from "../../../utils/filter-query"
-import { isNestedTooDeeply } from "../../../utils/nesting"
 import { pageQuery } from "../../../utils/page-query"
 
 const ids = oneOrSeveral(searchText, "This id cannot be searched for.")
@@ -88,14 +87,8 @@ export type AdminCreatePreviewToken = z.infer<typeof AdminCreatePreviewToken>
 /*
  * The content is checked by the workflow, which reports every problem with its
  * path. Medusa makes a plain object schema strict, so an unknown key would get
- * an answer of its own here; behind a `transform` it stays loose. Only content that
- * is nested too deeply is refused here, because it would not reach the workflow.
+ * an answer of its own here; behind a `transform` it stays loose.
  */
-
-const shallow = [
-  (body: object) => !isNestedTooDeeply(body),
-  "The content is nested too deeply.",
-] as const
 
 export const AdminCreateEntry = z
   .looseObject({
@@ -118,7 +111,6 @@ export const AdminCreateEntry = z
     /** For the type `menu`: the id of one whose draft it starts from. */
     copy_from: z.string().nullish(),
   })
-  .refine(...shallow)
   .transform(
     ({
       type,
@@ -146,6 +138,5 @@ export type AdminCreateEntry = z.infer<typeof AdminCreateEntry>
 
 export const AdminSaveDraft = z
   .looseObject({ revision: z.number().int() })
-  .refine(...shallow)
   .transform(({ revision, ...content }) => ({ revision, content }))
 export type AdminSaveDraft = z.infer<typeof AdminSaveDraft>
