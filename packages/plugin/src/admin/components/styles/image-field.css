@@ -72,3 +72,12 @@
 .sfs-add-image[data-invalid="true"] {
   border-color: var(--border-error);
 }
+
+/* Where the library could have another image, and has the one of the original. */
+.sfs-plain-image {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

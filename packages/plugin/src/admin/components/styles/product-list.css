@@ -25,3 +25,8 @@
   flex: 1 1 0;
   min-width: 0;
 }
+
+.sfs-product-name > .sfs-product-picture {
+  width: 32px;
+  height: 32px;
+}

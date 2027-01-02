@@ -1,27 +1,3 @@
-/* A store without pages. Medusa's own has a fixed height and less room. */
-.sfs-no-pages {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  padding: 96px 24px 112px;
-  text-align: center;
-}
-
-/* The place for the first images, in a dashed box. */
-.sfs-no-images {
-  padding: 88px 24px;
-}
-
-.sfs-no-pages > svg {
-  width: 20px;
-  height: 20px;
-}
-
-.sfs-no-pages > .flex-col {
-  gap: 2px;
-}
-
 .sfs-title-column {
   width: 26.4%;
 }
@@ -99,28 +75,4 @@
 /* So that the bar hides nothing at the end of the list. */
 .sfs-selecting {
   margin-bottom: 72px;
-}
-
-.sfs-status {
-  padding-right: 6px;
-  white-space: nowrap;
-}
-
-/* Not inline, or the line that they are on would be higher than they are. */
-.sfs-translations-mark,
-.sfs-translations-badge {
-  display: flex;
-  width: fit-content;
-}
-
-.sfs-translations-badge {
-  padding-inline: 6px;
-  white-space: nowrap;
-}
-
-/* A language on the left, and what it needs on the right. */
-.sfs-translations-need {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
 }
