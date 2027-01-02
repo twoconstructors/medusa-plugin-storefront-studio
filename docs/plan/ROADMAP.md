@@ -4,19 +4,19 @@ What comes next, in which order, and what can be built at the same time. What is
 
 ## Fifth release, 0.5.0
 
-Everything that the review after 0.4.0 found, except R1 to R10, which are fixed in 0.4.0. The owner asked for all of it in one release on 2027-01-02. The codes M1 to T12 are the review's. What each says is in its document, [Storefront Studio: review after 0.4.0](https://claude.ai/artifact/Biyx5FXSDRHDLYejJ1f6o8), which only the owner can open, so the plan of a lane repeats what it needs.
+Everything that the review after 0.4.0 found, except R1 to R10, which are fixed in 0.4.0. The owner asked for all of it in one release on 2027-01-02, as its main goal. So each finding ends in a change of the code, or of the document that it is about, and nothing else is built. The codes M1 to T12 are the review's. What each says is in its document, [Storefront Studio: review after 0.4.0](https://claude.ai/artifact/Biyx5FXSDRHDLYejJ1f6o8), which only the owner can open, so the plan of a lane repeats what it needs.
 
 | | Delivers | Findings | Waits for | Drawn first | Migration |
 | --- | --- | --- | --- | --- | --- |
-| D37 | Documents that are right and easy to find | P6, P7, G5, G12, T10, T11, M9, U1, U6, U7 | R1 to R10 | no | no |
+| D37 | Documents that are right and easy to find | P6, P7, G5, G12, T10, T11 | R1 to R10 | no | no |
 | D38 | Faster tests, and tests of what nothing proves now | T1, T3, T4, T5, T6, T7, T8, T9, T12, G3 | R1 to R10 | no | no |
-| D39 | The data layer: speed, keys and locks | M1, M2, M3, M4, M5, M6, M7, M8, M10, M11 | R1 to R10 | no | yes |
+| D39 | The data layer: speed, keys and locks | M1 to M11 | R1 to R10 | no | yes |
 | D40 | The React package and the example storefront | F1, F2, F3, F4, F5, F6, and the fetch helpers of G11 | R1 to R10 | no | no |
 | D43 | The admin's requests and state | A1, A3, A4, A5, A6, A7, A10, A11, A12, A13, A14, T2 | R1 to R10 | no | no |
 | D41 | Workflows, jobs, images and routes | W1 to W13, A2, A8, A9 | D39, D43 | no | yes |
-| D42 | Definitions and options | P1, P2, P3, P4, P5, M12 | D37, D39 | no | no |
-| D44 | Lists and drawers | U2, U3, U5, U8, U13, U15, U16, U17, U21, U22, U25, U28 | D43 | U3, U5, U16, U21 | no |
-| D45 | The editor, the preview and the frame of the screens | U4, U9, U10, U11, U12, U14, U18, U19, U20, U23, U24, U26, U27, U29, U30 | D43 | U18, U20 | no |
+| D42 | Definitions and options | P1, P2, P3, P4, P5, M12 | D37, D39, and D41 for M12 | no | no |
+| D44 | Lists and drawers | U1, U2, U3, U5, U6, U8, U13, U15, U16, U17, U21, U22, U25, U28 | D43 | U3, U5, U16, U21 | no |
+| D45 | The editor, the preview and the frame of the screens | U4, U7, U9, U10, U11, U12, U14, U18, U19, U20, U23, U24, U26, U27, U29, U30 | D43 | U18, U20 | no |
 | D46 | Content moves from one store to another | G4 | D41, D44 | yes | no |
 | D47 | Lists of collections and categories, work on several, and old versions | G2, G6, G7 | D41, D44 | yes | no |
 | D48 | The blog and rich text | G1, G8, G9 | D41, D42, D45 | yes | yes |
@@ -35,21 +35,23 @@ Everything that the review after 0.4.0 found, except R1 to R10, which are fixed 
 - Only D39 moves code in `modules/storefront-studio`, and only D43 in `admin/lib`. Others wait for them. Later lanes add to those files and move nothing.
 - D38 merges its shared helpers for the tests first, as a pull request of its own, because every lane adds tests.
 - D37 splits the README first. Until that is merged, a lane writes what it has for the README in its plan.
-- D44 has the lists and the drawers, D45 the editor, the preview, the layout and, as its last step after D44 is merged, the changes across all stylesheets (U27, U29).
+- D44 has the lists and the drawers, D45 the editor, the preview, the layout and, as its last step after D44 is merged, the changes across all screens (U7, U27, U29).
 - Two lanes with a migration merge one after the other. The second one merges `development`, deletes its own migration and generates it again.
-- A lane first looks whether a finding still holds and proves it with a test that fails. One that does not hold goes back to the owner with the reason.
+- A lane first looks whether a finding still holds and proves it with a test that fails. One that does not hold goes back to the owner with the reason. So does a fix that would take something away from stores or editors, or that a supported version of Medusa cannot do, with what would be lost. No lane closes a finding with a note.
 
 Each lane writes its plan as `docs/plan/D<n>.md`, which names what became of each of its findings, merges `development` into itself before its gate and goes into `development`. `main` stays as it is until the owner asks for the release.
 
 ### What the owner decides
 
-Recommended is what the lanes plan with until then. None of it stops the first five lanes.
+Recommended is what the lanes plan with until then. On 2027-01-02 the owner answered that all findings are to be fixed and named none of the first five, so these stand unless the owner says otherwise. None of it stops the first five lanes.
 
 1. **Names of blocks and types (P1, D42).** The review proposes that a store's own block wins over one of the plugin's with the same name. For the names that exist now this would do harm: pages that have the plugin's block would be read with the fields of the store's. Recommended: the names of 0.4.0 stay reserved, and one that the plugin adds from 0.5.0 on gives way to a store's own, with a line in the log.
 2. **GitHub Actions by themselves (T1, D38).** Record [0018](../adr/0018-a-lighter-process.md) has them only by hand, to save minutes, which cost nothing since the repository is public. Recommended: once a week, the gate on the newest Medusa, and `pnpm check` on each push to `main`. Pull requests stay without.
 3. **A link to a draft without a login (G11, D50).** It weakens security on purpose. Recommended: one link for one draft, only to read, which ends after 7 days and can be taken back before.
 4. **Fields of the contact form (G10, D49).** Recommended: a developer defines a store's own fields in code, as for blocks, and editors do not build forms.
 5. **Authors of posts (G8, D48).** Recommended: an author is an entry of a type of its own, with a name, a picture and a text, as a category is. What a post has as its author now stays until an editor chooses one, and the Store API keeps its text `author`.
+
+6. **Forms (U6, D44).** Medusa builds its forms with `react-hook-form` and `zod`. Recommended: each form with a "Save" or "Create" button uses them, as new dependencies in the versions of Medusa's dashboard. The editor, the site settings and a menu's page keep `DraftStore`. They save by themselves and have one undo for all languages, protection against two editors, and lost answers that are cleared up. `react-hook-form` has none of these, so they would be built a second time on top of it, and nothing would be better for an editor.
 
 Two things only the owner can do, on GitHub: switch on private vulnerability reporting, which `SECURITY.md` will name (G12), and delete the 15 old tags of Slipway (T11).
 
@@ -71,6 +73,7 @@ All of it is in this one version, and in the changelog under "Breaking".
 - **A field that was not made with `field`** is refused when the server starts (P3). Now an object of the same form passes.
 - **Images** above about 268 million pixels, SVG files with very many elements, and base64 that is not written as usual are refused (W8, W13). What is stored stays.
 - **Stores with Medusa's roles:** the screens of images, messages and products ask for Medusa's permissions for these, and who may not read users sees no email address of one (A1, W10).
+- **The module's service,** for code that calls it directly: other names and answers, and no generated method that writes (M9).
 - **Medusa's audit log** names what is done with content in another way than before (W1).
 - **A link into the plugin's README** leads to a shorter page with a link to the reference (P7).
 
@@ -78,32 +81,40 @@ Old names of constants and helpers stay and are marked as deprecated (P4, W7). O
 
 ### Findings that are not fixed as they are written
 
-- **"No filter for unused images" (a part of G10) is wrong.** The media library has the filter "Use" with "Not used" already. Nothing is built.
+- **"No filter for unused images" (a part of G10) is wrong.** The media library and the editor's choice of an image both have the filter "Use" with "Not used", which also counts drafts, scheduled versions and the live content. API and browser tests prove it. Nothing is built.
 - **P1** would do harm as it is written, see above.
-- **One registry of blocks in a process (M12)** stays. The review proposes nothing for now, and about 60 files read it, the routes and the admin among them. D42 writes the reason into record [0012](../adr/0012-custom-blocks.md).
-- **M9, U1, U6 and U7** end with a written reason and not with other code, as the review proposes: the names of the service's methods, our own lists in place of Medusa's `DataTable`, our own store of a draft, and raw elements for text. W2 and U2 do so for the parts where Medusa's way does not fit.
+
+Five findings end in code although the review proposes only a written reason, as the owner wants:
+
+- **U1, Medusa's `DataTable`.** The lists take the public one of `@medusajs/ui`, which is the same in 2.23.0 for what we need: its table, selection, search, sorting and pages. What the review says would be lost stays, because these parts can be our own inside it: "Add filter" on the left as the owner decided, the row for a phone as another set of columns, a menu whose disabled actions say why, and "Select all" that the list finds. D44 builds one list first, and goes to the owner if one of these does not work.
+- **U6, `react-hook-form` with `zod`.** For each form that is saved with a button, see decision 6.
+- **U7, `Text`.** In place of the raw elements for text, with a lint rule that keeps it so.
+- **M9, the service.** Its methods get Medusa's names and answers, such as `listAndCount…` with `[rows, count]` and `create…`. The generated methods that write are refused, because they skip every lock. No route and no workflow of a store changes.
+- **M12, the registry.** The service owns the definitions, and server code gets them from the service. The screens keep the plugin's own, which need no server.
 
 ### D37. Documents
 
-1. **The README in two (P7).** What the plugin is, the set-up, the options, the public API and a list of the guides stay. The reference goes to `docs/reference/`. Its links name the tag of the release, so that npm's page of a version leads to the documents of that version. P6 goes with it: `RedirectEvents`, `STOREFRONT_STUDIO_MODULE`, and what the wrapper `storefrontStudioDeleteProductDescriptionWorkflow` is for. M9 too: the methods that Medusa generates are not the plugin's API.
-2. **Guides and rules:** taking the plugin out or going back a version, with what stays and what is lost (G5), `SECURITY.md` (G12), the reasons for our own lists (U1), for `DraftStore` (U6), for the names of the service's methods (M9) and the rule about `Text` (U7) in record 0023, 0008, the notes and `.claude/rules`.
+1. **The README in two (P7).** What the plugin is, the set-up, the options, the public API and a list of the guides stay. The reference goes to `docs/reference/`. Its links name the tag of the release, so that npm's page of a version leads to the documents of that version. P6 goes with it: `RedirectEvents`, `STOREFRONT_STUDIO_MODULE`, and what the wrapper `storefrontStudioDeleteProductDescriptionWorkflow` is for.
+2. **Guides and rules:** taking the plugin out or going back a version, with what stays and what is lost (G5), and `SECURITY.md` (G12).
 3. **Corrections:** the six places of the spec (T10) and the leftovers of the template (T11), among them the README of `apps/store/src/modules` that the plugin's README links to.
 
 ### D38. Tests and tools
 
 1. **Shared helpers, merged first:** one `helpers.ts` for the API tests and the languages set back in the browser tests' fixture (T7), one login for each worker with one test of the form (T3), the list of tables from the models (T12), the script without a use (T8).
-2. **What the gate says:** a test that passes only the second time is named and fails the gate unless it is on a short list, and one constant for the pause before a draft is saved (T6). `strict` for the tests, and a count of what `noUncheckedIndexedAccess` finds (T9).
+2. **What the gate says:** a test that passes only the second time is named and fails the gate unless it is on a short list, and one constant for the pause before a draft is saved (T6). `strict` for the tests, and `noUncheckedIndexedAccess` in all packages (T9).
 3. **What nothing proves now:** the packed plugin in an empty folder (T5), a file storage that speaks S3 (G3), and the update from a released version (T4), which the release runs from then on.
 4. **The newest Medusa** each week, and the amended record 0018 (T1), after decision 2.
 
 ### D39. The data layer
 
-Measured first, on a store with a few thousand entries and versions, because the review only read the queries. What turns out fast enough is written down with its numbers.
+Measured first, on a store with a few thousand entries and versions, because the review only read the queries, and again after each change.
 
 1. **Moves:** the types and the pure logic in a folder of their own, and one name for one thing (M11). A commit that only moves.
 2. **Speed:** only the tables that a type can have (M1), the indexes of the versions and the placements (M2), a column for the date and an index for the categories (M3), and the redirects that a change can reach in place of all (M10).
 3. **Keys:** the two foreign keys by hand become relations of the models, as Medusa does it (M4). The new migration must not drop and add a key that is there.
 4. **Locks and reads:** a locking read that throws outside a transaction (M5), one turn at a time inside the service (M6), one way to read live rows (M7) and lists in one snapshot (M8).
+
+5. **Medusa's names** for the methods of the service, and no generated method that writes (M9). Last, because it reaches every route and workflow.
 
 M6 touches `workflows/steps/medusa-texts.ts`, which D41 moves afterwards.
 
@@ -116,7 +127,7 @@ M6 touches `workflows/steps/medusa-texts.ts`, which D41 moves afterwards.
 ### D41. Workflows, jobs, images and routes
 
 1. **Moves:** what is not a step leaves `workflows/steps` (W5). A commit that only moves.
-2. **Medusa's ways:** the audit log's names (W1), `query.graph` for Medusa's records and the exceptions in record 0023 (W2), `methods` in the middlewares (W12), both of which 2.23.0 has, `additional_data` for the hooks of publish and schedule (W6), names with the plugin's prefix (W7), and workflows for what the schedule refuses and for the email about a message (W4).
+2. **Medusa's ways:** the audit log's names (W1), `query.graph` for Medusa's records (W2), `methods` in the middlewares (W12), both of which 2.23.0 has, `additional_data` for the hooks of publish and schedule (W6), names with the plugin's prefix (W7), and workflows for what the schedule refuses and for the email about a message (W4).
 3. **What can go wrong:** a job each night for what a lost event left over (W3), the first failure of a schedule in the database (W9), the limits of images (W8), no email address of a user without the permission to read users (W10), and one way for the same job (W13).
 4. **Types of the answers** in one file, for the routes and the admin (W11, A2), and the two lists that take a role or ids (A8, A9).
 
@@ -125,6 +136,7 @@ M6 touches `workflows/steps/medusa-texts.ts`, which D41 moves afterwards.
 1. **Names** of later blocks (P1), after decision 1, and the ones that do not line up (P4).
 2. **Options** with a type, and a line in the log for a key that nobody knows (P2). Medusa adds keys of its own to the options of a plugin, which must not be named there.
 3. **Fields** that only the helpers can make, with an opaque type (P3), then the types of a block's fields from its definition. The plugin's own definitions go through the checks of a store's (P5).
+4. **The service owns the definitions (M12),** after D41 is merged, because it reaches about 35 files of the server. It supersedes that part of record [0012](../adr/0012-custom-blocks.md).
 
 ### D43. The admin's requests and state
 
@@ -132,14 +144,15 @@ M6 touches `workflows/steps/medusa-texts.ts`, which D41 moves afterwards.
 2. **Moves:** `lib` in folders, and each helper once (A14).
 3. **Requests:** keys for each resource (A3), one policy for time and retries (A4), Medusa's SDK where it has the method (A7), Medusa's translations loaded again after a publish (A10), and the zone without its suffix, which 2.23.0 has (A11).
 4. **Permissions** of the screens for images, messages and products (A1).
-5. **`DraftStore`:** one explicit phase, and files for its parts (A5). Then the editor is measured with 40 blocks and five languages, and only what is slow is changed (A6).
+5. **`DraftStore`:** one explicit phase, and files for its parts (A5). Then a block draws itself again only when it changes, measured with 40 blocks and five languages before and after (A6).
 
 ### D44. Lists and drawers
 
-1. **Shared parts:** one header and one body for the five lists (U25), names of classes (U28), widths of the columns (U17), contrast (U13) and one wording (U22).
-2. **Medusa's components** where they fit, each proven on 2.23.0, and a reason in record 0023 where one does not (U2).
-3. **Behaviour:** a question before typed values are lost (U8), and no letter of the bar together with Ctrl or Cmd (U15). D31 had left that as Medusa has it.
-4. **As drawn:** U3, U5, U16 and U21.
+1. **Medusa's `DataTable` (U1),** first in one list, then in the others.
+2. **Shared parts:** one header and one body for the five lists (U25), names of classes (U28), widths of the columns (U17), contrast (U13) and one wording (U22).
+3. **Medusa's other components (U2),** each proven on 2.23.0, and its forms (U6), after decision 6.
+4. **Behaviour:** a question before typed values are lost (U8), and no letter of the bar together with Ctrl or Cmd (U15). D31 had left that as Medusa has it.
+5. **As drawn:** U3, U5, U16 and U21.
 
 ### D45. The editor, the preview and the frame of the screens
 
@@ -147,7 +160,7 @@ M6 touches `workflows/steps/medusa-texts.ts`, which D41 moves afterwards.
 2. **Behaviour:** one source for dates, as Medusa shows them (U4), a menu that stays (U14), the address in the preview (U19), a block that opens in sight (U23), and the warning of React (U24).
 3. **`Editor` in parts** (U26).
 4. **As drawn:** U18 and U20.
-5. **Across all stylesheets,** after D44 is merged: what reaches into Medusa's components (U27), logical directions and Medusa's 768 pixels (U29).
+5. **Across all screens,** after D44 is merged: `Text` for texts (U7), what reaches into Medusa's components (U27), logical directions and Medusa's 768 pixels (U29).
 
 ### D46 to D50. New features
 
