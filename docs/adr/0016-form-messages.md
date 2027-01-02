@@ -22,13 +22,17 @@ A contact form is the first thing that visitors write, not editors. What they se
 | `locale` | The language that the page was shown in, `null` for the original |
 | `sales_channel_id` | The channel, or `null` when it is not known which of several it was |
 
-It has `entry_id` and is still not one of the entry's tables: deleting a page, unpublishing it or taking the block out leaves its messages. Only an admin deletes one, for good.
+It has `entry_id` and is still not one of the entry's tables: deleting a page, unpublishing it or taking the block out leaves its messages. An admin deletes one, or the option `keepDays`, for good.
 
 **Sending** is `POST /store/content/forms/:entry_id/:block_id` with `{ name, email, message, website }`. The answer is `{ success: true }`, and never the message or its id. The form has to be one that the visitor can see now: the entry is live, in one of the request's channels, with its product visible, and the block is shown in the language. Anything else gets the usual `404` ([0005](0005-the-content-api.md)), so a draft in the preview cannot be sent. A homepage that is off in the language is shown in the original, and so is its form. What is wrong with the fields is `400 invalid_form`, with a `path`, a `code` and a `message` for each: `required`, `too_long`, `invalid_email`, `invalid_type`, `invalid_text` or `unknown_field`. A name has at most 200 characters, an address 254 and a message 5000. With several channels and none named, the message has the one that the entry shares with the key, or `null` when there are several.
 
 **The trap** is `website`, a field that people do not see. When there is anything in it, the answer is the same as for a message that was stored, but nothing is stored, sent or announced. The server's log says that it happened, without what was written.
 
 **The limit** is 60 messages in the last hour for each form, or the number in the option `forms: { maxPerHour }`, with `0` for none. Over it, the answer is `429 too_many_messages`, and nothing is stored, sent or announced. The messages in the table are counted, in the transaction that stores the next one and under a lock on the form, so it holds on several servers and keeps nothing about a visitor. Amended 2027-01-02 (D29).
+
+**A store's own check** is the hook `validate` of the workflow. It runs after the fields are checked and before anything is stored, and gets `additional_data` from the body, as on Medusa's routes, which is not stored. Amended 2027-01-02 (D30).
+
+**Old messages** are deleted for good by a job once a day when the option `forms: { keepDays }` is set. Without it, they stay, because an update must not delete anything by itself. Amended 2027-01-02 (D30).
 
 **The event** is `storefront_studio.form.submitted` with `{ id, entry_id, entry_type, block_id, locale, sales_channel_id }`, after the commit. What the visitor wrote is not in it, because an event bus keeps its events. A subscriber reads the message by its id.
 
@@ -44,7 +48,7 @@ It has `entry_id` and is still not one of the entry's tables: deleting a page, u
 - A form with other fields needs a further column or table, and a way to define them.
 - Someone who writes against the route directly gets past the trap, and can use up the limit, which keeps real visitors out for that time. A limit for each visitor's address belongs in front of the server. A captcha stays a candidate of the roadmap. Amended 2027-01-02 (D29).
 - An email that was sent is outside of the store, and deleting the message does not reach it.
-- Messages are kept until someone deletes them. The screen says so.
+- Messages are kept until someone deletes them, or for the days that the store chose, which the list says. Amended 2027-01-02 (D30).
 
 ## Alternatives
 

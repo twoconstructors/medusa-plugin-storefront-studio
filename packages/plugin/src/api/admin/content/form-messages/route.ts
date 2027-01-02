@@ -24,5 +24,6 @@ export async function GET(
     return
   }
   const { form_messages, count } = await service.listFormMessages(filters, page)
-  res.json({ form_messages, count, offset, limit })
+  const keep_days = await service.getFormKeepDays()
+  res.json({ form_messages, count, offset, limit, keep_days })
 }
