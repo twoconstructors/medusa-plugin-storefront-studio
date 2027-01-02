@@ -34,4 +34,7 @@ A row is added here when a deliverable is merged.
 | [D28](D28.md) | The products of a grid in a join table | 2027-01-01 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/36 |
 | [D29](D29.md) | A limit for contact forms | 2027-01-02 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/47 |
 | [D30](D30.md) | Old form messages go by themselves | 2027-01-02 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/50 |
+| [D31](D31.md) | Select and delete several | 2027-01-02 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/48 |
+| [D32](D32.md) | A permission for content in stores with Medusa's roles | 2027-01-02 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/53 |
 | [D34](D34.md) | The admin's stylesheet in files by screen | 2027-01-02 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/51 |
+| [D33](D33.md) | The service in files by subject | 2027-01-02 | https://github.com/twoconstructors/medusa-plugin-storefront-studio/pull/52 |
