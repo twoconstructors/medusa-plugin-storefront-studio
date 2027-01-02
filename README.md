@@ -18,6 +18,7 @@ npm install medusa-plugin-storefront-studio
 ## What it does
 
 - **Pages** from seven kinds of blocks, and from [blocks that your store defines itself](packages/plugin/README.md#your-own-blocks), with drafts, a history of versions and a live preview on your real storefront.
+- **Publishing at a chosen time,** and taking content offline at one.
 - **Translations** of every text, with an address in each of the store's languages.
 - **Sales channels:** pages for all of them or chosen ones, and a homepage, menus and settings of their own.
 - **A blog:** posts with a cover, an author, a date and categories.
