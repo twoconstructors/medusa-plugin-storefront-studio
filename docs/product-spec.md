@@ -546,7 +546,8 @@ When this order was made, the preview had not run on real hosting, so a rough ve
 6. **Contact form:** submissions, notification and spam trap.
 7. **First release:** guides for developers and editors, accessibility checks, and the first npm release.
 8. **Second release:** redirects and nested addresses, custom content types, and content on Medusa’s categories and collections, then the blog.
-9. **Third release:** Medusa 2.23 and 2.24, scheduled publishing, typed redirects, the version note and a join table for the products of a grid. The order and the steps are in the [roadmap](plan/ROADMAP.md).
+9. **Third release:** Medusa 2.23 and 2.24, scheduled publishing, typed redirects, the version note and a join table for the products of a grid.
+10. **Fourth release:** a limit, an end date and a check of a store’s own for form messages, deleting several redirects or messages at once, and a permission for content. What comes after it is in the [roadmap](plan/ROADMAP.md).
 
 ## Development setup
 

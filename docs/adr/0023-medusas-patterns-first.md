@@ -40,6 +40,7 @@ The categories of a post were first a list of ids in the post's own row ([0022](
 | The sales channels of an entry are rows of our own table, not a module link | They go live in the one transaction of a publish, which a link's table is not part of ([0003](0003-publishing.md), [0006](0006-sales-channels-and-placements.md)) |
 | The products that a live block names, the plugin's or a store's, get a join table of our own, not a module link (D28) | The same: they go live in the transaction of a publish |
 | The newest version on npm is kept in the server's memory, not with the Caching Module (D27) | That module is off unless a store turns it on, so most stores would ask npm each time |
+| One protected method of the service, `inTransaction_`, has `@InjectTransactionManager()` and runs functions in `data/`, where Medusa has a protected method for each action (D33) | Medusa's decorators work only on methods of the class, and the class is in files by subject. A method for each action would only pass its call on and open the same transaction. The public methods have Medusa's decorators as before |
 | A draft and a version are one JSON document | They are snapshots, which nothing joins ([0002](0002-entries-drafts-and-versions.md)) |
 
 ## Consequences
