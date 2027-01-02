@@ -9,6 +9,6 @@ paths:
 
 The numbers at the end of a rule are its records in `docs/adr`. Open one when the line is not enough.
 
-- **Versions.** Give both packages the same version and release them together. Before `1.0.0`, raise the middle number for anything that breaks what a store writes against. (0017, 0005, 0010, 0012)
+- **Versions.** Give both packages the same version and release them together. Both are a beta until `1.0.0`, and the READMEs and the developers' guide say so; the number has no `-beta`. Until then, raise the middle number for anything that breaks what a store writes against. (0017, 0005, 0010, 0012)
 - **Changelog.** Write each change that a store notices under "Unreleased" in `CHANGELOG.md`, with what an update asks of a store in bold. (0017)
 - **Publishing.** Never publish to npm or add a token for it; the owner does, by `docs/releasing.md`. (0017)

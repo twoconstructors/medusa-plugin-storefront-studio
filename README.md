@@ -2,6 +2,8 @@
 
 A [Medusa](https://medusajs.com) plugin for the content around your products: pages built from blocks, a blog, navigation menus, site settings and rich product descriptions, all managed in the Medusa admin. A store does not need a separate CMS beside it.
 
+> **Beta.** Until version 1.0.0, any API can change between versions. What breaks is in [the changelog](CHANGELOG.md), and always comes with a new middle number, such as 0.5.0. npm does not install one by itself when your `package.json` has a range such as `^0.4.0`.
+
 - **[Guide for developers](docs/guides/developers.md):** install the plugin, show its content in a storefront, and go live.
 - **[Guide for editors](docs/guides/editors.md):** write pages, menus, translations and product descriptions in the admin.
 - **[The plugin's README](packages/plugin/README.md):** every option, screen, route, event and hook.

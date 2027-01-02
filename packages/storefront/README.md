@@ -2,6 +2,8 @@
 
 React components for a storefront that shows content from [`medusa-plugin-storefront-studio`](../plugin/README.md). It needs React 19, and works in any React framework. The two are released together: use the same version of both.
 
+> **Beta.** Until version 1.0.0, any API can change between versions. What breaks is in [the changelog](../../CHANGELOG.md), and always comes with a new middle number, such as 0.5.0. npm does not install one by itself when your `package.json` has a range such as `^0.4.0`.
+
 ```sh
 npm install medusa-storefront-studio-react
 ```

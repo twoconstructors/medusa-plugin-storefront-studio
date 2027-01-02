@@ -2,6 +2,8 @@
 
 From a Medusa store to one whose pages, menus, site settings and product descriptions are written in its admin. The guide goes in the order in which you do it. [The plugin's README](../../packages/plugin/README.md) is the reference for each option and route, and [the guide for editors](editors.md) is for the people who will write the content.
 
+> **Beta.** Until version 1.0.0, any API can change between versions. What breaks is in [the changelog](../../CHANGELOG.md), and always comes with a new middle number, such as 0.5.0. npm does not install one by itself when your `package.json` has a range such as `^0.4.0`.
+
 1. [Install the plugin](#1-install-the-plugin)
 2. [Choose languages](#2-choose-languages)
 3. [Show the content in your storefront](#3-show-the-content-in-your-storefront)
