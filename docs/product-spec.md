@@ -23,6 +23,7 @@ A store owner installs one Medusa plugin, runs migrations, and builds a homepage
 
 - **Second release:** blog posts with categories, custom content types defined in code, content attached to Medusa’s categories and collections, redirects from old slugs, and addresses with slashes
 - **Third release:** Medusa 2.23 and 2.24, scheduled publishing, redirects that an editor types, a note about newer versions, and a join table for the products of a grid
+- **Fourth release:** what the audit before 0.3.0 found: a limit and an end date for form messages, deleting several redirects or messages at once, a permission for content in stores with Medusa’s roles, and smaller files in the code
 - **After that:** content in Medusa’s store search, and blocks nested inside other blocks
 - **Permissions:** at first, every admin user can edit content. Medusa’s own roles need a Medusa license key, so the plugin will support them but never require them.
 
