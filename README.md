@@ -6,7 +6,8 @@ A [Medusa](https://medusajs.com) plugin for the content around your products: pa
 
 - **[Guide for developers](docs/guides/developers.md):** install the plugin, show its content in a storefront, and go live.
 - **[Guide for editors](docs/guides/editors.md):** write pages, menus, translations and product descriptions in the admin.
-- **[The plugin's README](packages/plugin/README.md):** every option, screen, route, event and hook.
+- **[The plugin's README](packages/plugin/README.md):** its options, and what your code can rely on.
+- **[Reference](docs/reference/README.md):** every option, screen, route, event and hook.
 - **[Changelog](CHANGELOG.md)**
 
 It needs Medusa 2.23.0 or later:
@@ -19,18 +20,18 @@ npm install medusa-plugin-storefront-studio
 
 ## What it does
 
-- **Pages** from seven kinds of blocks, and from [blocks that your store defines itself](packages/plugin/README.md#your-own-blocks), with drafts, a history of versions and a live preview on your real storefront.
+- **Pages** from seven kinds of blocks, and from [blocks that your store defines itself](docs/reference/blocks.md#your-own-blocks), with drafts, a history of versions and a live preview on your real storefront.
 - **Publishing at a chosen time,** and taking content offline at one.
 - **Translations** of every text, with an address in each of the store's languages.
 - **Sales channels:** pages for all of them or chosen ones, and a homepage, menus and settings of their own.
 - **A blog:** posts with a cover, an author, a date and categories.
-- **[Content types of your own](packages/plugin/README.md#your-own-content-types),** such as shop locations or recipes, with the same editor.
+- **[Content types of your own](docs/reference/content-types.md#your-own-content-types),** such as shop locations or recipes, with the same editor.
 - **Navigation menus** whose links follow a page, a product, a collection or a category to its new address.
 - **Rich product descriptions,** and content for collections and categories, written from Medusa's own pages of them.
 - **Redirects** from the addresses that a page had before, and from those of an earlier shop, one by one or from a CSV file.
 - **Site settings, a media library, and a contact form** with a list of what visitors sent.
 
-The content comes from a Store API, so any storefront can show it. [What comes in later versions](docs/product-spec.md) is in the product spec.
+The content comes from a Store API, so any storefront can show it. [What comes in later versions](docs/plan/ROADMAP.md) is in the roadmap.
 
 ## What is in here
 
@@ -40,7 +41,7 @@ The content comes from a Store API, so any storefront can show it. [What comes i
 | `packages/storefront` | [React components for storefronts](packages/storefront/README.md), published as `medusa-storefront-studio-react` |
 | `apps/store` | A standard Medusa store with demo products, used to develop and test the plugin |
 | `apps/storefront` | A Next.js storefront that shows the store's pages, its products at `/products/:handle`, its menus and previews, each language at an address such as `/de`, and an example to copy from |
-| `docs` | The guides, the product spec, notes on Medusa's behaviour, the plans and the decision records |
+| `docs` | The guides, the reference, the product spec, notes on Medusa's behaviour, the plans and the decision records |
 
 ## Run it
 
